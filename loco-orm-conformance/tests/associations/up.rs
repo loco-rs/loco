@@ -8,14 +8,6 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises() {
     if gap("morph-nested-preload") {
         return;
@@ -107,30 +99,33 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
 
 #[tokio::test]
 async fn associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises() {
-    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
-    // `query_constraints` list separate from the key is not built.
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
     if gap("query-constraints") {
         return;
     }
     unreachable!("known gap: query-constraints");
 }
+
 
 #[tokio::test]
 async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column() {
-    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
-    // `query_constraints` list separate from the key is not built.
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
     if gap("query-constraints") {
         return;
     }
     unreachable!("known gap: query-constraints");
 }
 
+
 #[tokio::test]
 async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns() {
-    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
-    // `query_constraints` list separate from the key is not built.
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
     if gap("query-constraints") {
         return;
     }
     unreachable!("known gap: query-constraints");
 }
+

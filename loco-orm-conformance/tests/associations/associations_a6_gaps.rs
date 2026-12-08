@@ -165,15 +165,6 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
 }
 
 #[tokio::test]
-async fn associations__test_has_many_association_from_a_model_with_query_constraints_different_from_the_association(
-) {
-    if gap("query-constraints") {
-        return;
-    }
-    unreachable!("known gap: query-constraints");
-}
-
-#[tokio::test]
 async fn associations__test_model_with_composite_query_constraints_has_many_association_sql() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;

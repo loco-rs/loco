@@ -1,0 +1,1095 @@
+{
+  "file": "test/cases/type/type_map_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_additional_lookup_args",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_additional_lookup_args",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "text",
+          "value": "text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "text",
+          "value": "text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_default_type",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_default_type",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_fetch",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_fetch",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "int",
+          "value": "int",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_fetch_memoizes",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_fetch_memoizes",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_fetch_memoizes_on_args",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_fetch_memoizes_on_args",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo-1-2-3",
+          "value": "foo-1-2-3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo-2-3-4",
+          "value": "foo-2-3-4",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_fetch_yields_args",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_fetch_yields_args",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo-1-2-3",
+          "value": "foo-1-2-3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar-1-2-3",
+          "value": "bar-1-2-3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_lookup_non_strings",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_lookup_non_strings",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "int",
+          "value": "int",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_register_clears_cache",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_register_clears_cache",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "int",
+          "value": "int",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::HashLookupTypeMapTest#test_requires_value_or_block",
+      "class": "ActiveRecord::Type::HashLookupTypeMapTest",
+      "name": "test_requires_value_or_block",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "ArgumentError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_aliases_keep_metadata",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_aliases_keep_metadata",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "decimal(20)",
+          "value": "decimal(20)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "decimal",
+          "value": "decimal",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_aliasing_types",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_aliasing_types",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_changing_type_changes_aliases",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_changing_type_changes_aliases",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Type::DateTime"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Type::DateTime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_default_type",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_default_type",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_fetch",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_fetch",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "int",
+          "value": "int",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_fetch_memoizes",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_fetch_memoizes",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_fuzzy_lookup",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_fuzzy_lookup",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_overriding_registered_types",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_overriding_registered_types",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Type::DateTime"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Type::DateTime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_parent_fallback",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_parent_fallback",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Type::Boolean"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Boolean"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_parent_fallback_for_default_type",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_parent_fallback_for_default_type",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_register_clears_cache",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_register_clears_cache",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "int",
+          "value": "int",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_register_proc",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_register_proc",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Type::Binary"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_registering_types",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_registering_types",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Type::Boolean"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Boolean"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/type_map_test.rb::ActiveRecord::Type::TypeMapTest#test_requires_value_or_block",
+      "class": "ActiveRecord::Type::TypeMapTest",
+      "name": "test_requires_value_or_block",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "ArgumentError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

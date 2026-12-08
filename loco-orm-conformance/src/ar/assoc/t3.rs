@@ -111,7 +111,7 @@ impl Ser for AnyTopic {
 
 /// A record of a hierarchy, named by its stored class (`SpecialPost`), as Rails' `assert_equal`
 /// records it.
-pub(crate) fn as_class<M: Model>(m: &M) -> Value {
+pub fn as_class<M: Model>(m: &M) -> Value {
     let mut v = crate::ser::record(m);
     if let Some(class) = v["attributes"]["type"].as_str().map(str::to_owned) {
         v["__record"] = Value::String(class);

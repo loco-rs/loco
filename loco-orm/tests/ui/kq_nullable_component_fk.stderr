@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+  --> tests/ui/kq_nullable_component_fk.rs:11:1
+   |
+11 | #[model(table = "ui_comments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | expected `Option<CompositeKey<(Option<i32>, i64)>>`, found `Option<CompositeKey<(i32, _)>>`
+   | expected `Option<CompositeKey<(Option<i32>, i64)>>` because of return type
+   |
+   = note: expected enum `Option<CompositeKey<(Option<i32>, i64)>>`
+              found enum `Option<CompositeKey<(i32, _)>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

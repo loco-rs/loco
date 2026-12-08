@@ -775,23 +775,14 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present(
-) {
-    // Rails L2039: unsaved-owner-relation
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    // Rails L2049: unsaved-owner-relation
-    if gap("unsaved-owner-relation") {
+    // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
+    // `AND (1=0)`), and a draft without its key sends no statement.
+    if gap("unloaded-relation-value") {
         return;
     }
-    unreachable!("known gap: unsaved-owner-relation");
+    unreachable!("known gap: unloaded-relation-value");
 }
 
 #[tokio::test]

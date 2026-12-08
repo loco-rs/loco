@@ -4,7 +4,7 @@ error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, loco_orm
 10 |     let _ = mary.assoc(Author::comments).replace(&[greetings.clone(), more_greetings.clone()], db).await;
    |                                          ^^^^^^^ method cannot be called due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/f1.rs
+  ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
    | #[model(table = "posts")]
    | ------------------------- doesn't satisfy `_: ThroughSource`
@@ -18,7 +18,7 @@ error[E0599]: the method `set_ids` exists for struct `ThroughManyOf<'_, loco_orm
 11 |     let _ = mary.assoc(Author::comments).set_ids([greetings.id, more_greetings.id], db).await;
    |                                          ^^^^^^^ method cannot be called due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/f1.rs
+  ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
    | #[model(table = "posts")]
    | ------------------------- doesn't satisfy `_: ThroughSource`
@@ -32,7 +32,7 @@ error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, loco_orm_co
 12 |     let _ = mary.assoc(Author::comments).push(greetings, db).await;
    |                                          ^^^^ method cannot be called due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/f1.rs
+  ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
    | #[model(table = "posts")]
    | ------------------------- doesn't satisfy `_: ThroughSource`
@@ -46,7 +46,7 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_
 13 |     let _ = mary.assoc(Author::comments).delete(greetings, db).await;
    |                                          ^^^^^^ method cannot be called due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/f1.rs
+  ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
    | #[model(table = "posts")]
    | ------------------------- doesn't satisfy `_: ThroughSource`

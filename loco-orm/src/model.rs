@@ -127,6 +127,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The columns a `#[model(query_constraints = (..))]` row is addressed by (D251); empty when
+    /// the row is addressed by its key.
+    #[doc(hidden)]
+    const CONSTRAINTS: &'static [&'static str] = &[];
+
+    /// This record's address when the model declares `query_constraints`: each constraint
+    /// column with the value the record holds (`Bind::Null` for a `None`, matched `IS NULL`).
+    #[doc(hidden)]
+    fn __address(&self) -> Option<Vec<(&'static str, Bind)>> {
+        None
+    }
+
     /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
     fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
@@ -795,12 +807,13 @@ pub trait Keyed: Ordered {
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails
-    /// `query_constraints_list`): `None` for a model with a one-column key; a composite-key
-    /// model returns its key columns (`query_constraints` as a separate declaration is a
-    /// later step, D187).
+    /// `query_constraints_list`): the `#[model(query_constraints = (..))]` columns when declared
+    /// (D251), else a composite-key model's key columns, else `None` for a one-column key.
     #[must_use]
     fn query_constraints_list() -> Option<&'static [&'static str]> {
-        if Self::KEY_COLUMNS.len() > 1 {
+        if !Self::CONSTRAINTS.is_empty() {
+            Some(Self::CONSTRAINTS)
+        } else if Self::KEY_COLUMNS.len() > 1 {
             Some(Self::KEY_COLUMNS)
         } else {
             None
@@ -905,6 +918,12 @@ fn find_statement<M: Keyed>(
     if M::SCOPED || M::STI {
         return Ok(None);
     }
+    // A NULL key component is `IS NULL`, a different shape from the cached `= ?` (D251).
+    if let Bind::Row(items) = key.to_bind()
+        && items.iter().any(|item| matches!(item, Bind::Null(_)))
+    {
+        return Ok(None);
+    }
     let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
     let hit = cache
@@ -957,10 +976,31 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
         Bind::Row(items) => M::KEY_COLUMNS
             .iter()
             .zip(items)
-            .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+            .map(|(column, bind)| match bind {
+                // A nullable key component holding NULL is `IS NULL` (Rails `[nil, 5]`, D251).
+                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
+                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
+            })
             .reduce(|all, next| all.binary(BinOp::And, next))
             .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
         bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+    }
+}
+
+/// The `WHERE` that addresses one record's row: its `query_constraints` when the model
+/// declares them (a `None` column is `IS NULL`), else its key (D251).
+pub(crate) fn row_filter<M: Keyed>(record: &M) -> Node {
+    use crate::ast::BinOp;
+    match record.__address() {
+        Some(pairs) => pairs
+            .into_iter()
+            .map(|(column, bind)| match bind {
+                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
+                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
+            })
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        None => key_filter::<M>(&record.key()),
     }
 }
 
@@ -1265,7 +1305,7 @@ pub trait Record: Keyed {
 
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
-        let key = self.key();
+        let row = row_filter::<Self>(self);
         async move {
             // A default scope reaches a reload only when it is `all_queries` (D109).
             let mut ast = Query::<Self>::raw().into_ast();
@@ -1274,7 +1314,7 @@ pub trait Record: Keyed {
             }
             // A reload is by key: it reads a soft-deleted row too (D215).
             crate::query::lift_soft_delete::<Self>(&mut ast);
-            ast.and_filter(key_filter::<Self>(&key));
+            ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
@@ -1287,11 +1327,11 @@ pub trait Record: Keyed {
     /// Read this row again without any default scope, even an `all_queries` one
     /// (Rails `reload(unscoped: true)`, D109).
     fn reload_unscoped<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
-        let key = self.key();
+        let row = row_filter::<Self>(self);
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
             crate::query::lift_soft_delete::<Self>(&mut ast);
-            ast.and_filter(key_filter::<Self>(&key));
+            ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
                 .await?

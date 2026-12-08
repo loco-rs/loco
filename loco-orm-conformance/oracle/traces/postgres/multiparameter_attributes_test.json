@@ -1,0 +1,2070 @@
+{
+  "file": "test/cases/multiparameter_attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_create_with_multiparameter_attributes_setting_date_and_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_create_with_multiparameter_attributes_setting_date_and_time_attribute",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 329,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 13,
+          "value": 13,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 55,
+          "value": 55,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_create_with_multiparameter_attributes_setting_date_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_create_with_multiparameter_attributes_setting_date_attribute",
+      "line": 300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 302,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assigned_attributes_did_not_come_from_user",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assigned_attributes_did_not_come_from_user",
+      "line": 386,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "written_on_came_from_user?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"1_need_quoting\" DISABLE TRIGGER ALL;ALTER TABLE \"accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_users\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" DISABLE TRIGGER ALL;ALTER TABLE \"aircraft\" DISABLE TRIGGER ALL;ALTER TABLE \"articles\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"attachments\" DISABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" DISABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" DISABLE TRIGGER ALL;ALTER TABLE \"authors\" DISABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" DISABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" DISABLE TRIGGER ALL;ALTER TABLE \"binaries\" DISABLE TRIGGER ALL;ALTER TABLE \"birds\" DISABLE TRIGGER ALL;ALTER TABLE \"books\" DISABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" DISABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" DISABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" DISABLE TRIGGER ALL;ALTER TABLE \"booleans\" DISABLE TRIGGER ALL;ALTER TABLE \"branches\" DISABLE TRIGGER ALL;ALTER TABLE \"bulbs\" DISABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" DISABLE TRIGGER ALL;ALTER TABLE \"cars\" DISABLE TRIGGER ALL;ALTER TABLE \"old_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"carts\" DISABLE TRIGGER ALL;ALTER TABLE \"categories\" DISABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"categorizations\" DISABLE TRIGGER ALL;ALTER TABLE \"citations\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" DISABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"clubs\" DISABLE TRIGGER ALL;ALTER TABLE \"collections\" DISABLE TRIGGER ALL;ALTER TABLE \"colnametests\" DISABLE TRIGGER ALL;ALTER TABLE \"columns\" DISABLE TRIGGER ALL;ALTER TABLE \"comments\" DISABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" DISABLE TRIGGER ALL;ALTER TABLE \"companies\" DISABLE TRIGGER ALL;ALTER TABLE \"content\" DISABLE TRIGGER ALL;ALTER TABLE \"content_positions\" DISABLE TRIGGER ALL;ALTER TABLE \"vegetables\" DISABLE TRIGGER ALL;ALTER TABLE \"computers\" DISABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" DISABLE TRIGGER ALL;ALTER TABLE \"contracts\" DISABLE TRIGGER ALL;ALTER TABLE \"customers\" DISABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"dashboards\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"discounts\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" DISABLE TRIGGER ALL;ALTER TABLE \"developers\" DISABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" DISABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"doubloons\" DISABLE TRIGGER ALL;ALTER TABLE \"edges\" DISABLE TRIGGER ALL;ALTER TABLE \"editorships\" DISABLE TRIGGER ALL;ALTER TABLE \"editors\" DISABLE TRIGGER ALL;ALTER TABLE \"engines\" DISABLE TRIGGER ALL;ALTER TABLE \"enrollments\" DISABLE TRIGGER ALL;ALTER TABLE \"entrants\" DISABLE TRIGGER ALL;ALTER TABLE \"entries\" DISABLE TRIGGER ALL;ALTER TABLE \"essays\" DISABLE TRIGGER ALL;ALTER TABLE \"events\" DISABLE TRIGGER ALL;ALTER TABLE \"eyes\" DISABLE TRIGGER ALL;ALTER TABLE \"families\" DISABLE TRIGGER ALL;ALTER TABLE \"family_trees\" DISABLE TRIGGER ALL;ALTER TABLE \"frogs\" DISABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"friendships\" DISABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" DISABLE TRIGGER ALL;ALTER TABLE \"having\" DISABLE TRIGGER ALL;ALTER TABLE \"guids\" DISABLE TRIGGER ALL;ALTER TABLE \"guitars\" DISABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" DISABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" DISABLE TRIGGER ALL;ALTER TABLE \"invoices\" DISABLE TRIGGER ALL;ALTER TABLE \"iris\" DISABLE TRIGGER ALL;ALTER TABLE \"items\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" DISABLE TRIGGER ALL;ALTER TABLE \"keyboards\" DISABLE TRIGGER ALL;ALTER TABLE \"kitchens\" DISABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons\" DISABLE TRIGGER ALL;ALTER TABLE \"students\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" DISABLE TRIGGER ALL;ALTER TABLE \"lint_models\" DISABLE TRIGGER ALL;ALTER TABLE \"line_items\" DISABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"lions\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" DISABLE TRIGGER ALL;ALTER TABLE \"magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"mateys\" DISABLE TRIGGER ALL;ALTER TABLE \"members\" DISABLE TRIGGER ALL;ALTER TABLE \"member_details\" DISABLE TRIGGER ALL;ALTER TABLE \"member_friends\" DISABLE TRIGGER ALL;ALTER TABLE \"memberships\" DISABLE TRIGGER ALL;ALTER TABLE \"member_types\" DISABLE TRIGGER ALL;ALTER TABLE \"mentors\" DISABLE TRIGGER ALL;ALTER TABLE \"messages\" DISABLE TRIGGER ALL;ALTER TABLE \"minivans\" DISABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" DISABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" DISABLE TRIGGER ALL;ALTER TABLE \"mixins\" DISABLE TRIGGER ALL;ALTER TABLE \"mice\" DISABLE TRIGGER ALL;ALTER TABLE \"movies\" DISABLE TRIGGER ALL;ALTER TABLE \"notifications\" DISABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" DISABLE TRIGGER ALL;ALTER TABLE \"orders\" DISABLE TRIGGER ALL;ALTER TABLE \"organizations\" DISABLE TRIGGER ALL;ALTER TABLE \"owners\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"people\" DISABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"pets\" DISABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"posts\" DISABLE TRIGGER ALL;ALTER TABLE \"postesques\" DISABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"images\" DISABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" DISABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" DISABLE TRIGGER ALL;ALTER TABLE \"programs\" DISABLE TRIGGER ALL;ALTER TABLE \"products\" DISABLE TRIGGER ALL;ALTER TABLE \"product_types\" DISABLE TRIGGER ALL;ALTER TABLE \"projects\" DISABLE TRIGGER ALL;ALTER TABLE \"publications\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" DISABLE TRIGGER ALL;ALTER TABLE \"ratings\" DISABLE TRIGGER ALL;ALTER TABLE \"readers\" DISABLE TRIGGER ALL;ALTER TABLE \"references\" DISABLE TRIGGER ALL;ALTER TABLE \"rooms\" DISABLE TRIGGER ALL;ALTER TABLE \"sessions\" DISABLE TRIGGER ALL;ALTER TABLE \"sections\" DISABLE TRIGGER ALL;ALTER TABLE \"seminars\" DISABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"ships\" DISABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" DISABLE TRIGGER ALL;ALTER TABLE \"squeaks\" DISABLE TRIGGER ALL;ALTER TABLE \"prisoners\" DISABLE TRIGGER ALL;ALTER TABLE \"sinks\" DISABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"speedometers\" DISABLE TRIGGER ALL;ALTER TABLE \"sponsors\" DISABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"subscribers\" DISABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" DISABLE TRIGGER ALL;ALTER TABLE \"tags\" DISABLE TRIGGER ALL;ALTER TABLE \"taggings\" DISABLE TRIGGER ALL;ALTER TABLE \"tasks\" DISABLE TRIGGER ALL;ALTER TABLE \"topics\" DISABLE TRIGGER ALL;ALTER TABLE \"toys\" DISABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" DISABLE TRIGGER ALL;ALTER TABLE \"translations\" DISABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" DISABLE TRIGGER ALL;ALTER TABLE \"tires\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" DISABLE TRIGGER ALL;ALTER TABLE \"variants\" DISABLE TRIGGER ALL;ALTER TABLE \"vertices\" DISABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" DISABLE TRIGGER ALL;ALTER TABLE \"circles\" DISABLE TRIGGER ALL;ALTER TABLE \"squares\" DISABLE TRIGGER ALL;ALTER TABLE \"triangles\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" DISABLE TRIGGER ALL;ALTER TABLE \"humans\" DISABLE TRIGGER ALL;ALTER TABLE \"faces\" DISABLE TRIGGER ALL;ALTER TABLE \"interests\" DISABLE TRIGGER ALL;ALTER TABLE \"zines\" DISABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" DISABLE TRIGGER ALL;ALTER TABLE \"wheels\" DISABLE TRIGGER ALL;ALTER TABLE \"countries\" DISABLE TRIGGER ALL;ALTER TABLE \"treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"liquid\" DISABLE TRIGGER ALL;ALTER TABLE \"molecules\" DISABLE TRIGGER ALL;ALTER TABLE \"electrons\" DISABLE TRIGGER ALL;ALTER TABLE \"weirds\" DISABLE TRIGGER ALL;ALTER TABLE \"nodes\" DISABLE TRIGGER ALL;ALTER TABLE \"trees\" DISABLE TRIGGER ALL;ALTER TABLE \"hotels\" DISABLE TRIGGER ALL;ALTER TABLE \"departments\" DISABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"chefs\" DISABLE TRIGGER ALL;ALTER TABLE \"recipes\" DISABLE TRIGGER ALL;ALTER TABLE \"recipients\" DISABLE TRIGGER ALL;ALTER TABLE \"records\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" DISABLE TRIGGER ALL;ALTER TABLE \"users\" DISABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" DISABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" DISABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" DISABLE TRIGGER ALL;ALTER TABLE \"defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" DISABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" DISABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" DISABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" DISABLE TRIGGER ALL",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\n...\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:20.345786', '2026-12-08 04:39:20.345786'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\n...\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-08 04:39:20.345786', '2026-12-08 04:39:20.345786'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I''m a troll\n...\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:20.345786', '2026-12-08 04:39:20.345786'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-08 04:39:20.345786', '2026-12-08 04:39:20.345786'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:20.345786', '2026-12-08 04:39:20.345786')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"1_need_quoting\" ENABLE TRIGGER ALL;ALTER TABLE \"accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_users\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" ENABLE TRIGGER ALL;ALTER TABLE \"aircraft\" ENABLE TRIGGER ALL;ALTER TABLE \"articles\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"attachments\" ENABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" ENABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" ENABLE TRIGGER ALL;ALTER TABLE \"authors\" ENABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" ENABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" ENABLE TRIGGER ALL;ALTER TABLE \"binaries\" ENABLE TRIGGER ALL;ALTER TABLE \"birds\" ENABLE TRIGGER ALL;ALTER TABLE \"books\" ENABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" ENABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" ENABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" ENABLE TRIGGER ALL;ALTER TABLE \"booleans\" ENABLE TRIGGER ALL;ALTER TABLE \"branches\" ENABLE TRIGGER ALL;ALTER TABLE \"bulbs\" ENABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" ENABLE TRIGGER ALL;ALTER TABLE \"cars\" ENABLE TRIGGER ALL;ALTER TABLE \"old_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"carts\" ENABLE TRIGGER ALL;ALTER TABLE \"categories\" ENABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"categorizations\" ENABLE TRIGGER ALL;ALTER TABLE \"citations\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" ENABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"clubs\" ENABLE TRIGGER ALL;ALTER TABLE \"collections\" ENABLE TRIGGER ALL;ALTER TABLE \"colnametests\" ENABLE TRIGGER ALL;ALTER TABLE \"columns\" ENABLE TRIGGER ALL;ALTER TABLE \"comments\" ENABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" ENABLE TRIGGER ALL;ALTER TABLE \"companies\" ENABLE TRIGGER ALL;ALTER TABLE \"content\" ENABLE TRIGGER ALL;ALTER TABLE \"content_positions\" ENABLE TRIGGER ALL;ALTER TABLE \"vegetables\" ENABLE TRIGGER ALL;ALTER TABLE \"computers\" ENABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" ENABLE TRIGGER ALL;ALTER TABLE \"contracts\" ENABLE TRIGGER ALL;ALTER TABLE \"customers\" ENABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"dashboards\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"discounts\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" ENABLE TRIGGER ALL;ALTER TABLE \"developers\" ENABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" ENABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"doubloons\" ENABLE TRIGGER ALL;ALTER TABLE \"edges\" ENABLE TRIGGER ALL;ALTER TABLE \"editorships\" ENABLE TRIGGER ALL;ALTER TABLE \"editors\" ENABLE TRIGGER ALL;ALTER TABLE \"engines\" ENABLE TRIGGER ALL;ALTER TABLE \"enrollments\" ENABLE TRIGGER ALL;ALTER TABLE \"entrants\" ENABLE TRIGGER ALL;ALTER TABLE \"entries\" ENABLE TRIGGER ALL;ALTER TABLE \"essays\" ENABLE TRIGGER ALL;ALTER TABLE \"events\" ENABLE TRIGGER ALL;ALTER TABLE \"eyes\" ENABLE TRIGGER ALL;ALTER TABLE \"families\" ENABLE TRIGGER ALL;ALTER TABLE \"family_trees\" ENABLE TRIGGER ALL;ALTER TABLE \"frogs\" ENABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"friendships\" ENABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" ENABLE TRIGGER ALL;ALTER TABLE \"having\" ENABLE TRIGGER ALL;ALTER TABLE \"guids\" ENABLE TRIGGER ALL;ALTER TABLE \"guitars\" ENABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" ENABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" ENABLE TRIGGER ALL;ALTER TABLE \"invoices\" ENABLE TRIGGER ALL;ALTER TABLE \"iris\" ENABLE TRIGGER ALL;ALTER TABLE \"items\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" ENABLE TRIGGER ALL;ALTER TABLE \"keyboards\" ENABLE TRIGGER ALL;ALTER TABLE \"kitchens\" ENABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons\" ENABLE TRIGGER ALL;ALTER TABLE \"students\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" ENABLE TRIGGER ALL;ALTER TABLE \"lint_models\" ENABLE TRIGGER ALL;ALTER TABLE \"line_items\" ENABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"lions\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" ENABLE TRIGGER ALL;ALTER TABLE \"magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"mateys\" ENABLE TRIGGER ALL;ALTER TABLE \"members\" ENABLE TRIGGER ALL;ALTER TABLE \"member_details\" ENABLE TRIGGER ALL;ALTER TABLE \"member_friends\" ENABLE TRIGGER ALL;ALTER TABLE \"memberships\" ENABLE TRIGGER ALL;ALTER TABLE \"member_types\" ENABLE TRIGGER ALL;ALTER TABLE \"mentors\" ENABLE TRIGGER ALL;ALTER TABLE \"messages\" ENABLE TRIGGER ALL;ALTER TABLE \"minivans\" ENABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" ENABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" ENABLE TRIGGER ALL;ALTER TABLE \"mixins\" ENABLE TRIGGER ALL;ALTER TABLE \"mice\" ENABLE TRIGGER ALL;ALTER TABLE \"movies\" ENABLE TRIGGER ALL;ALTER TABLE \"notifications\" ENABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" ENABLE TRIGGER ALL;ALTER TABLE \"orders\" ENABLE TRIGGER ALL;ALTER TABLE \"organizations\" ENABLE TRIGGER ALL;ALTER TABLE \"owners\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"people\" ENABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"pets\" ENABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"posts\" ENABLE TRIGGER ALL;ALTER TABLE \"postesques\" ENABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"images\" ENABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" ENABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" ENABLE TRIGGER ALL;ALTER TABLE \"programs\" ENABLE TRIGGER ALL;ALTER TABLE \"products\" ENABLE TRIGGER ALL;ALTER TABLE \"product_types\" ENABLE TRIGGER ALL;ALTER TABLE \"projects\" ENABLE TRIGGER ALL;ALTER TABLE \"publications\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" ENABLE TRIGGER ALL;ALTER TABLE \"ratings\" ENABLE TRIGGER ALL;ALTER TABLE \"readers\" ENABLE TRIGGER ALL;ALTER TABLE \"references\" ENABLE TRIGGER ALL;ALTER TABLE \"rooms\" ENABLE TRIGGER ALL;ALTER TABLE \"sessions\" ENABLE TRIGGER ALL;ALTER TABLE \"sections\" ENABLE TRIGGER ALL;ALTER TABLE \"seminars\" ENABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"ships\" ENABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" ENABLE TRIGGER ALL;ALTER TABLE \"squeaks\" ENABLE TRIGGER ALL;ALTER TABLE \"prisoners\" ENABLE TRIGGER ALL;ALTER TABLE \"sinks\" ENABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"speedometers\" ENABLE TRIGGER ALL;ALTER TABLE \"sponsors\" ENABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"subscribers\" ENABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" ENABLE TRIGGER ALL;ALTER TABLE \"tags\" ENABLE TRIGGER ALL;ALTER TABLE \"taggings\" ENABLE TRIGGER ALL;ALTER TABLE \"tasks\" ENABLE TRIGGER ALL;ALTER TABLE \"topics\" ENABLE TRIGGER ALL;ALTER TABLE \"toys\" ENABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" ENABLE TRIGGER ALL;ALTER TABLE \"translations\" ENABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" ENABLE TRIGGER ALL;ALTER TABLE \"tires\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" ENABLE TRIGGER ALL;ALTER TABLE \"variants\" ENABLE TRIGGER ALL;ALTER TABLE \"vertices\" ENABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" ENABLE TRIGGER ALL;ALTER TABLE \"circles\" ENABLE TRIGGER ALL;ALTER TABLE \"squares\" ENABLE TRIGGER ALL;ALTER TABLE \"triangles\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" ENABLE TRIGGER ALL;ALTER TABLE \"humans\" ENABLE TRIGGER ALL;ALTER TABLE \"faces\" ENABLE TRIGGER ALL;ALTER TABLE \"interests\" ENABLE TRIGGER ALL;ALTER TABLE \"zines\" ENABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" ENABLE TRIGGER ALL;ALTER TABLE \"wheels\" ENABLE TRIGGER ALL;ALTER TABLE \"countries\" ENABLE TRIGGER ALL;ALTER TABLE \"treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"liquid\" ENABLE TRIGGER ALL;ALTER TABLE \"molecules\" ENABLE TRIGGER ALL;ALTER TABLE \"electrons\" ENABLE TRIGGER ALL;ALTER TABLE \"weirds\" ENABLE TRIGGER ALL;ALTER TABLE \"nodes\" ENABLE TRIGGER ALL;ALTER TABLE \"trees\" ENABLE TRIGGER ALL;ALTER TABLE \"hotels\" ENABLE TRIGGER ALL;ALTER TABLE \"departments\" ENABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"chefs\" ENABLE TRIGGER ALL;ALTER TABLE \"recipes\" ENABLE TRIGGER ALL;ALTER TABLE \"recipients\" ENABLE TRIGGER ALL;ALTER TABLE \"records\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" ENABLE TRIGGER ALL;ALTER TABLE \"users\" ENABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" ENABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" ENABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" ENABLE TRIGGER ALL;ALTER TABLE \"defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" ENABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" ENABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" ENABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" ENABLE TRIGGER ALL",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation",
+      "line": 341,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_out_of_order",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_out_of_order",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 354,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_blank_values",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_blank_values",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_large_index",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_large_index",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 376,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [\"The Street\", \"The City\", \"The Country\"] to address (ArgumentError)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 383,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "address",
+          "value": "address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_missing_values",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_missing_values",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [\"The City\", \"The Country\"] to address (ArgumentError)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "address",
+          "value": "address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2004-06-24",
+          "value": "2004-06-24",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_all_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_all_empty",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day_and_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day_and_month",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day_and_year",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day_and_year",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_month",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_year",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_year",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_year_and_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_year_and_month",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 69,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion",
+      "line": 252,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 253,
+          "expected": "2000-01-02T00:24:00.000000Z",
+          "value": "2000-01-02T00:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 253,
+          "expected": "utc?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 253,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_date_if_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_date_if_empty",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_hour_if_blank",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_hour_if_blank",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_hour_if_missing",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_hour_if_missing",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 137,
+          "expected": "2004-12-12T00:12:02.000000Z",
+          "value": "2004-12-12T00:12:02.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 24] to written_on (Provided hash {4=>16, 5=>24} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_empty_seconds",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_empty_seconds",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_invalid_time_params",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_invalid_time_params",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [2004, 6, 24, 2004, 36, 64] to written_on (argument out of range)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_no_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_no_date",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 24, 0] to written_on (Provided hash {4=>16, 5=>24, 6=>0} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_old_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_old_date",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1850-06-24 16:24:00",
+          "value": "1850-06-24 16:24:00",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 12, 2] to written_on (Provided hash {4=>16, 5=>12, 6=>2} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes",
+      "line": 234,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 235,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "at": 235,
+          "expected": "time_zone",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": "2004-06-24T23:24:00.000000Z",
+          "value": "2004-06-24T23:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 208,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 222,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "at": 222,
+          "expected": "time_zone",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_utc",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_utc",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 179,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_date_and_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_date_and_time_attribute",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 314,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 13,
+          "value": 13,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 55,
+          "value": 55,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_date_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_date_attribute",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_time_attribute",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_time_but_not_date_on_date_field",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_time_but_not_date_on_date_field",
+      "line": 335,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [13, 55] to written_on (Provided hash {4=>13, 5=>55} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

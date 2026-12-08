@@ -132,6 +132,7 @@ pub mod prelude {
     };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
+    pub use crate::write::PartialRow as _;
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
