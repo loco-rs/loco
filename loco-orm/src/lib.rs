@@ -56,6 +56,8 @@ pub mod guide {
 #[doc(hidden)]
 pub mod scope;
 pub mod serialized;
+pub mod serializable;
+pub use serializable::{to_json_list, Serializable, Spec};
 pub use model::{secure_token, SecureToken};
 pub use integration::{parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam};
 pub use password::{password, Passwords, SecurePassword};
