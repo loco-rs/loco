@@ -13,7 +13,9 @@ pub struct Book {
     pub order_id: Id<Order>,
 }
 
-fn main() {
-    let book = Book::new().order_id(Id::new(1));
-    Order::new().set(Order::book, &book);
+// A real stored `Book`, so the only error is the `has_one`.
+fn probe(book: &Book) {
+    Order::new().set(Order::book, book);
 }
+
+fn main() {}

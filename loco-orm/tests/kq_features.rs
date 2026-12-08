@@ -46,7 +46,9 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 12] = [
+const SQLITE_DDL: [&str; 14] = [
+    "CREATE TABLE kq_folders (folder_no INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_folder_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, folder_id INTEGER NOT NULL)",
     "CREATE TABLE kq_threads (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL)",
     "CREATE TABLE kq_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, thread_id INTEGER NOT NULL)",
     "CREATE TABLE kq_posts2 (blog_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (blog_id, id))",
@@ -60,7 +62,11 @@ const SQLITE_DDL: [&str; 12] = [
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
 ];
-const POSTGRES_DDL: [&str; 24] = [
+const POSTGRES_DDL: [&str; 28] = [
+    "DROP TABLE IF EXISTS kq_folders",
+    "DROP TABLE IF EXISTS kq_folder_items",
+    "CREATE TABLE kq_folders (folder_no bigserial PRIMARY KEY, shop_id integer NOT NULL)",
+    "CREATE TABLE kq_folder_items (id bigserial PRIMARY KEY, shop_id integer NOT NULL, folder_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS kq_threads",
     "DROP TABLE IF EXISTS kq_replies",
     "DROP TABLE IF EXISTS kq_posts2",
@@ -268,7 +274,7 @@ pub struct Remark {
 }
 
 /// A foreign key derived from `query_constraints` (Rails `derive_fk_query_constraints`): the key's place
-/// takes `<owner>_<key>` and the other constraint column keeps its name on the target.
+/// takes `<owner>_id` and the other constraint column keeps its name on the target.
 #[model(table = "kq_threads", query_constraints = (blog_id, id))]
 #[has_many(replies: Reply)]
 pub struct Thread {
@@ -281,6 +287,24 @@ pub struct Reply {
     pub id: Id<Reply>,
     pub blog_id: i32,
     pub thread_id: Id<Thread>,
+}
+
+/// The same derivation over a key that is not called `id`: Rails names the foreign key
+/// `model_name.foreign_key`, so the target's column is `folder_id`, not `folder_folder_no`.
+#[model(table = "kq_folders", query_constraints = (shop_id, folder_no))]
+#[has_many(items: FolderItem)]
+pub struct Folder {
+    #[key]
+    #[column(default)]
+    pub folder_no: i64,
+    pub shop_id: i32,
+}
+
+#[model(table = "kq_folder_items")]
+pub struct FolderItem {
+    pub id: Id<FolderItem>,
+    pub shop_id: i32,
+    pub folder_id: i64,
 }
 
 /// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
@@ -415,6 +439,41 @@ async fn guide_derived_fk(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// The derived name with a key that is not `id`: `folder_id` plus the other constraint column, and
+/// the link reads the owner's `(shop_id, folder_no)`.
+async fn guide_derived_fk_named_key(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let folder = Folder::new().shop_id(1).create(db).await?;
+    let other = Folder::new().shop_id(2).create(db).await?;
+    let mine = FolderItem::new()
+        .shop_id(1)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    FolderItem::new()
+        .shop_id(2)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    let theirs = FolderItem::new()
+        .shop_id(2)
+        .folder_id(other.folder_no)
+        .create(db)
+        .await?;
+    let (held, sql) = sent(&log, folder.related(Folder::items).all(db)).await?;
+    assert_eq!(held, [mine]);
+    assert!(
+        sql[0].contains(r#""kq_folder_items"."shop_id" = "#)
+            && sql[0].contains(r#""kq_folder_items"."folder_id" = "#)
+            && !sql[0].contains("folder_folder_no"),
+        "{sql:?}"
+    );
+    assert_eq!(other.related(Folder::items).all(db).await?, [theirs]);
+    Ok(())
+}
+
 /// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
 async fn guide_draft_set(db: &Db) -> Result<()> {
     let post = Post2::new().blog_id(4).id(9).create(db).await?;
@@ -438,6 +497,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_draft_reads(db).await?;
     guide_draft_disable_joins(db).await?;
     guide_derived_fk(db).await?;
+    guide_derived_fk_named_key(db).await?;
     guide_draft_set(db).await?;
     Ok(())
 }
@@ -467,5 +527,7 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_articles").run(&db).await?;
     raw::execute("DROP TABLE kq_remarks").run(&db).await?;
     raw::execute("DROP TABLE kq_notes").run(&db).await?;
+    raw::execute("DROP TABLE kq_folders").run(&db).await?;
+    raw::execute("DROP TABLE kq_folder_items").run(&db).await?;
     Ok(())
 }
