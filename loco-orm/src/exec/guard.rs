@@ -76,6 +76,9 @@ macro_rules! guard {
             fn __verified(&self, key: String) {
                 self.inner.__verified(key);
             }
+            fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+                self.inner.__hooks()
+            }
             fn __pool(&self) -> Option<&Db> {
                 self.inner.__pool()
             }

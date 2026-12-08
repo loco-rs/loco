@@ -17,7 +17,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use loco_orm::{raw, ConnectOptions, Db, FixedClock, Timestamp, Transaction};
+use loco_orm::{raw, Clock, ConnectOptions, Db, FixedClock, MessageVerifiers, Timestamp, Transaction};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
 use serde_json::Value;
 use sqlx::{Connection as _, Executor as _};
 
@@ -34,6 +36,8 @@ pub struct Cx {
     id: String,
     /// The throwaway database of an isolated PostgreSQL test.
     private: Option<String>,
+    /// The clock of a [`Cx::travelling`] test.
+    travel: Option<Arc<TravelClock>>,
     /// Dropping this (with the `Cx`) disarms the watchdog thread of [`watchdog`].
     _watchdog: std::sync::mpsc::Sender<()>,
 }
@@ -45,6 +49,28 @@ impl std::fmt::Debug for Cx {
             .field("dialect", &self.dialect)
             .finish_non_exhaustive()
     }
+}
+
+/// A clock `Cx::travel` moves (Rails `travel 2.minutes`): the wall clock plus an offset.
+struct TravelClock {
+    millis: AtomicI64,
+}
+
+/// What the pool is given as its clock.
+struct SharedClock(Arc<TravelClock>);
+
+impl Clock for SharedClock {
+    fn now(&self) -> Timestamp {
+        chrono::Utc::now()
+            + chrono::Duration::milliseconds(self.0.millis.load(Ordering::SeqCst))
+    }
+}
+
+/// The `Cx`'s way of choosing a clock: the system's, a fixed instant, or a movable one.
+enum ClockChoice {
+    System,
+    At(Timestamp),
+    Travel(Arc<TravelClock>),
 }
 
 /// Tests in one process run one at a time: the SQL capture and the oracle state
@@ -134,7 +160,32 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn new(fixtures: &[&str]) -> Self {
-        Self::open_with(fixtures, false, false, None).await
+        Self::open_with(fixtures, false, false, ClockChoice::System).await
+    }
+
+    /// An ActiveRecord-area test whose clock [`Cx::travel`] moves (Rails `travel 2.minutes`).
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn travelling(fixtures: &[&str]) -> Self {
+        let clock = Arc::new(TravelClock {
+            millis: AtomicI64::new(0),
+        });
+        let mut cx = Self::open_with(fixtures, false, false, ClockChoice::Travel(clock.clone())).await;
+        cx.travel = Some(clock);
+        cx
+    }
+
+    /// Rails `travel duration`: every clock reading of this test's pool moves on by `by`.
+    ///
+    /// # Panics
+    /// When the test was not opened with [`Cx::travelling`].
+    pub fn travel(&self, by: chrono::Duration) {
+        let clock = self
+            .travel
+            .as_ref()
+            .unwrap_or_else(|| panic!("oracle: `travel` needs `Cx::travelling`"));
+        clock.millis.fetch_add(by.num_milliseconds(), Ordering::SeqCst);
     }
 
     /// An ActiveRecord-area test whose clock stands at `now` (Rails `travel_to`): every
@@ -143,7 +194,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn at(fixtures: &[&str], now: Timestamp) -> Self {
-        Self::open_with(fixtures, false, false, Some(now)).await
+        Self::open_with(fixtures, false, false, ClockChoice::At(now)).await
     }
 
     /// An Arel-area test: the `FakeRecord` schema, no fixtures.
@@ -151,7 +202,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn arel() -> Self {
-        Self::open_with(&[], true, false, None).await
+        Self::open_with(&[], true, false, ClockChoice::System).await
     }
 
     /// An ActiveRecord-area test that commits for real: its own database, so what it
@@ -163,7 +214,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn isolated(fixtures: &[&str]) -> Self {
-        let mut cx = Self::open_with(fixtures, false, true, None).await;
+        let mut cx = Self::open_with(fixtures, false, true, ClockChoice::System).await;
         if cx.private.is_some() && !cx.fixtures.is_empty() {
             let tx = cx.tx().await;
             tx.commit()
@@ -178,7 +229,7 @@ impl Cx {
         fixtures: &[&str],
         arel: bool,
         isolated: bool,
-        clock: Option<Timestamp>,
+        clock: ClockChoice,
     ) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
@@ -202,17 +253,23 @@ impl Cx {
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
         let mut private = None;
         let db = match dialect {
-            Dialect::Sqlite => sqlite(arel, &fixtures, clock).await,
+            Dialect::Sqlite => sqlite(arel, &fixtures, &clock).await,
             Dialect::Postgres if isolated => {
                 let (db, name) = postgres_private(&id).await;
                 private = Some(name);
                 db
             }
-            Dialect::Postgres => postgres(arel, clock).await,
+            Dialect::Postgres => postgres(arel, &clock).await,
         };
         db.on_statement(crate::sql::record);
+        // Rails' `ActiveRecord.message_verifiers = MessageVerifiers.new { "secret" }` (signed_id_test,
+        // token_for_test); a test of the unconfigured case calls `set_message_verifiers(none())`.
+        db.set_message_verifiers(
+            MessageVerifiers::new("secret").unwrap_or_else(|e| panic!("oracle: verifiers: {e}")),
+        );
         std::mem::forget(opening);
         Self {
+            travel: None,
             db,
             dialect,
             fixtures,
@@ -335,12 +392,17 @@ fn statements(script: &str) -> impl Iterator<Item = &str> {
 
 // ---- SQLite -----------------------------------------------------------------------
 
-async fn sqlite(arel: bool, fixtures: &[Fixture], clock: Option<Timestamp>) -> Db {
+fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
+    match clock {
+        ClockChoice::System => options,
+        ClockChoice::At(at) => options.clock(FixedClock(*at)),
+        ClockChoice::Travel(shared) => options.clock(SharedClock(shared.clone())),
+    }
+}
+
+async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice) -> Db {
     let options = ConnectOptions::new("sqlite::memory:");
-    let db = Db::connect_with(match clock {
-        Some(at) => options.clock(FixedClock(at)),
-        None => options,
-    })
+    let db = Db::connect_with(with_clock(options, clock))
     .await
     .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
     let schema: &str = if arel { AREL_SCHEMA } else { sqlite_schema() };
@@ -426,7 +488,7 @@ fn fnv(parts: &[&str]) -> u64 {
 /// The per-process clone, built on first use.
 static PG_DB: Mutex<Option<String>> = Mutex::new(None);
 
-async fn postgres(arel: bool, clock: Option<Timestamp>) -> Db {
+async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
     let existing = PG_DB.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let name = if let Some(n) = existing {
         n
@@ -443,10 +505,7 @@ async fn postgres(arel: bool, clock: Option<Timestamp>) -> Db {
         ""
     };
     let options = ConnectOptions::new(pg_url(&name, extra)).max_connections(2);
-    Db::connect_with(match clock {
-        Some(at) => options.clock(FixedClock(at)),
-        None => options,
-    })
+    Db::connect_with(with_clock(options, clock))
     .await
     .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
 }
@@ -457,7 +516,7 @@ static PG_TEMPLATE: Mutex<Option<String>> = Mutex::new(None);
 /// A database of its own, cloned from the template (see [`Cx::isolated`]).
 async fn postgres_private(id: &str) -> (Db, String) {
     // Builds the template (and the per-process clone) on first use.
-    drop(postgres(false, None).await);
+    drop(postgres(false, &ClockChoice::System).await);
     let tpl = PG_TEMPLATE
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

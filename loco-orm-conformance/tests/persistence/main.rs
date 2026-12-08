@@ -9,6 +9,7 @@ mod hb_gaps;
 mod fcp;
 mod p3b;
 mod rr;
+mod sg;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}

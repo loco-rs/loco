@@ -1,0 +1,59 @@
+error[E0277]: the trait bound `Lookup: TokenFor<Slug>` is not satisfied
+  --> tests/ui/sg_unknown_token_purpose.rs:19:31
+   |
+19 |     Slug::find_by_token_for::<Lookup, _>(token, db).await?;
+   |                               ^^^^^^ unsatisfied trait bound
+   |
+help: the trait `TokenFor<Slug>` is not implemented for `Lookup`
+      but trait `TokenFor<User>` is implemented for it
+  --> tests/ui/sg_unknown_token_purpose.rs:16:1
+   |
+16 | token_for!(pub Lookup for User = "lookup");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `User`, found `Slug`
+note: required by a bound in `find_by_token_for`
+  --> src/model/signed.rs
+   |
+   |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
+   |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`
+   = note: this error originates in the macro `token_for` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Lookup: TokenFor<Slug>` is not satisfied
+  --> tests/ui/sg_unknown_token_purpose.rs:19:5
+   |
+19 |     Slug::find_by_token_for::<Lookup, _>(token, db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `TokenFor<Slug>` is not implemented for `Lookup`
+      but trait `TokenFor<User>` is implemented for it
+  --> tests/ui/sg_unknown_token_purpose.rs:16:1
+   |
+16 | token_for!(pub Lookup for User = "lookup");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `User`, found `Slug`
+note: required by a bound in `GeneratesTokens::find_by_token_for::{anon_assoc#0}`
+  --> src/model/signed.rs
+   |
+   |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
+   |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for::{anon_assoc#0}`
+   = note: this error originates in the macro `token_for` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Lookup: TokenFor<Slug>` is not satisfied
+  --> tests/ui/sg_unknown_token_purpose.rs:19:53
+   |
+19 |     Slug::find_by_token_for::<Lookup, _>(token, db).await?;
+   |                                                     ^^^^^ unsatisfied trait bound
+   |
+help: the trait `TokenFor<Slug>` is not implemented for `Lookup`
+      but trait `TokenFor<User>` is implemented for it
+  --> tests/ui/sg_unknown_token_purpose.rs:16:1
+   |
+16 | token_for!(pub Lookup for User = "lookup");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `User`, found `Slug`
+note: required by a bound in `find_by_token_for`
+  --> src/model/signed.rs
+   |
+   |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
+   |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`
+   = note: this error originates in the macro `token_for` (in Nightly builds, run with -Z macro-backtrace for more info)

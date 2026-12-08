@@ -22,6 +22,8 @@ mod guard;
 mod explain;
 pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
+mod signing;
+pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 use tx_options::BeginPlan;
@@ -86,6 +88,7 @@ pub struct ConnectOptions {
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
+    verifiers: MessageVerifiers,
 }
 
 impl ConnectOptions {
@@ -112,6 +115,7 @@ impl ConnectOptions {
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
             query_logs: None,
+            verifiers: MessageVerifiers::none(),
         }
     }
 
@@ -286,6 +290,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn query_logs(mut self, logs: crate::query_logs::QueryLogs) -> Self {
         self.query_logs = Some(logs);
+        self
+    }
+
+    /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
+    /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
+    #[must_use]
+    pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
+        self.verifiers = verifiers;
         self
     }
 
@@ -853,6 +865,7 @@ impl Db {
             hooks.add(hook);
         }
         hooks.set_query_logs(options.query_logs);
+        hooks.set_verifiers(options.verifiers);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -955,6 +968,12 @@ impl Db {
     #[must_use]
     pub fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
+    }
+
+    /// Replace the pool's verifiers (see [`ConnectOptions::message_verifiers`]); every handle,
+    /// connection and transaction of this pool sees them.
+    pub fn set_message_verifiers(&self, verifiers: MessageVerifiers) {
+        self.inner.hooks.set_verifiers(verifiers);
     }
 
     /// A read-only executor: the replica pool when `replica_url` was given, the

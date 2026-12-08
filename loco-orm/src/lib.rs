@@ -64,6 +64,7 @@ pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
+    Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, Primary,
     NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
@@ -126,7 +127,7 @@ pub mod prelude {
     pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{
-        ExecutorGuards as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+        ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
