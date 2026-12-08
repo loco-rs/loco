@@ -1,4 +1,4 @@
-## 141. Store accessors' dirty methods (AT, D254)
+## 141. Store accessors' dirty methods and `filter_attributes` (AT, D254)
 
 **A store key.** Rails' `store :settings, accessors: [:color, :homepage]` is a field of the typed document
 `Json<Settings>`. Dirty tracking stays per column; a *key* is a typed projection of the document, declared once
@@ -55,5 +55,39 @@ assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
 assert_eq!(saved.key_before_last_save(Member::COLOR), Some("black".to_owned()));
 ```
 
+**`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
+value shows as `[FILTERED]`; NULL is never filtered. A model lists its own filters, which replace the default;
+`filter_attributes = []` filters nothing.
+
+```rust,ignore
+#[model(
+    table = "logins",
+    filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
+)]
+pub struct Login { /* id, name, password, auth_token */ }
+
+let shown = format!("{login:?}");   // Login { id: .., name: Some("David"), password: [FILTERED], auth_token: [FILTERED] }
+assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
+```
+
+| Rails pattern | loco-orm |
+|---|---|
+| a symbol or string (partial match on the name) | `AttrFilter::name_contains("auth")`, ignoring case; or exactly one column, `AttrFilter::column(Login::password)` |
+| a regexp | `AttrFilter::name_where(\|name\| re.is_match(name))` (loco-orm has no regex dependency) |
+| a proc | `AttrFilter::rewrite::<M>(\|column, text\| ..)`: the typed `ColumnRef<M>` and the value's `Debug` text; the result is printed as is |
+| `ActiveRecord::Base.filter_attributes = [..]` | `filter::set_default([..])`, a guard that restores the previous default when dropped (`.keep()` leaves it set) |
+
+```rust,ignore
+let _default = filter::set_default([AttrFilter::column(Plain::name)]);
+assert!(format!("{plain:?}").contains("name: [FILTERED]"));
+let _default = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| {
+    if column.is(Plain::name) { text.chars().rev().collect() } else { text }
+})]);
+```
+
+The default is one process-wide value (like Rails' `Base.filter_attributes`), so code that sets it concurrently
+must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is told apart from a mask.
+
 `tests/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
-`guide_store_saved_key_changes`).
+`guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
+`guide_name_patterns_and_rewrites`).

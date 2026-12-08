@@ -6,10 +6,10 @@
 //! (`AtTopic::heading`), so a read through an alias is a read through that const; the writer
 //! of a column is its own setter (there is no setter by alias). `serialize :content` is the
 //! JSON text of the text column, written and read by the port.
+use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Boolean, Computer, Developer};
-use loco_orm::raw;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
 use serde_json::Value;
@@ -515,11 +515,31 @@ async fn attribute_methods__test_attribute_present_with_booleans() {
 async fn attribute_methods__test_string_attribute_predicate() {
     let cx = Cx::new(FIXTURES).await;
     check("L563", &AtTopic::new().predicate(AtTopic::author_name));
-    check("L563", &AtTopic::new().author_name("").predicate(AtTopic::author_name));
-    check("L563", &AtTopic::new().author_name(" ").predicate(AtTopic::author_name));
-    check("L566", &AtTopic::new().author_name("Name").predicate(AtTopic::author_name));
+    check(
+        "L563",
+        &AtTopic::new()
+            .author_name("")
+            .predicate(AtTopic::author_name),
+    );
+    check(
+        "L563",
+        &AtTopic::new()
+            .author_name(" ")
+            .predicate(AtTopic::author_name),
+    );
+    check(
+        "L566",
+        &AtTopic::new()
+            .author_name("Name")
+            .predicate(AtTopic::author_name),
+    );
     for value in FALSE_VALUES {
-        check("L569", &AtTopic::new().author_name(value).predicate(AtTopic::author_name));
+        check(
+            "L569",
+            &AtTopic::new()
+                .author_name(value)
+                .predicate(AtTopic::author_name),
+        );
     }
     drop(cx);
 }
@@ -529,17 +549,34 @@ async fn attribute_methods__test_number_attribute_predicate() {
     let cx = Cx::new(FIXTURES).await;
     // `nil`, `0` and `"0"` (a typed attribute takes the number the string casts to).
     check("L575", &Developer::new().predicate(Developer::salary));
-    check("L575", &Developer::new().salary(0).predicate(Developer::salary));
-    check("L575", &Developer::new().salary(0).predicate(Developer::salary));
-    check("L578", &Developer::new().salary(1).predicate(Developer::salary));
-    check("L579", &Developer::new().salary(1).predicate(Developer::salary));
+    check(
+        "L575",
+        &Developer::new().salary(0).predicate(Developer::salary),
+    );
+    check(
+        "L575",
+        &Developer::new().salary(0).predicate(Developer::salary),
+    );
+    check(
+        "L578",
+        &Developer::new().salary(1).predicate(Developer::salary),
+    );
+    check(
+        "L579",
+        &Developer::new().salary(1).predicate(Developer::salary),
+    );
     drop(cx);
 }
 
 #[tokio::test]
 async fn attribute_methods__test_user_defined_text_attribute_predicate() {
     let cx = Cx::new(FIXTURES).await;
-    check("L600", &UserDefined::new().user_defined_text("text").predicate(UserDefined::user_defined_text));
+    check(
+        "L600",
+        &UserDefined::new()
+            .user_defined_text("text")
+            .predicate(UserDefined::user_defined_text),
+    );
     for value in FALSE_VALUES {
         check(
             "L604",

@@ -29,6 +29,7 @@ mod render;
 pub mod error;
 pub mod exec;
 pub mod expr;
+pub mod filter;
 pub mod insert_select;
 pub mod load;
 pub mod migrate;
@@ -92,12 +93,13 @@ pub use query::{
     InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
-pub use query::{aggregate_of, AggregateInfo, Composed, Writes};
+pub use query::{aggregate_of, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part, Writes};
 pub use present::{Attribute, Attributes};
 pub use serialized::{Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
+pub use filter::{AttrFilter, DefaultFilters};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, Member, NewValues, Owner, ManyRows,
@@ -112,6 +114,7 @@ pub mod prelude {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Db, Executor, Isolation, Transaction, TxOptions};
     pub use crate::expr::{Cond, Expr};
+    pub use crate::filter::AttrFilter;
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::validate::Validator;
@@ -195,6 +198,7 @@ pub mod __private {
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
+    pub use crate::filter::{Active as ActiveFilters, AttrFilter, Raw};
     pub use crate::write::{
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,

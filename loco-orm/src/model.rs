@@ -75,6 +75,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const SOFT_DELETE: Option<&'static str> = None;
 
+    /// `#[model(filter_attributes = [..])]` (D254): the model's own filters, replacing the default.
+    #[doc(hidden)]
+    #[must_use]
+    fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {
+        None
+    }
+
+    /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
+    /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
+    #[must_use]
+    fn attribute_for_inspect<C: Column<Model = Self>>(&self, column: C) -> String
+    where
+        C::Type: Debug,
+    {
+        crate::filter::attribute_for_inspect(self, column)
+    }
+
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
 

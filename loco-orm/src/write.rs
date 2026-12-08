@@ -1669,6 +1669,33 @@ impl<M: Model, T> Changes<M, T> {
         self.set(C::NAME, value.assign_node())
     }
 
+    /// Write the columns of an aggregate's decomposition (`composed_of` assignment, D254).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __parts(mut self, parts: Vec<crate::query::Part<M>>) -> Self {
+        for part in parts {
+            self = self.set(part.column, Node::Bind(part.bind));
+        }
+        self
+    }
+
+    /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
+    /// `customer.address` after assigning it).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __composed<V: crate::query::Composed<M>>(&self) -> Option<V> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
+        for (name, node) in &self.sets {
+            if let Node::Bind(bind) = node {
+                binds.push((*name, bind.clone()));
+            }
+        }
+        V::compose(&record.__with_binds(&binds))
+    }
+
     /// Set a polymorphic reference: its kind and its key.
     #[doc(hidden)]
     pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
