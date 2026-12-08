@@ -31,13 +31,44 @@ pub struct Account {
     pub firm_id: Id<Firm>,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+/// `has_many :tags, through: :links, dependent: :restrict_with_error`.
+#[model(table = "ag_docs")]
+#[has_many(links: Link)]
+#[has_many(tags: Tag, through = links, source = tag, dependent = restrict_with_error)]
+pub struct Doc {
+    pub id: Id<Doc>,
+}
+
+#[model(table = "ag_tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+}
+
+#[model(table = "ag_links")]
+#[belongs_to(doc: Doc)]
+#[belongs_to(tag: Tag)]
+pub struct Link {
+    pub id: Id<Link>,
+    pub doc_id: Id<Doc>,
+    pub tag_id: Id<Tag>,
+}
+
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE ag_docs (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE ag_tags (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE ag_links (id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id INTEGER NOT NULL, tag_id INTEGER NOT NULL)",
     "CREATE TABLE ag_firms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE ag_clients (id INTEGER PRIMARY KEY AUTOINCREMENT, firm_id INTEGER NOT NULL)",
     "CREATE TABLE ag_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, firm_id INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 12] = [
+    "DROP TABLE IF EXISTS ag_links",
+    "DROP TABLE IF EXISTS ag_docs",
+    "DROP TABLE IF EXISTS ag_tags",
+    "CREATE TABLE ag_docs (id bigserial PRIMARY KEY)",
+    "CREATE TABLE ag_tags (id bigserial PRIMARY KEY)",
+    "CREATE TABLE ag_links (id bigserial PRIMARY KEY, doc_id bigint NOT NULL, tag_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS ag_clients",
     "DROP TABLE IF EXISTS ag_accounts",
     "DROP TABLE IF EXISTS ag_firms",
@@ -87,6 +118,23 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     firm.delete(db).await?;
     assert_eq!(Firm::query().count(db).await?, 0);
+
+    // through: the check runs on what the join reaches; a join row to a tag blocks, and none
+    // lets the delete through.
+    let doc = Doc::new().create(db).await?;
+    let tag = Tag::new().create(db).await?;
+    Link::new().doc_id(doc.id).tag_id(tag.id).create(db).await?;
+    let err = doc.clone().delete(db).await.unwrap_err();
+    assert_eq!(
+        err.validation()
+            .expect("a validation error")
+            .full_messages(),
+        ["Cannot delete record because dependent tags exist"]
+    );
+    assert_eq!(Doc::query().count(db).await?, 1);
+    Link::filter(Link::doc_id.eq(doc.id)).delete_all(db).await?;
+    doc.delete(db).await?;
+    assert_eq!(Doc::query().count(db).await?, 0);
     Ok(())
 }
 
