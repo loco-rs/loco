@@ -166,3 +166,28 @@ pub struct NqBook {
     pub name: Option<String>,
 }
 crate::ser_model!(NqBook);
+
+// ---- Author with books (transactions retry row) ------------------------------------------------
+
+/// `Author` with every column Rails records, and `has_many :books`.
+#[model(table = "authors")]
+#[has_many(books: NqOwnedBook, foreign_key = author_id)]
+pub struct NqFullAuthor {
+    pub id: Id<NqFullAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(NqFullAuthor);
+
+/// `Book`: `belongs_to :author`.
+#[model(table = "books")]
+#[belongs_to(author: NqFullAuthor)]
+pub struct NqOwnedBook {
+    pub id: Id<NqOwnedBook>,
+    pub author_id: Option<Id<NqFullAuthor>>,
+}
+crate::ser_model!(NqOwnedBook);
