@@ -50,7 +50,7 @@ async fn filter_attributes__test_filter_attributes_affects_attribute_for_inspect
         // Rails records an opaque `InspectionMask` here, so the oracle check is a skip: the text is the
         // test's own literal (`filter_attributes_test.rb:37`).
         check("L37", &shown);
-        assert_eq!(shown, "[FILTERED]");
+        check_match("L37", &shown, r"^\[FILTERED\]$");
     }
 }
 
