@@ -17,7 +17,7 @@ pub struct BeSaveTopic {
 }
 
 impl Callbacks for BeSaveTopic {
-    async fn before_write_in<E: Executor>(
+    async fn before_write_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         op: Op,
         db: &E,
@@ -36,7 +36,7 @@ pub struct BeDestroyTopic {
 }
 
 impl Callbacks for BeDestroyTopic {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
         Book::new().create(db).await?;
         Err(Error::aborted::<Self>(Op::Delete))
     }
