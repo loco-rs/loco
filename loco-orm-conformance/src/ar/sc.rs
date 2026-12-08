@@ -196,6 +196,8 @@ macro_rules! eager_developer {
         #[has_and_belongs_to_many(
             projects: EagerProject,
             join_table = "developers_projects",
+            foreign_key = "developer_id",
+            association_foreign_key = "project_id",
             scope = |q| q.order_by(EagerProject::id.asc())
         )]
         pub struct $name {
