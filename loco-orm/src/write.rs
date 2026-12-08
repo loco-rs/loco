@@ -1554,6 +1554,7 @@ pub struct OneRow(());
 pub struct ManyRows(());
 
 /// What a changeset writes to.
+#[derive(Clone)]
 enum Target<M> {
     Record(M),
     Query(Box<SelectAst>),
@@ -1575,6 +1576,22 @@ pub struct Changes<M, T> {
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
     _target: PhantomData<fn() -> T>,
+}
+
+impl<M: Clone, T> Clone for Changes<M, T> {
+    fn clone(&self) -> Self {
+        Self {
+            sets: self.sets.clone(),
+            forced: self.forced.clone(),
+            accepted: self.accepted.clone(),
+            target: self.target.clone(),
+            skip_validation: self.skip_validation,
+            contexts: self.contexts,
+            no_touch: self.no_touch,
+            expect_lock: self.expect_lock,
+            _target: PhantomData,
+        }
+    }
 }
 
 impl<M: Model, T> Changes<M, T> {
@@ -1660,6 +1677,32 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             Target::Record(record) => Some(record),
             Target::Query(_) => None,
         }
+    }
+
+    /// `touch` of the record this changeset is for (Rails `record.touch` while `record.changed?`): the
+    /// stamps are written, the pending changes are not, and the changeset still holds them.
+    pub async fn touch_saved<E>(&self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let record = self.__record().ok_or(Error::Unsupported {
+            feature: "touch of a changeset over many rows",
+            dialect: db.dialect(),
+        })?;
+        crate::model::Record::touch_saved(record, db).await
+    }
+
+    /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
+    pub(crate) fn pending(record: M, changes: &[AttributeChange<M>]) -> Self {
+        let mut pending = Self::for_record(record);
+        for change in changes {
+            let name = change.column().name();
+            let managed = M::UPDATED_AT.contains(&name) || M::LOCK_VERSION == Some(name);
+            if let (false, Some(now)) = (managed, change.now_bind()) {
+                pending.sets.push((name, Node::Bind(now.clone())));
+            }
+        }
+        pending
     }
 
     pub(crate) fn for_record(record: M) -> Self {
@@ -1902,6 +1945,33 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.forced.retain(|(name, _)| *name != C::NAME);
         self.accepted.retain(|(name, _)| *name != C::NAME);
         self
+    }
+
+    /// Assign the record's key (Rails `person.id = 42`): the statement is `UPDATE .. SET
+    /// key = <new> WHERE key = <stored>`. A composite key takes the tuple. `attribute_was`
+    /// still answers the stored key and `attribute` the assigned one (D240).
+    #[must_use]
+    pub fn rekey(mut self, key: impl Into<M::Key>) -> Self {
+        let key: M::Key = key.into();
+        let binds = match key.to_bind() {
+            Bind::Row(items) => items,
+            one => vec![one],
+        };
+        for (column, bind) in M::KEY_COLUMNS.iter().zip(binds) {
+            self.sets.retain(|(name, _)| name != column);
+            self.sets.push((column, Node::Bind(bind)));
+        }
+        self
+    }
+
+    /// Whether the changeset changes the relation's link (Rails `parent_changed?` of a
+    /// `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
+    #[must_use]
+    pub fn association_changed<R: crate::load::Relation<Source = M>>(&self, _relation: R) -> bool {
+        let columns = assoc::link_columns::<R>();
+        self.changes()
+            .iter()
+            .any(|c| columns.contains(&c.column().name()))
     }
 
     /// Drop every pending change (Rails `restore_attributes`).

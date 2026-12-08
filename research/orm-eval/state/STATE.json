@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 64 green and pushed (MG + D238). Batch 65 queue: PF 5b6fdb94, RR r5 b02805d6. DJ, DT, BX sent back; AU r5, MU r1, M2, DY, SG running.",
+  "step": "Verify 66 green and pushed (SG + DY + D244; merge fix 9d511008 re-blesses 3 probes). Batch 67 queue: DJ 7f117c68, M2 f35e5b0 (+D245), BX af145018, DT 8958aa14. Running: HY, CK, MU r2, AU r6, SC, MS, EP, VI, MI.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -386,7 +386,7 @@
       "decision": "D243",
       "guide": "133",
       "merged": false,
-      "status": "running (composite-key gap slugs, ~66 rows)"
+      "status": "running; own final verify"
     },
     "G2": {
       "status": "merged",
@@ -417,8 +417,11 @@
       "decision": "D192"
     },
     "SC": {
-      "status": "merged e19772f (verify 49 green)",
-      "decision": "D193"
+      "where": "cloud session_01GMTETiAS12rk3nkzXFNfxL",
+      "decision": "D246",
+      "guide": "134",
+      "merged": false,
+      "status": "running (default scopes, named-scope composition; branch claude/orm-unit-sc2)"
     },
     "NA": {
       "status": "merged 83f8ddb (verify green: sqlite 2709, pg 2757)",
@@ -478,7 +481,7 @@
       "decision": "D208"
     },
     "AU": {
-      "status": "merged v63",
+      "status": "r6 running",
       "decision": "D209",
       "merged": true
     },
@@ -568,7 +571,7 @@
       "where": "cloud",
       "decision": "D227",
       "merged": false,
-      "status": "r1 sent back (6d482ec)"
+      "status": "r2 running (own verify)"
     },
     "MG": {
       "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
@@ -585,17 +588,20 @@
     "DJ": {
       "where": "cloud session_01GMTETihHdyqdbwGGYrC8yw",
       "decision": "D231",
-      "merged": false
+      "merged": false,
+      "status": "accepted 7f117c68; merges in verify 67"
     },
     "DT": {
       "where": "cloud session_01GMTEThPsrTnTSnpkfgkez9",
       "decision": "D235",
-      "merged": false
+      "merged": false,
+      "status": "accepted r1 8958aa14; merges in verify 67 (wins the DY overlap rows)"
     },
     "BX": {
       "where": "cloud session_01GMTETfUUNhQXCuj422Acpk",
       "decision": "D236",
-      "merged": false
+      "merged": false,
+      "status": "accepted af145018; merges in verify 67"
     },
     "PF": {
       "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
@@ -608,32 +614,60 @@
       "decision": "D239",
       "guide": "130",
       "merged": false,
-      "status": "running (migration remainders, 49 rows)"
+      "status": "accepted f35e5b0 (+D245 InvalidMigrationTimestamp mapping at merge); merges in verify 67"
     },
     "DY": {
       "where": "cloud session_01GMTETgDnMSfYrpeCmjcPnW",
       "decision": "D240",
       "guide": "131",
-      "merged": false,
-      "status": "accepted f0344e0 (r1 fixes); queued for verify 66; DT owns overlap rows (reload_association_cache needs probe/SPEC at DT review)"
+      "merged": true,
+      "status": "merged 2dbc1679; green in verify 66"
     },
     "SG": {
       "where": "cloud session_01GMTETfnGwUkPn9TnBRJyf7",
       "decision": "D241",
       "guide": "132",
-      "merged": false,
-      "status": "accepted b98560fa (r1 fixes: one spelling for hex/base64url); queued for verify 66; mapping InvalidSignature at merge"
+      "merged": true,
+      "status": "merged 73b3320e (+D244 mapping 7bac7f00); green in verify 66"
     },
     "HY": {
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
       "decision": "D242",
       "merged": false,
-      "status": "running (56/60 port rows with no test fn; 107/23 rails_skipped all-skip rows -> dialects triage)"
+      "status": "running; own final verify on 3a90a0a"
+    },
+    "MS": {
+      "where": "cloud session_01GMTETg78G7JmxDz7AgAnrq",
+      "decision": "D247",
+      "guide": "135",
+      "merged": false,
+      "status": "running (relation merge, select fragments, derived tables)"
+    },
+    "EP": {
+      "where": "cloud session_01GMTETiMxncVdbDKAxFmszY",
+      "decision": "D248",
+      "guide": "136",
+      "merged": false,
+      "status": "running (eager loading, preload statement shape)"
+    },
+    "VI": {
+      "where": "cloud session_01GMTETizDcVRF8FbYfUgHiR",
+      "decision": "D249",
+      "guide": "137",
+      "merged": false,
+      "status": "running (validation and error-message remainders)"
+    },
+    "MI": {
+      "where": "cloud session_01GMTETiwW9KdWjmvRGhD2si",
+      "decision": "D250",
+      "guide": "138",
+      "merged": false,
+      "status": "running (migrator runtime, schema cache, result objects)"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 65,
+  "last_green": 66,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -684,6 +718,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D244",
+  "next_decision": "D251",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

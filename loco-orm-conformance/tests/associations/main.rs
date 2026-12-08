@@ -8,6 +8,7 @@
 
 mod common;
 mod rr;
+mod dy;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations;

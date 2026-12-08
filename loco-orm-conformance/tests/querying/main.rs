@@ -50,6 +50,7 @@ mod query_cache;
 mod query_logs;
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.
 mod relation;
+mod dy;
 /// `relation/and_test.rb`: 3 manifest rows, 1 `port`.
 mod relation__and;
 /// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.

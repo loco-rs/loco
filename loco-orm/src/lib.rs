@@ -64,18 +64,19 @@ pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
+    Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, Primary,
     NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
-pub use exec::{AsDbError, Isolation, Retry, TxOptions};
+pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
 pub use expr::{
-    escape_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
-    RowCompare, Sort, Text, Window,
+    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
+    RowCompare, Sort, Text, Window, sanitize_like,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
+    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
@@ -126,7 +127,7 @@ pub mod prelude {
     pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{
-        ExecutorGuards as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+        ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
@@ -186,6 +187,7 @@ pub mod __private {
     pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
+    pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::{
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,

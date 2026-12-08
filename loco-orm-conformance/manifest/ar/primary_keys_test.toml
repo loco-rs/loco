@@ -88,8 +88,8 @@ area = "persistence"
 ruby = "test_id_was"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -486,8 +486,8 @@ area = "persistence"
 ruby = "test_id_was_composite"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R11)"]
 
 [[test]]

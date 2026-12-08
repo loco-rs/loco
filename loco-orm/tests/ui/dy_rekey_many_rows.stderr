@@ -1,0 +1,12 @@
+error[E0599]: no method named `rekey` found for struct `PostChanges<ManyRows>` in the current scope
+ --> tests/ui/dy_rekey_many_rows.rs:5:47
+  |
+5 |     let _ = Post::query().all_rows().change().rekey(Id::<Post>::new(1));
+  |                                               ^^^^^ method not found in `PostChanges<ManyRows>`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `rekey` not found for this struct
+  |
+  = note: the method was found for `PostChanges<OneRow>`

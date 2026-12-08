@@ -482,7 +482,8 @@ area = "querying"
 ruby = "test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(optimizer-hints)"
+status = "port"
+decision = "D240"
 tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]
@@ -492,7 +493,8 @@ area = "querying"
 ruby = "test_does_not_duplicate_optimizer_hints_on_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(optimizer-hints)"
+status = "port"
+decision = "D240"
 tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]

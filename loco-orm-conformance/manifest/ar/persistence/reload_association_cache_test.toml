@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_reload_sets_correct_owner_for_association_cache"
 class = "ReloadAssociationCacheTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R18)", "spec:type-guaranteed:no-association-cache"]
 
