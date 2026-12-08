@@ -1612,7 +1612,6 @@ class = "RelationTest"
 kind = "def"
 status = "port"
 decision = "D394"
-tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"

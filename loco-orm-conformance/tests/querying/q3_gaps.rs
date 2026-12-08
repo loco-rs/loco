@@ -3,8 +3,8 @@
 
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::oracle::known_gap;
-use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn relations__test_preloading_with_associations_default_scopes_and_merges() {
@@ -29,8 +29,18 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `order1 = Cpk::Order.create!(id: [1, 1])`, `order2 = Cpk::Order.create!(id: [1, 2])`.
-    let order1 = KqOrder::new().shop_id(Some(1)).id(1).create(&tx).await.unwrap();
-    let order2 = KqOrder::new().shop_id(Some(1)).id(2).create(&tx).await.unwrap();
+    let order1 = KqOrder::new()
+        .shop_id(Some(1))
+        .id(1)
+        .create(&tx)
+        .await
+        .unwrap();
+    let order2 = KqOrder::new()
+        .shop_id(Some(1))
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
     // `Cpk::Book.create!(id: [2, 1], order: order1)`.
     order1
         .assoc(KqOrder::books)
@@ -53,4 +63,3 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
     .await;
     check("L1743", &loaded);
 }
-

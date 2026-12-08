@@ -6263,3 +6263,5 @@ The closure receives each row's changeset and returns it with the columns to wri
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
 `update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
 `relation.update(ids, attrs_list)` is `update_ids` above.
+
+A row compared with exactly one tuple renders as Rails writes it: `(a, b).in_list([(1, 2)])` is `a = ? AND b = ?` and `not_in_list` is `NOT (a = ? AND b = ?)`; two or more tuples stay `(a, b) IN ((..), (..))`.
