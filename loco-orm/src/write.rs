@@ -4,7 +4,7 @@
 mod assoc;
 mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
-mod graph;
+pub(crate) mod graph;
 mod nested;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,

@@ -52,8 +52,8 @@ ruby = "test_unabstracted_database_dependent_types"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_native_decimal_insert_manual_vs_automatic"
@@ -83,8 +83,8 @@ ruby = "test_change_column_with_new_precision_and_scale"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_change_column_preserve_other_column_precision_and_scale"
@@ -94,8 +94,8 @@ ruby = "test_change_column_preserve_other_column_precision_and_scale"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_native_types"
@@ -115,6 +115,6 @@ ruby = "test_out_of_range_limit_should_raise"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["t1e:was:port", "pp:was:compile-fail"]

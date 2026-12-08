@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/statement_invalid_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "statement_invalid__test_message_contains_no_sql"

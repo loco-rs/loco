@@ -1067,4 +1067,3 @@ ruby = "test_.in_batches_with_scope_and_multiple_column_ordering_and_using_compo
 class = "EachTest"
 kind = "test"
 status = "port"
-

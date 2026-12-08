@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/i18n_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "i18n__test_translated_model_attributes"

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/forbidden_attributes_protection_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_assignment"

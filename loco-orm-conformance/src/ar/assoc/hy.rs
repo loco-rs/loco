@@ -291,3 +291,114 @@ pub struct HyNode {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(HyNode);
+
+// ---- `reflection_test.rb`: the option rules of a reflection ------------------------------------
+
+/// Models named as Rails names them, so a described relation reads `active_record: "Pirate"`.
+pub mod refl {
+    use loco_orm::prelude::*;
+    use loco_orm::Model;
+
+    use crate::ar::assoc::a2::{Bird, Parrot, Ship};
+    use crate::ar::assoc::e4::Matey;
+    use crate::schema::b::Bulb;
+
+    /// `Pirate` (`pirate.rb`): all 19 of its relations, in the file's order. The autosave ones are
+    /// those `accepts_nested_attributes_for` makes; the rest carry no option.
+    #[model(table = "pirates")]
+    #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
+    #[belongs_to(non_validated_parrot: Parrot, foreign_key = parrot_id)]
+    #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave, validate)]
+    #[has_and_belongs_to_many(non_validated_parrots: Parrot, join_table = "parrots_pirates")]
+    #[has_and_belongs_to_many(parrots_with_method_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_and_belongs_to_many(parrots_with_proc_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_and_belongs_to_many(autosaved_parrots: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_many(treasures: Treasure, as = looter)]
+    #[has_many(treasure_estimates: PriceEstimate, through = treasures, source = price_estimates)]
+    #[has_one(ship: Ship, foreign_key = pirate_id, autosave)]
+    #[has_one(update_only_ship: Ship, foreign_key = pirate_id, autosave)]
+    #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
+    #[has_many(birds: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_method_callbacks: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_proc_callbacks: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_reject_all_blank: Bird, foreign_key = pirate_id, autosave)]
+    #[has_one(foo_bulb: Bulb, foreign_key = car_id, scope = |q| q.filter(Bulb::name.eq("foo")))]
+    #[has_many(mateys: Matey, foreign_key = pirate_id)]
+    #[has_one(attacker_matey: Matey, foreign_key = target_id)]
+    pub struct Pirate {
+        pub id: Id<Pirate>,
+        pub parrot_id: Option<Id<Parrot>>,
+    }
+    crate::ser_model!(Pirate);
+
+    /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_many :price_estimates, as: :estimate_of`.
+    #[model(table = "treasures")]
+    #[has_many(price_estimates: PriceEstimate, as = estimate_of)]
+    pub struct Treasure {
+        pub id: Id<Treasure>,
+        pub name: Option<String>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[morph_to(Pirate)]
+        pub looter: Looter,
+        pub ship_id: Option<i64>,
+    }
+    crate::ser_model!(Treasure);
+
+    /// `PriceEstimate`: `belongs_to :estimate_of, polymorphic: true`.
+    #[model(table = "price_estimates")]
+    pub struct PriceEstimate {
+        pub id: Id<PriceEstimate>,
+        #[morph_to(Treasure)]
+        pub estimate_of: EstimateOf,
+        pub price: Option<i32>,
+        pub currency: Option<String>,
+    }
+    crate::ser_model!(PriceEstimate);
+
+    /// `Client`: the target of `Firm`'s relations (table `companies`).
+    #[model(table = "companies")]
+    pub struct Client {
+        pub id: Id<Client>,
+        pub firm_id: Option<Id<Firm>>,
+    }
+    crate::ser_model!(Client);
+
+    /// `Firm`: one relation of each kind per option set `ActiveRecord::Reflection.create(kind,
+    /// name, nil, options, Firm)` is given: none, `validate: true`, `autosave: true`, and
+    /// `autosave: true, validate: false`.
+    #[model(table = "companies")]
+    #[has_many(clients: Client, foreign_key = firm_id)]
+    #[has_many(clients_validate: Client, foreign_key = firm_id, validate)]
+    #[has_many(clients_autosave: Client, foreign_key = firm_id, autosave)]
+    #[has_many(clients_never: Client, foreign_key = firm_id, autosave, validate = false)]
+    #[has_one(client: Client, foreign_key = firm_id)]
+    #[has_one(client_validate: Client, foreign_key = firm_id, validate)]
+    #[has_one(client_autosave: Client, foreign_key = firm_id, autosave)]
+    #[has_one(client_never: Client, foreign_key = firm_id, autosave, validate = false)]
+    #[belongs_to(owner: Client, foreign_key = client_of)]
+    #[belongs_to(owner_validate: Client, foreign_key = client_of, validate)]
+    #[belongs_to(owner_autosave: Client, foreign_key = client_of, autosave)]
+    #[belongs_to(owner_never: Client, foreign_key = client_of, autosave, validate = false)]
+    pub struct Firm {
+        pub id: Id<Firm>,
+        pub client_of: Option<Id<Client>>,
+    }
+    crate::ser_model!(Firm);
+}
+
+// ---- `belongs_to_associations_test.rb`: a required parent (D260) --------------------------------
+
+use crate::ar::cr::{CrAuthor, CrOrder};
+
+/// `Cpk::BookWithRequiredOrder`: `belongs_to :order, foreign_key: [:shop_id, :order_id], required`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), required)]
+pub struct BookWithRequiredOrder {
+    pub author_id: Id<CrAuthor>,
+    pub id: i32,
+    pub title: Option<String>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(BookWithRequiredOrder);

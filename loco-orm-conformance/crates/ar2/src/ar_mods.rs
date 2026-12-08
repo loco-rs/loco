@@ -22,3 +22,7 @@ pub mod vi;
 
 #[path = "assoc_mods.rs"]
 pub mod assoc;
+
+/// Unit MI (D262): `src/ar/mi.rs`.
+#[path = "../../../src/ar/mi.rs"]
+pub mod mi;

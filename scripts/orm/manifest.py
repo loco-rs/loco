@@ -39,7 +39,7 @@ RULES = [
     ("migrations", r"^(migration/|migration_test|migrator_test|invertible_migration|multi_db_migrator|schema_dumper|schema_loading|active_record_schema|comment_test|column_definition|tasks/|view_test)"),
     ("validations", r"^(validations/|validations_test)"),
     ("querying", r"^(relation/|relation_test|relations_test|finder_|calculations|batches|scoping/|null_relation|excluding|annotate|sanitize|bind_parameter|query_cache|explain|asynchronous_queries|statement_cache|shuffle_unordered|unsafe_raw_sql|table_metadata|query_logs|query_intent|column_alias|result_test|fast_path)"),
-    ("persistence", r"^(persistence/|persistence_test|dirty_test|timestamp_test|touch_later|insert_all|create_or_find_by|locking_test|custom_locking|dup_test|clone_test|readonly_test|defaults_test|primary_keys|signed_id|secure_token|token_for|normalized_attribute)"),
+    ("persistence", r"^(persistence/|persistence_test|inheritance_test|dirty_test|timestamp_test|touch_later|insert_all|create_or_find_by|locking_test|custom_locking|dup_test|clone_test|readonly_test|defaults_test|primary_keys|signed_id|secure_token|token_for|normalized_attribute)"),
     ("adapters", r"^(adapters/|connection_|adapter_|pooled_connections|reaper|database_|multiple_db|primary_class|shard_|disconnected|invalid_connection|unconnected|prepared_statement|base_prevent_writes|adapter_prevent_writes|hot_compatibility|test_databases)"),
     ("attributes", r"^(attribute|attributes_test|type/|type_caster/|types_test|type_test|numeric_data|date_|date_test|time_precision|binary_test|boolean_test|enum_test|json_attribute|serialized_attribute|store_test|multiparameter|aggregations|forbidden_attributes|filter_attributes|key_test)"),
     ("encryption", r"^encryption/"),

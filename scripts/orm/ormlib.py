@@ -14,10 +14,11 @@ MANIFEST = f"{L}/loco-orm-conformance/manifest"
 REASONS = f"{MANIFEST}/reasons.toml"
 DIALECTS = ("sqlite", "postgres")
 
-# Areas of the AR suite. The first seven are in scope (PLAN D6 adds migrations);
-# arel is its own area with its own shard set.
+# Areas of the AR suite. These ten are in scope (PLAN D6 adds migrations; D253/D270
+# add attributes, serialization and misc); arel is its own area with its own shard set.
 IN_SCOPE = ("associations", "querying", "persistence", "callbacks",
-            "transactions", "migrations", "validations")
+            "transactions", "migrations", "validations",
+            "attributes", "serialization", "misc")
 AREAS = ("arel",) + IN_SCOPE
 
 STATUS_RE = re.compile(
