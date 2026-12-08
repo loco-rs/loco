@@ -43,3 +43,22 @@ pub struct MiWizard {
     pub type_: Option<String>,
 }
 crate::ser_model!(MiWizard);
+
+/// `Company` with `type` as plain text (`inheritance_test.rb:46`): the stored discriminator is read
+/// back as written, including a blank one that Rails' `Company` reads as the base class.
+#[model(table = "companies")]
+pub struct MiBlankCompany {
+    pub id: Id<MiBlankCompany>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+}
+crate::ser_model!(MiBlankCompany);
