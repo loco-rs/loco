@@ -31,6 +31,8 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::RecordNotDestroyed" = "Error::Aborted"
 # D259: a test model's own exception raised from a before hook to stop the destroy (habtm_destroy_order).
 "LessonError" = "Error::Aborted"
+# D261: a serialized column whose stored document has the wrong shape.
+"ActiveRecord::SerializationTypeMismatch" = "Error::Decode"
 "ActiveRecord::RecordNotUnique" = "Error::UniqueViolation"
 "ActiveRecord::InvalidForeignKey" = "Error::ForeignKeyViolation"
 "ActiveRecord::DeleteRestrictionError" = "Error::ForeignKeyViolation"
