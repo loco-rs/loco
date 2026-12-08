@@ -2312,7 +2312,7 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
     use loco_orm_conformance::ar::ep::{EpContract, EpDeveloper, EpMentor, EpProject};
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["developers", "projects"]).await;
     let tx = cx.tx().await;
     let mentor = EpMentor::new()
         .name("Barış Can DAYLIK")
