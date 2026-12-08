@@ -20,6 +20,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | 4 | SC D246 | `342491a4` | FIX applied; re-review after its full verify |
 | 5 | BM D255 | `693011bb` | full verify running, then review |
 | 7 | VI D266 r2 | `817058ff` | ACCEPT (nits sent); full verify running -> verify 76 |
+| 8 | MI D262 r3 | `b7d11214` | ACCEPT (uniqueness STI ports), full verify green -> verify 76 |
 | 6 | AW D252 | `8aa6daf38` | review FIX (counter-cache-size, callback-writes, has-many-counter-live, after-commit-dedupe); sent back |
 
 ## Relaunched sessions (second coordinator's account)
