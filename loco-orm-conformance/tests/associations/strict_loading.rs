@@ -196,8 +196,8 @@ async fn with_projects(tx: &Transaction<'_>) -> Option<Project> {
 async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation() {
     // Rails hands back an eager-loaded habtm in join-table row order (project 2 first); a
     // preload in loco-orm is in key order.
-    if known_gap(OracleDialect::Sqlite, "habtm-preload-order")
-        || known_gap(OracleDialect::Postgres, "habtm-preload-order")
+    if known_gap(OracleDialect::Sqlite, "oracle-fixture-physical-order")
+        || known_gap(OracleDialect::Postgres, "oracle-fixture-physical-order")
     {
         return;
     }
@@ -212,8 +212,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_i
 ) {
     // Rails hands back an eager-loaded habtm in join-table row order (project 2 first); a
     // preload in loco-orm is in key order.
-    if known_gap(OracleDialect::Sqlite, "habtm-preload-order")
-        || known_gap(OracleDialect::Postgres, "habtm-preload-order")
+    if known_gap(OracleDialect::Sqlite, "oracle-fixture-physical-order")
+        || known_gap(OracleDialect::Postgres, "oracle-fixture-physical-order")
     {
         return;
     }

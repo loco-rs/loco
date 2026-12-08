@@ -6335,6 +6335,10 @@ async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op,
 }
 ```
 
+
+
+A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
+
 ## 152. Statement names, cache events and the SQL log (IN, D398)
 
 Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
