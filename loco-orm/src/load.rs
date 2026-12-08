@@ -2222,7 +2222,7 @@ fn hop_walkable(hop: &Hop) -> bool {
 
 /// The statement of stage `k` of a through chain for `keys` (empty: the shape): a middle link
 /// reads its match key and the next link's key, the last reads the target and its match key.
-fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: &[Bind]) -> SelectAst {
+fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> SelectAst {
     let hop = &hops[k];
     let table = hop.to_table;
     let matched = Node::column(table, hop.to_col);
@@ -2234,7 +2234,10 @@ fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: &[Bind]) -> SelectAst
         vec![matched.clone(), Node::column(table, hops[k + 1].from_col)]
     };
     let mut ast = SelectAst::new(table, columns);
-    ast.and_filter(in_keys(matched, keys.iter().cloned()));
+    // The shape (no keys) carries no key term: an empty `IN ()` would hide the scope's own terms.
+    if let Some(keys) = keys {
+        ast.and_filter(in_keys(matched, keys.iter().cloned()));
+    }
     if let Some(filter) = &hop.scope.filter {
         ast.and_filter(filter.clone());
     }
@@ -2264,7 +2267,7 @@ fn walk_stages<R: Relation>(
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
         let mut seen = std::collections::HashSet::new();
-        for row in fetched.rows(&stage_select::<R>(hops, k, &[])) {
+        for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
             let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?) else {
                 continue;
             };
@@ -2409,9 +2412,9 @@ where
                 stage.store(k + 1, Ordering::SeqCst);
                 let build_hops = hops.clone();
                 plan.add(
-                    stage_select::<R>(&hops, k, &[]),
+                    stage_select::<R>(&hops, k, None),
                     keys,
-                    Box::new(move |chunk| stage_select::<R>(&build_hops, k, chunk)),
+                    Box::new(move |chunk| stage_select::<R>(&build_hops, k, Some(chunk))),
                 );
             }
         };
@@ -2446,7 +2449,7 @@ where
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let width = <R::Target as Model>::COLUMNS.len();
         let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
-        for row in fetched.rows(&stage_select::<R>(&hops, last, &[])) {
+        for row in fetched.rows(&stage_select::<R>(&hops, last, None)) {
             if let Some(key) = decode_last(row, width)? {
                 finals
                     .entry(format!("{key:?}"))

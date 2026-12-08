@@ -5068,7 +5068,14 @@ let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).coll
 types, so Rails' `assert_no_queries { record.assoc }` rows are `na(R17)` under D205 with a trybuild probe.
 A pool for `rel.available(..)` is typed by the relation, so a row of another model cannot be handed in.
 
-`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`).
+**A `Preloader` reads a `through` hop by hop.** `Preloader::on(rows).with(Shop::north_tags).with(Shop::tags)` sends
+one statement per link, each keyed by the previous link's rows, and merges the statements of equal shape
+(here the `tags` read of both relations is one statement: three in all). `rel.available(pool)` on a
+`through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
+joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
+
+`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
+`limited_order`).
 
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 

@@ -358,11 +358,11 @@ async fn associations__test_save_on_parent_saves_children() {
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the middle record is a loaded row of Rails; a through preload here is one joined statement
-    if gap("preload-through-hops") {
+    // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
+    if gap("preload-loaded-rows") {
         return;
     }
-    unreachable!("known gap: preload-through-hops");
+    unreachable!("known gap: preload-loaded-rows");
 }
 
 #[tokio::test]
