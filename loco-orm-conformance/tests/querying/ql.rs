@@ -302,7 +302,8 @@ async fn bind_parameter__test_statement_cache() {
     db.clear_statement_cache().await;
     let topics = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)));
 
-    let rows = topics.all(db).await;
+    let tx = cx.tx().await;
+    let rows = topics.all(&tx).await;
     check("L41", &rows.map(|r| r.iter().map(|t| t.id).collect::<Vec<_>>()));
     check_match("L42", &db.prepared_statements().join("\n"), r#"^SELECT .* FROM "topics" WHERE "topics"\\."id" = (?:\\?|\\$1)$"#);
     db.clear_statement_cache().await;
@@ -317,7 +318,8 @@ async fn bind_parameter__test_statement_cache_with_query_cache() {
     db.clear_statement_cache().await;
     let topics = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)));
 
-    let rows = db.cached(async |cache| topics.all(cache).await).await;
+    let tx = cx.tx().await;
+    let rows = tx.cached(async |cache| topics.all(cache).await).await;
     check("L54", &rows.map(|r| r.iter().map(|t| t.id).collect::<Vec<_>>()));
     check_match("L55", &db.prepared_statements().join("\n"), r#"^SELECT .* FROM "topics" WHERE "topics"\\."id" = (?:\\?|\\$1)$"#);
 }
