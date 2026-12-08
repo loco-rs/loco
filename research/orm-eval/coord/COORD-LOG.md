@@ -137,3 +137,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:1x MI 63fd81ad ACCEPT (nits: fmt own lines, stale comment) -> verify then GREEN.
 14:1x VI 0f1704bc FIX: SPEC rows 35-37 -> 90-92; 36d0ca55 items (probes, fuzz gens, qualified target on pg) still open; primary_keys no_extra_query not na(R10). Two na(R17) rows accepted under D278.
 14:1x AW 33156a7d2 ACCEPT (dedupe by class+id matches Rails core.rb ==/hash; coordinator's "by table" FIX note was wrong). NQ 9b0e891a review queued.
+14:2x NQ 9b0e891a FIX (small): open gap for destroyed-child skip, SPEC mark_for_destruction -> §5.2.2, PG "untested" text. Waived: D110 edit shared a commit with tests (no rebase rule); told to split from now on.
