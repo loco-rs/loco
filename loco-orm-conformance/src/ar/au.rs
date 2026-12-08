@@ -718,7 +718,15 @@ crate::ser_model!(CbClient);
     foreign_key = "project_id",
     association_foreign_key = "developer_id",
     before_add = proc_dev_before,
-    after_add = proc_after_adding
+    after_add = proc_after_adding,
+    before_remove = log_before_removing,
+    after_remove = log_after_removing
+)]
+#[has_and_belongs_to_many(
+    developers: CbDeveloper,
+    join_table = "developers_projects",
+    foreign_key = "project_id",
+    association_foreign_key = "developer_id"
 )]
 pub struct CbProject {
     pub id: Id<CbProject>,
