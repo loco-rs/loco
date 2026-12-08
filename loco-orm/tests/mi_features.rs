@@ -212,11 +212,11 @@ fn integer_cast_reads_as_ruby_to_i() {
 
 #[tokio::test]
 async fn savepoint_and_begin_carry_the_query_log_comment() {
-    use loco_orm::query_logs::QueryLogs;
+    use loco_orm::query_logs::{QueryLogs, Tag};
     use loco_orm::raw;
     use std::sync::{Arc, Mutex};
     for db in dbs("mi_logs").await {
-        db.set_query_logs(QueryLogs::new().application("mi"));
+        db.set_query_logs(QueryLogs::new().application("mi").tag(Tag::Application));
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().trim().to_owned()));
