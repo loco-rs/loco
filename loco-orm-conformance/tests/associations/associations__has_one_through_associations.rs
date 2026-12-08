@@ -306,16 +306,6 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
     check("L364", &by_category);
 }
 
-#[tokio::test]
-async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    // `Cpk::OrderAgreement` belongs to `Cpk::Order` over `(shop_id, id)`, and the book reads it
-    // through a composite foreign key: a relation has one key column.
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
 // ---- through writers (W2, D122) ---------------------------------------------------------------
 // `member.organization = org` is `member.assoc(MemberRow::organization).set(..)`: the join row
 // (`member_details`) is retargeted, so its other columns stay. `assert_difference` and
@@ -636,4 +626,15 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
     check("L228", &members.len());
     check("L229#1", &members[0].sponsor_club());
     check("L230", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
+    // `has_one :order_agreement, through: :order, source: :order_agreements`: a has_one through a
+    // belongs_to whose source is a has_many (Rails reads its first row). `check_single` refuses a
+    // `has_one` through with a `Many` source, so the relation is not declarable.
+    if gap("has-one-through-many") {
+        return;
+    }
+    unreachable!("known gap: has-one-through-many");
 }

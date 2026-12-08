@@ -1653,6 +1653,32 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     }
 }
 
+/// The rows a relation reaches from an owner that is only values (a create shape, Rails'
+/// `Cpk::Book.new(id: [1, 10]).chapters`): `owner` holds the columns the first link reads, in link
+/// order. A column the draft does not set reaches nothing, as a NULL key does (D251).
+pub(crate) fn related_query_of_values<R: Relation>(
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    let hops = R::hops();
+    let Some(first) = hops.first() else {
+        return Query::<R::Target>::new().none();
+    };
+    let mut parts = Vec::new();
+    for column in first.from_cols() {
+        match owner.iter().find(|(name, _)| *name == column) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
+            _ => return Query::<R::Target>::new().none(),
+        }
+    }
+    let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
+    // link) is read as it is from a record.
+    match <R::Key as SqlType>::from_bind(&bind) {
+        Some(key) => related_query::<R>(&key),
+        None => Query::<R::Target>::new().none(),
+    }
+}
+
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
 fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {

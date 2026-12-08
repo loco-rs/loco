@@ -37,3 +37,7 @@ pub mod rr;
 
 #[path = "assoc_mods.rs"]
 pub mod assoc;
+
+/// Unit KQ (D251): composite keys and query_constraints (`src/ar/kq.rs`).
+#[path = "../../../src/ar/kq.rs"]
+pub mod kq;

@@ -1,0 +1,155 @@
+//! Unit KQ (D251): composite-key remainders and `query_constraints`. The `Sharded::*` and `Cpk::*`
+//! models whose key has a NULL component (`Sharded::Comment`: `blog_id`; `Cpk::Order`: `shop_id`),
+//! and the one whose address (`query_constraints`) is not its key (`BlogPostWithRevision`).
+//!
+//! A key component that is `Option<T>` is a value of the key: `blog_id IS NULL AND id = ?` is the
+//! row's address in Rails, and here (`key = (blog_id, id)` with `blog_id: Option<i32>`).
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+/// `Sharded::BlogPost`: `query_constraints :blog_id, :id`, spelled as the key; `has_many :comments`
+/// over `[:blog_id, :blog_post_id]` to the comments whose own `blog_id` may be NULL.
+#[model(table = "sharded_blog_posts", key = (blog_id, id))]
+#[has_many(comments: KqComment, foreign_key = (blog_id, blog_post_id))]
+pub struct KqBlogPost {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub title: Option<String>,
+    pub parent_type: Option<String>,
+    pub parent_id: Option<i32>,
+    pub revision: Option<i32>,
+}
+crate::ser_model!(KqBlogPost);
+
+/// `Sharded::Comment`: primary key `id`, `query_constraints :blog_id, :id` (the row's address);
+/// `belongs_to :blog_post` over `[:blog_id, :blog_post_id]`. `blog_id` is nullable: a comment taken
+/// off its post has none, and is still the row `blog_id IS NULL AND id = ?`.
+#[model(table = "sharded_comments", query_constraints = (blog_id, id))]
+#[belongs_to(blog_post: KqBlogPost, foreign_key = (blog_id, blog_post_id))]
+pub struct KqComment {
+    pub id: Id<KqComment>,
+    pub blog_id: Option<i32>,
+    pub body: Option<String>,
+    pub blog_post_id: Option<i64>,
+}
+crate::ser_model!(KqComment);
+
+/// `Sharded::BlogPostWithRevision`: `query_constraints :blog_id, :revision, :id` (the row's
+/// address, three columns) while its `has_many :comments, primary_key: [:blog_id, :id]` links over
+/// the two columns of the key.
+#[model(
+    table = "sharded_blog_posts",
+    key = (blog_id, id),
+    query_constraints = (blog_id, revision, id)
+)]
+#[has_many(comments: KqComment, foreign_key = (blog_id, blog_post_id))]
+pub struct KqBlogPostWithRevision {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub title: Option<String>,
+    pub parent_type: Option<String>,
+    pub parent_id: Option<i32>,
+    pub revision: Option<i32>,
+}
+crate::ser_model!(KqBlogPostWithRevision);
+
+/// `Cpk::Order` with a nullable `shop_id` (`Cpk::Order.create!` leaves it NULL): keyed by
+/// `(shop_id, id)`, `has_one :book` / `has_many :books` over `[:shop_id, :order_id]`.
+#[model(table = "cpk_orders", key = (shop_id, id))]
+#[has_many(books: KqBook, foreign_key = (shop_id, order_id))]
+#[has_one(book: KqBook, foreign_key = (shop_id, order_id))]
+pub struct KqOrder {
+    pub shop_id: Option<i32>,
+    #[column(default)]
+    pub id: i64,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(KqOrder);
+
+/// `Cpk::OrderWithNullifiedBook`: `has_one :book, foreign_key: [:shop_id, :order_id], dependent:
+/// :nullify`.
+#[model(table = "cpk_orders", key = (shop_id, id))]
+#[has_one(book: KqBook, foreign_key = (shop_id, order_id), dependent = nullify)]
+pub struct KqNullifyingOrder {
+    pub shop_id: Option<i32>,
+    #[column(default)]
+    pub id: i64,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(KqNullifyingOrder);
+
+/// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :order, foreign_key: [:shop_id,
+/// :order_id]` (and `:order_explicit_fk_pk`, the same link spelled with both primary key columns).
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: KqOrder, foreign_key = (shop_id, order_id))]
+#[belongs_to(order_explicit_fk_pk: KqOrder, foreign_key = (shop_id, order_id))]
+pub struct KqBook {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqBook);
+
+/// `Cpk::NonCpkOrder`: `self.primary_key = :id` over `cpk_orders`.
+#[model(table = "cpk_orders")]
+pub struct KqNonCpkOrder {
+    #[column(default)]
+    pub id: Id<KqNonCpkOrder>,
+    pub shop_id: Option<i32>,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(KqNonCpkOrder);
+
+/// `Cpk::NonCpkBook`: `belongs_to :non_cpk_order, foreign_key: [:order_id]` (one column of the
+/// order's own `id`), over the composite-key table `cpk_books`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(non_cpk_order: KqNonCpkOrder, foreign_key = order_id)]
+pub struct KqNonCpkBook {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<Id<KqNonCpkOrder>>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqNonCpkBook);
+
+/// `Cpk::BookWithOrderAgreements`: `belongs_to :order` over `[:shop_id, :order_id]`, and the order's
+/// agreements through it (`has_many :order_agreements, through: :order`). Its `has_one :order_agreement,
+/// through: :order, source: :order_agreements` names a has_many as the source of a has_one: refused.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = (shop_id, order_id))]
+#[has_many(order_agreements: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
+pub struct KqBookWithOrderAgreements {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqBookWithOrderAgreements);
