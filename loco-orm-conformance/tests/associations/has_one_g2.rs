@@ -7,7 +7,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::g2::*;
 use loco_orm_conformance::ar::assoc::AsRails;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -321,8 +321,9 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_transaction() {
-    // Rails holds the loaded target; `set` reads the owner's current one, so the recorded
-    // statement count (3) has no counterpart.
+    // `set_over` answers the held-target assignments (no statement), but the recorded window of
+    // `company.account = nil` holds a `SELECT companies` between the savepoint and the `DELETE`
+    // that no typed writer sends (D252).
     if gap("association-write-statement-count") {
         return;
     }
@@ -332,16 +333,36 @@ async fn associations__has_one_associations__test_has_one_transaction() {
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
 ) {
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new()
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .create(&tx)
+        .await
+        .unwrap();
+    let old = pirate
+        .assoc(Pirate::ship)
+        .create(Ship::new().name("old name"), &tx)
+        .await
+        .unwrap();
+    let new_ship = Ship::new().name("new name").create(&tx).await.unwrap();
+    // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
+    let (stored, sql) = capture(async {
+        pirate
+            .assoc(Pirate::ship)
+            .set_over(Some(&old), &new_ship, &tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check_sql_tail("L752", &sql);
+    check("L757", &Ship::find(stored.id, &tx).await.unwrap().name);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
 ) {
-    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here.
+    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here (D252).
     if gap("association-write-statement-count") {
         return;
     }
