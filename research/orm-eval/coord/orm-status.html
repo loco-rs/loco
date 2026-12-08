@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 69 is green, and the finish line now covers three more areas of Rails</h1>
-        <p class="lede">Verify 69 passed every tier on the first run. It carried one unit, MU, which measures how many deliberately injected bugs the tests catch (38 of 38). Passing tests did not move (3,956 SQLite, 4,112 Postgres) because no porting unit was in it. Two changes in this round matter more than the number. First, three areas that were left out of scope, attributes, serialization and miscellaneous (1,125 Rails tests), are now in, so the finish line is farther: about 600 more rows to port. Second, the headline is now a fixed denominator: <b>passing out of all 8,005 in-scope Rails tests</b>, which no longer grows as rows become testable. At verify 69 that is <b>49.4% on SQLite and 51.4% on Postgres</b>. Six units passed review this round and merge into verify 70 as their own verifies go green.</p>
+        <h1>Verify 71 is green, and a full verify is 40% faster</h1>
+        <p class="lede">Verify 71 passed every tier on the first run. It merged HY (the <code>explain</code> rows) and MI (migrator runtime, schema cache, the prepared-statement registry, query-log comments on transaction statements). Passing tests rose by 44 on each database, to 4,000 on SQLite and 4,156 on Postgres. Against the fixed denominator of all 8,005 in-scope Rails tests that is <b>50.0% on SQLite and 51.9% on Postgres</b>. Verify 70 measured the speed change (D258): compile-fail probes now compile once per crate instead of six times, and a verify without a rebuild takes 16 minutes instead of 27. Verify 72 is running now with five more units: AW, VI, SC, EP and MS.</p>
       </div>
       <div>
         <div class="key"><b>~68%</b><span>of the whole project done (estimate: Rails tests passing are 80%, SQL matches Arel on every test, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 8 December 2026, 05:05 UTC. Numbers are from numbered verify 69 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <p class="asof">As of 8 December 2026, 06:15 UTC. Numbers are from numbered verify 71 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -89,11 +89,11 @@ ol.next li{margin-bottom:8px}
       <div class="legend"><span><i style="background:var(--now)"></i>SQLite</span><span><i style="background:var(--go)"></i>Postgres</span></div>
       <h2 style="margin-top:22px">Burn-down to the KPI 2 finish line</h2>
       <div class="scroll"><table><thead><tr><th>Measure</th><th>SQLite</th><th>Postgres</th></tr></thead><tbody>
-        <tr><td>Open rows now<div style="font-size:14px;color:var(--mute)">In-scope Rails tests not yet passing: 537 / 541 in the original areas, plus about 603 in the three areas added by D253 (attributes 299, serialization and misc 304, from the units' triage). Verify 68: 537 / 541</div></td><td class="n">≈1,140</td><td class="n">≈1,144</td></tr>
+        <tr><td>Open rows now<div style="font-size:14px;color:var(--mute)">In-scope Rails tests not yet passing: 537 / 541 in the original areas at verify 69 (now 493 / 497), plus about 603 in the three areas added by D253 (attributes 299, serialization and misc 304, from the units' triage). Verify 69: ≈1,140 / 1,144</div></td><td class="n">≈1,096</td><td class="n">≈1,100</td></tr>
         <tr><td>Finish line<div style="font-size:14px;color:var(--mute)">98% of the ≈5,321 rows that are not ruled out leaves at most 106 open</div></td><td class="n">≤106</td><td class="n">≤106</td></tr>
-        <tr><td>Distance</td><td class="n">≈1,034</td><td class="n">≈1,038</td></tr>
-        <tr><td>Closed per verify<div style="font-size:14px;color:var(--mute)">Over the last 14 verifies (55→69), and over 29 (40→69)</div></td><td class="n">90 · 69</td><td class="n">88 · 68</td></tr>
-        <tr><td><b>Projected finish</b><div style="font-size:14px;color:var(--mute)">At the recent rate, and at the long average. This is KPI 2 only; the maturity rounds come after it.</div></td><td class="n"><b>v81 · v84</b></td><td class="n"><b>v81 · v85</b></td></tr>
+        <tr><td>Distance</td><td class="n">≈990</td><td class="n">≈994</td></tr>
+        <tr><td>Closed per verify<div style="font-size:14px;color:var(--mute)">Over the last 16 verifies (55→71), and over 31 (40→71)</div></td><td class="n">82 · 66</td><td class="n">80 · 64</td></tr>
+        <tr><td><b>Projected finish</b><div style="font-size:14px;color:var(--mute)">At the recent rate, and at the long average. This is KPI 2 only; the maturity rounds come after it.</div></td><td class="n"><b>v84 · v86</b></td><td class="n"><b>v84 · v87</b></td></tr>
       </tbody></table></div>
     </div>
     <div>
@@ -106,7 +106,7 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 69</h2>
+      <h2>KPIs at verify 71</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
@@ -165,16 +165,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836],[65,3697,3836],[66,3771,3910],[67,3883,4038],[68,3956,4112],[69,3956,4112]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836],[65,3697,3836],[66,3771,3910],[67,3883,4038],[68,3956,4112],[69,3956,4112],[70,3956,4112],[71,4000,4156]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=4000;
-  const x=v=>pl+(v-16)/(70-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 3,956 SQLite and 4,112 Postgres at verify 69">`;
+  const x=v=>pl+(v-16)/(72-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 3,956 SQLite and 4,112 Postgres at verify 71">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(69)}" y="${H-8}" text-anchor="middle">8 Dec</text>`;
-  g+=`<text x="${x(69)-4}" y="${y(4112)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">4,112 / 3,956</text></svg>`;
+  g+=`<text x="${x(71)}" y="${H-8}" text-anchor="middle">8 Dec</text>`;
+  g+=`<text x="${x(71)-4}" y="${y(4156)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">4,156 / 4,000</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -191,7 +191,7 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 159/162, Postgres 163/166 (98%): BX brought three FROM-subquery rows into scope as gaps (aliased subquery in FROM and in a JOIN); MS is closing them","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 3,956/4,493 (88.0%), Postgres 4,112/4,653 (88.4%); unchanged since verify 68 (no porting unit in verify 69). Against all 8,005 in-scope rows: 49.4% / 51.4%","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 4,000/4,493 (89.0%), Postgres 4,156/4,653 (89.3%); up 44 / 44 since verify 70 (HY, MI). Against all 8,005 in-scope rows: 50.0% / 51.9%","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
     [4,"No hollow tests","0 of 4,575 ported tests pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","248/248 rejected, each for its own reason (a lint checks the error, D167)","met"],
@@ -204,6 +204,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["NQ — in-memory association reads (new)","Reads Rails guarantees in memory: loaded accessors with no query, a typed read-back of a graph being built, polymorphic inverse_of.","working"],
     ["MU — mutation testing","KPI 8: 38 of 38 injected bugs caught, each with the test that catches it.","merged v69"],
     ["AT — attributes (new)","Attribute casting, defaults, dirty tracking, attribute methods: 582 Rails tests triaged, 193 to port.","working"],
     ["BM — serialization and misc (new)","JSON serialization, cache keys, to_param, inheritance-free misc: 543 Rails tests triaged, 160 to port.","working"],
@@ -297,6 +298,8 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 71","Green on the first run. HY r2 (explain) and MI r3 (migrator runtime, schema cache, statement registry, query-log comments) merged. KPI 2 4,000 / 4,156 (+44 / +44); 50.0% / 51.9% of all 8,005 in-scope rows. Verify 72 running with AW, VI, SC, EP, MS."],
+    ["verify 70","Speed measurement only (D258): probes compile once per crate; 16 min against 27 without a rebuild. KPIs unchanged."],
     ["verify 69","Green on the first run. MU r2 merged (KPI 8: 38/38 caught). KPI 2 unchanged 3,956 / 4,112. D253: attributes, serialization and misc in scope (1,125 rows); headline is now passing / all 8,005 in-scope rows: 49.4% / 51.4%. Open ≈1,140 / 1,144 with the new areas; projected v81·v84 / v81·v85. Six units accepted for verify 70."],
     ["verify 68","Green on the first run. CK (D243), HY (D242), AU r6 (D209) merged. KPI 2 3,956 / 4,112 (+73 / +74). KPI 1 still 159/162 (MS). KPI 4: 0 of 4,575 hollow. KPI 5: 248/248. Open rows 537 / 541 (−189 / −106), none parked; projected finish v73·v75 on both. Started KQ (D251) and AU's next slice (D252)."],
     ["verify 67","Green on the third run (a container restart, then three compile-error probes whose message text shifted after the merges; re-blessed). DJ (D231), M2 (D239, + mapping D245), BX (D236), DT (D235) merged. KPI 2 3,883 / 4,038 (+112 / +128). KPI 1 159/162 (three FROM-subquery gaps now in scope). KPI 4: 0 of 4,489 hollow. KPI 5: 243/243. Open rows 726 / 647 (−136 / −140); projected finish v75·v77 / v73·v76. Accepted for verify 68: CK, HY."],
