@@ -59,6 +59,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
@@ -77,6 +78,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: true,
             assoc: None,
             table: <A::Model as Model>::TABLE,
@@ -205,6 +207,7 @@ fn alias_join<R: Relation>(
         return;
     }
     ast.joins.push(JoinAst {
+        source: None,
         left,
         assoc: None,
         table: hop.to_table,
