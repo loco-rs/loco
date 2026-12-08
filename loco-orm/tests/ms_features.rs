@@ -149,6 +149,30 @@ fn merge_keeps_two_definitions_of_one_name() {
 }
 
 #[test]
+fn eight_order_terms_and_sixteen_projection_entries_compile() {
+    snap(
+        "order 8",
+        |d| {
+            Post::query()
+                .order_by((
+                    Post::id.asc(),
+                    Post::title.asc(),
+                    Post::tags_count.asc(),
+                    Post::note.asc(),
+                    Post::id.desc(),
+                    Post::title.desc(),
+                    Post::tags_count.desc(),
+                    Post::note.desc(),
+                ))
+                .select(Post::id)
+                .to_sql(d)
+        },
+        r#"SELECT "ms_posts"."id" FROM "ms_posts" ORDER BY "ms_posts"."id" ASC, "ms_posts"."title" ASC, "ms_posts"."tags_count" ASC, "ms_posts"."note" ASC, "ms_posts"."id" DESC, "ms_posts"."title" DESC, "ms_posts"."tags_count" DESC, "ms_posts"."note" DESC"#,
+        r#"SELECT "ms_posts"."id" FROM "ms_posts" ORDER BY "ms_posts"."id" ASC, "ms_posts"."title" ASC, "ms_posts"."tags_count" ASC, "ms_posts"."note" ASC, "ms_posts"."id" DESC, "ms_posts"."title" DESC, "ms_posts"."tags_count" DESC, "ms_posts"."note" DESC"#,
+    );
+}
+
+#[test]
 fn derived_reads_a_select_as_a_table_of_its_own() {
     snap(
         "derived",
@@ -225,6 +249,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(posts[1].get(Post::note)?, Some("n".to_owned()));
     assert_eq!(posts[1].len(), 2);
     guide_cte_as_table(db).await?;
+    // A projection of 16 entries (SPEC §4.6) reads and decodes every one.
+    let wide = Post::query()
+        .order_by(Post::id.asc())
+        .select((
+            Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id,
+            Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::tags_count,
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(wide.len(), 3);
+    assert!(wide[0].0 == wide[0].14);
+    assert_eq!(wide[1].15, 2);
     // A loaded relation answers `pluck` / `pick` from its rows, and sends nothing.
     let loaded = Post::query().order_by(Post::id.asc()).limit(2).load(db).await?;
     assert_eq!(loaded.pluck(Post::title)?, vec!["one".to_owned(), "two".to_owned()]);

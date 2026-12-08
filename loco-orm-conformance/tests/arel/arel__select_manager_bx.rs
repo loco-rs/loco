@@ -1,7 +1,8 @@
-//! `arel/select_manager_test.rb`, unit BX (D236) and MS (D247): the rows that read from a subselect
-//! under an alias. `can make a subselect` is `Query::<Foo>::derived(Zomg::query().select(..))`
-//! (D247), compared through the `derived-alias-names` reason; `from should support any ast` is `Query::<Omg>::derived(User::query().select(<every column>))`; the join row stays gapped
-//! (`join-subquery-alias`, see GAPS-PP).
+//! `arel/select_manager_test.rb`, units BX (D236) and MS (D247): the rows that read from a
+//! subselect under an alias, compared through the `derived-alias-names` reason.
+//! `can make a subselect` is `Query::<Foo>::derived(Zomg::query().select(..))`;
+//! `from should support any ast` is `Query::<Omg>::derived(User::query().select(<every column>))`.
+//! The join row stays gapped (`join-subquery-alias`, see GAPS-PP).
 
 use loco_orm::model;
 use loco_orm_conformance::arel::User;
