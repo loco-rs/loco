@@ -470,10 +470,20 @@ async fn associations__has_many_through_associations__test_through_association_w
 /// `Cpk::Tag has_many :orders, through: :order_tags` over composite keys.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_destroy_all_on_composite_primary_key_model() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::CkCpkTag;
+    let cx = Cx::new(&["cpk_orders", "cpk_tags", "cpk_order_tags"]).await;
+    let tx = cx.tx().await;
+    // `cpk_tag_loyal_customer`
+    let tag = CkCpkTag::find(Id::new(922_593_408), &tx).await.unwrap();
+    let before = tag.related(CkCpkTag::orders).order_by(CrOrder::id).all(&tx).await.unwrap();
+    check_unordered("L456", &before);
+    check("L456/1:refute", &before.is_empty());
+    // `tag.orders.destroy_all`: the join rows of the tag go.
+    tag.assoc(CkCpkTag::orders).clear(&tx).await.unwrap();
+    let after = tag.related(CkCpkTag::orders).all(&tx).await;
+    check("L459", &relation("Cpk::Order", &after));
+    let again = tag.related(CkCpkTag::orders).all(&tx).await;
+    check("L460", &relation("Cpk::Order", &again));
 }
 
 /// `Cpk::Order` / `Cpk::OrderTag` relations over a composite key.

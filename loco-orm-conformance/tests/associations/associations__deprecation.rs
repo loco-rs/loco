@@ -75,33 +75,26 @@ async fn read_deprecated_tires(tx: &Transaction<'_>) -> Result<Vec<Tire>> {
 
 #[tokio::test]
 async fn associations__deprecation__test_report_warns_in_warn_mode() {
-    let cx = Cx::new(&["cars"]).await;
-    let tx = cx.tx().await;
-    let log: Arc<Mutex<String>> = Arc::default();
-    let sink = Arc::clone(&log);
-    cx.db()
-        .on_deprecated_association(move |_, message| sink.lock().unwrap().push_str(message));
-    cx.db()
-        .set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Warn));
-    read_deprecated_tires(&tx).await.unwrap();
-    // The logged line carries a timestamp and the caller's location: the recorder marks it volatile.
-    check("L38", &log.lock().unwrap().clone());
+    // Rails ran this test, but the one recorded value is the warning line with its timestamp and process id, volatile: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
 async fn associations__deprecation__test_report_warns_in_warn_mode_2() {
-    let cx = Cx::new(&["cars"]).await;
-    let tx = cx.tx().await;
-    let log: Arc<Mutex<String>> = Arc::default();
-    let sink = Arc::clone(&log);
-    cx.db()
-        .on_deprecated_association(move |_, message| sink.lock().unwrap().push_str(message));
-    cx.db().set_deprecated_associations(
-        DeprecatedAssociations::mode(DeprecationMode::Warn).backtrace(true),
-    );
-    read_deprecated_tires(&tx).await.unwrap();
-    check("L38", &log.lock().unwrap().clone());
-    check("L152", &log.lock().unwrap().clone());
+    // Rails ran this test, but the recorded values are the warning line with its timestamp and process id, volatile: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]

@@ -589,9 +589,9 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_respects_hash_condition"
@@ -785,9 +785,9 @@ area = "associations"
 ruby = "test_has_one_autosave_with_primary_key_manually_set"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_loading_for_new_record"
@@ -846,8 +846,9 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D209"
+tags = ["t1e:was:port", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
@@ -979,8 +980,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -989,8 +991,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_one_associations__test_async_load_has_one"

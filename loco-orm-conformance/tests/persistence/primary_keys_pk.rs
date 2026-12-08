@@ -67,6 +67,11 @@ async fn primary_keys__test_integer_key() {
 
 #[tokio::test]
 async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Keyboard::query().all_rows().delete_all(&tx).await.unwrap();

@@ -865,46 +865,6 @@ async fn relations__test_multiple_find_or_create_by_bang_within_transactions() {
     duel(&cx, false).await;
 }
 
-/// `if current_adapter?(:Mysql2Adapter, :TrilogyAdapter)`: Rails does not run these on SQLite or
-/// PostgreSQL, so there is no recorded outcome to compare on either.
-#[tokio::test]
-async fn relations__test_three_concurrent_find_or_create_by_within_repeatable_read_transactions() {
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relations__test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions(
-) {
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relations__test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions(
-) {
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relations__test_three_concurrent_find_or_create_by_within_read_committed_transactions() {
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relations__test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions(
-) {
-    if rails_skipped() {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn relations__test_create_with_polymorphic_association() {
     let cx = Cx::new(FIXTURES).await;

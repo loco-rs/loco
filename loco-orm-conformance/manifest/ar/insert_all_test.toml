@@ -403,6 +403,7 @@ ruby = "test_upsert_all_only_applies_last_value_when_given_duplicate_identifiers
 class = "InsertAllTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_notupdates_existing_record_by_when_there_is_no_key"

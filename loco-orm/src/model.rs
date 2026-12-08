@@ -64,6 +64,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The list ended in `none`: the key's columns are not appended.
     #[doc(hidden)]
     const IMPLICIT_ORDER_ONLY: bool = false;
+    /// The columns of a composite key in key order, when that is not the struct's field order
+    /// (empty otherwise): the implicit order follows it (D243).
+    #[doc(hidden)]
+    const COMPOSITE_ORDER: &'static [&'static str] = &[];
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
     /// The `#[soft_delete]` column, when the model has one (§6.7, D215): every query of the

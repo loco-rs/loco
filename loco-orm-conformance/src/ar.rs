@@ -421,6 +421,8 @@ pub mod assoc {
     pub mod o1;
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;
+    /// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
+    pub mod hy;
     pub mod k1;
     pub mod n1;
     pub mod n2;
