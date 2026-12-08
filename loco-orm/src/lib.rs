@@ -90,7 +90,7 @@ pub use query::{
     InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
-pub use query::{aggregate_of, AggregateInfo, Composed, Writes};
+pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
