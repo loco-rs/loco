@@ -780,8 +780,7 @@ ruby = "test_association_with_validate_false_does_not_run_associated_validation_
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D209"
-tags = ["au:was:deferred(autosave)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
@@ -791,8 +790,7 @@ ruby = "test_association_with_validate_false_does_not_run_associated_validation_
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D209"
-tags = ["au:was:deferred(autosave)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_custom_join_table"

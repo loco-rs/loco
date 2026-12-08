@@ -900,3 +900,53 @@ pub struct TouchPet {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(TouchPet);
+
+// ---- a treasure whose habtm `rich_people` is not validated (`validate: false`) -----------------
+
+/// `Treasure` (`treasure.rb`) with `has_and_belongs_to_many :rich_people, join_table:
+/// "peoples_treasures", validate: false`.
+#[model(table = "treasures")]
+#[has_and_belongs_to_many(
+    rich_people: AuRichPerson,
+    join_table = "peoples_treasures",
+    foreign_key = "treasure_id",
+    association_foreign_key = "rich_person_id",
+    validate = false
+)]
+pub struct AuTreasure {
+    pub id: Id<AuTreasure>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuTreasure);
+
+/// `RichPerson` (`person.rb`): `first_name` is required, as the rule that `validate: false` must not run
+/// (Rails' `before_validation` fills it in).
+#[model(table = "people", callbacks)]
+pub struct AuRichPerson {
+    pub id: Id<AuRichPerson>,
+    #[validate(presence)]
+    pub first_name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(AuRichPerson);
+
+/// `before_validation :run_before_create, on: :create` and `before_validation :run_before_validation`:
+/// each appends its name to `first_name`.
+impl Callbacks for AuRichPerson {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation_on(Op::Create, |draft| {
+                let name = draft.get(Self::first_name).unwrap_or_default();
+                draft.set(Self::first_name, format!("{name}run_before_create"));
+                Ok(())
+            })
+            .before_validation(|draft| {
+                let name = draft.get(Self::first_name).unwrap_or_default();
+                draft.set(Self::first_name, format!("{name}run_before_validation"));
+                Ok(())
+            });
+    }
+}
