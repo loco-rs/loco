@@ -4,6 +4,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::{Person as HmtPerson, Post as HmtP
 use loco_orm_conformance::ar::assoc::{t3, t4};
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::cr::{CrCpkTag, CrOrder, CrOrderTag, ShBlogPost, ShTag};
+use loco_orm_conformance::ar::assoc::nq::{NqClub, NqMember, NqMembership};
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsUser};
 use loco_orm_conformance::prelude::*;
@@ -431,6 +432,28 @@ async fn associations__has_many_through_associations__test_has_many_association_
 
 // ---- recorded gaps (research/orm-eval/state/GAPS-PP.md) ---------------------------------------------------
 
+/// the only recorded assertion is `assert_no_queries` around loaded accessors (D178).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
+    // Rails L120: two memberships of one club, `Club.joins(:memberships).preload(:membership)`,
+    // then `preloaded_clubs.each(&:membership)` under `assert_no_queries`.
+    let cx = Cx::new(&["clubs", "members", "memberships"]).await;
+    let tx = cx.tx().await;
+    let club = NqClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
+    for name in ["Aaron", "Bob"] {
+        let member = NqMember::new().name(name).create(&tx).await.unwrap();
+        NqMembership::new().club_id(club.id).member_id(member.id).create(&tx).await.unwrap();
+    }
+    let clubs = NqClub::query()
+        .join(NqClub::memberships)
+        .with(NqClub::membership)
+        .order_by(NqClub::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async { clubs.iter().map(|c| c.membership().cloned()).collect::<Vec<_>>() }).await;
+    check("L126/1:assert_equal", &sql.statements.len());
+}
 
 /// `authors(:mary).comments.merge(Post.joins(:comments))`: `merge_joined` takes a query of a table the receiving query's scope holds, and `related` of a through is a query of the target alone (the through table is not in its scope).
 #[tokio::test]

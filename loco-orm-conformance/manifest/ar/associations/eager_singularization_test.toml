@@ -41,6 +41,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many_through_belongs_to"
 src = "associations/eager_singularization_test.rb:132"

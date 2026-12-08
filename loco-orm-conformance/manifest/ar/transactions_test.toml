@@ -762,8 +762,8 @@ ruby = "test_sqlite_add_column_in_transaction"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "transactions__test_sqlite_default_transaction_mode_is_immediate"

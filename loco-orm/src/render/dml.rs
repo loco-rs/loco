@@ -92,11 +92,17 @@ fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
-fn finish<D: SqlDialect>(f: impl FnOnce(&mut SqlBuf<D>) -> Out<()>) -> Out<Statement> {
+fn finish<D: SqlDialect>(f: impl Fn(&mut SqlBuf<D>) -> Out<()>) -> Out<Statement> {
     let mut out = SqlBuf::<D>::with_capacity(96, 4);
     f(&mut out)?;
     if let Some(error) = out.take_deferred() {
         return Err(error);
+    }
+    if out.bind_count() > D::BIND_LIMIT {
+        // More variables than the driver takes: the `IN` lists become literals.
+        let mut again = SqlBuf::<D>::inlining();
+        f(&mut again)?;
+        return Ok(again.finish());
     }
     Ok(out.finish())
 }

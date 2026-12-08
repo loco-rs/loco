@@ -55,6 +55,7 @@ mod associations__eager_load_includes_full_sti_class {}
 mod associations__eager_load_nested_include;
 /// `associations/eager_singularization_test.rb`: 6 manifest rows, 5 `port`.
 mod associations__eager_singularization;
+mod associations__belongs_to_required;
 /// `associations/extension_test.rb`: 12 manifest rows, 0 `port`.
 mod associations__extension {}
 /// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 34 `port`.

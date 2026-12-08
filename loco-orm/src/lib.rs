@@ -100,7 +100,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
+    Collection, CounterCache, Counters, Dependent, Attached, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
 };
 
@@ -186,8 +186,10 @@ pub mod __private {
         Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
-    pub use crate::query::{requery, Query, Shaped};
+    pub use crate::query::{parent_missing, requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::scope::Scope as ScopeOf;
+    pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::types::Timestamp;
     pub use crate::types::{
         CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
@@ -203,7 +205,7 @@ pub mod __private {
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
-        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Member, NewValues, Owner, Through,
+        Collection, Dependent, Attached, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Member, NewValues, Owner, Through,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
