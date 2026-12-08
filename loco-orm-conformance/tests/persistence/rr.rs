@@ -3,6 +3,7 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::hm::HmWelcomePost;
@@ -682,10 +683,30 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
 
 #[tokio::test]
 async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
-    if gap("touch-later-belongs-to") {
-        return;
-    }
-    unreachable!("known gap: touch-later-belongs-to");
+    let cx = Cx::at(TOUCH_LATER, now()).await;
+    let tx = cx.tx().await;
+    let time = long_ago();
+    // `LineItem.create!(amount: 1)`, `Invoice.create!(line_items: [line_item])`,
+    // `invoice.touch(time: time)`.
+    let item = TlLineItem::new().amount(1).create(&tx).await.unwrap();
+    let invoice = TlInvoice::new().create(&tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    invoice.touch_at(time.and_utc(), &tx).await.expect("runs");
+    // `Invoice.transaction do .. end`: the child's update queues the parent's touch, so the
+    // parent still reads the old stamp inside the block.
+    let block = tx.begin_savepoint().await.unwrap();
+    item.change().amount(2).update(&block).await.unwrap();
+    let inside = invoice.reload(&block).await.unwrap();
+    check_instants("L81", Instants::Equal, time, stamp(inside.updated_at));
+    block.commit().await.expect("runs");
+    // The queued touch went out before the commit.
+    let after = invoice.reload(&tx).await.unwrap();
+    check_instants("L84", Instants::NotEqual, time, stamp(after.updated_at));
 }
 
 #[tokio::test]
