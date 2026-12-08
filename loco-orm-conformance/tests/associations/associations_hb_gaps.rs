@@ -178,7 +178,8 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
 
     let foo = post.assoc(Post::tags).create(Tag::new().name("foo"), &tx).await.unwrap();
     // `assert_kind_of Tag, foo`: the class of what `create!` answered.
-    check("L512", &serde_json::json!({ "__class": loco_orm_conformance::ser::Ser::ser(&foo)["__record"] }));
+    let record = loco_orm_conformance::ser::Ser::ser(&foo);
+    check("L512", &serde_json::json!({ "__class": record["__record"] }));
     if foo.name.as_deref() != Some("foo") {
         panic!("`tags.create!` answered {foo:?}");
     }

@@ -1247,7 +1247,6 @@ or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_invers
 by default). It does not combine with `through`. On an `as =` relation it is declarative (D264 round 3: `has_inverse` true, nothing seeded, `PolymorphicInverse`); a `#[morph_to]` declares none. The other model's relation is named
 explicitly, since a macro cannot see another model's declarations: there is no automatic
 detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
-`Graph::mark_for_destruction()` marks a never-saved record's graph for destruction when attached to another graph (Rails `mark_for_destruction`); `validate_presence_of` / `validate_absence_of` ignore marked targets (D264 round 3).
 A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
@@ -1314,6 +1313,8 @@ through a `has_and_belongs_to_many` (D122, D146).
 ### 5.2.2 Autosave graphs (D114)
 
 `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
+
+`Graph::mark_for_destruction()` marks a never-saved record's graph for destruction when attached to another graph (Rails `mark_for_destruction`); `validate_presence_of` / `validate_absence_of` ignore marked targets (D264 round 3).
 
 `Graph::belongs_to_both(R1, R2, x)` attaches one new parent to two `belongs_to` of the same model (saved once, its key in both foreign keys); `Graph::belongs_to_morph(field, x)` attaches the parent of a `#[morph_to]` field (saved first, kind and key written) (D186).
 
