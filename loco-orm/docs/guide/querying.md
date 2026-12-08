@@ -5194,3 +5194,12 @@ reproduced: a Loco token is only read by Loco.
 
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
+
+### The prepared-statement registry (MI, D250)
+
+`db.prepared_statements()` lists the SQL every statement the pool has sent (Rails' adapter
+`@statements`), least recently used first and as sent, query-log comment included; it holds at most
+`statement_cache_capacity` of them. `db.clear_statement_cache().await` is `clear_cache!`: it empties the
+list and the driver's cache of every idle connection. Rails leaves an `IN (..)` list and a
+`where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
+every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).

@@ -881,6 +881,7 @@ impl Db {
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
+        hooks.set_prepared_capacity(options.statement_cache_capacity);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1244,6 +1245,24 @@ impl Db {
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
+    }
+
+    /// The statements this pool has sent, least recently used first (Rails'
+    /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
+    /// query-log comment included; the registry holds at most `statement_cache_capacity`.
+    #[must_use]
+    pub fn prepared_statements(&self) -> Vec<String> {
+        self.inner.hooks.prepared()
+    }
+
+    /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
+    /// in the driver's cache of each idle connection.
+    pub async fn clear_statement_cache(&self) {
+        self.inner.hooks.clear_prepared();
+        self.inner.pool.clear_statements().await;
+        if let Some(replica) = &self.inner.replica {
+            replica.clear_statements().await;
+        }
     }
 
     /// Pool counters.

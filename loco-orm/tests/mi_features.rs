@@ -126,3 +126,38 @@ async fn guide_migration_files() {
         assert_eq!(status[0].version, 20_100_726_101_010);
     }
 }
+
+#[tokio::test]
+async fn statement_registry_lists_and_clears() {
+    use loco_orm::raw;
+    for db in dbs("mi_registry").await {
+        db.clear_statement_cache().await;
+        assert!(db.prepared_statements().is_empty());
+        let one = |sql: &str| {
+            let sql = sql.to_owned();
+            let db = &db;
+            async move { raw::query::<(i64,)>(&sql).all(db).await.unwrap() }
+        };
+        one("SELECT 1").await;
+        one("SELECT 2").await;
+        one("SELECT 1").await;
+        // Least recently used first: `SELECT 1` was sent again after `SELECT 2`.
+        assert_eq!(db.prepared_statements(), ["SELECT 2", "SELECT 1"]);
+        db.clear_statement_cache().await;
+        assert!(db.prepared_statements().is_empty());
+        // The driver cache was emptied too: the statement still runs.
+        assert_eq!(one("SELECT 1").await, [(1,)]);
+    }
+}
+
+#[tokio::test]
+async fn statement_registry_is_bounded_by_the_cache_capacity() {
+    use loco_orm::{raw, ConnectOptions, Db};
+    let db = Db::connect_with(ConnectOptions::new("sqlite::memory:").statement_cache_capacity(2))
+        .await
+        .unwrap();
+    for sql in ["SELECT 1", "SELECT 2", "SELECT 3"] {
+        raw::query::<(i64,)>(sql).all(&db).await.unwrap();
+    }
+    assert_eq!(db.prepared_statements(), ["SELECT 2", "SELECT 3"]);
+}

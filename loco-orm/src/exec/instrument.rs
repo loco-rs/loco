@@ -73,6 +73,10 @@ pub struct Hooks {
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
     /// The pool's signing verifiers (D241).
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
+    /// The statements the pool has sent, least recently used first (Rails' adapter
+    /// `@statements`, D250); bounded by `statement_cache_capacity`.
+    prepared: std::sync::Mutex<Vec<String>>,
+    prepared_capacity: std::sync::atomic::AtomicUsize,
 }
 
 impl Hooks {
@@ -127,6 +131,43 @@ impl Hooks {
         }
     }
 
+    /// The most statements the registry keeps (the driver's cache capacity).
+    pub fn set_prepared_capacity(&self, n: usize) {
+        self.prepared_capacity
+            .store(n, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Note that `sql` is being sent: it becomes the most recently used entry.
+    pub fn note_prepared(&self, sql: &str) {
+        let cap = self.prepared_capacity.load(std::sync::atomic::Ordering::Relaxed);
+        let mut list = match self.prepared.lock() {
+            Ok(list) => list,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(at) = list.iter().position(|s| s == sql) {
+            list.remove(at);
+        }
+        list.push(sql.to_owned());
+        if cap > 0 && list.len() > cap {
+            list.remove(0);
+        }
+    }
+
+    /// The registry, least recently used first.
+    pub fn prepared(&self) -> Vec<String> {
+        match self.prepared.lock() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub fn clear_prepared(&self) {
+        match self.prepared.lock() {
+            Ok(mut list) => list.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
+    }
+
     /// Write the query-log comment on `statement` (nothing when none is configured).
     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
         let active = match self.query_logs.read() {
@@ -136,6 +177,7 @@ impl Hooks {
         if let Some(active) = active {
             active.tag(statement, context);
         }
+        self.note_prepared(statement.sql.as_str());
     }
 
     /// Rails' `schema_cache.clear!`.

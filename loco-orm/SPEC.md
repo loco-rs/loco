@@ -3338,3 +3338,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 10.12 Migration files on disk (D250)
 
 `Migrations::from_dir(dir)` / `from_dirs(&[dir, ..])` list `<version>_<name>[.<scope>].rb|rs` files (subdirectories too, merged by version; a repeated version or name is `Error::Configuration`). The migrations they make do nothing when run. `copy_migrations(dest, &[(scope, dir)], CopyOptions)` is `ActiveRecord::Migration.copy`: numbered after the destination's last version (`.at(now)`, `.sequential()`), `<version>_<name>.<scope>.<ext>`, a provenance comment after magic comments, names already present left out (`on_skip`, `on_copy`).
+
+### 10.13 Prepared-statement registry (D250)
+
+`Db::prepared_statements() -> Vec<String>` (LRU order, bounded by `statement_cache_capacity`) and `Db::clear_statement_cache()` (registry and driver cache of each idle connection). Recorded where the query-log comment is written, so the key is the SQL as sent.
