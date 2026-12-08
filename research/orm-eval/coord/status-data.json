@@ -1,6 +1,6 @@
 {
- "verify": 72,
- "asof": "8 December 2026, 10:00 UTC. New coordinator. Verify 73 blocked: conformance lib build runs out of memory (13.6 GB, 1,480 models in one crate); splitting it into a chain of crates (D268), then verify 73 (AT, KQ r2, MS r2) and 74 (MI, NQ, EP).",
+ "verify": 77,
+ "asof": "8 December 2026, 14:02 UTC. Verify 77 green. New process: each unit's work is reviewed before its full verify, units have their own decision-number blocks, and a pre-submit checklist applies. Verify 78 next: VI and MS. Fix rounds running: EP, AW, BM, SC, KQ, NQ, VI. AT under review.",
  "hist": [
   [
    16,
@@ -266,74 +266,99 @@
    72,
    4073,
    4229
+  ],
+  [
+   73,
+   4082,
+   4238
+  ],
+  [
+   74,
+   4096,
+   4251
+  ],
+  [
+   75,
+   4125,
+   4281
+  ],
+  [
+   76,
+   4144,
+   4300
+  ],
+  [
+   77,
+   4144,
+   4300
   ]
  ],
  "units": [
   [
    "MI",
    "STI, touch, write SQL",
-   "Accepted"
+   "Fix round"
   ],
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Accepted r2; r3 fixing"
+   "Fix round (key-change cascade safety)"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Accepted r2; r3 fixing"
+   "Accepted; in verify 78"
   ],
   [
    "EP",
    "Nested eager loading",
-   "Needs verify"
+   "Fix round (alias names)"
   ],
   [
    "HY",
    "Required belongs_to, result objects",
-   "Needs verify"
+   "Merged (v77); next round"
   ],
   [
    "NQ",
    "In-memory association reads",
-   "Accepted"
+   "Fix round"
   ],
   [
    "SC",
    "Default scopes",
-   "Needs verify"
+   "Fix round (tests)"
   ],
   [
    "VI",
-   "Attributes API, time precision",
-   "Needs verify"
+   "Attributes API, insert/upsert",
+   "Accepted; in verify 78. Next batch fixing"
   ],
   [
    "AW",
    "Association writes, counters",
-   "Merged"
+   "Fix round (callback dedupe)"
   ],
   [
    "AT",
    "Attributes area (582 tests)",
-   "Fixing"
+   "Under review"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Needs verify"
+   "Fix round (2 small)"
   ]
  ],
  "kpis": [
   [
    "1 Arel SQL",
-   "159/162 SQLite, 163/166 Postgres",
+   "161/162 SQLite, 165/166 Postgres",
    "not met"
   ],
   [
    "2 ActiveRecord",
-   "4,073/4,488 SQLite, 4,229/4,648 Postgres (98% target)",
+   "4,144/4,517 SQLite, 4,300/4,682 Postgres (98% target)",
    "not met"
   ],
   [
@@ -343,12 +368,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,570 still pass when broken",
+   "0 of 4,603 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "260/260",
+   "267/267",
    "met"
   ],
   [
