@@ -5557,8 +5557,14 @@ one statement per link, each keyed by the previous link's rows, and merges the s
 `through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
 joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
 
+**A nested `eager_load` is one statement** (`Shop::query().eager_load(Shop::items.eager_load(Item::tags))`,
+Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
+condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
+(`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
+twice is refused (use `eager_load_as` for one self-join).
+
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
 
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 
@@ -5751,3 +5757,44 @@ let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?
 ```
 
 The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+
+## 144. Write SQL, touches and the remaining STI rows (D262)
+
+**`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
+
+**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
+
+**Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
+
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
+
+## 145. Reading a graph before it is saved
+
+`Graph::targets(relation)` answers the records attached under a relation, oldest first, before
+anything is written (Rails' `shop.items` on a record being built). Each entry is a typed draft,
+never a model value: `is_new()` tells a create shape from a stored record, `marked_for_destruction()`
+reads a `Destroy(..)` mark, and `get(Item::name)` reads a column a new record will be written with.
+Nothing is read from the database.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::Graph;
+# fn main() {}
+# #[model(table = "shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_targets_page(db: &Db) -> Result<()> {
+let graph = Graph::create(Shop::new().name("North"))
+    .has_many(Shop::items, Item::new().name("Tea"))
+    .has_many(Shop::items, Item::new().name("Mug"));
+let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
+# let _ = names;
+let shop = graph.save(db).await?;
+# let _ = shop;
+# Ok(()) }
+```

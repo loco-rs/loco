@@ -1061,13 +1061,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn eager_load<E, I>(
         mut self,
         spec: E,
-    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (crate::load::Include<E::Rel, ()>, L)>
+    ) -> Query<M, E::Scope<S>, (E::Include, L)>
     where
         E: crate::load::EagerSpec,
+        E::Include: crate::load::Load<<E::Rel as Relation>::Source>,
         <E::Rel as Relation>::Source: Within<S, I>,
         S: Scope,
     {
-        let (deleted, unsupported) = spec.__spec();
+        let (_, unsupported) = spec.__spec();
         if unsupported {
             self.ast.invalid = Some(
                 "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
@@ -1080,10 +1081,11 @@ impl<M: Model, S, L> Query<M, S, L> {
                 <E::Rel as Relation>::NAME
             ));
         }
-        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
+        let include = spec.__into_include();
+        crate::load::Load::eager_joins(&include, &mut self.ast);
         Query {
             ast: self.ast,
-            loads: (crate::load::Include::joined(deleted), self.loads),
+            loads: (include, self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
