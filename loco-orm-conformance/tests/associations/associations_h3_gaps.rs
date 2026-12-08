@@ -230,22 +230,6 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
 }
 
 #[tokio::test]
-async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
-}
-
-#[tokio::test]
-async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
-}
-
-#[tokio::test]
 async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_association() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
@@ -268,14 +252,6 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
     check("L354", &blog_post.blog_id);
     check("L355", &comment.blog_id);
     check("L356", &blog_post.id);
-}
-
-#[tokio::test]
-async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
@@ -304,14 +280,6 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
     check("L423", &agreement.order_id);
     check("L425", &found);
     check("L427", &agreement.order_id);
-}
-
-#[tokio::test]
-async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
@@ -471,27 +439,4 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
         return;
     }
     unreachable!("known gap: preload-through-hops");
-}
-#[tokio::test]
-async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
 }

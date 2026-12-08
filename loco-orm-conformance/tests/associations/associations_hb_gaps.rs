@@ -4,36 +4,6 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key(
-) {
-    // Rails L369: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key(
-) {
-    // Rails L378: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
-) {
-    // Rails L425: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_add_callback() {
     // Rails L113: association-callbacks
     if gap("association-callbacks") {

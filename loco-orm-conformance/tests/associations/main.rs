@@ -31,6 +31,7 @@ mod associations__has_many_h4;
 mod associations__has_many_hm;
 mod associations_y1;
 mod associations_va_gaps;
+mod kq;
 /// `delegated_type_test.rb` (unit DT, D235).
 mod delegated_type;
 mod associations_dt;

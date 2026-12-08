@@ -7,14 +7,6 @@ fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
-#[tokio::test]
-async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises() {
-    if gap("composite-keys") {
-        return;
-    }
-    unreachable!("known gap: composite-keys");
-}
-
 // ---- real ports (D212) ---------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::Post;

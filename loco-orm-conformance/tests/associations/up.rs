@@ -1,4 +1,4 @@
-//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap.
+//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap (KQ D251 keeps the one below, a read on an unsaved owner).
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::oracle::{known_gap, Dialect};
@@ -8,83 +8,11 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    if gap("composite-key-relations") {
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]

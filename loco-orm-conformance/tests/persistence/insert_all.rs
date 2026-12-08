@@ -471,23 +471,6 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-#[tokio::test]
-async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
-) {
-    if gap("composite-key-field-order") {
-        return;
-    }
-    unreachable!("known gap: composite-key-field-order");
-}
-
-#[tokio::test]
-async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
-    if gap("composite-key-field-order") {
-        return;
-    }
-    unreachable!("known gap: composite-key-field-order");
-}
-
 // ---- upsert_all and the managed timestamps (P1, D103) ---------------------------------
 //
 // `StampedBook` / `StampedShip` (`ar::assoc::p1`) manage `created_at`, `updated_at` and the

@@ -812,14 +812,6 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     unreachable!("known gap: morph-primary-key");
 }
 
-#[tokio::test]
-async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
-    if gap("query-constraints") {
-        return;
-    }
-    unreachable!("known gap: query-constraints");
-}
-
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
 // creates a firm and an account, and the key it asserts is a sequence value of the shared
 // PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the

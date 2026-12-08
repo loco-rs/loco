@@ -11,6 +11,7 @@ mod dy;
 mod p3b;
 mod rr;
 mod sg;
+mod kq;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}

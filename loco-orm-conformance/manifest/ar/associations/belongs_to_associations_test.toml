@@ -1585,9 +1585,9 @@ area = "associations"
 ruby = "test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_is_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "port"
-decision = "D221"
-tags = ["va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:required-fk-not-null", "va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes"
@@ -1618,8 +1618,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-fk-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -1628,8 +1629,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-fk-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement"
