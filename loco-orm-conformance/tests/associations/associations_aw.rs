@@ -25,12 +25,9 @@ async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
     let tx = cx.tx().await;
     let (sicp, _ben) = lesson_with_student(&tx).await;
     let before = AwLesson::query().count(&tx).await.unwrap();
-    // `assert_raises LessonError`: a user-defined exception has no entry in oracle/mappings.toml,
-    // so the error is asserted without an oracle key (D180); the hook's `Err` is `Aborted`.
-    match sicp.clone().delete(&tx).await {
-        Err(Error::Aborted { .. }) => {}
-        other => panic!("the lesson with students was deleted: {other:?}"),
-    }
+    // `assert_raises LessonError` (D259 maps it to `Error::Aborted`).
+    let res = sicp.clone().delete(&tx).await;
+    check_err("L13", &res);
     // `assert_no_difference("Lesson.count")`, asserted without an oracle key (D180).
     let after = AwLesson::query().count(&tx).await.unwrap();
     if before != after {
@@ -79,11 +76,9 @@ async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (sicp, _ben) = lesson_with_student(&tx).await;
-    // `assert_raises LessonError`, asserted without an oracle key (D180, see above).
-    match sicp.clone().delete(&tx).await {
-        Err(Error::Aborted { .. }) => {}
-        other => panic!("the lesson with students was deleted: {other:?}"),
-    }
+    // `assert_raises LessonError` (D259).
+    let res = sicp.clone().delete(&tx).await;
+    check_err("L56", &res);
     let students = sicp.related(AwLesson::students);
     check_relation_sql("L59", &Sql::of(&students, cx.db().dialect()));
     // `assert_not_empty sicp.reload.students`, asserted without an oracle key (D180).
