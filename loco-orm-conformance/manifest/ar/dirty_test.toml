@@ -268,9 +268,7 @@ class = "DirtyTest"
 kind = "def"
 status = "na(R17)"
 decision = "D278"
-tags = ["spec:12.36"]
-decision = "D163"
-tags = ["spec-gap:12.8", "d2:was:deferred(dirty-tracking)"]
+tags = ["spec:12.36", "spec-gap:12.8", "was:port"]
 
 [[test]]
 id = "dirty__test_reload_should_clear_changed_attributes"
