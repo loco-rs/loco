@@ -104,6 +104,12 @@ topic!(
     Serialized<Hash>
 );
 topic!(
+    /// `Topic.serialize :content, coder: JSON`: the stored JSON text `null` is `nil`, the default of `Value`
+    /// (`serialized_attribute_test.rb:131`).
+    NullableJsonTopic,
+    Serialized<Value>
+);
+topic!(
     /// `Topic.serialize(:content, type: Hash)` on a subclass of an abstract class.
     AbstractSubTopic,
     Json<Hash>

@@ -147,18 +147,9 @@ async fn serialized_attribute__test_json_read_legacy_null() {
         .one(&tx)
         .await
         .unwrap();
-    let t = AnyTopic::find(Id::new(id), &tx).await.unwrap();
-    // `assert_nil`: no document at all; a read `Some(Json(Null))` is shown as a marker, not as nil.
-    let content = match t.content {
-        None => Value::Null,
-        Some(Json(Value::Null)) => json!({ "__some_json_null": true }),
-        Some(Json(doc)) => doc,
-    };
-    // Rails reads the legacy `null` as `nil`; SPEC §9.4 keeps the JSON literal distinct from SQL NULL
-    // (`json-null-literal`, research/orm-eval/state/GAPS-PP.md).
-    if gap("json-null-literal") {
-        return;
-    }
+    // `assert_nil`: the stored JSON text `null` reads as `Value`'s default, which is `null` (SPEC §9.4).
+    let t = NullableJsonTopic::find(Id::new(id), &tx).await.unwrap();
+    let content = t.content.map_or(Value::Null, |Serialized(doc)| doc);
     check("L139", &content);
 }
 
