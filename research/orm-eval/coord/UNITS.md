@@ -16,7 +16,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 |---|---|---|---|
 | 1 | MS D247 r3 | `d8eb287a` | ACCEPT, full verify green |
 | 2 | VI D249/D266 | `f4526748` | ACCEPT, full verify green |
-| 3 | HY D260 | `96466c85` | ACCEPT, full verify running |
+| 3 | HY D260 | `96466c85` | ACCEPT, full verify green -> verify 76 |
 | 4 | SC D246 | `342491a4` | FIX applied; re-review after its full verify |
 | 5 | BM D255 | `693011bb` | full verify running, then review |
 | 7 | VI D266 r2 | `817058ff` | ACCEPT (nits sent); full verify running -> verify 76 |
