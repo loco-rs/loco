@@ -157,3 +157,7 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 16:4x AT GREEN a97645fc (post-ACCEPT: oracle_lint assert dropped at filter_attributes L37, 8 stderr re-recorded for Serialized<T> hint). Staged in mt (union-resolved macros/compose/guide; ui.rs list combined). AT round 7 assigned: 4 small ports + store key_was nil.
 - 16:5x BM GREEN fca3c498 staged (union macros/model; compose: !ENUMERATE_COLUMNS && !IGNORED_COLUMNS). BM done -> stands down.
 - 16:58 MS GREEN b2b171c6 staged (clean merge). MS stands down.
+- 17:1x Verify 81 V1 FAIL: my `git merge-file --union` of BM vs AT in loco-orm/src/model.rs dropped attribute_for_inspect's closing brace (fix 0eb557a26). Lesson: never union-resolve Rust code; cargo check every staging merge before a base verify.
+- 17:35 Verify 81 V3 FAIL: one conformance ui probe (misc_quoting type_cast_unknown) — rustc's "other types" list gained Serialized<T> from AT r6. Refreshed .stderr (b593ac53b). Lesson: a new pub impl in one unit can drift other units' ui snapshots; only the merged base sees it.
+- 17:47 Verify 82 GREEN (12 min, warm cache), pushed 64aa40f34 + status 96de558ac. AT r7 d3b8b2b2 ACCEPTED (sonnet review); AT merged base as 9deff87b, precheck PASS, full verify running.
+- 18:02 Container restart stopped PostgreSQL; precheck on base caught it (postgres_healthy FAIL) but postgres_fresh_db fell back to orm_test under PASS -> D391 makes that a FAIL. Precheck on base after restart: PASS end to end.
