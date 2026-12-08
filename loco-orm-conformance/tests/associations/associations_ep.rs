@@ -88,6 +88,7 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
             .unwrap()
     })
     .await;
+    eprintln!("{:#?}", sql.statements);
     check("L925", &sql.statements.len());
     check("L925/1:assert_equal", &sql.statements.len());
 }
