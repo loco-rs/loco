@@ -5492,7 +5492,8 @@ rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comme
 A column of another model, an expression or a name does not compile (use `select` for a tuple of
 typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
-Rails `size` and whose `all().len()` is `length`.
+Rails `size` (which loads the target for a grouped relation; the count is the same number) and whose
+`all().len()` is `length`.
 
 **A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
 `Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
@@ -5511,8 +5512,8 @@ let ids = Post::filter(Post::tags_count.gt(1))
 select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
 
 **A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
-`loaded.pluck(Company::new_name)` and `loaded.pick(..)` send no statement; an aliased attribute is a second
-const of the column.
+`loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
+const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 `tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
 ## 136. Eager loading and preload statement shape (EP, D248)

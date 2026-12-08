@@ -647,9 +647,17 @@ macro_rules! order_tuple {
     };
 }
 
-order_tuple!((O1, I1), (O2, I2));
-order_tuple!((O1, I1), (O2, I2), (O3, I3));
-order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
+/// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
+/// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
+macro_rules! order_tuples {
+    (($o:ident, $i:ident)) => {};
+    (($o:ident, $i:ident) $(, ($os:ident, $is:ident))+) => {
+        order_tuples!($(($os, $is)),+);
+        order_tuple!(($o, $i) $(, ($os, $is))+);
+    };
+}
+
+order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
