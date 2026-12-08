@@ -1,0 +1,24 @@
+error[E0277]: the trait bound `&str: ValidationContext` is not satisfied
+  --> tests/ui/vi_children_on_not_a_context.rs:20:43
+   |
+20 |     let _ = Post::notes.holding(&held).on("audit");
+   |                                        -- ^^^^^^^ the trait `ValidationContext` is not implemented for `&str`
+   |                                        |
+   |                                        required by a bound introduced by this call
+   |
+help: the following other types implement trait `ValidationContext`
+  --> tests/ui/vi_children_on_not_a_context.rs:4:1
+   |
+ 4 | #[model(table = "vi_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `PostContext`
+   |
+  ::: src/validate.rs
+   |
+   | impl ValidationContext for Context {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::validate::Context`
+note: required by a bound in `Children::<'_, R, T>::on`
+  --> src/validate.rs
+   |
+   |     pub fn on(mut self, context: impl ValidationContext) -> Self {
+   |                                       ^^^^^^^^^^^^^^^^^ required by this bound in `Children::<'_, R, T>::on`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

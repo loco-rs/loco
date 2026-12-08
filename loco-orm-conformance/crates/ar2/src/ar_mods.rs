@@ -1,0 +1,24 @@
+//! `ar::*` modules of layer 2 (D268). One `#[path]` line per `loco-orm-conformance/src/ar/<x>.rs`.
+
+pub use loco_orm_conformance_ar1::ar::*;
+
+/// Unit SG (D241): signed ids and `generates_token_for` models (`src/ar/sg.rs`).
+#[path = "../../../src/ar/sg.rs"]
+pub mod sg;
+
+#[path = "../../../src/ar/to.rs"]
+pub mod to;
+
+#[path = "../../../src/ar/tx.rs"]
+pub mod tx;
+
+/// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
+#[path = "../../../src/ar/va.rs"]
+pub mod va;
+
+/// Unit VI (D249): validation and error-message remainders (`src/ar/vi.rs`).
+#[path = "../../../src/ar/vi.rs"]
+pub mod vi;
+
+#[path = "assoc_mods.rs"]
+pub mod assoc;

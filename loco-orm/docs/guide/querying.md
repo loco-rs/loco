@@ -2989,6 +2989,9 @@ db.collect_explainable(&registry);
 registry.set_collect(true);
 Shop::find(id, db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
+// Or send `EXPLAIN` for every collected statement (Rails `Shop.all.explain.count`):
+registry.set_collect(false);
+let plan = loco_orm::explain_collected(&registry, db).await?;
 ```
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`
@@ -3911,7 +3914,7 @@ let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(
 let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
 ```
 
-`tests/sc_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+`tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 ## 96. A through writer reads its link with the link's scope (NA, D194)
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
@@ -5023,8 +5026,9 @@ value carried by a `Db` handle (`with_query_context`). There is no thread-local;
 connection or replica taken from the handle keeps the context. Build one per request (or job) at the
 top of the handler and pass that handle down. With `cache(true)` the comment is built once per
 handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
-The driver's own `BEGIN` / `COMMIT` / `SAVEPOINT` are not commented (known gap
-`query-log-control-statements`).
+`BEGIN`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment. `COMMIT` and
+`ROLLBACK` are sqlx's own text and stay bare: a divergence from Rails, which tags them too (the remaining
+known gap `query-log-control-statements`).
 
 **annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
 the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
@@ -5374,6 +5378,24 @@ reproduced: a Loco token is only read by Loco.
 
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
+
+### The prepared-statement registry (MI, D250)
+
+`db.prepared_statements()` lists the SQL every statement the pool has sent (Rails' adapter
+`@statements`), least recently used first and as sent, query-log comment included; it holds at most
+`statement_cache_capacity` of them. `db.clear_statement_cache().await` is `clear_cache!`: it empties the
+list and the driver's cache of every idle connection. Rails leaves an `IN (..)` list and a
+`where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
+every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).
+
+### Schema cache files and the result object (MI, D250)
+
+`DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
+(`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
+`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run(&db)` returns a `ResultSet`; build one with
+`ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
+migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
+
 ## 133. Composite keys end to end: key order and `through` writers (CK, D243)
 
 A composite key is the tuple of its columns' types, and the key's order is the one `key = (..)` names, not
@@ -5410,4 +5432,300 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
+
+## 134. Default loads and default joins (SC, D246)
+
+Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
+relations every `Model::query()` loads, and the output type has the accessors.
+
+```rust,ignore
+#[model(table = "posts", default_load = [comments])]
+#[has_many(comments: Comment, foreign_key = post_id)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+let posts = Post::query().order_by(Post::id.asc()).all(&db).await?;
+posts[0].comments();                       // already read: no statement
+let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
+```
+
+`Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
+`paginate` and `ids` start from the plain query and return plain rows: they skip the list. `Post::unscoped()` and
+`query().without_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
+type has no accessor then. `with(..)` adds a relation to the default ones; naming one twice does
+not compile. `unscope(Clause::..)` never removes the list (it is in the type); `without_loads()` does. The relation is a preload (a second statement), as `includes` is without a
+reference; the names are identifiers of relations of the same model, never strings.
+
+**A default scope may join.** `requery` turns the joined query back into a query of the model:
+
+```rust,ignore
+fn approved(q: Query<LivePost>) -> Query<LivePost> {
+    requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
+}
+```
+
+The join and its condition are part of every read, `count`, `update_all` and `delete_all` of
+`LivePost`; `unscoped()` reads past them. A default scope that orders by a referenced table
+(`includes(:developer).order("developers.name").references(:developer)`) is
+`requery(q.left_join(..).order_by(Developer::name.asc()))`. Joining an association whose target
+has a default scope puts the scope in the join's `ON`.
+
+**Still not a default scope:** a joined load (`eager_load` widens the scope type) and a `select`
+(a read would no longer be whole rows): `default-scope-includes` (eager variant), `scope-select`.
+
+`tests/sc_default_load_features.rs` runs this page on SQLite and Postgres (`guide_sc_page`).
+## 135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)
+
+Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
+`MissingAttributeError`. `select_partial` is that read, typed: the rows are `Partial<M>`.
+
+```rust,ignore
+let rows = post.related(Post::comments)
+    .order_by(Comment::id.asc())
+    .select_partial((Comment::id, Comment::body))      // columns of Comment only, up to 8
+    .all(&db).await?;
+rows[0].attribute_names();        // ["id", "body"]            Rails attributes.keys
+rows[0].has(Comment::body);       // true                      Rails has_attribute?
+rows[0].get(Comment::body)?;      // the value, at the column's own type (Option<T> if nullable)
+rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comment", column: "post_id" })
+```
+
+A column of another model, an expression or a name does not compile (use `select` for a tuple of
+typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
+`firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
+Rails `size` and whose `all().len()` is `length`.
+
+**A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
+`Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
+the query's columns and conditions still name `posts.col`. `merge` carries it, and a merge that brings two
+different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
+twice is kept once.
+
+```rust,ignore
+let ids = Post::filter(Post::tags_count.gt(1))
+    .merge(Post::query().from_cte(&tagged))
+    .select(Post::title).all(&db).await?;
+```
+
+**A select as a table with columns of its own.** `Query::<Shape>::derived(select)` reads
+`SELECT .. FROM (<select>) AS "shape"`, where `Shape` is a shape model (as for `Query::cte`) whose fields are the
+select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
+
+**A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
+`loaded.pluck(Company::new_name)` and `loaded.pick(..)` send no statement; an aliased attribute is a second
+const of the column.
+
+`tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
+## 136. Eager loading and preload statement shape (EP, D248)
+
+**A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
+->(author) { where(..) }` is `scope_with = |q, owner| ..`. `with(..)` of it sends the owners' statement
+and one statement per distinct owner key, each read as `record.related(..)` reads it; `eager_load`
+of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
+instance dependent scopes is not supported."), since a join cannot see one owner at a time.
+
+```rust,ignore
+let shops = Shop::query().with(Shop::own_items).order_by(Shop::id).all(db).await?;
+let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
+// `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
+```
+
+**A limit over a joined collection cuts parents, not rows.** `eager_load(Post::author)` with a
+`join` / `left_join` along a `has_many`, then `limit(n)`, picks the parents' keys first, as Rails'
+`limited_ids_for` does. An eager load of a single relation with no collection join keeps the plain limit.
+
+**Loaded rows cannot be asked again.** A relation's accessor exists only on a row read with that relation
+(`.with(..)`), and it is a plain method with no executor: a "no queries" read of it is guaranteed by the
+types, so Rails' `assert_no_queries { record.assoc }` rows are `na(R17)` under D205 with a trybuild probe.
+A pool for `rel.available(..)` is typed by the relation, so a row of another model cannot be handed in.
+
+**A `Preloader` reads a `through` hop by hop.** `Preloader::on(rows).with(Shop::north_tags).with(Shop::tags)` sends
+one statement per link, each keyed by the previous link's rows, and merges the statements of equal shape
+(here the `tags` read of both relations is one statement: three in all). `rel.available(pool)` on a
+`through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
+joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
+
+`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
+`limited_order`).
+
+## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
+
+**Decimal transients.** `#[transient(decimal(precision = 4, scale = 2))]` is Rails' `attribute :n, :decimal,
+precision: 4, scale: 2`: the setter takes a float, text or `Decimal` (`DecimalInput`) and stores what the cast
+makes of it. A float goes through its shortest decimal text, rounds to the scale (half away from zero) and to
+`precision` significant digits; text is parsed (`0` when it is not a number). `range(.., digits = n)` compares the
+value and its bounds each rounded to `n` significant digits, which is what `validates_numericality_of` does
+(`n` is `Float::DIG`, 15, unless the column says less). A strict bound (`greater_than`) is a `custom = f` rule.
+
+```rust,ignore
+#[model(table = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    #[transient(decimal(precision = 4, scale = 2))]
+    #[validate(range(max = Decimal::new(9999, 2), digits = 4))]
+    pub amount: Decimal,
+}
+let price = Price::new().amount(99.999_f64);   // stored as 100.00: invalid
+assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
+```
+
+**`find` says what it looked for.** `Model::find` and `find_many` answer `Error::NotFound { model, lookup }` (`lookup` is
+`Some(KeyLookup { column, ids, found })`; still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
+``Couldn't find Car with 'name'="Hello World!"`` and ``Couldn't find all Cars with 'name': ("a", "b") (found 1
+results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `one`) keeps `Error::NotFound`.
+An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never()` stays `FALSE`.
+
+**Validating children in a context.** `Owner::notes.holding(&notes).on(OwnerContext::Audit)` is
+`validates_associated :notes, on: :audit`: the check runs only when the owner is validated in that context
+(`owner.valid_in_with(OwnerContext::Audit, children)`, `shape.validate_children_in(ctx, children)`), and the
+children are then validated in the same context by name (`Valid::check_in(&child, Some("audit"))`), so a child
+rule `on = audit` fires. `:create` and `:update` are not passed along (Rails does not either). `.message("..")`
+is `message:`; naming `.on(..)` or `.message(..)` makes the check explicit, so it runs whether or not the relation
+declares `validate`. `Valid` is public: any type that names the model it stands for and answers `check()` can be
+held (Rails' duck-typed `valid?`).
+
+**Message locales.** `Messages::fallback(parent)` names the parent locale's catalogue (`en` for `en-US`): each
+scope (attribute, model, record-wide, global) is asked of the whole chain before the next, wider scope is, as
+`I18n::Backend::Fallbacks` does. A catalogue is still a value you pass, never ambient state.
+
+`tests/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
+`guide_associated_contexts`, `duck_typed_children`, `message_locale_chain`).
+
+## 138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)
+
+A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
+`<version>_<name>[.<scope>].rb|rs`. `Migrations::from_dir` lists a directory (subdirectories
+included) the way Rails' `MigrationContext#migrations` does; the migrations it makes do nothing
+when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
+copying between apps needs.
+
+```rust,ignore
+let migrations = Migrations::from_dir("db/migrate")?;                       // one directory
+let migrations = Migrations::from_dirs(&[a.as_path(), b.as_path()])?;      // merged by version
+Migrator::new(&db, migrations).status().await?;
+
+// ActiveRecord::Migration.copy(dest, bukkits: "engine/db/migrate")
+let copied = copy_migrations(
+    Path::new("db/migrate"),
+    &[("bukkits", Path::new("engine/db/migrate"))],
+    CopyOptions::default().on_skip(|scope, m| println!("skipped {scope} {}", m.class_name())),
+)?;
+```
+
+A copy is numbered after the last migration of the destination: at least the current UTC
+timestamp, and one more than the last version when that is later (`.at(t)` sets "now"; `.sequential()`
+is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext>` with a
+`# This migration comes from <scope> (originally <version>)` comment after any `frozen_string_literal` /
+`coding` magic comment. A name the destination has already is left out; `on_skip` runs when that name
+came from another scope. Two files with one version or one name are `Error::Configuration`.
+
+`tests/mi_features.rs` runs this page (`guide_migration_files`).
+
+
+
+
+## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
+
+Rails' `query_constraints :clothing_type, :color` names the columns a *row is addressed by* for
+`update`, `reload`, `delete` and `destroy`, while the primary key (`id`) stays what `find` and
+associations use. `#[model(query_constraints = (a, b))]` is that declaration:
+
+```rust,ignore
+#[model(table = "clothing_items", query_constraints = (clothing_type, color))]
+pub struct Clothing {
+    pub id: i64,
+    pub clothing_type: String,
+    pub color: String,
+    pub description: Option<String>,
+}
+
+let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
+shirt.reload(db).await?;                                          // WHERE clothing_type = ? AND color = ?
+shirt.change().description("Lovely").update(db).await?;           // UPDATE .. WHERE clothing_type = ? AND color = ?
+shirt.change().color("blue").update(db).await?;                   // SET color = 'blue' WHERE .. color = 'green'
+shirt.delete(db).await?;                                          // DELETE .. WHERE clothing_type = ? AND color = ?
+Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
+```
+
+A write that changes a constraint column addresses the row by the value the record was read with,
+as Rails does (`test_it_is_possible_to_update_parts_of_the_query_constraints_config`). The list
+takes one to six fields of the struct, written as field names, never as strings. A child that
+keeps its parent's list repeats it and one that overrides it declares its own (a model is one
+struct, SPEC §12.32).
+
+A constraint field may be nullable. `Sharded::Comment` is `query_constraints :blog_id, :id` and
+loses its `blog_id` when it is taken off its post; the row stays addressable, matched with
+`IS NULL`:
+
+```rust,ignore
+#[model(table = "sharded_comments", query_constraints = (blog_id, id))]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub blog_id: Option<i32>,
+    pub body: Option<String>,
+}
+
+comment.reload(db).await?;      // WHERE blog_id IS NULL AND id = ?   once blog_id is None
+```
+
+A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
+`shop_id`): `key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
+and `Order::find((None, 5), db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
+when a non-nullable component of its key is NULL; a foreign key field has to be `Option<T>`
+where the key component is.
+
+Rails derives an association's foreign key from the target's constraints and raises when the list is
+longer than two or leaves out the key ("more than 2 attributes", "does not include the primary
+key"). Here the foreign key is written, `foreign_key = (blog_id, blog_post_id)`, and its arity and
+component types are compile-time checks (`tests/ui/cr_arity.rs`, `kq_nullable_component_fk.rs`).
+
+A relation can also be read from a create shape, before anything is saved (Rails reads an unsaved
+record's association by the key it was given, `Cpk::Book.new(id: [1, 10]).chapters`). The shape
+holds the columns the relation's first link reads; a column it does not set reaches nothing:
+
+```rust,ignore
+let held = Book::new().author_id(1).id(10).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
+let none = Book::new().author_id(1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
+let owner = Note::new().author_id(7).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+```
+
+It reads and never writes: the shape is not a stored row (SPEC §12.7).
+
+`tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
+`guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
+`tests/ui/kq_*.rs`.
+
+## 140. Association writers over a held target (AW, D252)
+
+A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
+`set_over` is that assignment: you pass the record you hold.
+
+```rust,ignore
+// `captain.ship = new` while `captain` holds `old`
+captain.assoc(Captain::ship).set_over(Some(&old), &new, db).await?;
+```
+
+Assigning the held record sends nothing. Any other record replaces the held one as the relation's
+`dependent` says (no `dependent`: its key is cleared) and is saved with the owner's key; no
+`SELECT` of the current target is sent. `None` says the owner holds no target, so only the new
+record is written. `set` is the same assignment for an owner that holds nothing: it reads the
+current target first.
+
+**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
+with the executor the delete runs on, so a hook can look at the record's associations (Rails
+`before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
+`before_delete` and before the chain's `before_destroy` callbacks.
+
+```rust,ignore
+impl Callbacks for Lesson {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        if self.related(Lesson::students).exists(db).await? {
+            return Err(Error::aborted::<Lesson>(Op::Delete));
+        }
+        Ok(())
+    }
+}
+```
+
+`tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
+
 

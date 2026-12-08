@@ -538,6 +538,9 @@ pub struct SelectAst {
     pub table: &'static str,
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
+    /// When set (and `from` is not), the rows come from this table (a common table) read under
+    /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
+    pub from_table: Option<&'static str>,
     pub columns: Vec<Node>,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
@@ -565,6 +568,9 @@ pub struct SelectAst {
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
+    /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
+    /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
+    pub joins_collection: bool,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
     pub skip_cache: bool,
     /// Deprecated associations the query joins or reads through.
@@ -651,6 +657,7 @@ impl SelectAst {
         Self {
             table,
             from: None,
+            from_table: None,
             columns,
             joins: Vec::new(),
             filter: None,
@@ -672,6 +679,7 @@ impl SelectAst {
             pending: None,
             reordering: false,
             invalid: None,
+            joins_collection: false,
             skip_cache: false,
             reports: Vec::new(),
             annotations: Vec::new(),

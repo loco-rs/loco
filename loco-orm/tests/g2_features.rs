@@ -98,7 +98,7 @@ const POSTGRES_DDL: [&str; 10] = [
 
 fn not_found(result: Result<()>) -> &'static str {
     match result {
-        Err(Error::NotFound { model }) => model,
+        Err(Error::NotFound { model, .. }) => model,
         other => panic!("expected NotFound, got {other:?}"),
     }
 }
