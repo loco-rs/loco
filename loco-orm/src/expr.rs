@@ -2086,10 +2086,26 @@ pub trait RowCompare: Sized {
     fn values_node(values: Self::Values) -> Node;
 
     /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing.
+    ///
+    /// One tuple is `a = ? AND b = ?`, the shape Rails writes for it.
     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+        let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
+        if list.len() == 1 {
+            if let (Node::Row(columns), Some(Node::Row(binds))) = (self.row_node(), list.pop()) {
+                return Cond::from_node(
+                    columns
+                        .into_iter()
+                        .zip(binds)
+                        .map(|(column, bind)| column.binary(BinOp::Eq, bind))
+                        .reduce(|all, next| all.binary(BinOp::And, next))
+                        .expect("a row has columns"),
+                );
+            }
+            unreachable!("a row compares a row");
+        }
         Cond::from_node(Node::In {
             expr: Box::new(self.row_node()),
-            list: values.into_iter().map(Self::values_node).collect(),
+            list,
             negated: false,
         })
     }
