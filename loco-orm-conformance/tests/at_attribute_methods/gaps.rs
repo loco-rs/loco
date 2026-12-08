@@ -22,7 +22,8 @@ async fn attribute_methods__test_attribute_present_with_booleans() {
 }
 
 #[tokio::test]
-async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected() {
+async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected()
+{
     if gap("partial-select") {
         return;
     }

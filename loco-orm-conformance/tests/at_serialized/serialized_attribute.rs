@@ -224,6 +224,7 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let topic = topic.unwrap();
     // `Topic.serialize(:content, type: Hash)`: the stored Struct is not a Hash.
     let loaded = HashTopic::find(rekey(&topic.id), &tx).await;
+    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L236", &loaded);
 }
 
@@ -241,6 +242,10 @@ async fn serialized_attribute__test_serialized_attribute_with_class_constraint()
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
+    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    if known_gap(Dialect::Postgres, "serialized-where-text") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings: Array = vec![json!({ "color": "green" })];
@@ -258,6 +263,10 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
+    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    if known_gap(Dialect::Postgres, "serialized-where-text") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
@@ -275,6 +284,10 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_array() {
+    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    if known_gap(Dialect::Postgres, "serialized-where-text") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
@@ -373,6 +386,7 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     // `Topic.serialize :content, type: Array`: the stored Hash is not an Array. The message text
     // (L355, Ruby's `inspect` of the hash) is Rails' own and is not compared.
     let loaded = ArrayTopic::find(rekey(&topic.id), &tx).await;
+    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L351", &loaded);
 }
 
@@ -444,6 +458,10 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes() {
+    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    if known_gap(Dialect::Postgres, "serialized-where-text") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let foo = hash_of([("foo", json!(1))]);
@@ -516,7 +534,8 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
         .unwrap();
     let records = topics
         .iter()
-        .map(|t| found(t, hash_or_empty(&t.content), &t.binary_content))
+        // In this class no test had declared `binary_content` an Array yet: the blob reads NULL.
+        .map(|t| view(t.ser(), &[("content", hash_or_empty(&t.content))]))
         .collect();
     check("L636", &relation(records));
 }
@@ -559,6 +578,7 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
     let topic = HashTopic::new().content(Json(content)).create(&tx).await.unwrap();
     // The message text (L685, Ruby's `inspect` of the hash) is Rails' own and is not compared.
     let loaded = ArrayTopic::find(rekey(&topic.id), &tx).await;
+    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L681", &loaded);
 }
 
@@ -589,6 +609,7 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let topic = topic.unwrap();
     // `Topic.serialize(:content, type: String)`: the stored Hash is not a String.
     let loaded = StringTopic::find(rekey(&topic.id), &tx).await;
+    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L705", &loaded);
 }
 

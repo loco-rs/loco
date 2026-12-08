@@ -6,18 +6,24 @@
 //! (`AtTopic::heading`), so a read through an alias is a read through that const; the writer
 //! of a column is its own setter (there is no setter by alias). `serialize :content` is the
 //! JSON text of the text column, written and read by the port.
-use loco_orm_conformance::fixtures;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
+use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
-use loco_orm_conformance::ser;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser;
 use serde_json::Value;
 
 use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond};
 
 /// `fixtures :topics, :developers, :companies, :computers, :book_identifiers`
 /// (`attribute_methods_test.rb:29`).
-const FIXTURES: &[&str] = &["topics", "developers", "companies", "computers", "book_identifiers"];
+const FIXTURES: &[&str] = &[
+    "topics",
+    "developers",
+    "companies",
+    "computers",
+    "book_identifiers",
+];
 
 /// `topic.content = value; topic.save`: the document as the column's text.
 fn doc<T: serde::Serialize>(value: &T) -> String {
@@ -45,20 +51,25 @@ async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column
 }
 
 #[tokio::test]
-async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column_value_for_a_cpk_model()
- {
+async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column_value_for_a_cpk_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Cpk::Order.create(id: [1, 123_456])`: `shop_id` 1, `id` 123_456.
-    let order = AtCpkOrder::new().shop_id(1).id(123_456).create(&tx).await.unwrap();
+    let order = AtCpkOrder::new()
+        .shop_id(1)
+        .id(123_456)
+        .create(&tx)
+        .await
+        .unwrap();
     let id_value = order.change().attribute(AtCpkOrder::id_value);
     check("L93", &id_value);
     check("L94", &id_value);
 }
 
 #[tokio::test]
-async fn attribute_methods__test_id_value_alias_returns_the_value_in_the_id_column_when_id_column_exists()
- {
+async fn attribute_methods__test_id_value_alias_returns_the_value_in_the_id_column_when_id_column_exists(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.new.id_value`
@@ -71,24 +82,32 @@ async fn attribute_methods__test_id_value_alias_returns_the_value_in_the_id_colu
 }
 
 #[tokio::test]
-async fn attribute_methods__test_id_value_returns_the_value_in_the_id_value_column_when_id_value_column_exists()
- {
+async fn attribute_methods__test_id_value_returns_the_value_in_the_id_value_column_when_id_value_column_exists(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `BookIdentifier.new.id_value`: the table has its own `id_value` column.
-    check("L107", &BookIdentifier::new().attribute(BookIdentifier::id_value));
+    check(
+        "L107",
+        &BookIdentifier::new().attribute(BookIdentifier::id_value),
+    );
     // `BookIdentifier.find(1).id_value`, the value `book_identifiers(:awdr_isbn13)` has.
     let book_identifier = BookIdentifier::find(Id::new(1), &tx).await.unwrap();
     check("L110", &book_identifier.id_value);
 }
 
 #[tokio::test]
-async fn attribute_methods__test_id_value_alias_returns_id_column_only_for_composite_primary_key_models()
- {
+async fn attribute_methods__test_id_value_alias_returns_id_column_only_for_composite_primary_key_models(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Cpk::Order.create(id: [1, 2])`
-    let order = AtCpkOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let order = AtCpkOrder::new()
+        .shop_id(1)
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
     check("L122", &order.change().attribute(AtCpkOrder::id_value));
 }
 
@@ -97,9 +116,13 @@ async fn attribute_methods__test_boolean_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_not_predicate Topic.find(1), :approved?` records that the assertion held.
-    let first = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx).await.unwrap();
+    let first = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+        .await
+        .unwrap();
     check("L205", &!first.approved.unwrap_or(false));
-    let second = AtTopic::find(Id::new(fixtures::topics::SECOND), &tx).await.unwrap();
+    let second = AtTopic::find(Id::new(fixtures::topics::SECOND), &tx)
+        .await
+        .unwrap();
     check("L206", &second.approved.unwrap_or(false));
 }
 
@@ -107,7 +130,9 @@ async fn attribute_methods__test_boolean_attributes() {
 async fn attribute_methods__test_set_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx).await.unwrap();
+    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+        .await
+        .unwrap();
     // `topic.attributes = { title: "Budget", author_name: "Jason" }; topic.save`
     let topic = topic
         .change()
@@ -119,7 +144,9 @@ async fn attribute_methods__test_set_attributes() {
     check("L213", &topic.title);
     check("L214", &topic.author_name);
     // The attribute the hash did not name is the stored one (`topics(:first)`).
-    let stored = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx).await.unwrap();
+    let stored = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+        .await
+        .unwrap();
     check("L215", &stored.author_email_address);
 }
 
@@ -139,7 +166,11 @@ async fn attribute_methods__test_array_content() {
     let tx = cx.tx().await;
     // `topic.content = %w( one two three ); topic.save`
     let content = vec!["one", "two", "three"];
-    let topic = AtTopic::new().content(doc(&content)).create(&tx).await.unwrap();
+    let topic = AtTopic::new()
+        .content(doc(&content))
+        .create(&tx)
+        .await
+        .unwrap();
     let found = AtTopic::find(topic.id, &tx).await.unwrap();
     check("L281", &read_doc::<Vec<String>>(found.content));
 }
@@ -159,10 +190,20 @@ async fn attribute_methods__test_hash_content() {
     let tx = cx.tx().await;
     // `topic.content = { "one" => 1, "two" => 2 }; topic.save`
     let content = serde_json::json!({ "one": 1, "two": 2 });
-    let topic = AtTopic::new().content(doc(&content)).create(&tx).await.unwrap();
+    let topic = AtTopic::new()
+        .content(doc(&content))
+        .create(&tx)
+        .await
+        .unwrap();
     let found = AtTopic::find(topic.id, &tx).await.unwrap();
     let stored: Option<Value> = read_doc(found.content);
-    check("L356", &stored.as_ref().and_then(|v| v.get("two")).and_then(Value::as_i64));
+    check(
+        "L356",
+        &stored
+            .as_ref()
+            .and_then(|v| v.get("two"))
+            .and_then(Value::as_i64),
+    );
 
     // `topic.content_will_change!; topic.content["three"] = 3; topic.save`
     let mut grown = stored.expect("document");
@@ -177,7 +218,13 @@ async fn attribute_methods__test_hash_content() {
         .unwrap();
     let found = AtTopic::find(topic.id, &tx).await.unwrap();
     let stored: Option<Value> = read_doc(found.content);
-    check("L362", &stored.as_ref().and_then(|v| v.get("three")).and_then(Value::as_i64));
+    check(
+        "L362",
+        &stored
+            .as_ref()
+            .and_then(|v| v.get("three"))
+            .and_then(Value::as_i64),
+    );
 }
 
 #[tokio::test]
@@ -188,7 +235,10 @@ async fn attribute_methods__test_update_array_content() {
     let mut content = vec!["one".to_owned(), "two".to_owned(), "three".to_owned()];
     content.push("four".to_owned());
     let draft = AtTopic::new().content(doc(&content));
-    check("L370", &read_doc::<Vec<String>>(draft.attribute(AtTopic::content)));
+    check(
+        "L370",
+        &read_doc::<Vec<String>>(draft.attribute(AtTopic::content)),
+    );
     let topic = draft.create(&tx).await.unwrap();
 
     // `topic = Topic.find(topic.id); topic.content << "five"`
@@ -196,7 +246,10 @@ async fn attribute_methods__test_update_array_content() {
     let mut content: Vec<String> = read_doc(found.content.clone()).expect("document");
     content.push("five".to_owned());
     let pending = found.change().content(doc(&content));
-    check("L376", &read_doc::<Vec<String>>(pending.attribute(AtTopic::content)));
+    check(
+        "L376",
+        &read_doc::<Vec<String>>(pending.attribute(AtTopic::content)),
+    );
 }
 
 #[tokio::test]
@@ -228,7 +281,10 @@ async fn attribute_methods__test_attributes_without_primary_key() {
     let names: Vec<&str> = DevelopersProject::COLUMNS.iter().map(|c| c.name).collect();
     check("L389", &names);
     // `klass.new.has_attribute?("id")`
-    check("L390", &DevelopersProject::COLUMNS.iter().any(|c| c.name == "id"));
+    check(
+        "L390",
+        &DevelopersProject::COLUMNS.iter().any(|c| c.name == "id"),
+    );
     drop(cx);
 }
 
@@ -239,12 +295,18 @@ async fn attribute_methods__test_hashes_are_not_mangled() {
     let first = serde_json::json!({ "key": "First value" });
     let topic = AtTopic::new().title("New Topic").content(doc(&first));
     check("L398", &topic.attribute(AtTopic::title));
-    check("L399", &read_doc::<Value>(topic.attribute(AtTopic::content)));
+    check(
+        "L399",
+        &read_doc::<Value>(topic.attribute(AtTopic::content)),
+    );
     // `topic.attributes = { "title" => "AnotherTopic", "content" => { "key" => "Second value" } }`
     let second = serde_json::json!({ "key": "Second value" });
     let topic = topic.title("AnotherTopic").content(doc(&second));
     check("L402", &topic.attribute(AtTopic::title));
-    check("L403", &read_doc::<Value>(topic.attribute(AtTopic::content)));
+    check(
+        "L403",
+        &read_doc::<Value>(topic.attribute(AtTopic::content)),
+    );
     drop(cx);
 }
 
@@ -285,7 +347,9 @@ async fn attribute_methods__test_write_attribute_can_write_aliased_attributes_as
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new(title: "Don't change the topic")`, then `write_attribute :heading, "New topic"`
     // (the setter of the aliased column is `title`).
-    let topic = AtTopic::new().title("Don't change the topic").title("New topic");
+    let topic = AtTopic::new()
+        .title("Don't change the topic")
+        .title("New topic");
     check("L431", &topic.attribute(AtTopic::title));
     drop(cx);
 }
@@ -382,7 +446,8 @@ async fn attribute_methods__test_attribute_names_on_a_queried_record() {
 }
 
 #[tokio::test]
-async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other() {
+async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other(
+) {
     let cx = Cx::new(FIXTURES).await;
     // `ToBeLoadedFirst.new(author_name: "author 1")`: `subject` is `author_name`.
     let first = ToBeLoadedFirst::new().author_name("author 1");

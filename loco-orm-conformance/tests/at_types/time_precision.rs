@@ -81,8 +81,8 @@ async fn time_precision__test_passing_precision_to_time_does_not_set_limit() {
 async fn time_precision__test_schema_dump_includes_time_precision() {
     let m = foos(Some(4), Some(6)).await;
     let out = dump_foos(&m).await;
-    check_match("L109", &out, r#"t\.time\("start"\)\.null\(\)\.precision\(4\);"#);
-    check_match("L110", &out, r#"t\.time\("finish"\)\.null\(\)\.precision\(6\);"#);
+    check_match("L109", &out, r#"t\.time\("start"\)\.precision\(4\)\.null\(\);"#);
+    check_match("L110", &out, r#"t\.time\("finish"\)\.precision\(6\)\.null\(\);"#);
 }
 
 #[tokio::test]
@@ -92,8 +92,8 @@ async fn time_precision__test_time_precision_with_zero_should_be_dumped() {
     }
     let m = foos(Some(0), Some(0)).await;
     let out = dump_foos(&m).await;
-    check_match("L120", &out, r#"t\.time\("start"\)\.null\(\)\.precision\(0\);"#);
-    check_match("L121", &out, r#"t\.time\("finish"\)\.null\(\)\.precision\(0\);"#);
+    check_match("L120", &out, r#"t\.time\("start"\)\.precision\(0\)\.null\(\);"#);
+    check_match("L121", &out, r#"t\.time\("finish"\)\.precision\(0\)\.null\(\);"#);
 }
 
 // ---- known gaps ---------------------------------------------------------------------------

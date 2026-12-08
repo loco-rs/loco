@@ -42,7 +42,15 @@ async fn store__test_writing_store_attributes_does_not_update_unchanged_value() 
     let tx = cx.tx().await;
     // `Admin::User.new(homepage: nil)` then `homepage = nil`: the store stays empty.
     let doc = Settings::default().with_homepage(None).with_homepage(None);
-    let user = StoreUser::new().settings(Json(doc)).create(&tx).await.unwrap();
+    // The columns default to `''`, which Rails' `Coder#load` reads as an empty hash; a `Json` column
+    // does not decode `''`, so the two coder columns are written as empty documents.
+    let user = StoreUser::new()
+        .settings(Json(doc))
+        .preferences(Json(Preferences::default()))
+        .json_data_empty(Json(JsonDataEmpty::default()))
+        .create(&tx)
+        .await
+        .unwrap();
     let user = user.reload(&tx).await.unwrap();
     check("L45", &serde_json::to_value(user.settings_doc()).unwrap());
 }
@@ -80,8 +88,9 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors() {
     let john = john(&tx).await;
     let mut doc = john.settings_doc();
     doc.extra.insert("icecream".into(), "graeters".into());
+    let id = john.id;
     john.change().settings(Json(doc)).update(&tx).await.unwrap();
-    let john = StoreUser::find(john.id, &tx).await.unwrap();
+    let john = StoreUser::find(id, &tx).await.unwrap();
     check("L67", &john.settings_doc().extra.get("icecream").cloned());
 }
 
@@ -214,8 +223,9 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_
     let john = john(&tx).await;
     let mut doc = john.json_data_doc();
     doc.extra.insert("somestuff".into(), "somecoolstuff".into());
+    let id = john.id;
     john.change().json_data(Json(doc)).update(&tx).await.unwrap();
-    let john = StoreUser::find(john.id, &tx).await.unwrap();
+    let john = StoreUser::find(id, &tx).await.unwrap();
     check("L295", &john.json_data_doc().extra.get("somestuff").cloned());
 }
 

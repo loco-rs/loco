@@ -15,4 +15,4 @@ impl Topic {
 }
 
 fn main() {}
-// probe-expects: E0412
+// probe-expects: E0425

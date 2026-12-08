@@ -5,7 +5,8 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["topics"];
 
 #[tokio::test]
-async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_tracking_with_fixed_date() {
+async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_tracking_with_fixed_date(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `create!(bonus_time: "08:00")`, `reload`, `topic.bonus_time = "08:00"`: the same value is not
@@ -20,5 +21,8 @@ async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_track
         .await
         .unwrap();
     let pending = topic.change().bonus_time(eight);
-    check("L62", &!pending.will_save_change_to(crate::models::AtTopic::bonus_time));
+    check(
+        "L62",
+        &!pending.will_save_change_to(crate::models::AtTopic::bonus_time),
+    );
 }

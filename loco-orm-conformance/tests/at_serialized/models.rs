@@ -44,13 +44,13 @@ pub fn empty_array() -> Json<Vec<String>> {
 }
 
 macro_rules! topic {
-    ($(#[$doc:meta])* $name:ident, $content:ty $(, generate = $gen:path)?) => {
+    ($(#[$doc:meta])* $name:ident, $content:ty $(, generate = $gen:ident)?) => {
         topic!(@model $(#[$doc])* $name, $content, String $(, $gen)?);
     };
     ($(#[$doc:meta])* $name:ident, $content:ty, important = $imp:ty) => {
         topic!(@model $(#[$doc])* $name, $content, $imp);
     };
-    (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty $(, $gen:path)?) => {
+    (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty $(, $gen:ident)?) => {
         $(#[$doc])*
         #[model(table = "topics")]
         pub struct $name {
