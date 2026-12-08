@@ -4241,7 +4241,7 @@ impl<'a> Generator<'a> {
                     )
                 } else {
                     let single = (relation.kind == RelationKind::HasOne).then(|| {
-                        quote! { #p::check_single(#through); #p::check_single(#via); }
+                        quote! { #p::check_single(#through); }
                     });
                     (
                         quote!(#p::hops_of(#via)),
@@ -4687,6 +4687,17 @@ impl<'a> Generator<'a> {
                     }
                 },
                 None => hops,
+            };
+            let hops = if relation.kind == RelationKind::HasOne && relation.through.is_none() {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::first_last(&mut __hops);
+                        __hops
+                    }
+                }
+            } else {
+                hops
             };
             let hops = if relation.scope_with.is_some() {
                 quote! {

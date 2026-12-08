@@ -364,6 +364,9 @@ pub struct HopScope {
     /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
     /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
     pub unorders: bool,
+    /// The link is a `has_one`: a `through` chain that runs over it keeps the first row (in
+    /// the link's order) per owner before it takes the next step (Rails' `has_one` preloader).
+    pub first: bool,
     /// `annotate` notes (D166): written on the statements that read the rows the link
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
@@ -553,8 +556,17 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         offset: ast.offset,
         joins: ast.joins,
         unorders: false,
+        first: false,
         annotations: ast.annotations,
         soft: None,
+    }
+}
+
+/// Marks the last link of `hops` as a `has_one`'s (see [`HopScope::first`]).
+#[doc(hidden)]
+pub fn first_last(hops: &mut [Hop]) {
+    if let Some(hop) = hops.last_mut() {
+        hop.scope.first = true;
     }
 }
 
@@ -2349,11 +2361,16 @@ fn walk_stages<R: Relation>(
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
         let mut seen = std::collections::HashSet::new();
+        let mut taken = std::collections::HashSet::new();
         for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
             let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?) else {
                 continue;
             };
             if wanted.contains(&format!("{m:?}")) {
+                // A `has_one` link hands one row per owner on (the first of its order).
+                if hops[k].scope.first && !taken.insert(format!("{m:?}")) {
+                    continue;
+                }
                 if seen.insert(format!("{n:?}")) {
                     next.push(n.clone());
                 }
@@ -2705,6 +2722,20 @@ where
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
                 .collect();
+            // A through chain with a `has_one` link goes hop by hop on its own too (Rails' preloader),
+            // so that link hands one row per owner on; other chains keep their one statement.
+            let own = if fetched.is_none()
+                && !R::DISABLE_JOINS
+                && self.hop_mode()
+                && R::hops().split_last().is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
+            {
+                let mut plan = Plan::default();
+                self.plan_hops(parents, &mut plan);
+                Some(plan.run(db).await?)
+            } else {
+                None
+            };
+            let fetched = fetched.or(own.as_ref());
             if R::DISABLE_JOINS {
                 // `disable_joins` (D231): one statement per link over every owner's key.
                 let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();

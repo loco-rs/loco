@@ -5707,6 +5707,19 @@ order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
 
 Covered by `guide_cascade_key_change` in `tests/kq_features.rs`.
 
+### A `has_one` through a `has_many`
+
+A `has_one … through` may end on a `has_many` source; it reads the first row, as Rails does. When
+the link in the middle is itself a `has_one`, a preload keeps that link's first row per owner
+before the next hop, so it never reads the rest.
+
+```rust,ignore
+#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+let remark = writer.related(Writer::first_remark).first(&db).await?;
+```
+
+Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
+
 ## 140. Association writers over a held target (AW, D252)
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.

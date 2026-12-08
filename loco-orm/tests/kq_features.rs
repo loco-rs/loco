@@ -256,6 +256,8 @@ pub struct Note {
 #[model(table = "kq_writers")]
 #[has_many(articles: Article, foreign_key = writer_id)]
 #[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
+#[has_one(newest_article: Article, foreign_key = writer_id)]
+#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
 pub struct Writer {
     pub id: Id<Writer>,
 }
@@ -386,6 +388,27 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
         .first(db)
         .await?;
     assert_eq!(owner, Some(author));
+    Ok(())
+}
+
+/// A `has_one` through whose source is a `has_many` reads the first row (Rails
+/// `has_one :recent_response, through: :recent_post, source: :comments`): a read, a preload.
+async fn guide_has_one_through_many(db: &Db) -> Result<()> {
+    let writer = Writer::new().create(db).await?;
+    let bare = Writer::new().create(db).await?;
+    let article = Article::new().writer_id(writer.id).create(db).await?;
+    let first = Remark::new().article_id(article.id).create(db).await?;
+    Remark::new().article_id(article.id).create(db).await?;
+    let read = writer.related(Writer::first_remark).first(db).await?;
+    assert_eq!(read, Some(first.clone()));
+    assert_eq!(bare.related(Writer::first_remark).first(db).await?, None);
+    let loaded = Writer::query()
+        .with(Writer::first_remark)
+        .preload(vec![writer.clone(), bare.clone()], db)
+        .await?;
+    assert_eq!(loaded.len(), 2);
+    assert_eq!(loaded[0].first_remark(), Some(&first));
+    assert_eq!(loaded[1].first_remark(), None);
     Ok(())
 }
 
@@ -542,6 +565,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_nullable_key(db).await?;
     guide_draft_reads(db).await?;
     guide_draft_disable_joins(db).await?;
+    guide_has_one_through_many(db).await?;
     guide_derived_fk(db).await?;
     guide_derived_fk_named_key(db).await?;
     guide_draft_set(db).await?;

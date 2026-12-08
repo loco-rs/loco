@@ -140,10 +140,11 @@ crate::ser_model!(KqNonCpkBook);
 
 /// `Cpk::BookWithOrderAgreements`: `belongs_to :order` over `[:shop_id, :order_id]`, and the order's
 /// agreements through it (`has_many :order_agreements, through: :order`). Its `has_one :order_agreement,
-/// through: :order, source: :order_agreements` names a has_many as the source of a has_one: refused.
+/// through: :order, source: :order_agreements` reads the first row of a has_many source.
 #[model(table = "cpk_books", key = (author_id, id))]
 #[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = (shop_id, order_id))]
 #[has_many(order_agreements: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
+#[has_one(order_agreement: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
 pub struct KqBookWithOrderAgreements {
     pub author_id: i32,
     pub id: i32,
