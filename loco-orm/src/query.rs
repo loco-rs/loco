@@ -737,6 +737,8 @@ impl<M: Model, S, L> Query<M, S, L> {
             false,
             true,
             Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
         );
         self.rescope()
     }
