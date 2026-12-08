@@ -356,5 +356,150 @@
    "32/33 features, 346/346 guide sections",
    "not met"
   ]
+ ],
+ "work": [
+  {
+   "unit": "AT",
+   "now": [
+    "area:attributes"
+   ],
+   "next": []
+  },
+  {
+   "unit": "BM",
+   "now": [
+    "area:misc",
+    "area:serialization"
+   ],
+   "next": []
+  },
+  {
+   "unit": "VI",
+   "now": [
+    "file:attributes",
+    "file:date_time_precision",
+    "file:time_precision"
+   ],
+   "next": [
+    "slug:i18n-messages",
+    "slug:i18n-generate-message-hook"
+   ]
+  },
+  {
+   "unit": "EP",
+   "now": [
+    "slug:eager-load-nested",
+    "slug:eager-load-order-limit"
+   ],
+   "next": [
+    "slug:morph-nested-preload",
+    "slug:preload-loaded-rows",
+    "slug:preload-grouped-statements",
+    "slug:self-join-alias",
+    "slug:habtm-join-alias-name"
+   ]
+  },
+  {
+   "unit": "SC",
+   "now": [
+    "slug:none-to-sql",
+    "slug:blank-args",
+    "slug:reflection-scope-proc",
+    "slug:create-with"
+   ],
+   "next": [
+    "slug:extension-override",
+    "slug:association-scope-includes",
+    "slug:default-scope-lambda-sql",
+    "slug:scope-select"
+   ]
+  },
+  {
+   "unit": "MS",
+   "now": [
+    "slug:partial-select"
+   ],
+   "next": [
+    "slug:select-with-loads",
+    "slug:string-select-alias",
+    "slug:merge-raw-order",
+    "slug:merge-through-scope",
+    "slug:raw-sql-fragment"
+   ]
+  },
+  {
+   "unit": "MI",
+   "now": [
+    "prefix:sti-",
+    "prefix:touch-"
+   ],
+   "next": [
+    "slug:prepared-statement-registry",
+    "slug:in-list-bind-limit",
+    "slug:timestamp-second-pair",
+    "slug:before-committed-all-records",
+    "slug:counter-touch-merge",
+    "slug:recorder-placeholder-options"
+   ]
+  },
+  {
+   "unit": "NQ",
+   "now": [
+    "slug:association-target-memory",
+    "slug:inverse-of-polymorphic"
+   ],
+   "next": [
+    "slug:relation-unloaded-sql",
+    "slug:association-scope",
+    "slug:association-scope-link",
+    "slug:collection-proxy",
+    "slug:marked-for-destruction-flag"
+   ]
+  },
+  {
+   "unit": "HY",
+   "now": [
+    "slug:belongs-to-required-fk",
+    "slug:reflection-runtime-options"
+   ],
+   "next": [
+    "slug:polymorphic-optional-morph",
+    "slug:morph-optional",
+    "slug:belongs-to-default"
+   ]
+  },
+  {
+   "unit": "KQ",
+   "now": [
+    "slug:query-constraints",
+    "slug:unsaved-owner-relation"
+   ],
+   "next": [
+    "slug:composite-key-polymorphic",
+    "slug:has-one-through-many",
+    "slug:composite-key-key-change-cascade",
+    "slug:relation-primary-key-through"
+   ]
+  },
+  {
+   "unit": "AW",
+   "now": [
+    "slug:association-callbacks",
+    "slug:callback-writes",
+    "slug:has-many-counter-live",
+    "slug:counter-cache-size"
+   ],
+   "next": [
+    "slug:callback-chain",
+    "slug:association-callbacks-build",
+    "slug:destroyed-by-association",
+    "slug:restrict-with-error",
+    "slug:replace-failure",
+    "slug:autosave",
+    "slug:association-write-statement-count",
+    "slug:association-writers-memory",
+    "slug:before-hook-write"
+   ]
+  }
  ]
 }
