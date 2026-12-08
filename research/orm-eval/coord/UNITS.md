@@ -57,7 +57,7 @@ Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinat
 | **AT** attributes area (582 rows) | D254, D256 (protected) / 141 | `at` (`c079b85f`, WIP; batch 1 `0bf46a3` reviewed) | batch 1 **FIX** | store helper rows → R09; serialized default-null: build or gap (no NULL folding); trivial types row deferred; enum fixture-date mask in oracle.rs; no `.is_ok()`; legacy null; mislabels; probe diagnostics. Owns filter_attributes + aggregations (built on ce5d3351) and the other deferred rows except VI's two areas. multiparameter → na(R03) ruled. Mapping D261 already in base |
 | **BM** misc + serialization (543 rows) | D255, D265 / 142 | `bm` (`52cc733b`) | **FIX** | 24 quoting rows wrongly na(R15): port via `render::ddl::literal` / `to_sql_inline`, D row for any reclass; register all known_gap slugs in GAPS-PP; flip 78 batch-d rows deferred→port; has_secure_password → bcrypt cost 12, 72-byte max, verify cost ceiling, no short-circuit in authenticate_by, D row; split recorder commit fda286bb (oracle_common.rb + traces + TRACES.sha256 own commit, own D row = D267; oracle.rs separate). Then base_test (69) + serialization json_shared (17) |
 
-next_decision: **D273** (D272 = layers RANK present/filter/serialized) (D270 reserved: coordinator IN_SCOPE misc/serialization/attributes; D271 given to BM: oracle check_today).
+next_decision: **D274** (D273 given to MS: check_sql empty-projection + bare qualifier folding; D272 = layers RANK present/filter/serialized) (D270 reserved: coordinator IN_SCOPE misc/serialization/attributes; D271 given to BM: oracle check_today).
 
 ## Scope picture (verify 71, fixed denominator 8,005 = D253)
 
