@@ -130,7 +130,7 @@ crate::ser_model!(EpPostesque);
 
 /// `Category` (`categories`): `has_and_belongs_to_many :posts`.
 #[model(table = "categories")]
-#[has_and_belongs_to_many(posts: EpPost, join_table = "categories_posts")]
+#[has_and_belongs_to_many(posts: EpPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
 pub struct EpCategory {
     pub id: Id<EpCategory>,
     pub name: String,
