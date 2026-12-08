@@ -151,3 +151,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 15:19 HY d2efdf67 ACCEPT (coordinator; sqlite decimal narrowed to L492 write-path, gapped). HY stands down after GREEN (queue empty).
 - 15:2x AT be1c8883 FIX(1): opt-in filter_attributes broke at_features_b guide tests (Plain no longer redacts); nits b-d
 - 15:29 MI b5ddcf7af ACCEPT (stand down after GREEN). AT e237b878 ACCEPT; full verify next. SC merge be4cb259b compiles; held for v80.
+- 15:35 EP r7 ACCEPT (35f44439 + b0071908 staged in mt for v80); EP stood down.
