@@ -963,8 +963,14 @@ async fn base__test_reload() {
 async fn base__test_no_limit_offset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Developer.all.merge!(offset: 2).to_a`: an offset with no limit reads the rest.
-    let rows = BmDeveloper::query().offset(2).all(&tx).await;
+    // `Developer.all.merge!(offset: 2).to_a`: an offset with no limit reads the rest. Rails reads
+    // them in storage order, which is the key order for this fixture set; the port names that
+    // order so a different row layout (the reversed fixture load) skips the same two rows.
+    let rows = BmDeveloper::query()
+        .order_by(BmDeveloper::id.asc())
+        .offset(2)
+        .all(&tx)
+        .await;
     check("L1394", &rows);
 }
 
