@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/time_precision_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "time_precision__test_time_data_type_with_precision"
@@ -20,7 +20,7 @@ area = "attributes"
 ruby = "test_time_precision_is_truncated_on_assignment"
 class = "TimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "time_precision__test_no_time_precision_isnt_truncated_on_assignment"
@@ -29,7 +29,7 @@ area = "attributes"
 ruby = "test_no_time_precision_isnt_truncated_on_assignment"
 class = "TimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "time_precision__test_passing_precision_to_time_does_not_set_limit"
@@ -47,7 +47,7 @@ area = "attributes"
 ruby = "test_invalid_time_precision_raises_error"
 class = "TimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "time_precision__test_formatting_time_according_to_precision"
@@ -56,7 +56,7 @@ area = "attributes"
 ruby = "test_formatting_time_according_to_precision"
 class = "TimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "time_precision__test_schema_dump_includes_time_precision"

@@ -257,3 +257,250 @@ pub struct ViParrot {
     pub name: Option<String>,
 }
 crate::ser_model!(ViParrot);
+
+// ---- fractional-second precision on time columns (`date_time_precision_test`, D266) -------------
+
+macro_rules! foo_datetimes {
+    ($(#[$doc:meta])* $name:ident, $created:expr, $updated:expr) => {
+        $(#[$doc])*
+        #[model(table = "foos")]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[timestamp(none)]
+            #[column(precision = $created)]
+            pub created_at: Option<NaiveDateTime>,
+            #[timestamp(none)]
+            #[column(precision = $updated)]
+            pub updated_at: Option<NaiveDateTime>,
+        }
+    };
+}
+
+foo_datetimes!(
+    /// `created_at` precision 0, `updated_at` precision 6.
+    ViFooP0P6, 0, 6
+);
+foo_datetimes!(
+    /// `created_at` precision 0, `updated_at` precision 4.
+    ViFooP0P4, 0, 4
+);
+
+/// `add_column :foos, :created_at, :datetime, precision: nil` and `:updated_at, :datetime`: the
+/// first keeps whatever it is given, the second the default six digits.
+#[model(table = "foos")]
+pub struct ViFooNoPrecision {
+    pub id: Id<ViFooNoPrecision>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    #[column(precision = 6)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+macro_rules! foo_times {
+    ($name:ident, $start:expr, $finish:expr) => {
+        #[model(table = "foos")]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[column(precision = $start)]
+            pub start: Option<chrono::NaiveTime>,
+            #[column(precision = $finish)]
+            pub finish: Option<chrono::NaiveTime>,
+        }
+    };
+}
+
+foo_times!(ViTimeP0P6, 0, 6);
+foo_times!(ViTimeP0P4, 0, 4);
+
+/// `add_column :foos, :start, :time` (no precision) and `:finish, :time, precision: 6`.
+#[model(table = "foos")]
+pub struct ViTimeNoPrecision {
+    pub id: Id<ViTimeNoPrecision>,
+    pub start: Option<chrono::NaiveTime>,
+    #[column(precision = 6)]
+    pub finish: Option<chrono::NaiveTime>,
+}
+
+/// `with_postgresql_datetime_type(:timestamptz)`: the columns are `timestamptz`, read as UTC instants.
+#[model(table = "foos")]
+pub struct ViFooTz {
+    pub id: Id<ViFooTz>,
+    #[timestamp(none)]
+    #[column(precision = 0)]
+    pub created_at: Option<Timestamp>,
+    #[timestamp(none)]
+    #[column(precision = 4)]
+    pub updated_at: Option<Timestamp>,
+}
+
+// ---- the attribute API over `overloaded_types` (`attributes_test`, D266) ---------------------------
+
+use loco_orm::types::{
+    Attr, AttributeInput, AttributeType, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr,
+};
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// The column default 500.0, read through the integer type.
+#[must_use]
+pub fn five_hundred() -> Attr<IntegerAttr<f64>> {
+    Attr(500)
+}
+#[must_use]
+pub fn overloaded_default() -> String {
+    "the overloaded default".to_owned()
+}
+#[must_use]
+pub fn original_default() -> String {
+    "the original default".to_owned()
+}
+#[must_use]
+pub fn one_two_three() -> Attr<IntegerAttr<f64>> {
+    Attr::cast("123").expect("cast").expect("not nil")
+}
+#[must_use]
+pub fn decimal_one_two_three() -> Decimal {
+    Decimal::from(123)
+}
+#[must_use]
+pub fn now_time() -> Attr<DateTimeAttr<3, 2, 1>> {
+    Attr(chrono::Utc::now().naive_utc())
+}
+
+/// `OverloadedType`: `attribute :overloaded_float, :integer`, `:overloaded_string_with_limit, :string,
+/// limit: 50`, `:non_existent_decimal, :decimal`, `:string_with_default, :string, default: ..`.
+#[model(table = "overloaded_types")]
+pub struct ViOverloaded {
+    pub id: Id<ViOverloaded>,
+    #[column(initial = five_hundred)]
+    pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+    pub unoverloaded_float: Option<Attr<FloatAttr>>,
+    pub overloaded_string_with_limit: Option<Attr<StringAttr<50>>>,
+    #[column(initial = overloaded_default)]
+    pub string_with_default: Option<String>,
+    pub inferred_string: Option<String>,
+    pub overloaded_boolean: Option<bool>,
+    pub starts_at: Option<NaiveDateTime>,
+    pub ends_at: Option<NaiveDateTime>,
+    #[transient(decimal)]
+    pub non_existent_decimal: Option<Decimal>,
+}
+
+/// `UnoverloadedType`: the same table with its columns as they are; the float casts text as a
+/// float column does.
+#[model(table = "overloaded_types")]
+pub struct ViUnoverloaded {
+    pub id: Id<ViUnoverloaded>,
+    pub overloaded_float: Option<Attr<FloatAttr>>,
+    pub overloaded_string_with_limit: Option<String>,
+    #[column(initial = original_default)]
+    pub string_with_default: Option<String>,
+}
+
+/// `Class.new(UnoverloadedType) { attribute :overloaded_string_with_limit, default: "the overloaded default" }`:
+/// a new default, the column's own type.
+#[model(table = "overloaded_types")]
+pub struct ViWithDefault {
+    pub id: Id<ViWithDefault>,
+    #[column(initial = overloaded_default)]
+    pub overloaded_string_with_limit: Option<String>,
+}
+
+/// `Class.new(OverloadedType) { attribute :overloaded_float, default: "123" }`: the integer type
+/// stays, the default is cast through it.
+#[model(table = "overloaded_types")]
+pub struct ViChildDefault {
+    pub id: Id<ViChildDefault>,
+    #[column(initial = one_two_three)]
+    pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+    #[transient(decimal)]
+    #[column(initial = decimal_one_two_three)]
+    pub non_existent_decimal: Option<Decimal>,
+}
+
+/// `attribute :starts_at, :datetime, precision: 3, limit: 2, scale: 1, default: -> { Time.now.utc }`.
+#[model(table = "overloaded_types")]
+pub struct ViStartsAt {
+    pub id: Id<ViStartsAt>,
+    #[column(initial = now_time)]
+    pub starts_at: Option<Attr<DateTimeAttr<3, 2, 1>>>,
+}
+
+/// A custom type: `cast` always answers `"from user"`; a default is cast, never read back.
+pub struct FromUserAttr;
+
+impl AttributeType for FromUserAttr {
+    type Value = String;
+    type Db = String;
+    fn cast(_: AttributeInput) -> loco_orm::Result<Option<String>> {
+        Ok(Some("from user".to_owned()))
+    }
+    fn deserialize(db: String) -> String {
+        db
+    }
+    fn serialize(value: &String) -> String {
+        value.clone()
+    }
+}
+
+#[must_use]
+pub fn wibble_default() -> Attr<FromUserAttr> {
+    Attr::cast("default").expect("cast").expect("not nil")
+}
+
+/// `attribute :wibble, custom_type.new, default: "default"`.
+#[model(table = "overloaded_types")]
+pub struct ViWibble {
+    pub id: Id<ViWibble>,
+    #[column(initial = wibble_default)]
+    pub inferred_string: Option<Attr<FromUserAttr>>,
+}
+
+macro_rules! counter_model {
+    ($model:ident, $function:ident, $counter:ident) => {
+        static $counter: AtomicI64 = AtomicI64::new(0);
+
+        /// `-> { @@counter += 1 }`.
+        #[must_use]
+        pub fn $function() -> Attr<IntegerAttr<f64>> {
+            Attr($counter.fetch_add(1, Ordering::SeqCst) + 1)
+        }
+
+        /// `attribute :counter, :integer, default: -> { @@counter += 1 }`.
+        #[model(table = "overloaded_types")]
+        pub struct $model {
+            pub id: Id<$model>,
+            #[column(initial = $function)]
+            pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+        }
+    };
+}
+counter_model!(ViCounterA, next_a, COUNTER_A);
+counter_model!(ViCounterB, next_b, COUNTER_B);
+counter_model!(ViCounterC, next_c, COUNTER_C);
+
+/// `assert_equal <a type object>, ..`: Ruby type objects the oracle records as opaque.
+pub struct OpaqueType(pub &'static str);
+
+impl crate::ser::Ser for OpaqueType {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__opaque": self.0 })
+    }
+}
+
+/// Rails' `Time` class as the oracle records `assert_instance_of Time, value`: only a datetime
+/// value stands for it, so a missing value serializes as null and fails the row.
+pub struct TimeClass;
+
+impl TimeClass {
+    #[must_use]
+    pub fn of(_value: NaiveDateTime) -> Self {
+        Self
+    }
+}
+
+impl crate::ser::Ser for TimeClass {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": "Time" })
+    }
+}

@@ -16,10 +16,12 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 |---|---|---|---|
 | 1 | MS D247 r3 | `d8eb287a` | ACCEPT, full verify green |
 | 2 | VI D249/D266 | `f4526748` | ACCEPT, full verify green |
-| 3 | HY D260 | `96466c85` | ACCEPT, full verify running |
-| 4 | SC D246 | `342491a4` | FIX applied; re-review after its full verify |
-| 5 | BM D255 | `693011bb` | full verify running, then review |
-| 6 | AW D252 | `8aa6daf38` | review running, full verify running |
+| 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | ACCEPT, full verify green -> verify 76 |
+| 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
+| 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
+| 7 | VI D266 r2 | `bd81b353` (817058ff+nits) | ACCEPT (nits sent); full verify GREEN (KPI4 0/4603, KPI5 267/267) -> verify 76 |
+| 8 | MI D262 r3 | `b7d11214` | ACCEPT (uniqueness STI ports), full verify green -> verify 76 |
+| 6 | AW D252 | `8aa6daf38` | review FIX (counter-cache-size, callback-writes, has-many-counter-live, after-commit-dedupe); sent back |
 
 ## Relaunched sessions (second coordinator's account)
 
@@ -55,7 +57,7 @@ Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinat
 | **AT** attributes area (582 rows) | D254, D256 (protected) / 141 | `at` (`c079b85f`, WIP; batch 1 `0bf46a3` reviewed) | batch 1 **FIX** | store helper rows → R09; serialized default-null: build or gap (no NULL folding); trivial types row deferred; enum fixture-date mask in oracle.rs; no `.is_ok()`; legacy null; mislabels; probe diagnostics. Owns filter_attributes + aggregations (built on ce5d3351) and the other deferred rows except VI's two areas. multiparameter → na(R03) ruled. Mapping D261 already in base |
 | **BM** misc + serialization (543 rows) | D255, D265 / 142 | `bm` (`52cc733b`) | **FIX** | 24 quoting rows wrongly na(R15): port via `render::ddl::literal` / `to_sql_inline`, D row for any reclass; register all known_gap slugs in GAPS-PP; flip 78 batch-d rows deferred→port; has_secure_password → bcrypt cost 12, 72-byte max, verify cost ceiling, no short-circuit in authenticate_by, D row; split recorder commit fda286bb (oracle_common.rb + traces + TRACES.sha256 own commit, own D row = D267; oracle.rs separate). Then base_test (69) + serialization json_shared (17) |
 
-next_decision: **D270** (D269 = layers RANK integration/password).
+next_decision: **D275** (D274 given to VI: i18n-generate-message-hook na(R14); D273 given to MS: check_sql empty-projection + bare qualifier folding; D272 = layers RANK present/filter/serialized) (D270 reserved: coordinator IN_SCOPE misc/serialization/attributes; D271 given to BM: oracle check_today).
 
 ## Scope picture (verify 71, fixed denominator 8,005 = D253)
 

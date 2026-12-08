@@ -379,6 +379,23 @@ values! {
     serde_json::Value => [serde_json::Value];
 }
 
+impl<X, T> Operand<X, crate::types::Attr<T>> for crate::types::Attr<T>
+where
+    T: crate::types::AttributeType,
+    X: IntoExpr<Type = crate::types::Attr<T>>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T: crate::types::AttributeType> Value<X, crate::types::Attr<T>> for crate::types::Attr<T> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
 impl<X, M, K> Operand<X, Self> for Id<M, K>
 where
     M: 'static,
