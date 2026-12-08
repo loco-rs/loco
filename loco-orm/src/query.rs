@@ -1600,10 +1600,17 @@ impl<M: Keyed, S, L> Query<M, S, L> {
 /// The rows a relation reaches from the record with key `key`: the target, joined back
 /// along the links, filtered on the first link's column.
 pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    related_query_over::<R>(key, &R::hops())
+}
+
+/// [`related_query`] over links built once: a default scope is a function, and a read applies it
+/// once, however many parts of the statement look at the links (D246).
+fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
     if R::DISABLE_JOINS {
-        return disabled_related_query::<R>(key);
+        return disabled_related_query::<R>(key, hops);
     }
-    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
@@ -1612,7 +1619,8 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }
-    crate::load::apply_scope_shape(&mut ast, &R::hops());
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
     Query {
         ast,
         loads: (),
@@ -1621,11 +1629,29 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     }
 }
 
+/// Rails reads a relation as the target's default scope, then the owner's key, then the link's
+/// own scope (`target_scope.merge!(association_scope)`): move the default scope's terms of a
+/// one-link relation to the front of the `WHERE` (D246).
+fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
+    let [hop] = hops else { return };
+    let Some(lead) = hop.scope.lead.clone() else {
+        return;
+    };
+    let mut rest = ast.filter.take().map(Node::terms).unwrap_or_default();
+    let mut front = Vec::new();
+    for term in lead.terms() {
+        if let Some(at) = rest.iter().position(|t| *t == term) {
+            front.push(rest.remove(at));
+        }
+    }
+    front.extend(rest);
+    ast.filter = Node::from_terms(front);
+}
+
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
-fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
-    let hops = R::hops();
-    let disabled = crate::load::disabled_joins(&hops, key.to_bind());
+fn disabled_related_query<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
+    let disabled = crate::load::disabled_joins(hops, key.to_bind());
     let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
     if let Some(last) = disabled.links.last() {
         ast.order = last.order.clone();
@@ -1644,11 +1670,12 @@ fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
 /// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
 /// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
 pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
-    let mut query = related_query::<R>(key);
+    let hops = R::hops();
+    let mut query = related_query_over::<R>(key, &hops);
     if query.ast.pending == Some(crate::load::OWNER_ONLY) {
         query.ast.pending = None;
     }
-    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    crate::load::apply_owner_shape(&mut query.ast, &hops);
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));

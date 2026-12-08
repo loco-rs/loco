@@ -47,6 +47,28 @@ pub struct LivePost {
     pub title: String,
 }
 
+static APPLIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn counting(q: Query<Note>) -> Query<Note> {
+    let n = APPLIED.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    q.filter(Note::id.eq(Id::new(i64::try_from(n).unwrap())))
+}
+
+/// `Comment` whose default scope counts how often it is applied.
+#[model(table = "sc_comments", default_scope = counting)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub post_id: Id<NotedPost>,
+    pub body: String,
+}
+
+#[model(table = "sc_posts")]
+#[has_many(notes: Note, foreign_key = post_id)]
+pub struct NotedPost {
+    pub id: Id<NotedPost>,
+    pub title: String,
+}
+
 const SQLITE_DDL: [&str; 2] = [
     "CREATE TABLE sc_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
     "CREATE TABLE sc_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, body TEXT NOT NULL)",
@@ -76,6 +98,24 @@ fn a_default_scope_that_joins_renders_the_join_and_its_condition() {
         // `unscoped` reads past the whole default scope, the join included.
         let plain = LivePost::unscoped().to_sql(dialect).unwrap();
         assert!(!plain.contains("INNER JOIN"), "{dialect:?}: {plain}");
+    }
+}
+
+#[test]
+fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
+    use std::sync::atomic::Ordering;
+    APPLIED.store(0, Ordering::SeqCst);
+    let owner = NotedPost {
+        id: Id::new(7),
+        title: String::new(),
+    };
+    for (n, dialect) in [(1, Dialect::Sqlite), (2, Dialect::Postgres)] {
+        let sql = owner.related(NotedPost::notes).to_sql(dialect).unwrap();
+        let applied = APPLIED.load(Ordering::SeqCst);
+        assert_eq!(applied, n, "{dialect:?}: {sql}");
+        // Rails: the target's default scope, then the owner's key.
+        let (scope, key) = (sql.find("\"id\" =").unwrap(), sql.find("\"post_id\" =").unwrap());
+        assert!(scope < key, "{dialect:?}: {sql}");
     }
 }
 

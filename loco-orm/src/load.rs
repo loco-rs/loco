@@ -322,6 +322,10 @@ pub struct HopScope {
     /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
     /// and `with_deleted` / `only_deleted` know which term to lift (D215).
     pub soft: Option<&'static str>,
+    /// The terms of `filter` that come from the target's default scope: `related` writes them
+    /// before the owner's key, as Rails merges the association's scope over the target's own
+    /// (`target_scope.merge!(association_scope)`, D246).
+    pub lead: Option<Node>,
 }
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
@@ -482,6 +486,21 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
         HopScope::default()
     };
     scope.soft = M::SOFT_DELETE;
+    if M::SCOPED {
+        // The terms the scope function added over the bare model (its STI and soft-delete terms
+        // are the model's, not the scope's).
+        let base = Query::<M>::raw().into_ast().filter.map(Node::terms).unwrap_or_default();
+        scope.lead = Node::from_terms(
+            scope
+                .filter
+                .clone()
+                .map(Node::terms)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|term| !base.contains(term))
+                .collect(),
+        );
+    }
     scope
 }
 
@@ -506,6 +525,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         unorders: false,
         annotations: ast.annotations,
         soft: None,
+        lead: None,
     }
 }
 
