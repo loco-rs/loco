@@ -133,7 +133,7 @@ area = "attributes"
 ruby = "test_updating_the_store_will_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -143,7 +143,7 @@ area = "attributes"
 ruby = "test_new_record_and_no_accessors_changes"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -153,7 +153,7 @@ area = "attributes"
 ruby = "test_updating_the_store_won't_mark_accessor_as_changed_if_the_whole_store_was_updated"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -163,7 +163,7 @@ area = "attributes"
 ruby = "test_updating_the_store_and_changing_it_back_won't_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -173,7 +173,7 @@ area = "attributes"
 ruby = "test_updating_the_store_populates_the_accessor_changed_array_correctly"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -183,7 +183,7 @@ area = "attributes"
 ruby = "test_updating_the_store_won't_mark_accessor_as_changed_if_the_value_isn't_changed"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -193,7 +193,7 @@ area = "attributes"
 ruby = "test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -203,7 +203,7 @@ area = "attributes"
 ruby = "test_nullifying_the_store_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -213,7 +213,7 @@ area = "attributes"
 ruby = "test_dirty_methods_for_suffixed_accessors"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -223,7 +223,7 @@ area = "attributes"
 ruby = "test_dirty_methods_for_prefixed_accessors"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -233,7 +233,7 @@ area = "attributes"
 ruby = "test_saved_changes_tracking_for_accessors"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -243,7 +243,7 @@ area = "attributes"
 ruby = "test_saved_changes_tracking_for_accessors_with_json_column"
 class = "StoreTest"
 kind = "test"
-status = "deferred(store-accessor-dirty)"
+status = "port"
 decision = "D254"
 
 [[test]]
