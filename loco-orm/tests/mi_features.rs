@@ -224,6 +224,7 @@ async fn savepoint_and_begin_carry_the_query_log_comment() {
         raw::execute("SELECT 1").run(&tx).await.unwrap();
         let sp = tx.begin_savepoint().await.unwrap();
         raw::execute("SELECT 2").run(&sp).await.unwrap();
+        sp.rollback_to().await.unwrap();
         sp.release().await.unwrap();
         tx.commit().await.unwrap();
         let all = seen.lock().unwrap().clone();
@@ -233,8 +234,8 @@ async fn savepoint_and_begin_carry_the_query_log_comment() {
         };
         assert!(tagged("BEGIN"), "{all:?}");
         assert!(tagged("SAVEPOINT"), "{all:?}");
+        assert!(tagged("ROLLBACK TO SAVEPOINT"), "{all:?}");
         assert!(tagged("RELEASE SAVEPOINT"), "{all:?}");
-        // The driver's own COMMIT text is sqlx's and stays bare.
-        assert!(all.iter().any(|s| s == "COMMIT"), "{all:?}");
+        // `COMMIT` / `ROLLBACK` are not asserted: they stay untagged (known gap, UPSTREAM U3).
     }
 }

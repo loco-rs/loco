@@ -5023,8 +5023,9 @@ value carried by a `Db` handle (`with_query_context`). There is no thread-local;
 connection or replica taken from the handle keeps the context. Build one per request (or job) at the
 top of the handler and pass that handle down. With `cache(true)` the comment is built once per
 handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
-The driver's own `BEGIN` / `COMMIT` / `SAVEPOINT` are not commented (known gap
-`query-log-control-statements`).
+`BEGIN`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment. `COMMIT` and
+`ROLLBACK` are sqlx's own text and stay bare: a divergence from Rails, which tags them too (the remaining
+known gap `query-log-control-statements`).
 
 **annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
 the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
