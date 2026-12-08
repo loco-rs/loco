@@ -92,12 +92,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// loco-orm's own rules, which assume `standard_conforming_strings` (no backslash escapes).
     /// Execute `all`, which binds the values.
     ///
-    /// A read of every column of the model is written `"table".*`, as Rails does; any other
-    /// select list is written out.
+    /// A read of every column of the model is written `"table".*`, as Rails does, unless the
+    /// model is `#[model(enumerate_columns)]`; any other select list is written out.
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS && ast.columns == super::model_columns::<M>() {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
