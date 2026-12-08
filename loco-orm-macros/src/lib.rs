@@ -4255,10 +4255,17 @@ impl<'a> Generator<'a> {
                 fn __before_update(changes: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_update(changes)
                 }
+                fn __before_write_in<E: #p::Primary>(
+                    draft: &mut #p::Draft<'_, Self>,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_write_in(draft, op, db)
+                }
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_delete(self)
                 }
-                fn __before_delete_in<E: #p::Executor>(
+                fn __before_delete_in<E: #p::Primary>(
                     &self,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {

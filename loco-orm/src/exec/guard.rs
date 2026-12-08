@@ -202,3 +202,81 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
 
 impl<E: Primary> Primary for AsyncLoad<'_, E> {}
 impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
+
+/// The executor a `before_write_in` / `before_delete_in` hook receives (D395): the write path
+/// is generic over every [`Executor`], so the hook is handed this value wrapped around the
+/// one the write runs on. It answers every call as the inner executor does and counts as
+/// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.
+pub(crate) struct AsPrimary<'a, E> {
+    inner: &'a E,
+}
+
+impl<'a, E: Executor> AsPrimary<'a, E> {
+    pub(crate) const fn over(inner: &'a E) -> Self {
+        Self { inner }
+    }
+}
+
+impl<E: Executor> sealed::Sealed for AsPrimary<'_, E> {}
+
+impl<E: Executor> Executor for AsPrimary<'_, E> {
+    fn dialect(&self) -> Dialect {
+        self.inner.dialect()
+    }
+    fn now(&self) -> Timestamp {
+        self.inner.now()
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        self.inner.__fetch(statement)
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        self.inner.__execute(statement)
+    }
+    fn __defer(&self, deferred: Deferred) -> Result<()> {
+        self.inner.__defer(deferred)
+    }
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        self.inner.__deleting()
+    }
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.inner.__later(key, columns, statement)
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.inner.__take_later(key)
+    }
+    fn __in_transaction(&self) -> bool {
+        self.inner.__in_transaction()
+    }
+    fn __in_block(&self) -> bool {
+        self.inner.__in_block()
+    }
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        self.inner.__savepoint()
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.inner.__report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.__instantiated(model, count);
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.inner.__target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.inner.__verified(key);
+    }
+    fn __pool(&self) -> Option<&Db> {
+        self.inner.__pool()
+    }
+    fn __bulk_pool(&self) -> Option<&Db> {
+        self.inner.__bulk_pool()
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.inner.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.inner.__suppressed(table)
+    }
+}
+
+impl<E: Executor> Primary for AsPrimary<'_, E> {}

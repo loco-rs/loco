@@ -25,7 +25,7 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{Deferred, Executor, MultiStatement, Suits};
+use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::query::Projection;
@@ -691,6 +691,7 @@ where
         // reads them (`self.born_at = created_at`).
         prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
+        M::__before_write_in(&mut Draft::creating(&mut given), Op::Create, &AsPrimary::over(db)).await?;
     }
     if !skip {
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
@@ -2268,6 +2269,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
+            M::__before_write_in(&mut Draft::updating(&record, &mut sets), Op::Update, &AsPrimary::over(db)).await?;
         }
         if !skip_validation {
             validation_phase::<M, E>(
@@ -2719,7 +2721,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
-        record.__before_delete_in(db).await?;
+        record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record)?;
         }
