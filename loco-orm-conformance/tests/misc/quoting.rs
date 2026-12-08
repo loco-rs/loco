@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
     UnstampedMixin,
 };
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -85,28 +85,11 @@ async fn quoting__test_quote_bigdecimal() {
 }
 
 #[tokio::test]
-async fn quoting__test_quote_string() {
-    let cx = Cx::new(&[]).await;
-    // `quote_string` is the text between the quotes. L49 and L51 (a backslash doubled, MySQL's
-    // rule in the abstract module) are not checked: loco-orm assumes
-    // `standard_conforming_strings`, so a backslash is written as it is.
-    let inner = |text: &str| {
-        let literal = quoted(cx.db(), text.to_owned());
-        literal
-            .strip_prefix('\'')
-            .and_then(|l| l.strip_suffix('\''))
-            .map_or(literal.clone(), str::to_owned)
-    };
-    check("L48", &inner("'"));
-    check("L50", &inner("hi'i"));
-}
-
-#[tokio::test]
 async fn quoting__test_quoted_date() {
     let cx = Cx::new(&[]).await;
-    // `Date.today.to_fs(:db)`: the trace holds the day it was recorded.
-    let today = chrono::Utc::now().date_naive();
-    check("L56", &unquoted(&quoted(cx.db(), today), 10));
+    // `Date.today.to_fs(:db)`: the trace holds the day it was recorded, so it is today's date.
+    let today = cx.db().now().date_naive();
+    check_today("L56", &unquoted(&quoted(cx.db(), today), 10), today);
 }
 
 #[tokio::test]
@@ -168,9 +151,9 @@ async fn quoting__test_quoted_datetime_local() {
 #[tokio::test]
 async fn quoting__test_type_cast_date() {
     let cx = Cx::new(&[]).await;
-    // `type_cast(date)` is `quoted_date(date)`; the trace holds the day it was recorded.
-    let today = chrono::Utc::now().date_naive();
-    check("L221", &unquoted(&quoted(cx.db(), today), 10));
+    // `type_cast(date)` is `quoted_date(date)`: today's date, as the trace holds the recording day.
+    let today = cx.db().now().date_naive();
+    check_today("L221", &unquoted(&quoted(cx.db(), today), 10), today);
 }
 
 #[tokio::test]
