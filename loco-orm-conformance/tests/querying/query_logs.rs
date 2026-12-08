@@ -116,7 +116,14 @@ async fn query_logs__test_delete_is_commented() {
     // savepoint of the test transaction (3 commented statements: SAVEPOINT, DELETE, RELEASE).
     let record = Dashboard::query().first(&tx).await.unwrap_or_else(|e| panic!("first: {e}"));
     let record = record.unwrap_or_else(|| panic!("no dashboard"));
-    let (_, sql) = capture(tx.transaction(async |sp| record.clone().delete(sp).await)).await;
+    // Rails' implicit write transaction is a savepoint guard here: `begin_savepoint` sends
+    // its `SAVEPOINT` at once (a closure block sends none for a single write, SPEC 12.10).
+    let (_, sql) = capture(async {
+        let sp = tx.begin_savepoint().await?;
+        record.delete(&sp).await?;
+        sp.release().await
+    })
+    .await;
     matched("L87", &sql, r"/\*application:active_record\*/");
 }
 
@@ -129,7 +136,9 @@ async fn query_logs__test_update_is_commented() {
     // The block is `Dashboard.first` then the save: SELECT, SAVEPOINT, UPDATE, RELEASE.
     let (_, sql) = capture(async {
         let record = Dashboard::query().first(&tx).await?.ok_or(loco_orm::Error::NotFound { model: "Dashboard" })?;
-        tx.transaction(async |sp| record.change().name("New name").update(sp).await).await
+        let sp = tx.begin_savepoint().await?;
+        record.change().name("New name").update(&sp).await?;
+        sp.release().await
     })
     .await;
     matched("L95", &sql, r"/\*application:active_record\*/");
@@ -141,9 +150,11 @@ async fn query_logs__test_create_is_commented() {
     let tx = cx.tx().await;
     cx.db().set_query_logs(logs().tag(Tag::Application));
 
-    let (_, sql) = capture(tx.transaction(async |sp| {
-        Dashboard::new().dashboard_id("42").name("Another dashboard").create(sp).await
-    }))
+    let (_, sql) = capture(async {
+        let sp = tx.begin_savepoint().await?;
+        Dashboard::new().dashboard_id("42").name("Another dashboard").create(&sp).await?;
+        sp.release().await
+    })
     .await;
     matched("L105", &sql, r"/\*application:active_record\*/");
 }
