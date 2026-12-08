@@ -12,6 +12,7 @@
 use loco_orm::__private::requery;
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::Clause;
 use loco_orm::Dialect;
 
 /// `has_many :comments`, `default_scope { includes(:comments) }`.
@@ -107,6 +108,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(filtered.comments().len(), 1);
     let found = Post::query().find(second.id, db).await?;
     assert_eq!(found.comments().len(), 1);
+
+    // `unscope(Clause::..)` takes a clause off, never the load list: the accessor is still there.
+    let unscoped_where = Post::query().unscope(Clause::Where).order_by(Post::id.asc()).all(db).await?;
+    assert_eq!(unscoped_where[0].comments().len(), 2);
+    // `Model::all` starts from the plain query: plain rows, no accessor.
+    let plain_all: Vec<Post> = Post::all(db).await?;
+    assert_eq!(plain_all.len(), 2);
 
     // `unscoped` and `without_loads` read the rows alone.
     let plain: Vec<Post> = Post::unscoped().order_by(Post::id.asc()).all(db).await?;

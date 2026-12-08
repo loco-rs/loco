@@ -5426,10 +5426,11 @@ posts[0].comments();                       // already read: no statement
 let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
 ```
 
-`Model::query()`, `filter()` and `none()` start from the list. `Post::unscoped()` and
+`Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
+`paginate` and `ids` start from the plain query and return plain rows: they skip the list. `Post::unscoped()` and
 `query().without_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
 type has no accessor then. `with(..)` adds a relation to the default ones; naming one twice does
-not compile. The relation is a preload (a second statement), as `includes` is without a
+not compile. `unscope(Clause::..)` never removes the list (it is in the type); `without_loads()` does. The relation is a preload (a second statement), as `includes` is without a
 reference; the names are identifiers of relations of the same model, never strings.
 
 **A default scope may join.** `requery` turns the joined query back into a query of the model:
