@@ -27,3 +27,7 @@ pub mod q6;
 
 #[path = "../../../src/ar/assoc/w2.rs"]
 pub mod w2;
+
+/// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
+#[path = "../../../src/ar/assoc/hy.rs"]
+pub mod hy;
