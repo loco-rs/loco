@@ -3914,7 +3914,7 @@ let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(
 let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
 ```
 
-`tests/sc_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+`tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 ## 96. A through writer reads its link with the link's scope (NA, D194)
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
@@ -5433,6 +5433,46 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
+## 134. Default loads and default joins (SC, D246)
+
+Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
+relations every `Model::query()` loads, and the output type has the accessors.
+
+```rust,ignore
+#[model(table = "posts", default_load = [comments])]
+#[has_many(comments: Comment, foreign_key = post_id)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+let posts = Post::query().order_by(Post::id.asc()).all(&db).await?;
+posts[0].comments();                       // already read: no statement
+let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
+```
+
+`Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
+`paginate` and `ids` start from the plain query and return plain rows: they skip the list. `Post::unscoped()` and
+`query().without_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
+type has no accessor then. `with(..)` adds a relation to the default ones; naming one twice does
+not compile. `unscope(Clause::..)` never removes the list (it is in the type); `without_loads()` does. The relation is a preload (a second statement), as `includes` is without a
+reference; the names are identifiers of relations of the same model, never strings.
+
+**A default scope may join.** `requery` turns the joined query back into a query of the model:
+
+```rust,ignore
+fn approved(q: Query<LivePost>) -> Query<LivePost> {
+    requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
+}
+```
+
+The join and its condition are part of every read, `count`, `update_all` and `delete_all` of
+`LivePost`; `unscoped()` reads past them. A default scope that orders by a referenced table
+(`includes(:developer).order("developers.name").references(:developer)`) is
+`requery(q.left_join(..).order_by(Developer::name.asc()))`. Joining an association whose target
+has a default scope puts the scope in the join's `ON`.
+
+**Still not a default scope:** a joined load (`eager_load` widens the scope type) and a `select`
+(a read would no longer be whole rows): `default-scope-includes` (eager variant), `scope-select`.
+
+`tests/sc_default_load_features.rs` runs this page on SQLite and Postgres (`guide_sc_page`).
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 
 **Decimal transients.** `#[transient(decimal(precision = 4, scale = 2))]` is Rails' `attribute :n, :decimal,

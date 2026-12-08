@@ -31,66 +31,120 @@ async fn associations__belongs_to_associations__test_default_scope_on_relations_
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_ignores_default_includes() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let comments = david
+        .related(ScAuthor::comments_on_posts_with_default_include)
+        .order_by(DefaultIncludeComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L677", &comments);
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithDefaultScope::filter(EagerDeveloperWithDefaultScope::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L929/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_class_method() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithClassMethodDefaultScope::filter(EagerDeveloperWithClassMethodDefaultScope::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L937/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_class_method_using_find_method() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithClassMethodDefaultScope::query()
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap();
+    check(
+        "L946/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_class_method_using_find_by_method() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithClassMethodDefaultScope::query()
+        .find_by(EagerDeveloperWithClassMethodDefaultScope::name.eq("David"), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L954/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_lambda() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithLambdaDefaultScope::filter(EagerDeveloperWithLambdaDefaultScope::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L962/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_block() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithBlockDefaultScope::filter(EagerDeveloperWithBlockDefaultScope::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L972/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_default_scope_as_callable() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let developer = EagerDeveloperWithCallableDefaultScope::filter(EagerDeveloperWithCallableDefaultScope::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L980/0:assert_equal",
+        &Relation("Project", developer.projects().to_vec()),
+    );
 }
 
 #[tokio::test]
@@ -159,40 +213,95 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
+        .join(ScAuthor::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L199", &Relation("Author", joined));
 }
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    author
+        .assoc(ScAuthor::categories)
+        .create(ScCategory::new().name("Not Special"), &tx)
+        .await
+        .unwrap();
+    author
+        .assoc(ScAuthor::special_categories)
+        .create(ScCategory::new().name("Special"), &tx)
+        .await
+        .unwrap();
+    let categories = author
+        .related(ScAuthor::categories)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L208", &categories.len());
 }
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    author
+        .assoc(ScAuthor::categories)
+        .create(ScCategory::new().name("Not Special"), &tx)
+        .await
+        .unwrap();
+    author
+        .assoc(ScAuthor::special_categories)
+        .create(ScCategory::new().name("Special"), &tx)
+        .await
+        .unwrap();
+    let categories = author
+        .related(ScAuthor::categories)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .order_by(ScCategory::name.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L217", &categories[0].special_categorizations().len());
+    check("L218", &categories[1].special_categorizations().len());
 }
 
 #[tokio::test]
 async fn associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
+        .left_join(ScAuthor::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L124", &Relation("Author", joined));
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::t4::LazyReader;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::sc::{
+    EagerDeveloperWithBlockDefaultScope, EagerDeveloperWithCallableDefaultScope,
+    EagerDeveloperWithClassMethodDefaultScope, EagerDeveloperWithDefaultScope,
+    EagerDeveloperWithLambdaDefaultScope,
+    DefaultIncludeComment, ScAuthor, ScCategorization, ScCategory, SpecialCategorizationsCategories,
+};
 use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};
 use loco_orm_conformance::prelude::*;
 
