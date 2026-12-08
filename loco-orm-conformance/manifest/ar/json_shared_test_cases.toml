@@ -32,7 +32,7 @@ ruby = "test_schema_dumping"
 class = "JSONSharedTestCases"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D396"
 
 [[test]]
 id = "json_shared_test_cases__test_cast_value_on_write"

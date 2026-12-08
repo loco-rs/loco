@@ -42,6 +42,7 @@ ruby = "test_should_allow_attribute_filtering_with_only"
 class = "JsonSerializationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_should_allow_attribute_filtering_with_except"
@@ -51,6 +52,7 @@ ruby = "test_should_allow_attribute_filtering_with_except"
 class = "JsonSerializationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_methods_are_called_on_object"
@@ -100,6 +102,7 @@ ruby = "test_does_not_include_inheritance_column_from_sti"
 class = "JsonSerializationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti"
@@ -139,6 +142,7 @@ ruby = "test_includes_uses_association_name_and_applies_attribute_filters"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_includes_fetches_second_level_associations"
@@ -148,6 +152,7 @@ ruby = "test_includes_fetches_second_level_associations"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_includes_fetches_nth_level_associations"
@@ -157,6 +162,7 @@ ruby = "test_includes_fetches_nth_level_associations"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_includes_doesnt_merge_opts_from_base"
@@ -186,6 +192,7 @@ ruby = "test_should_allow_only_option_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_should_allow_except_option_for_list_of_authors"
@@ -195,6 +202,7 @@ ruby = "test_should_allow_except_option_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_should_allow_includes_for_list_of_authors"
@@ -204,6 +212,7 @@ ruby = "test_should_allow_includes_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_should_allow_options_for_hash_of_authors"
@@ -213,6 +222,7 @@ ruby = "test_should_allow_options_for_hash_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "json_serialization__test_should_be_able_to_encode_relation"
@@ -222,3 +232,4 @@ ruby = "test_should_be_able_to_encode_relation"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "port"
+decision = "D396"

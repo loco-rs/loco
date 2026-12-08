@@ -428,7 +428,11 @@ async fn migration__change_table__test_validate_constraint() {
     let mut mock = Mock::new();
     mock.expect("add_check", "delete_me", "ck_delete_me_price_check");
     // `validate_constraint` names the constraint as the database has it.
-    mock.expect("validate_constraint", "delete_me", "ck_delete_me_price_check");
+    mock.expect(
+        "validate_constraint",
+        "delete_me",
+        "ck_delete_me_price_check",
+    );
     let ops = mig::change_table("delete_me", |t| {
         t.check_not_valid("price_check", "price > discounted_price");
         t.validate_constraint("ck_delete_me_price_check");
@@ -592,7 +596,10 @@ async fn delete_me(unique: bool) -> loco_orm_conformance::mig::Mig {
 #[tokio::test]
 async fn migration__change_table__test_index_exists() {
     let mut m = delete_me(false).await;
-    check("L13", &m.catalog().index_exists("delete_me", &["bar"]).await);
+    check(
+        "L13",
+        &m.catalog().index_exists("delete_me", &["bar"]).await,
+    );
 }
 
 /// `t.index_exists?(:bar, unique: true)`: an index on `bar` that is unique.
@@ -600,7 +607,10 @@ async fn migration__change_table__test_index_exists() {
 async fn migration__change_table__test_index_exists_with_options() {
     let mut m = delete_me(true).await;
     let indexes = m.catalog().indexes("delete_me").await;
-    check("L13", &indexes.iter().any(|i| i.columns == ["bar"] && i.unique));
+    check(
+        "L13",
+        &indexes.iter().any(|i| i.columns == ["bar"] && i.unique),
+    );
 }
 
 /// `t.check_constraint_exists?(name: "price_check")` is false on a table with no such check.
@@ -615,6 +625,17 @@ async fn migration__change_table__test_check_constraint_exists() {
         .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
     // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
     check("L362", &exists.then_some(true));
+    // The question is real: once the check exists, the catalog answers yes.
+    m.apply(|s| s.add_check("delete_me", "price_check", "bar > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    let now = m
+        .db()
+        .schema()
+        .check_constraint_name_exists("delete_me", "ck_delete_me_price_check")
+        .await
+        .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
+    assert!(now, "the check constraint just added is not found");
 }
 
 // ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------

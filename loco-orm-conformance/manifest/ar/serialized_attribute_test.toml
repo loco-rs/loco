@@ -443,7 +443,7 @@ ruby = "test_values_cast_from_nil_are_persisted_as_nil"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "port"
-decision = "D254"
+decision = "D396"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes"

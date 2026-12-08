@@ -6260,3 +6260,7 @@ let body = Serializable::new(&author)
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
 `to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A `Serialized<T>` column writes the
 empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
+
+Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it
+counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
+`Json<T>` for that column.

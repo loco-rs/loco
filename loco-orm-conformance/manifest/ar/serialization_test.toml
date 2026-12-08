@@ -33,6 +33,7 @@ ruby = "test_serialize_should_allow_attribute_only_filtering"
 class = "SerializationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialization__test_serialize_should_allow_attribute_except_filtering"
@@ -42,6 +43,7 @@ ruby = "test_serialize_should_allow_attribute_except_filtering"
 class = "SerializationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialization__test_include_root_in_json_allows_inheritance"

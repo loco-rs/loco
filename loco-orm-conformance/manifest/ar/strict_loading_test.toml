@@ -499,6 +499,7 @@ ruby = "test_does_not_raise_on_eager_loading_a_strict_loading_has_many_relation"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relation_if_strict_loading_by_default"

@@ -5,11 +5,24 @@
 //! response needs fewer columns, or the loaded relations pruned the way Rails' options do, wrap
 //! the value in a [`Serializable`] and name columns and relations by their typed constants:
 //!
-//! ```ignore
-//! let body = Serializable::new(&author)
+//! ```no_run
+//! # use loco_orm::prelude::*;
+//! # use loco_orm::{Serializable, Spec};
+//! # #[derive(serde::Serialize)]
+//! # #[model(table = "authors")]
+//! # #[has_many(posts: Post, foreign_key = author_id)]
+//! # pub struct Author { pub id: Id<Author>, pub name: String }
+//! # #[derive(serde::Serialize)]
+//! # #[model(table = "posts")]
+//! # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+//! # async fn run(db: &Db) -> Result<()> {
+//! let author = Author::find(1).with(Author::posts).one(db).await?;
+//! let body = Serializable::<_, Author>::of(&author)
 //!     .only(Author::name)
 //!     .include(Author::posts, Spec::new().only(Post::title))
 //!     .to_json()?;
+//! # let _ = body; Ok(())
+//! # }
 //! ```
 //!
 //! Rails semantics are kept: `only` beats `except`; an STI subtype's inheritance column is left
@@ -54,7 +67,12 @@ impl<M: Model> Spec<M> {
     /// Every column, no relation.
     #[must_use]
     pub const fn new() -> Self {
-        Self { only: Vec::new(), except: Vec::new(), include: Vec::new(), _model: PhantomData }
+        Self {
+            only: Vec::new(),
+            except: Vec::new(),
+            include: Vec::new(),
+            _model: PhantomData,
+        }
     }
 
     /// Keep this column (`only: [..]`; call once per column). Beats `except`.
@@ -94,21 +112,34 @@ pub struct Serializable<'a, T, M: Model> {
     value: &'a T,
     spec: Spec<M>,
     root: Option<&'a str>,
+    /// `methods:` results, written after the columns and before the included relations.
+    methods: Vec<(String, Node)>,
 }
 
 impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
     /// Wrap a model; every column, no relation.
     #[must_use]
     pub const fn new(value: &'a M) -> Self {
-        Self { value, spec: Spec::new(), root: None }
+        Self {
+            value,
+            spec: Spec::new(),
+            root: None,
+            methods: Vec::new(),
+        }
     }
 }
 
 impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
-    /// Wrap a loaded value (`author.with(Author::posts)`) of the model `M`.
+    /// Wrap a value loaded with its relations (`Author::find(1).with(Author::posts)`), or a model,
+    /// of the model `M`. Name `M` with `Serializable::<_, M>::of(..)`.
     #[must_use]
     pub const fn of(value: &'a T) -> Self {
-        Self { value, spec: Spec::new(), root: None }
+        Self {
+            value,
+            spec: Spec::new(),
+            root: None,
+            methods: Vec::new(),
+        }
     }
 
     /// Keep this column (`only`).
@@ -140,11 +171,17 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         self
     }
 
-    /// The JSON text.
+    /// The JSON text: the columns left by the options, then the `method` values, then one key
+    /// per loaded relation.
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the value cannot be serialized to JSON (a serde error,
+    /// such as a map with non-string keys).
     pub fn to_json(&self) -> Result<String> {
         let text = serde_json::to_string(self.value).map_err(decode_error::<M>)?;
         let mut node = parse(&text).ok_or_else(|| bad_json::<M>())?;
         filter(&mut node, &self.spec.clone().erase());
+        self.insert_methods(&mut node);
         let mut out = String::new();
         if let Some(name) = self.root {
             out.push_str("{\"");
@@ -161,7 +198,14 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
 
 /// A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`);
 /// `root` wraps each element under that key.
-pub fn to_json_list<T: Serialize, M: Model>(values: &[T], spec: &Spec<M>, root: Option<&str>) -> Result<String> {
+///
+/// # Errors
+/// [`Error::Configuration`] when an element cannot be serialized to JSON.
+pub fn to_json_list<T: Serialize, M: Model>(
+    values: &[T],
+    spec: &Spec<M>,
+    root: Option<&str>,
+) -> Result<String> {
     let mut out = String::from("[");
     for (i, value) in values.iter().enumerate() {
         if i > 0 {
@@ -175,7 +219,35 @@ pub fn to_json_list<T: Serialize, M: Model>(values: &[T], spec: &Spec<M>, root: 
     Ok(out)
 }
 
+impl<M: Model + Serialize> Serializable<'_, M, M> {
+    /// Add a computed key (Rails `methods: [:name]`): `compute` runs on the model now and its
+    /// serialized result is written under `name`, after the columns and before the included
+    /// relations. `only` and `except` do not filter it, as in Rails. Not available on a value
+    /// loaded with relations (the model is not reachable from it) and not on a list.
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the result cannot be serialized to JSON.
+    pub fn method<V: Serialize>(mut self, name: &str, compute: impl FnOnce(&M) -> V) -> Result<Self> {
+        let text = serde_json::to_string(&compute(self.value)).map_err(decode_error::<M>)?;
+        let node = parse(&text).ok_or_else(|| bad_json::<M>())?;
+        self.methods.push((format!("\"{name}\""), node));
+        Ok(self)
+    }
+}
+
 impl<T: Serialize, M: Model> Serializable<'_, T, M> {
+    fn insert_methods(&self, node: &mut Node) {
+        let Node::Object(entries) = node else { return };
+        let spec = self.spec.clone().erase();
+        let at = entries
+            .iter()
+            .position(|(key, _)| spec.include.iter().any(|(rel, _)| *rel == key.trim_matches('"')))
+            .unwrap_or(entries.len());
+        for (offset, (key, value)) in self.methods.iter().enumerate() {
+            entries.insert(at + offset, (key.clone(), value.clone()));
+        }
+    }
+
     fn with_spec(mut self, spec: Spec<M>) -> Self {
         self.spec = spec;
         self
@@ -187,10 +259,14 @@ fn decode_error<M: Model>(e: serde_json::Error) -> Error {
 }
 
 fn bad_json<M: Model>() -> Error {
-    Error::Configuration(format!("{} serialized to something that is not JSON", M::NAME))
+    Error::Configuration(format!(
+        "{} serialized to something that is not JSON",
+        M::NAME
+    ))
 }
 
 /// A JSON value with its object keys in the order they were written.
+#[derive(Clone, Debug)]
 enum Node {
     Object(Vec<(String, Node)>),
     Array(Vec<Node>),
@@ -330,10 +406,14 @@ fn parse_value(b: &[u8], at: &mut usize) -> Option<Node> {
         b'"' => scan_string(b, at).map(Node::Scalar),
         _ => {
             let start = *at;
-            while *at < b.len() && !matches!(b[*at], b',' | b'}' | b']') && !b[*at].is_ascii_whitespace() {
+            while *at < b.len()
+                && !matches!(b[*at], b',' | b'}' | b']')
+                && !b[*at].is_ascii_whitespace()
+            {
                 *at += 1;
             }
-            (*at > start).then(|| Node::Scalar(String::from_utf8_lossy(&b[start..*at]).into_owned()))
+            (*at > start)
+                .then(|| Node::Scalar(String::from_utf8_lossy(&b[start..*at]).into_owned()))
         }
     }
 }
