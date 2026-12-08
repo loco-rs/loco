@@ -210,6 +210,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some("before")
     );
 
+    // `cast::<T>(e)` reads an expression as another SQL type: a 32-bit column joins a 64-bit key.
+    let widened = Part::query()
+        .select(loco_orm::sql::cast::<i64, _>(Part::bolts))
+        .all(db)
+        .await?;
+    assert_eq!(widened.iter().flatten().copied().max(), Some(9));
+
     statement_transaction_ids(db).await?;
     commit_hook_negatives(db).await
 }

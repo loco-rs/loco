@@ -662,7 +662,7 @@ ruby = "test_scope_inherited_properly"
 class = "InheritanceTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D395"
 
 [[test]]
 id = "inheritance__test_inheritance_with_default_scope"

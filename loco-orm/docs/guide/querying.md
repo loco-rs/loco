@@ -6326,6 +6326,8 @@ pub struct Category2 { pub id: Id<Category2> }
 
 There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
 
+`cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
+
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore

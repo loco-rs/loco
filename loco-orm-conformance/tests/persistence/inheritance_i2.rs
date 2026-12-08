@@ -8,13 +8,18 @@ use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
 use loco_orm_conformance::ar::assoc::t2::{
-    Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
+    AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
     VerySpecialClient, WhichCompany,
 };
-use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
+
+loco_orm::alias!(
+    /// Rails' `firms_accounts`: the second read of `companies` in `joins(account: :firm)`.
+    pub FirmsAccounts = Company as "firms_accounts"
+);
 
 fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
@@ -149,6 +154,19 @@ fn company_record(row: &impl Ser) -> Value {
     v
 }
 
+/// A `companies` row as the class Rails instantiates for its `type`.
+fn any_company_record(row: AnyCompany) -> Value {
+    match row {
+        AnyCompany::Company(r) => company_record(&r),
+        AnyCompany::Firm(r) => company_record(&r),
+        AnyCompany::DependentFirm(r) => company_record(&r),
+        AnyCompany::ExclusivelyDependentFirm(r) => company_record(&r),
+        AnyCompany::Client(r) => company_record(&r),
+        AnyCompany::SpecialClient(r) => company_record(&r),
+        AnyCompany::VerySpecialClient(r) => company_record(&r),
+    }
+}
+
 #[tokio::test]
 async fn inheritance__test_complex_inheritance() {
     let cx = Cx::new(FIXTURES).await;
@@ -206,7 +224,11 @@ async fn inheritance__test_complex_inheritance() {
 async fn inheritance__test_alt_complex_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let king_cole = KingCole::new().name("uniform heads").create(&tx).await.unwrap();
+    let king_cole = KingCole::new()
+        .name("uniform heads")
+        .create(&tx)
+        .await
+        .unwrap();
     let by = KingCole::query()
         .filter(KingCole::name.eq("uniform heads"))
         .first(&tx)
@@ -252,11 +274,36 @@ async fn inheritance__test_alt_complex_inheritance() {
 
 #[tokio::test]
 async fn inheritance__test_scope_inherited_properly() {
-    if gap("sti-inherited-scope") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `scope :of_first_firm, -> { joins(account: :firm).where("companies.id": 1) }` is declared
+    // on `Company` and inherited by `Client`: here one condition each model's query applies.
+    let companies: Vec<Value> = Company::query()
+        .join_on::<Account, _, _>(Account::firm_id.eq(Company::id))
+        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
+        .filter(Company::id.eq(Id::new(1)))
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| any_company_record(AnyCompany::from_base(c).unwrap()))
+        .collect();
+    check("L496", &companies);
+    let clients: Vec<Value> = Client::query()
+        .join_on::<Account, _, _>(
+            Account::id
+                .raw()
+                .eq(loco_orm::sql::cast::<i64, _>(Client::account_id)),
+        )
+        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
+        .filter(Client::id.eq(Id::new(1)))
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(company_record)
+        .collect();
+    check("L497", &clients);
 }
 
 #[tokio::test]
