@@ -131,6 +131,124 @@ pub fn range<T: PartialOrd + ToString>(
         })
 }
 
+/// What a decimal transient (`#[transient(decimal(precision = p, scale = s))]`) takes on
+/// assignment: a float, text or a decimal, as Rails' `attribute :n, :decimal` does (D249).
+#[derive(Clone, Debug, PartialEq)]
+pub enum DecimalInput {
+    /// A `Float`: cast through its shortest decimal text.
+    Float(f64),
+    /// A `String`: parsed, `0` when it is not a number.
+    Text(String),
+    /// A `BigDecimal` or an integer.
+    Number(rust_decimal::Decimal),
+}
+impl From<f64> for DecimalInput {
+    fn from(v: f64) -> Self {
+        Self::Float(v)
+    }
+}
+impl From<&str> for DecimalInput {
+    fn from(v: &str) -> Self {
+        Self::Text(v.to_owned())
+    }
+}
+impl From<String> for DecimalInput {
+    fn from(v: String) -> Self {
+        Self::Text(v)
+    }
+}
+impl From<rust_decimal::Decimal> for DecimalInput {
+    fn from(v: rust_decimal::Decimal) -> Self {
+        Self::Number(v)
+    }
+}
+impl From<i64> for DecimalInput {
+    fn from(v: i64) -> Self {
+        Self::Number(v.into())
+    }
+}
+impl From<i32> for DecimalInput {
+    fn from(v: i32) -> Self {
+        Self::Number(v.into())
+    }
+}
+
+/// The cast of `attribute :n, :decimal, precision: p, scale: s` (`ActiveModel::Type::Decimal`):
+/// scale rounds half away from zero; a float is first rounded to `precision` significant
+/// digits (at most 16, Rails' `Float::DIG + 1`) through its shortest decimal text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DecimalCast {
+    /// Significant digits.
+    pub precision: Option<u32>,
+    /// Digits after the point.
+    pub scale: Option<u32>,
+}
+
+impl DecimalCast {
+    /// The cast of a transient declared with these digits.
+    #[must_use]
+    pub const fn new(precision: Option<u32>, scale: Option<u32>) -> Self {
+        Self { precision, scale }
+    }
+
+    fn apply_scale(self, d: rust_decimal::Decimal) -> rust_decimal::Decimal {
+        match self.scale {
+            Some(s) => d.round_dp_with_strategy(s, rust_decimal::RoundingStrategy::MidpointAwayFromZero),
+            None => d,
+        }
+    }
+
+    /// The value an assignment stores.
+    #[must_use]
+    pub fn cast(self, input: impl Into<DecimalInput>) -> rust_decimal::Decimal {
+        use std::str::FromStr;
+        let zero = rust_decimal::Decimal::ZERO;
+        let value = match input.into() {
+            DecimalInput::Float(f) => {
+                let d = rust_decimal::Decimal::from_str(&f.to_string()).unwrap_or(zero);
+                let d = self.apply_scale(d);
+                match self.precision {
+                    Some(p) => round_digits(d, p.min(16)),
+                    None => d,
+                }
+            }
+            DecimalInput::Text(t) => rust_decimal::Decimal::from_str(t.trim()).unwrap_or(zero),
+            DecimalInput::Number(n) => n,
+        };
+        self.apply_scale(value)
+    }
+}
+
+/// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.
+#[must_use]
+pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::Decimal {
+    value
+        .round_sf_with_strategy(digits, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        .unwrap_or(value)
+}
+
+/// `range(min, max, digits = n)` on a decimal: Rails' numericality compares the value and the
+/// bounds each rounded to `digits` significant digits (`Float::DIG`, 15, unless the column says
+/// less); a NULL value passes.
+#[must_use]
+pub fn range_digits(
+    value: Option<&rust_decimal::Decimal>,
+    min: Option<&rust_decimal::Decimal>,
+    max: Option<&rust_decimal::Decimal>,
+    digits: u32,
+) -> Option<ErrorKind> {
+    let v = round_digits(*value?, digits);
+    if let Some(bound) = min.filter(|b| v < round_digits(**b, digits)) {
+        return Some(ErrorKind::GreaterThanOrEqualTo {
+            count: bound.to_string(),
+        });
+    }
+    max.filter(|b| v > round_digits(**b, digits))
+        .map(|bound| ErrorKind::LessThanOrEqualTo {
+            count: bound.to_string(),
+        })
+}
+
 /// `inclusion(list)`; a NULL value passes.
 #[must_use]
 pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
@@ -246,6 +364,9 @@ impl<T: PartialOrd> Members<T> for std::ops::Range<T> {
 pub trait ValidationContext: Copy {
     /// The context as a bit of a set.
     fn mask(self) -> u64;
+    /// The context's name (`create`, `update`, or the name a rule gave with `on = name`): what
+    /// travels from an owner to its associated records, whose own enums number it differently.
+    fn name(self) -> &'static str;
 }
 
 /// The two contexts every model has.
@@ -260,6 +381,12 @@ pub enum Context {
 impl ValidationContext for Context {
     fn mask(self) -> u64 {
         1 << (self as u32)
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Update => "update",
+        }
     }
 }
 
@@ -388,28 +515,74 @@ pub struct RuleInfo {
 pub trait Valid {
     /// The model it is a row of.
     type Model: crate::model::Model;
-    /// Rails `valid?`.
-    #[doc(hidden)]
-    fn __valid(&self) -> Result<(), crate::error::ValidationErrors>;
+    /// Rails `valid?`: the failures of the record's own rules. Any type may implement this
+    /// (Rails' duck-typed associated object, D249): it only has to name the model it stands for.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn check(&self) -> Result<(), crate::error::ValidationErrors>;
+
+    /// [`check`](Self::check) in the custom context `name` (Rails `valid?(:name)`); the default
+    /// ignores it, as a duck-typed object does.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn check_in(&self, context: Option<&'static str>) -> Result<(), crate::error::ValidationErrors> {
+        let _ = context;
+        self.check()
+    }
 }
 
 /// The children of an owner, tied to the relation they belong to: `Owner::pets.holding(&pets)`.
 pub struct Children<'a, R: crate::load::Relation, T: Valid<Model = R::Target>> {
     relation: R,
     items: &'a [T],
+    /// `validates_associated :pets, on: :name` (D249): the contexts the rule runs in.
+    on: Vec<&'static str>,
+    /// `validates_associated :pets, message: ".."` (D249).
+    message: Option<String>,
+}
+
+impl<R: crate::load::Relation, T: Valid<Model = R::Target>> Children<'_, R, T> {
+    /// `validates_associated .., on: :context`: the check runs only when the owner is validated
+    /// in this context (`valid_in_with`), and then validates the children in it too. Naming a
+    /// context makes the check explicit: it runs whether or not the relation declares `validate`.
+    #[must_use]
+    pub fn on(mut self, context: impl ValidationContext) -> Self {
+        self.on.push(context.name());
+        self
+    }
+
+    /// `validates_associated .., message: ".."`: the text filed under the relation.
+    #[must_use]
+    pub fn message(mut self, text: impl Into<String>) -> Self {
+        self.message = Some(text.into());
+        self
+    }
 }
 
 /// Anything that checks an owner's children against the relation's rules.
 pub trait ChildCheck {
-    /// File what the relation's `validate` / `size(..)` declare under the relation.
+    /// File what the relation's `validate` / `size(..)` declare under the relation, for an owner
+    /// validated in the contexts of `context`.
     #[doc(hidden)]
-    fn __check(&self, errors: &mut crate::error::ValidationErrors);
+    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>);
 }
 
 impl<R: crate::load::Relation, T: Valid<Model = R::Target>> ChildCheck for Children<'_, R, T> {
-    fn __check(&self, errors: &mut crate::error::ValidationErrors) {
-        if crate::write::validates_children::<R>() {
-            errors.associated(self.relation, self.items.iter().map(Valid::__valid));
+    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>) {
+        if !self.on.is_empty() && !context.is_some_and(|c| self.on.contains(&c)) {
+            return;
+        }
+        // Only a custom context travels to the children (Rails does not pass `:create` along).
+        let custom = context.filter(|c| !matches!(*c, "create" | "update"));
+        let explicit = !self.on.is_empty() || self.message.is_some();
+        if explicit || crate::write::validates_children::<R>() {
+            let results = self.items.iter().map(|item| item.check_in(custom));
+            match &self.message {
+                Some(text) => errors.associated_with(self.relation, results, text),
+                None => errors.associated(self.relation, results),
+            }
         }
         if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
             errors.size_of(self.relation, self.items.len(), R::SIZE_MIN, R::SIZE_MAX);
@@ -421,9 +594,9 @@ macro_rules! child_tuples {
     ($($name:ident),+) => {
         impl<$($name: ChildCheck),+> ChildCheck for ($($name,)+) {
             #[allow(non_snake_case)]
-            fn __check(&self, errors: &mut crate::error::ValidationErrors) {
+            fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>) {
                 let ($($name,)+) = self;
-                $($name.__check(errors);)+
+                $($name.__check(errors, context);)+
             }
         }
     };
@@ -440,6 +613,8 @@ pub trait Holding: crate::load::Relation {
         Children {
             relation: self,
             items,
+            on: Vec::new(),
+            message: None,
         }
     }
 }
@@ -449,6 +624,11 @@ impl crate::error::ValidationErrors {
     /// Check an owner's children against their relation's `validate` and `size(..)` (D221):
     /// `errors.children(Owner::pets.holding(&pets))`.
     pub fn children(&mut self, children: impl crate::validate::ChildCheck) {
-        children.__check(self);
+        children.__check(self, None);
+    }
+
+    /// [`children`](Self::children) for an owner validated in `context` (D249).
+    pub fn children_in(&mut self, children: impl crate::validate::ChildCheck, context: Option<&'static str>) {
+        children.__check(self, context);
     }
 }

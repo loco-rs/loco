@@ -5044,3 +5044,46 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
+
+**Decimal transients.** `#[transient(decimal(precision = 4, scale = 2))]` is Rails' `attribute :n, :decimal,
+precision: 4, scale: 2`: the setter takes a float, text or `Decimal` (`DecimalInput`) and stores what the cast
+makes of it. A float goes through its shortest decimal text, rounds to the scale (half away from zero) and to
+`precision` significant digits; text is parsed (`0` when it is not a number). `range(.., digits = n)` compares the
+value and its bounds each rounded to `n` significant digits, which is what `validates_numericality_of` does
+(`n` is `Float::DIG`, 15, unless the column says less). A strict bound (`greater_than`) is a `custom = f` rule.
+
+```rust,ignore
+#[model(table = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    #[transient(decimal(precision = 4, scale = 2))]
+    #[validate(range(max = Decimal::new(9999, 2), digits = 4))]
+    pub amount: Decimal,
+}
+let price = Price::new().amount(99.999_f64);   // stored as 100.00: invalid
+assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
+```
+
+**`find` says what it looked for.** `Model::find` and `find_many` answer `Error::KeyNotFound { model, column, ids,
+found }` (still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
+``Couldn't find Car with 'name'="Hello World!"`` and ``Couldn't find all Cars with 'name': ("a", "b") (found 1
+results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `one`) keeps `Error::NotFound`.
+An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never()` stays `FALSE`.
+
+**Validating children in a context.** `Owner::notes.holding(&notes).on(OwnerContext::Audit)` is
+`validates_associated :notes, on: :audit`: the check runs only when the owner is validated in that context
+(`owner.valid_in_with(OwnerContext::Audit, children)`, `shape.validate_children_in(ctx, children)`), and the
+children are then validated in the same context by name (`Valid::check_in(&child, Some("audit"))`), so a child
+rule `on = audit` fires. `:create` and `:update` are not passed along (Rails does not either). `.message("..")`
+is `message:`; naming `.on(..)` or `.message(..)` makes the check explicit, so it runs whether or not the relation
+declares `validate`. `Valid` is public: any type that names the model it stands for and answers `check()` can be
+held (Rails' duck-typed `valid?`).
+
+**Message locales.** `Messages::fallback(parent)` names the parent locale's catalogue (`en` for `en-US`): each
+scope (attribute, model, record-wide, global) is asked of the whole chain before the next, wider scope is, as
+`I18n::Backend::Fallbacks` does. A catalogue is still a value you pass, never ambient state.
+
+`tests/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
+`guide_associated_contexts`, `duck_typed_children`, `message_locale_chain`).

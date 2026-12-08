@@ -111,9 +111,18 @@ impl<S> Cond<S> {
         )
     }
 
-    /// Any condition of the list (`OR`); an empty list is `never()`.
+    /// Any condition of the list (`OR`); an empty list is `never()`, written `1 = 0` as Rails
+    /// writes `where(author: [])` (D249).
     #[must_use]
     pub fn any_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
+        let mut conditions = conditions.into_iter().peekable();
+        if conditions.peek().is_none() {
+            return Self::from_node(Node::In {
+                expr: Box::new(Node::Const(false)),
+                list: Vec::new(),
+                negated: false,
+            });
+        }
         Self::from_node(
             conditions
                 .into_iter()

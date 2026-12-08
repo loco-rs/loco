@@ -21,7 +21,9 @@ async fn validations__association_validation__test_validates_presence_of_belongs
 }
 
 use loco_orm::error::ValidationErrors;
+use loco_orm::validate::Context;
 use loco_orm_conformance::ar::va::*;
+use loco_orm_conformance::ar::vi::{AlwaysValidReply, ViCreateReply, ViReply, ViReplyContext};
 
 const TOPICS: &[&str] = &["topics"];
 
@@ -119,29 +121,71 @@ async fn validations__association_validation__test_validates_associated_with_cus
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_custom_context() {
-    // Rails L100: the relation rule takes no `on = ..` context and no message option yet
-    if gap("associated-validation-options") {
-        return;
-    }
-    unreachable!("known gap: associated-validation-options");
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    // `Reply.validates_associated :topic, on: :custom`; `Topic.validates_presence_of :content, on: :custom`
+    let reply = ViReply::new()
+        .title("A reply")
+        .content("with content!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let topic = VaTopicCustom::new().title("uhohuhoh").create(&tx).await.unwrap();
+    let held = [topic];
+    let check_topic = || ViReply::topic.holding(&held).on(ViReplyContext::Custom);
+    check("L105", &reply.valid_with(check_topic()).is_ok());
+    let errors = reply.valid_in_with(ViReplyContext::Custom, check_topic());
+    check("L106", &errors.is_err());
+    check(
+        "L107",
+        &errors
+            .unwrap_err()
+            .on_relation(ViReply::topic)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_create_context() {
-    // Rails L110: the relation rule takes no `on = ..` context and no message option yet
-    if gap("associated-validation-options") {
-        return;
-    }
-    unreachable!("known gap: associated-validation-options");
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    // `Reply.validates_associated :topic, on: :create`; `Topic.validates_presence_of :content, on: :create`
+    let topic = VaTopicCreate::new()
+        .title("uhoh")
+        .content("stuff")
+        .create(&tx)
+        .await
+        .unwrap();
+    let topic = topic.change().content(None::<String>).update(&tx).await.unwrap();
+    // `t.replies.create(..)`: the stored reply is validated in the update context; the topic's
+    // `on: :create` rule does not run, and `:create` is not passed along to it.
+    let reply = ViCreateReply::new()
+        .title("A reply")
+        .content("with content!")
+        .parent_id(topic.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L118", &topic.valid().is_ok());
+    let held = [topic];
+    check(
+        "L119",
+        &reply
+            .valid_with(ViCreateReply::topic.holding(&held).on(Context::Create))
+            .is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_without_marked_for_destruction(
 ) {
-    // Rails L50: a stand-in object whose `valid?` is stubbed; children must be a model's records or
-    // create shapes (`Valid`), so a duck-typed object cannot be held
-    if gap("associated-duck-typed") {
-        return;
-    }
-    unreachable!("known gap: associated-duck-typed");
+    let _cx = Cx::new(&[]).await;
+    // `Topic.validates_associated(:replies)` over a `replies` that answers an object with a
+    // stubbed `valid?` (the caller's own `Valid` type)
+    let held = [AlwaysValidReply];
+    let topic = VaTopic::new();
+    check(
+        "L59",
+        &topic.validate_children(VaTopic::replies.holding(&held)).is_ok(),
+    );
 }

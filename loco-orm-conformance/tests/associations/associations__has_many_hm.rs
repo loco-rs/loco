@@ -12,6 +12,8 @@ use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
 };
+use loco_orm::validate::Valid;
+use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
@@ -906,11 +908,17 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
 #[tokio::test]
 async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children(
 ) {
-    // Rails L2913: validation-contexts
-    if gap("validation-contexts") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts");
+    let _cx = Cx::new(&[]).await;
+    // `pirate.famous_ships << ship = FamousShip.new`: unsaved, the ship has no name
+    let pirate = ViFamousPirate::new();
+    let held = [ViFamousShip::new()];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2917", &pirate.validate_children(ships()).is_ok());
+    let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
+    check("L2918", &conference.is_err());
+    // `ship.errors[:name].first`: the ship was validated in the owner's context
+    let ship_errors = Valid::check_in(&held[0], Some("conference")).unwrap_err();
+    check("L2919", &ship_errors.on(ViFamousShip::name).next());
 }
 
 #[tokio::test]

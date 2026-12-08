@@ -6,6 +6,7 @@ use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::hm::HmTopic;
+use loco_orm_conformance::ar::vi::MercedesCar;
 use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::fixtures;
 use loco_orm::raw;
@@ -419,20 +420,24 @@ async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collect
 
 #[tokio::test]
 async fn finder__test_find_one_message_with_custom_primary_key() {
-    // `RecordNotFound`'s message names the key column and the id; `Error::NotFound` names the model.
-    if gap("record-not-found-message") {
-        return;
-    }
-    unreachable!("known gap: record-not-found-message");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `model.find "Hello World!"` on a `toys` model keyed on `name`
+    let (found, sql) = capture(MercedesCar::find("Hello World!".to_owned(), &tx)).await;
+    check_err("L1918", &found);
+    check_sql("L1918", &sql);
+    check("L1921", &found.unwrap_err().to_string());
 }
 
 #[tokio::test]
 async fn finder__test_find_some_message_with_custom_primary_key() {
-    // `Couldn't find all MercedesCars with 'name': (..) (found 0 results, but was looking for 2).`
-    if gap("record-not-found-message") {
-        return;
-    }
-    unreachable!("known gap: record-not-found-message");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `model.find "Hello", "World!"`
+    let (found, sql) = capture(MercedesCar::find_many(["Hello".to_owned(), "World!".to_owned()], &tx)).await;
+    check_err("L1928", &found);
+    check_sql("L1928", &sql);
+    check("L1931", &found.unwrap_err().to_string());
 }
 
 #[tokio::test]

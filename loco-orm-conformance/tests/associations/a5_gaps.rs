@@ -3,6 +3,9 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::ar::vi::{
+    ViAccount, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -204,19 +207,46 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `FamousPirate.create!(catchphrase:)`, `pirate.famous_ships.create!`
+    let pirate = ViFamousPirate::new()
+        .catchphrase("Avast Ye!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = ViFamousShip::new().pirate_id(pirate.id).create(&tx).await.unwrap();
+    let held = [ship];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2279", &pirate.valid_with(ships()).is_ok());
+    check(
+        "L2280",
+        &pirate
+            .valid_in_with(ViFamousPirateContext::Conference, ships())
+            .is_err(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Firm.create!(name: "Something", account: Account.new(credit_limit: 50))`
+    let firm = ViFirm::new().name("Something").create(&tx).await.unwrap();
+    let account = ViAccount::new()
+        .firm_id(*firm.id.get())
+        .credit_limit(50)
+        .create(&tx)
+        .await
+        .unwrap();
+    let held = [account];
+    let accounts = || ViFirm::account.holding(&held);
+    check("L2326", &firm.valid_with(accounts()).is_ok());
+    check(
+        "L2327",
+        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_err(),
+    );
 }
 
 #[tokio::test]

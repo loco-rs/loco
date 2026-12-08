@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::{
     Treasure,
 };
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
+use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
@@ -309,11 +310,10 @@ async fn associations__belongs_to_associations__test_find_by_with_custom_primary
 }
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
-    // Rails L70: assoc-fixture-models
-    if gap("empty-list-false") {
-        return;
-    }
-    unreachable!("known gap: empty-list-false");
+    let cx = Cx::new(&[]).await;
+    // `assert_empty Comment.where(author: [])` records the relation's own SQL text.
+    let relation = PlComment::filter(PlComment::author.any_of(Vec::<PlCommentAuthor>::new()));
+    check_relation_sql("L71", &Sql::of(&relation, cx.db().dialect()));
 }
 
 #[tokio::test]

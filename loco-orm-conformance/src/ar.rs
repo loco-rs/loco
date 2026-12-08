@@ -46,6 +46,8 @@ pub mod to;
 pub mod tx;
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
 pub mod rr;
+/// Unit VI (D249): validation and error-message remainders (`src/ar/vi.rs`).
+pub mod vi;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///

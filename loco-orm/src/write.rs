@@ -411,7 +411,8 @@ pub(crate) fn valid_record<M: Model>(
 }
 
 /// [`valid_record`] in the contexts of `mask` (0: the update context).
-pub(crate) fn valid_record_in<M: Model>(
+#[doc(hidden)]
+pub fn valid_record_in<M: Model>(
     record: &M,
     mask: u64,
 ) -> Result<(), crate::error::ValidationErrors> {

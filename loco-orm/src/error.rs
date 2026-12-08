@@ -485,6 +485,18 @@ impl AssociationUse {
 pub enum Error {
     /// A row that had to exist does not.
     NotFound { model: &'static str },
+    /// `find` found no row for the key (Rails `RecordNotFound` of `find`, D249): the key column
+    /// and the ids asked for, as Rails prints them (`"Hello"`, `1`).
+    KeyNotFound {
+        /// The model.
+        model: &'static str,
+        /// The key column.
+        column: String,
+        /// The ids asked for, each as Rails' `inspect` writes it.
+        ids: Vec<String>,
+        /// How many rows the lookup found.
+        found: usize,
+    },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
     /// `one()` matched more than one row.
@@ -612,7 +624,7 @@ impl Error {
     /// A row that had to exist does not.
     #[must_use]
     pub const fn is_not_found(&self) -> bool {
-        matches!(self, Self::NotFound { .. })
+        matches!(self, Self::NotFound { .. } | Self::KeyNotFound { .. })
     }
 
     /// A unique or primary-key violation.
@@ -673,7 +685,7 @@ impl Error {
     #[must_use]
     pub const fn label(&self) -> &'static str {
         match self {
-            Self::NotFound { .. } => "not_found",
+            Self::NotFound { .. } | Self::KeyNotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::Aborted { .. } => "aborted",
@@ -744,6 +756,17 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotFound { model } => write!(f, "{model}: record not found"),
+            // Rails' `RecordNotFound#message` of `find`.
+            Self::KeyNotFound { model, column, ids, found } => match ids.as_slice() {
+                [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                many => write!(
+                    f,
+                    "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                    pluralize(model),
+                    many.join(", "),
+                    many.len()
+                ),
+            },
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             Self::Aborted { model, operation } => {
@@ -960,4 +983,16 @@ pub(crate) mod fx {
     pub(crate) type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
     /// `HashSet` with the Fx hasher.
     pub(crate) type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
+}
+
+/// `"MercedesCar".pluralize`: the plural of a model name as Rails' inflector writes the common
+/// endings (D249).
+fn pluralize(name: &str) -> String {
+    if let Some(stem) = name.strip_suffix('y').filter(|s| !s.ends_with(['a', 'e', 'i', 'o', 'u'])) {
+        format!("{stem}ies")
+    } else if name.ends_with(['s', 'x']) || name.ends_with("ch") || name.ends_with("sh") {
+        format!("{name}es")
+    } else {
+        format!("{name}s")
+    }
 }
