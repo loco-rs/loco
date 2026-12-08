@@ -735,7 +735,7 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = HmPost::query()
-        .filter(HmPost::id.eq(1))
+        .filter(HmPost::id.eq(Id::new(1)))
         .with(HmPost::comments)
         .first(&tx)
         .await
