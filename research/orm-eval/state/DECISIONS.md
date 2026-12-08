@@ -1419,3 +1419,7 @@ See `research/orm-eval/state/decisions/D237.md`.
 ## D264
 
 See `research/orm-eval/state/decisions/D264.md`.
+
+## D273
+
+See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted narrowly; `tokens()` folds a bare lower-case non-reserved alias/qualifier; `subselect-column-alias` rejected in favour of `Expr::as_`; arel `join-subquery-alias` (L663) closed.
