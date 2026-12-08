@@ -1,6 +1,6 @@
 {
- "verify": 86,
- "asof": "2026-12-08 22:35 UTC: verify 86 green (QR batch 2 merged); BE batch 2 GREEN queued for verify 87; AG, AH, SR, IN verifying",
+ "verify": 87,
+ "asof": "2026-12-08 23:29 UTC: verify 87 green (BE batch 2, AH batch merged); AG and BE GREEN queued for verify 88; QR, IN, SR, AH in progress",
  "hist": [
   [
    16,
@@ -331,6 +331,11 @@
    86,
    4655,
    4806
+  ],
+  [
+   87,
+   4662,
+   4813
   ]
  ],
  "units": [
@@ -397,22 +402,22 @@
   [
    "AG",
    "Association writes (D392)",
-   "Batch 1 merged (v85); batch 2 verifying"
+   "Batch 2 GREEN, queued for v88"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "Accepted, verifying"
+   "Batch merged (v87); next batch building"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "Batch 2 merged (v86); batch 3 building"
+   "Batch 3 accepted, verifying"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "Batch 2 GREEN, queued for v87; batch 3 building"
+   "Batch 2 merged (v87); batch 3 GREEN queued for v88"
   ],
   [
    "SR",
@@ -422,7 +427,7 @@
   [
    "IN",
    "Instrumentation (D398)",
-   "Verifying"
+   "Fixing review (fmt churn)"
   ]
  ],
  "kpis": [
@@ -433,7 +438,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,655/4,987 SQLite, 4,806/5,150 Postgres (98% target)",
+   "4,662/4,987 SQLite, 4,813/5,150 Postgres (98% target)",
    "not met"
   ],
   [

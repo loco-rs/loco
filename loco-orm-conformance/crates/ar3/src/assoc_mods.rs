@@ -2,6 +2,10 @@
 
 pub use loco_orm_conformance_ar2::ar::assoc::*;
 
+/// Unit AH: polymorphic references that name their own columns (`src/ar/assoc/ah.rs`).
+#[path = "../../../src/ar/assoc/ah.rs"]
+pub mod ah;
+
 /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
 #[path = "../../../src/ar/assoc/c2.rs"]
 pub mod c2;
