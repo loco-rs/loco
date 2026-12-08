@@ -303,7 +303,7 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     let (held, sql) = capture(async {
         let company = AwFirm::find(1, &tx).await.unwrap();
         let account = AwAccount::find(1, &tx).await.unwrap();
-        let held = company.assoc(AwFirm::account).reload(&tx).await.unwrap();
+        let held = company.related(AwFirm::account).take(&tx).await.unwrap();
         company
             .assoc(AwFirm::account)
             .set_over(held.as_ref(), &account, &tx)

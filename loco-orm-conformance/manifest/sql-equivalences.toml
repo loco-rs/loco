@@ -6987,3 +6987,43 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = 1'
 loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L721"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "companies".* FROM "companies" WHERE "companies"."id" = 1 LIMIT 1'
+loco = 'SELECT "companies"."id", "companies"."type", "companies"."name" FROM "companies" WHERE "companies"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L721"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "accounts".* FROM "accounts" WHERE "accounts"."id" = 1 LIMIT 1'
+loco = 'SELECT "accounts"."id", "accounts"."firm_id", "accounts"."firm_name", "accounts"."credit_limit", "accounts"."status", "accounts"."updated_at" FROM "accounts" WHERE "accounts"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L721"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "accounts".* FROM "accounts" WHERE "accounts"."firm_id" = 1 LIMIT 1'
+loco = 'SELECT "accounts"."id", "accounts"."firm_id", "accounts"."firm_name", "accounts"."credit_limit", "accounts"."status", "accounts"."updated_at" FROM "accounts" WHERE "accounts"."firm_id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L724"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "companies".* FROM "companies" WHERE "companies"."id" = 1 LIMIT 1'
+loco = 'SELECT "companies"."id", "companies"."type", "companies"."name" FROM "companies" WHERE "companies"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L724"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'DELETE FROM "accounts" WHERE "accounts"."id" = 1'
+loco = 'DELETE FROM "accounts" WHERE "accounts"."id" = ?'
