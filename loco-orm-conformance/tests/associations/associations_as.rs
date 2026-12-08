@@ -111,16 +111,6 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     unreachable!("known gap: preload-grouped-statements");
 }
 
-#[tokio::test]
-async fn associations__test_preload_does_not_group_same_scope_different_key_name() {
-    // `records: [post, postesque]` with `associations: :author` (a `primary_key: :name` link on
-    // one class): a mixed-class preload, counted as 2 statements.
-    if gap("preload-grouped-statements") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-statements");
-}
-
 
 #[tokio::test]
 async fn associations__test_preload_has_many_association_with_composite_foreign_key() {

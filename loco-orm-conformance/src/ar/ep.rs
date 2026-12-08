@@ -117,3 +117,13 @@ loco_orm::alias!(
     /// Rails' `posts_comments`: the second read of `posts` in `joins(comments: :post)`.
     pub EpPostsComments = EpPost as "posts_comments"
 );
+
+/// `Postesque` (`postesques`): `belongs_to :author, foreign_key: :author_name, primary_key: :name`.
+#[model(table = "postesques")]
+#[belongs_to(author: EpAuthor, foreign_key = author_name, primary_key = name)]
+pub struct EpPostesque {
+    pub id: Id<EpPostesque>,
+    pub author_name: Option<String>,
+    pub author_id: Option<String>,
+}
+crate::ser_model!(EpPostesque);

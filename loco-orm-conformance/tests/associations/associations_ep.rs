@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
-use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost};
+use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
 
@@ -198,4 +198,24 @@ async fn associations__eager__test_duplicate_middle_objects() {
     .await;
     check("L264", &sql.statements.len());
     check("L264/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__test_preload_does_not_group_same_scope_different_key_name() {
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let post = EpPost::find(1, &tx).await.unwrap();
+    let last = EpAuthor::query().order_by(EpAuthor::id.desc()).first(&tx).await.unwrap().unwrap();
+    let postesque = EpPostesque::new().author_name(last.name.clone()).create(&tx).await.unwrap();
+    // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
+    let (_, sql) = capture(async {
+        Preloader::on(vec![post])
+            .with(EpPost::author)
+            .also(Preloader::on(vec![postesque]).with(EpPostesque::author))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L1252", &sql.statements.len());
+    check("L1252/1:assert_equal", &sql.statements.len());
 }

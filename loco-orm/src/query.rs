@@ -930,9 +930,10 @@ impl<M: Model, S, L> Query<M, S, L> {
                 let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
                 let statement = crate::render::select(&inner, db.dialect())?;
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
+                let mut seen = std::collections::HashSet::new();
                 for row in db.__fetch(statement).await? {
                     if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
-                        if !ids.contains(&bind) {
+                        if seen.insert(format!("{bind:?}")) {
                             ids.push(bind);
                         }
                     }
@@ -1687,9 +1688,13 @@ fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> R
         L::BigInt => row.get_i64(index)?.map(Bind::I64),
         L::Text => row.get_string(index)?.map(Bind::Text),
         L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
+        L::Date => row.get_date(index)?.map(Bind::Date),
+        L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
+        L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
+        L::NaiveDateTime => row.get_naive_datetime(index)?.map(Bind::NaiveDateTime),
         _ => {
             return Err(Error::Configuration(
-                "an `eager_load` window needs an integer, text or uuid key".into(),
+                "an `eager_load` window needs an integer, text, uuid, date, decimal or timestamp key".into(),
             ))
         }
     })

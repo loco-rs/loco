@@ -19,6 +19,13 @@ use loco_orm::raw;
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
+    /// A `json` column: not comparable, so a `DISTINCT` over whole rows fails on PostgreSQL.
+    pub meta: Json<Meta>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Meta {
+    pub note: String,
 }
 
 #[model(table = "ep_items")]
@@ -43,7 +50,7 @@ pub struct Tag {
 
 const SQLITE_DDL: [&str; 3] = [
     "CREATE TABLE ep_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, label TEXT NOT NULL)",
-    "CREATE TABLE ep_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE ep_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, meta TEXT NOT NULL)",
     "CREATE TABLE ep_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES ep_shops(id), home_id INTEGER, name TEXT NOT NULL)",
 ];
@@ -53,7 +60,7 @@ const POSTGRES_DDL: [&str; 6] = [
     "CREATE TABLE ep_tags (id bigserial PRIMARY KEY, item_id bigint NOT NULL, label text NOT NULL)",
     "DROP TABLE IF EXISTS ep_items",
     "DROP TABLE IF EXISTS ep_shops",
-    "CREATE TABLE ep_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE ep_shops (id bigserial PRIMARY KEY, name text NOT NULL, meta json NOT NULL)",
     "CREATE TABLE ep_items (id bigserial PRIMARY KEY, \
      shop_id bigint NOT NULL REFERENCES ep_shops(id), home_id bigint, name text NOT NULL)",
 ];
@@ -62,8 +69,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().name("North").meta(Json(Meta { note: "n".into() })).create(db).await?;
+    let south = Shop::new().name("South").meta(Json(Meta { note: "s".into() })).create(db).await?;
     for (shop, name) in [
         (north.id, "North Tea"),
         (north.id, "Coffee"),
