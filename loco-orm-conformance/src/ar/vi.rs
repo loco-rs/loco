@@ -141,9 +141,7 @@ pub struct ViFamousPirate {
 }
 
 fn good_credit(v: &Validator<ViAccount>) {
-    if v.get(ViAccount::credit_limit)
-        .is_none_or(|limit| limit <= 10_000)
-    {
+    if v.get(ViAccount::credit_limit).is_none_or(|limit| limit <= 10_000) {
         v.error(ViAccount::credit_limit, "too low");
     }
 }
@@ -420,8 +418,10 @@ pub struct ViChildDefault {
     pub non_existent_decimal: Option<Decimal>,
 }
 
-/// `Class.new(OverloadedType) { attribute :non_existent_string_with_default, .., default: .. }`: a
-/// virtual attribute with a default beside the real columns, which must not reach the INSERT.
+/// Like `Class.new(OverloadedType) { attribute :non_existent_string_with_default, :string, default:
+/// "nonexistent" }`: a virtual attribute with a default beside the real columns, which must not
+/// reach the INSERT. The virtual attribute is a decimal here (`#[transient]` has no string form);
+/// the Rails test's point, a defaulted attribute with no column, is the same.
 #[model(table = "overloaded_types")]
 pub struct ViExtraTransient {
     pub id: Id<ViExtraTransient>,

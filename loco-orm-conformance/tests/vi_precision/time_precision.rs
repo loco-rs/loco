@@ -1,4 +1,5 @@
 //! `time_precision_test.rb`.
+use crate::common::{column, dump_foos};
 use chrono::{NaiveDate, NaiveTime, Timelike};
 use loco_orm_conformance::ar::vi::{ViTimeNoPrecision, ViTimeP0P4, ViTimeP0P6};
 use loco_orm_conformance::mig::Mig;
@@ -122,16 +123,6 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     check("L100", &(foo.finish.unwrap().nanosecond() / 1000));
 }
 
-/// `Foo.columns_hash[name]` of the `foos` table as the database has it.
-async fn column(m: &Mig, name: &str) -> loco_orm::migrate::reflect::DbColumn {
-    m.db()
-        .schema()
-        .column("foos", name)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"))
-        .unwrap_or_else(|| panic!("no column {name}"))
-}
-
 /// `create_table(:foos, force: true) { |t| t.time :start, precision: a; t.time :finish, precision: b }`.
 async fn time_table(start: u32, finish: u32) -> Mig {
     let mut m = Mig::new().await;
@@ -145,14 +136,6 @@ async fn time_table(start: u32, finish: u32) -> Mig {
     .await
     .unwrap_or_else(|e| panic!("create foos: {e}"));
     m
-}
-
-async fn dump_foos(m: &Mig) -> String {
-    m.db()
-        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["foos"]))
-        .await
-        .unwrap_or_else(|e| panic!("dump: {e}"))
-        .render()
 }
 
 #[tokio::test]

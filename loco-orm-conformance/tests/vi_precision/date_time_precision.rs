@@ -1,4 +1,5 @@
 //! `date_time_precision_test.rb`.
+use crate::common::{column, dump_foos};
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
 use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6, ViFooTz};
 use loco_orm_conformance::mig::Mig;
@@ -187,25 +188,6 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     check("L148", &(updated.nanosecond() / 1000));
 }
 
-/// `Foo.columns_hash[name]` of the `foos` table as the database has it.
-async fn column(m: &Mig, name: &str) -> loco_orm::migrate::reflect::DbColumn {
-    m.db()
-        .schema()
-        .column("foos", name)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"))
-        .unwrap_or_else(|| panic!("no column {name}"))
-}
-
-/// `dump_table_schema("foos")`.
-async fn dump_foos(m: &Mig) -> String {
-    m.db()
-        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["foos"]))
-        .await
-        .unwrap_or_else(|e| panic!("dump: {e}"))
-        .render()
-}
-
 /// `create_table(:foos, force: true) { |t| t.timestamps precision: p }`.
 async fn timestamps(precision: u32) -> Mig {
     let mut m = Mig::new().await;
@@ -245,7 +227,9 @@ async fn date_time_precision__test_passing_precision_to_datetime_does_not_set_li
 async fn date_time_precision__test_schema_dump_with_default_precision_is_not_dumped() {
     let m = timestamps(6).await;
     let out = dump_foos(&m).await;
-    // `null: false` and no `precision:`: a column line with neither `.null()` nor `.precision(..)`.
+    // `null: false` and no `precision:`: NOT NULL is the builder's default and `.null()` is what
+    // makes a column nullable, so the line must end right after the name (neither `.null()` nor
+    // `.precision(..)`); the `;` anchor rejects either suffix.
     // Rails' `datetime` is `timestamp` in PostgreSQL's own spelling (D129: systematic).
     check_match(
         "L235",
