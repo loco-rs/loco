@@ -231,7 +231,7 @@ area = "misc"
 ruby = "test_cache_key_with_unknown_timestamp_column"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "deferred(cache-key)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]

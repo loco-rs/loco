@@ -48,6 +48,11 @@ impl<M: Model> Built<M> {
 }
 
 impl<M: Model> Built<M> {
+    /// The columns the shape sets, in the order set (for `to_param`).
+    pub(crate) fn values(&self) -> &[(&'static str, Bind)] {
+        &self.values
+    }
+
     /// The value the unsaved row holds for the column (Rails reading an attribute of a
     /// record from `new`); `None` when the shape gives none, or NULL.
     #[must_use]
