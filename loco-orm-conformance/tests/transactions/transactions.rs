@@ -1128,3 +1128,15 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     .unwrap();
     check("L1641", &approved(&tx, topics::FIRST).await.map(|a| !a));
 }
+
+/// `ActiveRecord.after_all_transactions_commit` waits for every open transaction, on every
+/// connection (`ARUnit2Model.transaction { Topic.transaction { .. } }`). A loco-orm
+/// transaction runs its own `after_commit` callbacks when it commits; no registry of the
+/// transactions open on several `Db`s exists to wait on (`after-all-transactions-commit`).
+#[tokio::test]
+async fn transactions__test_after_current_transaction_commit_multidb_nested_transactions() {
+    if gap("after-all-transactions-commit") {
+        return;
+    }
+    unreachable!("known gap: after-all-transactions-commit");
+}

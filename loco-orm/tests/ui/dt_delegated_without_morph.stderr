@@ -1,0 +1,5 @@
+error: `#[delegated_type(entryable)]` reads the `#[morph_to]` field `entryable`, which this struct does not have
+  --> tests/ui/dt_delegated_without_morph.rs:10:18
+   |
+10 | #[delegated_type(entryable(Message))]
+   |                  ^^^^^^^^^

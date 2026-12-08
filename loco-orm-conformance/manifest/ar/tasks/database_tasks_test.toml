@@ -44,7 +44,7 @@ area = "migrations"
 ruby = "test_with_multiple_databases"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest"
 kind = "def"
-status = "deferred(multi-db)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 

@@ -374,6 +374,9 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.inner.__report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.__instantiated(model, count);
+    }
 
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
         self.inner.__hooks()
@@ -512,6 +515,9 @@ impl<E: Executor> Executor for Skipping<'_, E> {
 
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.0.__report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.0.__instantiated(model, count);
     }
 
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {

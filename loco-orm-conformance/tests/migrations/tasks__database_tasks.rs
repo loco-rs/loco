@@ -610,6 +610,66 @@ async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_
     );
 }
 
+/// `check_protected_environments!(env)` over every configured database: the first one that
+/// refuses is the error.
+async fn check_all_protected(
+    tasks: &DatabaseTasks,
+    databases: &[&Mig],
+    env: &str,
+) -> loco_orm::Result<()> {
+    for m in databases {
+        tasks.check_protected_environments(m.db(), env).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_with_multiple_databases() {
+    if rails_skipped() {
+        return;
+    }
+    let primary = Mig::new().await;
+    let mut secondary = primary.secondary().await;
+    // `create_table_and_set_flags(current_env)` on each: the environment each database was
+    // last run in.
+    let metadata = InternalMetadata::new();
+    for m in [&primary, &secondary] {
+        metadata
+            .create_table(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("create_table: {e}"));
+        metadata
+            .set(m.db(), "environment", "default_env")
+            .await
+            .unwrap_or_else(|e| panic!("set: {e}"));
+    }
+    let current = metadata
+        .get(primary.db(), "environment")
+        .await
+        .unwrap_or_else(|e| panic!("get: {e}"));
+    check("L199", &current);
+    let tasks = DatabaseTasks::new(tmp("multiple_databases"));
+    check("L207", &tasks.protected_environment_names().to_vec());
+    // Not protected: no error from either database (nothing is recorded: `assert not raises`).
+    check_all_protected(&tasks, &[&primary, &secondary], "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
+    // `schema_migration.create_version("1")` on the secondary, then the environment is protected.
+    secondary
+        .apply(|s| {
+            s.create_table("people", |t| {
+                t.id();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("apply: {e}"));
+    let tasks = tasks.protected_environments(&["default_env"]);
+    check_err(
+        "L219",
+        &check_all_protected(&tasks, &[&primary, &secondary], "default_env").await,
+    );
+}
+
 #[tokio::test]
 async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_made() {
     if rails_skipped() {

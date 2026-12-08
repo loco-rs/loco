@@ -5,6 +5,7 @@
 //! the rows that pass a bound walk `in_batches(..).load(true)`. The composite-key rows are
 //! gapped (`composite-key-batch-order`).
 
+use loco_orm::BatchOrder;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::g2::PostSlice;
 use loco_orm_conformance::ar::assoc::l1::StampedDeveloper;
@@ -271,11 +272,41 @@ async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
 
 #[tokio::test]
 async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
-    // `order: [:desc, :asc]` gives each key column its own direction; `BatchOrder` is one direction.
-    if gap("composite-key-batch-order") {
-        return;
-    }
-    unreachable!("known gap: composite-key-batch-order");
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `order(shop_id: :asc, id: :desc)`, loaded; the walk re-sorts it as `order: [:desc, :asc]`.
+    let loaded = CkOrder::query()
+        .order_by(CkOrder::shop_id)
+        .order_by(CkOrder::id.desc())
+        .load(&tx)
+        .await
+        .unwrap();
+    let sorted = CkOrder::query()
+        .order_by(CkOrder::shop_id.desc())
+        .order_by(CkOrder::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let expected = &sorted[1..sorted.len() - 1];
+    let start = (expected[0].shop_id, expected[0].id);
+    let last = &expected[expected.len() - 1];
+    let finish = (last.shop_id, last.id);
+    // `Loaded::in_batches` takes no executor: a loaded relation cannot send a statement.
+    let (batches, sql) = capture(async {
+        loaded
+            .in_batches(1)
+            .map(|walk| {
+                walk.start(start)
+                    .finish(finish)
+                    .orders([BatchOrder::Desc, BatchOrder::Asc])
+                    .all()
+            })
+            .unwrap_or_default()
+    })
+    .await;
+    check("L559", &sent(&sql));
+    let walked: Vec<AsCpk> = batches.iter().flatten().map(AsCpk).collect();
+    check("L565", &walked);
 }
 
 #[tokio::test]

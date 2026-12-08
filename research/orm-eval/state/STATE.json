@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 66 green and pushed (SG + DY + D244; merge fix 9d511008 re-blesses 3 probes). Batch 67 queue: DJ 7f117c68, M2 f35e5b0 (+D245), BX af145018, DT 8958aa14. Running: HY, CK, MU r2, AU r6, SC, MS, EP, VI, MI.",
+  "step": "Verify 67 green and pushed (DJ, M2+D245, BX, DT; merge fixes 1cc92a74 and in-merge). Batch 68 queue: CK c1f9fc7c, HY 351a4217. Running: MI r1, EP r1, SC, MS, VI, AU r6, MU r2.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -386,7 +386,7 @@
       "decision": "D243",
       "guide": "133",
       "merged": false,
-      "status": "running; own final verify"
+      "status": "accepted r1 c1f9fc7c; merges in verify 68"
     },
     "G2": {
       "status": "merged",
@@ -588,20 +588,20 @@
     "DJ": {
       "where": "cloud session_01GMTETihHdyqdbwGGYrC8yw",
       "decision": "D231",
-      "merged": false,
-      "status": "accepted 7f117c68; merges in verify 67"
+      "merged": true,
+      "status": "merged 6fd35007; green in verify 67"
     },
     "DT": {
       "where": "cloud session_01GMTEThPsrTnTSnpkfgkez9",
       "decision": "D235",
-      "merged": false,
-      "status": "accepted r1 8958aa14; merges in verify 67 (wins the DY overlap rows)"
+      "merged": true,
+      "status": "merged 6713d952 (won DY overlap rows); green in verify 67"
     },
     "BX": {
       "where": "cloud session_01GMTETfUUNhQXCuj422Acpk",
       "decision": "D236",
-      "merged": false,
-      "status": "accepted af145018; merges in verify 67"
+      "merged": true,
+      "status": "merged ac456194; green in verify 67"
     },
     "PF": {
       "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
@@ -613,8 +613,8 @@
       "where": "cloud session_01GMTETgdnjmyccDumYgCnFV",
       "decision": "D239",
       "guide": "130",
-      "merged": false,
-      "status": "accepted f35e5b0 (+D245 InvalidMigrationTimestamp mapping at merge); merges in verify 67"
+      "merged": true,
+      "status": "merged f65e7b5a (+D245 mapping a0afd054); green in verify 67"
     },
     "DY": {
       "where": "cloud session_01GMTETgDnMSfYrpeCmjcPnW",
@@ -634,21 +634,21 @@
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
       "decision": "D242",
       "merged": false,
-      "status": "running; own final verify on 3a90a0a"
+      "status": "accepted 351a4217; merges in verify 68; r2 (explain stubs, opaque count, touch recursion test) running"
     },
     "MS": {
       "where": "cloud session_01GMTETg78G7JmxDz7AgAnrq",
       "decision": "D247",
       "guide": "135",
       "merged": false,
-      "status": "running (relation merge, select fragments, derived tables)"
+      "status": "running; also owns the 3 KPI 1 FROM-subquery gap rows"
     },
     "EP": {
       "where": "cloud session_01GMTETiMxncVdbDKAxFmszY",
       "decision": "D248",
       "guide": "136",
       "merged": false,
-      "status": "running (eager loading, preload statement shape)"
+      "status": "r1 sent back (4 na rows, owner-scope dedup, pool unique, joins_collection order, flags), then through preload, grouped planner, nested eager_load"
     },
     "VI": {
       "where": "cloud session_01GMTETizDcVRF8FbYfUgHiR",
@@ -662,12 +662,12 @@
       "decision": "D250",
       "guide": "138",
       "merged": false,
-      "status": "running (migrator runtime, schema cache, result objects)"
+      "status": "r1 sent back (8 fixes), then prepared-statement registry, query-log control statements, change-table-exists"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 66,
+  "last_green": 67,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {

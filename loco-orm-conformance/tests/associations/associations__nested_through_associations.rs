@@ -944,3 +944,73 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
     }
     unreachable!("known gap: relation-unloaded-sql");
 }
+
+/// `misc_post_first_blue_tags_2`: the through relation own scope filters `posts.title`, a table of an intermediate link (GAPS-PP `association-scope-link`).
+#[tokio::test]
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload() {
+    if crate::common::gap("association-scope-link") {
+        return;
+    }
+    unreachable!("known gap: association-scope-link");
+}
+
+/// `misc_post_first_blue_tags_2` preloaded beside `posts: :first_blue_tags_2` (GAPS-PP `association-scope-link`).
+#[tokio::test]
+async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded() {
+    if crate::common::gap("association-scope-link") {
+        return;
+    }
+    unreachable!("known gap: association-scope-link");
+}
+
+/// `misc_post_first_blue_tags_2` joined: a scope on an intermediate link table (GAPS-PP `association-scope-link`).
+#[tokio::test]
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins() {
+    if crate::common::gap("association-scope-link") {
+        return;
+    }
+    unreachable!("known gap: association-scope-link");
+}
+
+#[tokio::test]
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations_preload(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_empty Author.where("tags.id" => 100).joins(:misc_post_first_blue_tags)`: Rails records
+    // the unloaded relation's statement, not rows.
+    let none = Author::query()
+        .join(Author::misc_post_first_blue_tags)
+        .filter(Tag::id.eq(Id::<Tag>::new(100)))
+        .all(&tx)
+        .await
+        .unwrap();
+    is_true(none.is_empty());
+    let (author, sql) = capture(
+        Author::query()
+            .with(Author::misc_post_first_blue_tags)
+            .order_by(Author::id)
+            .nth(2, &tx),
+    )
+    .await;
+    check("L542", &sql.statements.len());
+    check("L542/1:assert_equal", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let tags = author.misc_post_first_blue_tags().to_vec();
+    check("L545/0:assert_equal", &relation("Tag", &loaded(&tags)));
+}
+
+#[tokio::test]
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations_preload_via_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; the `includes` half
+    // is an eager-load over a JOIN (GAPS-PP `eager-load-join`), as for the other `*_via_joins` rows.
+    joins_equal!(
+        &tx,
+        Author::query()
+            .join(Author::misc_post_first_blue_tags)
+            .order_by(Author::id)
+    );
+}

@@ -565,3 +565,75 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
             .is_some(),
     );
 }
+
+// ---- unit DT (D235): `includes` that Rails reads through the JOIN ("force fallback") -----------
+//
+// `order: "clubs.name"` names the joined table, so Rails drops the preload for one JOINed
+// statement. The typed spelling is `eager_load` plus an `order_by` on the joined column.
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Na::query()
+            .filter(Na::name.eq("Groucho Marx"))
+            .eager_load(Na::club)
+            .order_by(NaClub::name)
+            .all(&tx),
+    )
+    .await;
+    check("L208", &sql.statements.len());
+    let members = members.unwrap();
+    check("L211", &members.len());
+    check("L212#1", &members[0].club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name)
+            .all(&tx),
+    )
+    .await;
+    check("L216", &sql.statements.len());
+    let members = members.unwrap();
+    check("L219", &members.len());
+    check("L220#1", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::query()
+        .filter(Member::name.eq("Groucho Marx"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    loco_orm_conformance::ar::assoc::t1::Sponsor::new()
+        .club_id(Id::new(clubs::OUTRAGEOUS_CLUB))
+        .sponsorable(groucho.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name.desc())
+            .all(&tx),
+    )
+    .await;
+    check("L225", &sql.statements.len());
+    let members = members.unwrap();
+    check("L228", &members.len());
+    check("L229#1", &members[0].sponsor_club());
+    check("L230", &members[0].sponsor_club());
+}

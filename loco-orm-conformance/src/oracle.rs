@@ -1351,7 +1351,7 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     reason = "one linear match ladder over the equivalence kinds"
 )]
 pub fn check_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, false, false);
+    check_sql_as(key, sql, false, Part::All, false);
 }
 
 /// Like [`check_sql`], for a statement whose recorded text holds an instant Rails took
@@ -1361,24 +1361,41 @@ pub fn check_sql(key: &str, sql: &Sql) {
 /// against the recorded literal included (D73), as for `Date.today`. Re-recording
 /// the trace changes the instant and fails the check, which `TRACES.sha256` guards anyway.
 pub fn check_sql_pinned(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, false, true);
+    check_sql_as(key, sql, false, Part::All, true);
 }
 
 /// Like [`check_sql`], but only the last `sql.statements.len()` statements Rails recorded
 /// are compared: for an assertion whose window also holds setup statements (the finds a
 /// fixture accessor sends) before the statement under test.
 pub fn check_sql_tail(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, true, false);
+    check_sql_as(key, sql, false, Part::Tail, false);
+}
+
+/// Like [`check_sql`], but only the first `sql.statements.len()` statements Rails recorded are
+/// compared: for a window whose last statement the port cannot match (its `IN` list is bound in
+/// the order the database returned the rows of a tie).
+pub fn check_sql_head(key: &str, sql: &Sql) {
+    check_sql_as(key, sql, false, Part::Head, false);
 }
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
 /// compared with the relation's SQL text.
 pub fn check_relation_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, true, false, false);
+    check_sql_as(key, sql, true, Part::All, false);
 }
 
-fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) {
+/// Which of Rails' recorded statements a check compares.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    All,
+    /// The last `sql.statements.len()`.
+    Tail,
+    /// The first `sql.statements.len()`.
+    Head,
+}
+
+fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1464,11 +1481,13 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) 
             })
             .collect()
     };
-    let rails: Vec<(String, Option<Vec<Value>>)> = if tail {
-        let skip = rails.len().saturating_sub(sql.statements.len());
-        rails.into_iter().skip(skip).collect()
-    } else {
-        rails
+    let rails: Vec<(String, Option<Vec<Value>>)> = match part {
+        Part::Tail => {
+            let skip = rails.len().saturating_sub(sql.statements.len());
+            rails.into_iter().skip(skip).collect()
+        }
+        Part::Head => rails.into_iter().take(sql.statements.len()).collect(),
+        Part::All => rails,
     };
     let rails: Vec<(String, Option<Vec<Value>>)> = if perturb_on() {
         rails

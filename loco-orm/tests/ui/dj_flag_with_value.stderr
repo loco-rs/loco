@@ -1,0 +1,11 @@
+error: `disable_joins` is a flag: write `disable_joins`
+ --> tests/ui/dj_flag_with_value.rs:6:80
+  |
+6 | #[has_many(people: Person, through = readers, source = person, disable_joins = "yes")]
+  |                                                                                ^^^^^
+
+error[E0425]: cannot find type `Post` in this scope
+  --> tests/ui/dj_flag_with_value.rs:20:28
+   |
+20 |     pub post_id: Option<Id<Post>>,
+   |                            ^^^^ not found in this scope
