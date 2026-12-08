@@ -909,7 +909,13 @@ pub(crate) fn push_forward_joins<R: Relation>(
     }
     for at in (skip..hops.len().saturating_sub(1)).rev() {
         if used.contains(&hops[at].to_table) {
-            names[at] = fresh_alias(hops[at].to_table, &used);
+            // An eager load names a chain link as Rails does, `<table>_<parent>_join`
+            // (`developers_projects_projects_join`); the other joins keep `table_n`.
+            names[at] = if target_alias.is_some() {
+                chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
+            } else {
+                fresh_alias(hops[at].to_table, &used)
+            };
         }
         used.push(names[at]);
     }
@@ -1120,8 +1126,10 @@ fn scope_mixed_term(hop: &Hop) -> Option<&'static str> {
         .then_some(MIXED_SCOPE_TERM)
 }
 
-/// The longest alias Postgres accepts (`table_alias_length`); SQLite takes more, but one spelling
-/// serves both dialects.
+/// The longest alias Postgres accepts (`table_alias_length`, 63). SQLite takes 64 (Rails'
+/// `max_identifier_length`), but an eager load's joins are named when the query is built, before
+/// any database is known, so one spelling serves both: the two differ only for an alias of
+/// exactly 64 bytes or more (GAPS-PP `alias-length-sqlite`).
 const ALIAS_LENGTH: usize = 63;
 
 /// Rails' `AliasTracker#aliased_table_for` name for a table read again: `base` cut to the alias
@@ -1147,6 +1155,13 @@ fn rails_alias(base: &str, taken: &[&'static str]) -> &'static str {
         }
         count += 1;
     }
+}
+
+/// The name Rails gives a `through` / habtm chain link whose table is taken
+/// (`join_dependency.rb`'s `table_alias_for(reflection, parent, true)`): `<table>_<parent>_join`,
+/// the parent being the table the whole link starts from.
+fn chain_link_alias(table: &str, parent: &str, taken: &[&'static str]) -> &'static str {
+    rails_alias(&format!("{table}_{parent}_join"), taken)
 }
 
 /// Rails' `reflection.plural_name` of `R`: a collection's name is plural already, a singular
@@ -2463,14 +2478,20 @@ where
             // The target's table is one the statement already reads (a tree that reaches it by
             // two paths): it is joined under Rails' alias, and what hangs off it follows.
             let hops = R::hops();
-            let target_alias = hops.last().and_then(|last| {
+            // The alias candidate is `<plural_name>_<parent table>`, the parent being the table the
+            // link starts from (`reflection.alias_candidate(parent.table_name)`), not a join
+            // table a `through` or habtm chain passes on the way. A root table that is read again
+            // is not aliased (typed columns name it), so it gets no candidate.
+            let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
                 let mut taken: Vec<&'static str> = vec![ast.table];
                 taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
-                taken.contains(&last.to_table).then(|| {
-                    rails_alias(&format!("{}_{}", plural_name::<R>(), last.from_table), &taken)
+                (taken.contains(&last.to_table) && last.to_table != ast.table).then(|| {
+                    rails_alias(&format!("{}_{}", plural_name::<R>(), first.from_table), &taken)
                 })
             });
             let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
+            // Set once: the joins of a query are built once, when `eager_load` adds the include,
+            // against that query's own tables, so the name cannot go stale for another statement.
             if hops.last().is_some_and(|last| last.to_table != name) {
                 let _ = self.auto_alias.set(name);
             }
@@ -3712,6 +3733,25 @@ mod scope_join_tests {
         assert_eq!(third, "shops_items_2");
         taken.push(third);
         assert_eq!(rails_alias("shops_items", &taken), "shops_items_3");
+    }
+
+    /// `Project.developers` (habtm) read after `Mentor.developers`: Rails names the target
+    /// `developers_projects` (`<plural_name>_<parent table>`, the parent is `projects`, not the
+    /// join table) and the join table, now taken by it, `developers_projects_projects_join`
+    /// (`<table>_<parent>_join`); a second read of either gets `_2`.
+    #[test]
+    fn a_habtm_chain_is_named_from_its_parent_table() {
+        let mut taken: Vec<&'static str> = vec!["projects", "mentors", "developers"];
+        let target = rails_alias("developers_projects", &taken);
+        assert_eq!(target, "developers_projects");
+        taken.push(target);
+        let link = chain_link_alias("developers_projects", "projects", &taken);
+        assert_eq!(link, "developers_projects_projects_join");
+        taken.push(link);
+        assert_eq!(
+            chain_link_alias("developers_projects", "projects", &taken),
+            "developers_projects_projects_join_2"
+        );
     }
 
     /// The alias is cut to Postgres' 63 bytes (and the count to 61 plus `_n`).
