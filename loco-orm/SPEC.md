@@ -1580,9 +1580,11 @@ impl<M: Writable> InsertMany<M> {
     pub async fn run<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<u64>;            // rows inserted
     pub async fn returning<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M>>;   // in input order
     pub async fn returning_keys<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn returning_with<P: Projection<M, I>, I, E: Executor + Suits<MultiStatement>>(self, p: P, db: &E) -> Result<Vec<P::Output>>;  // RETURNING upper(name), ... (D278)
 }
 impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
+    pub fn on_conflict_expr<X: IntoExpr<Scope = M>>(self, target: X) -> UpsertOn<M, Pending, R>;  // ON CONFLICT (lower(external_id)): an expression index (D278)
 }
 impl<M: Writable, S, R> UpsertOn<M, S, R> {
     pub fn target_where<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>;  // partial unique index predicate

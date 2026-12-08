@@ -822,6 +822,8 @@ pub struct InsertAst {
     pub rows: Vec<Vec<Bind>>,
     pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
+    /// Expressions after the `returning` columns (`RETURNING "id", UPPER("name")`).
+    pub returning_exprs: Vec<Node>,
 }
 
 /// `ON CONFLICT [(target) [WHERE target_where]] action`.
@@ -830,6 +832,9 @@ pub struct ConflictAst {
     /// The columns of the unique index that decides a conflict; empty is any
     /// constraint (`DO NOTHING` only).
     pub target: Vec<&'static str>,
+    /// Expressions of an expression index, after the `target` columns
+    /// (`ON CONFLICT (lower("external_id"))`).
+    pub target_exprs: Vec<Node>,
     /// The predicate of a partial unique index.
     pub target_where: Option<Node>,
     pub action: ConflictAction,
@@ -841,6 +846,7 @@ impl ConflictAst {
     pub const fn ignore() -> Self {
         Self {
             target: Vec::new(),
+            target_exprs: Vec::new(),
             target_where: None,
             action: ConflictAction::Nothing,
         }

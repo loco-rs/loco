@@ -28,6 +28,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
+use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Saved};
@@ -706,6 +707,7 @@ where
         rows: vec![binds],
         conflict: None,
         returning: column_names::<M>(),
+        returning_exprs: Vec::new(),
     };
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
@@ -1344,6 +1346,7 @@ where
         rows: vec![binds],
         conflict: None,
         returning: Vec::new(),
+        returning_exprs: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?)
         .await
@@ -1472,6 +1475,7 @@ pub(crate) fn plan_statements<M: Model>(
                     columns,
                     rows: vec![binds],
                     returning: returning.to_vec(),
+                    returning_exprs: Vec::new(),
                 },
                 explicit,
             )),
@@ -1578,6 +1582,29 @@ impl<M: Writable> InsertMany<M> {
         let columns = column_names::<M>();
         let asts = self.statements(db.now(), bind_limit(dialect), &columns)?;
         fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
+    }
+}
+
+impl<M: Writable> InsertMany<M> {
+    /// Insert the rows and return expressions over what was stored, in input order
+    /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
+    /// `projection` is one expression or a tuple of them, as in `Query::select`.
+    ///
+    /// # Errors
+    /// Any database error; a chunked run on a pool is all or nothing.
+    pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    where
+        P: Projection<M, I>,
+        E: Executor + Suits<MultiStatement>,
+    {
+        let dialect = db.dialect();
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        let mut asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        for ast in &mut asts {
+            ast.returning_exprs.clone_from(&nodes);
+        }
+        fetch_asts(asts, db, |row| P::decode(row, &mut 0)).await
     }
 }
 
