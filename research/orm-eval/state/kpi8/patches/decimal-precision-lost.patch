@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
 --- a/loco-orm/src/driver/sqlite.rs
 +++ b/loco-orm/src/driver/sqlite.rs
-@@ -113,7 +113,7 @@
+@@ -159,7 +159,7 @@
              Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
              Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
              Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),

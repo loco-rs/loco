@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/model.rs b/loco-orm/src/model.rs
 --- a/loco-orm/src/model.rs
 +++ b/loco-orm/src/model.rs
-@@ -780,7 +780,7 @@
+@@ -786,7 +786,7 @@
  pub(crate) fn key_columns_node(table: &'static str, columns: &[&'static str]) -> Node {
      match columns {
          [one] => Node::column(table, one),
