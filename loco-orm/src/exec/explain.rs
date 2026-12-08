@@ -233,7 +233,7 @@ mod pretty_tests {
     fn one_row() {
         assert_eq!(
             pretty_plan("QUERY PLAN", &["x".to_owned()]),
-            "  QUERY PLAN\n------------\n x\n(1 row)\n"
+            " QUERY PLAN\n------------\n x\n(1 row)\n"   // "QUERY PLAN".center(12) is " QUERY PLAN "
         );
     }
 
@@ -242,7 +242,7 @@ mod pretty_tests {
         let lines = ["Seq Scan on t".to_owned(), "  Filter: (a = 1)".to_owned()];
         assert_eq!(
             pretty_plan("QUERY PLAN", &lines),
-            "      QUERY PLAN\n--------------------\n Seq Scan on t\n   Filter: (a = 1)\n(2 rows)\n"
+            "    QUERY PLAN\n-------------------\n Seq Scan on t\n   Filter: (a = 1)\n(2 rows)\n"
         );
     }
 }
