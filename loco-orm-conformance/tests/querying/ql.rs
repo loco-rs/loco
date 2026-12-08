@@ -8,6 +8,7 @@
 
 use loco_orm::statement_cache::StatementCache;
 use loco_orm_conformance::ar::assoc::t3::Topic;
+use loco_orm_conformance::ar::mi::MiSillyReply;
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
 use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
@@ -330,18 +331,41 @@ async fn bind_parameter__test_statement_cache_with_query_cache() {
 
 #[tokio::test]
 async fn bind_parameter__test_statement_cache_with_find() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
+    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
+    // registry holds one statement per class (`MiSillyReply`, unit MI).
+    let cx = Cx::new(&["topics"]).await;
+    let db = cx.db();
+    db.clear_statement_cache().await;
+    let tx = cx.tx().await;
+    let found = Topic::find(Id::<Topic>::new(1), &tx).await;
+    check("L63", &found.map(|t| t.id));
+    check_err("L64", &MiSillyReply::find(Id::<MiSillyReply>::new(2), &tx).await);
+    let registry = db.prepared_statements().join("\n");
+    check_match("L67", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#);
+    check_match("L70", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
+    check_match("L73", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
 }
 
 #[tokio::test]
 async fn bind_parameter__test_statement_cache_with_find_by() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
+    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
+    // registry holds one statement per class (`MiSillyReply`, unit MI).
+    let cx = Cx::new(&["topics"]).await;
+    let db = cx.db();
+    db.clear_statement_cache().await;
+    let tx = cx.tx().await;
+    let found = Topic::filter(Topic::id.eq(Id::<Topic>::new(1))).take(&tx).await;
+    check("L79", &found.map(|t| t.unwrap().id));
+    // `find_by!`: a miss raises `RecordNotFound`.
+    let missed = MiSillyReply::filter(MiSillyReply::id.eq(Id::<MiSillyReply>::new(2)))
+        .take(&tx)
+        .await
+        .and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("MiSillyReply")));
+    check_err("L80", &missed);
+    let registry = db.prepared_statements().join("\n");
+    check_match("L83", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#);
+    check_match("L86", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
+    check_match("L89", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
 }
 
 #[tokio::test]

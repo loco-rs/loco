@@ -3,11 +3,12 @@
 
 use loco_orm::prelude::*;
 
-/// `UniqueReply`: `validates_uniqueness_of :content, scope: "parent_id"` over the topics table. The
-/// scope is mirrored; Rails' `type IN (..)` filter on the rule's own query is not (a rule here reads
-/// every row of its declaring model's table, so the filter would match nothing extra in these ports).
-/// A rule reads the rows of its declaring model's table, so a `SillyUniqueReply` (same table, same rule) collides
-/// with it, and a reply without the rule does not (`sti-unique-defining-class`).
+/// `UniqueReply`: `validates_uniqueness_of :content, scope: "parent_id"` over the topics table.
+///
+/// The scope is mirrored. Rails' `type IN (..)` filter on the rule's own query is not: a rule
+/// here reads every row of its declaring model's table, so the filter would match nothing extra
+/// in these ports. A `SillyUniqueReply` (same table, same rule) therefore collides with it, and
+/// a reply without the rule does not (`sti-unique-defining-class`).
 #[model(table = "topics")]
 pub struct MiUniqueReply {
     pub id: Id<MiUniqueReply>,
@@ -62,3 +63,20 @@ pub struct MiBlankCompany {
     pub description: Option<String>,
 }
 crate::ser_model!(MiBlankCompany);
+
+/// The class names `SillyReply` stores in `topics.type`.
+#[db_enum]
+pub enum MiTopicKind {
+    #[stored("SillyReply")]
+    SillyReply,
+}
+
+/// `SillyReply < Topic` (`reply.rb`): a single-table subclass, so every read adds
+/// `"topics"."type" = 'SillyReply'` (`bind_parameter_test.rb`'s statement-cache rows).
+#[model(table = "topics", sti(column = type_, kinds = [MiTopicKind::SillyReply]))]
+pub struct MiSillyReply {
+    pub id: Id<MiSillyReply>,
+    #[column(name = "type")]
+    pub type_: MiTopicKind,
+}
+crate::ser_model!(MiSillyReply);
