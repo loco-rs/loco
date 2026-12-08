@@ -1325,27 +1325,28 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
     // Rails times 1000 runs of each and asserts the averages are within 0.5 ms. A wall-clock
-    // assertion flakes under load, so the port asserts the property the timing stands for: the
-    // work (bcrypt computations, `authenticate_by_counted`) of a record that is not found equals
-    // that of one that is. The work stands in for the averages, one operation for each run.
-    let work = |token: String| {
+    // assertion flakes under load, so the port asserts the public outcome the timing guards: a
+    // record that is found with a wrong password and a record that is not found both answer
+    // the same failure (no record). That both cost the same bcrypt work is pinned by the
+    // loco-orm unit test `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
+    let outcome = |token: String| {
         let tx = &tx;
         async move {
-            let (_record, done) = User::query()
-                .authenticate_by_counted(
+            let record = User::query()
+                .authenticate_by(
                     User::token.eq(token),
-                    password(User::password_digest, "abc123"),
+                    password(User::password_digest, "wrong password"),
                     tx,
                 )
                 .await
-                .expect("authenticate_by_counted reads the user");
+                .expect("authenticate_by reads the user");
             #[allow(clippy::cast_precision_loss)]
-            let done = done as f64;
-            done
+            let returned = record.iter().count() as f64;
+            returned
         }
     };
-    let found = work(user.token.clone()).await;
-    let missing = work("wrong".to_owned()).await;
+    let found = outcome(user.token.clone()).await;
+    let missing = outcome("wrong".to_owned()).await;
     check_in_delta("L47", millis(found), millis(missing), 0.0005);
 }
 

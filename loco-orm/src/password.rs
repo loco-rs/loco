@@ -170,65 +170,51 @@ impl<M: Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         E: Executor,
     {
-        Ok(self
-            .authenticate_by_counted(conditions, passwords, db)
-            .await?
-            .0)
-    }
-
-    /// [`authenticate_by`](Self::authenticate_by) with the number of bcrypt computations it made,
-    /// so a test can check the equal-work property (the time does not tell a missing record from
-    /// a found one) as a value instead of a wall-clock.
-    ///
-    /// # Errors
-    /// The read failed.
-    #[doc(hidden)]
-    pub async fn authenticate_by_counted<C, I, E>(
-        self,
-        conditions: C,
-        passwords: Passwords<M>,
-        db: &E,
-    ) -> Result<(Option<M>, u64)>
-    where
-        C: IntoCond<S, I>,
-        E: Executor,
-    {
-        let mut work = 0u64;
         if passwords
             .checks
             .iter()
             .any(|(_, _, secret)| secret.is_none())
         {
-            return Ok((None, work));
+            return Ok(None);
         }
-        let found = self.find_by(conditions, db).await?;
-        let Some(record) = found else {
-            for (_, cost, secret) in &passwords.checks {
-                if let Some(secret) = secret {
-                    work += 1;
-                    let _unused = bcrypt::hash(
-                        secret
-                            .get(..MAX_PASSWORD_BYTES.min(secret.len()))
-                            .unwrap_or(""),
-                        *cost,
-                    );
-                }
-            }
-            return Ok((None, work));
+        let Some(record) = self.find_by(conditions, db).await? else {
+            dummy_digests(&passwords.checks);
+            return Ok(None);
         };
         let binds = record.__binds();
-        // Rails counts `authenticate` over every password (no short-circuit), so the
-        // time does not reveal which password was wrong.
-        let all = all_checked(&passwords.checks, |(at, _, secret)| {
-            match (binds.get(*at), secret) {
-                (Some(Bind::Text(stored)), Some(secret)) => {
-                    verify_counted(stored, secret, &mut work)
-                }
-                _ => false,
-            }
-        });
-        Ok((all.then_some(record), work))
+        let (all, _work) = verify_all(&passwords.checks, &binds);
+        Ok(all.then_some(record))
     }
+}
+
+/// The digests a login for a record that is not found still computes, one per password, so the
+/// time does not tell whether the record exists. Returns the number computed.
+fn dummy_digests(checks: &[(usize, u32, Option<String>)]) -> u64 {
+    let mut work = 0;
+    for (_, cost, secret) in checks {
+        if let Some(secret) = secret {
+            work += 1;
+            let _unused = bcrypt::hash(
+                secret
+                    .get(..MAX_PASSWORD_BYTES.min(secret.len()))
+                    .unwrap_or(""),
+                *cost,
+            );
+        }
+    }
+    work
+}
+
+/// Whether every password matches the stored digest at its position, and the number of bcrypt
+/// computations made. Rails counts `authenticate` over every password (no short-circuit), so the
+/// time does not reveal which password was wrong.
+fn verify_all(checks: &[(usize, u32, Option<String>)], binds: &[Bind]) -> (bool, u64) {
+    let mut work = 0;
+    let all = all_checked(checks, |(at, _, secret)| match (binds.get(*at), secret) {
+        (Some(Bind::Text(stored)), Some(secret)) => verify_counted(stored, secret, &mut work),
+        _ => false,
+    });
+    (all, work)
 }
 
 /// True when every item passes; runs `check` on all of them (never short-circuits).
@@ -249,5 +235,33 @@ mod all_checked_tests {
         });
         assert!(!ok);
         assert_eq!(seen, vec![false, true, true]);
+    }
+}
+
+#[cfg(test)]
+mod equal_work_tests {
+    use super::{dummy_digests, verify_all};
+    use crate::types::Bind;
+
+    /// `authenticate_by` costs the same bcrypt work for a record that is found as for one that is
+    /// not, wrong passwords included (the property Rails' timing test stands for).
+    #[test]
+    fn found_and_missing_cost_the_same() {
+        let stored = bcrypt::hash("abc123", 4).unwrap_or_default();
+        let binds = vec![Bind::Text(stored.clone()), Bind::Text(stored)];
+        for (checks, want) in [
+            (vec![(0, 4, Some("abc123".to_owned()))], 1),
+            (vec![(0, 4, Some("wrong".to_owned()))], 1),
+            (
+                vec![
+                    (0, 4, Some("wrong".to_owned())),
+                    (1, 4, Some("abc123".to_owned())),
+                ],
+                2,
+            ),
+        ] {
+            assert_eq!(verify_all(&checks, &binds).1, want, "found: {checks:?}");
+            assert_eq!(dummy_digests(&checks), want, "missing: {checks:?}");
+        }
     }
 }
