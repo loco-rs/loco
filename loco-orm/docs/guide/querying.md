@@ -6262,4 +6262,4 @@ The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails 
 The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
 `update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
-`relation.update(ids, attrs_list)` picks rows by id through the class; filter on the ids instead.
+`relation.update(ids, attrs_list)` is `update_ids` above.
