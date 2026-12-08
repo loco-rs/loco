@@ -5734,9 +5734,6 @@ impl Callbacks for Lesson {
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
-## 145. Reading a graph before it is saved
-
-
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 
 **`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
