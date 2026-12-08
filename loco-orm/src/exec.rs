@@ -2137,6 +2137,14 @@ impl Transaction<'_> {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
+        // A queued `touch_later` is a write: the transaction begins for it even though nothing
+        // else was sent (D262).
+        if !lock(&self.core.later).is_empty() {
+            let mut guard = self.core.tx.lock().await;
+            if guard.is_pending() {
+                self.core.materialize(&mut guard).await?;
+            }
+        }
         let TxCore {
             tx,
             pending,

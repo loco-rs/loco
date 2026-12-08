@@ -70,11 +70,11 @@ async fn the_whole_statement_is_counted() {
         // Two lists that are each under the limit but bind more together.
         let each = limit * 6 / 10;
         let a = move || (1..=each as i64).map(Id::<Num>::new);
-        let both = Num::filter(Num::id.in_list(a()).and(Num::id.in_list(a())));
+        let both = Num::filter(Num::id.in_list(a()) & Num::id.in_list(a()));
         assert_eq!(both.count(&db).await.unwrap(), 3);
         // One list exactly at the limit plus another bind: over the limit together.
         let at = move || (1..=limit as i64).map(Id::<Num>::new);
-        let mixed = Num::filter(Num::id.in_list(at()).and(Num::name.eq("a")));
+        let mixed = Num::filter(Num::id.in_list(at()) & Num::name.eq("a"));
         assert_eq!(mixed.count(&db).await.unwrap(), 1);
     }
 }
