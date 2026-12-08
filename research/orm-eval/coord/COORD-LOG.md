@@ -80,3 +80,10 @@ Verify 73 GREEN (KPI2 4082/4481 sqlite, 4238/4641 pg), pushed 5ab5de5. All 11 un
 Sonnet cloud sessions from 5ab5de5 with briefs in kit/relaunch-briefs.md (session ids in UNITS.md).
 Verify 74: MI 940057d2 merged; NQ be85e5c conflicts being resolved (nq.rs goes into a layer crate's
 assoc_mods.rs); EP d2120faf next.
+
+## 2026-12-08 11:45 — verify 74 green
+Verify 74 GREEN first run (MI 940057d2, NQ be85e5c, EP d2120faf; D269 layers RANK for BM's
+integration/password modules; the EP merge left two §136 blocks in querying.md, deduped keeping EP's).
+KPI2 sqlite 4096/4481, pg 4251/4641 (+14/+13); KPI4 0 of 4562; KPI5 266/266. Pushed fef4684.
+Verify 75 queue in UNITS.md (MS, VI accepted+green; HY, SC, BM, AW pending verify/review).
+After v75: D253 follow-up, add misc/serialization to ormlib IN_SCOPE (protected, own D row).
