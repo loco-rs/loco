@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "86 verify 86 green (QR D394 update_each/update_ids batch merged); next: merge GREEN units BE bcbdbb9, AG 75a5ed3, AH 759b359, SR, IN, QR into verify 87",
+ "step": "87 verify 87 green (BE D395 batch 2 + AH D393 batch merged); next: merge GREEN AG b525bc1, BE 31cdd57 (+QR if GREEN) into verify 88",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 86,
+ "last_green": 87,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

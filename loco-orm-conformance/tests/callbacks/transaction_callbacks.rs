@@ -626,26 +626,60 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
 
 // ---- known gaps (unit D2, D163) ----------------------------------------------------------------
 
-/// `after_commit` / `before_commit` are `fn(&M, Op)`: a callback has no handle to write with
-/// (`commit-callback-writes`).
-macro_rules! commit_callback_writes {
-    ($name:ident) => {
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
-                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
-            {
-                return;
-            }
-            unreachable!("a commit callback cannot write");
-        }
-    };
+// `after_commit_in` / `before_commit_in` (D395) hand the commit callback an executor: the
+// pool after the `COMMIT`, the committing transaction before it. A hook is a function of the
+// row, so Rails' per-instance `after_commit_block` is the model's own hook, guarded by `op`
+// as Rails guards with `on:`.
+use loco_orm_conformance::ar::be::{
+    take_commits, take_valid_outcomes, BeBeforeCommitTopic, BeCommitTopic, BeValidTopic,
+};
+
+/// `after_create_commit { save! }` does not run the create callback again.
+#[tokio::test]
+async fn transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_commits();
+    BeCommitTopic::new().create(cx.db()).await.unwrap();
+    let history: Vec<Sym> = take_commits().iter().map(|n| Sym::new(n)).collect();
+    check("L221", &history);
 }
 
-commit_callback_writes!(
-    transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit
-);
-commit_callback_writes!(transaction_callbacks__test_before_commit_update_in_same_transaction);
+/// A failed `update` inside `after_commit` does not take the committed create back.
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    take_valid_outcomes();
+    let first = BeValidTopic::new().title("foo").create(db).await.unwrap();
+    // The hook ran, its update failed validation, and the committed row keeps its title.
+    let outcomes = take_valid_outcomes();
+    let stored = BeValidTopic::find(first.id, db).await;
+    let kept = stored.as_ref().is_ok_and(|t| t.title.as_deref() == Some("foo"));
+    check("L428", &(kept && outcomes == ["validation"]));
+    check("L429", &first.id.get());
+    stored.unwrap().delete(db).await.unwrap();
+}
+
+/// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
+/// its own copy of the row, so the record in hand is stale: L642 (the in-memory title) is a
+/// `find` after the transaction closed, and L643 (`topic.reload.title`) is `reload` on the
+/// record in hand.
+#[tokio::test]
+async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let topic = db
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            BeBeforeCommitTopic::new().create(tx).await
+        })
+        .await
+        .unwrap();
+    let fresh = BeBeforeCommitTopic::find(topic.id, db).await.unwrap();
+    check("L642", &fresh.title);
+    check("L643", &topic.reload(db).await.unwrap().title);
+}
 
 /// One callback per row per transaction, run for the last instance saved
 /// (`after-commit-dedupe`).
@@ -935,10 +969,6 @@ macro_rules! known_gap_row {
     )*};
 }
 
-known_gap_row!(
-    "commit-callback-writes",
-    transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded
-);
 known_gap_row!(
     "callback-writes",
     transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky
