@@ -1652,7 +1652,7 @@ fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Q
 /// Rails reads a relation as the target's default scope, then the owner's key, then the link's
 /// own scope (`target_scope.merge!(association_scope)`): move the default scope's terms of a
 /// one-link relation to the front of the `WHERE` (D246).
-fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
+pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
     let [hop] = hops else { return };
     let Some(lead) = hop.scope.lead.clone() else {
         return;
@@ -1689,7 +1689,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
     // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
     // link) is read as it is from a record.
     match <R::Key as SqlType>::from_bind(&bind) {
-        Some(key) => related_query::<R>(&key),
+        Some(key) => related_query_over::<R>(&key, &hops),
         None => Query::<R::Target>::new().none(),
     }
 }
