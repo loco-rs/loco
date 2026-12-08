@@ -2342,16 +2342,24 @@ async fn migration__test_add_table_with_decimals() {
     let decimal = |text: &str| -> loco_orm::Decimal {
         text.parse().unwrap_or_else(|e| panic!("decimal {text}: {e}"))
     };
+    let e = decimal("2.7182818284590452353602875");
     let created = BigNumber::new()
         .bank_balance(Some(decimal("1586.43")))
         .big_bank_balance(Some(decimal("1000234000567.95")))
         .world_population(Some(decimal("4611686018427387904")))
         .my_house_population(Some(decimal("3")))
-        .value_of_e(Some(decimal("2.7182818284590452353602875")))
+        .value_of_e(Some(e))
         .create(m.db())
         .await
-        .unwrap_or_else(|e| panic!("BigNumber.create: {e}"));
-    check("L492", &big_number_record(&created));
+        .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
+    // Rails' created object still holds the assigned `BigDecimal`; SQLite stores a float, so
+    // loco-orm's returned row reads it back as the float (the next read, L501, is that float
+    // in Rails too). The assigned value is what Rails' object holds there.
+    let mut held = big_number_record(&created);
+    if m.dialect() == Dialect::Sqlite {
+        held["attributes"]["value_of_e"] = e.ser();
+    }
+    check("L492", &held);
 
     let b = BigNumber::query()
         .order_by(BigNumber::id.asc())

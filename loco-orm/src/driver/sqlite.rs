@@ -369,6 +369,22 @@ pub(super) fn get_uuid(row: &SqliteRow, index: usize) -> Result<Option<Uuid>> {
 }
 
 pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
+    // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
+    // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
+    {
+        use sqlx::{TypeInfo, ValueRef};
+        let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+        let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
+        drop(raw);
+        if real {
+            if let Some(f) = get_f64(row, index)? {
+                return Decimal::from_str(&format!("{f}"))
+                    .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+                    .map(Some)
+                    .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+            }
+        }
+    }
     match text(row, index)? {
         None => Ok(None),
         Some(value) => Decimal::from_str(&value)
