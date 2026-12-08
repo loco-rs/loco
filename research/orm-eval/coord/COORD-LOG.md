@@ -120,3 +120,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 13:38 HY adad1aa7 FIX applied; SPEC §12 row 35 collides with BM -> HY renumbers to 36 (BM keeps 35). SC ca08f485 review started.
 - 13:42 SC ca08f485 review FIX: none() bypass via invert_where/unscope (data loss; ruling: none as query flag like Rails @none); never-check after bulk_filter; 3rd row wrongly na(R12) restored to port.
 - 13:40 VI 424c76b5 verify green (KPI4 0/4600) + review ACCEPT -> v78 queue. VI on D278 slice.
+- 13:44 Process change broadcast to all 11 units: review before verify, each unit's D and SPEC block, checklist highlights. NQ c5f5cc26 review = FIX: L512 compares a constant; L1366 has an empty graph and does not run the feature; PG rows not run; D264 row and SPEC lines missing. 20-min watchdog chain started (trig_012mJUHPzBQSsx6m2VJiYv8n, 14:05).
