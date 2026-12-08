@@ -1355,6 +1355,9 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The source's value of the first link's column.
     #[doc(hidden)]
     fn source_key(source: &Self::Source) -> Option<Self::Key>;
+    /// Declared with `scope_with = |q, owner| ..`: a preload reads it once per owner (EP, D248).
+    #[doc(hidden)]
+    const OWNER_SCOPED: bool = false;
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
     fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
@@ -2252,7 +2255,25 @@ where
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
                 .collect();
-            if let Some(fetched) = fetched {
+            if R::OWNER_SCOPED {
+                // An owner-dependent scope reads one statement per owner (Rails reads the same).
+                let mut done = crate::error::fx::FxHashSet::default();
+                for (parent, key) in parents.iter().zip(&keys) {
+                    let Some(key) = key else { continue };
+                    if !done.insert(key.clone()) {
+                        continue;
+                    }
+                    let found = crate::query::owner_scope_rows::<R, E>(
+                        parent,
+                        key,
+                        self.filter.as_ref(),
+                        &self.order,
+                        db,
+                    )
+                    .await?;
+                    rows.extend(found.into_iter().map(|row| (row, Some(key.clone()))));
+                }
+            } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
                 let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();

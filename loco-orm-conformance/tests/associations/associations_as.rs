@@ -120,14 +120,6 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     unreachable!("known gap: preload-grouped-statements");
 }
 
-#[tokio::test]
-async fn associations__test_preload_wont_set_the_wrong_target() {
-    // `Preloader.new(.., available_records: [[some_other_record]])`: no `available_records` pool.
-    if gap("preload-available-records") {
-        return;
-    }
-    unreachable!("known gap: preload-available-records");
-}
 
 #[tokio::test]
 async fn associations__test_preload_has_many_association_with_composite_foreign_key() {

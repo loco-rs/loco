@@ -1,0 +1,24 @@
+// has_many_associations_test.rb:519 `bulbs.to_a; assert_no_queries { bulbs.first }`. The loaded collection is a slice returned by a sync accessor, present only on a row read with `.with(Car::bulbs)`; a row without it has no `bulbs()`.
+
+use loco_orm::prelude::*;
+
+#[model(table = "cars")]
+#[has_many(bulbs: Bulb)]
+pub struct Car {
+    pub id: Id<Car>,
+}
+
+#[model(table = "bulbs")]
+#[belongs_to(car: Car)]
+pub struct Bulb {
+    pub id: Id<Bulb>,
+    pub car_id: Id<Car>,
+}
+
+async fn probe(db: &Db) -> Result<()> {
+    let car = Car::query().first(db).await?.unwrap();
+    let _ = car.bulbs().first();
+    Ok(())
+}
+
+fn main() {}

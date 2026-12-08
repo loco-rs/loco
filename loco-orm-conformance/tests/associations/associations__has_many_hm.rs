@@ -582,15 +582,6 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
     unreachable!("known gap: create-with");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
-) {
-    // Rails L519: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
@@ -703,14 +694,6 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
-#[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error
     if gap("restrict-with-error") {
@@ -792,14 +775,6 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     unreachable!("known gap: callback-chain");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
-    // Rails L2147: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(

@@ -355,13 +355,6 @@ async fn associations__test_save_on_parent_saves_children() {
     }
     unreachable!("known gap: callback-built-children");
 }
-#[tokio::test]
-async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_of_through_records() {

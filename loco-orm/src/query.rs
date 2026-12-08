@@ -658,6 +658,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
         crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
         self.rescope()
     }
@@ -669,6 +670,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
         crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
         self.rescope()
     }
@@ -821,7 +823,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
-        if (self.ast.limit.is_some() || self.ast.offset.is_some()) && self.loads.eager_many() {
+        if (self.ast.limit.is_some() || self.ast.offset.is_some())
+            && (self.loads.eager_many() || self.ast.joins_collection)
+        {
             // A window over joined rows would cut rows, not parents: pick the parents' keys
             // in a subquery (grouped, in the query's order) and read the joined rows of those.
             let keys: Vec<&str> = M::COLUMNS
@@ -914,6 +918,12 @@ impl<M: Model, S, L> Query<M, S, L> {
                 "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
                     .to_owned(),
             );
+        }
+        if <E::Rel as Relation>::OWNER_SCOPED {
+            self.ast.invalid = Some(format!(
+                "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                <E::Rel as Relation>::NAME
+            ));
         }
         crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
         Query {
@@ -1547,6 +1557,23 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
     R::owner_scope(query, owner)
+}
+
+/// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the
+/// relation as `related` reads it, plus the include's own filter and order.
+pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
+    owner: &R::Source,
+    key: &R::Key,
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    db: &E,
+) -> Result<Vec<R::Target>> {
+    let mut query = related_query_of::<R>(owner, key);
+    if let Some(filter) = filter {
+        query.ast.and_filter(filter.clone());
+    }
+    query.ast.order.extend(order.iter().cloned());
+    query.all(db).await
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The

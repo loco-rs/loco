@@ -15,6 +15,7 @@ mod associations;
 mod associations__belongs_to_associations;
 mod associations_a6;
 mod associations_ds;
+mod associations_ep;
 mod associations_hb;
 mod associations_hb_gaps;
 mod associations_hc;

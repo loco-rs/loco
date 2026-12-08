@@ -879,9 +879,9 @@ area = "associations"
 ruby = "test_preload_grouped_queries_with_already_loaded_records"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)", "spec:type-guaranteed:loaded-row-is-a-different-type"]
 
 [[test]]
 id = "associations__test_preload_grouped_queries_of_middle_records"
@@ -1188,7 +1188,9 @@ area = "associations"
 ruby = "test_preload_wont_set_the_wrong_target"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:typed-pool"]
 
 [[test]]
 id = "associations__test_preload_has_many_association_with_composite_foreign_key"

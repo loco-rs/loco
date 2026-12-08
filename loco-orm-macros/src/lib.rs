@@ -4346,6 +4346,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -4462,6 +4463,7 @@ impl<'a> Generator<'a> {
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #owner_scoped_const
                     #owner_scope
                     #nested
                 }

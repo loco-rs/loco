@@ -407,9 +407,9 @@ area = "associations"
 ruby = "test_no_sql_should_be_fired_if_association_already_loaded"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)", "spec:type-guaranteed:loaded-accessor-sync"]
 
 [[test]]
 id = "associations__has_many_associations__test_finder_method_with_dirty_target"
@@ -1432,9 +1432,9 @@ area = "associations"
 ruby = "test_calling_empty_with_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "spec:type-guaranteed:loaded-accessor-sync"]
 
 [[test]]
 id = "associations__has_many_associations__test_custom_named_counter_cache"
@@ -2079,9 +2079,9 @@ area = "associations"
 ruby = "test_get_ids_for_loaded_associations"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(sti)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(sti)", "spec:type-guaranteed:loaded-accessor-sync"]
 
 [[test]]
 id = "associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them"

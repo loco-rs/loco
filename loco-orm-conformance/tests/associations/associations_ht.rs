@@ -431,14 +431,6 @@ async fn associations__has_many_through_associations__test_has_many_association_
 
 // ---- recorded gaps (research/orm-eval/state/GAPS-PP.md) ---------------------------------------------------
 
-/// the only recorded assertion is `assert_no_queries` around loaded accessors (D178).
-#[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 /// `authors(:mary).comments.merge(Post.joins(:comments))`: `merge_joined` takes a query of a table the receiving query's scope holds, and `related` of a through is a query of the target alone (the through table is not in its scope).
 #[tokio::test]
