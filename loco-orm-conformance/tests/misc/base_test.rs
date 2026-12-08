@@ -1175,4 +1175,6 @@ known_gaps! {
     base__test_equality => "serialized-attribute",
     base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type => "custom-attribute-type",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
+    base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
+    base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
 }

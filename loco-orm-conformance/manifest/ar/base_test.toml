@@ -427,7 +427,7 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -912,7 +912,7 @@ area = "misc"
 ruby = "test_clone_of_new_object_marks_as_dirty_only_changed_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -932,7 +932,7 @@ area = "misc"
 ruby = "test_dup_of_saved_object_marks_as_dirty_only_changed_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1137,7 +1137,7 @@ area = "misc"
 ruby = "test_dont_clear_sequence_name_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1157,7 +1157,7 @@ area = "misc"
 ruby = "test_set_table_name_symbol_converted_to_string"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1167,7 +1167,7 @@ area = "misc"
 ruby = "test_quoted_table_name_after_set_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1177,7 +1177,7 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1187,7 +1187,7 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1197,7 +1197,7 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1317,7 +1317,7 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(table-name-config)"
 decision = "D255"
 
 [[test]]
@@ -1667,7 +1667,7 @@ area = "misc"
 ruby = "test_ignored_columns_have_no_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R11)"
 decision = "D255"
 
 [[test]]
@@ -1677,7 +1677,7 @@ area = "misc"
 ruby = "test_ignored_columns_don't_prevent_explicit_declaration_of_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R11)"
 decision = "D255"
 
 [[test]]
@@ -1687,7 +1687,7 @@ area = "misc"
 ruby = "test_permitted_columns_have_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R11)"
 decision = "D255"
 
 [[test]]
@@ -1697,7 +1697,7 @@ area = "misc"
 ruby = "test_not_permitted_columns_have_not_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R11)"
 decision = "D255"
 
 [[test]]

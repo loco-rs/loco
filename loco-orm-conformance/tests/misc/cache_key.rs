@@ -1326,21 +1326,21 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     let user = secure_user(&tx).await;
     // Rails times 1000 runs of each and asserts the averages are within 0.5 ms. A wall-clock
     // assertion flakes under load, so the port asserts the property the timing stands for: the
-    // work (bcrypt computations, `password::digest_work`) of a record that is not found equals
+    // work (bcrypt computations, `authenticate_by_counted`) of a record that is not found equals
     // that of one that is. The work stands in for the averages, one operation for each run.
     let work = |token: String| {
         let tx = &tx;
         async move {
-            let before = loco_orm::password::digest_work();
-            let _unused = User::query()
-                .authenticate_by(
+            let (_record, done) = User::query()
+                .authenticate_by_counted(
                     User::token.eq(token),
                     password(User::password_digest, "abc123"),
                     tx,
                 )
-                .await;
+                .await
+                .expect("authenticate_by_counted reads the user");
             #[allow(clippy::cast_precision_loss)]
-            let done = (loco_orm::password::digest_work() - before) as f64;
+            let done = done as f64;
             done
         }
     };

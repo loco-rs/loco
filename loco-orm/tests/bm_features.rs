@@ -334,43 +334,38 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .is_none());
     // Equal work (the time of `authenticate_by` must not tell a missing record from a found one):
     // one digest per password whether the record is found or not, none when a password is NULL.
-    let work = |before: u64| loco_orm::password::digest_work() - before;
-    let before = loco_orm::password::digest_work();
-    User::query()
-        .authenticate_by(
+    let found = User::query()
+        .authenticate_by_counted(
             User::token.eq(user.token.clone()),
             password(User::password_digest, "abc123"),
             db,
         )
         .await?;
-    assert_eq!(work(before), 1, "a found record costs one verify");
-    let before = loco_orm::password::digest_work();
-    User::query()
-        .authenticate_by(
+    assert_eq!(found.1, 1, "a found record costs one verify");
+    let missing = User::query()
+        .authenticate_by_counted(
             User::token.eq("no such token"),
             password(User::password_digest, "abc123"),
             db,
         )
         .await?;
-    assert_eq!(work(before), 1, "a missing record costs one digest");
-    let before = loco_orm::password::digest_work();
-    User::query()
-        .authenticate_by(
+    assert_eq!(missing.1, 1, "a missing record costs one digest");
+    let both = User::query()
+        .authenticate_by_counted(
             User::token.eq(user.token.clone()),
             password(User::password_digest, "nope").and(User::recovery_password_digest, "123abc"),
             db,
         )
         .await?;
-    assert_eq!(work(before), 2, "every password is verified, wrong or not");
-    let before = loco_orm::password::digest_work();
-    User::query()
-        .authenticate_by(
+    assert_eq!(both.1, 2, "every password is verified, wrong or not");
+    let null = User::query()
+        .authenticate_by_counted(
             User::token.eq(user.token.clone()),
             password(User::password_digest, None::<&str>),
             db,
         )
         .await?;
-    assert_eq!(work(before), 0, "a NULL password sends no query and costs nothing");
+    assert_eq!(null.1, 0, "a NULL password sends no query and costs nothing");
     // Over 72 bytes is a validation error, not a silent cut.
     let long = "x".repeat(73);
     assert!(User::password_digest.digest(&long).is_err());

@@ -22,31 +22,11 @@ pub const MAX_PASSWORD_BYTES: usize = 72;
 /// tampered row cannot stall a login.
 pub const MAX_VERIFY_COST: u32 = 16;
 
-thread_local! {
-    /// bcrypt computations made on this thread (see [`digest_work`]).
-    static DIGEST_WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// The number of bcrypt computations (digest or verify) this thread has made. A test hook for
-/// the equal-work property of `authenticate_by`: the work done for a record that is not found
-/// equals the work done for one that is, so the time does not tell them apart. Read it before
-/// and after the call; a single-threaded test runtime keeps the whole call on this thread.
-#[doc(hidden)]
-#[must_use]
-pub fn digest_work() -> u64 {
-    DIGEST_WORK.with(std::cell::Cell::get)
-}
-
-fn count_digest() {
-    DIGEST_WORK.with(|w| w.set(w.get() + 1));
-}
-
 /// The digest of `plain` (bcrypt, `$2b$<cost>$..`), or `TooLong` past 72 bytes.
 fn hash_plain(plain: &str, cost: u32) -> Option<String> {
     if plain.len() > MAX_PASSWORD_BYTES {
         return None;
     }
-    count_digest();
     bcrypt::hash(plain, cost).ok()
 }
 
@@ -55,6 +35,11 @@ fn hash_plain(plain: &str, cost: u32) -> Option<String> {
 /// stored) never match.
 #[must_use]
 pub fn verify(stored: &str, plain: &str) -> bool {
+    verify_counted(stored, plain, &mut 0)
+}
+
+/// [`verify`], adding one to `work` when it computes a bcrypt digest.
+fn verify_counted(stored: &str, plain: &str, work: &mut u64) -> bool {
     let mut parts = stored.split('$');
     let cost = match (parts.next(), parts.next(), parts.next()) {
         (Some(""), Some("2a" | "2b" | "2x" | "2y"), Some(cost)) => cost.parse::<u32>().ok(),
@@ -62,7 +47,7 @@ pub fn verify(stored: &str, plain: &str) -> bool {
     };
     match cost {
         Some(cost) if cost <= MAX_VERIFY_COST && plain.len() <= MAX_PASSWORD_BYTES => {
-            count_digest();
+            *work += 1;
             bcrypt::verify(plain, stored).unwrap_or(false)
         }
         _ => false,
@@ -185,18 +170,42 @@ impl<M: Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         E: Executor,
     {
+        Ok(self
+            .authenticate_by_counted(conditions, passwords, db)
+            .await?
+            .0)
+    }
+
+    /// [`authenticate_by`](Self::authenticate_by) with the number of bcrypt computations it made,
+    /// so a test can check the equal-work property (the time does not tell a missing record from
+    /// a found one) as a value instead of a wall-clock.
+    ///
+    /// # Errors
+    /// The read failed.
+    #[doc(hidden)]
+    pub async fn authenticate_by_counted<C, I, E>(
+        self,
+        conditions: C,
+        passwords: Passwords<M>,
+        db: &E,
+    ) -> Result<(Option<M>, u64)>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+    {
+        let mut work = 0u64;
         if passwords
             .checks
             .iter()
             .any(|(_, _, secret)| secret.is_none())
         {
-            return Ok(None);
+            return Ok((None, work));
         }
         let found = self.find_by(conditions, db).await?;
         let Some(record) = found else {
             for (_, cost, secret) in &passwords.checks {
                 if let Some(secret) = secret {
-                    count_digest();
+                    work += 1;
                     let _unused = bcrypt::hash(
                         secret
                             .get(..MAX_PASSWORD_BYTES.min(secret.len()))
@@ -205,18 +214,20 @@ impl<M: Keyed, S> Query<M, S, ()> {
                     );
                 }
             }
-            return Ok(None);
+            return Ok((None, work));
         };
         let binds = record.__binds();
         // Rails counts `authenticate` over every password (no short-circuit), so the
         // time does not reveal which password was wrong.
         let all = all_checked(&passwords.checks, |(at, _, secret)| {
             match (binds.get(*at), secret) {
-                (Some(Bind::Text(stored)), Some(secret)) => verify(stored, secret),
+                (Some(Bind::Text(stored)), Some(secret)) => {
+                    verify_counted(stored, secret, &mut work)
+                }
                 _ => false,
             }
         });
-        Ok(all.then_some(record))
+        Ok((all.then_some(record), work))
     }
 }
 
