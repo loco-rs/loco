@@ -9,10 +9,9 @@ scratchpad. Steps:
 
 1. Open a Claude Code session on `loco-rs/loco` at `claude/zen-cerf-rrf4oa`, then run `/orm-resume`.
    That runs bootstrap (toolchain, PostgreSQL, Rails oracle) and the reading list.
-2. **Check the backup branch first:** `git fetch origin claude/zen-cerf-rrf4oa-wip`. The coordinator
-   pushes its local, not-yet-verified merges there after every merge. If it is ahead of
-   `claude/zen-cerf-rrf4oa`, check it out and continue from it: its commits are the merges
-   for the running verify. The main branch only moves after a green verify.
+2. There is no backup branch (`claude/zen-cerf-rrf4oa-wip` was never pushed). As of 2026-12-08 the
+   state is: v72 last green, v73 RED on memory (merges not pushed), all units stopped. **First job:**
+   the conformance lib build OOM, see "Memory choke point" and "Verify 73 is RED" in `coord/UNITS.md`.
 3. Read **`coord/UNITS.md`** (live board: every unit's branch, tip SHA, accepted/FIX state,
    next task, and the merge queue for the next numbered verify) and the tail of
    **`coord/COORD-LOG.md`** (time-stamped rulings since the last verify).
