@@ -5044,3 +5044,123 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
+
+A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
+or in the `Saved` a write answers. These are the remaining readers.
+
+**Assigning a key.** `person.id = 42; person.save!` is `person.change().rekey(Id::new(42)).update(db)`:
+`UPDATE people SET id = 42 .. WHERE id = <stored>`, still guarded by the lock version. A composite key
+takes its tuple (`book.change().rekey((42, 42))`). Before the write `attribute_was(Person::id)` answers
+the stored key and `attribute(Person::id)` the assigned one. Another row's key is `Error::UniqueViolation`.
+`delete` of the record deletes the stored row: the assignment lives in the changeset, which `delete` never reads.
+
+```rust,ignore
+let moved = person.change().rekey(Id::new(42)).update(&db).await?;
+```
+
+**A rolled-back write.** Rails' record is dirty again after `raise ActiveRecord::Rollback`. Take the
+`Saved` out of the block and ask it: `saved.rolled_back(original)` is the changeset over the row as it was,
+holding each column the write changed (the managed `updated_at` and the lock version are left to the retry);
+`first.and_then(second)` takes two saves of one transaction together (each column keeps the earlier `was`
+and the later `now`). A changeset and a create shape can also be cloned before the write (`Clone`).
+
+```rust,ignore
+let saved = db.transaction(async |tx| {
+    let saved = topic.clone().change().title(Some("Ruby on Rails".to_owned())).update_saved(tx).await?;
+    tx.set_rollback_only();
+    Ok::<_, Error>(saved)
+}).await?;
+let dirty = saved.rolled_back(topic);                  // topic.changes["title"] == [was, now]
+let retried = dirty.update_saved(&db).await?;          // topic.save; topic.saved_changes
+```
+
+**A new record's changes.** `Topic::new().title("x")` answers `changes()`, `will_save_change_to(col)` and
+`attribute_change(col)` (`(None, Some("x"))`: a new record's `was` is NULL).
+
+**A belongs_to's changes.** `change.association_changed(Book::order)` is `book.order_changed?` (its foreign key
+columns, and a polymorphic one's type, differ); `saved.association_previously_changed(Book::order)` is
+`order_previously_changed?`. `book.assoc(Book::order).set_saved(&order, db)` assigns and saves, answering the `Saved`.
+`record.touch_saved(db)` is `touch` with `saved_changes` (the stamps and a bumped lock version).
+
+**Raw connection.** `db.raw_connection()` takes the connection: lazy transactions are switched off for the pool
+(`disable_lazy_transactions!`), so an empty `transaction` block sends `BEGIN` and `COMMIT`; `db.enable_lazy_transactions()`
+switches them back. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
+
+**Optimizer hints.** `Post::query().optimizer_hints("NO_INDEX(posts)")` renders `SELECT /*+ NO_INDEX(posts) */ ..`
+right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge`, and sanitised as `annotate` is
+(`**//X//**` becomes `** //X// **`, a leading `/*+` and trailing `*/` are stripped).
+
+**`LIKE` escapes.** `sanitize_like(text, escape)` puts `escape` before `%`, `_` and itself;
+`LikePattern::literal(text, escape)` is that text with `ESCAPE 'escape'`, so `Post::title.like(LikePattern::literal(term, '!'))`
+matches the term literally (Rails `sanitize_sql_like(term, "!")`).
+
+**Timestamps and indexes.** `t.timestamps().null().index()` is `t.timestamps null: true, index: true`: an index on
+`created_at` and one on `updated_at` (`index_<table>_on_created_at`, `..._on_updated_at`).
+
+**Refused at compile time.** `#[has_many(.., query_constraints = (a, b))]` and `#[has_one(..)]` with it are errors,
+with Rails' sentence: use `foreign_key = (a, b)` instead. `RelationInfo::describe(rel).foreign_key` names the one column of
+an ordinary link, and `foreign_key_columns(rel)` every column of a composite one.
+
+`tests/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
+`guide_raw_connection`, `guide_hints_and_like`).
+## 132. Signed ids and `generates_token_for` (SG, D241)
+
+Rails' `signed_id` and `generates_token_for` hand out a short string that names a record and can
+not be forged. Both are built on one message verifier: HMAC-SHA256 over a JSON envelope (the
+message, its purpose and its expiry), base64url, compared in constant time. The secret is a value
+you pass in (the Loco app builds it from `ctx.config` and gives it to the pool); loco-orm never
+reads an environment variable. A pool with no secret answers `Error::Configuration`.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new(url).message_verifiers(MessageVerifiers::new(secret)?),
+).await?;
+// later, or in a test:
+db.set_message_verifiers(MessageVerifiers::new("another secret")?);
+```
+
+**Signed ids.** A stored record signs its key (a number, a string or a composite tuple). A builder has
+no `signed_id`, and a keyless model has no `find_signed`, so Rails' "Cannot get a signed_id for a new
+record" and `UnknownPrimaryKey` do not compile.
+
+```rust,ignore
+purpose!(pub Invite = "invite");                          // a purpose is a type
+
+let token = user.signed_id(db)?;
+User::find_signed(&token, db).await?;                     // Option<User>: None for a bad, expired or deleted one
+User::find_signed_or_fail(&token, db).await?;             // find_signed!: InvalidSignature / NotFound
+
+let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+User::find_signed_with(&invite, Signing::new().purpose::<Invite>(), db).await?;
+User::query().filter(User::active.eq(true)).find_signed(&token, db).await?;   // the relation form
+```
+
+The purpose a token carries is the model's name plus yours, so a token for one model never opens
+another. `expires_in` is measured on the pool's clock (`ConnectOptions::clock`), the one that stamps
+`updated_at`, so a test moves both with one clock; `expires_at` takes an instant. A verifier can
+rotate: `MessageVerifier::new(new)?.rotate(old)?.on_rotation(|| ..)`; `Signing::on_rotation` is
+the per-call callback. `MessageVerifiers::new(root).for_model::<User>(verifier)` is Rails'
+`User.signed_id_verifier = ..`.
+
+**Generated tokens.** A token definition is a type declared for its model; the data its block returns
+is embedded and checked again on use, so a changed password digest ends a password-reset token.
+
+```rust,ignore
+token_for!(pub Login for User = "login");
+token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
+    data = |user| -> Option<String> { user.digest.clone() });
+
+let token = user.generate_token_for::<PasswordReset, _>(db)?;
+User::find_by_token_for::<PasswordReset, _>(&token, db).await?;          // Option<User>
+User::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?;  // find_by_token_for!
+User::query().filter(..).find_by_token_for::<Login, _>(&token, db).await?;
+```
+
+An unknown purpose, or a purpose another model declared, does not compile (Rails' `KeyError`); nor
+does a token on a keyless model. Rails' bytes (Marshal and JSON nested in base64) are not
+reproduced: a Loco token is only read by Loco.
+
+`tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
+`guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.

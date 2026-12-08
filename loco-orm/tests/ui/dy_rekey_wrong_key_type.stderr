@@ -1,0 +1,22 @@
+error[E0277]: the trait bound `loco_orm::Id<Post>: From<loco_orm::Id<User>>` is not satisfied
+ --> tests/ui/dy_rekey_wrong_key_type.rs:5:33
+  |
+5 |     let _ = post.change().rekey(user.id);
+  |                           ----- ^^^^^^^ the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+help: the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
+      but trait `From<i64>` is implemented for it
+ --> src/types.rs
+  |
+  | impl<M, K> From<K> for Id<M, K> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `i64`, found `loco_orm::Id<User>`
+  = note: required for `loco_orm::Id<User>` to implement `Into<loco_orm::Id<Post>>`
+note: required by a bound in `PostChanges::<OneRow>::rekey`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<OneRow>::rekey`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
