@@ -3198,7 +3198,6 @@ db.close().await;                             // waits for borrowed connections,
 - **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
   on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
 
-
 ## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
 
 `Graph::habtm` attaches a record to a `has_and_belongs_to_many`. The record is saved as the
@@ -3521,7 +3520,6 @@ let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).f
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
 ```
 
-
 ## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
 
 A `has_many … through` whose source is a `belongs_to` with `primary_key = column`
@@ -3808,8 +3806,6 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
 
-
-
 ## 92. A table the chain reads twice (PK, D190)
 
 Rails reads a table a `through` chain visits twice under an alias (`members` and again
@@ -3833,7 +3829,6 @@ a relation scope on an aliased link is refused, and a subquery (`exists`, `any`,
 ends in its own source table is refused: the outer row and the target would share a name.
 
 `tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
-
 
 ## 93. Integer-backed enums (EN, D191)
 
@@ -3952,8 +3947,6 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
-
-
 ## 97. Scoped relations under an alias, and a relation joined twice (IJ, D195)
 
 Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
@@ -4062,7 +4055,6 @@ over an empty set.
 
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
-
 
 ## 100. A model, then the columns the statement added (FC, D198)
 
@@ -5460,7 +5452,6 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
-
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5674,8 +5665,6 @@ is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext
 came from another scope. Two files with one version or one name are `Error::Configuration`.
 
 `tests/mi_features.rs` runs this page (`guide_migration_files`).
-
-
 
 ## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
 
@@ -6294,6 +6283,26 @@ assert_eq!(
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
 
+## 149. Updating each row of a query through its callbacks (QR, D394)
+
+`Query::update_all` is one `UPDATE` and runs no callbacks. Rails' `relation.update(attrs)` loads each row and
+updates it as a record, so `before_update`, validations and `after_write` run per row. That is
+`Query::update_each`:
+
+```rust,ignore
+let rows = Topic::query()
+    .filter(Topic::id.in_list([a.id, b.id]))
+    .update_each(&tx, |c| c.title("adequaterecord"))
+    .await?;
+```
+
+The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
+
+The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
+The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
+`update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
+`relation.update(ids, attrs_list)` is `update_ids` above.
+
 ## 150. Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
@@ -6325,6 +6334,8 @@ async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op,
     Err(Error::aborted::<Self>(op))
 }
 ```
+
+A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
 
 ## 151. Trimming a model's JSON (serializable_hash, D396)
 

@@ -34,7 +34,7 @@ use loco_orm_conformance::ar::eg::{
     TaggingsTags,
 };
 use loco_orm_conformance::ar::na;
-use loco_orm_conformance::fixtures::{authors, comments, jobs, people, pirates, posts};
+use loco_orm_conformance::fixtures::{authors, comments, jobs, people, pirates, posts, sponsors};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
 
@@ -2322,11 +2322,33 @@ async fn associations__eager__test_preloading_has_one_using_reorder() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_type() {
-    // Rails L1347: `foreign_type:` names the morph type column
-    if gap("morph-custom-type") {
-        return;
-    }
-    unreachable!("known gap: morph-custom-type");
+    use loco_orm_conformance::ar::assoc::ah::{AhSponsor, AhThingRecord};
+    let cx = Cx::new(&["sponsors", "members"]).await;
+    let tx = cx.tx().await;
+    // `Sponsor.includes(:thing).where(id: sponsor.id).first`: two statements, the member by the
+    // `sponsorable_type` / `sponsorable_id` columns the reference names.
+    let (sponsor, sql) = capture(async {
+        AhSponsor::query()
+            .with(AhSponsor::thing)
+            .filter(AhSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
+            .order_by(AhSponsor::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap()
+    })
+    .await;
+    check("L1351/1:assert_equal", &sql.statements.len());
+    // `assert_no_queries { assert_equal groucho, sponsor.thing }`
+    let (read, sql) = capture(async {
+        match sponsor.thing() {
+            Some(AhThingRecord::AhMember(member)) => Some(record(member)),
+            None => None,
+        }
+    })
+    .await;
+    check("L1354/0:assert_equal", &read);
+    check("L1354/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]

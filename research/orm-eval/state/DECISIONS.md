@@ -1471,6 +1471,12 @@ Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it ca
 ## D396
 
 See `research/orm-eval/state/decisions/D396.md` (SR): `Serializable`/`Spec` (serializable_hash), `Serialized<T>` NULL write, change_table exists queries, PG sequence-id rows and the json schema-dump row ported from gaps.
+## D393
+
+See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows (two autosave CPK `assign_ids`, `morph-custom-type`, `morph-custom-columns`); the remaining morph / association-scope / preload / inverse-of / eager-load rows stay gapped with their own reasons; `table-name-prefix` x4 listed as n/a candidates for TG.
+
+Outcome: the four `table-name-prefix` rows stay gapped (D395); the habtm strict_loading rows are gapped as `oracle-fixture-physical-order` (rowid/ctid ordering tried and reverted); a multi-level preload plan exists for `Preloader`, but a tuple-wide plan for `Query::with` regressed through/instance-scoped rows and was reverted, so the two second-level grouping rows stay gapped (`preload-grouped-levels`).
+
 ## D395
 
 See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and a `Clone` create shape (Rails `dup` / `clone`), initial-aware new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`.
@@ -1478,6 +1484,9 @@ See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and
 ## D392
 
 See `research/orm-eval/state/decisions/D392.md` (AG): `dependent = restrict_with_error` on `has_many` / `has_one`, answering `Err(Error::Validation)` with Rails' base message; the two `test_restrict_with_error` oracle rows are ported.
+## D394
+
+See `research/orm-eval/state/decisions/D394.md`: unit QR, `Query::update_each` (guide §149) closes the three relation-update-callbacks rows; composite-key where_chain and update_all join rows ported; remaining merge/select rows re-checked and kept gapped.
 ## D397
 
 Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.

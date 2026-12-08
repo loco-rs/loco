@@ -1388,6 +1388,12 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
     defer_settled::<M, E>(record, op, db)?;
+    // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+    if !db.__in_transaction() {
+        if let Some(pool) = db.__pool() {
+            record.__after_commit_in(op, pool).await?;
+        }
+    }
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -1411,8 +1417,18 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
     }
+    let (writing_before, writing_after) = (shared.clone(), shared.clone());
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
         deferred = deferred.before(move |op| shared.__before_commit(op));
+    }
+    // `before_commit_in` / `after_commit_in` (D395): only a transaction can hold them.
+    if db.__in_transaction() {
+        deferred = deferred.writing(
+            move |op, tx| {
+                Box::pin(async move { writing_before.__before_commit_in(op, tx).await })
+            },
+            move |op, pool| Box::pin(async move { writing_after.__after_commit_in(op, pool).await }),
+        );
     }
     db.__defer(deferred)
 }

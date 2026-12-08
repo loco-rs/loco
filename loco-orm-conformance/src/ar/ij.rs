@@ -52,6 +52,9 @@ crate::ser_model!(Author);
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
+// `has_many :comments_with_extending, extend: ..`: the same statement as `comments` (the
+// extension module is not part of it).
+#[has_many(comments_with_extending: Comment, foreign_key = post_id)]
 #[has_many(nonexistent_comments: Comment, foreign_key = post_id,
     scope = |q| q.filter(Comment::id.lt(Id::<Comment>::new(0))))]
 pub struct Post {
