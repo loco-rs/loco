@@ -7089,6 +7089,13 @@ impl<'a> Generator<'a> {
                         Self(self.0.rekey(key))
                     }
 
+                    /// Carry a key change into the rows of a `has_one` / `has_many` in the same
+                    /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
+                    #[must_use]
+                    pub fn cascade<R: #p::Relation<Source = #model>>(self, relation: R) -> Self {
+                        Self(self.0.cascade(relation))
+                    }
+
                     /// Whether it changes the relation's link (`parent_changed?`).
                     pub fn association_changed<R: #p::Relation<Source = #model>>(&self, relation: R) -> bool {
                         self.0.association_changed(relation)

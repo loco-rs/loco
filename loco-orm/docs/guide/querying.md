@@ -5694,6 +5694,19 @@ It reads and never writes: the shape is not a stored row (SPEC §12.7).
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
 `tests/ui/kq_*.rs`.
 
+### Carrying a key change into the children
+
+Rails autosaves a loaded `has_one` child with the key it now reads. Here the carry is named on
+the changeset, `cascade(relation)`: after the owner's `UPDATE`, in the same transaction, the
+relation's rows get the new key (`UPDATE .. SET fk = new WHERE fk = old`). It runs only when a
+column of the link moved.
+
+```rust,ignore
+order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
+```
+
+Covered by `guide_cascade_key_change` in `tests/kq_features.rs`.
+
 ## 140. Association writers over a held target (AW, D252)
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.

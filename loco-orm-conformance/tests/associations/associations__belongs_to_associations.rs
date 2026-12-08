@@ -8,7 +8,7 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
-use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrOrder};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
@@ -760,10 +760,34 @@ mod tracking {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
-    if gap("composite-key-key-change-cascade") {
-        return;
-    }
-    unreachable!("known gap: composite-key-key-change-cascade");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .title("The Well-Grounded Rubyist")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::Order.create!(id: [1, 2], book: book)`: the order, then the has_one child's `(shop_id, order_id)`.
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = book
+        .change()
+        .shop_id(Some(order.shop_id))
+        .order_id(Some(order.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    // `order.shop_id = 3; order.save!`: the has_one autosave carries the new key to the book.
+    order
+        .change()
+        .shop_id(3)
+        .cascade(CrOrder::book)
+        .update(&tx)
+        .await
+        .unwrap();
+    let book = book.reload(&tx).await.unwrap();
+    check("L408", &book.shop_id);
 }
 
 #[tokio::test]

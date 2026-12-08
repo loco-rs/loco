@@ -274,6 +274,54 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
+/// `UPDATE table SET to = <new> WHERE to = <old>` for the link columns the owner's write
+/// changed (`Changes::cascade`).
+pub(super) async fn cascade_key<M: Model, E: Executor>(
+    before: &M,
+    after: &M,
+    table: &'static str,
+    from: &[&'static str],
+    to: &[&'static str],
+    db: &E,
+) -> Result<()> {
+    let value = |row: &M, column: &str| {
+        M::COLUMNS
+            .iter()
+            .position(|c| c.name == column)
+            .and_then(|at| row.__binds().into_iter().nth(at))
+    };
+    let mut sets = Vec::new();
+    let mut filter: Option<Node> = None;
+    let mut moved = false;
+    for (f, t) in from.iter().zip(to) {
+        let (Some(old), Some(new)) = (value(before, f), value(after, f)) else {
+            continue;
+        };
+        moved |= old != new;
+        sets.push((*t, Node::Bind(new)));
+        let condition = if matches!(old, Bind::Null(_)) {
+            Node::IsNull(Box::new(Node::column(table, t)))
+        } else {
+            Node::column(table, t).binary(BinOp::Eq, Node::Bind(old))
+        };
+        filter = Some(match filter {
+            Some(previous) => previous.and(condition),
+            None => condition,
+        });
+    }
+    if !moved {
+        return Ok(());
+    }
+    let ast = crate::ast::UpdateAst {
+        table,
+        sets,
+        filter,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?).await?;
+    Ok(())
+}
+
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
 /// `has_many as:` the type column too (an optional `#[morph_to]` on the target, D207).
 pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {

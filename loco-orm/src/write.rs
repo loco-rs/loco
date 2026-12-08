@@ -1597,6 +1597,8 @@ pub struct Changes<M, T> {
     no_touch: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
+    /// Child links to rewrite when the owner's key changes (`cascade`).
+    cascades: Vec<(&'static str, Vec<&'static str>, Vec<&'static str>)>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -1611,6 +1613,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             contexts: self.contexts,
             no_touch: self.no_touch,
             expect_lock: self.expect_lock,
+            cascades: self.cascades.clone(),
             _target: PhantomData,
         }
     }
@@ -1736,6 +1739,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -1986,6 +1990,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
+    /// Carry the owner's key change into the rows of a `has_one` / `has_many`: after the
+    /// owner's `UPDATE`, in the same transaction, `UPDATE child SET fk = <new key> WHERE
+    /// fk = <old key>` (Rails autosaves the loaded `has_one` child with the key it now
+    /// reads, `test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record`).
+    /// Nothing runs unless a column of the relation's link changed.
+    #[must_use]
+    pub fn cascade<R: crate::load::Relation<Source = M>>(mut self, _relation: R) -> Self {
+        let hop = assoc::one_hop::<R>();
+        self.cascades
+            .push((hop.to_table, hop.from_cols(), hop.to_cols()));
+        self
+    }
+
     /// Whether the changeset changes the relation's link (Rails `parent_changed?` of a
     /// `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
     #[must_use]
@@ -2023,6 +2040,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             no_touch,
             forced,
             expect_lock,
+            cascades,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -2118,6 +2136,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
+        for (table, from, to) in &cascades {
+            assoc::cascade_key::<M, E>(&record, &stored, table, from, to, db).await?;
+        }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
@@ -2156,6 +2177,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }

@@ -474,6 +474,52 @@ async fn guide_derived_fk_named_key(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `Changes::cascade`: a key change on the owner rewrites the child's link columns in the same
+/// save, one statement per cascaded relation, and only when a linked column moved.
+async fn guide_cascade_key_change(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let folder = Folder::new().shop_id(1).create(db).await?;
+    let item = FolderItem::new()
+        .shop_id(1)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    let other = Folder::new().shop_id(1).create(db).await?;
+    let stranger = FolderItem::new()
+        .shop_id(1)
+        .folder_id(other.folder_no)
+        .create(db)
+        .await?;
+    // A column outside the link: no statement for the child.
+    let (renamed, quiet) = sent(
+        &log,
+        folder.clone().change().shop_id(1).cascade(Folder::items).update(db),
+    )
+    .await?;
+    assert_eq!(quiet.len(), 0, "{quiet:?}");
+    assert_eq!(renamed.shop_id, 1);
+    let (moved, sql) = sent(
+        &log,
+        renamed.change().shop_id(3).cascade(Folder::items).update(db),
+    )
+    .await?;
+    assert_eq!(moved.shop_id, 3);
+    assert_eq!(sql.len(), 2, "{sql:?}");
+    assert!(
+        sql[1].starts_with(r#"UPDATE "kq_folder_items" SET "shop_id" = "#)
+            && sql[1].contains(r#"WHERE "kq_folder_items"."shop_id" = "#)
+            && sql[1].contains(r#""kq_folder_items"."folder_id" = "#),
+        "{sql:?}"
+    );
+    let reread = FolderItem::find(item.id, db).await?;
+    assert_eq!((reread.shop_id, reread.folder_id), (3, folder.folder_no));
+    let untouched = FolderItem::find(stranger.id, db).await?;
+    assert_eq!((untouched.shop_id, untouched.folder_id), (1, other.folder_no));
+    Ok(())
+}
+
 /// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
 async fn guide_draft_set(db: &Db) -> Result<()> {
     let post = Post2::new().blog_id(4).id(9).create(db).await?;
@@ -499,6 +545,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_derived_fk(db).await?;
     guide_derived_fk_named_key(db).await?;
     guide_draft_set(db).await?;
+    guide_cascade_key_change(db).await?;
     Ok(())
 }
 
