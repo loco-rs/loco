@@ -414,6 +414,8 @@ pub mod assoc {
     use loco_orm::Model;
 
     pub mod a3;
+    /// Unit NQ (D264): association reads Rails guarantees in memory.
+    pub mod nq;
     /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
     pub mod hb;
     pub mod a5;

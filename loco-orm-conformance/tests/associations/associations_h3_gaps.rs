@@ -5,6 +5,7 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -472,10 +473,24 @@ async fn associations__test_save_on_parent_saves_children() {
 }
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    // Rails L899: `book.author` is loaded, then a grouped `Preloader` over `[book, post]` and
+    // both accessors, all under `assert_no_queries`: the loaded author is the available row.
+    let cx = Cx::new(&["authors", "books", "posts"]).await;
+    let tx = cx.tx().await;
+    let book = NqBook::find(1, &tx).await.unwrap();
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let author = NqAuthor::find(1, &tx).await.unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![book])
+            .with(NqBook::author.available(vec![author.clone()]))
+            .also(Preloader::on(vec![post]).with(NqPost::author.available(vec![author.clone()])))
+            .run(&tx)
+            .await
+    })
+    .await;
+    let (books, posts) = loaded.unwrap();
+    check("L905/1:assert_equal", &sql.statements.len());
+    let _ = (books[0].author().id, posts[0].author().map(|a| a.id));
 }
 
 #[tokio::test]

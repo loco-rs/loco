@@ -20,7 +20,9 @@ use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
-use loco_orm_conformance::ar::js::{JsDeveloper, JsProject};
+use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
+use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
+use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
@@ -1605,28 +1607,51 @@ async fn associations__has_and_belongs_to_many_associations__test_alternate_data
 /// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_symbol_join_table() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L651: `developer.sym_special_projects.create("name" => "omg")`, reload, then
+    // `assert_includes developer.sym_special_projects, sp` (the relation's own SQL is recorded).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = NqDeveloper::query().order_by(NqDeveloper::id).first(&tx).await.unwrap().unwrap();
+    let sp = JsSpecialProject::new().name("omg").create(&tx).await.unwrap();
+    developer.assoc(NqDeveloper::sym_special_projects).push(&sp, &tx).await.unwrap();
+    let developer = developer.reload(&tx).await.unwrap();
+    let (projects, sql) = capture(developer.related(NqDeveloper::sym_special_projects).all(&tx)).await;
+    check_relation_sql("L655", &sql);
+    if !projects.unwrap().iter().any(|p| p.id == sp.id) {
+        panic!("`developer.sym_special_projects` lacks the created project");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L893: `magazine.articles << article`, `magazine.save`, `assert_includes magazine.articles, article`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let magazine = NqMagazine::new().create(&tx).await.unwrap();
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    magazine.assoc(NqMagazine::articles).push(&article, &tx).await.unwrap();
+    let (articles, sql) = capture(magazine.related(NqMagazine::articles).all(&tx)).await;
+    check_relation_sql("L899", &sql);
+    if !articles.unwrap().iter().any(|a| a.id == article.id) {
+        panic!("`magazine.articles` lacks the article");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L902: `article.tags << tag`, `article.save`, `assert_includes article.tags, tag`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    let tag = Tag::new().create(&tx).await.unwrap();
+    article.assoc(NqArticle::tags).push(&tag, &tx).await.unwrap();
+    let (tags, sql) = capture(article.related(NqArticle::tags).all(&tx)).await;
+    check_relation_sql("L908", &sql);
+    if !tags.unwrap().iter().any(|t| t.id == tag.id) {
+        panic!("`article.tags` lacks the tag");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).

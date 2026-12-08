@@ -585,11 +585,38 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
 #[tokio::test]
 async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
 ) {
-    // Rails L519: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    // Rails L519: `Car.create(name: "honda")`, `bulbs = Car.first.bulbs; bulbs.to_a`, then `first` ..
+    // `last` on the loaded collection each under `assert_no_queries`: here a loaded accessor is a
+    // slice, and the recorded value is the statement count of each read.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    HmCar::new().name("honda").create(&tx).await.unwrap();
+    let car = HmCar::query()
+        .order_by(HmCar::id)
+        .with(HmCar::bulbs)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let bulbs = car.bulbs();
+    let (_, sql) = capture(async { bulbs.first().map(|b| b.id) }).await;
+    check("L524/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(1).map(|b| b.id) }).await;
+    check("L528/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(2).map(|b| b.id) }).await;
+    check("L532/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(3).map(|b| b.id) }).await;
+    check("L536/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(4).map(|b| b.id) }).await;
+    check("L540/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(41).map(|b| b.id) }).await;
+    check("L544/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(2).map(|b| b.id) }).await;
+    check("L548/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(1).map(|b| b.id) }).await;
+    check("L552/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
+    check("L556/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -704,11 +731,18 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` over the fixture post.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = HmPost::query()
+        .filter(HmPost::id.eq(1))
+        .with(HmPost::comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async { post.comments().is_empty() }).await;
+    check("L1477/5:assert_equal", &sql.statements.len());
 }
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
@@ -794,11 +828,24 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
 
 #[tokio::test]
 async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
-    // Rails L2147: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    // Rails L2147: `company.clients.reload`, then `client_ids` twice under `assert_no_queries`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = HmFirm::find(1, &tx).await.unwrap();
+    let company = HmFirm::query()
+        .filter(HmFirm::id.eq(company.id))
+        .with(HmFirm::clients)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async {
+        let first: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        let second: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        (first, second)
+    })
+    .await;
+    check("L2150/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
