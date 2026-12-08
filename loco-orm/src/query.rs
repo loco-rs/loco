@@ -919,16 +919,19 @@ impl<M: Model, S, L> Query<M, S, L> {
                 .collect();
             if let [name] = keys[..] {
                 let key = Node::column(M::TABLE, name);
+                // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
+                // which a `json` column cannot be compared in).
                 let mut inner = self.ast.clone();
-                let mut columns = model_columns::<M>();
+                let mut columns = vec![key.clone()];
                 columns.extend(inner.order.iter().map(|o| o.expr.clone()));
                 inner.columns = columns;
                 inner.group_by = Vec::new();
                 inner.distinct = true;
+                let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
                 let statement = crate::render::select(&inner, db.dialect())?;
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
                 for row in db.__fetch(statement).await? {
-                    if let Some((_, bind)) = M::__found(&row, 0)?.__key_bind() {
+                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
                         if !ids.contains(&bind) {
                             ids.push(bind);
                         }
@@ -1673,6 +1676,23 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
     }
     query.ast.order.extend(order.iter().cloned());
     query.all(db).await
+}
+
+/// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
+fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> Result<Option<Bind>> {
+    use crate::types::LogicalType as L;
+    Ok(match logical {
+        L::SmallInt => row.get_i16(index)?.map(Bind::I16),
+        L::Integer => row.get_i32(index)?.map(Bind::I32),
+        L::BigInt => row.get_i64(index)?.map(Bind::I64),
+        L::Text => row.get_string(index)?.map(Bind::Text),
+        L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
+        _ => {
+            return Err(Error::Configuration(
+                "an `eager_load` window needs an integer, text or uuid key".into(),
+            ))
+        }
+    })
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The

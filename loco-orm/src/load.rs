@@ -2469,6 +2469,7 @@ where
                     let Some(fetched) = fetched else { return };
                     match walk_stages::<R>(&hops, &owners, fetched, k) {
                         Ok((_, keys)) => keys,
+                        // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
                         Err(_) => Vec::new(),
                     }
                 };
@@ -2642,6 +2643,52 @@ where
     ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
         async move {
             db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
+            if R::OWNER_SCOPED && !R::DISABLE_JOINS {
+                // An owner-dependent scope reads one statement per owner and keeps each owner's
+                // rows apart (Rails `Preloader::Branch`: a scope that takes the owner gets a
+                // preloader per record), also for a `belongs_to`, where owners may share a key.
+                if !self.pool.is_empty() {
+                    return Err(Error::Configuration(
+                        "`available` does not combine with a relation scope that reads the owner".into(),
+                    ));
+                }
+                let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
+                for parent in parents {
+                    let mut found = match R::source_key(parent) {
+                        Some(key) => {
+                            crate::query::owner_scope_rows::<R, E>(
+                                parent,
+                                &key,
+                                self.filter.as_ref(),
+                                &self.order,
+                                db,
+                            )
+                            .await?
+                        }
+                        None => Vec::new(),
+                    };
+                    if <R::Card as Cardinality>::SINGLE {
+                        found.truncate(1);
+                    }
+                    per_parent.push(found);
+                }
+                let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
+                let values = self.nested.load(&flat, db).await?;
+                let mut at = 0;
+                let mut out = Vec::with_capacity(parents.len());
+                for (parent, targets) in parents.iter().zip(per_parent) {
+                    let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
+                    for target in targets {
+                        items.push(<<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            target,
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
+                        ));
+                        at += 1;
+                    }
+                    out.push(<R::Card as Cardinality>::collect(items, <R::Target as Model>::NAME)?);
+                }
+                return Ok(out);
+            }
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
             let width = <R::Target as Model>::COLUMNS.len();
@@ -2664,37 +2711,6 @@ where
                 );
             } else if let (Some(fetched), true) = (fetched, self.hop_mode()) {
                 rows.extend(self.hop_rows(parents, fetched)?);
-            } else if R::OWNER_SCOPED {
-                // An owner-dependent scope reads one statement per owner (Rails reads the same).
-                // A `belongs_to` shares one key between owners whose scopes differ, and a pool
-                // would stand in for a statement the scope changes: both are refused.
-                if R::KIND == "belongs_to" {
-                    return Err(Error::Unsupported {
-                        feature: "preloading a `belongs_to` whose scope reads the owner: read it with `record.related(..)`",
-                        dialect: db.dialect(),
-                    });
-                }
-                if !self.pool.is_empty() {
-                    return Err(Error::Configuration(
-                        "`available` does not combine with a relation scope that reads the owner".into(),
-                    ));
-                }
-                let mut done = crate::error::fx::FxHashSet::default();
-                for (parent, key) in parents.iter().zip(&keys) {
-                    let Some(key) = key else { continue };
-                    if !done.insert(key.clone()) {
-                        continue;
-                    }
-                    let found = crate::query::owner_scope_rows::<R, E>(
-                        parent,
-                        key,
-                        self.filter.as_ref(),
-                        &self.order,
-                        db,
-                    )
-                    .await?;
-                    rows.extend(found.into_iter().map(|row| (row, Some(key.clone()))));
-                }
             } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.

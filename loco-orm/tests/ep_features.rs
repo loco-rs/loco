@@ -23,10 +23,13 @@ pub struct Shop {
 
 #[model(table = "ep_items")]
 #[belongs_to(shop: Shop)]
+#[belongs_to(home: Shop, foreign_key = home_id,
+    scope_with = |q, item| q.filter(Shop::name.like(format!("{}%", item.name.split(' ').next().unwrap_or_default()))))]
 #[has_many(tags: Tag, foreign_key = item_id)]
 pub struct Item {
     pub id: Id<Item>,
     pub shop_id: Id<Shop>,
+    pub home_id: Option<Id<Shop>>,
     pub name: String,
 }
 
@@ -42,7 +45,7 @@ const SQLITE_DDL: [&str; 3] = [
     "CREATE TABLE ep_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, label TEXT NOT NULL)",
     "CREATE TABLE ep_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE ep_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     shop_id INTEGER NOT NULL REFERENCES ep_shops(id), name TEXT NOT NULL)",
+     shop_id INTEGER NOT NULL REFERENCES ep_shops(id), home_id INTEGER, name TEXT NOT NULL)",
 ];
 
 const POSTGRES_DDL: [&str; 6] = [
@@ -52,7 +55,7 @@ const POSTGRES_DDL: [&str; 6] = [
     "DROP TABLE IF EXISTS ep_shops",
     "CREATE TABLE ep_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
     "CREATE TABLE ep_items (id bigserial PRIMARY KEY, \
-     shop_id bigint NOT NULL REFERENCES ep_shops(id), name text NOT NULL)",
+     shop_id bigint NOT NULL REFERENCES ep_shops(id), home_id bigint, name text NOT NULL)",
 ];
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -67,7 +70,9 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         (south.id, "South Mug"),
         (south.id, "North Mug"),
     ] {
-        let item = Item::new().shop_id(shop).name(name).create(db).await?;
+        // Two items share the home `South`: their owner scopes tell them apart.
+        let home = name.ends_with("Mug").then_some(south.id);
+        let item = Item::new().shop_id(shop).home_id(home).name(name).create(db).await?;
         Tag::new().item_id(item.id).label(format!("tag of {name}")).create(db).await?;
     }
     Ok(())
@@ -99,7 +104,8 @@ async fn sqlite() -> Result<()> {
     guide_owner_scope_preload(&db).await?;
     statement_count(&db).await?;
     limited_order(&db).await?;
-    hop_by_hop(&db).await
+    hop_by_hop(&db).await?;
+    belongs_to_owner_scope(&db).await
 }
 
 #[tokio::test]
@@ -114,9 +120,30 @@ async fn postgres() -> Result<()> {
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
+    belongs_to_owner_scope(&db).await?;
     for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
+    Ok(())
+}
+
+/// A `belongs_to` whose scope reads the owner keeps each owner's row apart, though two owners
+/// share the key (Rails `Preloader::Branch` reads one scope per record).
+async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
+    let items = Item::query().with(Item::home).order_by(Item::id).all(db).await?;
+    let homes: Vec<(&str, Option<&str>)> = items
+        .iter()
+        .map(|i| (i.name.as_str(), i.home().map(|s| s.name.as_str())))
+        .collect();
+    assert_eq!(
+        homes,
+        [
+            ("North Tea", None),
+            ("Coffee", None),
+            ("South Mug", Some("South")),
+            ("North Mug", None),
+        ]
+    );
     Ok(())
 }
 

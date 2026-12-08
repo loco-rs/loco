@@ -112,3 +112,8 @@ pub struct EpMembership {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(EpMembership);
+
+loco_orm::alias!(
+    /// Rails' `posts_comments`: the second read of `posts` in `joins(comments: :post)`.
+    pub EpPostsComments = EpPost as "posts_comments"
+);
