@@ -15,8 +15,8 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::Model;
 use loco_orm::Dialect;
+use loco_orm::Model;
 
 #[model(table_prefix = "be_", table_suffix = "_x")]
 pub struct Widget {
@@ -107,7 +107,11 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE be_widgets_x", "DROP TABLE be_gadget", "DROP TABLE be_parts"] {
+    for statement in [
+        "DROP TABLE be_widgets_x",
+        "DROP TABLE be_gadget",
+        "DROP TABLE be_parts",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

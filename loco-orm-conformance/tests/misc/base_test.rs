@@ -13,8 +13,8 @@ use loco_orm_conformance::fixtures::{computers, developers, topics};
 use loco_orm_conformance::models::{
     Author, AutoIdTest, Bird, Category, Colnametest, Company, Default as Defaults, Post, Topic,
 };
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::check_sequence_ids;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -660,7 +660,11 @@ async fn base__test_equality_of_collection_proxy_and_association_relation() {
     // `car = Car.create!; car.bulbs.build; car.save`, then `car.bulbs` and `Bulb.where(car_id:)`.
     // The new bulb's id is the state of the `bulbs` sequence: the other attributes compare.
     let (_car, bulbs_of_car, where_car) = car_with_bulb(&tx).await;
-    check_sequence_ids("L655", &bulbs_of_car.map(|rows| relation("Bulb", &rows)), "ID");
+    check_sequence_ids(
+        "L655",
+        &bulbs_of_car.map(|rows| relation("Bulb", &rows)),
+        "ID",
+    );
     check_sequence_ids("L656", &where_car.map(|rows| relation("Bulb", &rows)), "ID");
 }
 
@@ -1173,7 +1177,10 @@ async fn base__test_clone_of_new_object_with_defaults() {
     let _cx = Cx::new(FIXTURES).await;
     let developer = BmDeveloper::new();
     check("L1049", &!developer.will_save_change_to(BmDeveloper::name));
-    check("L1050", &!developer.will_save_change_to(BmDeveloper::salary));
+    check(
+        "L1050",
+        &!developer.will_save_change_to(BmDeveloper::salary),
+    );
     let cloned = developer.clone();
     check("L1053", &!cloned.will_save_change_to(BmDeveloper::name));
     check("L1054", &!cloned.will_save_change_to(BmDeveloper::salary));
@@ -1212,8 +1219,20 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
-    check("L1079", &!developer.clone().change().will_save_change_to(BmDeveloper::name));
-    check("L1080", &!developer.clone().change().will_save_change_to(BmDeveloper::salary));
+    check(
+        "L1079",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::name),
+    );
+    check(
+        "L1080",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::salary),
+    );
     let cloned = BmDeveloper::new_from(&developer);
     check("L1083", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1084", &cloned.will_save_change_to(BmDeveloper::salary));
@@ -1228,8 +1247,20 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L1089", &developer.clone().change().will_save_change_to(BmDeveloper::name));
-    check("L1090", &!developer.clone().change().will_save_change_to(BmDeveloper::salary));
+    check(
+        "L1089",
+        &developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::name),
+    );
+    check(
+        "L1090",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::salary),
+    );
     let cloned = BmDeveloper::new_from(&developer);
     check("L1093", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1094", &cloned.will_save_change_to(BmDeveloper::salary));
@@ -1248,7 +1279,6 @@ macro_rules! known_gaps {
     )+};
 }
 
-
 // ---- table-name settings (D395) -----------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::bm_a as tn;
@@ -1260,10 +1290,21 @@ async fn base__test_singular_table_name_guesses() {
     check("L425", &<tn::tn_singular::Category as Model>::TABLE);
     check("L426", &<tn::tn_singular::Smarts as Model>::TABLE);
     check("L427", &<tn::tn_singular::CreditCard as Model>::TABLE);
-    check("L428", &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE);
-    check("L429", &<tn::tn_singular::CreditCardPinNumberCvvCode as Model>::TABLE);
-    check("L430", &<CreditCardSingularSubPinNumber as Model>::TABLE);
-    check("L431", &<CreditCardSingularBrand as Model>::TABLE);
+    check(
+        "L428",
+        &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE,
+    );
+    check(
+        "L429",
+        &<tn::tn_singular::CreditCardPinNumberCvvCode as Model>::TABLE,
+    );
+    // A single-table subclass reads its parent's table name: `SubPinNumber < PinNumber` and
+    // `Brand < Category` name the tables the singular parents derive.
+    check(
+        "L430",
+        &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE,
+    );
+    check("L431", &<tn::tn_singular::Category as Model>::TABLE);
     check("L432", &<tn::tn_singular::MasterCreditCard as Model>::TABLE);
 }
 
@@ -1282,7 +1323,10 @@ async fn base__test_singular_table_name_guesses_with_prefixes_and_suffixes() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     check("L462", &<tn::tn_singular_prefix::Category as Model>::TABLE);
-    check("L465", &<tn::tn_singular_prefix_suffix::Category as Model>::TABLE);
+    check(
+        "L465",
+        &<tn::tn_singular_prefix_suffix::Category as Model>::TABLE,
+    );
     check("L468", &<tn::tn_singular_suffix::Category as Model>::TABLE);
     check("L471", &<tn::tn_singular::Category as Model>::TABLE);
 }
@@ -1291,11 +1335,20 @@ async fn base__test_singular_table_name_guesses_with_prefixes_and_suffixes() {
 async fn base__test_table_name_guesses_with_inherited_prefixes_and_suffixes() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    check("L485", &<tn::tn_credit_card_prefix::CreditCard as Model>::TABLE);
+    check(
+        "L485",
+        &<tn::tn_credit_card_prefix::CreditCard as Model>::TABLE,
+    );
     check("L486", &<Category as Model>::TABLE);
-    check("L490", &<tn::tn_credit_card_prefix_suffix::CreditCard as Model>::TABLE);
+    check(
+        "L490",
+        &<tn::tn_credit_card_prefix_suffix::CreditCard as Model>::TABLE,
+    );
     check("L491", &<Category as Model>::TABLE);
-    check("L495", &<tn::tn_credit_card_suffix::CreditCard as Model>::TABLE);
+    check(
+        "L495",
+        &<tn::tn_credit_card_suffix::CreditCard as Model>::TABLE,
+    );
     check("L496", &<Category as Model>::TABLE);
     check("L500", &<CreditCard as Model>::TABLE);
     check("L501", &<Category as Model>::TABLE);

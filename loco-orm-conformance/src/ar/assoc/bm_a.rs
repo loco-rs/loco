@@ -230,18 +230,6 @@ pub mod tn_credit_card_suffix {
     }
 }
 
-/// `CreditCard::SubPinNumber` under `pluralize_table_names = false`: it reads `PinNumber`'s table.
-#[model(table = "credit_card_pin_number")]
-pub struct CreditCardSingularSubPinNumber {
-    pub id: Id<CreditCardSingularSubPinNumber>,
-}
-
-/// `CreditCard::Brand < Category` under `pluralize_table_names = false`.
-#[model(table = "category")]
-pub struct CreditCardSingularBrand {
-    pub id: Id<CreditCardSingularBrand>,
-}
-
 // ---- cars and bulbs -------------------------------------------------------------------------
 
 /// `Car`: `has_many :bulbs`.
