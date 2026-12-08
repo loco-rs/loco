@@ -1435,3 +1435,7 @@ See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted nar
 ## D278
 
 See `research/orm-eval/state/decisions/D278.md`.
+
+## D290
+
+See `research/orm-eval/state/decisions/D290.md`.
