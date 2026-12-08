@@ -5074,8 +5074,12 @@ one statement per link, each keyed by the previous link's rows, and merges the s
 `through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
 joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
 
+**`eager_load` of a relation with relations of its own** (`Shop::query().eager_load(Shop::items.with(Item::tags))`)
+reads the first level from the join and preloads the next. A condition on the second level's table needs a
+typed `join` of it.
+
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
 
 ## 127. `disable_joins`: a `through` read one statement per link (DJ, D231)
 
