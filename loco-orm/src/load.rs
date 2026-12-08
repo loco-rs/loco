@@ -2139,9 +2139,12 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            let heads = self.0.load(parents, db).await?;
-            let tails = self.1.load(parents, db).await?;
-            Ok(heads.into_iter().zip(tails).collect())
+            // Sibling includes are one plan: the statements that differ only in their keys,
+            // at any level, are one statement (Rails' `Preloader` groups by table).
+            let mut plan = Plan::default();
+            self.plan(parents, &mut plan);
+            let fetched = plan.run(db).await?;
+            self.load_planned(parents, &fetched, db).await
         }
     }
     fn plan(&self, parents: &[M], plan: &mut Plan) {
