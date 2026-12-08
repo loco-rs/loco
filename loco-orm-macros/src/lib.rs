@@ -1864,6 +1864,9 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             }
             Meta::NameValue(pair) if pair.path.is_ident("required") => {
                 match &pair.value {
+                    Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(flag), .. }) => {
+                        required = flag.value.then_some(false);
+                    }
                     Expr::Path(value) if value.path.is_ident("always") => required = Some(true),
                     other => {
                         return Err(Error::new(
