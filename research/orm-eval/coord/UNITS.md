@@ -16,7 +16,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 |---|---|---|---|
 | 1 | MS D247 r3 | `d8eb287a` | MERGED, verify 75 GREEN |
 | 2 | VI D249/D266 | `f4526748` | MERGED, verify 75 GREEN |
-| 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | 96466c85 merged, in v76; 9809c41a -> v77 |
+| 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | 96466c85 merged, in v76; 9809c41a GREEN (KPI4 0/4563) -> v77 |
 | 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
 | 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
 | 7 | VI D266 r2 | `bd81b353` (817058ff+nits) | merged, in v76 |
