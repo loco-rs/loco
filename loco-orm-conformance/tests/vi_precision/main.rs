@@ -4,5 +4,6 @@
 //! database (`Mig`); the model reads and writes that table through `m.db()`.
 #![allow(non_snake_case)]
 
+mod common;
 mod date_time_precision;
 mod time_precision;
