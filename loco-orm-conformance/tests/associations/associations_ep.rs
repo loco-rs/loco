@@ -1,14 +1,86 @@
 //! Unit EP (D248): eager loading and preload statement shape.
 #![allow(non_snake_case)]
 
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
-use crate::common::relation;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "comments"];
+
+const THROUGH: &[&str] = &["authors", "posts", "comments", "categories", "essays"];
+
+#[tokio::test]
+async fn associations__eager__test_duplicate_middle_objects() {
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `includes: [post: :author]` with `where: "post_id = 1"`: the comments share one post.
+    let comments = EpComment::query()
+        .filter(EpComment::post_id.eq(Id::<EpPost>::new(1)))
+        .with(EpComment::post.with(EpPost::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        Ok::<_, Error>(
+            comments
+                .iter()
+                .map(|c| c.post().author().map(|a| a.name.clone()))
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await;
+    check("L264", &sql.statements.len());
+    check("L264/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_duplicate_objects_from_has_many() {
+    use loco_orm_conformance::ar::ep::EpCategory as HbCategory;
+    use loco_orm_conformance::ar::ep::EpComment as HbComment;
+    use loco_orm_conformance::ar::ep::EpPost as HbPost;
+    let cx = Cx::new(&["authors", "posts", "comments", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    let car_post = HbPost::new().title("foo").body("I like cars!").create(&tx).await.unwrap();
+    let general = HbCategory::query().filter(HbCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let technology = HbCategory::query().filter(HbCategory::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
+    general.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
+    technology.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
+    HbComment::new().post_id(car_post.id).body("hmm").create(&tx).await.unwrap();
+    // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
+    // comments are the new one, for each of the two categories.
+    let categories = HbCategory::query()
+        .eager_load(HbCategory::posts.eager_load(HbPost::comments))
+        .filter(HbPost::id.eq(car_post.id))
+        .order_by(HbCategory::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: Vec<loco_orm::Result<Vec<HbComment>>> = categories
+        .iter()
+        .map(|c| Ok(c.posts()[0].comments().to_vec()))
+        .collect();
+    check("L291", &relation("Comment", &rows[0]));
+    check("L291#1", &relation("Comment", &rows[1]));
+}
+
+#[tokio::test]
+async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
+    use loco_orm_conformance::ar::assoc::{Developer, DevelopersProject};
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    // `includes: "projects", order: "developers_projects.joined_on DESC", limit: 5`
+    let developers = Developer::query()
+        .eager_load(Developer::developers_projects.eager_load(DevelopersProject::project))
+        .order_by(DevelopersProject::joined_on.desc())
+        .limit(5)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1180", &developers.len());
+}
 
 #[tokio::test]
 async fn associations__eager__test_preloading_of_instance_dependent_associations_is_supported() {
@@ -71,7 +143,34 @@ async fn associations__eager__test_eager_loading_of_optional_instance_dependent_
     );
 }
 
-const THROUGH: &[&str] = &["authors", "posts", "comments", "categories", "essays"];
+#[tokio::test]
+async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
+    let cx = Cx::new(&["clubs", "memberships"]).await;
+    let tx = cx.tx().await;
+    let club = EpClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
+    EpMembership::new().club_id(club.id).member_id(9001).create(&tx).await.unwrap();
+    EpMembership::new().club_id(club.id).member_id(9002).create(&tx).await.unwrap();
+    // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
+    // membership, and every repeat carries the membership.
+    let preloaded = EpClub::query()
+        .join(EpClub::memberships)
+        .with(EpClub::membership)
+        .filter(EpClub::id.eq(club.id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        Ok::<_, Error>(
+            preloaded
+                .iter()
+                .map(|c| c.membership().expect("every repeat of the club carries its membership").id)
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await;
+    check("L126", &sql.statements.len());
+    check("L126/1:assert_equal", &sql.statements.len());
+}
 
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_of_through_records() {
@@ -91,6 +190,26 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
     .await;
     check("L925", &sql.statements.len());
     check("L925/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__test_preload_does_not_group_same_scope_different_key_name() {
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let post = EpPost::find(1, &tx).await.unwrap();
+    let last = EpAuthor::query().order_by(EpAuthor::id.desc()).first(&tx).await.unwrap().unwrap();
+    let postesque = EpPostesque::new().author_name(last.name.clone()).create(&tx).await.unwrap();
+    // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
+    let (_, sql) = capture(async {
+        Preloader::on(vec![post])
+            .with(EpPost::author)
+            .also(Preloader::on(vec![postesque]).with(EpPostesque::author))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L1252", &sql.statements.len());
+    check("L1252/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -146,123 +265,4 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     check("L1374/1:assert_equal", &sql.statements.len());
     check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
     check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    let cx = Cx::new(&["clubs", "memberships"]).await;
-    let tx = cx.tx().await;
-    let club = EpClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
-    EpMembership::new().club_id(club.id).member_id(9001).create(&tx).await.unwrap();
-    EpMembership::new().club_id(club.id).member_id(9002).create(&tx).await.unwrap();
-    // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
-    // membership, and every repeat carries the membership.
-    let preloaded = EpClub::query()
-        .join(EpClub::memberships)
-        .with(EpClub::membership)
-        .filter(EpClub::id.eq(club.id))
-        .all(&tx)
-        .await
-        .unwrap();
-    let (_, sql) = capture(async {
-        Ok::<_, Error>(
-            preloaded
-                .iter()
-                .map(|c| c.membership().expect("every repeat of the club carries its membership").id)
-                .collect::<Vec<_>>(),
-        )
-    })
-    .await;
-    check("L126", &sql.statements.len());
-    check("L126/1:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__eager__test_duplicate_middle_objects() {
-    let cx = Cx::new(&["authors", "posts", "comments"]).await;
-    let tx = cx.tx().await;
-    // `includes: [post: :author]` with `where: "post_id = 1"`: the comments share one post.
-    let comments = EpComment::query()
-        .filter(EpComment::post_id.eq(Id::<EpPost>::new(1)))
-        .with(EpComment::post.with(EpPost::author))
-        .all(&tx)
-        .await
-        .unwrap();
-    let (_, sql) = capture(async {
-        Ok::<_, Error>(
-            comments
-                .iter()
-                .map(|c| c.post().author().map(|a| a.name.clone()))
-                .collect::<Vec<_>>(),
-        )
-    })
-    .await;
-    check("L264", &sql.statements.len());
-    check("L264/1:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__test_preload_does_not_group_same_scope_different_key_name() {
-    let cx = Cx::new(&["authors", "posts"]).await;
-    let tx = cx.tx().await;
-    let post = EpPost::find(1, &tx).await.unwrap();
-    let last = EpAuthor::query().order_by(EpAuthor::id.desc()).first(&tx).await.unwrap().unwrap();
-    let postesque = EpPostesque::new().author_name(last.name.clone()).create(&tx).await.unwrap();
-    // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
-    let (_, sql) = capture(async {
-        Preloader::on(vec![post])
-            .with(EpPost::author)
-            .also(Preloader::on(vec![postesque]).with(EpPostesque::author))
-            .run(&tx)
-            .await
-    })
-    .await;
-    check("L1252", &sql.statements.len());
-    check("L1252/1:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__eager__test_including_duplicate_objects_from_has_many() {
-    use loco_orm_conformance::ar::ep::EpCategory as HbCategory;
-    use loco_orm_conformance::ar::ep::EpComment as HbComment;
-    use loco_orm_conformance::ar::ep::EpPost as HbPost;
-    let cx = Cx::new(&["authors", "posts", "comments", "categories", "categories_posts"]).await;
-    let tx = cx.tx().await;
-    let car_post = HbPost::new().title("foo").body("I like cars!").create(&tx).await.unwrap();
-    let general = HbCategory::query().filter(HbCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
-    let technology = HbCategory::query().filter(HbCategory::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
-    general.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
-    technology.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
-    HbComment::new().post_id(car_post.id).body("hmm").create(&tx).await.unwrap();
-    // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
-    // comments are the new one, for each of the two categories.
-    let categories = HbCategory::query()
-        .eager_load(HbCategory::posts.eager_load(HbPost::comments))
-        .filter(HbPost::id.eq(car_post.id))
-        .order_by(HbCategory::id)
-        .all(&tx)
-        .await
-        .unwrap();
-    let rows: Vec<loco_orm::Result<Vec<HbComment>>> = categories
-        .iter()
-        .map(|c| Ok(c.posts()[0].comments().to_vec()))
-        .collect();
-    check("L291", &relation("Comment", &rows[0]));
-    check("L291#1", &relation("Comment", &rows[1]));
-}
-
-#[tokio::test]
-async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
-    use loco_orm_conformance::ar::assoc::{Developer, DevelopersProject};
-    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
-    let tx = cx.tx().await;
-    // `includes: "projects", order: "developers_projects.joined_on DESC", limit: 5`
-    let developers = Developer::query()
-        .eager_load(Developer::developers_projects.eager_load(DevelopersProject::project))
-        .order_by(DevelopersProject::joined_on.desc())
-        .limit(5)
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L1180", &developers.len());
 }
