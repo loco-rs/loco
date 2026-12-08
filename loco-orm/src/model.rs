@@ -648,6 +648,11 @@ pub trait Callbacks: Record {
     /// `before_commit { update(..) }`): it receives the transaction, so it may write; its
     /// writes commit with the rest and an `Err` rolls the whole transaction back. What the
     /// hook's own writes queue does not run its `before_commit_in` again (D395).
+    ///
+    /// # Errors
+    ///
+    /// An `Err` is how the hook aborts: the commit is not issued, the transaction rolls back
+    /// (the hook's writes and the transaction's own), and `commit` returns that error.
     fn before_commit_in(
         &self,
         _op: Op,
@@ -660,6 +665,11 @@ pub trait Callbacks: Record {
     /// writes were made (Rails `after_commit { update(..) }`): it may write, each write a
     /// transaction of its own. An `Err` is the error of the commit call, the commit stands.
     /// Guard on `op` as Rails guards with `on:` — a write made here runs this hook again (D395).
+    ///
+    /// # Errors
+    ///
+    /// An `Err` surfaces as the commit's error after the `COMMIT`: the data stays committed and
+    /// the remaining rows' hooks are not run.
     fn after_commit_in(
         &self,
         _op: Op,

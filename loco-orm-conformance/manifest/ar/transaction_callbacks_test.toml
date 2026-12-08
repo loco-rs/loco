@@ -123,8 +123,8 @@ ruby = "test_save_in_after_create_commit_wont_invoke_extra_after_create_commit"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D163"
-tags = ["t1f:was:port", "d2:was:deferred(after-commit-writes)"]
+decision = "D395"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky"
@@ -162,8 +162,8 @@ ruby = "test_call_after_rollback_after_transaction_rollsback"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D163"
-tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
+decision = "D395"
+tags = []
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record"
@@ -283,7 +283,8 @@ ruby = "test_after_commit_callback_should_not_rollback_state_that_already_been_s
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
-tags = ["spec-gap:12.16", "t1f:was:deferred(transaction-callbacks)"]
+decision = "D395"
+tags = ["t1f:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state"

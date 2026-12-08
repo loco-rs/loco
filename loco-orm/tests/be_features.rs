@@ -90,7 +90,47 @@ impl Callbacks for Stamp {
     }
 }
 
-const SQLITE_DDL: [&str; 6] = [
+thread_local! {
+    static PROBE: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn probe_log() -> Vec<String> {
+    PROBE.with(|p| std::mem::take(&mut *p.borrow_mut()))
+}
+
+fn probe_push(entry: String) {
+    PROBE.with(|p| p.borrow_mut().push(entry));
+}
+
+#[model(table = "be_probes", callbacks)]
+pub struct Probe {
+    pub id: Id<Probe>,
+    pub title: String,
+}
+
+impl Callbacks for Probe {
+    // `parent` writes a `child` from the hook; `boom` aborts the commit.
+    async fn before_commit_in(&self, _op: Op, tx: &loco_orm::Transaction<'_>) -> Result<()> {
+        probe_push(format!("before:{}", self.title));
+        if self.title == "boom" {
+            return Err(Error::aborted::<Self>(Op::Create));
+        }
+        if self.title == "parent" {
+            let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
+                Box::pin(Probe::new().title("child").create(tx));
+            write.await?;
+        }
+        Ok(())
+    }
+
+    async fn after_commit_in(&self, _op: Op, _db: &Db) -> Result<()> {
+        probe_push(format!("after:{}", self.title));
+        Ok(())
+    }
+}
+
+const SQLITE_DDL: [&str; 7] = [
+    "CREATE TABLE be_probes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
     "CREATE TABLE be_stamps (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)",
     "CREATE TABLE be_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT NOT NULL)",
     "CREATE TABLE be_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
@@ -99,7 +139,9 @@ const SQLITE_DDL: [&str; 6] = [
     "CREATE TABLE be_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, bolts INTEGER DEFAULT 7)",
 ];
 
-const POSTGRES_DDL: [&str; 12] = [
+const POSTGRES_DDL: [&str; 14] = [
+    "DROP TABLE IF EXISTS be_probes",
+    "CREATE TABLE be_probes (id bigserial PRIMARY KEY, title text NOT NULL)",
     "DROP TABLE IF EXISTS be_stamps",
     "CREATE TABLE be_stamps (id bigserial PRIMARY KEY, title text)",
     "DROP TABLE IF EXISTS be_logs",

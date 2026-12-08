@@ -46,6 +46,16 @@ thread_local! {
     static COMMITS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    static VALID: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// How `BeValidTopic`'s `after_commit_in` update ended (`"validation"`, `"saved"`), taken.
+#[must_use]
+pub fn take_valid_outcomes() -> Vec<&'static str> {
+    VALID.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
 /// What `BeCommitTopic`'s `after_commit` recorded (`history`), taken.
 #[must_use]
 pub fn take_commits() -> Vec<String> {
@@ -99,7 +109,8 @@ impl Callbacks for BeValidTopic {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
                 Box::pin(self.clone().change().title(None).update(db));
             match write.await {
-                Err(Error::Validation(_)) | Ok(_) => {}
+                Err(Error::Validation(_)) => VALID.with(|c| c.borrow_mut().push("validation")),
+                Ok(_) => VALID.with(|c| c.borrow_mut().push("saved")),
                 Err(e) => return Err(e),
             }
         }

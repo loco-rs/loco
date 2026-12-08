@@ -1412,7 +1412,6 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
             },
             move |op, pool| Box::pin(async move { writing_after.__after_commit_in(op, pool).await }),
         );
-        return db.__defer(deferred);
     }
     db.__defer(deferred)
 }

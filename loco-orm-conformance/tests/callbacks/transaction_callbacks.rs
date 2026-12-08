@@ -631,7 +631,7 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
 // row, so Rails' per-instance `after_commit_block` is the model's own hook, guarded by `op`
 // as Rails guards with `on:`.
 use loco_orm_conformance::ar::be::{
-    take_commits, BeBeforeCommitTopic, BeCommitTopic, BeValidTopic,
+    take_commits, take_valid_outcomes, BeBeforeCommitTopic, BeCommitTopic, BeValidTopic,
 };
 
 /// `after_create_commit { save! }` does not run the create callback again.
@@ -651,21 +651,21 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
+    take_valid_outcomes();
     let first = BeValidTopic::new().title("foo").create(db).await.unwrap();
+    // The hook ran, its update failed validation, and the committed row keeps its title.
+    let outcomes = take_valid_outcomes();
     let stored = BeValidTopic::find(first.id, db).await;
-    check("L428", &stored.is_ok());
+    let kept = stored.as_ref().is_ok_and(|t| t.title.as_deref() == Some("foo"));
+    check("L428", &(kept && outcomes == ["validation"]));
     check("L429", &first.id.get());
-    BeValidTopic::find(first.id, db)
-        .await
-        .unwrap()
-        .delete(db)
-        .await
-        .unwrap();
+    stored.unwrap().delete(db).await.unwrap();
 }
 
-/// `before_commit { update(title: ..) }` writes in the committing transaction. The record
-/// in hand is not touched by a hook that works on its own copy, so both of Rails'
-/// assertions read the row again.
+/// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
+/// its own copy of the row, so the record in hand is stale: L642 (the in-memory title) is a
+/// `find` after the transaction closed, and L643 (`topic.reload.title`) is `reload` on the
+/// record in hand.
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
     let cx = Cx::isolated(FIXTURES).await;
@@ -678,8 +678,7 @@ async fn transaction_callbacks__test_before_commit_update_in_same_transaction() 
         .unwrap();
     let fresh = BeBeforeCommitTopic::find(topic.id, db).await.unwrap();
     check("L642", &fresh.title);
-    let reloaded = BeBeforeCommitTopic::find(topic.id, db).await.unwrap();
-    check("L643", &reloaded.title);
+    check("L643", &topic.reload(db).await.unwrap().title);
 }
 
 /// One callback per row per transaction, run for the last instance saved
@@ -707,27 +706,13 @@ async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_
 async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("two")
-                .update(tx)
-                .await?;
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("three")
-                .update(tx)
-                .await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("three").update(tx).await?;
             Ok(())
         })
         .await
@@ -739,25 +724,13 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
 async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("two")
-                .update(tx)
-                .await?;
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .delete(tx)
-                .await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.delete(tx).await?;
             Ok(())
         })
         .await
@@ -769,18 +742,11 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
 async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            TopicWithTitleHistory::find(*topic.id.get(), tx)
-                .await?
-                .delete(tx)
-                .await?;
+            TopicWithTitleHistory::find(*topic.id.get(), tx).await?.delete(tx).await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic.change().title("two").update(tx).await.ok();
             Ok(())
