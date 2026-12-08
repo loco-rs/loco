@@ -146,7 +146,7 @@ async fn attributes__test_defaults_are_not_touched_on_the_columns() {
         .await
         .unwrap_or_else(|e| panic!("reflect: {e}"))
         .unwrap_or_else(|| panic!("no column"));
-    check("L165", &column.default);
+    check("L165", &column.default_text());
 }
 
 #[tokio::test]
