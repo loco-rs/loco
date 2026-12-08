@@ -2,7 +2,13 @@
 //! that wait on a framework limit (GAPS-PP.md, slugs in each stub).
 #![allow(non_snake_case)]
 
+use loco_orm_conformance::ar::sc::DeveloperFilteredOnJoins;
+use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :developers, :projects, :developers_projects`.
+const JOIN_FIXTURES: &[&str] = &["developers", "projects", "developers_projects"];
 
 /// A gap on both dialects.
 fn gap(slug: &str) -> bool {
@@ -20,26 +26,39 @@ async fn relation__with__test_unscoping() {
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = DeveloperFilteredOnJoins::query().count(&tx).await.unwrap();
+    check("L274", &count);
+    let first = DeveloperFilteredOnJoins::query().first(&tx).await.unwrap();
+    check("L275", &first);
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    DeveloperFilteredOnJoins::query()
+        .update_all(&tx, |c| c.salary(Some(65000)))
+        .await
+        .unwrap();
+    let david = Developer::find(&tx, Id::new(1)).await.unwrap();
+    check("L280", &david.salary);
+    let jamis = Developer::find(&tx, Id::new(2)).await.unwrap();
+    check("L283", &jamis.salary);
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
+    check("L287", &before);
+    DeveloperFilteredOnJoins::query().delete_all(&tx).await.unwrap();
+    let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
+    check("L291", &after);
+    let others = Developer::query().order_by(Developer::id.asc()).all(&tx).await.unwrap();
+    check("L292", &others);
 }
 
 #[tokio::test]

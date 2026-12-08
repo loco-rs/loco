@@ -73,3 +73,27 @@ loco_orm::alias!(
     /// Rails' `posts_comments`: the table of `Post` joined a second time through its comments.
     pub PostsComments = crate::ar::assoc::t3::Post as "posts_comments"
 );
+
+// ---- default scope with joins (D246) -----------------------------------------------------------
+
+use crate::ar::{DevelopersProject, Project};
+
+/// `DeveloperFilteredOnJoins` (`developer.rb`): `default_scope { joins(:projects).where(projects:
+/// { name: "Active Controller" }) }` over `developers`, `projects` through `developers_projects`.
+#[model(table = "developers", default_scope = filtered_on_joins)]
+#[has_many(developers_projects: DevelopersProject, foreign_key = developer_id)]
+pub struct DeveloperFilteredOnJoins {
+    pub id: Id<DeveloperFilteredOnJoins>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+}
+crate::ser_model!(DeveloperFilteredOnJoins);
+
+fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilteredOnJoins> {
+    requery(
+        q.join(DeveloperFilteredOnJoins::developers_projects)
+            .join(DevelopersProject::project)
+            .filter(Project::name.eq("Active Controller")),
+    )
+}
