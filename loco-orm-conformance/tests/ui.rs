@@ -20,6 +20,7 @@ fn ui() {
         "transaction_isolation",
         "scoping",
         "validations",
+        "attributes",
     ] {
         cases.compile_fail(format!("tests/ui/{prefix}_*.rs"));
     }
