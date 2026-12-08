@@ -1,0 +1,8 @@
+error[E0599]: no method named `comments` found for struct `Post` in the current scope
+  --> tests/ui/associations__has_many_associations__test_calling_empty_with_counter_cache.rs:28:18
+   |
+ 8 | pub struct Post {
+   | --------------- method `comments` not found for this struct
+...
+28 |     let _ = post.comments().is_empty();
+   |                  ^^^^^^^^ method not found in `Post`

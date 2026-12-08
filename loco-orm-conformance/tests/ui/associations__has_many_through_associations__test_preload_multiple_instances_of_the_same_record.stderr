@@ -1,0 +1,5 @@
+error[E0599]: no method named `membership` found for reference `&Club` in the current scope
+  --> tests/ui/associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record.rs:21:22
+   |
+21 |         let _ = club.membership();
+   |                      ^^^^^^^^^^ method not found in `&Club`

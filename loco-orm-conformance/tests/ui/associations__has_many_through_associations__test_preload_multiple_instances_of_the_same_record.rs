@@ -24,3 +24,5 @@ async fn probe(db: &Db) -> Result<()> {
 }
 
 fn main() {}
+
+// probe-expects: E0599 (an accessor exists only on a row read with its relation: the guarantee is the missing method)
