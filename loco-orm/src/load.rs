@@ -2079,8 +2079,7 @@ where
     R: Relation,
     N: EagerScope,
 {
-    type Step<S: crate::scope::Scope> =
-        N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
+    type Step<S: crate::scope::Scope> = N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
 }
 
 impl<R, N> Load<R::Source> for JoinedNested<Include<R, N>>
@@ -2160,8 +2159,7 @@ impl<R: Relation> EagerSpec for R {
 impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
     type Rel = R;
     type Include = Include<R, N>;
-    type Scope<S: crate::scope::Scope> =
-        N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
+    type Scope<S: crate::scope::Scope> = N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         self.join_spec()
     }
