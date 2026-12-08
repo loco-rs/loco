@@ -592,7 +592,7 @@ ruby = "test_complex_inheritance"
 class = "InheritanceTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D395"
 
 [[test]]
 id = "inheritance__test_alt_complex_inheritance"
@@ -602,7 +602,7 @@ ruby = "test_alt_complex_inheritance"
 class = "InheritanceTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D395"
 
 [[test]]
 id = "inheritance__test_eager_load_belongs_to_something_inherited"

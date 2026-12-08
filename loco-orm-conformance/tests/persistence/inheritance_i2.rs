@@ -7,7 +7,11 @@ use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
 use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
-use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
+use loco_orm_conformance::ar::assoc::t2::{
+    Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
+    VerySpecialClient, WhichCompany,
+};
+use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -138,22 +142,112 @@ async fn inheritance__test_becomes_and_change_tracking_for_inheritance_columns()
     let _tx = cx.tx().await;
 }
 
+/// A `companies` record as Rails prints it: the `metadata` attribute no column backs is `nil`.
+fn company_record(row: &impl Ser) -> Value {
+    let mut v = row.ser();
+    v["attributes"]["metadata"] = Value::Null;
+    v
+}
+
 #[tokio::test]
 async fn inheritance__test_complex_inheritance() {
-    if gap("sti-family-record-compare") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let very_special = VerySpecialClient::new()
+        .name("veryspecial")
+        .create(&tx)
+        .await
+        .unwrap();
+    // Each ancestor reads the one row, and `assert_equal record, found` compares the record.
+    let by = VerySpecialClient::query()
+        .filter(VerySpecialClient::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L451", &company_record(&by));
+    let by = SpecialClient::query()
+        .filter(SpecialClient::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L452", &company_record(&by));
+    let by = Company::query()
+        .filter(Company::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L453", &company_record(&by));
+    let by = Client::query()
+        .filter(Client::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L454", &company_record(&by));
+    check(
+        "L455",
+        &Client::query()
+            .filter(Client::name.eq("Summit"))
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+    let found = Client::find(Id::new(very_special.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L456", &company_record(&found));
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_complex_inheritance() {
-    if gap("sti-family-record-compare") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let king_cole = KingCole::new().name("uniform heads").create(&tx).await.unwrap();
+    let by = KingCole::query()
+        .filter(KingCole::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L461", &by);
+    let by = GreenCabbage::query()
+        .filter(GreenCabbage::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L462", &by);
+    let by = Cabbage::query()
+        .filter(Cabbage::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L463", &by);
+    let by = Vegetable::query()
+        .filter(Vegetable::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L464", &by);
+    check(
+        "L465",
+        &Cabbage::query()
+            .filter(Cabbage::name.eq("his cabbage"))
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+    let found = Cabbage::find(Id::new(king_cole.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L466", &found);
 }
 
 #[tokio::test]
