@@ -740,7 +740,11 @@ where
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
-        // this call recursive through the touched rows' own `touch` parents.
+        // this call recursive through the touched rows' own `touch` parents. The recursion ends
+        // where Rails' does: a touched row's `touch` parent key is `NULL` (the root has no parent)
+        // or the parent row is gone. Like Rails there is no cycle guard, so a parent chain that
+        // loops back on itself would not end; the three-deep `Node` chain is
+        // `touch_later__test_touching_three_deep`.
         Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db)).await?;
     }
     Ok(())
