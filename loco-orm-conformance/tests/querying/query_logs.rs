@@ -156,6 +156,7 @@ async fn query_logs__test_create_is_commented() {
         sp.release().await
     })
     .await;
+    eprintln!("STMTS {:#?}", sql.statements);
     matched("L105", &sql, r"/\*application:active_record\*/");
 }
 
