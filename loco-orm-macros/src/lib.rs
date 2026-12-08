@@ -1316,6 +1316,9 @@ struct MorphInfo {
     foreign_type: Option<String>,
     /// `foreign_key = col`: the column holding the target's key; `<field>_id` otherwise.
     foreign_key: Option<String>,
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
+    /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
+    required: Option<bool>,
 }
 
 impl MorphInfo {
@@ -1849,8 +1852,25 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
+    let mut required = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            Meta::Path(path) if path.is_ident("required") => {
+                required = Some(false);
+                continue;
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("required") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("always") => required = Some(true),
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "`required` is a flag, or `required = always` to check the target when the reference did not change",
+                        ));
+                    }
+                }
+                continue;
+            }
             // `touch = wheels_owned_at`: the lower-case option names a column of the targets.
             Meta::NameValue(pair) if pair.path.is_ident("touch") => {
                 let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("touch", pair.path.span()));
@@ -1932,6 +1952,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         counter_cache,
         foreign_type,
         foreign_key,
+        required,
     })
 }
 
@@ -2610,6 +2631,7 @@ impl<'a> Generator<'a> {
         self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
             || self.relations.iter().any(|r| r.required.is_some())
+            || self.fields.iter().any(|f| matches!(&f.kind, FieldKind::Morph(m) if m.required.is_some()))
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -3516,11 +3538,49 @@ impl<'a> Generator<'a> {
                         __d,
                         __db,
                         &[#(#krate::validate::column_name(Self::#columns)),*],
+                        &[],
                         #always,
                         #scope,
                     )
                     .await?
                     {
+                        __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
+                    }
+                });
+            }
+            // `#[morph_to(.., required)]` (D260): the row the reference names exists.
+            for field in self.fields.iter() {
+                let FieldKind::Morph(morph) = &field.kind else {
+                    continue;
+                };
+                let Some(always_flag) = morph.required else {
+                    continue;
+                };
+                let (type_column, key_column) = morph.columns(&field.ident.unraw().to_string());
+                let name = field.ident.unraw().to_string();
+                let arms = morph.targets.iter().map(|target| {
+                    let (ty, stored) = (&target.ty, &target.stored);
+                    quote! {
+                        #stored => #p::parent_missing::<Self, #ty, _>(
+                            __d,
+                            __db,
+                            &[#key_column],
+                            &[#type_column],
+                            #always_flag,
+                            ::core::option::Option::None,
+                        )
+                        .await?,
+                    }
+                });
+                query_blocks.push(quote! {
+                    let __missing = match __d.__effective(#type_column) {
+                        ::core::option::Option::Some(#p::Bind::Text(__kind)) => match __kind.as_str() {
+                            #(#arms)*
+                            _ => true,
+                        },
+                        _ => true,
+                    };
+                    if __missing {
                         __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
                     }
                 });

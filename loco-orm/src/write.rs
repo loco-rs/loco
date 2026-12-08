@@ -605,6 +605,7 @@ pub async fn parent_missing<M: Model, P: crate::model::Keyed + Model, E: Executo
     draft: &Draft<'_, M>,
     db: &E,
     columns: &[&'static str],
+    also_changed: &[&'static str],
     always: bool,
     scope: Option<fn(crate::Query<P>) -> crate::Query<P>>,
 ) -> Result<bool> {
@@ -615,7 +616,9 @@ pub async fn parent_missing<M: Model, P: crate::model::Keyed + Model, E: Executo
             _ => return Ok(true),
         }
     }
-    let changed = draft.record().is_none() || columns.iter().any(|c| draft.__sets(c));
+    // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
+    let changed = draft.record().is_none()
+        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
     if !changed && !always {
         return Ok(false);
     }

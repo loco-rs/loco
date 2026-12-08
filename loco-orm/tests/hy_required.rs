@@ -68,6 +68,25 @@ pub struct Line {
     pub title: Option<String>,
 }
 
+#[model(table = "hr_cats")]
+pub struct Cat {
+    pub id: Id<Cat>,
+}
+
+#[model(table = "hr_dogs")]
+pub struct Dog {
+    pub id: Id<Dog>,
+}
+
+/// `belongs_to :subject, polymorphic: true, required: true`.
+#[model(table = "hr_tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub label: Option<String>,
+    #[morph_to(Cat, Dog, required)]
+    pub subject: TagSubject,
+}
+
 fn ddl(dialect: Dialect) -> Vec<&'static str> {
     match dialect {
         Dialect::Sqlite => vec![
@@ -75,12 +94,18 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
             "CREATE TABLE hr_ships (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, parent_id INTEGER)",
             "CREATE TABLE hr_orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (shop_id, id))",
             "CREATE TABLE hr_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_id INTEGER, title TEXT)",
+            "CREATE TABLE hr_cats (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+            "CREATE TABLE hr_dogs (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+            "CREATE TABLE hr_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
         ],
         Dialect::Postgres => vec![
             "CREATE TABLE hr_parents (id bigserial PRIMARY KEY, name text NOT NULL)",
             "CREATE TABLE hr_ships (id bigserial PRIMARY KEY, name text, parent_id bigint)",
             "CREATE TABLE hr_orders (shop_id integer NOT NULL, id integer NOT NULL, PRIMARY KEY (shop_id, id))",
             "CREATE TABLE hr_lines (id bigserial PRIMARY KEY, shop_id integer, order_id integer, title text)",
+            "CREATE TABLE hr_cats (id bigserial PRIMARY KEY)",
+            "CREATE TABLE hr_dogs (id bigserial PRIMARY KEY)",
+            "CREATE TABLE hr_tags (id bigserial PRIMARY KEY, label text, subject_type text NOT NULL, subject_id bigint NOT NULL)",
         ],
         _ => vec![],
     }
@@ -110,7 +135,7 @@ fn verbs(seen: &Mutex<Vec<String>>) -> Vec<String> {
         .into_iter()
         .filter_map(|sql| {
             let verb = sql.split_whitespace().next()?.to_owned();
-            let table = ["hr_parents", "hr_ships", "hr_orders", "hr_lines"]
+            let table = ["hr_parents", "hr_ships", "hr_orders", "hr_lines", "hr_cats", "hr_dogs", "hr_tags"]
                 .into_iter()
                 .find(|t| sql.contains(t))?;
             matches!(verb.as_str(), "SELECT" | "INSERT" | "UPDATE")
@@ -316,5 +341,45 @@ async fn the_relation_scope_narrows_the_parent() {
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
+    }
+}
+
+#[tokio::test]
+async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
+    for db in databases("hr_morph").await {
+        let cat = Cat::new().create(&db).await.unwrap();
+        let seen = listen(&db);
+        // A missing target: nothing is written.
+        let error = Tag::new()
+            .label("a")
+            .subject(TagSubject::from(Id::<Cat>::new(99)))
+            .create(&db)
+            .await
+            .unwrap_err();
+        assert_eq!(messages(&error), ["Subject must exist"]);
+        assert_eq!(verbs(&seen), ["SELECT hr_cats"]);
+        assert_eq!(Tag::query().count(&db).await.unwrap(), 0);
+        verbs(&seen);
+        // An existing target: the lookup, then the row.
+        let tag = Tag::new()
+            .label("a")
+            .subject(TagSubject::from(cat.id))
+            .create(&db)
+            .await
+            .unwrap();
+        assert_eq!(verbs(&seen), ["SELECT hr_cats", "INSERT hr_tags"]);
+        // An unrelated change sends no lookup.
+        let tag = tag.change().label("b").update(&db).await.unwrap();
+        assert_eq!(verbs(&seen), ["UPDATE hr_tags"]);
+        // The type changes to a table that has no row of that id: the target is looked up in
+        // the table the new type names.
+        let error = tag
+            .change()
+            .subject(TagSubject::from(Id::<Dog>::new(*cat.id.get())))
+            .update(&db)
+            .await
+            .unwrap_err();
+        assert_eq!(messages(&error), ["Subject must exist"]);
+        assert_eq!(verbs(&seen), ["SELECT hr_dogs"]);
     }
 }

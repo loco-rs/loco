@@ -71,7 +71,7 @@ The relation is required when the key field is `Id<Author>` and optional when it
 a parent that exists, as Rails' `belongs_to` does by default: `required` adds "Author must exist" to a
 save whose key is `NULL` or names no row. The parent is looked up by one `SELECT` when the key is new
 or changed, and not when it did not move; `required = always` looks every time
-(`belongs_to_required_validates_foreign_key`). A composite foreign key works the same way.
+(`belongs_to_required_validates_foreign_key`). A composite foreign key works the same way. A polymorphic reference takes the same option, `#[morph_to(Post, Page, required)]`: the lookup goes to the table the type column names, and a change of the type column re-checks too.
 
 ```rust
 # fn main() {}
