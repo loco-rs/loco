@@ -76,6 +76,8 @@ pub struct ViPrecision4Scale2 {
 /// `Class.new(Toy) { def self.name = "MercedesCar" }` with `primary_key = :name`.
 #[model(table = "toys")]
 pub struct MercedesCar {
+    #[column(default)]
+    pub toy_id: i64,
     #[key]
     pub name: String,
     pub pet_id: Option<i32>,
