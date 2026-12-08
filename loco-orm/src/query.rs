@@ -818,30 +818,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 asynchronous: false,
             })
             .await?;
-        let mut plan = String::new();
-        match db.dialect() {
-            crate::exec::Dialect::Sqlite => {
-                for row in &rows {
-                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
-                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                    plan.push_str(&format!(
-                        "{}|{}|{}|{}\n",
-                        int(0)?.unwrap_or_default(),
-                        int(1)?.unwrap_or_default(),
-                        int(2)?.unwrap_or_default(),
-                        detail.unwrap_or_default()
-                    ));
-                }
-            }
-            _ => {
-                let mut lines = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    lines.push(line.unwrap_or_default());
-                }
-                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
-            }
-        }
+        let plan = plan_text(db.dialect(), &rows)?;
         Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
     }
 
@@ -2500,30 +2477,7 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 asynchronous: false,
             })
             .await?;
-        let mut plan = String::new();
-        match dialect {
-            crate::exec::Dialect::Sqlite => {
-                for row in &rows {
-                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
-                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                    plan.push_str(&format!(
-                        "{}|{}|{}|{}\n",
-                        int(0)?.unwrap_or_default(),
-                        int(1)?.unwrap_or_default(),
-                        int(2)?.unwrap_or_default(),
-                        detail.unwrap_or_default()
-                    ));
-                }
-            }
-            crate::exec::Dialect::Postgres => {
-                let mut lines = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    lines.push(line.unwrap_or_default());
-                }
-                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
-            }
-        }
+        let plan = plan_text(dialect, &rows)?;
         entries.push((sql, named));
         plans.push(plan);
     }
@@ -2532,4 +2486,34 @@ pub async fn explain_collected<E: crate::exec::Executor>(
         at += 1;
         plans[at - 1].clone()
     }))
+}
+
+/// The plan text of an `EXPLAIN` answer: SQLite's `EXPLAIN QUERY PLAN` rows as `id|parent|notused|detail`
+/// lines; PostgreSQL's `QUERY PLAN` column as Rails' pretty-printed table.
+fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
+    let mut plan = String::new();
+    match dialect {
+        crate::exec::Dialect::Sqlite => {
+            for row in rows {
+                let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
+                let detail = <String as crate::types::SqlType>::decode(row, 3)?;
+                plan.push_str(&format!(
+                    "{}|{}|{}|{}\n",
+                    int(0)?.unwrap_or_default(),
+                    int(1)?.unwrap_or_default(),
+                    int(2)?.unwrap_or_default(),
+                    detail.unwrap_or_default()
+                ));
+            }
+        }
+        crate::exec::Dialect::Postgres => {
+            let mut lines = Vec::with_capacity(rows.len());
+            for row in rows {
+                let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                lines.push(line.unwrap_or_default());
+            }
+            plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
+        }
+    }
+    Ok(plan)
 }

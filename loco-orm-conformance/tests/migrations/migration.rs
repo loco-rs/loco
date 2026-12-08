@@ -630,8 +630,9 @@ async fn migration__test_migrator_one_up_with_unavailable_lock_using_run() {
 
 #[tokio::test]
 async fn migration__test_with_advisory_lock_closes_connection() {
-    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
-    // check there is a skip (D242); SQLite keeps its real checks.
+    // On PostgreSQL the one recorded value is `assert_no_changes { Proc }` with a volatile (`nil`)
+    // result: Rails holds no value to compare, and `check` skips it, so the port checked nothing
+    // there (D242, r2). SQLite keeps its real checks.
     if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
         return;
     }
