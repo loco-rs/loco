@@ -3,16 +3,27 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{
-    before_iris, take_log, AuComment, AuEye, AuIris, PostWithAfterCreate,
+    before_iris, take_log, AuComment, AuCbPerson, AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model() {
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // Rails hands the new person an already stored reference; a `Graph` child is always a new
+    // row, so the person gets a new one. The path under test is the same: the autosaved
+    // `has_many` and the `after_create` that updates the person itself (`Chain::autosave` +
+    // `after_write`, placed in that order).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(AuCbPerson::new().first_name("foo"))
+        .has_many(AuCbPerson::references, AuReference::new())
+        .save(&tx)
+        .await
+        .expect("person");
+    let reference = saved.related(AuCbPerson::references).first(&tx).await.expect("read");
+    check("L68", &reference.and_then(|r| r.person_id).map(|id| *id.get()));
+    let person = AuCbPerson::find(saved.id, &tx).await.expect("person");
+    check("L69", &person.first_name);
 }
 
 #[tokio::test]

@@ -434,6 +434,47 @@ impl Callbacks for PostWithAfterCreate {
     }
 }
 
+// ---- `after_create { update(first_name: "first name") }` before `has_many :references, autosave` --
+
+/// `Person` of `test_autosave_works_even_when_other_callbacks_update_the_parent_model`: the
+/// `after_create` that updates the person, then the autosaved `has_many :references`.
+#[model(table = "people", callbacks)]
+#[has_many(references: AuReference, foreign_key = person_id)]
+pub struct AuCbPerson {
+    pub id: Id<AuCbPerson>,
+    pub first_name: String,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(AuCbPerson);
+
+/// `Reference`: a row a person adopts.
+#[model(table = "references")]
+pub struct AuReference {
+    pub id: Id<AuReference>,
+    pub person_id: Option<Id<AuCbPerson>>,
+    #[column(default)]
+    pub lock_version: Option<i32>,
+}
+crate::ser_model!(AuReference);
+
+impl Callbacks for AuCbPerson {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.autosave(AuCbPerson::references);
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        if op == Op::Create {
+            self.clone().change().first_name("first name").update_in_hook(db).await?;
+        }
+        Ok(())
+    }
+}
+
 // ---- a bulb whose `after_save` reads and saves its car ----------------------------------------
 
 fn defaulty(q: Query<AuCallbackBulb>) -> Query<AuCallbackBulb> {
