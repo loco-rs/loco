@@ -19,7 +19,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | ACCEPT, full verify green -> verify 76 |
 | 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
 | 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
-| 7 | VI D266 r2 | `817058ff` | ACCEPT (nits sent); full verify GREEN (KPI4 0/4603, KPI5 267/267) -> verify 76 |
+| 7 | VI D266 r2 | `bd81b353` (817058ff+nits) | ACCEPT (nits sent); full verify GREEN (KPI4 0/4603, KPI5 267/267) -> verify 76 |
 | 8 | MI D262 r3 | `b7d11214` | ACCEPT (uniqueness STI ports), full verify green -> verify 76 |
 | 6 | AW D252 | `8aa6daf38` | review FIX (counter-cache-size, callback-writes, has-many-counter-live, after-commit-dedupe); sent back |
 
