@@ -242,6 +242,7 @@ impl Db {
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
+                asynchronous: false,
                 internal: false,
                 reports: Vec::new(),
             })

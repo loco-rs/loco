@@ -1462,6 +1462,14 @@ set is `Error::Decode`.
   is gone is `Error::NotFound` unless the preload is written
   `Comment::commentable.optional()`, whose accessor returns `Option<&CommentableRecord>`.
 - Optional reference (D207, guide §109): `#[morph_to(Post, Page)] pub commentable: Option<Commentable>` makes both columns nullable together. A row with both NULL reads `None`; a kind without a key or a key without a kind is `Error::Decode`. `new()` and `change()` take the key enum, a model key, `Some(..)` or `None` (`.commentable(None)` clears both columns); `Comment::commentable.none()` / `.some()` are `id IS NULL` / `id IS NOT NULL` (Rails `where(commentable: nil)` tests the key column only) and `any_of([None, Some(..)])` ORs the kinds with `id IS NULL` (Rails `where(commentable: [nil, a])`). `.with(Comment::commentable)` loads `Option<CommentableRecord>`: NULL, and a target row that is gone, are `None` (the `.optional()` of a required field is not needed). A touch or counter cache skips a `None` side. A polymorphic `has_many`'s `delete` / `clear` with no `dependent` (and `dependent = nullify`) now clears the type column together with the key. `#[has_many(.., as = commentable, dependent = nullify)]` and a has_many's `delete` clear both columns, and require the target's field to be optional (a compile error otherwise).
+- Delegated types (DT, D235, guide §128): `#[delegated_type(entryable(Message, Comment))]` on the model, over the
+  `#[morph_to]` field of that name (`over = field` for another), is Rails' `delegated_type`. The columns are the
+  morph field's; the types must be among its targets (a compile error otherwise). Generated: `<Key>Class` (a
+  fieldless enum: `name()`, `singular()`, `is_<singular>()`, `from_stored`, `build()`), `<Key>Built`,
+  and on the model `<role>_types()`, `<role>_class()`, `<role>_name()`, `build_<role>(class)`, and per type
+  `<plural>()` (the scope), `is_<singular>()`, `<singular>_id()`, `<singular>(db)` (one explicit load) and
+  `Model::DELEGATED: &[DelegatedInfo]`. `#[morph_to(A = "stored", touch = col)]` names the target column that moves
+  with `updated_at` on the old and new target. `#[morph_to(.., no_from)]` skips the `From<Key>` per target, for targets that share a key type (two `Uuid` keys): build the key enum from its variants.
 - Inverse: `#[has_many(comments: Comment, as = commentable)]` on `Post` and on `Page`.
 - Through a polymorphic join: `#[has_many(posts: Post, through = taggings, source =
   taggable, source_type = Post)]`.
@@ -2312,6 +2320,14 @@ renders without running, and its pair equals what the hook sees for the same que
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
 
+**Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
+(`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
+`is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
+-> Option<Duration>` (time spent taking a pooled connection, measured when a hook listens, `None` on a held
+connection). `Db::on_instantiation(Fn(&InstantiationEvent))` is `instantiation.active_record`: `model()`
+and `record_count()` per result set (an eager-load JOIN counts every joined row). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
+like the `no_touching` guards): nothing is ambient.
+
 **Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
 reports `Started { id, kind }` when a transaction or savepoint materializes (its first statement) and
 `Finished { id, kind, outcome: Commit | Rollback | Restart | Incomplete }` when it ends, before its
@@ -3133,7 +3149,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `dependent:` | `dependent = delete \| nullify \| restrict` | shipped | or database `ON DELETE` |
 | `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | shipped | checked at compile time |
 | STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
-| `delegated_type` | not provided | not provided — an enum column plus `match` |  |
+| `delegated_type :entryable, types: [..]` | `#[delegated_type(entryable(Message, Comment))]` over a `#[morph_to]` field (§5.5, D235) | shipped | the types are the morph field's closed enum; `entryable_class` is a typed `<Key>Class`, `messages` / `is_message` / `message_id` / `message(db)` are generated per type |
 | association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
 
 ### 11.5 What else the types offer

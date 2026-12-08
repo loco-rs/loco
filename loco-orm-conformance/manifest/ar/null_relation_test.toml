@@ -40,9 +40,9 @@ area = "querying"
 ruby = "test_async_query_on_null_relation"
 class = "NullRelationTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "null_relation__test_none_chained_to_methods_firing_queries_straight_to_db"
@@ -107,9 +107,9 @@ area = "querying"
 ruby = "test_null_relation_#{method}_async"
 class = "NullRelationTest"
 kind = "define_method"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "null_relation__test_null_relation_method_2"
@@ -127,9 +127,9 @@ area = "querying"
 ruby = "test_null_relation_#{method}_async"
 class = "NullRelationTest"
 kind = "define_method"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "null_relation__test_null_relation_in_where_condition"

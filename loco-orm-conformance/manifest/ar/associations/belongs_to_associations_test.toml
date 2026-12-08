@@ -1192,8 +1192,9 @@ area = "associations"
 ruby = "test_polymorphic_with_custom_foreign_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache"
@@ -1212,8 +1213,9 @@ area = "associations"
 ruby = "test_polymorphic_with_custom_name_touch_old_belongs_to_model"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
@@ -1222,9 +1224,9 @@ area = "associations"
 ruby = "test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "dt:was:deferred(polymorphic)", "spec:type-guaranteed:morph-key-enum"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_build_with_conditions"
@@ -1655,9 +1657,9 @@ area = "associations"
 ruby = "test_async_load_belongs_to"
 class = "AsyncBelongsToAssociationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R01)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association"

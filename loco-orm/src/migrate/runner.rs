@@ -203,6 +203,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        asynchronous: false,
         internal: false,
         sql: crate::ast::SqlText::from(sql.into()),
         binds,

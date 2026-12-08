@@ -989,6 +989,8 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
+    /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
+    pub asynchronous: bool,
     /// An internal read (the schema cache behind a validation, D230): it is neither
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.

@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_delegated_types"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_delegated_class"
@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_delegated_class"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_delegated_class_with_custom_foreign_type"
@@ -33,9 +33,9 @@ area = "associations"
 ruby = "test_delegated_class_with_custom_foreign_type"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_delegated_type_name"
@@ -44,9 +44,9 @@ area = "associations"
 ruby = "test_delegated_type_name"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_delegated_type_predicates"
@@ -55,9 +55,9 @@ area = "associations"
 ruby = "test_delegated_type_predicates"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_delegated_type_predicates_with_custom_foreign_type"
@@ -66,9 +66,9 @@ area = "associations"
 ruby = "test_delegated_type_predicates_with_custom_foreign_type"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_scope"
@@ -77,9 +77,9 @@ area = "associations"
 ruby = "test_scope"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_scope_with_custom_foreign_type"
@@ -88,9 +88,9 @@ area = "associations"
 ruby = "test_scope_with_custom_foreign_type"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_accessor"
@@ -99,9 +99,9 @@ area = "associations"
 ruby = "test_accessor"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_association_id"
@@ -110,9 +110,9 @@ area = "associations"
 ruby = "test_association_id"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_association_uuid"
@@ -121,9 +121,9 @@ area = "associations"
 ruby = "test_association_uuid"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)", "dt:was:port"]
 
 [[test]]
 id = "delegated_type__test_touch_account"
@@ -132,8 +132,9 @@ area = "associations"
 ruby = "test_touch_account"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(delegated-type)"]
 
 [[test]]
 id = "delegated_type__test_builder_method"
@@ -142,6 +143,6 @@ area = "associations"
 ruby = "test_builder_method"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "deferred(delegated-type)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R17)", "dt:was:deferred(delegated-type)"]

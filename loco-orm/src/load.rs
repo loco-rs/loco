@@ -1631,6 +1631,31 @@ impl RelationInfo {
     pub fn describe<R: Relation>(_relation: R) -> Self {
         Self::of::<R>()
     }
+
+    /// Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key`
+    /// for a relation over several columns, `foreign_key: [:blog_id, :blog_post_id]`, D235):
+    /// one for an ordinary link, the components of a composite one. Empty for a `through`,
+    /// which has one link per hop.
+    #[must_use]
+    pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<RelColumn> {
+        if R::THROUGH {
+            return Vec::new();
+        }
+        let Some(hop) = R::hops().into_iter().next() else {
+            return Vec::new();
+        };
+        if R::KIND == "belongs_to" {
+            hop.from_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.from_table, column))
+                .collect()
+        } else {
+            hop.to_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.to_table, column))
+                .collect()
+        }
+    }
 }
 
 /// The join table Rails derives for a `has_and_belongs_to_many` between two tables: their

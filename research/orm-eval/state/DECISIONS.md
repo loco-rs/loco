@@ -205,6 +205,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D224 | Layer rank (coordinator, at VA's merge): `scripts/orm/layers.py` places the `messages` module (validation message catalog, D221) at rank 6 beside `validate`, which it serves; validate and messages may call each other, higher layers call them. | this row |
 | D229 | Unit MG: migration DDL remainders (guide §125, SPEC §10.11, `loco-orm/tests/mg_features.rs`). Built: `if_exists` / `if_not_exists` on tables, columns, checks, references and join tables (the inverse does only what the call did); unique and exclusion constraints (PostgreSQL, Rails default names, `using_index`, deferrable); table, column and index comments with reversible `change_table_comment` / `change_column_comment` and their dump; `validate_foreign_key` / `validate_constraint`; bulk `change_table` (one `ALTER TABLE` on PostgreSQL); table-name affixes, a renamable ledger table and `ar_internal_metadata` with `Migrator::environment`. Misuse that a type rules out is a compile-fail probe. Migration file copy and scan, model-level table-name affixes and the protected-environment errors are known gaps | see `decisions/D229.md` |
 | D226 | Unit BN: first measurement of KPI 17 (loco-orm / raw sqlx). `loco-orm-bench/run.sh DIR` writes bench.json; first result `kpi17/bench-1.json`, audited and corrected `kpi17/bench-2.json` (use this one). Raw sqlx is given loco-orm's SQLite settings and no ping-on-acquire so the ratio measures the ORM. Details `decisions/D226.md`. | The KPI must compare like with like; sqlx defaults (synchronous=FULL, ping per acquire) made loco-orm look 2-7x faster than the floor. |
+| D235 | Unit DT: delegated types and association remainders. Built: `#[delegated_type(role(A, B), over = field)]` over a `#[morph_to]` field (typed `<Key>Class`/`<Key>Built`, `<role>_types/_class/_name/build_<role>`, per type scope, `is_x`, `x_id`, `x(db)`, `Model::DELEGATED`); typed instrumentation (`StatementEvent::operation/is_async/lock_wait`, `Db::on_instantiation`, `exec::AsyncLoad` wrapper executor, no task-local); `#[morph_to(.., touch = col)]`; `RelationInfo::foreign_key_columns`; `query_constraints` on a relation is Rails' error at compile time. Rows: delegated_type 13, async-load 7, instrumentation 8, eager-load-join 4, query-constraints 2, polymorphic 5, inverse-of 2; gaps `morph-custom-columns`, `polymorphic-alias`, `callback-instance-state`. See `research/orm-eval/state/decisions/D235.md`. | Unit DT brief |
 | D230 | Unit QL: query logs (`loco_orm::query_logs`: per-`Db` `QueryLogs`, closed `Tag` enum plus typed custom tags, context carried by a `Db` handle), `annotate` on `update_all` / `delete_all` and Rails-exact comment sanitising, `StatementCache` (render once, typed `Param` slots), index-aware `unique` (schema reflection, `Statement::internal`); annotate, query_logs, statement_cache, bind_parameter and unique-index rows (guide §126) | see `decisions/D230.md` |
 | D240 | Unit DY: dirty-tracking remainders and small query features (guide §131, `loco-orm/tests/dy_features.rs`). Built: `Changes::rekey` (key assignment, composite too), cloneable changesets, `Saved::rolled_back` / `and_then`, create-shape `changes` / `attribute_change`, `association_changed` / `association_previously_changed` / `BelongsToOf::set_saved`, `touch_saved`, `Db::raw_connection` / `Transaction::raw_connection`, `optimizer_hints`, `sanitize_like` / `LikePattern::literal`, `timestamps().index()`, `foreign_key_columns`, a compile error for `query_constraints` on has_many / has_one | see `decisions/D240.md` |
 
@@ -954,30 +955,6 @@ Verify note: V4 fails only on `associations__has_one_associations__test_create` 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
 
-## D124 — Unit N2: nested attributes
-
-Built typed nested attributes on A2's `Graph` (`loco-orm/src/write/nested.rs`, SPEC 5.2.4, guide section 60, `tests/n2_features.rs` on both dialects with statement snapshots). Models: `ar/assoc/n2.rs`. Ported 68 rows of `nested_attributes_test` (has_one, belongs_to, `update_only`, `allow_destroy` and the truthy spellings, `reject_if`, `reject_all_blank`, the collection module on `birds`); all but three fail under `ORACLE_PERTURB`, the three being `known_gap(unloaded-relation-value)`.
-
-Rulings (D61, D93):
-1. A relation declares `nested(allow_destroy, limit = n, reject_if = path | reject_all_blank | reject_empty, update_only, index_errors)` (bare `nested` is the defaults). It turns `autosave` on (Rails does the same). The target says `#[model(.., params)]`, which generates `<Model>Params` (serde `Deserialize`, `deny_unknown_fields`): `id`, `_destroy`, one optional field per non-key, non-managed column (`Option<Option<T>>` for a nullable one, so JSON `null` is "set NULL" and absence "leave"), plus Rust setters (`BirdParams::new().id(..).name(..).destroy()`). `id` accepts a number, a numeric string or `""` (none); `_destroy` follows Rails' truthiness (`1`, `"1"`, `true`, `"true"`; `""`, `0`, `"0"`, `false`, `"false"`, `null` are false). Opt-in because it needs `Deserialize` and `SqlType` on every column type; `chrono`, `uuid` and `rust_decimal` now build with `serde`.
-2. `Graph::nested(Rel, params)` takes one `Params`, a list, `[P; N]`, `Option`, or `NestedMany<P>` (deserializes a list, Rails' `{"0": {..}}` hash in the order written, or one record's attributes: Rails keeps the hash order despite the test's name). The entries are resolved at `save`, inside the graph's transaction, by Rails' rules (`assign_nested_attributes_for_*`): new when no `id`, update by id after reading only the named ids within the owner, `_destroy` only with `allow_destroy`, `reject_if` skipping an update but not a destroy, `update_only` for one-to-one, a new `has_one` replaces the old (set free, or deleted by `dependent`), a record named twice is destroyed if any entry destroys it. Destroys are written first, then the other entries in order.
-3. New errors: `Error::NestedNotFound { relation, model, id, owner, owner_id }` (label `not_found`, Rails' message) and `Error::TooManyRecords { relation, limit, given }`, raised by `Graph::save` before any statement (`Kid::__precheck`). Failures are filed on the owner as `rel.col`, `rel[i].col` with `index_errors`, `i` being the entry's position in the params.
-4. `reject_if` is a `fn(&Params) -> bool`: it cannot read the owner (Rails' `reject_if: :new_record?` or a proc over the owner is `na(R17)`), and a `limit` is a constant (a method or a proc is not provided).
-5. `Graph::validate()` stays synchronous and does not see nested entries (they need the read); the same failures come out of `save`, which rolls back. Gaps in GAPS-PP: `nested-deep` (`parts_attributes: [{trinkets_attributes: ..}]`), `nested-index-errors` / `nested-validate`, `nested-habtm`, `unloaded-relation-value` (harness).
-6. Re-triage of `nested_attributes_test.rb`: 23 `na(R09)` (`respond_to?`, class option hashes, `stub(:id)`, object identity, in-memory target state, Ruby subclassing and indifferent access), 6 `na(R17)` (non-hash and unknown-attribute errors are serde errors, an unknown relation is a compile error, the polymorphic build error is a type error, `reject_if` over the owner), `deferred(habtm)` 5, `deferred(composite-keys)`, `deferred(create-with)`, `deferred(delegated-type)`, `deferred(nested-validate)`, `deferred(nested-index-errors)`, `deferred(non-standard-key)`; other files' nested rows re-labelled `deferred(touch-later)` / `create-with` / `nested-validate`.
-## D120 — Unit S2: schema reflection
-Built `loco_orm::reflect` (`migrate/reflect.rs`; catalog SQL in `render/reflect.rs`, no driver change: rows come back through `Executor::__fetch`): `db.schema()` via the `Reflect` trait on every executor. Rulings:
-1. Inputs have a typed form (coordinator ruling): `columns_of::<M>()`, `indexes_of`, `foreign_keys_of`, `check_constraints_of`, `primary_key_of`, `table_exists_of`, and `column_of(M::col)`, `column_exists_of`, `index_exists_of`, `foreign_key_exists_of` take a model and typed column. The `&str` forms exist only for tables that only a migration knows (a scratch or joined table with no model), so they are not the string-column-name smell of D61. Results are plain data.
-2. A default is `DbDefault::Literal` (Rails' `column.default`: no quotes, no cast) or `Expression`; `default_text()` / `default_expression()` / `default_bool()`.
-3. `DbColumn::ty` is a closed enum (`DbColumnType`); `sql_type` keeps the database's spelling; Rails' `column.type` symbols are the conformance helper `rails_type`.
-4. Blank column comments read as none (Rails stores none).
-5. SQLite: foreign-key names and check constraints come from the table's `CREATE` text; unique constraints do not exist (indexes). PostgreSQL reads `pg_catalog`.
-6. `index_exists(table, &[cols])` is exact columns in order; Rails' `name:` / `unique:` options are the conformance helper `s2::index_exists`.
-7. Ports: `view`, `comment`, `defaults`, `primary_keys`, `reflection`, `column_exists`, `index_exists`, `foreign_key_exists`, `check_constraint_exists`, `timestamp_attributes_*_in_model` (via `Model::CREATED_AT/UPDATED_AT`). A reflected default stands for `Model.new` defaults (loco-orm rows carry none). Gap slugs: change-table-exists-queries, check-constraint-validate, check-exists-option-validation, check-constraint-fixture-products, reflect-schema-qualified, unique-constraint-ddl, null-column-object, binary-default-reflection, serialized-attribute, schema-cache-queries, runtime-primary-key-reconfig, serial-integer-pk, normalize-migration-number, reflection-objects, pluck-all-columns, result-object, insert-all-unique-by-index, instantiate-unknown-attribute, runtime-column-information, lazy-schema-load, schema-cache.
-8. `layers.py` is not edited (brief): the module sits under `migrate/`, rank 6.
-9. `DbColumnType` variants avoid type names (`Varchar`, `Numeric`, `Day`, `Guid`, ..): an enum variant named `String` makes rustc print `std::string::String` in every compile-fail snapshot (31 `p1_*` / arel ui files), so no snapshot was refreshed.
-10. `primary_keys__test_schema_typed_primary_key_column` stays `deferred(schema-reflection)` (so 108 rows ported, not 109): Rails runs it on MySQL only, so a port has nothing to assert on SQLite or PostgreSQL and would pass under perturbation.
-11. The two `pg-recorded-serial` `known_gap` calls in `associations__has_one_associations` moved ahead of `Cx::new`: after it, the Postgres run panicked with "made no oracle call" and left a transaction open, hanging the rest of the suite (V4). Introduced on the base by 9f6da77, not by S2.
 ## D118 — Unit R1: relation merge
 Rows: the 76 `deferred(relation-merge)` rows (merging_test 32, relation_test 15, where_chain 10, or 4, the rest across has_many, has_many_through, left_outer_join, mutation, select, named_scoping, null_relation, relations_test).
 1. `Query::merge(other: Query<M,..>)` follows Rails' `Merger`: the where and having terms of `self` whose subject the other query also tests are dropped (the subject of a term is its one column, or the left side of `expr = value`; a term mixing columns, such as an `OR` of two columns, has none and stays), then the other query's terms follow, each once. Order adds up, unless the other query was `reorder`ed (new `SelectAst::reordering`); `limit`/`offset` of the other win; joins, groups, CTEs, `distinct` and the lock add up; loaded relations concatenate (`LoadJoin`). The select list is not merged: a `Query` always reads its model's columns.
@@ -1002,6 +979,20 @@ Rulings (D61, D66, D87, D93, D94):
 8. Association `reload` is `cache.clear()` then the read (Rails' `reload` clears the query cache itself); the reload rows are ported that way.
 9. Triage: 74 `port` (53 pass on both dialects without a gap; 21 carry a `known_gap` or an early return: `query-cache-event-payload`, `query-cache-exec-query`, `query-cache-models`, `query-cache-async`, `query-cache-merge`, `batches-api`, `serialized-attribute`, `sqlite-row-lock` on SQLite only), 19 `na(R07)` (middleware, threads, fork, pools, `database.yml` config, not-connected connections) and 2 `na(R09)` (SQL-string and bind mutation). 66 of them are in `query_cache_test.rb`; the rest are `skip_query_cache!` rows of `calculations`, `finder`, `relations`, `relation/mutation`, `relation/merging`, the reload rows of `persistence`, `has_many`, `has_one`, `belongs_to`, `named_scoping`, and six `batches` rows.
 10. Guide section 55; next free decision after this unit: D124 (D120-D123 belong to S2, K1, W2, Y1).
+
+## D120 — Unit S2: schema reflection
+Built `loco_orm::reflect` (`migrate/reflect.rs`; catalog SQL in `render/reflect.rs`, no driver change: rows come back through `Executor::__fetch`): `db.schema()` via the `Reflect` trait on every executor. Rulings:
+1. Inputs have a typed form (coordinator ruling): `columns_of::<M>()`, `indexes_of`, `foreign_keys_of`, `check_constraints_of`, `primary_key_of`, `table_exists_of`, and `column_of(M::col)`, `column_exists_of`, `index_exists_of`, `foreign_key_exists_of` take a model and typed column. The `&str` forms exist only for tables that only a migration knows (a scratch or joined table with no model), so they are not the string-column-name smell of D61. Results are plain data.
+2. A default is `DbDefault::Literal` (Rails' `column.default`: no quotes, no cast) or `Expression`; `default_text()` / `default_expression()` / `default_bool()`.
+3. `DbColumn::ty` is a closed enum (`DbColumnType`); `sql_type` keeps the database's spelling; Rails' `column.type` symbols are the conformance helper `rails_type`.
+4. Blank column comments read as none (Rails stores none).
+5. SQLite: foreign-key names and check constraints come from the table's `CREATE` text; unique constraints do not exist (indexes). PostgreSQL reads `pg_catalog`.
+6. `index_exists(table, &[cols])` is exact columns in order; Rails' `name:` / `unique:` options are the conformance helper `s2::index_exists`.
+7. Ports: `view`, `comment`, `defaults`, `primary_keys`, `reflection`, `column_exists`, `index_exists`, `foreign_key_exists`, `check_constraint_exists`, `timestamp_attributes_*_in_model` (via `Model::CREATED_AT/UPDATED_AT`). A reflected default stands for `Model.new` defaults (loco-orm rows carry none). Gap slugs: change-table-exists-queries, check-constraint-validate, check-exists-option-validation, check-constraint-fixture-products, reflect-schema-qualified, unique-constraint-ddl, null-column-object, binary-default-reflection, serialized-attribute, schema-cache-queries, runtime-primary-key-reconfig, serial-integer-pk, normalize-migration-number, reflection-objects, pluck-all-columns, result-object, insert-all-unique-by-index, instantiate-unknown-attribute, runtime-column-information, lazy-schema-load, schema-cache.
+8. `layers.py` is not edited (brief): the module sits under `migrate/`, rank 6.
+9. `DbColumnType` variants avoid type names (`Varchar`, `Numeric`, `Day`, `Guid`, ..): an enum variant named `String` makes rustc print `std::string::String` in every compile-fail snapshot (31 `p1_*` / arel ui files), so no snapshot was refreshed.
+10. `primary_keys__test_schema_typed_primary_key_column` stays `deferred(schema-reflection)` (so 108 rows ported, not 109): Rails runs it on MySQL only, so a port has nothing to assert on SQLite or PostgreSQL and would pass under perturbation.
+11. The two `pg-recorded-serial` `known_gap` calls in `associations__has_one_associations` moved ahead of `Cx::new`: after it, the Postgres run panicked with "made no oracle call" and left a transaction open, hanging the rest of the suite (V4). Introduced on the base by 9f6da77, not by S2.
 
 ## D121 — Unit K1: association scopes
 D101 gave a relation `scope = |q| ..` over `filter`, `order_by` and `distinct`. K1 extends it and ports the rows that were stubbed `association-scope`.
@@ -1040,32 +1031,21 @@ Rulings (D61, D87, D93):
 6. Not ported (left `deferred`): relation_scoping rows (`scoping {}` block, ambient; `assert_includes` of a relation); `create_with_value` rows naming a non-column; `new`/`build` array rows (unsaved drafts); nested attributes; key-changing writes (`id=` then save/delete: locking, primary_keys); `clear_*_change`, `will_change!`, partial-write toggles, `reload` of a dirty record, `previous_changes` (volatile timestamps), belongs_to rows that assign an unsaved parent or read `nil` for `parent_changed?`, composite and polymorphic tracking, callbacks that read dirty state (`persistence`, `transactions`, `timestamp`).
 7. Counts: 43 rows flipped to `port` (default_scoping 7, named_scoping 6, relations 7, relation 2, dirty_test 10, persistence 2, belongs_to 3, has_many 3, has_one 3). No `known_gap` rows were added, so GAPS-PP.md is unchanged.
 
+## D124 — Unit N2: nested attributes
+
+Built typed nested attributes on A2's `Graph` (`loco-orm/src/write/nested.rs`, SPEC 5.2.4, guide section 60, `tests/n2_features.rs` on both dialects with statement snapshots). Models: `ar/assoc/n2.rs`. Ported 68 rows of `nested_attributes_test` (has_one, belongs_to, `update_only`, `allow_destroy` and the truthy spellings, `reject_if`, `reject_all_blank`, the collection module on `birds`); all but three fail under `ORACLE_PERTURB`, the three being `known_gap(unloaded-relation-value)`.
+
+Rulings (D61, D93):
+1. A relation declares `nested(allow_destroy, limit = n, reject_if = path | reject_all_blank | reject_empty, update_only, index_errors)` (bare `nested` is the defaults). It turns `autosave` on (Rails does the same). The target says `#[model(.., params)]`, which generates `<Model>Params` (serde `Deserialize`, `deny_unknown_fields`): `id`, `_destroy`, one optional field per non-key, non-managed column (`Option<Option<T>>` for a nullable one, so JSON `null` is "set NULL" and absence "leave"), plus Rust setters (`BirdParams::new().id(..).name(..).destroy()`). `id` accepts a number, a numeric string or `""` (none); `_destroy` follows Rails' truthiness (`1`, `"1"`, `true`, `"true"`; `""`, `0`, `"0"`, `false`, `"false"`, `null` are false). Opt-in because it needs `Deserialize` and `SqlType` on every column type; `chrono`, `uuid` and `rust_decimal` now build with `serde`.
+2. `Graph::nested(Rel, params)` takes one `Params`, a list, `[P; N]`, `Option`, or `NestedMany<P>` (deserializes a list, Rails' `{"0": {..}}` hash in the order written, or one record's attributes: Rails keeps the hash order despite the test's name). The entries are resolved at `save`, inside the graph's transaction, by Rails' rules (`assign_nested_attributes_for_*`): new when no `id`, update by id after reading only the named ids within the owner, `_destroy` only with `allow_destroy`, `reject_if` skipping an update but not a destroy, `update_only` for one-to-one, a new `has_one` replaces the old (set free, or deleted by `dependent`), a record named twice is destroyed if any entry destroys it. Destroys are written first, then the other entries in order.
+3. New errors: `Error::NestedNotFound { relation, model, id, owner, owner_id }` (label `not_found`, Rails' message) and `Error::TooManyRecords { relation, limit, given }`, raised by `Graph::save` before any statement (`Kid::__precheck`). Failures are filed on the owner as `rel.col`, `rel[i].col` with `index_errors`, `i` being the entry's position in the params.
+4. `reject_if` is a `fn(&Params) -> bool`: it cannot read the owner (Rails' `reject_if: :new_record?` or a proc over the owner is `na(R17)`), and a `limit` is a constant (a method or a proc is not provided).
+5. `Graph::validate()` stays synchronous and does not see nested entries (they need the read); the same failures come out of `save`, which rolls back. Gaps in GAPS-PP: `nested-deep` (`parts_attributes: [{trinkets_attributes: ..}]`), `nested-index-errors` / `nested-validate`, `nested-habtm`, `unloaded-relation-value` (harness).
+6. Re-triage of `nested_attributes_test.rb`: 23 `na(R09)` (`respond_to?`, class option hashes, `stub(:id)`, object identity, in-memory target state, Ruby subclassing and indifferent access), 6 `na(R17)` (non-hash and unknown-attribute errors are serde errors, an unknown relation is a compile error, the polymorphic build error is a type error, `reject_if` over the owner), `deferred(habtm)` 5, `deferred(composite-keys)`, `deferred(create-with)`, `deferred(delegated-type)`, `deferred(nested-validate)`, `deferred(nested-index-errors)`, `deferred(non-standard-key)`; other files' nested rows re-labelled `deferred(touch-later)` / `create-with` / `nested-validate`.
+
 ## D125 — inheritance_test traces and SubclassNotFound mapping
 Unit T2 (D116) recorded Rails traces for `inheritance_test.rb` on SQLite and Postgres with the pinned oracle, added them to `oracle/TRACES.sha256` and `inscope.tsv`, and mapped `ActiveRecord::SubclassNotFound` to `Error::Decode` in `oracle/mappings.toml`. The checksums verify. Scope grows by 74 rows (KPI 2 denominator), which D61 wants: STI is built, so its tests count.
 
-## D128 — Unit C2: collection writes and habtm
-
-C2 built the missing collection writes and ported 46 rows (has_many_through 25, has_many 11, habtm 10). Tests: `loco-orm/tests/c2_features.rs` (both dialects, statement snapshots), guide §63, SPEC §5.2.4. Models: `ar/assoc/c2.rs`. Ports: `tests/associations/associations__{has_many_through,has_many,has_and_belongs_to_many}_associations.rs`.
-
-Rulings (D61, D93, D111, D115):
-1. **habtm proxy.** `record.assoc(Rel)` on a `has_and_belongs_to_many` is `HabtmOf` (`push`, `push_all`, `create`, `delete`, `delete_all_of`, `clear`, `replace`, `set_ids`, `first_or_create`, and the C1 reads). It writes the join table by column (`foreign_key` / `association_foreign_key` name them). `clear` removes join rows only, as Rails. Amended by D146: `attach` / `detach` / `reattach` / `reattach_ids` are gone; `HabtmOf` is the only habtm writer.
-2. **Scope on create.** A habtm `create` fills the columns the shape leaves out from the relation's equality conditions (`-> { where(title: "x") }`), as `build` does (`scope_for_create`).
-3. **Through links.** `push_with(db, &target, join_shape)` and `create_with(db, new, join_shape)` write attributes of the join row (Rails `people.where(readers: { skimmer: true }).create`: the typed condition is an explicit join shape). Equalities of the through link's own scope (`has_many :favorite_memberships, -> { where(favorite: true) }`) are written on every join row the proxy creates; an explicit join attribute wins. `ThroughManyOf::destroy_all` is added.
-4. **`replace` is multiset on a through link** (amended by D146: a habtm links a repeated target once). A target listed twice is linked twice; only missing links are added, links of absent targets go as `dependent` says (Rails `post.people = [a, a]` adds a second link).
-5. **Counter caches.** `HasManyOf::clear` and `delete_all` go one row at a time when the child `COUNTS` (a `belongs_to .. counter_cache`), so the owner's counter moves; a `delete_all` child deletion also calls `__count_parents`. Fixed a real gap the `clearing_updates_counter_cache` rows found.
-6. **`assert_difference` / `assert_queries_count` rows are checkable.** The oracle compares our value with `args[1]` (difference) or `args[0]` (count) and perturbation corrupts it, so D111.9 is reversed: they are ported as `check(key, &difference)`. A row asserting only a count that includes savepoints Rails sends (`assert_queries_count(3) { post.people << person }`) is not checked on that line.
-7. **R17 (unsaved drafts).** Rows that build on an unsaved owner or a draft target (`devel.projects.build` before `save`, `Person.new.posts << post`, `sicp.students << ben; sicp.save!`, `collection size from build`) are `na(R17)`; rows about in-memory attribute state of a proxy or timestamps (`updated_at` of an unchanged owner, protected attributes, custom attribute writers, `after_initialize`) too. `test_collection_singular_ids_setter_with_required_type_cast` is `na(R04)` (an id is typed), `test_association_proxy_transaction_method_...` and the `test_<association>` templates `na(R09)`, `habtm_with_belongs_to` (unsaved graph) `na(R18)`.
-8. **Re-slugged deferrals** (all `decision = "D128"`): `composite-keys` (8), `counter-cache-morph` (polymorphic counter caches: 13), `relation-primary-key` (6), `through-polymorphic-source` (2), `string-key-models` (4: a `Book`/`Subscriber` model pair with a `nick` key), `callback-chain` (4), `association-scope-through-column` (2), `create-many` (`create([..])`), `upper-case-key-column` (`Bulb`, 3), `replace-failure` (2), `in-memory-counter` (2), `company-self-association`, `morph-has-many-build`, `association-scope-joins`.
-9. **Not ported though expressible with more models:** the three `hm_through_association_with_where_clause` rows need the string-keyed `Subscriber`; the fixture-difference rows over `Tagging` need a polymorphic counter cache.
-## D129 — Unit X1: schema dump and database tasks
-Rulings (D61, D87, D93):
-1. The dump is **Loco migration source**, not a Rails-shaped `schema.rb`: one `pub fn schema(s: &mut Schema)` with `s.create_table(..)` per table in name order, columns in table order, indexes and checks inside the table in name order, and `s.add_foreign_key(..)` last. Rails' spellings map systematically: `create_table "x"` is `s.create_table("x", |t| {`; `null: false` is the absence of `.null()` (columns are NOT NULL by default); `id: false` is a table without `t.id()`; `primary_key: "movieid"` is `.primary_key()` on that column; `t.index [..], name:, order:` is `t.index([..]).name(..).desc(col)`; Rails `t.bigint`/`t.integer limit: 2`/`t.float` are `big_integer`/`small_integer`/`double`; `datetime` is without a time zone, `timestamp` with one (SPEC §10.3), so Rails' `timestamptz` rows are `t.timestamp`. A unique or exclusion constraint, which the DSL has no builder for, is dumped as an `s.execute("ALTER TABLE .. ADD CONSTRAINT ..")` after its table.
-2. Reflection is typed: `Db::dump_schema(&DumpOptions) -> SchemaDump` (`tables`, `extensions`, `enums`; every column, index, foreign key, check, unique and exclusion constraint a typed value), and `render()` is a pure function of it. Catalog SQL lives in `render/reflect.rs`; PostgreSQL reads `pg_catalog`, SQLite `pragma_*` plus the `CREATE` text for constraint names, checks, deferral and index predicates. The checks loco-orm writes on SQLite for a column's type (`length(c) <= n`, integer `BETWEEN`) are the type and are not dumped as constraints; `ck_<table>_` is stripped from a check's name because the DSL adds it.
-3. `DumpOptions`: `ignore(name)`, `ignore_where(f)`, `only(&[..])`, `without_foreign_keys()`, `table_name(prefix, suffix)`, `fk_ignore_where(f)`. As in Rails the prefix and suffix are stripped from dumped names and `ignore` compares the stripped name; a foreign key to an ignored table stays (Rails does the same). A foreign key name is dumped unless it is loco-orm's derived `fk_<table>_<columns>` or `fk_rails_*`. SQLite reads a name from the `CREATE TABLE` text where Rails sees none.
-4. The oracle gets `check_match(key, text, pattern)`: Rails asserts on its own text, loco-orm's text is in another dialect, so the port states the Rails regexp as the regexp the dump must satisfy and the oracle supplies the polarity (`assert_match`/`assert_equal`/`assert_includes`/`assert` against `refute_match`/`refute_includes`) and skips an assertion that failed in Rails; perturbed, the polarity flips. Exact-value rows (`dump_schema_versions`, counts, lists) use `check`.
-5. `DatabaseTasks` takes what Rails reads from `ENV` as arguments: `target_version(Some("2000_01_01_000042"))`, `check_target_version`, `MigrateOptions { version, scope, verbose }`, `schema_dump_path(config, format, schema_override)`. `migrate` goes up or down to the target and returns the output Rails would print (`MigrateOutcome::output`). A scope selects exactly the migrations of that scope (`Migrations::add_scoped`); an unscoped run skips scoped ones, as the recorded Rails run does. `Migrator::verbose(true)` collects the banner lines (`messages`, `take_messages`; three per migration with Rails' blank line). `SchemaFormat::Sql` names `structure.sql` but a dump to it is `Unsupported` (no `pg_dump`/`sqlite3` client is driven). Create and drop of a SQLite file or a PostgreSQL database; a config on a remote host is skipped with Rails' warning text.
-6. `na`: `force: :cascade` (a dump loads into an empty database), column line-up (`types_no_line_up`, `arguments_no_line_up`: loco-orm writes no alignment), `with_postgresql_datetime_type` and `datetime_type =` rows (a process-wide adapter setting, R07), MySQL-only rows (`index_visibility`, `expression_indices_escaping`, R15) and the stubbed `check_target_version` row (R09, there is no method to replace). `interval` and `oid` columns have no DSL type: rows left `deferred(schema-dump-pg-types)` (GAPS-PP).
-7. Counts: schema_dumper 52 `port` + 5 `na`, foreign_key 13, database_tasks 29 `port` + 1 `na`, migrator 4. `Cx` rows that stand for Rails' second database (`courses`, `colleges`) use scratch tables.
 ## D126 — Unit T3: STI ports
 
 Rows: the 91 `deferred(sti)` rows across 22 Rails files. 45 ported and passing on both dialects (two of them partial: `finder_test:1354`, `persistence_test:520`), 15 ported with a `known_gap` slug, 31 `na` (26 R17, 3 R11, 1 R18, 1 R03). Models in `loco-orm-conformance/src/ar/assoc/t3.rs`: the `Topic`/`Reply`, `Post`/`SpecialPost`/`StiPost`/`SubStiPost`/`ConditionalStiPost`, `Comment`/`SpecialComment`/`VerySpecialComment`, `Category`/`SpecialCategory`, `Project`/`SpecialProject` families, with `Author`, `Developer`, `Tag`, `Tagging`.
@@ -1091,6 +1071,39 @@ New loco-orm tests: `loco-orm/tests/t3_features.rs` (SQL snapshots on both diale
 - **Per-instance state is a log.** Rails' `history` / flags like `cancel_save_from_callback` are instance variables; a chain callback is a function of the row, so the ports keep a process-wide log, and a cancel flag is the value `"cancel"` in a column (`ar::assoc::a3`). Rows about Ruby class internals (`save_collection_association` counted, callbacks "added twice", `dup` with `after_initialize`, a lazy load in `validate`) are na with `decision = "D127"`.
 - **Gaps** (GAPS-PP): `callback-chain-mutation`, `callback-writes`, `autosave-callback-interleave`, `polymorphic-inverse-callbacks`, `belongs-to-touch-counter`, `belongs-to-dependent`, `after-initialize-association-attrs`, `destroyed-by-association`.
 
+## D128 — Unit C2: collection writes and habtm
+
+C2 built the missing collection writes and ported 46 rows (has_many_through 25, has_many 11, habtm 10). Tests: `loco-orm/tests/c2_features.rs` (both dialects, statement snapshots), guide §63, SPEC §5.2.4. Models: `ar/assoc/c2.rs`. Ports: `tests/associations/associations__{has_many_through,has_many,has_and_belongs_to_many}_associations.rs`.
+
+Rulings (D61, D93, D111, D115):
+1. **habtm proxy.** `record.assoc(Rel)` on a `has_and_belongs_to_many` is `HabtmOf` (`push`, `push_all`, `create`, `delete`, `delete_all_of`, `clear`, `replace`, `set_ids`, `first_or_create`, and the C1 reads). It writes the join table by column (`foreign_key` / `association_foreign_key` name them). `clear` removes join rows only, as Rails. Amended by D146: `attach` / `detach` / `reattach` / `reattach_ids` are gone; `HabtmOf` is the only habtm writer.
+2. **Scope on create.** A habtm `create` fills the columns the shape leaves out from the relation's equality conditions (`-> { where(title: "x") }`), as `build` does (`scope_for_create`).
+3. **Through links.** `push_with(db, &target, join_shape)` and `create_with(db, new, join_shape)` write attributes of the join row (Rails `people.where(readers: { skimmer: true }).create`: the typed condition is an explicit join shape). Equalities of the through link's own scope (`has_many :favorite_memberships, -> { where(favorite: true) }`) are written on every join row the proxy creates; an explicit join attribute wins. `ThroughManyOf::destroy_all` is added.
+4. **`replace` is multiset on a through link** (amended by D146: a habtm links a repeated target once). A target listed twice is linked twice; only missing links are added, links of absent targets go as `dependent` says (Rails `post.people = [a, a]` adds a second link).
+5. **Counter caches.** `HasManyOf::clear` and `delete_all` go one row at a time when the child `COUNTS` (a `belongs_to .. counter_cache`), so the owner's counter moves; a `delete_all` child deletion also calls `__count_parents`. Fixed a real gap the `clearing_updates_counter_cache` rows found.
+6. **`assert_difference` / `assert_queries_count` rows are checkable.** The oracle compares our value with `args[1]` (difference) or `args[0]` (count) and perturbation corrupts it, so D111.9 is reversed: they are ported as `check(key, &difference)`. A row asserting only a count that includes savepoints Rails sends (`assert_queries_count(3) { post.people << person }`) is not checked on that line.
+7. **R17 (unsaved drafts).** Rows that build on an unsaved owner or a draft target (`devel.projects.build` before `save`, `Person.new.posts << post`, `sicp.students << ben; sicp.save!`, `collection size from build`) are `na(R17)`; rows about in-memory attribute state of a proxy or timestamps (`updated_at` of an unchanged owner, protected attributes, custom attribute writers, `after_initialize`) too. `test_collection_singular_ids_setter_with_required_type_cast` is `na(R04)` (an id is typed), `test_association_proxy_transaction_method_...` and the `test_<association>` templates `na(R09)`, `habtm_with_belongs_to` (unsaved graph) `na(R18)`.
+8. **Re-slugged deferrals** (all `decision = "D128"`): `composite-keys` (8), `counter-cache-morph` (polymorphic counter caches: 13), `relation-primary-key` (6), `through-polymorphic-source` (2), `string-key-models` (4: a `Book`/`Subscriber` model pair with a `nick` key), `callback-chain` (4), `association-scope-through-column` (2), `create-many` (`create([..])`), `upper-case-key-column` (`Bulb`, 3), `replace-failure` (2), `in-memory-counter` (2), `company-self-association`, `morph-has-many-build`, `association-scope-joins`.
+9. **Not ported though expressible with more models:** the three `hm_through_association_with_where_clause` rows need the string-keyed `Subscriber`; the fixture-difference rows over `Tagging` need a polymorphic counter cache.
+
+## D129 — Unit X1: schema dump and database tasks
+Rulings (D61, D87, D93):
+1. The dump is **Loco migration source**, not a Rails-shaped `schema.rb`: one `pub fn schema(s: &mut Schema)` with `s.create_table(..)` per table in name order, columns in table order, indexes and checks inside the table in name order, and `s.add_foreign_key(..)` last. Rails' spellings map systematically: `create_table "x"` is `s.create_table("x", |t| {`; `null: false` is the absence of `.null()` (columns are NOT NULL by default); `id: false` is a table without `t.id()`; `primary_key: "movieid"` is `.primary_key()` on that column; `t.index [..], name:, order:` is `t.index([..]).name(..).desc(col)`; Rails `t.bigint`/`t.integer limit: 2`/`t.float` are `big_integer`/`small_integer`/`double`; `datetime` is without a time zone, `timestamp` with one (SPEC §10.3), so Rails' `timestamptz` rows are `t.timestamp`. A unique or exclusion constraint, which the DSL has no builder for, is dumped as an `s.execute("ALTER TABLE .. ADD CONSTRAINT ..")` after its table.
+2. Reflection is typed: `Db::dump_schema(&DumpOptions) -> SchemaDump` (`tables`, `extensions`, `enums`; every column, index, foreign key, check, unique and exclusion constraint a typed value), and `render()` is a pure function of it. Catalog SQL lives in `render/reflect.rs`; PostgreSQL reads `pg_catalog`, SQLite `pragma_*` plus the `CREATE` text for constraint names, checks, deferral and index predicates. The checks loco-orm writes on SQLite for a column's type (`length(c) <= n`, integer `BETWEEN`) are the type and are not dumped as constraints; `ck_<table>_` is stripped from a check's name because the DSL adds it.
+3. `DumpOptions`: `ignore(name)`, `ignore_where(f)`, `only(&[..])`, `without_foreign_keys()`, `table_name(prefix, suffix)`, `fk_ignore_where(f)`. As in Rails the prefix and suffix are stripped from dumped names and `ignore` compares the stripped name; a foreign key to an ignored table stays (Rails does the same). A foreign key name is dumped unless it is loco-orm's derived `fk_<table>_<columns>` or `fk_rails_*`. SQLite reads a name from the `CREATE TABLE` text where Rails sees none.
+4. The oracle gets `check_match(key, text, pattern)`: Rails asserts on its own text, loco-orm's text is in another dialect, so the port states the Rails regexp as the regexp the dump must satisfy and the oracle supplies the polarity (`assert_match`/`assert_equal`/`assert_includes`/`assert` against `refute_match`/`refute_includes`) and skips an assertion that failed in Rails; perturbed, the polarity flips. Exact-value rows (`dump_schema_versions`, counts, lists) use `check`.
+5. `DatabaseTasks` takes what Rails reads from `ENV` as arguments: `target_version(Some("2000_01_01_000042"))`, `check_target_version`, `MigrateOptions { version, scope, verbose }`, `schema_dump_path(config, format, schema_override)`. `migrate` goes up or down to the target and returns the output Rails would print (`MigrateOutcome::output`). A scope selects exactly the migrations of that scope (`Migrations::add_scoped`); an unscoped run skips scoped ones, as the recorded Rails run does. `Migrator::verbose(true)` collects the banner lines (`messages`, `take_messages`; three per migration with Rails' blank line). `SchemaFormat::Sql` names `structure.sql` but a dump to it is `Unsupported` (no `pg_dump`/`sqlite3` client is driven). Create and drop of a SQLite file or a PostgreSQL database; a config on a remote host is skipped with Rails' warning text.
+6. `na`: `force: :cascade` (a dump loads into an empty database), column line-up (`types_no_line_up`, `arguments_no_line_up`: loco-orm writes no alignment), `with_postgresql_datetime_type` and `datetime_type =` rows (a process-wide adapter setting, R07), MySQL-only rows (`index_visibility`, `expression_indices_escaping`, R15) and the stubbed `check_target_version` row (R09, there is no method to replace). `interval` and `oid` columns have no DSL type: rows left `deferred(schema-dump-pg-types)` (GAPS-PP).
+7. Counts: schema_dumper 52 `port` + 5 `na`, foreign_key 13, database_tasks 29 `port` + 1 `na`, migrator 4. `Cx` rows that stand for Rails' second database (`courses`, `colleges`) use scratch tables.
+
+## D130 — Unit L1: async load, batches, strict loading
+Unit L1 built three features and ported their rows (batches_test, relation/load_async_test, strict_loading_test; the eager-load-join rows of relations_test are triaged).
+
+1. **`Query::in_batches(of)`** (`loco-orm/src/query/batches.rs`). Rulings made (D93): (a) the builder is `InBatches` with `start`, `finish`, `order(BatchOrder)`, `load`, `use_ranges`, `error_on_ignore`; terminals are `each`, `collect`, `first`, `take`, `each_record`, `update_all(db, |c| ..)`, `delete_all`, `destroy_all`, `touch_all(time, db)`; Rails' lazy `Enumerator` becomes these terminals, because Rust has no lazy async iterator. (b) A batch is a `Batch` (a `Query` plus, when `load(true)`, the rows); an unconstrained query batches by range (`LIMIT 1 OFFSET of-1` finds the end, then `key > previous AND key <= last`), a constrained one by `key IN (..)`, a one-key batch reads `key = ?`; the statements are Rails' own (traces compared). (c) The enumerator forms ignore `load:` as Rails' `BatchEnumerator#each` does. (d) A relation that is already loaded is a `Vec`: `loaded_batches` slices it in memory (no statement). (e) The cursor is the model's key: multi-column cursors and composite keys are out (`batches-composite-key`); `:start must contain one value per cursor column` is na(R04), the type system. (f) `Changes::touch_all(time, db)` is new (one `UPDATE` of the managed `updated_at` columns). (g) `destroy_all` runs each row's `delete`, hooks included; a row a `before_delete` hook aborts stays and is not counted. (h) `find_each` / `find_in_batches` now skip the query cache for their own statements, which unblocked the six `batches-api` rows.
+2. **`Query::load_async(db)`** (`loco-orm/src/query/load_async.rs`). `Loading` is read with `get` / `wait`; `is_scheduled`, `is_loaded`, `is_async`, `reset`, `size`, `is_empty`; `count_async` and `exists_async` are `async_count` / `async_exists?`. A pool that `supports_concurrent_connections()` (more than one connection, not in-memory SQLite) spawns the query at the call; any other executor (transaction, savepoint, connection, pool of one) runs it on first read; `load_now` loads at the call (Rails `async_query_executor = nil`). `loaded?` is true from the call until `reset`, as in Rails. The 11 `asynchronous_queries_test` rows are na: six configure Rails' thread pool (R13), five call the adapter's `select_all` on an ambient connection (R07); `test_async_query_executor_and_configuration` is na(R13).
+3. **Strict loading is the type system.** loco-orm has no lazy association read: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for, so Rails' `StrictLoadingViolationError` is a compile error (the 12 existing `compile-fail` rows). The 36 rows about the per-record flag, the mode, the global default and the violation logger are na(R01). The 9 eager-load-is-fine rows are ported (two on the PostgreSQL sequence id and two on habtm preload order are gaps).
+4. **`eager_load`.** Rails' `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11, SPEC §4): a single `LEFT OUTER JOIN` statement with `t0_r0` aliases is not produced. The 11 `eager-load-join` rows of relations_test about string/hash references (`references`, `order("comments.label")`, `references_values`) are na(R03); `test_to_sql_on_eager_join` (the aliased statement) is na(R17).
+5. Counts: batches 48 rows flipped to `port` (+1 na), load_async 35 `port` (+1 na), strict_loading 3 `port` (+36 na(R01)), asynchronous_queries 11 na, relations_test 11 na(R03) + 1 na(R17). Models in `src/ar/assoc/l1.rs`; guide §65; SPEC §4.10.
 
 ## D131 — Unit Z1: deprecated associations, scoping, instrumentation
 
@@ -1106,14 +1119,6 @@ Brief: Z1 (batch 6, cloud). Deferred rows: `deprecated-associations` (87), `scop
 8. Rows: `port` with `decision = "D131"` for every row listed in the table row above; `na(R17)`/`na(R03)`/`na(R14)`/`na(R04)`/`na(R07)`/`na(R18)` as in the rows 2-6; `known_gap` rows: relation_scoping `partial-select` (2), `annotate-comment` (3), `circular-join-alias` (2), deprecated `deprecated-build` (2), `belongs-to-dependent` (2), `deprecated-new-record-relation` (1). `nested_attributes` deprecated rows are `na(R18)`.
 9. `oracle/mappings.toml`: `ActiveRecord::DeprecatedAssociationError` = `Error::DeprecatedAssociation`; `sql-equivalences.toml`: two `star-vs-columns` entries (`bind_parameter__test_find_one_uses_binds` L151, `..prepared_statements` L231).
 
-## D130 — Unit L1: async load, batches, strict loading
-Unit L1 built three features and ported their rows (batches_test, relation/load_async_test, strict_loading_test; the eager-load-join rows of relations_test are triaged).
-
-1. **`Query::in_batches(of)`** (`loco-orm/src/query/batches.rs`). Rulings made (D93): (a) the builder is `InBatches` with `start`, `finish`, `order(BatchOrder)`, `load`, `use_ranges`, `error_on_ignore`; terminals are `each`, `collect`, `first`, `take`, `each_record`, `update_all(db, |c| ..)`, `delete_all`, `destroy_all`, `touch_all(time, db)`; Rails' lazy `Enumerator` becomes these terminals, because Rust has no lazy async iterator. (b) A batch is a `Batch` (a `Query` plus, when `load(true)`, the rows); an unconstrained query batches by range (`LIMIT 1 OFFSET of-1` finds the end, then `key > previous AND key <= last`), a constrained one by `key IN (..)`, a one-key batch reads `key = ?`; the statements are Rails' own (traces compared). (c) The enumerator forms ignore `load:` as Rails' `BatchEnumerator#each` does. (d) A relation that is already loaded is a `Vec`: `loaded_batches` slices it in memory (no statement). (e) The cursor is the model's key: multi-column cursors and composite keys are out (`batches-composite-key`); `:start must contain one value per cursor column` is na(R04), the type system. (f) `Changes::touch_all(time, db)` is new (one `UPDATE` of the managed `updated_at` columns). (g) `destroy_all` runs each row's `delete`, hooks included; a row a `before_delete` hook aborts stays and is not counted. (h) `find_each` / `find_in_batches` now skip the query cache for their own statements, which unblocked the six `batches-api` rows.
-2. **`Query::load_async(db)`** (`loco-orm/src/query/load_async.rs`). `Loading` is read with `get` / `wait`; `is_scheduled`, `is_loaded`, `is_async`, `reset`, `size`, `is_empty`; `count_async` and `exists_async` are `async_count` / `async_exists?`. A pool that `supports_concurrent_connections()` (more than one connection, not in-memory SQLite) spawns the query at the call; any other executor (transaction, savepoint, connection, pool of one) runs it on first read; `load_now` loads at the call (Rails `async_query_executor = nil`). `loaded?` is true from the call until `reset`, as in Rails. The 11 `asynchronous_queries_test` rows are na: six configure Rails' thread pool (R13), five call the adapter's `select_all` on an ambient connection (R07); `test_async_query_executor_and_configuration` is na(R13).
-3. **Strict loading is the type system.** loco-orm has no lazy association read: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for, so Rails' `StrictLoadingViolationError` is a compile error (the 12 existing `compile-fail` rows). The 36 rows about the per-record flag, the mode, the global default and the violation logger are na(R01). The 9 eager-load-is-fine rows are ported (two on the PostgreSQL sequence id and two on habtm preload order are gaps).
-4. **`eager_load`.** Rails' `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11, SPEC §4): a single `LEFT OUTER JOIN` statement with `t0_r0` aliases is not produced. The 11 `eager-load-join` rows of relations_test about string/hash references (`references`, `order("comments.label")`, `references_values`) are na(R03); `test_to_sql_on_eager_join` (the aliased statement) is na(R17).
-5. Counts: batches 48 rows flipped to `port` (+1 na), load_async 35 `port` (+1 na), strict_loading 3 `port` (+36 na(R01)), asynchronous_queries 11 na, relations_test 11 na(R03) + 1 na(R17). Models in `src/ar/assoc/l1.rs`; guide §65; SPEC §4.10.
 ## D132 — Test-harness hang after a failed test
 Verify 34 hung for 3.5 hours: `associations` printed `test_create ... FAILED` and then `test_create_association ...` and sat at 0% CPU with no Postgres connection open.
 
@@ -1124,6 +1129,7 @@ Fix: `Cx::drop` creates the `Release` guard first, so the permit goes back on ev
 Evidence: before, `--test associations -- --test-threads=1 has_one_associations__test_create` on Postgres hung after `test_create ... FAILED`; after, the 7 following tests pass. With a temporary assertion failure after `cx.tx().await` in `test_create`, the following 7 tests pass on SQLite and on Postgres (temporary panic removed).
 
 D130 review fixes: (1) the pool's `concurrent` flag shares the driver's `is_in_memory` (`:memory:` and `mode=memory`); (2) `InBatches::take`/`collect` are `first_n`/`all`, and SPEC lists `load_async`, `count_async`, `exists_async`, `load_now`, `touch_all`, `loaded_batches`; (3) a zero limit walks nothing; (4) a file-backed SQLite test runs the spawned path; (5) the async_queries rows are na(R09) where they assert Ruby `FutureResult` classes and na(R17) for `AsynchronousQueryInsideTransactionError` (a transaction loads lazily here); R13 no longer names async load; the eager_load and has_many load_async rows are ported through `with(..)` (the event-name check stays out); (6) `load_async` shares one spawn-or-lazy macro, falls back to lazy with no runtime, and resumes a task panic. Item 7 (unused `IN` relation on `each_record`/`destroy_all`) is left as is.
+
 ## D139
 
 Cause: Postgres sequences are not rolled back with Rails' transactional tests. `has_one_associations_test.rb::test_create` recorded the new `Account` as id 15 because earlier tests in the file had consumed ids; `Cx::tx` sets every declared fixture table's sequence to `COALESCE(MAX(id),0)+1` after loading, so loco produced 7.
@@ -1133,7 +1139,6 @@ Fix: `Oracle::SequenceReset#before_setup` (prepended to `ActiveSupport::TestCase
 Re-recording: the recorder only re-records by file or in full, so `record_all.sh postgresql` ran over all 139 files. Re-recording also rewrites run-specific noise (timestamps, object addresses, random tokens, advisory lock keys, trigger-statement table order). Files whose only differences were that noise were restored from git, leaving 57 changed trace files (`insert_all_test.json` was restored too: its recorded dates are relative to the recording day, which the Rust clock does not follow).
 
 Harness side: the first full run showed `Cx::tx` reset only the declared fixture tables, so a table without fixtures (`cake_designers`) kept the sequence state of earlier tests in the shared Postgres database and produced 3 where the new recording has 1. `Cx::tx` now runs one `DO` block that resets every int2/int4/int8 `id` sequence of the current schema, with or without fixtures, the same set the recorder resets. The `hotel_after(.., 2)` helper that created and deleted rows to imitate the old drift is removed. No test outcome changed in any re-recorded trace.
-
 
 ## D145 — sqlx as the single driver, used efficiently
 
@@ -1161,24 +1166,6 @@ Per change:
 
 Tests before and after (`scripts/orm/cargo.sh`): `loco-orm` all targets 289 pass / 4 ignored, then 297 pass (the 8 new) / 4 ignored; conformance `persistence`, `associations` and `querying` (which holds `relation`), `--test-threads=1`: 1388 pass on SQLite and 1388 on Postgres, before and after, none failing. No conformance row observed the WAL/NORMAL defaults: the harness uses in-memory SQLite and Postgres. The visible effects of the defaults are the `-wal` / `-shm` files beside a file database and WAL semantics for other readers. No conformance row inserts 1,000 or more rows in one `insert_all`, so none runs through `COPY`; only `d145_driver.rs` does. `loco-orm-bench` already supported Postgres; the report text now names the SQLite settings per contender and `ORM_BENCH_ROW_BUFFER` overrides the row buffer.
 
-
-## D153 — W6-B: `examples/orm_saas` on loco-orm
-
-The rendered `loco new` SaaS starter ported onto loco-orm through the `orm` seam: 31 tests, one base_template snapshot changed (validation errors are typed now), clippy clean, `sea_orm` absent. 17 friction rows (B1–B17) in `coord/w6-friction.md`. Details: `decisions/D153.md`.
-## D154 — W6-C: examples/orm_blog
-
-See `decisions/D154.md`.
-## D150 — X1 review fixes
-1. `interval`, `oid` and arrays of `char`/enum columns are dumped as `s.execute("ALTER TABLE .. ADD COLUMN ..")` after their table (NOT NULL and default kept), so the dump loses no column; the two `schema_dumper` interval/oid rows are ported and `schema-dump-pg-types` is resolved.
-2. `DatabaseTasks::check_target_version` refuses a `VERSION` that overflows `i64` (`Error::Configuration`); `target_version` returns `None` for it. `truncate_all` lists tables with the catalog query, runs one `TRUNCATE .. RESTART IDENTITY CASCADE` on PostgreSQL, and on SQLite one connection with `foreign_keys` off, then clears `sqlite_sequence`.
-3. SQLite index columns come in the one index query, and the PostgreSQL primary-key query is in `render/reflect.rs`.
-4. `check_match` is reverted to text containment kinds (`assert_match`, `refute_match`, `assert_includes`, `refute_includes`); `assert_equal` and `assert` rows are exact `check`s: index and check-constraint rows compare Rails' spelling written from the typed dump, the schema file name is compared with Rails' `.rb` extension, the timestamp rows compare a `bool`. The `known_gap` change is reverted; `known_gap` goes before `Cx::new`.
-## D149 — `Query::widen` only widens up the hierarchy
-
-Review of D126 found `Hound::query().widen::<Mutt>()` returned hound rows as `Mutt`. `widen::<N>` now needs `Self: StiWithin<N>`: `N` is the model itself or an ancestor the subtype names in `sti(column, kinds, within = [Base, Parent])` (the macro writes `impl StiWithin<Base> for Subtype`; the reflexive impl is blanket). A sibling or an unlisted model does not compile. The target's default scope is ANDed in (it was dropped). The table check stays as a run-time `Error::Configuration` for a hand-written `StiWithin` across tables, tested in `t3_features.rs`. The STI discriminator default is one function (`write::sti_default`) used by `create`, `Query::create`, `insert_many` and `upsert`.
-
-Four rows D126 had as `na(R17)` are ported: `has_many` abstract-class polymorphic (`SubStiPost` stored as `Post`), `join_model` custom base class (`SubAbstractStiPost` stored under its own name, a morph target without a stored override), `has_one` creation failure with `dependent` (`DestructivePirate`), and namespaced joins (`#[stored("Namespaced::Firm")]` with a table alias for the self-join). Two `na` rows are partial ports: `finder_test:1354` (nil key is the `NotFound` of `find`; the `Reply#topic` read runs) and `persistence_test:520` (the `persisted?` and `previously_new_record?` half; the draft `new_record?` half is R17).
-
 ## D147 — N2 review fixes: validate before writing; serde always on
 
 Coordinator review of N2 (D124). Rulings:
@@ -1190,6 +1177,27 @@ Coordinator review of N2 (D124). Rulings:
 5. Hidden costs: the loaded record is no longer cloned per entry in `resolve_one`, and `rejected` runs once per entry.
 6. A `has_*` owner whose link key is `None` at `save` is an `Error::Configuration`, not entries dropped silently.
 7. **Serde is always on for `chrono`, `uuid` and `rust_decimal`** in `loco-orm`: nested attributes deserialize these column types, so a feature flag would only move the failure to the user's build. 
+
+## D148 — Unit A3 review fixes
+
+- **One decode path.** `Model::__found(row, start)` is `__from_row` plus the chain's `after_find` and `after_initialize`; `fetch_models`, eager loads and raw rows use it. Rows an `INSERT`/`UPDATE ... RETURNING` decodes are not "found".
+- **One `valid?`.** (A graph checks its records up front with the callback-free `validate_new_rules`, so the callbacks run once per record, at the write.) The sync `validate()` of a create shape and of a changeset now runs `before_validation`, the rules and the chain's `validate` callbacks, and `after_validation`, as the async `validate_with` does. An abort in a validation callback is reported as a failed `valid?` with no messages.
+- **`after_touch` on a touched parent**, and its commit callbacks, as for `touch`.
+- **Cost.** `defer_settled` shares one `Arc` copy of the row between the commit and rollback closures and boxes `before_commit` only when the chain registered one.
+- `callbacks::Loaded` / `Pending` are `Fetched` / `Staged`. `dirty_test` L922 is ported (the after half of an around callback receives the stored row), so `around-callback-dirty` is not a gap. The callback tests moved to `loco-orm/tests/callbacks_chain.rs`; `a3_features.rs` is D81's again.
+
+## D149 — `Query::widen` only widens up the hierarchy
+
+Review of D126 found `Hound::query().widen::<Mutt>()` returned hound rows as `Mutt`. `widen::<N>` now needs `Self: StiWithin<N>`: `N` is the model itself or an ancestor the subtype names in `sti(column, kinds, within = [Base, Parent])` (the macro writes `impl StiWithin<Base> for Subtype`; the reflexive impl is blanket). A sibling or an unlisted model does not compile. The target's default scope is ANDed in (it was dropped). The table check stays as a run-time `Error::Configuration` for a hand-written `StiWithin` across tables, tested in `t3_features.rs`. The STI discriminator default is one function (`write::sti_default`) used by `create`, `Query::create`, `insert_many` and `upsert`.
+
+Four rows D126 had as `na(R17)` are ported: `has_many` abstract-class polymorphic (`SubStiPost` stored as `Post`), `join_model` custom base class (`SubAbstractStiPost` stored under its own name, a morph target without a stored override), `has_one` creation failure with `dependent` (`DestructivePirate`), and namespaced joins (`#[stored("Namespaced::Firm")]` with a table alias for the self-join). Two `na` rows are partial ports: `finder_test:1354` (nil key is the `NotFound` of `find`; the `Reply#topic` read runs) and `persistence_test:520` (the `persisted?` and `previously_new_record?` half; the draft `new_record?` half is R17).
+
+## D150 — X1 review fixes
+1. `interval`, `oid` and arrays of `char`/enum columns are dumped as `s.execute("ALTER TABLE .. ADD COLUMN ..")` after their table (NOT NULL and default kept), so the dump loses no column; the two `schema_dumper` interval/oid rows are ported and `schema-dump-pg-types` is resolved.
+2. `DatabaseTasks::check_target_version` refuses a `VERSION` that overflows `i64` (`Error::Configuration`); `target_version` returns `None` for it. `truncate_all` lists tables with the catalog query, runs one `TRUNCATE .. RESTART IDENTITY CASCADE` on PostgreSQL, and on SQLite one connection with `foreign_keys` off, then clears `sqlite_sequence`.
+3. SQLite index columns come in the one index query, and the PostgreSQL primary-key query is in `render/reflect.rs`.
+4. `check_match` is reverted to text containment kinds (`assert_match`, `refute_match`, `assert_includes`, `refute_includes`); `assert_equal` and `assert` rows are exact `check`s: index and check-constraint rows compare Rails' spelling written from the typed dump, the schema file name is compared with Rails' `.rb` extension, the timestamp rows compare a `bool`. The `known_gap` change is reverted; `known_gap` goes before `Cx::new`.
+
 ## D151 — Unit S2 review follow-ups
 Opus review of S2 (D120): merge after fixes. These are the fixes.
 1. Gaps built. `check-constraint-fixture-products`: the fixture's `products_price_check` is read with `check_constraints("products")`. `serialized-attribute` (`defaults.rs`): `multiline_default` is a plain text default, read with `default_text()`. `unique-constraint-ddl`: the PostgreSQL fixture `test_unique_constraints` already has the four constraints; `DbUnique` gains `nulls_not_distinct` (`indnullsnotdistinct`, PostgreSQL 15+). `serial-integer-pk`: the table is raw DDL (`id serial`). `check-constraint-validate`: `add_check_not_valid` (PostgreSQL `NOT VALID`; SQLite has none and adds it validated, as Rails) and `validate_check` (`VALIDATE CONSTRAINT`, PostgreSQL only; a check the table lacks is `Error::Configuration`, no inverse), through `CheckDef.validate`, `DdlOp::ValidateCheck` and `RecordedOp::ValidateCheck`. `binary-default-reflection`: raw DDL; `parse_default` decodes `x'..'` (SQLite) and `'\x..'::bytea` (PostgreSQL) on a binary column, the bytes read as UTF-8 text (a Ruby binary default is a string too).
@@ -1200,30 +1208,34 @@ Opus review of S2 (D120): merge after fixes. These are the fixes.
 6. Small: the dead `if postgres` arms in `indexes` are one read; an SQLite expression key adds nothing (it had pushed an empty string); `CHECK(` without a space is read; the module docs cite SPEC §10.7.
 7. Counts: 97 `port` rows remain from the 108 of D120 (11 left as `na`); 8 rows went from `known_gap` to a real check (`test_check_constraints`, `test_multiline_default_text`, the two varbinary rows, `serial/integer`, `test_unique_constraints` and the two validate rows).
 8. `defaults__test_default_binary_string` stays `deferred(schema-reflection)` like the typed-primary-key row (D120.10): Rails runs it on MySQL only, so a port had nothing to assert and passed under perturbation. 96 `port` rows remain.
-## D148 — Unit A3 review fixes
 
-- **One decode path.** `Model::__found(row, start)` is `__from_row` plus the chain's `after_find` and `after_initialize`; `fetch_models`, eager loads and raw rows use it. Rows an `INSERT`/`UPDATE ... RETURNING` decodes are not "found".
-- **One `valid?`.** (A graph checks its records up front with the callback-free `validate_new_rules`, so the callbacks run once per record, at the write.) The sync `validate()` of a create shape and of a changeset now runs `before_validation`, the rules and the chain's `validate` callbacks, and `after_validation`, as the async `validate_with` does. An abort in a validation callback is reported as a failed `valid?` with no messages.
-- **`after_touch` on a touched parent**, and its commit callbacks, as for `touch`.
-- **Cost.** `defer_settled` shares one `Arc` copy of the row between the commit and rollback closures and boxes `before_commit` only when the chain registered one.
-- `callbacks::Loaded` / `Pending` are `Fetched` / `Staged`. `dirty_test` L922 is ported (the after half of an around callback receives the stored row), so `around-callback-dirty` is not a gap. The callback tests moved to `loco-orm/tests/callbacks_chain.rs`; `a3_features.rs` is D81's again.
+## D151 amendment (H2, 6 Dec)
+D151.8 and D120.10 kept `primary_keys__test_schema_typed_primary_key_column` and `defaults__test_default_binary_string` as `deferred(schema-reflection)`. Rails runs both on MySQL only, so they are `na(R15)` (MySQL-only), citing D151. The example apps' test databases are per-boot on Postgres (unique name, dropped on drop) and the SQLite file is per binary.
+
+## D153 — W6-B: `examples/orm_saas` on loco-orm
+
+The rendered `loco new` SaaS starter ported onto loco-orm through the `orm` seam: 31 tests, one base_template snapshot changed (validation errors are typed now), clippy clean, `sea_orm` absent. 17 friction rows (B1–B17) in `coord/w6-friction.md`. Details: `decisions/D153.md`.
+
+## D154 — W6-C: examples/orm_blog
+
+See `decisions/D154.md`.
 
 ## D157 — B7-W: bulk writes on the pool, records as rows, upsert names
 
 Full text: `research/orm-eval/state/decisions/D157.md`.
 
-## D151 amendment (H2, 6 Dec)
-D151.8 and D120.10 kept `primary_keys__test_schema_typed_primary_key_column` and `defaults__test_default_binary_string` as `deferred(schema-reflection)`. Rails runs both on MySQL only, so they are `na(R15)` (MySQL-only), citing D151. The example apps' test databases are per-boot on Postgres (unique name, dropped on drop) and the SQLite file is per binary.
+## D161
+Full text: `research/orm-eval/state/decisions/D161.md`.
 
 ## D162 — Unit Q3: composed_of, implicit_order, deferred rows of four shards
 See `decisions/D162.md`. Rulings: `composed_of` is a hand-written trait (no macro); a trailing `none` in `implicit_order` is Rails' trailing `nil`; `query_constraints` orders through `implicit_order`; `alias_attribute` is a second const; `unscope` removes an `OR` group whose branches all test the column. Rows: finder 29, relations 38, update_all 25, insert_all 32.
+
 ## D163 — Unit D2: dirty, persistence and transaction-callback rows
 
 Full text: `research/orm-eval/state/decisions/D163.md`.
+
 ## D164 — Unit A5: autosave and nested attributes rows
 See `decisions/D164.md`. Rulings: `Graph::habtm` is its own method; a new owner saves attached stored records; invalid new `belongs_to` parent / `validate = false` child is left unsaved; three nested levels are one graph per level.
-## D161
-Full text: `research/orm-eval/state/decisions/D161.md`.
 
 ## D165 — Unit I2: counter updates, inheritance rows
 
@@ -1233,9 +1245,6 @@ Full text: `research/orm-eval/state/decisions/D165.md`.
 
 Full text: `research/orm-eval/state/decisions/D171.md`.
 
-## D175 — Unit R4: `to_sql`, grouped and joined `update_all`, row values
-
-Full text: `research/orm-eval/state/decisions/D175.md`.
 ## D172 — Unit Q5: finder + calculations remainder (partial batch)
 
 No loco-orm feature was built; this unit only ported rows. Models: `loco-orm-conformance/src/ar/assoc/q5b.rs` (`TopicByTitle`, `CompanyN`/`ContractN`). Ports: `tests/querying/finder_q5.rs`, `tests/querying/calculations_q5.rs`, and six rows in `finder.rs` (and `titled()` there) that had returned early on the `serialized-attribute` gap now compare whole `ar::assoc::t3::Topic` records (D169's note).
@@ -1249,16 +1258,17 @@ Rulings (D93):
 
 Ported: finder 6 (serialized converts) + 33 (`finder_q5`), calculations 7. Not done (still in `port_backlog.py`, about 150 rows): composite-key finders and calculations, `count_by_sql`/`select_value(s)`/`select_rows`, `find_by_sql` rows, eager-load/`includes` count and `ids` rows, polymorphic and enum/custom-type calculations, `pluck` type-cast rows, query-cache rows, `Hash`-condition rows over aggregates. None is recorded as a gap: they were not built for lack of budget, not because of a framework limit. Writer needs for `render/`: none found.
 
+## D175 — Unit R4: `to_sql`, grouped and joined `update_all`, row values
+
+Full text: `research/orm-eval/state/decisions/D175.md`.
+
 ## D176 — Unit H4: has_many remainder
 
 Scope: the first rows of `has_many_associations_test` not passing at the baseline (114). Models `loco-orm-conformance/src/ar/assoc/h4.rs`, tests `tests/associations/associations__has_many_h4.rs`, feature test `loco-orm/tests/d176_features.rs`, guide §80. Full text: `decisions/D176.md`.
+
 ## D177
 
 See `research/orm-eval/state/decisions/D177.md`.
-
-## D185 — Unit A6: associations_test remainder
-
-See `research/orm-eval/state/decisions/D185.md`.
 
 ## D182
 
@@ -1267,16 +1277,15 @@ See `research/orm-eval/state/decisions/D182.md`.
 ## D183
 
 See `research/orm-eval/state/decisions/D183.md`.
+
 ## D184
 
 See `research/orm-eval/state/decisions/D184.md`.
 
-## D189
+## D185 — Unit A6: associations_test remainder
 
-See `research/orm-eval/state/decisions/D189.md`.
-## D190
+See `research/orm-eval/state/decisions/D185.md`.
 
-See `research/orm-eval/state/decisions/D190.md`.
 ## D186
 
 See `research/orm-eval/state/decisions/D186.md`.
@@ -1285,61 +1294,58 @@ See `research/orm-eval/state/decisions/D186.md`.
 
 See `research/orm-eval/state/decisions/D187.md`.
 
-## D192
+## D189
 
-See `research/orm-eval/state/decisions/D192.md`.
-## D195
+See `research/orm-eval/state/decisions/D189.md`.
 
-See `research/orm-eval/state/decisions/D195.md`.
+## D190
+
+See `research/orm-eval/state/decisions/D190.md`.
+
 ## D191
 
 See `research/orm-eval/state/decisions/D191.md`.
 
-## D197
+## D192
 
-See `research/orm-eval/state/decisions/D197.md`.
-## D194
+See `research/orm-eval/state/decisions/D192.md`.
 
-See `research/orm-eval/state/decisions/D194.md`.
-## D198
-
-See `research/orm-eval/state/decisions/D198.md`.
 ## D193
 
 See `research/orm-eval/state/decisions/D193.md`.
+
+## D194
+
+See `research/orm-eval/state/decisions/D194.md`.
+
+## D195
+
+See `research/orm-eval/state/decisions/D195.md`.
+
+## D197
+
+See `research/orm-eval/state/decisions/D197.md`.
+
+## D198
+
+See `research/orm-eval/state/decisions/D198.md`.
+
 ## D200
 
 See `research/orm-eval/state/decisions/D200.md`.
+
 ## D201
 
 See `research/orm-eval/state/decisions/D201.md`.
+
 ## D203
 
 See `research/orm-eval/state/decisions/D203.md`.
 
-## D219
-
-See `research/orm-eval/state/decisions/D219.md`.
-
-## D218
-
-See `research/orm-eval/state/decisions/D218.md`.
-## D217
-
-See `research/orm-eval/state/decisions/D217.md`.
-## D217
-
-See `research/orm-eval/state/decisions/D217.md`.
-## D218
-
-See `research/orm-eval/state/decisions/D218.md`.
 ## D206
 
 See `research/orm-eval/state/decisions/D206.md`.
 
-## D215
-
-See `research/orm-eval/state/decisions/D215.md`.
 ## D207
 
 See `research/orm-eval/state/decisions/D207.md`.
@@ -1357,6 +1363,34 @@ See `research/orm-eval/state/decisions/D231.md`.
 ## D239
 
 See `research/orm-eval/state/decisions/D239.md`.
+## D215
+
+See `research/orm-eval/state/decisions/D215.md`.
+
+## D217
+
+See `research/orm-eval/state/decisions/D217.md`.
+
+## D217
+
+See `research/orm-eval/state/decisions/D217.md`.
+
+## D218
+
+See `research/orm-eval/state/decisions/D218.md`.
+
+## D218
+
+See `research/orm-eval/state/decisions/D218.md`.
+
+## D219
+
+See `research/orm-eval/state/decisions/D219.md`.
+
+## D235
+
+See `research/orm-eval/state/decisions/D235.md`.
+
 ## D237
 
 See `research/orm-eval/state/decisions/D237.md`.

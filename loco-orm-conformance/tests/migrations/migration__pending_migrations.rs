@@ -129,3 +129,32 @@ async fn migration__pending_migrations__test_with_multiple_database() {
         check(key, &raised);
     }
 }
+
+// ---- unit DT (D235): a logger on the database ----------------------------------------------------
+
+/// `ActiveRecord::Base.logger = ::Logger.new(StringIO.new)`: a statement hook that writes each
+/// statement to a buffer, the typed logger (SPEC §7.8).
+fn log_to_buffer(db: &loco_orm::Db) -> std::sync::Arc<std::sync::Mutex<String>> {
+    let buffer: std::sync::Arc<std::sync::Mutex<String>> = std::sync::Arc::default();
+    let sink = std::sync::Arc::clone(&buffer);
+    db.on_statement(move |event| {
+        if let Ok(mut out) = sink.lock() {
+            out.push_str(event.sql());
+            out.push('\n');
+        }
+    });
+    buffer
+}
+
+#[tokio::test]
+async fn migration__pending_migrations__test_with_stdlib_logger() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    log_to_buffer(m.db());
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    // `assert_nothing_raised { CheckPending.new(proc { }).call({}) }`
+    let raised = migrator.check_pending().await.err().map(|e| e.to_string());
+    check("L84", &raised);
+}

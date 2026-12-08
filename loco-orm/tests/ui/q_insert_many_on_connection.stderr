@@ -11,9 +11,9 @@ error[E0277]: `Connection` cannot run this write
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs
@@ -34,9 +34,9 @@ error[E0277]: `Connection` is not a transaction; this operation sends several st
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs
@@ -57,9 +57,9 @@ error[E0277]: `Connection` is not a transaction; this operation sends several st
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs

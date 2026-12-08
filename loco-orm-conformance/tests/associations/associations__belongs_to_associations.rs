@@ -916,3 +916,34 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
     }
     unreachable!("known gap: partial-select");
 }
+
+// ---- unit DT (D235): `async_load_target` ---------------------------------------------------------
+
+/// `client.association(:firm).async_load_target`: the relation's one row, loaded with `load_async`
+/// on the pool. Reading it twice sends one statement, and that statement's event says `async`.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_async_load_belongs_to() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let client = Client::find(3, db).await.unwrap();
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    let mut loading = client.related(Client::firm).load_async(db);
+    loading.get().await.unwrap();
+    // `assert_no_queries { client.firm .. }`: the loaded row is read again with no statement.
+    let (firm, sql) = capture(async { loading.get().await.map(|rows| rows.first().cloned()) }).await;
+    check("L1958", &sql.statements.len());
+    let firm = firm.unwrap();
+    check("L1958/0:assert_equal", &firm.as_ref().map(AsRails));
+    check("L1958/2:assert_equal", &firm.as_ref().and_then(|f| f.name.clone()));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L1963", &seen.len());
+    check("L1964", &seen.first().copied());
+}
