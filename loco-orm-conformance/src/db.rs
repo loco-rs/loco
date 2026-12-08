@@ -54,6 +54,9 @@ impl std::fmt::Debug for Cx {
 /// A clock `Cx::travel` moves (Rails `travel 2.minutes`): the wall clock plus an offset.
 struct TravelClock {
     millis: AtomicI64,
+    /// `Some`: the clock stands at this instant until `travel` moves it (Rails `travel_to
+    /// Time.now` then `travel`); `None`: it follows the wall clock.
+    anchor: Option<Timestamp>,
 }
 
 /// What the pool is given as its clock.
@@ -61,7 +64,7 @@ struct SharedClock(Arc<TravelClock>);
 
 impl Clock for SharedClock {
     fn now(&self) -> Timestamp {
-        chrono::Utc::now()
+        self.0.anchor.unwrap_or_else(chrono::Utc::now)
             + chrono::Duration::milliseconds(self.0.millis.load(Ordering::SeqCst))
     }
 }
@@ -170,6 +173,23 @@ impl Cx {
     pub async fn travelling(fixtures: &[&str]) -> Self {
         let clock = Arc::new(TravelClock {
             millis: AtomicI64::new(0),
+            anchor: None,
+        });
+        let mut cx = Self::open_with(fixtures, false, false, ClockChoice::Travel(clock.clone())).await;
+        cx.travel = Some(clock);
+        cx
+    }
+
+    /// Like [`Cx::travelling`], but the clock stands still at the instant the `Cx` opens
+    /// until `travel` moves it (Rails `travel_to Time.now` followed by `travel`), so a stamp
+    /// can be checked against the clock exactly.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn frozen_travelling(fixtures: &[&str]) -> Self {
+        let clock = Arc::new(TravelClock {
+            millis: AtomicI64::new(0),
+            anchor: Some(Timestamp::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default()),
         });
         let mut cx = Self::open_with(fixtures, false, false, ClockChoice::Travel(clock.clone())).await;
         cx.travel = Some(clock);

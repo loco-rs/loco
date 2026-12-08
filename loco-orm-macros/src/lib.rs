@@ -337,6 +337,24 @@ struct ModelArgs {
     /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
     /// (D254, opt-in: any other model keeps the derived `Debug`).
     filter_debug: bool,
+    /// Cache keys, `to_param` and the param delimiter (D255).
+    extras: Extras,
+}
+
+/// `#[model(cache_versioning, collection_cache_versioning, cache_timestamp_format = f, cache_key = "..",
+/// to_param = field, param_delimiter = "..")]` (D255): Rails' class attributes of
+/// `ActiveRecord::Integration`, fixed per model.
+#[derive(Default, Clone)]
+struct Extras {
+    cache_versioning: bool,
+    collection_cache_versioning: bool,
+    cache_format: Option<Ident>,
+    cache_key: Option<String>,
+    /// `#[model(ignored_columns)]` (Rails `self.ignored_columns = [..]`): the struct leaves out
+    /// columns the table has, so Rails' `to_sql` lists the columns instead of `"t".*`.
+    ignored_columns: bool,
+    to_param: Option<Ident>,
+    param_delimiter: Option<String>,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -510,6 +528,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         sti: None,
         filter: None,
         filter_debug: false,
+        extras: Extras::default(),
     };
     if args.is_empty() {
         return Ok(out);
@@ -527,6 +546,43 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("cache_versioning", Meta::Path(_)) => out.extras.cache_versioning = true,
+            ("collection_cache_versioning", Meta::Path(_)) => {
+                out.extras.collection_cache_versioning = true;
+            }
+            ("cache_timestamp_format", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path)
+                    if ["usec", "number", "nsec", "db"]
+                        .iter()
+                        .any(|f| path.path.is_ident(f)) =>
+                {
+                    out.extras.cache_format = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`cache_timestamp_format` is `usec`, `number`, `nsec` or `db`",
+                    ))
+                }
+            },
+            ("ignored_columns", Meta::Path(_)) => out.extras.ignored_columns = true,
+            ("cache_key", Meta::NameValue(pair)) => {
+                out.extras.cache_key = Some(string_value(&pair.value)?);
+            }
+            ("param_delimiter", Meta::NameValue(pair)) => {
+                out.extras.param_delimiter = Some(string_value(&pair.value)?);
+            }
+            ("to_param", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    out.extras.to_param = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`to_param` names a `String` field: `#[model(to_param = name)]`",
+                    ))
+                }
+            },
             ("hooks", Meta::Path(_)) => {
                 return Err(Error::new(
                     meta.span(),
@@ -1398,6 +1454,9 @@ struct FieldInfo {
     normalize: Option<syn::Path>,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
+    /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
+    /// the digest column; the cost is the bcrypt cost.
+    secure_password: Option<u32>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
     /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
@@ -2006,6 +2065,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut normalize: Option<syn::Path> = None;
     let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
+    let mut secure_password: Option<u32> = None;
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
     let mut transient = false;
@@ -2048,6 +2108,30 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         normalize = Some(path.path.clone());
+                    }
+                    ("secure_password", Meta::Path(_)) => secure_password = Some(12),
+                    ("secure_password", Meta::List(list)) => {
+                        let mut cost = 12u32;
+                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                            match &inner {
+                                Meta::NameValue(pair) if pair.path.is_ident("cost") => {
+                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
+                                        return Err(Error::new(pair.value.span(), "the cost is an integer"));
+                                    };
+                                    cost = n.base10_parse()?;
+                                    if !(4..=31).contains(&cost) {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "a bcrypt cost is 4 to 31",
+                                        ));
+                                    }
+                                }
+                                _ => {
+                                    return Err(Error::new(inner.span(), "`secure_password` takes `cost = n`"))
+                                }
+                            }
+                        }
+                        secure_password = Some(cost);
                     }
                     ("initial", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2294,6 +2378,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         generate,
         normalize,
         secure_token,
+        secure_password,
         secure_initialize,
         initial,
         transient,
@@ -2468,6 +2553,51 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             ));
         }
     }
+    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
+    // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
+    // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
+    // called) and the other column keeps its name on the
+    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
+    if !args.constraints.is_empty() {
+        let owner = item.ident.to_string();
+        let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
+        for relation in relations.iter_mut().filter(|r| {
+            matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+                && r.foreign_key.is_none()
+                && r.through.is_none()
+                && r.morph_as.is_none()
+        }) {
+            if args.constraints.len() > 2 {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints list on the `{owner}` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            }
+            let Some(key) = key_name.as_ref().filter(|k| args.constraints.contains(k)) else {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            };
+            let derived = format_ident!("{}_id", snake_case(&owner));
+            let fks: Vec<Ident> = args
+                .constraints
+                .iter()
+                .map(|c| if c == key { derived.clone() } else { c.clone() })
+                .collect();
+            if fks.len() == 1 {
+                // One constraint, the key: the ordinary one-column link.
+                relation.foreign_key = Some(fks[0].clone());
+            } else {
+                relation.foreign_key = Some(fks[0].clone());
+                relation.foreign_key_rest = fks[1..].to_vec();
+                if relation.primary_key.is_none() {
+                    relation.primary_key = Some(args.constraints[0].clone());
+                    relation.primary_key_rest = args.constraints[1..].to_vec();
+                }
+            }
+        }
+    }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),
@@ -2634,6 +2764,7 @@ struct Generator<'a> {
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
     filter: Option<Vec<Expr>>,
+    extras: Extras,
 }
 
 impl<'a> Generator<'a> {
@@ -2685,11 +2816,73 @@ impl<'a> Generator<'a> {
             params: args.params,
             sti,
             filter: args.filter.clone(),
+            extras: args.extras.clone(),
             sti_within: args
                 .sti
                 .as_ref()
                 .map(|s| s.within.clone())
                 .unwrap_or_default(),
+        }
+    }
+
+    /// The `Model` items of Rails' `Integration` (D255): cache key settings, the cache
+    /// timestamp and the `to_param` text.
+    fn integration_items(&self) -> Tokens {
+        let p = &self.krate;
+        let x = &self.extras;
+        let versioning = x.cache_versioning;
+        let collection = x.collection_cache_versioning;
+        let format = x
+            .cache_format
+            .as_ref()
+            .map_or_else(|| format_ident!("usec"), Clone::clone);
+        let variant = match format.to_string().as_str() {
+            "number" => format_ident!("Number"),
+            "nsec" => format_ident!("Nsec"),
+            "db" => format_ident!("Db"),
+            _ => format_ident!("Usec"),
+        };
+        let name = x
+            .cache_key
+            .clone()
+            .unwrap_or_else(|| pluralize(&snake_case(&self.model_name)));
+        let stamps: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| f.stamp == Some(Stamp::Updated))
+            .map(|f| &f.ident)
+            .collect();
+        let first_stamp = stamps.first().copied().cloned();
+        let timestamp = first_stamp.as_ref().map(|first_stamp| {
+            quote! {
+                fn __cache_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    [#(#p::CacheStamp::cache_stamp(&self.#stamps)),*].into_iter().flatten().max()
+                }
+                fn __collection_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    #p::CacheStamp::cache_stamp(&self.#first_stamp)
+                }
+            }
+        });
+        let ignored = x.ignored_columns;
+        let delimiter = x.param_delimiter.as_ref().map(|d| {
+            quote! { const PARAM_DELIMITER: &'static str = #d; }
+        });
+        let suffix = x.to_param.as_ref().map(|field| {
+            quote! {
+                fn __param_suffix(&self) -> ::core::option::Option<::std::string::String> {
+                    #p::ParamText::param_text(&self.#field)
+                }
+            }
+        });
+        quote! {
+            const CACHE_VERSIONING: bool = #versioning;
+            const COLLECTION_CACHE_VERSIONING: bool = #collection;
+            const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;
+            const CACHE_KEY_NAME: &'static str = #name;
+            const IGNORED_COLUMNS: bool = #ignored;
+            #delimiter
+            #timestamp
+            #suffix
         }
     }
 
@@ -4077,6 +4270,7 @@ impl<'a> Generator<'a> {
             Err(e) => return e.to_compile_error(),
         };
         let implicit_only = self.implicit_only;
+        let enumerate_columns = self.enumerate_columns;
         let filters = self.filter.as_ref().map(|list| {
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
@@ -4088,8 +4282,8 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let enumerate_columns = self.enumerate_columns;
         let record_ts = !self.no_record_timestamps;
+        let integration = self.integration_items();
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
@@ -4239,6 +4433,7 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #integration
 
                 #filters
 
@@ -4581,7 +4776,7 @@ impl<'a> Generator<'a> {
                     )
                 } else {
                     let single = (relation.kind == RelationKind::HasOne).then(|| {
-                        quote! { #p::check_single(#through); #p::check_single(#via); }
+                        quote! { #p::check_single(#through); }
                     });
                     (
                         quote!(#p::hops_of(#via)),
@@ -5027,6 +5222,17 @@ impl<'a> Generator<'a> {
                     }
                 },
                 None => hops,
+            };
+            let hops = if relation.kind == RelationKind::HasOne && relation.through.is_none() {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::first_last(&mut __hops);
+                        __hops
+                    }
+                }
+            } else {
+                hops
             };
             let hops = if relation.scope_with.is_some() {
                 quote! {
@@ -6297,7 +6503,7 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
-        let tokens: Vec<Tokens> = self
+        let mut tokens: Vec<Tokens> = self
             .fields
             .iter()
             .filter_map(|f| {
@@ -6310,6 +6516,15 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
+        tokens.extend(self.fields.iter().filter_map(|f| {
+            let cost = f.secure_password?;
+            let ident = &f.ident;
+            Some(quote! {
+                impl #p::SecurePassword for #module::#ident {
+                    const COST: u32 = #cost;
+                }
+            })
+        }));
         let normalize_cmp: Vec<Tokens> = self
             .fields
             .iter()
@@ -7631,6 +7846,13 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
                         Self(self.0.rekey(key))
+                    }
+
+                    /// Carry a key change into the rows of a `has_one` / `has_many` in the same
+                    /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
+                    #[must_use]
+                    pub fn cascade<R: #p::Relation<Source = #model> + #p::Owns>(self, relation: R) -> Self {
+                        Self(self.0.cascade(relation))
                     }
 
                     /// Whether it changes the relation's link (`parent_changed?`).

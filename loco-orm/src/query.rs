@@ -131,6 +131,27 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
+/// Resolve a `disable_joins` chain into the filter the statement carries (D255: cache keys).
+impl<S, T> Select<S, T> {
+    /// The select as built (D255: cache keys rewrite a copy).
+    pub(crate) const fn ast_ref(&self) -> &SelectAst {
+        &self.ast
+    }
+}
+
+impl<M, S, L> Query<M, S, L> {
+    /// The select as built (D255: cache keys rewrite a copy).
+    pub(crate) const fn ast_ref(&self) -> &SelectAst {
+        &self.ast
+    }
+}
+
+pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
+    disabled::resolve(ast, db, disabled::Window::Sql).await.map(|_| ())
+}
+
+pub(crate) use model_columns as model_columns_of;
+
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {

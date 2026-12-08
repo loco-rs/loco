@@ -1,6 +1,6 @@
 {
- "verify": 79,
- "asof": "8 December 2026, 16:05 UTC. Verify 79 green and pushed (EP, HY, MI). Verify 80 running with SC, HY r3, EP r7, VI, AW, NQ and MI's final round. Units finished and stood down: EP, VI, AW, NQ, MI, HY, SC. Still working: KQ (own verify), BM (own verify), AT (own verify), MS (r6 in review). Process fixes landing: conflict-free shared files and a 10-minute precheck before each full verify.",
+ "verify": 80,
+ "asof": "2026-12-08 17:0x UTC: verify 80 green (7 units merged); verify 81 running (KQ, AT, BM, MS + process fixes)",
  "hist": [
   [
    16,
@@ -301,6 +301,11 @@
    79,
    4158,
    4315
+  ],
+  [
+   80,
+   4197,
+   4354
   ]
  ],
  "units": [
@@ -312,12 +317,12 @@
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Own verify"
+   "Done (v81)"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Round 6 in review"
+   "Done (v81)"
   ],
   [
    "EP",
@@ -352,12 +357,12 @@
   [
    "AT",
    "Attributes area (582 tests)",
-   "Own verify"
+   "Round 7 (small ports)"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Own verify"
+   "Done (v81)"
   ]
  ],
  "kpis": [
@@ -368,7 +373,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,158/4,516 SQLite, 4,315/4,679 Postgres (98% target)",
+   "4,197/4,504 SQLite, 4,354/4,667 Postgres (98% target)",
    "not met"
   ],
   [
@@ -378,12 +383,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,601 still pass when broken",
+   "0 of 4,589 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "270/270",
+   "276/276",
    "met"
   ],
   [

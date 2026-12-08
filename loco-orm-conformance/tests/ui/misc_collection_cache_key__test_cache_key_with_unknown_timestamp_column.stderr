@@ -1,0 +1,74 @@
+error[E0271]: type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:21:25
+   |
+21 |         .cache_key_with(Developer::legacy_updated_at, db)
+   |          -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+   |          |
+   |          required by a bound introduced by this call
+   |
+note: expected this to be `Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:14:12
+   |
+14 | pub struct Developer {
+   |            ^^^^^^^^^
+note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+  --> $WORKSPACE/loco-orm/src/integration.rs
+   |
+   |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
+   |                      -------------- required by a bound in this associated function
+   |         where
+   |             C: Column<Model = M>,
+   |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+...
+   |     collection_cache_api!();
+   |     ----------------------- in this macro invocation
+   = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:20:5
+   |
+20 | /     Topic::query()
+21 | |         .cache_key_with(Developer::legacy_updated_at, db)
+   | |_________________________________________________________^ type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+   |
+note: expected this to be `Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:14:12
+   |
+14 | pub struct Developer {
+   |            ^^^^^^^^^
+note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+  --> $WORKSPACE/loco-orm/src/integration.rs
+   |
+   |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
+   |                      -------------- required by a bound in this associated function
+   |         where
+   |             C: Column<Model = M>,
+   |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+...
+   |     collection_cache_api!();
+   |     ----------------------- in this macro invocation
+   = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:22:10
+   |
+22 |         .await
+   |          ^^^^^ type mismatch resolving `<legacy_updated_at as Column>::Model == Topic`
+   |
+note: expected this to be `Topic`
+  --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:14:12
+   |
+14 | pub struct Developer {
+   |            ^^^^^^^^^
+note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+  --> $WORKSPACE/loco-orm/src/integration.rs
+   |
+   |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
+   |                      -------------- required by a bound in this associated function
+   |         where
+   |             C: Column<Model = M>,
+   |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
+...
+   |     collection_cache_api!();
+   |     ----------------------- in this macro invocation
+   = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)

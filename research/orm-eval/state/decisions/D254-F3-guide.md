@@ -1,4 +1,4 @@
-## 142. Serialized documents: `serialize :content, type: Hash` (AT, D254)
+## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
 
 Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
 `Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is

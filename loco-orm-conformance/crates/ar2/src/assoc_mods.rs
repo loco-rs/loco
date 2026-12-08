@@ -91,3 +91,15 @@ pub mod w1;
 
 #[path = "../../../src/ar/assoc/y1.rs"]
 pub mod y1;
+
+#[path = "../../../src/ar/assoc/bm_a.rs"]
+pub mod bm_a;
+
+#[path = "../../../src/ar/assoc/bm_b.rs"]
+pub mod bm_b;
+
+#[path = "../../../src/ar/assoc/bm_c.rs"]
+pub mod bm_c;
+
+#[path = "../../../src/ar/assoc/bm_d.rs"]
+pub mod bm_d;

@@ -31,6 +31,8 @@ pub mod exec;
 pub mod expr;
 pub mod filter;
 pub mod insert_select;
+pub mod integration;
+pub mod password;
 pub mod load;
 pub mod migrate;
 pub mod model;
@@ -55,6 +57,8 @@ pub mod guide {
 pub mod scope;
 pub mod serialized;
 pub use model::{secure_token, SecureToken};
+pub use integration::{parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam};
+pub use password::{password, Passwords, SecurePassword};
 pub mod types;
 pub mod upsert;
 pub mod messages;
@@ -141,6 +145,8 @@ pub mod prelude {
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
+    pub use crate::integration::{CacheKey as _, ToParam as _};
+    pub use crate::password::{password, SecurePassword as _};
     pub use crate::write::PartialRow as _;
 }
 
@@ -159,6 +165,8 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::model::{secure_token, SecureToken};
+    pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
+    pub use crate::password::SecurePassword;
     pub use crate::write::Assignable;
     pub use crate::load::Frozen;
     pub use crate::query::Readonly;
@@ -177,7 +185,7 @@ pub mod __private {
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
-        decode_key, owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        decode_key, first_last, owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,

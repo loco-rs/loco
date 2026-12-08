@@ -1,0 +1,33 @@
+error[E0277]: the trait bound `Unknown: loco_orm::expr::Assign<topic::title, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:15:24
+   |
+15 |     Topic::new().title(Unknown).create(db).await
+   |                  ----- ^^^^^^^ unsatisfied trait bound
+   |                  |
+   |                  required by a bound introduced by this call
+   |
+help: the trait `loco_orm::expr::Value<topic::title, String>` is not implemented for `Unknown`
+  --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:12:1
+   |
+12 | struct Unknown;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `&String` implements `loco_orm::expr::Value<X, String>`
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+             `&str` implements `loco_orm::expr::Value<X, String>`
+             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+             `Serialized<T>` implements `loco_orm::expr::Value<X, Serialized<T>>`
+           and $N others
+   = note: required for `Unknown` to implement `loco_orm::expr::Assign<topic::title, loco_orm::expr::Plain>`
+note: required by a bound in `NewTopic::<State>::title`
+  --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewTopic::<State>::title`
+...
+ 9 |     pub title: Option<String>,
+   |         ----- required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

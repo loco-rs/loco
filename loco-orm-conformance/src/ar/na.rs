@@ -22,11 +22,12 @@ pub const CURRENT_MEMBERSHIP: i32 = 1;
 /// `has_one :favorite_club, -> { where "memberships.favorite = ?", true }, through:
 /// :membership` filters on a column of the join table; a relation scope reads only its
 /// target, so the condition sits on the first link (`favorite_membership`), which reaches
-/// the same rows.
+/// the same rows. `membership` is read in key order explicitly: Rails leaves it unordered and a
+/// preload takes the first row, so the order is stated for the reversed-select run.
 #[model(table = "members")]
 #[has_one(current_membership: Membership, foreign_key = member_id,
     scope = |q| q.filter(Membership::type_.eq(CURRENT_MEMBERSHIP)))]
-#[has_one(membership: Membership, foreign_key = member_id)]
+#[has_one(membership: Membership, foreign_key = member_id, scope = |q| q.order_by(Membership::id.asc()))]
 #[has_one(favorite_membership: Membership, foreign_key = member_id,
     scope = |q| q.filter(Membership::favorite.eq(true)))]
 #[has_one(club: Club, through = current_membership, source = club)]

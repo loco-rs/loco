@@ -97,7 +97,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if !M::ENUMERATE_COLUMNS && ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
@@ -759,6 +759,13 @@ pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
     V::aggregate()
 }
 
+impl<S, M> Grouped<S, M> {
+    /// The SQL of the grouped query read as whole rows (no projection yet), with the values
+    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
+    }
+}
 // ---- `composed_of` assignment (D254) ----
 //
 // `customer.address = value` writes every column the aggregate maps. A column is named by its
@@ -845,11 +852,4 @@ pub trait Convert<M: Model, In>: ComposedWrite<M> {
 pub trait ConvertNil<M: Model, In>: ComposedNil<M> {
     /// The value object `input` stands for, or `None` for nil.
     fn convert(input: In) -> Option<Self>;
-}
-impl<S, M> Grouped<S, M> {
-    /// The SQL of the grouped query read as whole rows (no projection yet), with the values
-    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
-    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
-        sql_with_binds(&self.ast, dialect)
-    }
 }
