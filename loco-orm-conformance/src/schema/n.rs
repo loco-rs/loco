@@ -64,10 +64,11 @@ pub struct NumericData {
     pub world_population: Option<Decimal>,
     #[column(decimal(2, 0))]
     pub my_house_population: Option<Decimal>,
-    // unmapped: decimal_number numeric
+    /// `decimal` with no precision and scale (`numeric` on PostgreSQL), D262.
+    pub decimal_number: Option<Decimal>,
     #[column(decimal(3, 2), default)]
     pub decimal_number_with_default: Option<Decimal>,
-    // unmapped: numeric_number numeric
+    pub numeric_number: Option<Decimal>,
     pub temperature: Option<f64>,
     pub temperature_with_limit: Option<f32>,
     #[column(decimal(20, 0))]

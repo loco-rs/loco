@@ -1891,6 +1891,9 @@ pub trait Load<M: Model>: Send + Sync + 'static {
     fn eager_many(&self) -> bool {
         false
     }
+    /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
+    #[doc(hidden)]
+    fn eager_joins(&self, _ast: &mut SelectAst) {}
     /// As [`Load::load`], when the parent statement carried [`Load::eager_columns`]: `rows`
     /// are the statement's rows, `groups[i]` the rows of parent `i`, and this load's columns
     /// start at `offset`.
@@ -1936,6 +1939,8 @@ pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn eager_many(&self) -> bool;
     #[doc(hidden)]
+    fn eager_joins(&self, ast: &mut SelectAst);
+    #[doc(hidden)]
     fn load_rows<E: Executor>(
         &self,
         parents: &[M],
@@ -1976,6 +1981,7 @@ impl<M: Model> LoadSet<M> for () {
     fn eager_many(&self) -> bool {
         false
     }
+    fn eager_joins(&self, _ast: &mut SelectAst) {}
     fn load_rows<E: Executor>(
         &self,
         parents: &[M],
@@ -2035,6 +2041,10 @@ where
     fn eager_many(&self) -> bool {
         self.0.eager_many() || self.1.eager_many()
     }
+    fn eager_joins(&self, ast: &mut SelectAst) {
+        self.0.eager_joins(ast);
+        self.1.eager_joins(ast);
+    }
     fn load_rows<E: Executor>(
         &self,
         parents: &[M],
@@ -2055,27 +2065,134 @@ where
     }
 }
 
-/// What `Query::eager_load` takes: a relation, or one asked for soft-deleted rows
-/// (`Author::posts.with_deleted()`).
+/// What one load of a nested list adds to the scope of an `eager_load` (EP, D248): nothing for a
+/// preload, the joined target for a [`JoinedNested`].
 #[doc(hidden)]
-pub trait EagerSpec {
+pub trait EagerStep {
+    /// The scope after this load.
+    type Step<S: crate::scope::Scope>: crate::scope::Scope;
+}
+
+impl<I: Relation> EagerStep for Seeded<I> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+impl<R: Relation, N> EagerStep for Include<R, N> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+/// [`EagerStep`] over a whole list of nested loads.
+#[doc(hidden)]
+pub trait EagerScope {
+    /// The scope after every load of the list.
+    type Out<S: crate::scope::Scope>: crate::scope::Scope;
+}
+
+impl EagerScope for () {
+    type Out<S: crate::scope::Scope> = S;
+}
+
+impl<H: EagerStep, T: EagerScope> EagerScope for (H, T) {
+    type Out<S: crate::scope::Scope> = T::Out<H::Step<S>>;
+}
+
+/// A relation of an eager-loaded target that is joined into the same statement
+/// (`Shop::items.eager_load(Item::tags)`, Rails' nested `eager_load` / `JoinDependency`).
+#[doc(hidden)]
+pub struct JoinedNested<I>(I);
+
+impl<R, N> EagerStep for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: EagerScope,
+{
+    type Step<S: crate::scope::Scope> = N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
+}
+
+impl<R, N> Load<R::Source> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    type Value = <Include<R, N> as Load<R::Source>>::Value;
+
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load(parents, db)
+    }
+    fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
+        self.0.plan(parents, plan);
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load_planned(parents, fetched, db)
+    }
+    fn eager_columns(&self) -> Vec<Node> {
+        self.0.eager_columns()
+    }
+    fn eager_many(&self) -> bool {
+        self.0.eager_many()
+    }
+    fn eager_joins(&self, ast: &mut SelectAst) {
+        self.0.eager_joins(ast);
+    }
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load_rows(parents, groups, rows, offset, db)
+    }
+}
+
+/// What `Query::eager_load` takes: a relation, one asked for soft-deleted rows
+/// (`Author::posts.with_deleted()`), or one with relations of its own.
+#[doc(hidden)]
+pub trait EagerSpec: Sized {
     /// The relation joined.
     type Rel: Relation;
+    /// The load the query carries for it: the relation read from the join.
+    type Include;
+    /// The scope the query has after the join (and the joins of nested `eager_load`s).
+    type Scope<S: crate::scope::Scope>: crate::scope::Scope;
     /// The soft-delete ask, and whether the spec has a filter or order a join cannot hold.
     fn __spec(&self) -> (Option<Deleted>, bool);
+    /// The include, read from the parent statement's join.
+    fn __into_include(self) -> Self::Include;
 }
 
 impl<R: Relation> EagerSpec for R {
     type Rel = R;
+    type Include = Include<R, ()>;
+    type Scope<S: crate::scope::Scope> = <S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         (None, false)
     }
+    fn __into_include(self) -> Include<R, ()> {
+        Include::joined(None)
+    }
 }
 
-impl<R: Relation> EagerSpec for Include<R, ()> {
+impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
     type Rel = R;
+    type Include = Include<R, N>;
+    type Scope<S: crate::scope::Scope> = N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         self.join_spec()
+    }
+    fn __into_include(mut self) -> Include<R, N> {
+        self.joined = true;
+        self
     }
 }
 
@@ -2093,9 +2210,6 @@ pub struct Include<R: Relation, N = ()> {
     alias: Option<&'static str>,
     /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
     pool: Vec<R::Target>,
-    /// The relation's links, built on first use: a default scope is a function, and one preload
-    /// applies it once, however many steps look at the links (D246).
-    hops: std::sync::OnceLock<Vec<Hop>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2109,7 +2223,6 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             joined: self.joined,
             alias: self.alias,
             pool: self.pool.clone(),
-            hops: self.hops.clone(),
             _relation: PhantomData,
         }
     }
@@ -2127,7 +2240,6 @@ impl<R: Relation> Include<R, ()> {
             joined: false,
             alias: None,
             pool: Vec::new(),
-            hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -2150,19 +2262,36 @@ impl<R: Relation> Include<R, ()> {
         }
     }
 
+}
+
+impl<R: Relation, N> Include<R, N> {
+    /// Also join a relation of the target rows into the same statement (`eager_load` of an
+    /// `eager_load`: Rails' `JoinDependency` over `includes(a: :b)` with `references`). The
+    /// query's scope gains the nested target.
+    #[must_use]
+    pub fn eager_load<E>(self, spec: E) -> Include<R, (JoinedNested<E::Include>, N)>
+    where
+        E: EagerSpec,
+        E::Rel: Relation<Source = R::Target>,
+    {
+        Include {
+            nested: (JoinedNested(spec.__into_include()), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            pool: self.pool,
+            _relation: PhantomData,
+        }
+    }
+
     /// The soft-delete ask and whether the include carries anything a join cannot honour.
     pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
         (
             self.deleted,
             self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty(),
         )
-    }
-}
-
-impl<R: Relation, N> Include<R, N> {
-    /// The relation's links, built once per include (see the field).
-    fn hops(&self) -> Vec<Hop> {
-        self.hops.get_or_init(R::hops).clone()
     }
 
     /// Also load a relation of the target rows.
@@ -2175,7 +2304,6 @@ impl<R: Relation, N> Include<R, N> {
             joined: self.joined,
             alias: self.alias,
             pool: self.pool,
-            hops: self.hops,
             _relation: PhantomData,
         }
     }
@@ -2271,7 +2399,7 @@ where
         let filter = self.filter.clone();
         let order = self.order.clone();
         let deleted = self.deleted;
-        let hops = self.hops();
+        let hops = R::hops();
         plan.add(
             self.select(&[]),
             to_read.iter().map(SqlType::to_bind).collect(),
@@ -2300,11 +2428,33 @@ where
                 .collect();
         }
         columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(self.alias))));
+        columns.extend(self.nested.eager_columns());
         columns
     }
 
     fn eager_many(&self) -> bool {
-        self.joined && !<R::Card as Cardinality>::SINGLE
+        self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
+    }
+
+    fn eager_joins(&self, ast: &mut SelectAst) {
+        if self.joined && self.alias.is_none() {
+            // Every level of the tree is a join: a filter, order or pool on it is not one, and a
+            // scope that reads the owner cannot be joined.
+            if self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty() {
+                ast.invalid = Some(
+                    "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                        .to_owned(),
+                );
+            }
+            if R::OWNER_SCOPED {
+                ast.invalid = Some(format!(
+                    "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                    R::NAME
+                ));
+            }
+            push_forward_joins::<R>(ast, true, false, self.deleted);
+            self.nested.eager_joins(ast);
+        }
     }
 
     fn load_rows<E: Executor>(
@@ -2431,13 +2581,13 @@ where
 {
     /// The statement of this include for `chunk`'s keys.
     fn select(&self, chunk: &[Bind]) -> SelectAst {
-        select_of::<R>(self.hops(), self.filter.as_ref(), &self.order, self.deleted, chunk)
+        select_of::<R>(R::hops(), self.filter.as_ref(), &self.order, self.deleted, chunk)
     }
 
     /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
     /// links with no filter, order or composite key of its own.
     fn hop_mode(&self) -> bool {
-        let hops = self.hops();
+        let hops = R::hops();
         hops.len() > 1
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
@@ -2480,7 +2630,7 @@ where
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
-        let mut hops = self.hops();
+        let mut hops = R::hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
             let mut seen = std::collections::HashSet::new();
@@ -2548,7 +2698,7 @@ where
         parents: &[R::Source],
         fetched: &Fetched,
     ) -> Result<Vec<(R::Target, Option<R::Key>)>> {
-        let mut hops = self.hops();
+        let mut hops = R::hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
         let owner_keys: Vec<(R::Key, Bind)> = {
@@ -2613,7 +2763,7 @@ where
         if self.pool.is_empty() || self.filter.is_some() || !self.order.is_empty() {
             return false;
         }
-        let hops = self.hops();
+        let hops = R::hops();
         let [hop] = hops.as_slice() else {
             return false;
         };
@@ -2643,7 +2793,7 @@ where
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
-            let hops = self.hops();
+            let hops = R::hops();
             let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
                 hop.to_cols()
                     .into_iter()
@@ -2768,7 +2918,7 @@ where
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-                let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+                let key_width = R::hops().first().map_or(1, |hop| hop.to_cols().len());
                 for chunk in unique.chunks(chunk_of(key_width)) {
                     let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
                     let ast = self.select(&binds);
@@ -2842,27 +2992,37 @@ where
             }
             let width = <R::Target as Model>::COLUMNS.len();
             let mut flat: Vec<R::Target> = Vec::new();
+            // The statement's rows each target (and its own nested joined levels) came from.
+            let mut target_rows: Vec<Vec<usize>> = Vec::new();
             let mut spans = Vec::with_capacity(groups.len());
             for group in groups {
                 let start = flat.len();
-                let mut seen = Vec::new();
+                let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
                 for &index in group {
                     let row = &rows[index];
                     if <bool as SqlType>::decode(row, offset + width)? != Some(true) {
                         continue;
                     }
                     let target = <R::Target as Model>::__found(row, offset)?;
-                    if let Some(key) = target.__key_bind() {
-                        if seen.contains(&key) {
+                    if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
+                        if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
+                            target_rows[*at].push(index);
                             continue;
                         }
-                        seen.push(key);
+                        seen.push((key, flat.len()));
                     }
+                    target_rows.push(vec![index]);
                     flat.push(target);
                 }
                 spans.push(start..flat.len());
             }
-            let values = self.nested.load(&flat, db).await?;
+            let values = if self.nested.eager_columns().is_empty() {
+                self.nested.load(&flat, db).await?
+            } else {
+                self.nested
+                    .load_rows(&flat, &target_rows, rows, offset + width + 1, db)
+                    .await?
+            };
             let mut out = Vec::with_capacity(parents.len());
             for (parent, span) in parents.iter().zip(spans) {
                 let items: Vec<Reached<R, N>> = span
@@ -2968,6 +3128,16 @@ pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
     fn with<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
         Include::<Self, ()>::new().with(preload)
+    }
+
+    /// Also join a relation of the target into the same `eager_load` statement
+    /// (`Shop::items.eager_load(Item::tags)`, EP, D248).
+    fn eager_load<E>(self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>
+    where
+        E: EagerSpec,
+        E::Rel: Relation<Source = Self::Target>,
+    {
+        Include::<Self, ()>::new().eager_load(spec)
     }
 
     /// Load only the target rows matching a condition.

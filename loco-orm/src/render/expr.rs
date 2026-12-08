@@ -353,6 +353,17 @@ fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
     Ok(())
 }
 
+/// The literal text of a bound integer or text value, for an `IN` list too long to bind.
+fn inline_literal(node: &Node) -> Option<String> {
+    match node {
+        Node::Bind(Bind::I16(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I32(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I64(n)) => Some(n.to_string()),
+        Node::Bind(Bind::Text(t)) => Some(format!("'{}'", t.replace('\'', "''"))),
+        _ => None,
+    }
+}
+
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
     if let Bind::Row(items) = bind {
         // A composite key's value: `(?, ?)`.
@@ -625,6 +636,30 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 // `x IN ()` is not SQL; an empty list matches nothing.
                 out.push(if *negated { "(1 = 1)" } else { "(1 = 0)" });
                 return Ok(());
+            }
+            // A statement past the driver's variable limit is written again with its lists as
+            // literals (D262): only integers and text, which have an exact literal form.
+            let inline: Option<Vec<String>> = out
+                .inline_lists()
+                .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
+                .flatten();
+            if let Some(literals) = inline {
+                return binary(
+                    out,
+                    if *negated { Op::NotIn } else { Op::In },
+                    (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+                    (Prec::Atom, |o: &mut S| {
+                        o.push_char('(');
+                        for (i, lit) in literals.iter().enumerate() {
+                            if i > 0 {
+                                o.push(", ");
+                            }
+                            o.push(lit);
+                        }
+                        o.push_char(')');
+                        Ok(())
+                    }),
+                );
             }
             // Legacy renders the list before the operand, so its error wins.
             let head = binary(

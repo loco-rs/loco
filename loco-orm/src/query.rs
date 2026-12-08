@@ -220,7 +220,7 @@ pub trait EagerArg<S, L, I> {
     #[doc(hidden)]
     fn apply(&self, ast: &mut SelectAst);
     #[doc(hidden)]
-    fn loads(self, loads: L) -> Self::Out;
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out;
 }
 
 /// Witness: a relation spec.
@@ -230,11 +230,12 @@ pub struct EagerRel<I>(PhantomData<fn() -> I>);
 impl<S, L, I, E> EagerArg<S, L, EagerRel<I>> for E
 where
     E: crate::load::EagerSpec,
+    E::Include: crate::load::Load<<E::Rel as Relation>::Source>,
     <E::Rel as Relation>::Source: Within<S, I>,
     S: Scope,
 {
-    type Inner = S::Plus<Opt<<E::Rel as Relation>::Target>>;
-    type Out = (crate::load::Include<E::Rel, ()>, L);
+    type Inner = E::Scope<S>;
+    type Out = (E::Include, L);
 
     fn apply(&self, ast: &mut SelectAst) {
         let (deleted, unsupported) = self.__spec();
@@ -250,12 +251,13 @@ where
                 <E::Rel as Relation>::NAME
             ));
         }
-        crate::load::push_forward_joins::<E::Rel>(ast, true, false, deleted);
+        let _ = deleted;
     }
 
-    fn loads(self, loads: L) -> Self::Out {
-        let (deleted, _) = self.__spec();
-        (crate::load::Include::joined(deleted), loads)
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
+        let include = self.__into_include();
+        crate::load::Load::eager_joins(&include, ast);
+        (include, loads)
     }
 }
 
@@ -265,7 +267,7 @@ impl<S, L> EagerArg<S, L, ()> for () {
 
     fn apply(&self, _ast: &mut SelectAst) {}
 
-    fn loads(self, loads: L) -> L {
+    fn loads(self, loads: L, _ast: &mut SelectAst) -> L {
         loads
     }
 }
@@ -1213,9 +1215,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: EagerArg<S, L, I>,
     {
         spec.apply(&mut self.ast);
+        let loads = spec.loads(self.loads, &mut self.ast);
         Query {
             ast: self.ast,
-            loads: spec.loads(self.loads),
+            loads,
             create_with: self.create_with,
             _marker: PhantomData,
         }

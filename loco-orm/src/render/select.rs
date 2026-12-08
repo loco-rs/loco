@@ -270,8 +270,19 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
         .fetch_max(sql_len.min(HINT_SQL_CAP), Ordering::Relaxed);
     hint.binds
         .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
-    let mut statement = out.finish();
-    statement.skip_cache = ast.skip_cache;
+    let mut statement = if out.bind_count() > D::BIND_LIMIT {
+        // More variables than the driver takes: the `IN` lists become literals.
+        let mut again = SqlBuf::<D>::inlining();
+        select_into::<D, _>(ast, &mut again)?;
+        if let Some(error) = again.take_deferred() {
+            return Err(error);
+        }
+        again.finish()
+    } else {
+        out.finish()
+    };
+    // A locked read never comes from the query cache, even where the dialect writes no lock clause.
+    statement.skip_cache = ast.skip_cache || ast.lock.is_some();
     statement.reports.clone_from(&ast.reports);
     Ok(statement)
 }

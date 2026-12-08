@@ -7211,3 +7211,27 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "topics" . * FROM "topics"'
 loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
+key = "L899"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "articles".* FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = 1'
+loco = 'SELECT "articles"."id" FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
+key = "L908"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "tags".* FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = 1'
+loco = 'SELECT "tags"."id", "tags"."name", "tags"."taggings_count" FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
+key = "L655"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
+loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'

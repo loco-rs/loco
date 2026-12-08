@@ -44,13 +44,13 @@
 21 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
 22 Sqlite OK INSERT INTO "a.b.c" ("id", "id") SELECT DISTINCT ? NOT LIKE (? IN (?)), ("we""ird"."n" > "t"."c""d") <= ("__k35" LIKE "a"."b.c"."title") FROM "a"."b.c" INNER JOIN "users" AS "title" ON substr(substr("s"."t"."title" IS ?, ?, length(?)) = ?, ?, length(?)) = ? GROUP BY "a"."b.c"."title" >= ? LIMIT ? OFFSET ? | [Uuid(00000000-0000-0000-e543-8e4d635bd35d), I64(0), I64(7), I64(0), I32(1), Text("it's"), Text("it's"), I32(1), Text("ü🦀"), Text("ü🦀"), Bytes([1, 2, 3]), I64(1), I64(25)] | [] false
 22 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
-23 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+23 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 23 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 24 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 24 Postgres ERR configuration Configuration("function called without an argument")
 25 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 25 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-26 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+26 Sqlite ERR configuration Configuration("function called without an argument")
 26 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 27 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 27 Postgres OK INSERT INTO "t" ("id") SELECT (TRUE) >> ((FALSE) NOT ILIKE "__k105" ESCAPE $1) FROM "we""ird" INNER JOIN "s"."t" ON $2 NOT IN (strpos("total" # "total", $3) > $4) WHERE RANK() ORDER BY COUNT(DISTINCT $5 IN (CAST($6 AS bigint[]))) ASC NULLS FIRST LIMIT $7 OFFSET $8 | [Text("!"), NaiveDateTime(2027-07-28T17:21:53.000000005), Text("a"), I32(0), Timestamp(1996-06-23T06:31:45Z), Null(Text), I64(9223372036854775807), I64(25)] | [] false
@@ -74,7 +74,7 @@
 36 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 37 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 37 Postgres ERR configuration Configuration("nope")
-38 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+38 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
 38 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 39 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 39 Postgres ERR configuration Configuration("function called without an argument")
@@ -130,7 +130,7 @@
 64 Postgres OK INSERT INTO "t" ("title", "n") SELECT ($1 NOT ILIKE $2) LIKE ($3 IS NOT DISTINCT FROM $4) ESCAPE $5, strpos((*) BETWEEN "users"."n" AND "__k36", $6) > $7 | [Date(2020-02-29), I64(4), I64(4), I64(7), Text("\\"), Text("50%_"), I32(0)] | [] false
 65 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 65 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
-66 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+66 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 66 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 67 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 67 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
@@ -140,7 +140,7 @@
 69 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 70 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 70 Postgres OK INSERT INTO "users" ("c""d") SELECT DISTINCT 1 WHERE COUNT(*) GROUP BY LAG("we""ird"."title" IN (TRUE, "s"."t"."title", FALSE)) ORDER BY NOT RANK() ASC NULLS LAST, (~$1) @> ("a"."b.c"."c""d" && "posts"."id") DESC NULLS FIRST LIMIT $2 OFFSET $3 | [Date(2020-02-29), I64(0), I64(25)] | [] false
-71 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+71 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 71 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 72 Sqlite ERR configuration Configuration("function called without an argument")
 72 Postgres ERR configuration Configuration("function called without an argument")
@@ -152,7 +152,7 @@
 75 Postgres ERR configuration Configuration("function called without an argument")
 76 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 76 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-77 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+77 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
 77 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 78 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 78 Postgres OK INSERT INTO "we""ird" ("title") SELECT DISTINCT 1 INNER JOIN "we""ird" ON right(COUNT($1 @> "s"."t"."title"), length($2)) = $3 ORDER BY TRUE DESC | [Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
