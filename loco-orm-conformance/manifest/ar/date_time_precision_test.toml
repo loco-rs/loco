@@ -20,7 +20,7 @@ area = "attributes"
 ruby = "test_datetime_precision_is_truncated_on_assignment"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(column-precision-cast)"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment"
@@ -29,7 +29,7 @@ area = "attributes"
 ruby = "test_no_datetime_precision_isnt_truncated_on_assignment"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(column-precision-cast)"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_timestamps_helper_with_custom_precision"
@@ -56,7 +56,7 @@ area = "attributes"
 ruby = "test_invalid_datetime_precision_raises_error"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(precision-range-check)"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision"
@@ -65,7 +65,7 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(column-precision-cast)"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware"
@@ -85,7 +85,7 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_using_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(column-precision-cast)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -170,7 +170,7 @@ area = "attributes"
 ruby = "test_schema_dump_with_without_precision_has_precision_as_nil"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "deferred(dump-precision-nil)"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_datetime_precision_with_zero_should_be_dumped"
