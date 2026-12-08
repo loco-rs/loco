@@ -53,6 +53,9 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_tracking_change_from_nil_to_new_record() {
+    // `node.parent = Node.new(..)` then `parent_changed?` before the save: change tracking is the
+    // foreign-key column (`association_changed`), and an unsaved parent has no key until the save
+    // writes it, so the pre-save `parent_changed?` is not expressible (D209).
     if gap("autosave") {
         return;
     }

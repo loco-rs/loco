@@ -2738,7 +2738,7 @@ async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
 
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force).await;
+        return delete_body::<M, E>(record, db, force, false).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -2746,6 +2746,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if lock().contains(&id) {
         return Ok(());
     }
+    // A delete that starts while another record's delete is running is a `dependent` one:
+    // its `before_destroy` hooks see `destroyed_by_association()` (D392).
+    let by_association = lock().iter().any(|(table, _)| *table != FORCING);
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
@@ -2753,7 +2756,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = delete_body::<M, E>(record, db, force).await;
+    let done = delete_body::<M, E>(record, db, force, by_association).await;
     if really {
         lock().pop();
     }
@@ -2761,7 +2764,12 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     done
 }
 
-async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_body<M: Keyed, E: Executor>(
+    record: &M,
+    db: &E,
+    force: bool,
+    by_association: bool,
+) -> Result<()> {
     // A record deleted in the transaction is no longer persisted: its queued touch is dropped
     // (Rails skips `touch_later` of a record that is not `persisted?`).
     db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
@@ -2771,7 +2779,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record)?;
+            pending = callbacks::by_association(by_association, || chain.begin_destroy(record))?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is

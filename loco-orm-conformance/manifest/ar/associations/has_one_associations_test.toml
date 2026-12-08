@@ -937,8 +937,7 @@ ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_parent_de
 class = "HasOneAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D61"
-tags = ["was:na(R14)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
@@ -948,8 +947,7 @@ ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
 class = "HasOneAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D61"
-tags = ["was:na(R14)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_one_associations__test_dependency_should_halt_parent_destruction"

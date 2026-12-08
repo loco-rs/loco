@@ -38,6 +38,27 @@ pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sy
 pub type Finish<M> = Box<dyn FnOnce(&M) -> Result<()> + Send>;
 /// An `around_save` / `around_create` / `around_update` callback.
 pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
+thread_local! {
+    static BY_ASSOCIATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run the synchronous `before_destroy` chain with `destroyed_by_association()` answering `on`.
+pub(crate) fn by_association<T>(on: bool, run: impl FnOnce() -> T) -> T {
+    let before = BY_ASSOCIATION.with(|flag| flag.replace(on));
+    let out = run();
+    BY_ASSOCIATION.with(|flag| flag.set(before));
+    out
+}
+
+/// Rails' `destroyed_by_association`: true inside a `before_destroy` hook when the row is being
+/// destroyed by a `dependent: :destroy` of its owner (and false for a destroy called directly).
+/// A hook is a plain `fn` with no record handle, so the answer is read from here, not from the
+/// record (D392).
+#[must_use]
+pub fn destroyed_by_association() -> bool {
+    BY_ASSOCIATION.with(std::cell::Cell::get)
+}
+
 /// A `before_destroy` callback.
 pub type Gate<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.

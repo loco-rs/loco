@@ -950,3 +950,33 @@ impl Callbacks for AuRichPerson {
             });
     }
 }
+
+/// `DestroyByParentBook` (`books`): `belongs_to :author`; `before_destroy :dont, unless:
+/// :destroyed_by_association` (`dont` is `throw :abort`).
+#[model(table = "books", callbacks)]
+pub struct AuDestroyByParentBook {
+    pub id: Id<AuDestroyByParentBook>,
+    pub author_id: Option<Id<AuDestroyByParentAuthor>>,
+}
+crate::ser_model!(AuDestroyByParentBook);
+
+impl Callbacks for AuDestroyByParentBook {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_destroy(|_| {
+            if loco_orm::write::callbacks::destroyed_by_association() {
+                Ok(())
+            } else {
+                Err(Error::aborted::<Self>(Op::Delete))
+            }
+        });
+    }
+}
+
+/// `DestroyByParentAuthor` (`authors`): `has_one :book, foreign_key: "author_id", dependent: :destroy`.
+#[model(table = "authors")]
+#[has_one(book: AuDestroyByParentBook, foreign_key = author_id, dependent = delete)]
+pub struct AuDestroyByParentAuthor {
+    pub id: Id<AuDestroyByParentAuthor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuDestroyByParentAuthor);
