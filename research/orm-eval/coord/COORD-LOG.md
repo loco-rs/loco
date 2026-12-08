@@ -130,3 +130,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 14:08 MS's own verify on e0eeb0ee was RED (L162 equivalence text after its qualifier fold). Fixed in 916125c8, a 2-line equivalence change that I checked myself. Stopped verify 78, merged 916125c8 (6d412e257), restarted verify 78 (bm5qcuq62).
 - 14:12 AT a9caee8c review = FIX: 41 duplicate test fns with VI; stale and contradictory GAPS-PP rows; json-null-literal is a port with an early gap return; the 4 built features have no oracle ports; mask_date_sibling has no D row.
 - 14:16 SC 848c457e = ACCEPT (nits: assert the CTE/union update_all results; the D246 union wording is not Rails parity). Waiting for SC's GREEN.
+14:07 HY GREEN adad1aa7 + doc renumber 659e6f50 queued for merge after v78
