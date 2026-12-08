@@ -186,14 +186,7 @@ pub struct ViPerson {
     pub first_name: String,
 }
 
-/// `error.inner_error` is an `ActiveModel::Error`, which the oracle records as an opaque value
-/// (the check is that the nested error carries one).
-impl crate::ser::Ser for loco_orm::InnerError<'_> {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ "__opaque": "ActiveModel::Error" })
-    }
-}
-
+// D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 // ---- nested errors from nested attributes (`nested_error_test`) ---------------------------------
 
 /// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.

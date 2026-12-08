@@ -5669,6 +5669,77 @@ Not built (known gap): array and range type objects. Not ported (R17): in-place 
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
+## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
+
+Rails' `query_constraints :clothing_type, :color` names the columns a *row is addressed by* for
+`update`, `reload`, `delete` and `destroy`, while the primary key (`id`) stays what `find` and
+associations use. `#[model(query_constraints = (a, b))]` is that declaration:
+
+```rust,ignore
+#[model(table = "clothing_items", query_constraints = (clothing_type, color))]
+pub struct Clothing {
+    pub id: i64,
+    pub clothing_type: String,
+    pub color: String,
+    pub description: Option<String>,
+}
+
+let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
+shirt.reload(db).await?;                                          // WHERE clothing_type = ? AND color = ?
+shirt.change().description("Lovely").update(db).await?;           // UPDATE .. WHERE clothing_type = ? AND color = ?
+shirt.change().color("blue").update(db).await?;                   // SET color = 'blue' WHERE .. color = 'green'
+shirt.delete(db).await?;                                          // DELETE .. WHERE clothing_type = ? AND color = ?
+Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
+```
+
+A write that changes a constraint column addresses the row by the value the record was read with,
+as Rails does (`test_it_is_possible_to_update_parts_of_the_query_constraints_config`). The list
+takes one to six fields of the struct, written as field names, never as strings. A child that
+keeps its parent's list repeats it and one that overrides it declares its own (a model is one
+struct, SPEC §12.32).
+
+A constraint field may be nullable. `Sharded::Comment` is `query_constraints :blog_id, :id` and
+loses its `blog_id` when it is taken off its post; the row stays addressable, matched with
+`IS NULL`:
+
+```rust,ignore
+#[model(table = "sharded_comments", query_constraints = (blog_id, id))]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub blog_id: Option<i32>,
+    pub body: Option<String>,
+}
+
+comment.reload(db).await?;      // WHERE blog_id IS NULL AND id = ?   once blog_id is None
+```
+
+A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
+`shop_id`): `key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
+and `Order::find((None, 5), db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
+when a non-nullable component of its key is NULL; a foreign key field has to be `Option<T>`
+where the key component is.
+
+Rails derives an association's foreign key from the target's constraints and raises when the list is
+longer than two or leaves out the key ("more than 2 attributes", "does not include the primary
+key"). Here the foreign key is written, `foreign_key = (blog_id, blog_post_id)`, and its arity and
+component types are compile-time checks (`tests/ui/cr_arity.rs`, `kq_nullable_component_fk.rs`).
+
+A relation can also be read from a create shape, before anything is saved (Rails reads an unsaved
+record's association by the key it was given, `Cpk::Book.new(id: [1, 10]).chapters`). The shape
+holds the columns the relation's first link reads; a column it does not set reaches nothing:
+
+```rust,ignore
+let held = Book::new().author_id(1).id(10).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
+let none = Book::new().author_id(1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
+let owner = Note::new().author_id(7).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+```
+
+It reads and never writes: the shape is not a stored row (SPEC §12.7).
+
+`tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
+`guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
+`tests/ui/kq_*.rs`.
+
 ## 140. Association writers over a held target (AW, D252)
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.

@@ -1,0 +1,5 @@
+error: `query_constraints` lists field names: `query_constraints = (blog_id, id)`
+ --> tests/ui/kq_constraints_string_column.rs:4:53
+  |
+4 | #[model(table = "ui_comments", query_constraints = ("blog_id", "id"))]
+  |                                                     ^^^^^^^^^

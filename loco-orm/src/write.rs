@@ -126,7 +126,7 @@ fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
 /// The `WHERE` of a write to one record; `with_lock` leaves the lock version out (a delete
 /// that already checked it before its dependents moved it).
 fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node {
-    let mut key = key_filter::<M>(&record.key());
+    let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
         && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())

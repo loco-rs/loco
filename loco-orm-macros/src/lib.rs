@@ -303,6 +303,9 @@ struct ModelArgs {
     keyless: bool,
     /// `key = (a, b)`: the fields of a composite primary key, in key order.
     composite: Vec<Ident>,
+    /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
+    /// `delete` and `destroy` when that is not its key (D251).
+    constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
@@ -485,6 +488,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         view: false,
         keyless: false,
         composite: Vec::new(),
+        constraints: Vec::new(),
         callbacks: false,
         krate: None,
         scopes: Vec::new(),
@@ -613,6 +617,39 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                             return Err(Error::new(
                                 item.span(),
                                 "a composite key lists field names: `key = (shop_id, id)`",
+                            ))
+                        }
+                    }
+                }
+            }
+            ("query_constraints", Meta::NameValue(pair)) => {
+                let items: Vec<&Expr> = match &pair.value {
+                    Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                    Expr::Paren(paren) => vec![&*paren.expr],
+                    other => vec![other],
+                };
+                if items.is_empty() || items.len() > 6 {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`query_constraints` names one to six fields: `#[model(query_constraints = (blog_id, id))]`",
+                    ));
+                }
+                for item in items {
+                    match item {
+                        Expr::Path(path) if path.path.get_ident().is_some() => {
+                            let ident = path.path.get_ident().cloned().expect("ident");
+                            if out.constraints.contains(&ident) {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a field appears twice in `query_constraints`",
+                                ));
+                            }
+                            out.constraints.push(ident);
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "`query_constraints` lists field names: `query_constraints = (blog_id, id)`",
                             ))
                         }
                     }
@@ -2341,17 +2378,30 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 format!("`key = (..)` names `{name}`, which is not a field of this struct"),
             ));
         };
-        if field.nullable
-            || field.key_attr
+        if field.key_attr
             || !matches!(field.kind, FieldKind::Plain)
             || matches!(field.ty, syn::Type::Tuple(_))
         {
             return Err(Error::new(
                 name.span(),
-                "a composite key field must be a plain NOT NULL column, without `#[key]` (the tuple names the key)",
+                "a composite key field must be a plain column, without `#[key]` (the tuple names the key)",
             ));
         }
         composite.push(field);
+    }
+    for name in &args.constraints {
+        let Some(field) = fields.iter().find(|f| &f.ident == name) else {
+            return Err(Error::new(
+                name.span(),
+                format!("`query_constraints` names `{name}`, which is not a field of this struct"),
+            ));
+        };
+        if !matches!(field.kind, FieldKind::Plain) || matches!(field.ty, syn::Type::Tuple(_)) {
+            return Err(Error::new(
+                name.span(),
+                "a `query_constraints` field must be a plain column field",
+            ));
+        }
     }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
@@ -2455,6 +2505,8 @@ struct Generator<'a> {
     key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`key = (a, b)`), empty for any other model.
     composite: Vec<&'a FieldInfo>,
+    /// The fields of `query_constraints = (..)`, in the order declared (D251).
+    constraints: Vec<&'a FieldInfo>,
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
@@ -2503,6 +2555,11 @@ impl<'a> Generator<'a> {
             delegated,
             key,
             composite,
+            constraints: args
+                .constraints
+                .iter()
+                .filter_map(|name| fields.iter().find(|f| &f.ident == name))
+                .collect(),
             writable: !args.view,
             callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
@@ -2960,7 +3017,16 @@ impl<'a> Generator<'a> {
 
         let composite_keyed = (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
-            let tys: Vec<&syn::Type> = self.composite.iter().map(|f| &f.ty).collect();
+            // A nullable component is an `Option<T>` in the key: a NULL is a value, matched
+            // with `IS NULL` (Rails reads and writes `[nil, 5]`), D251.
+            let tys: Vec<Tokens> = self
+                .composite
+                .iter()
+                .map(|f| {
+                    let ty = &f.ty;
+                    if f.nullable { quote!(::core::option::Option<#ty>) } else { quote!(#ty) }
+                })
+                .collect();
             let columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
             quote! {
                 impl #p::Keyed for #model {
@@ -3506,6 +3572,37 @@ impl<'a> Generator<'a> {
                 }
             }
         }));
+        let address = (!self.constraints.is_empty()).then(|| {
+            let columns: Vec<&String> = self.constraints.iter().map(|f| &f.column).collect();
+            let binds: Vec<Tokens> = self
+                .constraints
+                .iter()
+                .map(|f| {
+                    let ident = &f.ident;
+                    let ty = &f.ty;
+                    if f.nullable {
+                        quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::None => {
+                                    #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
+                                }
+                            }
+                        }
+                    } else {
+                        quote! { #p::SqlType::to_bind(&self.#ident) }
+                    }
+                })
+                .collect();
+            quote! {
+                const CONSTRAINTS: &'static [&'static str] = &[#(#columns),*];
+                fn __address(&self) -> ::core::option::Option<::std::vec::Vec<(&'static str, #p::Bind)>> {
+                    ::core::option::Option::Some(::std::vec![
+                        #((#columns, #binds),)*
+                    ])
+                }
+            }
+        });
         let unfilled: Vec<&Ident> = self
             .fields
             .iter()
@@ -3828,6 +3925,7 @@ impl<'a> Generator<'a> {
                 #normalized
                 #with_binds
                 #key_bind
+                #address
                 #touches
                 #counts
                 #depends

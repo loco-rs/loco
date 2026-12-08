@@ -56,3 +56,21 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 07:47 Owner approved backup branch claude/zen-cerf-rrf4oa-wip: push local unverified merges there after every merge.
 07:58 Status page rebuilt (pixel map hero, generated via kit/build_status.py + status-data.json); published 1796713866-9f8a.
 08:00 SC 83587b5d r2 (double scope fixed); ruled build none-to-sql + blank-args. EP r5 431dcdba addresses all 3 FIX items; accept on its green (then nested aliasing).
+08:35 VI 5dfe3959 FIX (tautological type checks, in-place-mutation na R17, build attribute-names, cast parity, AT-owned rows). 
+08:40 MI 940057d2 GREEN + accepted -> v74 queue (with EP 431dcdba on green).
+08:42 NQ be85e5c GREEN; review fixes in -> accept for v74 (follow-up tests next round).
+07:46 WIND-DOWN sent to all 11 units. Hand-ins: AW 5d9578ca (merged), MI 714d5471 (940057d2 green for v74). See UNITS.md §Wind-down.
+07:47 NQ hand-in 93ebdef (be85e5c green for v74).
+07:48 MS hand-in 41ff05f6 (r3 red on stale ui stderr; fix script staged in D247-r3fix.py).
+07:53 AT hand-in 44a072b (batch-1 green; FIX list on ce59607 uncompiled; macro growth OOMs conformance lib). v73 run 1 SIGKILLed in V3 build (OOM), rerun started.
+07:57 BM hand-in cbb70c1 (no full verify; ormlib IN_SCOPE needs misc/serialization).
+08:00 v73 rerun SIGKILLed again in V3 (conformance lib OOM, deterministic). v73 RED; merges not pushed; coord docs pushed alone. See UNITS.md.
+08:01 EP hand-in d2120faf (stale ui stderr fixed; needs one full verify for v74).
+08:07 KQ hand-in eb69295b (r3 green; unreviewed).
+08:10 SC hand-in f32da115 (needs full verify).
+08:18 HY hand-in 7cac02e6 (unverified: conformance build OOMs on v72 base too).
+08:38 VI hand-in d7cba4b7. All 11 units handed in and stopped. Blocker for everyone: conformance lib build OOM (~13.8 GB).
+--- New coordinator (takeover 2026-12-08 09:00) ---
+09:10 Measured: v72 base conformance lib alone peaks >13.6 GB, SIGKILLed. -Z time-passes: macro_expand 3.2 GB, coherence +4.1 GB, typeck to 9.5 GB, borrowck to 13 GB; codegen irrelevant. Cause: ~1,480 #[model] structs in one crate. Ruling D268: split the lib into a chain of crates (core + model layers, <=~350 models each), source files stay in place via #[path], facade keeps every public path. Sonnet agent building it. KQ eb69295b review launched.
+09:40 KQ eb69295b FIX: (1) drop the `r.primary_key.is_none()` guard in query_constraints derivation (Rails derives/raises regardless of primary_key; reflection.rb:565-572), restore `primary_key = (blog_id, id)` in the 3 conformance ui probes; (2) derived FK must be `<owner>_id` (Rails derive_foreign_key) or a D251 divergence row; nits: kq_set_has_one probe should build a real Book (extra E0308), garbled `set` doc in write/assoc.rs, belongs_to-side derivation gap row, mark stale r2 GAPS-PP derivation row superseded. v73 uses 8ad22bd9.
+10:00 Status page republished by the new account: https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w (slug 94d8f385-0f53-4413-acca-8ef54faa92e2). Owner allows splitting work over several cloud sessions when token-effective.

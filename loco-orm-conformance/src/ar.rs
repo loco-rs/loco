@@ -10,50 +10,9 @@
 
 use loco_orm::prelude::*;
 
-/// Unit AS (D204): the `associations_test` preloader-by-class models (`src/ar/as_.rs`).
-pub mod as_;
-/// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
-pub mod va;
-/// Unit MG (D229): the migration DDL remainders (`src/ar/mg.rs`).
-pub mod mg;
-/// Unit QL (D230): query logs, statement cache, index-aware uniqueness (`src/ar/ql.rs`).
-pub mod ql;
-/// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
-pub mod cd;
-
-/// Unit HT (D202): the `has_many_through_associations_test` remainder models (`src/ar/ht.rs`).
-pub mod ht;
-/// Unit HM (D201): the `has_many_associations_test` remainder models (`src/ar/hm.rs`).
-pub mod hm;
-
-/// Unit PL (D207): the standalone preloader and optional polymorphic models (`src/ar/pl.rs`).
-pub mod pl;
-
-/// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
-pub mod fc;
-/// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
-pub mod lt;
-/// Unit FC (D198): the `persistence_test` remainder models (`src/ar/fcp.rs`).
-pub mod fcp;
-/// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
-pub mod na;
-
-/// Unit RT (D199): the `relations_test` remainder models (`src/ar/rt.rs`).
-pub mod rt;
-/// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
-pub mod sc;
-pub mod to;
-pub mod tx;
-/// Unit DT (D235): delegated types (`src/ar/dt.rs`).
-pub mod dt;
-/// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
-pub mod rr;
-/// Unit VI (D249): validation and error-message remainders (`src/ar/vi.rs`).
-pub mod vi;
-
-/// Unit SG (D241): signed ids and `generates_token_for` models (`src/ar/sg.rs`).
-pub mod sg;
-
+// Module declarations (`pub mod x;`) live in the layer crates, not here: see
+// `loco-orm-conformance/crates/ar*/src/lib.rs` and `research/orm-eval/coord/unit-common.md`
+// ("Conformance crate layout"). Register a new `src/ar/<x>.rs` or `src/ar/assoc/<x>.rs` there.
 /// `accounts`, without the 63-character `aaaa…` column.
 ///
 /// The SQLite schema spells it with 64, so the skeleton's `SELECT` fails there. Rails' `Account` has no
@@ -388,25 +347,6 @@ pub struct LockedWithCustomColumn {
 }
 crate::ser_model!(LockedWithCustomColumn);
 
-pub mod pk;
-pub mod eg;
-pub mod rq;
-
-pub mod ij;
-
-pub mod ab;
-pub mod js;
-
-pub mod hc;
-pub mod ds;
-pub mod ep;
-pub mod au;
-pub mod aw;
-pub mod cr;
-pub mod ms;
-pub mod dy;
-pub mod dj;
-
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///
 /// Keys are typed (`Id<Company>`), not the skeleton's bare integers, because a relation joins
@@ -418,93 +358,6 @@ pub mod dj;
 pub mod assoc {
     use loco_orm::prelude::*;
     use loco_orm::Model;
-
-    pub mod a3;
-    /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
-    pub mod hb;
-    pub mod a5;
-    /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
-    pub mod o1;
-    /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
-    pub mod f1;
-    /// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
-    pub mod hy;
-    pub mod k1;
-    pub mod n1;
-    pub mod n2;
-    pub mod a6;
-    /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
-    pub mod r4;
-    pub mod s1;
-    /// Unit UP: the `Car` / `Bulb` pair of the `has_one` build rows (`src/ar/assoc/up.rs`).
-    pub mod up;
-
-    /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
-    pub mod a2;
-    /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
-    pub mod c1;
-    /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
-    pub mod c2;
-    /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
-    pub mod d1;
-    /// Unit D2: the dirty, persistence and transaction-callback models (`src/ar/assoc/d2.rs`).
-    pub mod d2;
-    pub mod e3;
-    pub mod e4;
-    /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
-    pub mod f2;
-    /// Unit F3: the eager-load fixture models (`src/ar/assoc/f3.rs`).
-    pub mod f3;
-    pub mod h1;
-    /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
-    pub mod i1;
-    /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
-    pub mod i2;
-    /// Unit I3: the `insert_all` remainder and autosave models (`src/ar/assoc/i3.rs`).
-    pub mod i3;
-    pub mod j1;
-    pub mod p1;
-    /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
-    pub mod p3b;
-    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
-    pub mod q2;
-    pub mod r1;
-    /// Unit S2: schema-reflection helpers (`src/ar/assoc/s2.rs`).
-    pub mod s2;
-    /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
-    pub mod t2;
-    /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
-    pub mod t3;
-    /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
-    pub mod t4;
-    pub mod v1;
-    pub mod w1;
-    pub mod w2;
-    pub mod y1;
-    /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
-    pub mod z1;
-    /// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
-    pub mod b2;
-
-    /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
-    pub mod h3;
-    /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
-    pub mod l1;
-    /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
-    pub mod q3;
-    pub mod q5b;
-    pub mod q6;
-    pub mod h4;
-    pub mod sd;
-    /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
-    pub mod r2;
-    pub mod c3;
-    pub mod en;
-    /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
-    pub mod r3;
-    pub mod r5;
-    pub mod g2;
-    pub mod ck;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

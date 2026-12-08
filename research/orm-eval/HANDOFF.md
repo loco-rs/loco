@@ -9,10 +9,9 @@ scratchpad. Steps:
 
 1. Open a Claude Code session on `loco-rs/loco` at `claude/zen-cerf-rrf4oa`, then run `/orm-resume`.
    That runs bootstrap (toolchain, PostgreSQL, Rails oracle) and the reading list.
-2. **Check the backup branch first:** `git fetch origin claude/zen-cerf-rrf4oa-wip`. The coordinator
-   pushes its local, not-yet-verified merges there after every merge. If it is ahead of
-   `claude/zen-cerf-rrf4oa`, check it out and continue from it: its commits are the merges
-   for the running verify. The main branch only moves after a green verify.
+2. There is no backup branch (`claude/zen-cerf-rrf4oa-wip` was never pushed). As of 2026-12-08 the
+   state is: v72 last green, v73 RED on memory (merges not pushed), all units stopped. **First job:**
+   the conformance lib build OOM, see "Memory choke point" and "Verify 73 is RED" in `coord/UNITS.md`.
 3. Read **`coord/UNITS.md`** (live board: every unit's branch, tip SHA, accepted/FIX state,
    next task, and the merge queue for the next numbered verify) and the tail of
    **`coord/COORD-LOG.md`** (time-stamped rulings since the last verify).
@@ -66,7 +65,7 @@ scratchpad. Steps:
 | User guide | `loco-orm/docs/guide/querying.md` (next section: 51) |
 | Unit brief template + common rules | `coord/unit-common.md`, `coord/batch-common.md`, examples `coord/unit-*.md` |
 | Merge conflict resolver | `coord/merge_resolve.py` |
-| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw belongs to the first coordinator account; a new account publishes its own) |
+| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w, slug 94d8f385-0f53-4413-acca-8ef54faa92e2, second coordinator account; a new account publishes its own) |
 | Rails oracle | `$ORM_EXT/rails-8.1.4.1` (default `/home/user/orm-ext`, cloned by bootstrap) |
 
 ## State at handoff
@@ -336,3 +335,4 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 05:13 Verify 70 GREEN (first run): D258 (trybuild probes once per crate) and D259 (LessonError) only, as a clean speed measurement. 16 min wall-clock against verify 69's 27 (neither rebuilt); KPIs unchanged. D258's profile half withdrawn (no-op: bootstrap already sets debug = 0). D261: SerializationTypeMismatch mapping for AT. HY slice D260 (guide 143), MI slice D262 (guide 144). Ready for verify 71: HY 1b2c0c1, MI 26b9b0e.
 - 06:06 Verify 71 GREEN (first run): HY r2 (explain rows, D242 opaque gaps) and MI r3 (migrator runtime, schema cache, statement registry, query-log comments on transaction statements). KPI 2 4000/4156 (+44/+44); KPI 4 0 of 4575; KPI 5 248/248. Rebuild took 16m34s (conformance) at CARGO_BUILD_JOBS=1. New unit NQ (D264, in-memory association reads). Rulings: HY builds required belongs_to (opt-in existence check); NQ graph read-back view refines D93; MI D263 remove_column index divergence (Postgres half kept as port); BM D265 json_shared traces via adapter json_test files. AT batch 1 sent back (helper-reimplemented store rows, NULL folding, trivial types row).
 - 08:15 Verify 72 GREEN (second run; run 1 failed V1 on VI NotFound.lookup vs MI query_logs, fixed 2dadbdde). AW 5d9578ca, VI 1285c3f, SC f6eba2d5, EP 68b19da4, MS 7004d202. KPI 2 4073/4229 (+73/+73); KPI 4 0 of 4570; KPI 5 260/260. Pixel map: see coord/orm-status.html. Handoff kit in coord/ (UNITS.md, COORD-LOG.md, kit/). Verify 73 queue in coord/UNITS.md.
+- 10:59 Verify 73 GREEN (first run, new coordinator): D268 conformance crate split (core + ar1..ar4, every crate < 4.5 GB; old single lib OOMed at 13.6 GB), AT 1eb399f4 (D256 traces), KQ r2 8ad22bd9, MS r2 9501789b. KPI 2 4082/4238 (+9/+9); KPI 4 0 of 4562; KPI 5 265/265. KQ r3 eb69295b review FIX (see COORD-LOG). Next: verify 74 (MI 940057d2, NQ be85e5c, EP d2120faf), unit relaunch from coord/kit/relaunch-briefs.md.

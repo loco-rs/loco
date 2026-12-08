@@ -9,6 +9,7 @@ description = "Rails-oracle conformance suite for loco-orm (PLAN §5)"
 default = []
 
 [dependencies]
+loco-orm-conformance-ar4 = { path = "crates/ar4" }
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }

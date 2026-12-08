@@ -427,17 +427,67 @@ impl<T> From<T> for CompositeKey<T> {
     }
 }
 
+/// One component of a composite key: a column type (`i64`), or a nullable one (`Option<i64>`):
+/// a NULL component is a value of the key, written `IS NULL` in a condition (Rails reads and writes
+/// `[nil, 5]`, D251). Every `SqlType` is a `KeyPart`, and so is `Option` of one, though `Option<T>`
+/// is still not a column type of its own.
+#[doc(hidden)]
+pub trait KeyPart: Clone + Send + Sync + 'static {
+    /// The SQL type of the component.
+    const LOGICAL: LogicalType;
+    /// The bind of this component (`Bind::Null` for a `None`).
+    fn part_bind(&self) -> Bind;
+    /// Read the component at a column position: `None` is the row being absent (a required
+    /// component that is NULL), `Some(None)` a nullable component holding NULL.
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// The component a bind carries.
+    fn part_from_bind(bind: &Bind) -> Option<Self>;
+}
+
+impl<T: SqlType> KeyPart for T {
+    const LOGICAL: LogicalType = T::LOGICAL;
+    fn part_bind(&self) -> Bind {
+        self.to_bind()
+    }
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode(row, index)
+    }
+    fn part_from_bind(bind: &Bind) -> Option<Self> {
+        T::from_bind(bind)
+    }
+}
+
+impl<T: SqlType> KeyPart for Option<T> {
+    const LOGICAL: LogicalType = T::LOGICAL;
+    fn part_bind(&self) -> Bind {
+        match self {
+            Some(value) => value.to_bind(),
+            None => Bind::Null(T::LOGICAL),
+        }
+    }
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode(row, index).map(Some)
+    }
+    fn part_from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Null(_) => Some(None),
+            other => T::from_bind(other).map(Some),
+        }
+    }
+}
+
 macro_rules! composite_key_sql_type {
     ($(($($t:ident $i:tt),+)),+) => {$(
-        impl<A: SqlType, $($t: SqlType),+> SqlType for CompositeKey<(A, $($t,)+)> {
-            const LOGICAL: LogicalType = A::LOGICAL;
+        impl<A: KeyPart, $($t: KeyPart),+> SqlType for CompositeKey<(A, $($t,)+)> {
+            const LOGICAL: LogicalType = <A as KeyPart>::LOGICAL;
             fn to_bind(&self) -> Bind {
-                Bind::Row(vec![self.0.0.to_bind(), $(self.0.$i.to_bind()),+])
+                Bind::Row(vec![self.0.0.part_bind(), $(self.0.$i.part_bind()),+])
             }
             fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-                // A key is NOT NULL: a NULL component means the row is absent, not a partial key.
-                let Some(first) = A::decode(row, index)? else { return Ok(None) };
-                Ok(Some(Self((first, $(match $t::decode(row, index + $i)? {
+                // A required component that is NULL means the row is absent, not a partial key;
+                // a nullable one (`Option<T>`) is a value.
+                let Some(first) = A::part_decode(row, index)? else { return Ok(None) };
+                Ok(Some(Self((first, $(match $t::part_decode(row, index + $i)? {
                     Some(v) => v,
                     None => return Ok(None),
                 }),+))))
@@ -445,7 +495,7 @@ macro_rules! composite_key_sql_type {
             fn from_bind(bind: &Bind) -> Option<Self> {
                 let Bind::Row(items) = bind else { return None };
                 let mut it = items.iter();
-                Some(Self((A::from_bind(it.next()?)?, $($t::from_bind(it.next()?)?),+)))
+                Some(Self((A::part_from_bind(it.next()?)?, $($t::part_from_bind(it.next()?)?),+)))
             }
         }
     )+};

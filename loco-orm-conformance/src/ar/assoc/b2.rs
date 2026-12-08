@@ -200,9 +200,16 @@ pub struct MorphComment {
     pub id: Id<MorphComment>,
     pub post_id: i64,
     pub body: String,
-    #[morph_to(Author)]
+    #[morph_to(Author, no_from)]
     pub author: MorphCommentAuthor,
 }
 crate::ser_model!(MorphComment);
+// D268: `no_from` + hand-written `From`: the macro's `From<<T as Keyed>::Key>` is rejected (E0119) when the
+// morph target is a type of another crate of the conformance chain; the key type is spelled out instead.
+impl From<Id<Author>> for MorphCommentAuthor {
+    fn from(id: Id<Author>) -> Self {
+        Self::Author(id)
+    }
+}
 
 use crate::ar::assoc::Author;
