@@ -879,10 +879,10 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 ) {
     // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
     // `AND (1=0)`), and a draft without its key sends no statement.
-    if gap("unloaded-relation-value") {
+    if gap("collection-for-new-record-owner-cpk") {
         return;
     }
-    unreachable!("known gap: unloaded-relation-value");
+    unreachable!("known gap: collection-for-new-record-owner-cpk");
 }
 
 #[tokio::test]

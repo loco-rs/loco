@@ -2644,6 +2644,7 @@ ruby = "test_with_polymorphic_has_many_with_custom_columns_name"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D393"
 tags = ["t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
 
 [[test]]

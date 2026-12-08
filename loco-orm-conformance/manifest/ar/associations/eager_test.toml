@@ -1482,6 +1482,7 @@ ruby = "test_preloading_polymorphic_with_custom_foreign_type"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D393"
 
 [[test]]
 id = "associations__eager__test_joins_with_includes_should_preload_via_joins"
