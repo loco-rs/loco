@@ -370,7 +370,3 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 testcontainers = { version = "0.27" }
 serial_test = { version = "3.5.0" }
-
-# D258: line tables keep backtraces readable at a fraction of full debuginfo's link time and memory.
-[profile.test]
-debug = "line-tables-only"
