@@ -3478,6 +3478,12 @@ impl<'a> Generator<'a> {
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_delete(self)
                 }
+                fn __before_delete_in<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_delete_in(self, db)
+                }
                 fn __after_write<E: #p::Executor>(
                     &self,
                     op: #p::Op,

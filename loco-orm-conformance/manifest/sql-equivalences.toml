@@ -6921,3 +6921,19 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "topics".* FROM "topics"'
 loco = 'SELECT "topics"."id", "topics"."title", "topics"."author_name", "topics"."author_email_address", "topics"."written_on", "topics"."bonus_time", "topics"."last_read", "topics"."content", "topics"."important", "topics"."binary_content", "topics"."approved", "topics"."replies_count", "topics"."unique_replies_count", "topics"."parent_id", "topics"."parent_title", "topics"."type", "topics"."group", "topics"."created_at", "topics"."updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact"
+key = "L44"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lessons".* FROM "lessons" INNER JOIN "lessons_students" ON "lessons"."id" = "lessons_students"."lesson_id" WHERE "lessons_students"."student_id" = 1'
+loco = 'SELECT "lessons"."id", "lessons"."name" FROM "lessons" INNER JOIN "lessons_students" ON "lessons"."id" = "lessons_students"."lesson_id" WHERE "lessons_students"."student_id" = ?'
+
+[[equivalent]]
+test = "habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact"
+key = "L59"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = 1'
+loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'

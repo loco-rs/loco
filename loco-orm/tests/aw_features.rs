@@ -10,11 +10,21 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "aw_captains")]
+#[model(table = "aw_captains", callbacks)]
 #[has_one(ship: Ship, foreign_key = captain_id)]
 pub struct Captain {
     pub id: Id<Captain>,
     pub name: Option<String>,
+}
+
+/// `before_destroy { raise unless ship.nil? }`: the hook reads the captain's ship.
+impl Callbacks for Captain {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        if self.related(Captain::ship).exists(db).await? {
+            return Err(Error::aborted::<Captain>(Op::Delete));
+        }
+        Ok(())
+    }
 }
 
 #[model(table = "aw_ships")]
@@ -100,6 +110,30 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "no read when the held target is none: {sent:?}"
     );
     assert_eq!(Ship::find(kept.id, db).await?.captain_id, Some(other.id));
+
+    // `before_delete_in` reads through the delete's executor: a captain with a ship stays.
+    let refused = other.clone().delete(db).await;
+    assert!(
+        matches!(refused, Err(Error::Aborted { .. })),
+        "a captain with a ship is not deleted: {refused:?}"
+    );
+    assert_eq!(
+        Captain::query()
+            .filter(Captain::id.eq(other.id))
+            .count(db)
+            .await?,
+        1
+    );
+    // ... and one without goes.
+    let lonely = Captain::new().name("Lonely").create(db).await?;
+    lonely.clone().delete(db).await?;
+    assert_eq!(
+        Captain::query()
+            .filter(Captain::id.eq(lonely.id))
+            .count(db)
+            .await?,
+        0
+    );
     Ok(())
 }
 

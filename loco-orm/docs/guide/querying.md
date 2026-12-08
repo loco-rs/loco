@@ -5429,4 +5429,20 @@ Assigning the held record sends nothing. Any other record replaces the held one 
 record is written. `set` is the same assignment for an owner that holds nothing: it reads the
 current target first.
 
+**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
+with the executor the delete runs on, so a hook can look at the record's associations (Rails
+`before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
+`before_delete` and before the chain's `before_destroy` callbacks.
+
+```rust,ignore
+impl Callbacks for Lesson {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        if self.related(Lesson::students).exists(db).await? {
+            return Err(Error::aborted::<Lesson>(Op::Delete));
+        }
+        Ok(())
+    }
+}
+```
+
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
