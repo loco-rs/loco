@@ -428,9 +428,10 @@ async fn associations__join_model__test_has_many_with_piggyback() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
-    let category = Category::find(3, &tx).await.unwrap();
-    let rows = category
-        .related(Category::authors)
+    // A through relation's scope holds only the target, so the join is spelled out from `Author`.
+    let rows = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(Id::new(3)))
         .select((Author::id, Categorization::post_id))
         .order_by(Author::id)
         .limit(1)
