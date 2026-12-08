@@ -414,6 +414,10 @@ pub mod assoc {
     use loco_orm::Model;
 
     pub mod a3;
+    pub mod bm_a;
+    pub mod bm_b;
+    pub mod bm_c;
+    pub mod bm_d;
     /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
     pub mod hb;
     pub mod a5;
