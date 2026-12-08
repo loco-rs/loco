@@ -18,6 +18,9 @@ help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>
    | |__________________________________`(O1, O2, O3)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3)>`
    |                                    `(O1, O2, O3, O4)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4)>`
 ...
+   |   impl<S> IntoOrder<S, ()> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()` implements `loco_orm::expr::IntoOrder<S, ()>`
+...
    |   order_tuple!((O1, I1), (O2, I2));
    |   -------------------------------- in this macro invocation
    |   order_tuple!((O1, I1), (O2, I2), (O3, I3));

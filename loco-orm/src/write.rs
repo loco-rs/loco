@@ -2259,7 +2259,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             }
         }
         let notes = query.annotations.clone();
-        let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        let never = query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
@@ -2817,7 +2817,7 @@ async fn delete_matching_mode<M: Model, E: Executor>(
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let notes = query.annotations.clone();
-    let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+    let never = query.filter.as_ref().is_some_and(Node::matches_nothing);
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     if never {
         return Ok(0);

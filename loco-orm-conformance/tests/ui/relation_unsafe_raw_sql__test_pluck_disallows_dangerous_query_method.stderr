@@ -7,6 +7,7 @@ error[E0277]: the trait bound `(post::title, &str): loco_orm::query::Projection<
    |                           required by a bound introduced by this call
    |
    = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
+             `()` implements `loco_orm::query::Projection<S, ()>`
              `(P1, P2)` implements `loco_orm::query::Projection<S, (I1, I2)>`
              `(P1, P2, P3)` implements `loco_orm::query::Projection<S, (I1, I2, I3)>`
              `(P1, P2, P3, P4)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4)>`
