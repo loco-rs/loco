@@ -1718,6 +1718,57 @@ projection_tuple!(
     (P8, I8)
 );
 
+projection_tuple!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8),
+    (P9, I9)
+);
+projection_tuple!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8),
+    (P9, I9),
+    (P10, I10)
+);
+projection_tuple!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8),
+    (P9, I9),
+    (P10, I10),
+    (P11, I11)
+);
+projection_tuple!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8),
+    (P9, I9),
+    (P10, I10),
+    (P11, I11),
+    (P12, I12)
+);
+
 fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
     let mut index = 0;
     P::decode(row, &mut index)

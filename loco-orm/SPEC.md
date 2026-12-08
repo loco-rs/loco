@@ -872,7 +872,7 @@ impl<M: Model, S, G> Grouped<M, S, G> {
 }
 ```
 
-A projection is one expression or a tuple of up to 16; its output is the tuple of
+A projection is one expression or a tuple of up to 12 (D247: 9 to 12 added; the 16 this line promised was never built); its output is the tuple of
 their Rust types, `Option<T>` where the expression is nullable or comes from a
 left-joined model:
 

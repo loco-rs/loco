@@ -43,6 +43,7 @@ pub struct Omg {
     pub lol: Option<String>,
     #[column(name = "bool")]
     pub bool_: Option<bool>,
+    #[timestamp(none)]
     pub created_at: Option<Date>,
     pub karma: Option<i64>,
     pub income: Option<Decimal>,
