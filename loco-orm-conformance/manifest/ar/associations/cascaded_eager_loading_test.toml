@@ -227,8 +227,8 @@ ruby = "test_eager_association_loading_with_recursive_cascading_four_levels_has_
 class = "CascadedEagerLoadingTest"
 kind = "def"
 status = "port"
-tags = ["t1f:was:deferred(habtm)"]
 decision = "D61"
+tags = ["t1f:was:deferred(habtm)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_interdependent_one_level_and_two_levels"

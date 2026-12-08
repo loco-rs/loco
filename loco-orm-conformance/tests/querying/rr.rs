@@ -75,7 +75,7 @@ async fn calculations__test_pluck_loaded_relation_aliased_attribute() {
         .unwrap();
     // `assert_queries_count(0) { companies.pluck(:new_name) }`
     let (names, sql) = capture(async { companies.pluck(MsCompany::new_name) }).await;
-    check("L1414/0:assert_equal", &names);
+    check("L1414/0:assert_equal", &names.unwrap());
     check("L1414/3:assert_equal", &sql.statements.len());
 }
 
@@ -91,7 +91,7 @@ async fn calculations__test_pick_loaded_relation_aliased_attribute() {
         .unwrap();
     // `assert_no_queries { companies.pick(:new_name) }`
     let (name, sql) = capture(async { companies.pick(MsCompany::new_name) }).await;
-    check("L1471/0:assert_equal", &name);
+    check("L1471/0:assert_equal", &name.unwrap());
     check("L1471/3:assert_equal", &sql.statements.len());
 }
 

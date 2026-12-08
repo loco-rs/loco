@@ -1531,6 +1531,9 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
         rails
     };
     let mut problems = String::new();
+    if rails.is_empty() && sql.statements.is_empty() {
+        problems.push_str("an empty capture on both sides compares nothing\n");
+    }
     if rails.len() != sql.statements.len() {
         let _ = writeln!(
             problems,

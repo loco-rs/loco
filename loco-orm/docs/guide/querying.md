@@ -5433,6 +5433,7 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
+
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5492,7 +5493,8 @@ rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comme
 A column of another model, an expression or a name does not compile (use `select` for a tuple of
 typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
-Rails `size` and whose `all().len()` is `length`.
+Rails `size` (which loads the target for a grouped relation; the count is the same number) and whose
+`all().len()` is `length`.
 
 **A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
 `Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
@@ -5511,8 +5513,8 @@ let ids = Post::filter(Post::tags_count.gt(1))
 select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
 
 **A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
-`loaded.pluck(Company::new_name)` and `loaded.pick(..)` send no statement; an aliased attribute is a second
-const of the column.
+`loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
+const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 `tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
 ## 136. Eager loading and preload statement shape (EP, D248)
@@ -5625,7 +5627,6 @@ is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext
 came from another scope. Two files with one version or one name are `Error::Configuration`.
 
 `tests/mi_features.rs` runs this page (`guide_migration_files`).
-
 
 
 
@@ -5776,3 +5777,50 @@ let shop = graph.save(db).await?;
 # let _ = shop;
 # Ok(()) }
 ```
+## 146. Precision and the attributes API (VI, D266)
+
+**Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the
+value is truncated to `n` fractional digits when it is assigned, so what the draft holds is what the database
+stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
+rejects more than six digits with Rails' message.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(precision = 3)]
+    pub starts_at: Option<NaiveDateTime>,
+}
+let event = Event::new().starts_at(time_with_nanos(123_456_789));
+assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
+```
+
+**Attributes.** Rails' `attribute :name, :type, default:` has two halves here. The default is
+`#[column(initial = f)]` (`f` is a path to a function returning the value, called again for every `new()`, so a counter
+or a clock works like Rails' proc default; `Model::column_defaults()` lists them). The type is an
+`Attr<T: AttributeType>` field: `IntegerAttr<f64>` casts `"1.9"` to `1`, `FloatAttr` to `1.9`, `StringAttr<LIMIT>` carries
+a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
+is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(initial = five_hundred)]
+    pub score: Option<Attr<IntegerAttr<f64>>>,
+    pub label: Option<Attr<StringAttr<5>>>,
+}
+assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
+let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
+assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
+```
+
+`Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
+`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
+`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
+`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+
+Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
+subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
+
+

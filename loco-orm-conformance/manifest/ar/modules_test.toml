@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/modules_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "modules__test_module_spanning_associations"

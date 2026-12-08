@@ -185,21 +185,37 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
 impl<M: Model> Loaded<M> {
     /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
     /// relation reads the records, not the table).
-    #[must_use]
-    pub fn pluck<C: Column<Model = M>>(&self, column: C) -> Vec<<C::Null as Nullability>::Wrap<C::Type>> {
-        self.records()
-            .iter()
-            .filter_map(|row| {
-                <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column))
-            })
-            .collect()
+    ///
+    /// # Errors
+    /// `Decode` when a row holds NULL in a column typed NOT NULL.
+    pub fn pluck<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Vec<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records().iter().map(|row| read::<M, C>(row, column)).collect()
     }
 
     /// The value of `column` in the first loaded row (Rails `pick`); `None` for no rows.
-    #[must_use]
-    pub fn pick<C: Column<Model = M>>(&self, column: C) -> Option<<C::Null as Nullability>::Wrap<C::Type>> {
-        self.records().first().and_then(|row| {
-            <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column))
-        })
+    ///
+    /// # Errors
+    /// `Decode` when the row holds NULL in a column typed NOT NULL.
+    pub fn pick<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Option<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records().first().map(|row| read::<M, C>(row, column)).transpose()
     }
+}
+
+fn read<M: Model, C: Column<Model = M>>(
+    row: &M,
+    column: C,
+) -> crate::error::Result<<C::Null as Nullability>::Wrap<C::Type>> {
+    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(|| {
+        crate::error::Error::Decode {
+            model: M::NAME,
+            column: C::NAME.to_owned(),
+            message: "NULL in a column typed NOT NULL".to_owned(),
+        }
+    })
 }

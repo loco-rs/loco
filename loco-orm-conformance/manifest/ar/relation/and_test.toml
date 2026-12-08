@@ -31,4 +31,3 @@ class = "ActiveRecord::AndTest"
 kind = "def"
 status = "port"
 tags = ["d212:was:compile-fail"]
-

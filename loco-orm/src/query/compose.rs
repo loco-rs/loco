@@ -232,7 +232,9 @@ impl<M: Model + Shaped> Query<M, M, ()> {
     /// `Post.select(:join).from(Post.select("id AS join"))`, D247): `SELECT … FROM (<select>) AS
     /// "<M::TABLE>"`. `M` is a shape model (no table of its own) whose fields are the select's
     /// row, as for [`cte`](Self::cte); unlike [`from_query`](Query::from_query) the derived table
-    /// need not carry the columns of the model it was read from.
+    /// need not carry the columns of the model it was read from. Only the select's row tuple is
+    /// checked against `M::Row` (types, in order), not the names its columns carry: a select that
+    /// names other columns than `M`'s still compiles, and the database reports a column that is missing.
     #[must_use]
     pub fn derived<S>(select: Select<S, M::Row>) -> Self {
         let mut query = Self::new();
