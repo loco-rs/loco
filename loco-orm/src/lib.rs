@@ -87,7 +87,7 @@ pub use model::{
 };
 pub use query::{
     exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Cursor, PrimaryKey, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
+    InQuery, Loaded, Loading, Locked, OrNew, Page, Partial, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
 pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};

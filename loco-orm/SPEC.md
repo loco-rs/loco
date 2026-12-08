@@ -1141,6 +1141,15 @@ pub fn recursive<B, F>(base: Select<B, Tuple>, step: F) -> Query<Self>
 
 Self-referential relations get the two common recursive queries directly (§5.6).
 
+D247 (unit MS). `Query::select_partial(cols)` (a column or a tuple of up to 8 columns of the query's own model)
+returns `Select<S, Partial<M>>`: a row that knows which columns it carries (`attribute_names`, `has`, `len`) and reads one
+at its own type with `get(C)`; a column the select did not name is `Error::MissingAttribute { model, column }` (Rails
+`MissingAttributeError`). `Query::from_cte(&cte)` attaches a common table and reads it as the model's own table
+(`FROM "cte" AS "model_table"`; Rails `with(..).from("cte AS table")`); `merge` takes it, and two CTEs of one name
+with different definitions are both sent (the database decides). `Query::<M>::derived(select)` reads a select as a
+derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Loaded::pluck(col)` / `pick(col)`
+read a loaded relation's rows, no statement.
+
 ### 4.12 Raw SQL
 
 ```rust

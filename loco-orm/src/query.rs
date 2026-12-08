@@ -9,6 +9,8 @@ mod load_async;
 mod loaded;
 pub use loaded::Loaded;
 mod merge;
+mod partial;
+pub use partial::Partial;
 mod readonly;
 pub use readonly::{Readonly, ReadonlyQuery};
 pub(crate) use merge::merge_terms;
