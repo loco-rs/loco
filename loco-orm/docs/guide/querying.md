@@ -5044,3 +5044,28 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 136. Eager loading and preload statement shape (EP, D248)
+
+**A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
+->(author) { where(..) }` is `scope_with = |q, owner| ..`. `with(..)` of it sends the owners' statement
+and one statement per distinct owner key, each read as `record.related(..)` reads it; `eager_load`
+of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
+instance dependent scopes is not supported."), since a join cannot see one owner at a time.
+
+```rust
+let shops = Shop::query().with(Shop::own_items).order_by(Shop::id).all(db).await?;
+let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
+// `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
+```
+
+**A limit over a joined collection cuts parents, not rows.** `eager_load(Post::author)` with a
+`join` / `left_join` along a `has_many`, then `limit(n)`, picks the parents' keys first, as Rails'
+`limited_ids_for` does. An eager load of a single relation with no collection join keeps the plain limit.
+
+**Loaded rows cannot be asked again.** A relation's accessor exists only on a row read with that relation
+(`.with(..)`), and it is a plain method with no executor: a "no queries" read of it is guaranteed by the
+types, so Rails' `assert_no_queries { record.assoc }` rows are `na(R17)` under D205 with a trybuild probe.
+A pool for `rel.available(..)` is typed by the relation, so a row of another model cannot be handed in.
+
+`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`).
