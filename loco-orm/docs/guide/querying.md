@@ -6250,7 +6250,7 @@ Rails' `dependent: :restrict_with_error` refuses to destroy a parent that still 
 parent's `errors` instead of raising. Here the same option answers the destroy with `Err(Error::Validation)`; nothing is
 deleted, and the message is Rails' base error:
 
-```rust
+```rust,ignore
 #[model(table = "firms")]
 #[has_many(clients: Client, dependent = restrict_with_error)]
 #[has_one(account: Account, dependent = restrict_with_error)]
