@@ -1,6 +1,6 @@
 {
- "verify": 84,
- "asof": "2026-12-08 20:13 UTC: verify 84 green (TG triage merged, 6 rows n/a); wave 2 units AG AH QR BE SR IN in review",
+ "verify": 86,
+ "asof": "2026-12-08 22:35 UTC: verify 86 green (QR batch 2 merged); BE batch 2 GREEN queued for verify 87; AG, AH, SR, IN verifying",
  "hist": [
   [
    16,
@@ -321,6 +321,16 @@
    84,
    4625,
    4776
+  ],
+  [
+   85,
+   4640,
+   4791
+  ],
+  [
+   86,
+   4655,
+   4806
   ]
  ],
  "units": [
@@ -387,32 +397,32 @@
   [
    "AG",
    "Association writes (D392)",
-   "In review"
+   "Batch 1 merged (v85); batch 2 verifying"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "In review"
+   "Accepted, verifying"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "In review"
+   "Batch 2 merged (v86); batch 3 building"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "Accepted, verifying"
+   "Batch 2 GREEN, queued for v87; batch 3 building"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "In review"
+   "Verifying"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "Building"
+   "Verifying"
   ]
  ],
  "kpis": [
@@ -423,7 +433,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,625/4,982 SQLite, 4,776/5,145 Postgres (98% target)",
+   "4,655/4,987 SQLite, 4,806/5,150 Postgres (98% target)",
    "not met"
   ],
   [
@@ -433,7 +443,7 @@
   ],
   [
    "4 No false passes",
-   "0 of 5,033 still pass when broken",
+   "0 of 5,038 still pass when broken",
    "met"
   ],
   [

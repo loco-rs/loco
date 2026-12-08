@@ -75,11 +75,27 @@ async fn associations__extension__test_extension_with_scopes() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_restrict_with_error() {
-    // Rails L278: restrict-with-error
-    if gap("restrict-with-error") {
-        return;
-    }
-    unreachable!("known gap: restrict-with-error");
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorOne as Firm;
+    use loco_orm_conformance::ar::assoc::e3::EAccount;
+    use loco_orm_conformance::ar::assoc::AsRails;
+    let cx = Cx::new(&["accounts", "companies"]).await;
+    let tx = cx.tx().await;
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    let account = firm
+        .assoc(Firm::account)
+        .create(EAccount::new().credit_limit(10), &tx)
+        .await
+        .unwrap();
+    check("L282", &Some(AsRails(&account)));
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = destroyed.as_ref().err().and_then(Error::validation).unwrap();
+    check("L286/0:assert", &!errors.full_messages().is_empty());
+    check("L287", &errors.full_messages().first());
+    check(
+        "L288",
+        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+    );
+    check("L289", &firm.related(Firm::account).exists(&tx).await.unwrap());
 }
 
 #[tokio::test]

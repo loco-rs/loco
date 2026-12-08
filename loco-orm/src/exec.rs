@@ -34,7 +34,7 @@ use tx_options::BeginPlan;
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{NoTouch, Suppressed};
-pub(crate) use guard::AsyncLoad;
+pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,

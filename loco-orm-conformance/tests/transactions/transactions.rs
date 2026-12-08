@@ -13,6 +13,7 @@
 
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::schema::b::Book;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -827,31 +828,61 @@ fn gap(slug: &str) -> bool {
 }
 
 // `add_cancelling_before_{destroy,validation,save}_with_db_side_effect_to_topic` defines a
-// `before_*` callback that runs `Book.create` and then `throw :abort`: the rows assert the
-// extra `Book` is rolled back with the cancelled write. A `before_*` hook gets the draft or
-// the row and no executor, so it cannot write (`before-hook-write`).
+// `before_*` callback that runs `Book.create` and then `throw :abort`: the extra `Book` is
+// rolled back with the cancelled write (D395: the hook gets the write's executor).
+async fn book_count(db: &impl Executor) -> i64 {
+    Book::query().count(db).await.unwrap()
+}
+
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeDestroyTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    let status = first.clone().delete(&tx).await.is_ok();
+    check("L677", &status);
+    BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L679", &(before == book_count(&tx).await));
 }
 
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeSaveTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    let status = first
+        .change()
+        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .update(&tx)
+        .await
+        .is_ok();
+    check("L689", &status);
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L690", &reloaded.author_name);
+    check("L691", &(book_count(&tx).await - before));
 }
 
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter_2() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeSaveTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    // `save!` raises RecordNotSaved when a before callback aborts.
+    let raised = first
+        .change()
+        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .update(&tx)
+        .await;
+    drop(raised);
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L705", &reloaded.author_name);
+    check("L706", &(book_count(&tx).await - before));
 }
 
 // ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------

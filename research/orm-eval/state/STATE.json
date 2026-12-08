@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 84 green (wave 2 launched; TG triage D397 merged: 6 rows n/a, stubs removed; unit IN D398 launched); next: review and merge GREEN wave 2 units AG AH QR BE SR IN; coordinator re-records 24 recorder-only oracle-opaque-value rows",
+ "step": "86 verify 86 green (QR D394 update_each/update_ids batch merged); next: merge GREEN units BE bcbdbb9, AG 75a5ed3, AH 759b359, SR, IN, QR into verify 87",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 84,
+ "last_green": 86,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
