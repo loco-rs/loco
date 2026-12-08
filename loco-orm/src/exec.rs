@@ -459,13 +459,16 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
 }
 
-type Callback = Box<dyn FnOnce() -> Result<()> + Send>;
+type Callback = Box<dyn FnOnce(crate::error::Op) -> Result<()> + Send>;
 
 /// Work queued on a transaction by a write: what to run when it commits and what to
 /// run when the write is taken back. Not an API.
 #[doc(hidden)]
-#[derive(Default)]
 pub struct Deferred {
+    /// The row the write touched (table and key), when it has a key: writes to one row
+    /// from separate instances run their commit callbacks once, for the last instance.
+    identity: Option<(&'static str, String)>,
+    op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
     on_rollback: Option<Callback>,
@@ -474,34 +477,80 @@ pub struct Deferred {
 impl Deferred {
     #[doc(hidden)]
     pub fn new(
-        on_commit: impl FnOnce() -> Result<()> + Send + 'static,
-        on_rollback: impl FnOnce() -> Result<()> + Send + 'static,
+        op: crate::error::Op,
+        on_commit: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
+        on_rollback: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
     ) -> Self {
         Self {
+            identity: None,
+            op,
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
             on_rollback: Some(Box::new(on_rollback)),
         }
     }
 
+    /// Name the row this write touched.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn of(mut self, table: &'static str, key: String) -> Self {
+        self.identity = Some((table, key));
+        self
+    }
+
     /// What runs just before the `COMMIT` statement.
     #[doc(hidden)]
     #[must_use]
-    pub fn before(mut self, before_commit: impl FnOnce() -> Result<()> + Send + 'static) -> Self {
+    pub fn before(
+        mut self,
+        before_commit: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
+    ) -> Self {
         self.before_commit = Some(Box::new(before_commit));
         self
     }
 
     fn before_committing(&mut self) -> Result<()> {
-        self.before_commit.take().map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.before_commit.take().map_or(Ok(()), |f| f(op))
     }
 
     fn committed(self) -> Result<()> {
-        self.on_commit.map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.on_commit.map_or(Ok(()), |f| f(op))
     }
 
     fn rolled_back(self) -> Result<()> {
-        self.on_rollback.map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.on_rollback.map_or(Ok(()), |f| f(op))
+    }
+
+    /// One entry per row: the last write's callbacks stand for all of them, with the
+    /// operation the row went through (a create stays a create, a delete wins), as Rails
+    /// runs a row's commit callbacks once.
+    fn dedupe(queue: Vec<Self>) -> Vec<Self> {
+        use crate::error::Op;
+        let mut out: Vec<Self> = Vec::with_capacity(queue.len());
+        for mut d in queue {
+            let Some(id) = d.identity.clone() else {
+                out.push(d);
+                continue;
+            };
+            match out.iter().position(|e| e.identity.as_ref() == Some(&id)) {
+                Some(at) => {
+                    let first = out.remove(at);
+                    d.op = if first.op == Op::Delete || d.op == Op::Delete {
+                        Op::Delete
+                    } else if first.op == Op::Create {
+                        Op::Create
+                    } else {
+                        Op::Update
+                    };
+                    out.push(d);
+                }
+                None => out.push(d),
+            }
+        }
+        out
     }
 }
 
@@ -2090,8 +2139,10 @@ impl Transaction<'_> {
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
-            on_commit: Some(Box::new(move || {
+            on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -2102,9 +2153,11 @@ impl Transaction<'_> {
     /// Run `f` after the transaction rolled back, or failed to commit.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
             on_commit: None,
-            on_rollback: Some(Box::new(move || {
+            on_rollback: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -2150,6 +2203,7 @@ impl Transaction<'_> {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
+        deferred = Deferred::dedupe(deferred);
         let mut sent = Ok(());
         let queued = if tx.is_pending() { Vec::new() } else { queued };
         for sql in queued {
@@ -2411,8 +2465,10 @@ impl Savepoint<'_> {
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
-            on_commit: Some(Box::new(move || {
+            on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -2423,9 +2479,11 @@ impl Savepoint<'_> {
     /// Run `f` when this savepoint, or the transaction around it, rolls back.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
             on_commit: None,
-            on_rollback: Some(Box::new(move || {
+            on_rollback: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),

@@ -237,7 +237,7 @@ async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called
     let project = CbProject::new().create(&tx).await.expect("create!");
     let alice = CbDeveloper::new().name("alice");
     // `rec.developers_with_callbacks << alice`: `before_add` hears a record with no id yet.
-    project
+    let alice = project
         .assoc(CbProject::developers_with_callbacks)
         .create(alice, &tx)
         .await
@@ -245,7 +245,8 @@ async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called
     let log = take_cb_log();
     check("L140", &log.first().is_some());
     check("L141", &log.first().is_some_and(|entry| entry == "before_adding<new>"));
-    check("L142", &log.last().is_some_and(|entry| entry.starts_with("after_adding")));
+    // the pushed record is stored now: it has an id (`assert_not_predicate alice, :new_record?`)
+    check("L142", &(*alice.id.get() > 0));
 }
 
 #[tokio::test]
@@ -290,6 +291,8 @@ async fn associations__callbacks__test_has_and_belongs_to_many_does_not_fire_cal
 async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // loco has no build-time attach: the graph runs the callbacks once, at the save, so the log
+    // read after it is Rails' L191 log, and it is not extended by a second run (L194).
     let saved = Graph::create(CbProject::new().name("Callbacks"))
         .habtm(CbProject::developers_with_callbacks, CbDeveloper::new().name("Jack"))
         .save(&tx)

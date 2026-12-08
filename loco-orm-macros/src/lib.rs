@@ -3355,6 +3355,28 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let counted_parents: Vec<Tokens> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::BelongsTo)
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let target = &relation.target;
+                Some(quote! {
+                    (
+                        <#target as #p::Model>::TABLE,
+                        #p::counter_column::<#target, _>(<#target>::#column),
+                    )
+                })
+            })
+            .collect();
+        let counted_fn = (!counted_parents.is_empty()).then(|| {
+            quote! {
+                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                    ::std::vec![#(#counted_parents),*]
+                }
+            }
+        });
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
@@ -3879,6 +3901,7 @@ impl<'a> Generator<'a> {
                 #address
                 #touches
                 #counts
+                #counted_fn
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;

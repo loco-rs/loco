@@ -241,6 +241,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const COUNTS: bool = false;
 
+    /// `(parent table, count column)` of each `belongs_to(.., counter_cache = field)`: the
+    /// counters this model already moves, so a `has_many` that names the same column does not
+    /// count the row twice (Rails `inverse_updates_counter_cache?`).
+    #[doc(hidden)]
+    fn __counted_parents() -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
     /// Move the counters of the parents: `delta` 1 for a create, -1 for a delete, 0 for an
     /// update (then `old` is the record before it).
     #[doc(hidden)]

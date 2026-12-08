@@ -5734,3 +5734,13 @@ impl Callbacks for Lesson {
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
 
+
+### 140.5 Collection counters and commit-callback dedupe (AW round 3)
+
+A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
+`destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
+rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` already keeps the same
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
+not wired yet. Inside a transaction, writes to one row from separate instances run their
+`after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
+update is one `Create` hearing the final state, and a delete wins over any other op.

@@ -125,7 +125,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         1
     );
     // The hook sees rows written earlier in the same, uncommitted transaction.
-    db.transaction(async |tx| {
+    let undone = db.transaction(async |tx| {
         let pending = Captain::new().name("Pending").create(tx).await?;
         Ship::new().name("pending ship").captain_id(pending.id).create(tx).await?;
         let refused = pending.clone().delete(tx).await;
@@ -137,9 +137,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Captain::query().filter(Captain::id.eq(pending.id)).count(tx).await?,
             1
         );
+        // the block is rolled back: the probe leaves no row behind
+        tx.set_rollback_only();
         Ok::<_, Error>(())
     })
-    .await?;
+    .await;
+    undone?;
+    assert_eq!(Captain::query().filter(Captain::name.eq("Pending")).count(db).await?, 0);
     // ... and one without goes.
     let lonely = Captain::new().name("Lonely").create(db).await?;
     lonely.clone().delete(db).await?;

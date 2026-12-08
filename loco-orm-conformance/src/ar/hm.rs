@@ -146,6 +146,36 @@ pub struct HmTopic {
 }
 crate::ser_model!(HmTopic);
 
+fn rejected(q: Query<HmRejectedTopic>) -> Query<HmRejectedTopic> {
+    q.filter(HmRejectedTopic::approved.eq(false))
+}
+
+/// `DefaultRejectedTopic < Topic` (`default_scope { where(approved: false) }`), with
+/// `Topic#approved_replies` (`has_many :approved_replies, -> { approved }, class_name: "Reply",
+/// foreign_key: "parent_id", counter_cache: "replies_count"`).
+#[model(table = "topics", default_scope = rejected)]
+#[has_many(approved_replies: HmApprovedReply, foreign_key = parent_id, counter_cache = replies_count, scope = |q| q.filter(HmApprovedReply::approved.eq(true)))]
+pub struct HmRejectedTopic {
+    pub id: Id<HmRejectedTopic>,
+    pub title: Option<String>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+}
+crate::ser_model!(HmRejectedTopic);
+
+/// `Reply` as `approved_replies` reads it.
+#[model(table = "topics")]
+pub struct HmApprovedReply {
+    pub id: Id<HmApprovedReply>,
+    pub title: Option<String>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    pub parent_id: Option<Id<HmRejectedTopic>>,
+}
+crate::ser_model!(HmApprovedReply);
+
 /// `Author`: `has_many :essays, primary_key: :name, as: :writer` (`writer_id` holds the author's
 /// name; the `writer_type` test is the relation's own filter).
 #[model(table = "authors")]

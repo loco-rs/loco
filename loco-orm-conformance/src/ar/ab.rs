@@ -11,10 +11,16 @@ use crate::ar::assoc::k1::Toy;
 #[model(table = "posts")]
 #[has_many(taggings: CountingTagging, as = taggable)]
 #[has_many(tags: AbTag, through = taggings, source = tag)]
+#[has_many(taggings_with_delete_all: CountingTagging, as = taggable, dependent = delete_all, counter_cache = taggings_with_delete_all_count)]
+#[has_many(taggings_with_destroy: CountingTagging, as = taggable, dependent = delete, counter_cache = taggings_with_destroy_count)]
 pub struct CountedTaggedPost {
     pub id: Id<CountedTaggedPost>,
     #[column(default)]
     pub tags_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
 }
 crate::ser_model!(CountedTaggedPost);
 

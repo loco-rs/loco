@@ -339,8 +339,14 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     })
     .await;
     check("L726", &(sql.statements.len() + WRAP));
-    // `Firm.new.account = account` (L728) has no counterpart: an unsaved owner has no
-    // relation to write through (SPEC §12 rows 6-8).
+    // `Firm.new.account = account` (L728): an unsaved owner has no relation to write through
+    // (SPEC §12 rows 6-8); its counterpart is the graph that attaches an account to a new firm,
+    // which sends nothing until it is saved.
+    let (_graph, sql) = capture(async {
+        Graph::create(AwFirm::new()).has_one(AwFirm::account, AwAccount::new())
+    })
+    .await;
+    check("L728", &sql.statements.len());
 }
 
 #[tokio::test]
