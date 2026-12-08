@@ -2294,26 +2294,47 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             ));
         }
     }
-    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints` and
-    // raises when it cannot (`derive_fk_query_constraints`); the foreign key is written here, so the
-    // cases that raise are the ones that leave it out (D251).
+    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
+    // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
+    // primary key; the key's place takes `<owner>_<key>` and the other column keeps its name on the
+    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
     if !args.constraints.is_empty() {
         let owner = item.ident.to_string();
         let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
-        for relation in relations.iter().filter(|r| {
+        for relation in relations.iter_mut().filter(|r| {
             matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
                 && r.foreign_key.is_none()
                 && r.through.is_none()
                 && r.morph_as.is_none()
+                && r.primary_key.is_none()
         }) {
-            let message = if args.constraints.len() > 2 {
-                format!("The query constraints list on the `{owner}` model has more than 2 attributes. Rails is unable to derive the foreign key; write `foreign_key = (..)` on `{}`", relation.name)
-            } else if !key_name.as_ref().is_some_and(|k| args.constraints.contains(k)) {
-                format!("The query constraints on the `{owner}` model do not include the primary key, so the foreign key of `{}` cannot be derived; write `foreign_key = (..)`", relation.name)
-            } else {
-                format!("the foreign key of `{}` is not derived from the query constraints of `{owner}`: write `foreign_key = (..)`", relation.name)
+            if args.constraints.len() > 2 {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints list on the `{owner}` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            }
+            let Some(key) = key_name.as_ref().filter(|k| args.constraints.contains(k)) else {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
             };
-            return Err(Error::new(relation.name.span(), message));
+            let derived = format_ident!("{}_{}", snake_case(&owner), key);
+            let fks: Vec<Ident> = args
+                .constraints
+                .iter()
+                .map(|c| if c == key { derived.clone() } else { c.clone() })
+                .collect();
+            if fks.len() == 1 {
+                // One constraint, the key: the ordinary one-column link.
+                relation.foreign_key = Some(fks[0].clone());
+            } else {
+                relation.foreign_key = Some(fks[0].clone());
+                relation.foreign_key_rest = fks[1..].to_vec();
+                relation.primary_key = Some(args.constraints[0].clone());
+                relation.primary_key_rest = args.constraints[1..].to_vec();
+            }
         }
     }
     if args.keyless && !keys.is_empty() {

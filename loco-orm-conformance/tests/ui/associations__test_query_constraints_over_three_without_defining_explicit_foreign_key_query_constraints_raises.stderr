@@ -1,4 +1,4 @@
-error: The query constraints list on the `BlogPost` model has more than 2 attributes. Rails is unable to derive the foreign key; write `foreign_key = (..)` on `comments`
+error: The query constraints list on the `BlogPost` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `comments`. You need to explicitly define the query constraints for this association.
  --> tests/ui/associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises.rs:7:12
   |
 7 | #[has_many(comments: Comment)]

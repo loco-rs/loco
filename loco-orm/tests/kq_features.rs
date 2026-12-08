@@ -46,7 +46,11 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 8] = [
+const SQLITE_DDL: [&str; 12] = [
+    "CREATE TABLE kq_threads (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, thread_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_posts2 (blog_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (blog_id, id))",
+    "CREATE TABLE kq_remarks2 (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, post_id INTEGER, body TEXT)",
     "CREATE TABLE kq_writers (id INTEGER PRIMARY KEY AUTOINCREMENT)",
     "CREATE TABLE kq_articles (id INTEGER PRIMARY KEY AUTOINCREMENT, writer_id INTEGER NOT NULL)",
     "CREATE TABLE kq_remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL)",
@@ -56,7 +60,15 @@ const SQLITE_DDL: [&str; 8] = [
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
 ];
-const POSTGRES_DDL: [&str; 16] = [
+const POSTGRES_DDL: [&str; 24] = [
+    "DROP TABLE IF EXISTS kq_threads",
+    "DROP TABLE IF EXISTS kq_replies",
+    "DROP TABLE IF EXISTS kq_posts2",
+    "DROP TABLE IF EXISTS kq_remarks2",
+    "CREATE TABLE kq_threads (id bigserial PRIMARY KEY, blog_id integer NOT NULL)",
+    "CREATE TABLE kq_replies (id bigserial PRIMARY KEY, blog_id integer NOT NULL, thread_id bigint NOT NULL)",
+    "CREATE TABLE kq_posts2 (blog_id integer NOT NULL, id bigint NOT NULL, PRIMARY KEY (blog_id, id))",
+    "CREATE TABLE kq_remarks2 (id bigserial PRIMARY KEY, blog_id integer, post_id bigint, body text)",
     "DROP TABLE IF EXISTS kq_writers",
     "DROP TABLE IF EXISTS kq_articles",
     "DROP TABLE IF EXISTS kq_remarks",
@@ -255,6 +267,38 @@ pub struct Remark {
     pub article_id: Id<Article>,
 }
 
+/// A foreign key derived from `query_constraints` (Rails `derive_fk_query_constraints`): the key's place
+/// takes `<owner>_<key>` and the other constraint column keeps its name on the target.
+#[model(table = "kq_threads", query_constraints = (blog_id, id))]
+#[has_many(replies: Reply)]
+pub struct Thread {
+    pub id: Id<Thread>,
+    pub blog_id: i32,
+}
+
+#[model(table = "kq_replies")]
+pub struct Reply {
+    pub id: Id<Reply>,
+    pub blog_id: i32,
+    pub thread_id: Id<Thread>,
+}
+
+/// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
+#[model(table = "kq_posts2", key = (blog_id, id))]
+pub struct Post2 {
+    pub blog_id: i32,
+    pub id: i64,
+}
+
+#[model(table = "kq_remarks2")]
+#[belongs_to(post: Post2, foreign_key = (blog_id, post_id))]
+pub struct Remark2 {
+    pub id: Id<Remark2>,
+    pub blog_id: Option<i32>,
+    pub post_id: Option<i64>,
+    pub body: Option<String>,
+}
+
 /// A nullable key component: the key is `(Option<i32>, i64)`, a NULL component is `IS NULL` in
 /// `find`, `reload`, `update`, `delete` and a key list, and a row with one is read back.
 async fn guide_nullable_key(db: &Db) -> Result<()> {
@@ -337,6 +381,53 @@ async fn guide_draft_disable_joins(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// The derived link: `blog_id` and `thread_id` both name the owner, so a reply of another blog with the
+/// same thread id is not the thread's.
+async fn guide_derived_fk(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let thread = Thread::new().blog_id(1).create(db).await?;
+    let other = Thread::new().blog_id(2).create(db).await?;
+    let mine = Reply::new()
+        .blog_id(1)
+        .thread_id(thread.id)
+        .create(db)
+        .await?;
+    Reply::new()
+        .blog_id(2)
+        .thread_id(thread.id)
+        .create(db)
+        .await?;
+    let theirs = Reply::new()
+        .blog_id(2)
+        .thread_id(other.id)
+        .create(db)
+        .await?;
+    let (held, sql) = sent(&log, thread.related(Thread::replies).all(db)).await?;
+    assert_eq!(held, [mine]);
+    assert!(
+        sql[0].contains(r#""kq_replies"."blog_id" = "#)
+            && sql[0].contains(r#""kq_replies"."thread_id" = "#),
+        "{sql:?}"
+    );
+    assert_eq!(other.related(Thread::replies).all(db).await?, [theirs]);
+    Ok(())
+}
+
+/// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
+async fn guide_draft_set(db: &Db) -> Result<()> {
+    let post = Post2::new().blog_id(4).id(9).create(db).await?;
+    let draft = Remark2::new()
+        .blog_id(Some(1))
+        .body("x")
+        .set(Remark2::post, &post);
+    let remark = draft.create(db).await?;
+    assert_eq!((remark.blog_id, remark.post_id), (Some(4), Some(9)));
+    assert_eq!(remark.related(Remark2::post).first(db).await?, Some(post));
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -346,6 +437,8 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_nullable_key(db).await?;
     guide_draft_reads(db).await?;
     guide_draft_disable_joins(db).await?;
+    guide_derived_fk(db).await?;
+    guide_draft_set(db).await?;
     Ok(())
 }
 
@@ -367,6 +460,9 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_comments").run(&db).await?;
     raw::execute("DROP TABLE kq_posts").run(&db).await?;
     raw::execute("DROP TABLE kq_authors").run(&db).await?;
+    for t in ["kq_threads", "kq_replies", "kq_posts2", "kq_remarks2"] {
+        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+    }
     raw::execute("DROP TABLE kq_writers").run(&db).await?;
     raw::execute("DROP TABLE kq_articles").run(&db).await?;
     raw::execute("DROP TABLE kq_remarks").run(&db).await?;
