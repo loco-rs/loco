@@ -1,5 +1,4 @@
-//! Unit AT (D254-F2): per-key dirty tracking of a `Json<T>` document (`Key`) and `filter_attributes`
-//! (`AttrFilter`, `#[model(filter_attributes = [..])]`, `filter::set_default`). Behaviour runs on SQLite
+//! Unit AT (D254-F2): per-key dirty tracking of a `Json<T>` document (`Key`). Behaviour runs on SQLite
 //! always and on PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §141.
 
 #![allow(
@@ -12,9 +11,6 @@
 #[path = "w4_support/common.rs"]
 mod common;
 
-use std::sync::Mutex;
-
-use loco_orm::filter;
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect, Key};
 use serde::{Deserialize, Serialize};
@@ -53,45 +49,13 @@ impl Member {
         Key::new(Self::spouse, |s| s.name.clone());
 }
 
-/// Redacts one column and any column named `*token*`.
-#[model(
-    table = "at_logins",
-    filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
-)]
-pub struct Login {
-    pub id: Id<Login>,
-    pub name: Option<String>,
-    pub password: Option<String>,
-    pub auth_token: Option<String>,
-}
-
-/// The same table, filtering nothing (`filter_attributes = []`).
-#[model(table = "at_logins", filter_attributes = [])]
-pub struct OpenLogin {
-    pub id: Id<OpenLogin>,
-    pub name: Option<String>,
-    pub password: Option<String>,
-    pub auth_token: Option<String>,
-}
-
-/// A model with no setting of its own: the process-wide default applies.
-#[model(table = "at_plain")]
-pub struct Plain {
-    pub id: Id<Plain>,
-    pub name: Option<String>,
-}
-
 fn ddl(dialect: Dialect) -> Vec<&'static str> {
     match dialect {
         Dialect::Sqlite => vec![
             "CREATE TABLE at_users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, settings TEXT, spouse TEXT)",
-            "CREATE TABLE at_logins (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, password TEXT, auth_token TEXT)",
-            "CREATE TABLE at_plain (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
         ],
         Dialect::Postgres => vec![
             "CREATE TABLE at_users (id bigserial PRIMARY KEY, name text, settings json, spouse json)",
-            "CREATE TABLE at_logins (id bigserial PRIMARY KEY, name text, password text, auth_token text)",
-            "CREATE TABLE at_plain (id bigserial PRIMARY KEY, name text)",
         ],
         _ => vec![],
     }
@@ -253,133 +217,4 @@ async fn guide_store_saved_key_changes() {
             Some(Some("Lena".to_owned()))
         );
     }
-}
-
-// ---- filter_attributes ---------------------------------------------------------------
-
-#[tokio::test]
-async fn guide_model_filter_attributes() {
-    for db in databases("at_model_filter").await {
-        let login = Login::new()
-            .name("David")
-            .password("secret")
-            .auth_token("abc")
-            .create(&db)
-            .await
-            .unwrap();
-        let shown = format!("{login:?}");
-        assert!(shown.contains("password: [FILTERED]"), "{shown}");
-        assert!(shown.contains("auth_token: [FILTERED]"), "{shown}");
-        assert!(shown.contains("name: Some(\"David\")"), "{shown}");
-        assert!(
-            !shown.contains("secret") && !shown.contains("abc"),
-            "{shown}"
-        );
-        assert_eq!(shown.matches("[FILTERED]").count(), 2);
-        // `{:#?}` is `pretty_print`: the same redaction.
-        let pretty = format!("{login:#?}");
-        assert!(pretty.contains("password: [FILTERED],"), "{pretty}");
-        assert_eq!(pretty.matches("[FILTERED]").count(), 2);
-        assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
-        assert_eq!(login.attribute_for_inspect(Login::name), "\"David\"");
-
-        // NULL is never filtered.
-        let empty = Login::new().create(&db).await.unwrap();
-        let shown = format!("{empty:?}");
-        assert!(shown.contains("password: None"), "{shown}");
-        assert!(!shown.contains("[FILTERED]"), "{shown}");
-        assert_eq!(empty.attribute_for_inspect(Login::password), "None");
-
-        // `filter_attributes = []` on a model over the same table filters nothing.
-        let open = OpenLogin::find(Id::new(1), &db).await.unwrap();
-        let shown = format!("{open:?}");
-        assert!(shown.contains("password: Some(\"secret\")"), "{shown}");
-        assert!(!shown.contains("[FILTERED]"), "{shown}");
-    }
-}
-
-/// The process-wide default is one value: tests that set it take turns.
-static DEFAULT: Mutex<()> = Mutex::new(());
-
-fn plain(name: Option<&str>) -> Plain {
-    Plain {
-        id: Id::new(1),
-        name: name.map(str::to_owned),
-    }
-}
-
-#[test]
-fn guide_default_filter_attributes() {
-    let _turn = DEFAULT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let unfiltered = format!("{:?}", plain(Some("Ann")));
-    assert!(unfiltered.contains("name: Some(\"Ann\")"));
-    {
-        // `ActiveRecord::Base.filter_attributes = [:name]`, by typed column.
-        let _default = filter::set_default([AttrFilter::column(Plain::name)]);
-        let shown = format!("{:?}", plain(Some("Ann")));
-        assert!(shown.contains("name: [FILTERED]"), "{shown}");
-        assert_eq!(shown.matches("[FILTERED]").count(), 1);
-        // A model with its own list is not under the default.
-        let own = Login {
-            id: Id::new(1),
-            name: Some("n".into()),
-            password: None,
-            auth_token: None,
-        };
-        assert!(format!("{own:?}").contains("name: Some(\"n\")"));
-        // NULL is not filtered.
-        assert!(format!("{:?}", plain(None)).contains("name: None"));
-    }
-    // Dropping the guard restores the earlier default (none).
-    assert_eq!(format!("{:?}", plain(Some("Ann"))), unfiltered);
-}
-
-#[test]
-fn guide_name_patterns_and_rewrites() {
-    let _turn = DEFAULT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // Rails string pattern: a partial match, ignoring case.
-    {
-        let _d = filter::set_default([AttrFilter::name_contains("N")]);
-        assert!(format!("{:?}", plain(Some("Ann"))).contains("name: [FILTERED]"));
-    }
-    // Rails regexp pattern: any predicate over the name.
-    {
-        let _d = filter::set_default([AttrFilter::name_where(|name| name == "n")]);
-        assert!(format!("{:?}", plain(Some("Ann"))).contains("name: Some(\"Ann\")"));
-    }
-    {
-        let _d = filter::set_default([AttrFilter::name_where(|name| name.starts_with('n'))]);
-        assert!(format!("{:?}", plain(Some("Ann"))).contains("name: [FILTERED]"));
-    }
-    // Rails proc pattern: rewrite the shown text of a typed column.
-    {
-        let _d = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| {
-            if column.is(Plain::name) {
-                text.chars().rev().collect()
-            } else {
-                text
-            }
-        })]);
-        let shown = format!("{:?}", plain(Some("Ann")));
-        assert!(shown.contains("name: \"nnA\""), "{shown}");
-        assert!(format!("{:?}", plain(None)).contains("name: None"));
-    }
-}
-
-#[test]
-fn a_value_that_spells_the_mask_is_not_a_masked_value() {
-    // `User.filter_attributes = ["auth"]`; `token: "[FILTERED]"` is a real value and stays quoted.
-    let login = Login {
-        id: Id::new(1),
-        name: Some("[FILTERED]".into()),
-        password: None,
-        auth_token: Some("[FILTERED]".into()),
-    };
-    let shown = format!("{login:?}");
-    assert!(shown.contains("auth_token: [FILTERED]"), "{shown}");
-    assert!(shown.contains("name: Some(\"[FILTERED]\")"), "{shown}");
 }

@@ -29,24 +29,3 @@ pub struct Trinket {
     pub looter: TrinketLooter,
 }
 loco_orm_conformance::ser_model!(Trinket);
-
-/// `Admin::Account` with `Admin::Account.filter_attributes = []`: a model's own setting replaces
-/// the default, so this model over `admin_accounts` is never filtered.
-#[model(table = "admin_accounts", filter_attributes = [])]
-pub struct OpenAccount {
-    pub id: Id<OpenAccount>,
-    pub name: Option<String>,
-}
-
-/// `User.filter_attributes = ["auth"]` over `users`: a partial match on the column name.
-#[model(
-    table = "users",
-    filter_attributes = [AttrFilter::name_contains("auth")]
-)]
-pub struct AuthUser {
-    pub id: Id<AuthUser>,
-    pub token: Option<String>,
-    pub auth_token: Option<String>,
-    pub password_digest: Option<String>,
-    pub recovery_password_digest: Option<String>,
-}

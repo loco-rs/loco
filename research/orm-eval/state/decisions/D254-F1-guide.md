@@ -1,4 +1,4 @@
-## 141. Attribute predicates and `composed_of` assignment (AT, D254)
+## 141. Attribute predicates (AT, D254)
 
 **Attribute predicates.** Rails' `title?` and `attribute_present?(:title)` are two methods on a record, a create
 shape or any value. The column is its typed marker, never a string.
@@ -43,62 +43,5 @@ let rows = Item::query()
 assert!(!rows[0].1.predicate() && rows[0].2.predicate());
 ```
 
-**Assigning a value object.** `composed_of` could be read (`Address::compose(&row)`) and filtered
-(`Address::matches`); it can now be written. An aggregate that is assignable implements `ComposedWrite`, whose
-`decompose` lists one typed `Part` per mapped column (`Part::new(Customer::balance, 100)`; a column of another
-model, a key or a read-only column does not compile; `Part::null(col)` needs a nullable column). The changeset
-then has:
-
-| Rails | loco-orm |
-|---|---|
-| `customer.address = address` | `change.compose(&address)` |
-| `customer.address = nil` (`allow_nil: true`) | `change.compose_none::<Address>()`, needs `impl ComposedNil` |
-| `customer.fullname = "Barnoit Gumbleau"` (`converter:`) | `change.compose_from::<Fullname, _>("Barnoit Gumbleau")`, needs `impl Convert<Customer, &str>` |
-| a converter that may answer nil | `change.compose_from_nil::<Gps, _>(input)`, needs `impl ConvertNil<Customer, &str>`; `None` writes NULL |
-| `customer.address` after assigning | `change.composed::<Address>()` |
-
-Rails raises `NoMethodError` for nil assigned to an aggregate without `allow_nil` and for a value with no
-converter; here the call does not compile. `compose_none` takes no input, so no converter runs for nil
-(`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
-and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
-
-```rust,ignore
-impl ComposedWrite<Customer> for Address {
-    fn decompose(&self) -> Vec<Part<Customer>> {
-        vec![
-            Part::new(Customer::address_street, self.street.clone()),
-            Part::new(Customer::address_city, self.city.clone()),
-            Part::new(Customer::address_country, self.country.clone()),
-        ]
-    }
-}
-impl ComposedNil<Customer> for Address {
-    fn nil() -> Vec<Part<Customer>> {
-        vec![
-            Part::null(Customer::address_street),
-            Part::null(Customer::address_city),
-            Part::null(Customer::address_country),
-        ]
-    }
-}
-
-let change = row.change().compose(&elm);
-assert_eq!(change.composed::<Address>(), Some(elm));   // in memory, before the write
-let saved = change.update(&db).await?;
-let cleared = saved.change().compose_none::<Address>().update(&db).await?;
-```
-
-```rust,ignore
-impl Convert<Customer, &str> for Fullname {
-    fn convert(input: &str) -> Self { /* split at the first space */ }
-}
-let change = row.change().compose_from::<Fullname, _>("Barnoit Gumbleau");   // name = "Barnoit GUMBLEAU"
-let gps = row.change().compose_from_nil::<Gps, _>("");                       // "" is nil: gps_location = NULL
-```
-
-Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`ComposedWrite` are written by hand, as `Composed` is.
-
 `loco-orm/tests/at_features.rs` runs this page on SQLite and PostgreSQL (`guide_present_on_a_create_shape`,
-`guide_present_with_booleans_and_after_a_round_trip`, `guide_predicates_by_type`, `guide_predicate_of_a_computed_column`,
-`guide_compose_writes_every_mapped_column`, `guide_compose_none_writes_null`, `guide_compose_from_runs_the_converter`,
-`guide_a_converter_may_answer_nil_and_nil_runs_none`, `compose_in_update_all`); the refusals are the probes `tests/ui/at_*.rs`.
+`guide_present_with_booleans_and_after_a_round_trip`, `guide_predicates_by_type`, `guide_predicate_of_a_computed_column`); the refusal is the probe `tests/ui/at_present_other_model.rs`.
