@@ -1,0 +1,106 @@
+//! `date_time_precision_test.rb`.
+use chrono::{NaiveDate, NaiveDateTime, Timelike};
+use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6};
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::prelude::*;
+
+/// `Time.now.change(nsec: 123456789)`.
+fn with_nanos(nanos: u32) -> NaiveDateTime {
+    NaiveDate::from_ymd_opt(2024, 3, 5)
+        .and_then(|d| d.and_hms_nano_opt(10, 20, 30, nanos))
+        .expect("a valid time")
+}
+
+/// `create_table(:foos, force: true)`, then the two `add_column` calls.
+async fn foos(first: Option<u32>, second: Option<u32>) -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(move |s| {
+        s.create_table("foos", |t| {
+            t.id();
+        });
+        s.add_column("foos", "created_at", |c| {
+            c.datetime().null().precision(first);
+        });
+        s.add_column("foos", "updated_at", |c| {
+            c.datetime().null().precision(second);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment() {
+    let m = foos(Some(0), Some(6)).await;
+    let time = with_nanos(123_456_789);
+    let foo = ViFooP0P6::new().created_at(time).updated_at(time);
+    check("L39", &foo.attribute(ViFooP0P6::created_at).map(|t| t.nanosecond()));
+    check("L40", &foo.attribute(ViFooP0P6::updated_at).map(|t| t.nanosecond()));
+    let saved = foo.create(m.db()).await.unwrap();
+    let foo = ViFooP0P6::find(saved.id, m.db()).await.unwrap();
+    check("L45", &foo.created_at.map(|t| t.nanosecond()));
+    check("L46", &foo.updated_at.map(|t| t.nanosecond()));
+}
+
+#[tokio::test]
+async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment() {
+    let m = foos(None, Some(6)).await;
+    let time = with_nanos(123);
+    let foo = ViFooNoPrecision::new().created_at(time).updated_at(time);
+    check("L58", &foo.attribute(ViFooNoPrecision::created_at).map(|t| t.nanosecond()));
+    check("L59", &foo.attribute(ViFooNoPrecision::updated_at).map(|t| t.nanosecond()));
+    let saved = foo.create(m.db()).await.unwrap();
+    let foo = ViFooNoPrecision::find(saved.id, m.db()).await.unwrap();
+    check("L64", &foo.created_at.map(|t| t.nanosecond()));
+    check("L65", &foo.updated_at.map(|t| t.nanosecond()));
+}
+
+/// `Time#to_s` of a UTC time.
+fn ruby_to_s(t: NaiveDateTime) -> String {
+    t.format("%Y-%m-%d %H:%M:%S UTC").to_string()
+}
+
+#[tokio::test]
+async fn date_time_precision__test_formatting_datetime_according_to_precision() {
+    let m = foos(Some(0), Some(4)).await;
+    let date = NaiveDate::from_ymd_opt(2014, 8, 17)
+        .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
+        .expect("a valid time");
+    ViFooP0P4::new().created_at(date).updated_at(date).create(m.db()).await.unwrap();
+    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date)).first(m.db()).await.unwrap();
+    let record = |foo: &ViFooP0P4| {
+        let stamp =
+            |t: Option<NaiveDateTime>| t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
+        serde_json::json!({
+            "__record": "DateTimePrecisionTest::Foo",
+            "attributes": { "id": foo.id.get(), "created_at": stamp(foo.created_at), "updated_at": stamp(foo.updated_at) },
+        })
+    };
+    check("L102", &record(found.as_ref().unwrap()));
+    check(
+        "L103",
+        &ViFooP0P4::filter(ViFooP0P4::updated_at.eq(date)).count(m.db()).await.unwrap(),
+    );
+    let foo = found.unwrap();
+    let (created, updated) = (foo.created_at.unwrap(), foo.updated_at.unwrap());
+    check("L104", &created.and_utc().timestamp());
+    check("L105", &ruby_to_s(created));
+    check("L106", &ruby_to_s(updated));
+    check("L107", &(created.nanosecond() / 1000));
+    check("L108", &(updated.nanosecond() / 1000));
+}
+
+#[tokio::test]
+async fn date_time_precision__test_invalid_datetime_precision_raises_error() {
+    let mut m = Mig::new().await;
+    let created = m
+        .apply(|s| {
+            s.create_table("foos", |t| {
+                t.id();
+                t.timestamps().precision(7);
+            });
+        })
+        .await;
+    check_err("L86", &created);
+}

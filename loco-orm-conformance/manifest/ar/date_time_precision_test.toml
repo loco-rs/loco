@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/date_time_precision_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "date_time_precision__test_datetime_data_type_with_precision"
@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_datetime_data_type_with_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_datetime_precision_is_truncated_on_assignment"
@@ -20,7 +20,7 @@ area = "attributes"
 ruby = "test_datetime_precision_is_truncated_on_assignment"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(column-precision-cast)"
 
 [[test]]
 id = "date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment"
@@ -29,7 +29,7 @@ area = "attributes"
 ruby = "test_no_datetime_precision_isnt_truncated_on_assignment"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(column-precision-cast)"
 
 [[test]]
 id = "date_time_precision__test_timestamps_helper_with_custom_precision"
@@ -38,7 +38,7 @@ area = "attributes"
 ruby = "test_timestamps_helper_with_custom_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_passing_precision_to_datetime_does_not_set_limit"
@@ -47,7 +47,7 @@ area = "attributes"
 ruby = "test_passing_precision_to_datetime_does_not_set_limit"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_invalid_datetime_precision_raises_error"
@@ -56,7 +56,7 @@ area = "attributes"
 ruby = "test_invalid_datetime_precision_raises_error"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(precision-range-check)"
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision"
@@ -65,7 +65,7 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(column-precision-cast)"
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware"
@@ -74,7 +74,9 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_when_time_zone_aware"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision_using_timestamptz"
@@ -83,7 +85,8 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_using_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(column-precision-cast)"
+dialects = ["postgres"]
 
 [[test]]
 id = "date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware_using_timestamptz"
@@ -92,7 +95,10 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_when_time_zone_aware_using_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
+dialects = ["postgres"]
 
 [[test]]
 id = "date_time_precision__test_writing_a_blank_attribute"
@@ -101,7 +107,8 @@ area = "attributes"
 ruby = "test_writing_a_blank_attribute"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time_precision__test_writing_a_date_attribute"
@@ -110,7 +117,8 @@ area = "attributes"
 ruby = "test_writing_a_date_attribute"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time_precision__test_writing_a_blank_attribute_timestamptz"
@@ -119,7 +127,9 @@ area = "attributes"
 ruby = "test_writing_a_blank_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "date_time_precision__test_writing_a_date_attribute_timestamptz"
@@ -128,7 +138,9 @@ area = "attributes"
 ruby = "test_writing_a_date_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "date_time_precision__test_writing_a_time_with_zone_attribute_timestamptz"
@@ -137,7 +149,10 @@ area = "attributes"
 ruby = "test_writing_a_time_with_zone_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
+dialects = ["postgres"]
 
 [[test]]
 id = "date_time_precision__test_schema_dump_with_default_precision_is_not_dumped"
@@ -146,7 +161,7 @@ area = "attributes"
 ruby = "test_schema_dump_with_default_precision_is_not_dumped"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil"
@@ -155,7 +170,7 @@ area = "attributes"
 ruby = "test_schema_dump_with_without_precision_has_precision_as_nil"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(dump-precision-nil)"
 
 [[test]]
 id = "date_time_precision__test_datetime_precision_with_zero_should_be_dumped"
@@ -164,4 +179,5 @@ area = "attributes"
 ruby = "test_datetime_precision_with_zero_should_be_dumped"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]

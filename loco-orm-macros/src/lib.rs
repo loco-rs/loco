@@ -1879,6 +1879,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut has_default = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
+    let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_initialize = false;
     let mut transient = false;
@@ -1921,6 +1922,25 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         normalize = Some(path.path.clone());
+                    }
+                    ("precision", Meta::NameValue(pair)) => {
+                        // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
+                        // digits, as Rails' `precision:` casts on assignment. It is a
+                        // `normalize` with the type's truncation.
+                        let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(digits), .. }) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`precision` takes a number of fractional digits, `precision = 3`",
+                            ));
+                        };
+                        let digits: u32 = digits.base10_parse()?;
+                        if digits > 6 {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "a time column keeps at most 6 fractional digits (Rails: `No timestamp type has precision of 7`)",
+                            ));
+                        }
+                        precision = Some(digits);
                     }
                     ("secure_token", Meta::Path(_)) => secure_token = Some(24),
                     ("secure_token", Meta::List(list)) => {
@@ -2104,6 +2124,17 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
             ));
         }
+    }
+    if let Some(digits) = precision {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`precision` is a normalizer of its own; it does not go with `normalize = ..`",
+            ));
+        }
+        let helper = if nullable { "truncate_to_opt" } else { "truncate_to" };
+        let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {
         // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).

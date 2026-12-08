@@ -264,3 +264,67 @@ pub struct ViParrot {
     pub name: Option<String>,
 }
 crate::ser_model!(ViParrot);
+
+// ---- fractional-second precision on time columns (`date_time_precision_test`, D266) -------------
+
+macro_rules! foo_datetimes {
+    ($(#[$doc:meta])* $name:ident, $created:expr, $updated:expr) => {
+        $(#[$doc])*
+        #[model(table = "foos")]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[timestamp(none)]
+            #[column(precision = $created)]
+            pub created_at: Option<NaiveDateTime>,
+            #[timestamp(none)]
+            #[column(precision = $updated)]
+            pub updated_at: Option<NaiveDateTime>,
+        }
+    };
+}
+
+foo_datetimes!(
+    /// `created_at` precision 0, `updated_at` precision 6.
+    ViFooP0P6, 0, 6
+);
+foo_datetimes!(
+    /// `created_at` precision 0, `updated_at` precision 4.
+    ViFooP0P4, 0, 4
+);
+
+/// `add_column :foos, :created_at, :datetime, precision: nil` and `:updated_at, :datetime`: the
+/// first keeps whatever it is given, the second the default six digits.
+#[model(table = "foos")]
+pub struct ViFooNoPrecision {
+    pub id: Id<ViFooNoPrecision>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    #[column(precision = 6)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+macro_rules! foo_times {
+    ($name:ident, $start:expr, $finish:expr) => {
+        #[model(table = "foos")]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[column(precision = $start)]
+            pub start: Option<chrono::NaiveTime>,
+            #[column(precision = $finish)]
+            pub finish: Option<chrono::NaiveTime>,
+        }
+    };
+}
+
+foo_times!(ViTimeP0P6, 0, 6);
+foo_times!(ViTimeP0P4, 0, 4);
+
+/// `add_column :foos, :start, :time` (no precision) and `:finish, :time, precision: 6`.
+#[model(table = "foos")]
+pub struct ViTimeNoPrecision {
+    pub id: Id<ViTimeNoPrecision>,
+    pub start: Option<chrono::NaiveTime>,
+    #[column(precision = 6)]
+    pub finish: Option<chrono::NaiveTime>,
+}

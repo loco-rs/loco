@@ -634,3 +634,52 @@ pub fn named_nullable<T: SqlType>(
         },
     }
 }
+
+/// A time value that can keep fewer fractional digits (`#[column(precision = n)]`, D266).
+pub trait Precision: Sized {
+    /// The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'
+    /// `apply_seconds_precision` does.
+    #[must_use]
+    fn truncated(self, digits: u32) -> Self;
+}
+
+fn keep_digits(nanos: u32, digits: u32) -> u32 {
+    let unit = 10u32.pow(9 - digits.min(9));
+    // A leap-second representation (nanos >= 1e9) stays inside the same second.
+    (nanos / unit) * unit
+}
+
+impl Precision for NaiveDateTime {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+    }
+}
+
+impl Precision for Timestamp {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+    }
+}
+
+impl Precision for Time {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+    }
+}
+
+/// What `#[column(precision = N)]` runs on a NOT NULL column.
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to<const N: u32, T: Precision>(value: T) -> T {
+    value.truncated(N)
+}
+
+/// What `#[column(precision = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
+    Some(value.truncated(N))
+}

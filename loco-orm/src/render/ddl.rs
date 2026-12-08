@@ -181,6 +181,15 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 /// Rails), `time` to six on PostgreSQL and to the bare type on SQLite.
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
+    // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
+    if let Precision::Digits(n @ 7..) = precision {
+        if matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
+            return Err(crate::Error::Configuration(format!(
+                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+                if matches!(ty, ColType::Time) { "time" } else { "datetime" }
+            )));
+        }
+    }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,
         Precision::Unset => None,
