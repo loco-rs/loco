@@ -1,17 +1,20 @@
-error[E0271]: type mismatch resolving `<label as Column>::Model == Thing`
+error[E0277]: the trait bound `(thing::id, other::label): query::partial::PartialColumns<Thing>` is not satisfied
   --> tests/ui/ms_partial_foreign_column.rs:19:43
    |
 19 |     let _ = Thing::query().select_partial((Thing::id, Other::label));
-   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<label as Column>::Model == Thing`
+   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `query::partial::PartialColumns<Thing>` is not implemented for `(thing::id, other::label)`
    |                            |
    |                            required by a bound introduced by this call
    |
-note: expected this to be `Thing`
-  --> tests/ui/ms_partial_foreign_column.rs:10:12
-   |
-10 | pub struct Other {
-   |            ^^^^^
-   = note: required for `(thing::id, other::label)` to implement `query::partial::PartialColumns<Thing>`
+   = help: the following other types implement trait `query::partial::PartialColumns<M>`:
+             (C1, C2)
+             (C1, C2, C3)
+             (C1, C2, C3, C4)
+             (C1, C2, C3, C4, C5)
+             (C1, C2, C3, C4, C5, C6)
+             (C1, C2, C3, C4, C5, C6, C7)
+             (C1, C2, C3, C4, C5, C6, C7, C8)
+             (C1,)
 note: required by a bound in `query::partial::<impl Query<M, S, L>>::select_partial`
   --> src/query/partial.rs
    |
