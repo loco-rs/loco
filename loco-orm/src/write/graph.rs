@@ -125,6 +125,55 @@ impl<'a, T> NewValues<'a, T> {
     }
 }
 
+/// One record attached under a relation of a graph that is being built, read back before the
+/// save (Rails `owner.targets` before `save`, D264). It is a typed *draft*, never a model value
+/// (D93): the columns a new record will be written with, or a stored record queued for
+/// destruction.
+#[derive(Debug)]
+pub struct Draft<'a, T> {
+    shape: Option<&'a [(&'static str, Bind)]>,
+    marked: bool,
+    _row: PhantomData<fn() -> T>,
+}
+
+impl<'a, T> Draft<'a, T> {
+    /// Whether the record has no row yet (it is a create shape).
+    #[must_use]
+    pub const fn is_new(&self) -> bool {
+        self.shape.is_some()
+    }
+
+    /// Whether the record is queued for destruction (Rails `marked_for_destruction?`).
+    #[must_use]
+    pub const fn marked_for_destruction(&self) -> bool {
+        self.marked
+    }
+
+    /// The value the draft will be written with in `column`; `None` when it sets none, is
+    /// NULL, or the target is a stored record.
+    #[must_use]
+    pub fn get<C: Column<Model = T>>(&self, column: C) -> Option<C::Type> {
+        self.shape.and_then(|values| NewValues::<T>::of(values).get(column))
+    }
+}
+
+/// A target with its model erased: what a cons list can hand back for any relation.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy)]
+pub struct RawTarget<'a> {
+    shape: Option<&'a [(&'static str, Bind)]>,
+    marked: bool,
+}
+
+impl<'a> RawTarget<'a> {
+    fn of<T: Keyed + Writable>(pending: &'a impl Pending<T>) -> Self {
+        Self {
+            shape: pending.__shape(),
+            marked: pending.__marked(),
+        }
+    }
+}
+
 /// `Member::New` over `shape`, or the stored row.
 pub(super) fn member<'a, T>(
     stored: Option<&'a T>,
@@ -624,6 +673,21 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids.__count(R::NAME)
     }
 
+    /// The records attached under `relation`, oldest first, read back before the save (Rails
+    /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
+    /// value (D93, D264). Nothing is read from the database.
+    pub fn targets<R: Relation>(&self, _relation: R) -> Vec<Draft<'_, R::Target>> {
+        let mut raw = Vec::new();
+        self.kids.__targets(R::NAME, &mut raw);
+        raw.into_iter()
+            .map(|t| Draft {
+                shape: t.shape,
+                marked: t.marked,
+                _row: PhantomData,
+            })
+            .collect()
+    }
+
     /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
     /// inside an open transaction.
     ///
@@ -907,6 +971,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// The records attached under the relation called `name`, oldest first (D264).
+    #[doc(hidden)]
+    fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// See [`Kid::__attach`].
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1055,6 +1122,11 @@ where
         self.0.__count(name) + self.1.__count(name)
     }
 
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        self.1.__targets(name, out);
+        self.0.__targets(name, out);
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         self.0.__detach(name, shape) || self.1.__detach(name, shape)
     }
@@ -1103,6 +1175,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// The records attached under the relation called `name`, oldest first (D264).
+    #[doc(hidden)]
+    fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// The owner is new: run the add callbacks now, as Rails does at `build` (D209).
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1275,6 +1350,12 @@ where
 
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && name == R::NAME)
+    }
+
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(child), true) = (&self.child, name == R::NAME) {
+            out.push(RawTarget::of::<R::Target>(child));
+        }
     }
 
     fn __attach(&mut self) -> Result<()> {
@@ -1601,6 +1682,12 @@ where
         usize::from(self.child.is_some() && name == R::NAME)
     }
 
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(child), true) = (&self.child, name == R::NAME) {
+            out.push(RawTarget::of::<R::Target>(child));
+        }
+    }
+
     fn __attach(&mut self) -> Result<()> {
         let Some(child) = &self.child else {
             return Ok(());
@@ -1739,6 +1826,12 @@ where
 
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME))
+    }
+
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(child), true) = (&self.child, name == R::NAME) {
+            out.push(RawTarget::of::<R::Target>(child));
+        }
     }
 
     fn __attach(&mut self) -> Result<()> {
