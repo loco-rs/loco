@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use crate::types::Value;
 
-use super::{Executor, StatementEvent};
+use super::StatementEvent;
 
 /// A statement as the explain subscriber sees it (Rails' `sql.active_record`
 /// payload).
@@ -246,100 +246,4 @@ mod pretty_tests {
             "    QUERY PLAN\n-------------------\n Seq Scan on t\n   Filter: (a = 1)\n(2 rows)\n"
         );
     }
-}
-
-/// The bind a collected [`Value`] was; `None` for `NULL` and the nested forms (a collected
-/// statement keeps only the value, and a typed `NULL` needs its type).
-fn bind_of(value: &Value) -> Option<crate::types::Bind> {
-    use crate::types::Bind;
-    Some(match value {
-        Value::Bool(v) => Bind::Bool(*v),
-        Value::I16(v) => Bind::I16(*v),
-        Value::I32(v) => Bind::I32(*v),
-        Value::I64(v) => Bind::I64(*v),
-        Value::F32(v) => Bind::F32(*v),
-        Value::F64(v) => Bind::F64(*v),
-        Value::Text(v) => Bind::Text(v.clone()),
-        Value::Bytes(v) => Bind::Bytes(v.clone()),
-        Value::Timestamp(v) => Bind::Timestamp(*v),
-        Value::NaiveDateTime(v) => Bind::NaiveDateTime(*v),
-        Value::Date(v) => Bind::Date(*v),
-        Value::Time(v) => Bind::Time(*v),
-        Value::Uuid(v) => Bind::Uuid(*v),
-        Value::Decimal(v) => Bind::Decimal(*v),
-        Value::Json(v) => Bind::Json(v.clone()),
-        Value::Null | Value::Array(_) => return None,
-    })
-}
-
-/// The database's plan for every statement `registry` collected (Rails `relation.explain.count`,
-/// `.average(..)`, `.pluck(..)`: the statements a block ran, each sent as `EXPLAIN`), in the text
-/// Rails' `exec_explain` writes. Run the read between [`ExplainRegistry::set_collect`] calls on a
-/// registry attached with [`Db::collect_explainable`](super::Db::collect_explainable).
-///
-/// # Errors
-/// A collected bound `NULL` or array (its type is not kept), or the database's.
-pub async fn explain_collected<E: Executor>(
-    registry: &ExplainRegistry,
-    db: &E,
-) -> crate::Result<String> {
-    let dialect = db.dialect();
-    let mut entries = Vec::new();
-    let mut plans = Vec::new();
-    for (sql, values) in registry.queries() {
-        let mut binds = Vec::with_capacity(values.len());
-        let mut named = Vec::with_capacity(values.len());
-        for (i, value) in values.iter().enumerate() {
-            binds.push(bind_of(value).ok_or(crate::Error::Unsupported {
-                feature: "explain over a bound NULL or array",
-                dialect,
-            })?);
-            named.push(ExplainBind::new(format!("${}", i + 1), value.clone()));
-        }
-        let prefix = match dialect {
-            super::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
-            super::Dialect::Postgres => "EXPLAIN ",
-        };
-        let rows = db
-            .__fetch(crate::ast::Statement {
-                sql: format!("{prefix}{sql}").into(),
-                binds,
-                reports: Vec::new(),
-                skip_cache: true,
-                internal: false,
-                asynchronous: false,
-            })
-            .await?;
-        let mut plan = String::new();
-        match dialect {
-            super::Dialect::Sqlite => {
-                for row in &rows {
-                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
-                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                    plan.push_str(&format!(
-                        "{}|{}|{}|{}\n",
-                        int(0)?.unwrap_or_default(),
-                        int(1)?.unwrap_or_default(),
-                        int(2)?.unwrap_or_default(),
-                        detail.unwrap_or_default()
-                    ));
-                }
-            }
-            super::Dialect::Postgres => {
-                let mut lines = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    lines.push(line.unwrap_or_default());
-                }
-                plan = pretty_plan("QUERY PLAN", &lines);
-            }
-        }
-        entries.push((sql, named));
-        plans.push(plan);
-    }
-    let mut at = 0;
-    Ok(exec_explain(dialect, &entries, |_, _| {
-        at += 1;
-        plans[at - 1].clone()
-    }))
 }

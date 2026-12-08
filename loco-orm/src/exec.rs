@@ -21,7 +21,7 @@ mod cache;
 mod guard;
 mod explain;
 pub use explain::{
-    exec_explain, explain_collected, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
+    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
     IGNORED_NAMES,
 };
 mod instrument;

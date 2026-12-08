@@ -2991,7 +2991,7 @@ Shop::find(id, db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 // Or send `EXPLAIN` for every collected statement (Rails `Shop.all.explain.count`):
 registry.set_collect(false);
-let plan = loco_orm::exec::explain_collected(&registry, db).await?;
+let plan = loco_orm::explain_collected(&registry, db).await?;
 ```
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`

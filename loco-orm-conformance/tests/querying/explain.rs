@@ -51,7 +51,7 @@ async fn explain__test_collecting_queries_for_explain() {
 
 use std::future::Future;
 
-use loco_orm::exec::explain_collected;
+use loco_orm::explain_collected;
 use loco_orm_conformance::sql::capture;
 
 /// `capture_sql { op }.first` and the explain text of the statements `op` ran.
