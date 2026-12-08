@@ -710,7 +710,8 @@ where
         returning: column_names::<M>(),
         returning_exprs: Vec::new(),
     };
-    let statement = crate::render::insert(&ast, db.dialect())?;
+    let statement = crate::render::insert(&ast, db.dialect())?
+        .labelled(M::NAME, crate::ast::StatementKind::Create);
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
     if M::TOUCHES {
@@ -2359,7 +2360,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             filter: Some(record_filter_expecting(&record, expect_lock)),
             returning: column_names::<M>(),
         };
-        let statement = crate::render::update(&ast, db.dialect())?;
+        let statement = crate::render::update(&ast, db.dialect())?
+            .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
@@ -2559,7 +2561,11 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets,
                 select,
             };
-            let statement = annotated(crate::render::update_from(&ast, db.dialect())?, &notes);
+            let statement = annotated(
+                crate::render::update_from(&ast, db.dialect())?
+                    .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                &notes,
+            );
             return db.__execute(statement).await;
         }
         let ast = UpdateAst {
@@ -2568,7 +2574,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             filter,
             returning: Vec::new(),
         };
-        let statement = annotated(crate::render::update(&ast, db.dialect())?, &notes);
+        let statement = annotated(
+            crate::render::update(&ast, db.dialect())?
+                .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+            &notes,
+        );
         db.__execute(statement).await
     }
 }
@@ -2802,6 +2812,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
             db.dialect(),
         )?,
     };
+    let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::not_found(M::NAME)),
@@ -3072,7 +3083,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
             db.dialect(),
         )?,
     };
-    db.__execute(annotated(statement, &notes)).await
+    db.__execute(annotated(
+        statement.labelled(M::NAME, crate::ast::StatementKind::DeleteAll),
+        &notes,
+    ))
+    .await
 }
 
 /// `restore`: an update that clears the marker (D215). Its hooks run (`before_update`,
