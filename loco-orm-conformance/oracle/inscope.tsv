@@ -164,3 +164,5 @@ serialization	test/cases/serialization_test.rb
 misc	test/cases/statement_invalid_test.rb
 misc	test/cases/structured_event_subscriber_test.rb
 serialization	test/cases/yaml_serialization_test.rb
+serialization	test/cases/adapters/sqlite3/json_test.rb
+serialization	test/cases/adapters/postgresql/json_test.rb
