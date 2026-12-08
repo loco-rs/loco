@@ -6266,3 +6266,5 @@ Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns a
 
 Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
 loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).
+
+Addendum to §152: query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).

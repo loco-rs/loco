@@ -111,6 +111,9 @@ impl tracing::Subscriber for Logger {
     fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
     fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
     fn event(&self, event: &tracing::Event<'_>) {
+        if event.metadata().target() != loco_orm::exec::SQL_LOG_TARGET {
+            return;
+        }
         let mut message = Message(String::new());
         event.record(&mut message);
         self.lines
