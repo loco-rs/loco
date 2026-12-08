@@ -168,6 +168,7 @@ async fn attribute_methods__test_hash_content() {
     let mut grown = stored.expect("document");
     grown["three"] = Value::from(3);
     topic
+        .clone()
         .change()
         .will_change(AtTopic::content)
         .content(doc(&grown))

@@ -4,8 +4,8 @@
 //! itself are in `gaps.rs`.
 use loco_orm_conformance::prelude::*;
 
-fn overloaded_default() -> Option<String> {
-    Some("the overloaded default".to_owned())
+fn overloaded_default() -> String {
+    "the overloaded default".to_owned()
 }
 
 /// `OverloadedType` (`attributes_test.rb:5`) over `overloaded_types`.

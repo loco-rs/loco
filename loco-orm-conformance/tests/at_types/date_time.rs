@@ -1,0 +1,46 @@
+//! `date_time_test.rb`. The assignment-cast rows (`""`, a bad string, a `Date` for a time)
+//! and the `Time.zone` rows are not ports (R04, R17 spec 12.20); a column holds one UTC instant.
+use loco_orm::raw;
+use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::models::Task;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn date_time__test_high_precision_current_timestamp() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `conn.high_precision_current_timestamp`: the database's own clock at microsecond
+    // (PostgreSQL) or millisecond (SQLite's `STRFTIME('%f')`) precision, selected as `starting`.
+    let sql = match cx.dialect() {
+        Dialect::Postgres => {
+            "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AS starting FROM tasks WHERE tasks.id = $1"
+        }
+        Dialect::Sqlite => {
+            "SELECT STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW') AS starting FROM tasks WHERE tasks.id = ?"
+        }
+    };
+    let task = Task::new().create(&tx).await.unwrap_or_else(|e| panic!("create: {e}"));
+    let (starting,) = raw::query::<(chrono::NaiveDateTime,)>(sql)
+        .bind(task.id.into_inner())
+        .one(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    check_in_delta("L26", chrono::Utc::now().naive_utc(), starting, 1.0);
+}
+
+#[tokio::test]
+async fn date_time__test_saves_both_date_and_time() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `DateTime.civil(1807, 2, 10, 15, 30, 45, <New York LMT offset>)` is this UTC instant.
+    let now = chrono::NaiveDate::from_ymd_opt(1807, 2, 10)
+        .and_then(|d| d.and_hms_opt(20, 26, 47))
+        .unwrap_or_else(|| panic!("date"));
+    let task = Task::new()
+        .starting(now)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let found = Task::find(task.id, &tx).await.unwrap_or_else(|e| panic!("find: {e}"));
+    check("L42", &found.starting);
+}

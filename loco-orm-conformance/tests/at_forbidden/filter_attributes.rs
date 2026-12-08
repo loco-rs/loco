@@ -98,7 +98,8 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_not_fi
 }
 
 #[tokio::test]
-async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly() {
+async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly(
+) {
     // filter_attributes_test.rb:135: needs `filter_attributes` (redacted attribute values in `inspect`/`pretty_print`).
     if gap("filter-attributes") {
         return;

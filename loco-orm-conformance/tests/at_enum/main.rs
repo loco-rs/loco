@@ -2,4 +2,5 @@
 #![allow(non_snake_case)]
 
 mod enum_test;
+mod gaps;
 mod models;

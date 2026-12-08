@@ -52,7 +52,10 @@ struct NilAddress {
 
 impl Composed<Customer> for NilAddress {
     fn matches(&self) -> Cond<Customer> {
-        Customer::address_street.eq(self.street.clone())
+        match self.street.clone() {
+            Some(street) => Customer::address_street.eq(street),
+            None => Customer::address_street.is_null(),
+        }
     }
     fn blank() -> Cond<Customer> {
         Customer::address_street.is_null()
@@ -279,7 +282,7 @@ macro_rules! reflected {
     ($t:ty, $col:ident, $attr:literal) => {
         impl Composed<Customer> for $t {
             fn matches(&self) -> Cond<Customer> {
-                Customer::$col.eq(None::<String>)
+                Customer::$col.is_null()
             }
             fn blank() -> Cond<Customer> {
                 Customer::$col.is_null()

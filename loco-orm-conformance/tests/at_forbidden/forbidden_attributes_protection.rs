@@ -20,7 +20,8 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_assignment() {
+async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_assignment(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `params.permit!; Person.new(params)`: the permitted keys are the builder's fields.
@@ -36,7 +37,8 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_sti_inheritance_column() {
+async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_sti_inheritance_column(
+) {
     // forbidden_attributes_protection_test.rb:39: `Company.new(type: "Client").class` is `Client`;
     // a record's class comes from a typed subtype, with no `type` attribute to assign.
     if gap("sti") {
@@ -46,7 +48,8 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_regular_hash_should_still_be_used_for_mass_assignment() {
+async fn forbidden_attributes_protection__test_regular_hash_should_still_be_used_for_mass_assignment(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let made = Person::new()
@@ -115,7 +118,11 @@ async fn forbidden_attributes_protection__test_where_works_with_params_values() 
 async fn forbidden_attributes_protection__test_where_not_works_with_permitted_params() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Person::new().first_name("Guille").create(&tx).await.unwrap();
+    Person::new()
+        .first_name("Guille")
+        .create(&tx)
+        .await
+        .unwrap();
     let (rows, sql) = capture(
         Person::filter(Person::first_name.ne("Guille"))
             .order_by(Person::id)
@@ -123,14 +130,18 @@ async fn forbidden_attributes_protection__test_where_not_works_with_permitted_pa
     )
     .await;
     // `.select { |p| p.first_name == "Guille" }` over the rows `!=` returned.
-    let named: Result<Vec<Person>> =
-        rows.map(|rows| rows.into_iter().filter(|p| p.first_name == "Guille").collect());
+    let named: Result<Vec<Person>> = rows.map(|rows| {
+        rows.into_iter()
+            .filter(|p| p.first_name == "Guille")
+            .collect()
+    });
     check("L109", &named);
     check_sql("L109", &sql);
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_strong_params_style_objects_work_with_singular_associations() {
+async fn forbidden_attributes_protection__test_strong_params_style_objects_work_with_singular_associations(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `ShipPart.new(name: "Stern", ship_attributes: {name: "The Black Rock"})`, saved.
@@ -148,7 +159,8 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_strong_params_style_objects_work_with_collection_associations() {
+async fn forbidden_attributes_protection__test_strong_params_style_objects_work_with_collection_associations(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `trinkets_attributes: {"0" => {name: "Necklace"}, "1" => {name: "Spoon"}}`.

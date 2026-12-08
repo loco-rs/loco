@@ -105,9 +105,9 @@ named!(SymbolStatus { Proposed => "proposed", Published => "published" });
 /// `PublishedBook`: `enum :cover, { hard: "0", soft: "1" }`.
 #[db_enum(text)]
 pub enum PCover {
-    #[value("0")]
+    #[stored("0")]
     Hard,
-    #[value("1")]
+    #[stored("1")]
     Soft,
 }
 named!(PCover { Hard => "hard", Soft => "soft" });

@@ -5,3 +5,10 @@
 #![allow(non_snake_case)]
 
 mod date_time_precision;
+mod time_precision;
+mod date_time;
+mod boolean;
+mod types;
+mod type__date_time;
+mod binary;
+mod numeric_data;
