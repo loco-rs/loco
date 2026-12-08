@@ -848,15 +848,6 @@ async fn associations__eager__test_including_duplicate_objects_from_belongs_to()
 }
 
 #[tokio::test]
-async fn associations__eager__test_including_duplicate_objects_from_has_many() {
-    // Rails L282: `includes: { posts: :comments }` with `where("posts.id" => ..)` eager-loads two levels through one filtered join; a preload would read every post of the category (GAPS-PP eager-load-nested)
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
-}
-
-#[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once(
 ) {
     let cx = Cx::new(FIXTURES).await;

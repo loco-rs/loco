@@ -5,6 +5,7 @@ use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
+use crate::common::relation;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "comments"];
@@ -218,4 +219,32 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     .await;
     check("L1252", &sql.statements.len());
     check("L1252/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_duplicate_objects_from_has_many() {
+    use loco_orm_conformance::ar::assoc::hb::{Category as HbCategory, Comment as HbComment, Post as HbPost};
+    let cx = Cx::new(&["authors", "posts", "comments", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    let car_post = HbPost::new().title("foo").body("I like cars!").create(&tx).await.unwrap();
+    let general = HbCategory::query().filter(HbCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let technology = HbCategory::query().filter(HbCategory::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
+    general.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
+    technology.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
+    HbComment::new().post_id(car_post.id).body("hmm").create(&tx).await.unwrap();
+    // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
+    // comments are the new one, for each of the two categories.
+    let categories = HbCategory::query()
+        .eager_load(HbCategory::posts.with(HbPost::comments))
+        .filter(HbPost::id.eq(car_post.id))
+        .order_by(HbCategory::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: Vec<loco_orm::Result<Vec<HbComment>>> = categories
+        .iter()
+        .map(|c| Ok(c.posts()[0].comments().to_vec()))
+        .collect();
+    check("L291", &relation("Comment", &rows[0]));
+    check("L291#1", &relation("Comment", &rows[1]));
 }
