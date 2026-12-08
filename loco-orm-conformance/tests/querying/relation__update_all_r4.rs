@@ -542,7 +542,7 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
     check("L221", &orphans);
 }
 
-async fn topic_by(tx: &Tx, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
+async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
     UpdateCallbackTopic::find(id, tx).await.unwrap()
 }
 
@@ -553,7 +553,7 @@ async fn relation__update_all__test_update_on_relation() {
     let t1 = UpdateCallbackTopic::new().title("arel").create(&tx).await.unwrap();
     let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
     UpdateCallbackTopic::query()
-        .filter(UpdateCallbackTopic::id.is_in([t1.id, t2.id]))
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
         .update_each(&tx, |c| c.title("adequaterecord"))
         .await
         .unwrap();
@@ -573,7 +573,7 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
     // Rails `none.update(ids, attrs)` updates through the class, so the relation's `none` is
     // not consulted: the ids are the whole selection.
     UpdateCallbackTopic::query()
-        .filter(UpdateCallbackTopic::id.is_in([t1.id, t2.id]))
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
         .update_each(&tx, |c| c.title("adequaterecord"))
         .await
         .unwrap();
@@ -592,7 +592,7 @@ async fn relation__update_all__test_update_bang_on_relation() {
     let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
     let t3 = UpdateCallbackTopic::new().title("ar").create(&tx).await.unwrap();
     UpdateCallbackTopic::query()
-        .filter(UpdateCallbackTopic::id.is_in([t1.id, t2.id]))
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
         .update_each(&tx, |c| c.title("adequaterecord"))
         .await
         .unwrap();
