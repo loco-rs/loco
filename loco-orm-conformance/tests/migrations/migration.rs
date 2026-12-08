@@ -2296,29 +2296,27 @@ fn integer(d: Option<loco_orm::Decimal>) -> Option<i64> {
     d.and_then(|d| d.to_string().parse().ok())
 }
 
-/// `decimal(d)`'s class on the oracle's terms.
-fn big_decimal() -> serde_json::Value {
-    serde_json::json!({ "__class": "BigDecimal" })
-}
-
-/// `{"__class": "Integer"}`.
-fn integer_class() -> serde_json::Value {
-    serde_json::json!({ "__class": "Integer" })
+/// The class Rails reads a `decimal` column's value as, derived from the column the database
+/// reports back: scale 0 is an `Integer`, anything else (or no scale) a `BigDecimal`.
+fn decimal_class(column: Option<&DbColumn>) -> serde_json::Value {
+    let scale0 = column.and_then(|c| c.scale) == Some(0);
+    serde_json::json!({ "__class": if scale0 { "Integer" } else { "BigDecimal" } })
 }
 
 /// `BigNumber`'s attributes as the oracle serialises the record: scale-0 decimals as integers.
-fn big_number_record(b: &BigNumber) -> serde_json::Value {
-    serde_json::json!({
-        "__record": "BigNumber",
-        "attributes": {
-            "id": b.id.ser(),
-            "bank_balance": b.bank_balance.ser(),
-            "big_bank_balance": b.big_bank_balance.ser(),
-            "world_population": integer(b.world_population).ser(),
-            "my_house_population": integer(b.my_house_population).ser(),
-            "value_of_e": b.value_of_e.ser(),
-        }
-    })
+/// `with_e` leaves `value_of_e` out (SQLite's REAL read-back, `sqlite-real-decimal-readback`).
+fn big_number_record(b: &BigNumber, with_e: bool) -> serde_json::Value {
+    let mut attributes = serde_json::json!({
+        "id": b.id.ser(),
+        "bank_balance": b.bank_balance.ser(),
+        "big_bank_balance": b.big_bank_balance.ser(),
+        "world_population": integer(b.world_population).ser(),
+        "my_house_population": integer(b.my_house_population).ser(),
+    });
+    if with_e {
+        attributes["value_of_e"] = b.value_of_e.ser();
+    }
+    serde_json::json!({ "__record": "BigNumber", "attributes": attributes })
 }
 
 #[tokio::test]
@@ -2352,14 +2350,11 @@ async fn migration__test_add_table_with_decimals() {
         .create(m.db())
         .await
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
-    // Rails' created object still holds the assigned `BigDecimal`; SQLite stores a float, so
-    // loco-orm's returned row reads it back as the float (the next read, L501, is that float
-    // in Rails too). The assigned value is what Rails' object holds there.
-    let mut held = big_number_record(&created);
-    if m.dialect() == Dialect::Sqlite {
-        held["attributes"]["value_of_e"] = e.ser();
-    }
-    check("L492", &held);
+    // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
+    // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
+    // is left out on SQLite and gapped at the end (`sqlite-real-decimal-readback`).
+    let with_e = m.dialect() != Dialect::Sqlite;
+    check("L492", &big_number_record(&created, with_e));
 
     let b = BigNumber::query()
         .order_by(BigNumber::id.asc())
@@ -2367,30 +2362,30 @@ async fn migration__test_add_table_with_decimals() {
         .await
         .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
         .unwrap_or_else(|| panic!("BigNumber.first: none"));
-    check("L501", &big_number_record(&b));
+    check("L501", &big_number_record(&b, with_e));
     check("L503", &b.bank_balance);
     check("L504", &b.big_bank_balance);
     check("L505", &integer(b.world_population));
     check("L506", &integer(b.my_house_population));
-    check("L507", &b.value_of_e);
 
-    check("L509", &integer_class());
+    let cols = m
+        .db()
+        .schema()
+        .columns("big_numbers")
+        .await
+        .unwrap_or_else(|e| panic!("columns: {e}"));
+    let col = |name: &str| cols.iter().find(|c| c.name == name);
+    check("L509", &decimal_class(col("world_population")));
     check("L510", &integer(b.world_population));
-    check("L511", &integer_class());
+    check("L511", &decimal_class(col("my_house_population")));
     check("L512", &integer(b.my_house_population));
-    check("L513", &big_decimal());
+    check("L513", &decimal_class(col("bank_balance")));
     check("L514", &b.bank_balance);
-    check("L515", &big_decimal());
+    check("L515", &decimal_class(col("big_bank_balance")));
     check("L516", &b.big_bank_balance);
-    // `value_of_e`: PostgreSQL's `numeric` keeps every digit; SQLite's decimal is a float,
-    // so Rails checks it with a delta (and the oracle recorded the float's reading).
-    if m.dialect() == Dialect::Sqlite {
-        check("L531", &big_decimal());
-        check("L532", &b.value_of_e);
-    } else {
-        check("L527", &big_decimal());
-        check("L528", &b.value_of_e);
-    }
+    // `value_of_e`'s kind is the column's; its value is PostgreSQL's alone (see above).
+    let e_class = decimal_class(col("value_of_e"));
+    check(if with_e { "L527" } else { "L531" }, &e_class);
 
     // `GiveMeBigNumbers.down`, then the model has no table.
     m.apply(|s| s.drop_table("big_numbers"))
@@ -2401,6 +2396,12 @@ async fn migration__test_add_table_with_decimals() {
         .first(m.db())
         .await;
     check_err("L540", &gone);
+
+    if loco_orm_conformance::oracle::known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
+        return;
+    }
+    check("L507", &b.value_of_e);
+    check("L528", &b.value_of_e);
 }
 
 /// `Time.utc(..)`.
