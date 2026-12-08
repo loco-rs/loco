@@ -1,0 +1,2327 @@
+{
+  "file": "test/cases/attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_.type_for_attribute_supports_attribute_aliases",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_.type_for_attribute_supports_attribute_aliases",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_added_after_subclasses_load_are_inherited",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_added_after_subclasses_load_are_inherited",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 305,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "bar"
+          },
+          "value": {
+            "__sym": "bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_do_not_require_a_connection_is_established",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_do_not_require_a_connection_is_established",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 376,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_do_not_require_a_type",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_do_not_require_a_type",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_appear_in_inspect",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_appear_in_inspect",
+      "line": 361,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<OverloadedType id: nil, overloaded_float: 500, unoverloaded_float: nil, overloaded_string_with_limit: nil, string_with_default: \"the overloaded default\", inferred_string: nil, overloaded_boolean: nil, starts_at: nil, ends_at: nil, non_existent_decimal: nil>",
+          "expected": "non_existent_decimal",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<OverloadedType id: nil, overloaded_float: 500, unoverloaded_float: nil, overloaded_string_with_limit: nil, string_with_default: \"the overloaded default\", inferred_string: nil, overloaded_boolean: nil, starts_at: nil, ends_at: nil, non_existent_decimal: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_are_always_initialized",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_are_always_initialized",
+      "line": 312,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
+              "name": "OverloadedType Create",
+              "binds": [
+                "the overloaded default"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" ORDER BY \"overloaded_types\".\"id\" DESC LIMIT ?",
+              "name": "OverloadedType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": {
+            "__decimal": "123.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_are_not_dirty_when_unchanged",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_are_not_dirty_when_unchanged",
+      "line": 308,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "non_existent_decimal_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Type::Decimal"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Decimal"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": {
+            "__decimal": "123.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty",
+      "line": 340,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "lol",
+          "value": "lolasdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007fb08f053038> Create",
+              "binds": [
+                "2026-12-08 04:36:57.785417",
+                "2026-12-08 04:36:57.785417"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 351,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "lolasdf",
+          "value": "lolasdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "foo_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 355,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "lol",
+          "value": "lol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_return_the_default_on_models_loaded_from_database",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_not_backed_by_database_columns_return_the_default_on_models_loaded_from_database",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": {
+            "__decimal": "123.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007fb08fb0cee8> Create",
+              "binds": [
+                "the overloaded default"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" ORDER BY \"overloaded_types\".\"id\" DESC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_with_overridden_types_keep_their_type_when_a_default_value_is_configured_separately",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_attributes_with_overridden_types_keep_their_type_when_a_default_value_is_configured_separately",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_caches_are_cleared",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_caches_are_cleared",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "id": {
+              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            },
+            "overloaded_float": {
+              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            },
+            "unoverloaded_float": {
+              "__opaque": "ActiveModel::Type::Float"
+            },
+            "overloaded_string_with_limit": {
+              "__opaque": "ActiveModel::Type::String"
+            },
+            "string_with_default": {
+              "__opaque": "ActiveModel::Type::String"
+            },
+            "inferred_string": {
+              "__opaque": "ActiveModel::Type::String"
+            },
+            "overloaded_boolean": {
+              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            },
+            "starts_at": {
+              "__opaque": "ActiveRecord::Type::DateTime"
+            },
+            "ends_at": {
+              "__opaque": "ActiveRecord::Type::DateTime"
+            },
+            "non_existent_decimal": {
+              "__opaque": "ActiveModel::Type::Decimal"
+            },
+            "wibble": {
+              "__opaque": "ActiveModel::Type::Value"
+            }
+          },
+          "expected": "wibble",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "id": {
+                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                },
+                "overloaded_float": {
+                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                },
+                "unoverloaded_float": {
+                  "__opaque": "ActiveModel::Type::Float"
+                },
+                "overloaded_string_with_limit": {
+                  "__opaque": "ActiveModel::Type::String"
+                },
+                "string_with_default": {
+                  "__opaque": "ActiveModel::Type::String"
+                },
+                "inferred_string": {
+                  "__opaque": "ActiveModel::Type::String"
+                },
+                "overloaded_boolean": {
+                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                },
+                "starts_at": {
+                  "__opaque": "ActiveRecord::Type::DateTime"
+                },
+                "ends_at": {
+                  "__opaque": "ActiveRecord::Type::DateTime"
+                },
+                "non_existent_decimal": {
+                  "__opaque": "ActiveModel::Type::Decimal"
+                },
+                "wibble": {
+                  "__opaque": "ActiveModel::Type::Value"
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_changing_defaults",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_changing_defaults",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the overloaded default",
+          "value": "the overloaded default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the original default",
+          "value": "the original default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_children_can_override_parents",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_children_can_override_parents",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4.4,
+          "value": 4.4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_children_inherit_custom_properties",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_children_inherit_custom_properties",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_defaults_are_not_touched_on_the_columns",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_defaults_are_not_touched_on_the_columns",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the original default",
+          "value": "the original default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_extra_options_are_forwarded_to_the_type_caster_constructor",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_extra_options_are_forwarded_to_the_type_caster_constructor",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "value": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Time"
+          },
+          "value": {
+            "__class": "Time"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_immutable_strings_by_default_changes_schema_inference_for_string_columns",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_immutable_strings_by_default_changes_schema_inference_for_string_columns",
+      "line": 389,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 390,
+          "expected": {
+            "__class": "ActiveModel::Type::ImmutableString"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::ImmutableString"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_immutable_strings_by_default_does_not_affect_`attribute_:foo,_:string`",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_immutable_strings_by_default_does_not_affect_`attribute_:foo,_:string`",
+      "line": 404,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 408,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 405,
+          "expected": {
+            "__class": "ActiveModel::Type::String"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_immutable_strings_by_default_retains_limit_information",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_immutable_strings_by_default_retains_limit_information",
+      "line": 397,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 400,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 398,
+          "expected": 255,
+          "value": 255,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_model_with_nonexistent_attribute_with_default_value_can_be_saved",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_model_with_nonexistent_attribute_with_default_value_can_be_saved",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007fb08f198b78> Create",
+              "binds": [
+                "the overloaded default"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_nonexistent_attribute",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_nonexistent_attribute",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.0"
+          },
+          "value": {
+            "__decimal": "1.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::UnknownAttributeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::UnknownAttributeError",
+            "message": "unknown attribute 'non_existent_decimal' for UnoverloadedType."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_default_but_keeping_its_own_type",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_overloaded_default_but_keeping_its_own_type",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 255,
+          "value": 255,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 255,
+          "value": 255,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the overloaded default",
+          "value": "the overloaded default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_properties_save",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_overloaded_properties_save",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"overloaded_types\" (\"overloaded_float\", \"string_with_default\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "OverloadedType Create",
+              "binds": [
+                2,
+                "the overloaded default"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" WHERE \"overloaded_types\".\"id\" = ? LIMIT ?",
+              "name": "OverloadedType Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" ORDER BY \"overloaded_types\".\"id\" DESC LIMIT ?",
+              "name": "OverloadedType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2.0,
+          "value": 2.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" ORDER BY \"overloaded_types\".\"id\" DESC LIMIT ?",
+              "name": "UnoverloadedType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Float"
+          },
+          "value": {
+            "__class": "Float"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" ORDER BY \"overloaded_types\".\"id\" DESC LIMIT ?",
+              "name": "UnoverloadedType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_properties_with_limit",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_overloaded_properties_with_limit",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 50,
+          "value": 50,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 255,
+          "value": 255,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloading_properties_does_not_attribute_method_order",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_overloading_properties_does_not_attribute_method_order",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "overloaded_float",
+            "unoverloaded_float",
+            "overloaded_string_with_limit",
+            "string_with_default",
+            "inferred_string",
+            "overloaded_boolean",
+            "starts_at",
+            "ends_at",
+            "non_existent_decimal"
+          ],
+          "value": [
+            "id",
+            "overloaded_float",
+            "unoverloaded_float",
+            "overloaded_string_with_limit",
+            "string_with_default",
+            "inferred_string",
+            "overloaded_boolean",
+            "starts_at",
+            "ends_at",
+            "non_existent_decimal"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloading_types",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_overloading_types",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 500,
+          "value": 500,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1.1,
+          "value": 1.1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_procs_are_memoized_before_type_casting",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_procs_are_memoized_before_type_casting",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_procs_for_default_values",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_procs_for_default_values",
+      "line": 222,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_procs_for_default_values_are_evaluated_even_after_column_defaults_is_called",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_procs_for_default_values_are_evaluated_even_after_column_defaults_is_called",
+      "line": 232,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_properties_assigned_in_constructor",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_properties_assigned_in_constructor",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_serialize_boolean_for_both_string_types",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_serialize_boolean_for_both_string_types",
+      "line": 412,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 415,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "t",
+          "value": "t",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "f",
+          "value": "f",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_the_given_default_value_is_cast_from_user",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_the_given_default_value_is_cast_from_user",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "from user",
+          "value": "from user",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_time_zone_aware_attribute",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_time_zone_aware_attribute",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+          },
+          "value": {
+            "__class": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+          },
+          "value": {
+            "__class": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "value": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "value": {
+            "__class": "ActiveRecord::Type::DateTime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveSupport::TimeWithZone"
+          },
+          "value": {
+            "__class": "ActiveSupport::TimeWithZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 120,
+          "expected": {
+            "__class": "ActiveSupport::TimeWithZone"
+          },
+          "value": {
+            "__class": "ActiveSupport::TimeWithZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_unknown_type_error_is_raised",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_unknown_type_error_is_raised",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 384,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown type :unknown"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_user_provided_defaults_are_persisted_even_if_unchanged",
+      "class": "ActiveRecord::CustomPropertiesTest",
+      "name": "test_user_provided_defaults_are_persisted_even_if_unchanged",
+      "line": 257,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the overloaded default",
+          "value": "the overloaded default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
+              "name": "OverloadedType Create",
+              "binds": [
+                "the overloaded default"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"overloaded_types\".* FROM \"overloaded_types\" WHERE \"overloaded_types\".\"id\" = ? LIMIT ?",
+              "name": "OverloadedType Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}
