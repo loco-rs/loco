@@ -153,3 +153,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 15:29 MI b5ddcf7af ACCEPT (stand down after GREEN). AT e237b878 ACCEPT; full verify next. SC merge be4cb259b compiles; held for v80.
 - 15:35 EP r7 ACCEPT (35f44439 + b0071908 staged in mt for v80); EP stood down.
 - 16:2x MS r6 2b897dd0 ACCEPT (Sonnet review: oracle lines checked, 2 mutations caught; nit: create-through write path not exercised, note it). KQ b7s failure traced to stale orm_test state (not base).
+- 16:3x KQ GREEN ad524bc1 (D350 conformance Member#membership key order: accepted, model-only, no loco-orm change). Staged in mt for v81.
