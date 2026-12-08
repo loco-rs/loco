@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `missing` in module `thing`
+ --> tests/ui/sc_default_load_unknown_relation.rs:5:43
+  |
+5 | #[model(table = "things", default_load = [missing])]
+  |                                           ^^^^^^^ not found in `thing`
