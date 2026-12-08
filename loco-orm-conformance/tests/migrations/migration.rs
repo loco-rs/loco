@@ -2394,9 +2394,6 @@ async fn migration__test_add_table_with_decimals() {
         .await;
     check_err("L540", &gone);
 
-    if loco_orm_conformance::oracle::known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
-        return;
-    }
     check("L492", &big_number_record(&created));
     check("L501", &big_number_record(&b));
     check("L507", &b.value_of_e);
