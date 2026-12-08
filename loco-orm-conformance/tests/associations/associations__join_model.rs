@@ -425,10 +425,19 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
 }
 #[tokio::test]
 async fn associations__join_model__test_has_many_with_piggyback() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
+    let category = Category::find(3, &tx).await.unwrap();
+    let rows = category
+        .related(Category::authors)
+        .select((Author::id, Categorization::post_id))
+        .order_by(Author::id)
+        .limit(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L235", &rows.first().and_then(|(_, post)| post.map(|id| id.to_string())));
 }
 
 // ---- eager loading --------------------------------------------------------------------------
