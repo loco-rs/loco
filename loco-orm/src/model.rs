@@ -334,6 +334,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
+    /// The relations every [`Model::query`] loads (`#[model(default_load = [rel, ..])]`, D246):
+    /// Rails' `default_scope { includes(..) }`. `()` when the model names none.
+    type DefaultLoads: LoadSet<Self>;
+
+    /// The default load list as a value.
+    #[doc(hidden)]
+    fn __default_loads() -> Self::DefaultLoads;
+
     /// The changeset of this model: one setter per column (SPEC §6.3).
     type Changes<T>: From<Changes<Self, T>>;
 
@@ -350,8 +358,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// A query over every row, with the model's default scope (D109).
     #[must_use]
-    fn query() -> Query<Self> {
-        Query::new()
+    fn query() -> Query<Self, Self, Self::DefaultLoads> {
+        Query::new().with_loads(Self::__default_loads())
     }
 
     /// A query over every row without the default scope (Rails `unscoped`, D109).
@@ -361,17 +369,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// A query over the rows matching a condition.
-    fn filter<C, I>(condition: C) -> Query<Self>
+    fn filter<C, I>(condition: C) -> Query<Self, Self, Self::DefaultLoads>
     where
         C: IntoCond<Self, I>,
     {
-        Query::new().filter(condition)
+        Self::query().filter(condition)
     }
 
     /// A query that matches nothing and sends no SQL.
     #[must_use]
-    fn none() -> Query<Self> {
-        Query::new().none()
+    fn none() -> Query<Self, Self, Self::DefaultLoads> {
+        Self::query().none()
     }
 
     /// Every row.

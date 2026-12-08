@@ -184,3 +184,47 @@ pub struct ScSpecialCategorization {
     pub special: Option<bool>,
 }
 crate::ser_model!(ScSpecialCategorization);
+
+// ---- default scope includes (D246) ---------------------------------------------------------------
+
+use crate::ar::assoc::h1::Project as EagerProject;
+
+macro_rules! eager_developer {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[model(table = "developers", default_load = [projects])]
+        #[has_and_belongs_to_many(
+            projects: EagerProject,
+            join_table = "developers_projects",
+            scope = |q| q.order_by(EagerProject::id.asc())
+        )]
+        pub struct $name {
+            pub id: Id<$name>,
+            pub name: Option<String>,
+            #[column(default)]
+            pub salary: Option<i32>,
+        }
+        crate::ser_model!($name);
+    };
+}
+
+eager_developer!(
+    /// `EagerDeveloperWithDefaultScope`: `default_scope { includes(:projects) }`.
+    EagerDeveloperWithDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithClassMethodDefaultScope`: `def self.default_scope; includes(:projects); end`.
+    EagerDeveloperWithClassMethodDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithLambdaDefaultScope`: `default_scope lambda { includes(:projects) }`.
+    EagerDeveloperWithLambdaDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithBlockDefaultScope`: `default_scope { includes(:projects) }`.
+    EagerDeveloperWithBlockDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithCallableDefaultScope`: `default_scope Struct.new(:call).new(includes(:projects))`.
+    EagerDeveloperWithCallableDefaultScope
+);

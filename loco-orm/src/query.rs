@@ -294,6 +294,17 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
+    /// This query with the load list `loads` (the model's `default_load`, D246).
+    #[must_use]
+    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
@@ -446,6 +457,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without any relation to load (Rails `unscope(:includes)` / `unscope(:preload)`),
+    /// the model's `default_load` list included (D246).
+    #[must_use]
+    pub fn without_loads(self) -> Query<M, S, ()> {
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }

@@ -1944,7 +1944,9 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
 }
 
 impl<R: Relation> Include<R, ()> {
-    fn new() -> Self {
+    #[doc(hidden)]
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             nested: (),
             deleted: None,
