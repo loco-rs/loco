@@ -275,14 +275,29 @@ struct Equivalence {
 fn equivalences() -> &'static [Equivalence] {
     static E: OnceLock<Vec<Equivalence>> = OnceLock::new();
     E.get_or_init(|| {
-        let path = root().join("manifest/sql-equivalences.toml");
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let doc: toml::Table = text
-            .parse()
-            .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
-        let rows = doc.get("equivalent").and_then(toml::Value::as_array);
-        rows.into_iter()
+        // `manifest/sql-equivalences.toml`, then every `manifest/sql-equivalences.d/*.toml`
+        // (one file per unit, sorted by name; the directory may be missing).
+        let manifest = root().join("manifest");
+        let mut paths = vec![manifest.join("sql-equivalences.toml")];
+        let mut extra: Vec<_> = std::fs::read_dir(manifest.join("sql-equivalences.d"))
+            .into_iter()
             .flatten()
+            .filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect();
+        extra.sort();
+        paths.extend(extra);
+        let mut rows: Vec<toml::Value> = Vec::new();
+        for path in paths {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let doc: toml::Table = text
+                .parse()
+                .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
+            if let Some(a) = doc.get("equivalent").and_then(toml::Value::as_array) {
+                rows.extend(a.iter().cloned());
+            }
+        }
+        rows.iter()
             .map(|t| {
                 let s = |k: &str| {
                     t.get(k)
@@ -1374,7 +1389,7 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
 /// `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at `key`.
 ///
 /// It matches when identical after normalisation, as a contained Arel fragment, or
-/// through an entry of `manifest/sql-equivalences.toml` whose reason holds (§5.4).
+/// through an entry of `manifest/sql-equivalences.toml` or `manifest/sql-equivalences.d/*.toml` whose reason holds (§5.4).
 ///
 /// # Panics
 /// On a mismatch, with both statements normalised.
@@ -1577,7 +1592,7 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
          If the two are equivalent for a reason on the closed list (redundant-parentheses, \
          explicit-as, explicit-asc, bind-vs-literal, star-vs-columns, not-equal-spelling, \
-         result-type-cast, unqualified-column, exists-select-list, count-derived-table, outer-join-spelling, join-alias-name, on-term-order), add an entry to manifest/sql-equivalences.toml.",
+         result-type-cast, unqualified-column, exists-select-list, count-derived-table, outer-join-spelling, join-alias-name, on-term-order), add an entry to manifest/sql-equivalences.d/<unit>.toml (never to sql-equivalences.toml).",
         r.join("\n"),
         l.join("\n")
     );
@@ -1679,17 +1694,17 @@ fn mode(
             ) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(
-                    "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",
+                    "sql-equivalences entry (sql-equivalences.toml or .d/*.toml) for {key} claims `{}`, which does not hold\n",
                     e.reason
                 )),
                 None => Err(format!(
-                    "sql-equivalences.toml: unknown reason `{}`\n",
+                    "sql-equivalences: unknown reason `{}`\n",
                     e.reason
                 )),
             };
         }
     }
-    Err("not identical, and no sql-equivalences.toml entry matches\n".into())
+    Err("not identical, and no sql-equivalences entry matches (add new ones to sql-equivalences.d/<unit>.toml)\n".into())
 }
 
 #[cfg(test)]

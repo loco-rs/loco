@@ -1,2 +1,7 @@
 * linguist-vendored
 *.rs linguist-vendored=false
+# Append-only tables that units add rows to: merge by union so concurrent appends never conflict.
+research/orm-eval/state/GAPS-PP.md merge=union
+research/orm-eval/state/DECISIONS.md merge=union
+research/orm-eval/coord/COORD-LOG.md merge=union
+loco-orm/SPEC.md merge=union

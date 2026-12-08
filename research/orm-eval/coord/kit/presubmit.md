@@ -35,3 +35,8 @@ Every item below is a reason a submission came back FIX at least twice.
 ## Merges
 - [ ] After merging the base: check `loco-orm/docs/guide/querying.md` for duplicate or misplaced `## NNN.` sections, GAPS-PP for duplicated rows, and DECISIONS.md for duplicated rows.
 - [ ] Do not push fmt or clippy churn that only rustc 1.98 asks for. The base runs 1.97.
+
+## Shared files
+- New SQL equivalences go in `loco-orm-conformance/manifest/sql-equivalences.d/<unit>.toml`, never in `sql-equivalences.toml`.
+- UI probes need no list edit: `loco-orm/tests/ui.rs` discovers `tests/ui/<prefix>_*.rs` itself.
+- GAPS-PP.md, DECISIONS.md, SPEC.md and COORD-LOG.md merge by union: append your rows, never reorder or rewrite another unit's rows, and after a merge check for stale duplicate rows.

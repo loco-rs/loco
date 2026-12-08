@@ -49,6 +49,11 @@ parallel; then send the summary line + KPI 4. Do NOT run crate-wide `cargo fmt`.
 markers. Coordinator base moves: merge it again right before your final verify. Report with
 send_message @parent (one short message per event: plan, SHA pushed, verify result).
 
+Shared files: new SQL equivalences go in `loco-orm-conformance/manifest/sql-equivalences.d/<unit>.toml`
+(never in `sql-equivalences.toml`). UI probes need no list edit (`loco-orm/tests/ui.rs` discovers them).
+GAPS-PP, DECISIONS, SPEC and COORD-LOG merge by union: append rows, never reorder or rewrite another
+unit's rows, and after a merge check for stale duplicate rows.
+
 ## UNIT blocks
 
 ### AW (D252, guide §140, branch au)
