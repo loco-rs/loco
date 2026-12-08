@@ -1381,7 +1381,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_i
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = NqAuthor::query()
-        .filter(NqAuthor::id.eq(1))
+        .filter(NqAuthor::id.eq(Id::new(1)))
         .with(NqAuthor::comments_with_include.with(NqComment::post))
         .first(&tx)
         .await
