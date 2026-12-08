@@ -3479,3 +3479,7 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 ### 4.9.2 Trimmed JSON (D396)
 
 `Serializable::new(&model).only(..).except(..).include(rel, Spec)` renders a model's serde output with Rails' `serializable_hash` options, columns and relations named by typed constants. `Serialized<T>` writes the empty document as NULL.
+
+### 4.9.3 App-defined column coders (D396)
+
+`Coded<C>` is a `text` column read and written by the app's own `Codec` (`dump(&Value) -> Option<String>`, `load(Option<&str>) -> Result<Value, String>`): Rails' `serialize :x, coder: C` and a custom attribute type over a text column. A `None` dump writes SQL NULL; a `load` error is a decode error that names the column. The model field is `Option<Coded<C>>`, the value is `.0`; the column compares and binds as text. Dumping runs when the statement is built, so an assignment alone never calls the coder.

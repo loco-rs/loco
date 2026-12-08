@@ -376,7 +376,6 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 | `serialize`, `store`, `store_accessor` (JSON) | IN | §2.4 `Json<T>` | |
 | `serializable_hash` / `to_json(only:, except:, methods:, include:)` | IN | §4.9.2 `Serializable`, `Spec` | typed columns and relations; key order is serde's (D396) |
 | `serialize :x, coder: C`, `attribute :x, CustomType` over a text column | IN | §4.9.3 `Codec`, `Coded<C>` | the app names the value type and dump/load (D396) |
-| `serialize` with a YAML/custom coder | NOT | | deferred(serialized-json) |
 | `store_accessor` dirty tracking | NOT | | deferred(dirty-tracking) |
 | `encrypts` | NOT | D61 backlog | deferred(encryption) |
 | `normalizes` | PART | §6.9 `before_create/before_update` `Draft::set`; no `normalize_value_for` | deferred(attribute-normalization) |
