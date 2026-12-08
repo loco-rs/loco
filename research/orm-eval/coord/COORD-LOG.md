@@ -102,3 +102,7 @@ step, edit FIRST (AT hand-set 3 attribute shards to "in"; a generate before the 
 Simulated vs verify 74: KPI 1/4/5 unchanged; KPI 2 pass numerators/denominators unchanged (the 1,060 new
 rows are untriaged), rows 6753 -> 7296, triaged 92.2% -> 85.3%; in-scope total 8005 = D253's fixed
 denominator. No lint newly fails. Not applied during the verify, because kpi.py reads AREAS.
+
+## 12:35 Verify 75 GREEN, pushed
+
+MS d8eb287a + VI f4526748. KPI 1 161/162, 165/166; KPI 2 4125/4508, 4281/4671 (+29/+30); KPI 4 0 of 4592; KPI 5 267/267. Pushed c0fd796d5; status page updated. Rulings since 12:15: BM D271 check_today (harness clock), FIX2 reversed to na(R17)+SPEC row 35 with per-dialect unit test, timing row must be structural; AT D272 layers RANK; SC where-clause-opaque na(R12); MS D273: empty-projection accepted narrowly, qualifier folding as normalisation, subselect-column-alias rejected (use Expr::as_); VI D274 i18n hook na(R14), VI area nearly exhausted. Next: D270 IN_SCOPE, verify 76.

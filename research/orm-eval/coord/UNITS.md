@@ -6,7 +6,7 @@ everything you need: the unit *sessions* below belong to the previous account an
 cannot message them, but every unit's work is on its pushed branch, and each row says
 what is accepted, what is waiting on a fix, and what comes next.
 
-Last update: 2026-12-08 11:45 UTC. Verify 74 GREEN (fef4684). Verify 75 collecting.
+Last update: 2026-12-08 12:35 UTC. Verify 75 GREEN (c0fd796d5, pushed). Verify 76 collecting.
 All 11 units relaunched by the second coordinator from base 5ab5de5; their next steps are the
 UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column below).
 
@@ -14,8 +14,8 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 
 | # | What | SHA | Status |
 |---|---|---|---|
-| 1 | MS D247 r3 | `d8eb287a` | ACCEPT, full verify green |
-| 2 | VI D249/D266 | `f4526748` | ACCEPT, full verify green |
+| 1 | MS D247 r3 | `d8eb287a` | MERGED, verify 75 GREEN |
+| 2 | VI D249/D266 | `f4526748` | MERGED, verify 75 GREEN |
 | 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | ACCEPT, full verify green -> verify 76 |
 | 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
 | 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
