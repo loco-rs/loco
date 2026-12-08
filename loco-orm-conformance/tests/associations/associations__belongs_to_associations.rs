@@ -318,7 +318,7 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: assoc-fixture-models
+    // Rails L74
     if gap("composite-key-polymorphic") {
         return;
     }
@@ -390,7 +390,7 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: assoc-fixture-models
+    // Rails L581
     if gap("morph-second-relation") {
         return;
     }

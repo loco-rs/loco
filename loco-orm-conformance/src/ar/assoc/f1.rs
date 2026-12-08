@@ -1,5 +1,4 @@
-//! Unit F1: the Rails fixture models of the association tests that earlier units left as
-//! `assoc-fixture-models` stubs (`models/{author,post,comment,category,categorization,tag,
+//! Unit F1: the Rails fixture models of the association tests (`models/{author,post,comment,category,categorization,tag,
 //! tagging,person,reader,vertex,edge,company,ship,treasure,topic,reply}.rb`).
 //!
 //! Every model here is its own struct over a fixture table, with the associations of the Rails
