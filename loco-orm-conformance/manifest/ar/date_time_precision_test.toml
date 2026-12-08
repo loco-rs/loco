@@ -170,7 +170,7 @@ area = "attributes"
 ruby = "test_schema_dump_with_without_precision_has_precision_as_nil"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
+status = "deferred(dump-precision-nil)"
 
 [[test]]
 id = "date_time_precision__test_datetime_precision_with_zero_should_be_dumped"

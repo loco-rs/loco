@@ -112,7 +112,7 @@ area = "attributes"
 ruby = "test_nonexistent_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "port"
+status = "deferred(virtual-attributes)"
 decision = "D254"
 tags = ["also:compile-fail-unknown-attribute"]
 

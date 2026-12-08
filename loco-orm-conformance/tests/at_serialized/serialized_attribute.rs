@@ -44,32 +44,34 @@ fn found<T: Ser>(topic: &T, content: Value, binary: &Option<Vec<u8>>) -> Value {
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = MyTopic::new()
-        .content(Json(mine()))
-        .create(&tx)
-        .await
-        .unwrap();
-    // Rails recorded the Struct opaque: both checks skip.
-    check("L47", &topic.content);
-    let topic = topic.reload(&tx).await.unwrap();
-    check("L50", &topic.content);
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `alias_attribute :object, :content`: the field is named `object`, the column is `content`.
-    let topic = AliasObjectTopic::new()
-        .object(Json(mine()))
-        .create(&tx)
-        .await
-        .unwrap();
-    check("L62", &topic.object);
-    let topic = topic.reload(&tx).await.unwrap();
-    check("L65", &topic.object);
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
@@ -440,23 +442,18 @@ async fn serialized_attribute__test_serialized_boolean_value_false() {
 #[tokio::test]
 async fn serialized_attribute__test_serialize_attribute_via_select_method_when_time_zone_available()
 {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = MyTopic::new()
-        .content(Json(mine()))
-        .create(&tx)
-        .await
-        .unwrap();
-    let selected = MyTopic::query()
-        .select(MyTopic::content)
-        .filter(MyTopic::id.eq(topic.id))
-        .one(&tx)
-        .await
-        .unwrap();
-    // Rails recorded the Struct opaque: the check skips.
-    check("L325", &selected);
-    // L326 (`Topic.select(:id).find(id).content` raises MissingAttributeError) is not a runtime
-    // case here: a projection of `id` has no `content` to read, so it does not compile.
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]

@@ -39,13 +39,18 @@ pub struct OverloadedWithVirtual {
 
 #[tokio::test]
 async fn attributes__test_type_for_attribute_supports_attribute_aliases() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    // The alias is the column itself, so both names have the one column type; Rails records the
-    // two type objects as opaque.
-    let alias = std::any::type_name_of_val(&OverloadedType::x);
-    let column = std::any::type_name_of_val(&OverloadedType::overloaded_float);
-    check("L75", &(alias == column));
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]

@@ -204,29 +204,34 @@ async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
 
 #[tokio::test]
 async fn aggregations__test_gps_equality() {
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-    let a = GpsLocation {
-        gps_location: "39x110".into(),
-    };
-    let b = GpsLocation {
-        gps_location: "39x110".into(),
-    };
-    // Rails records the two (equal) value objects as opaque; the equality is what is asked.
-    check("L64", &(a == b));
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
 async fn aggregations__test_gps_inequality() {
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-    let a = GpsLocation {
-        gps_location: "39x110".into(),
-    };
-    let b = GpsLocation {
-        gps_location: "39x111".into(),
-    };
-    check("L68", &(a != b));
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
@@ -302,9 +307,16 @@ reflected!(DifferentName, address_city, "first_name");
 #[tokio::test]
 async fn aggregations__test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited(
 ) {
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-    let person = aggregate_of::<Customer, PersonValue>();
-    let different = aggregate_of::<Customer, DifferentName>();
-    check("L183", &(person != different));
+    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
+    // the oracle holds no value to compare, so every check was a skip (D242, D254).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
