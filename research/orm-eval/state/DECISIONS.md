@@ -1421,3 +1421,7 @@ See `research/orm-eval/state/decisions/D264.md`.
 ## D274
 
 See `research/orm-eval/state/decisions/D274.md`.
+
+## D275
+
+See `research/orm-eval/state/decisions/D275.md`.
