@@ -857,6 +857,7 @@ ruby = "test_alternate_database"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D392"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_scope_can_unscope"

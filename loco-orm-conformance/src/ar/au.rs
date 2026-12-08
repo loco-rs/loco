@@ -980,3 +980,26 @@ pub struct AuDestroyByParentAuthor {
     pub name: Option<String>,
 }
 crate::ser_model!(AuDestroyByParentAuthor);
+
+/// `Course` (`courses`, Rails' second test database): `has_and_belongs_to_many :professors`.
+#[model(table = "courses")]
+pub struct AuCourse {
+    pub id: Id<AuCourse>,
+    pub name: String,
+    pub college_id: Option<i64>,
+}
+crate::ser_model!(AuCourse);
+
+/// `Professor` (`professors`): `has_and_belongs_to_many :courses`.
+#[model(table = "professors")]
+#[has_and_belongs_to_many(
+    courses: AuCourse,
+    join_table = "courses_professors",
+    foreign_key = "professor_id",
+    association_foreign_key = "course_id"
+)]
+pub struct AuProfessor {
+    pub id: Id<AuProfessor>,
+    pub name: String,
+}
+crate::ser_model!(AuProfessor);
