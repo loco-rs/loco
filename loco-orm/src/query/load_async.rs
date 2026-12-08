@@ -155,14 +155,15 @@ macro_rules! spawn_or_lazy {
         {
             Some($ex) => Loading {
                 state: State::Running(tokio::spawn(async move {
-                    let $ex = &$ex;
+                    let owned = $ex;
+                    let $ex = &crate::exec::AsyncLoad::over(&owned);
                     $body
                 })),
                 foreground: false,
             },
             None => Loading {
                 state: State::Lazy(Box::pin(async move {
-                    let $ex = db;
+                    let $ex = &crate::exec::AsyncLoad::over(db);
                     $body
                 })),
                 foreground: false,

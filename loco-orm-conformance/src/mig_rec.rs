@@ -266,6 +266,50 @@ impl Rec {
             RecordedOp::RenameTable { from, to } => {
                 two("rename_table", vec![self.n(from), self.n(to)])
             }
+            RecordedOp::CreateVirtualTable {
+                name,
+                module,
+                values,
+            } => three(
+                "create_virtual_table",
+                vec![self.n(name), self.n(module), json!(values)],
+                Value::Null,
+            ),
+            RecordedOp::DropVirtualTable { name, definition } => {
+                let mut args = vec![self.n(name)];
+                if let Some((module, values)) = definition {
+                    args.push(self.n(module));
+                    args.push(json!(values));
+                }
+                three("drop_virtual_table", args, Value::Null)
+            }
+            RecordedOp::EnableExtension { name } => {
+                three("enable_extension", vec![json!(name)], Value::Null)
+            }
+            RecordedOp::DisableExtension { name, cascade } => {
+                let mut args = vec![json!(name)];
+                if *cascade {
+                    args.push(json!({ ":force": opt_sym("cascade") }));
+                }
+                three("disable_extension", args, Value::Null)
+            }
+            RecordedOp::CreateSchema { name } => {
+                three("create_schema", vec![json!(name)], Value::Null)
+            }
+            RecordedOp::DropSchema { name } => {
+                three("drop_schema", vec![json!(name)], Value::Null)
+            }
+            RecordedOp::RenameIndex { table, from, to } => two(
+                "rename_index",
+                vec![self.n(table), self.n(from), self.n(to)],
+            ),
+            RecordedOp::RenameEnum { from, to } => {
+                two("rename_enum", vec![self.n(from), self.n(to)])
+            }
+            RecordedOp::RenameEnumValue { name, from, to } => two(
+                "rename_enum_value",
+                vec![self.n(name), json!({ ":from": self.n(from), ":to": self.n(to) })],
+            ),
             RecordedOp::RenameColumn { table, from, to } => two(
                 "rename_column",
                 vec![self.n(table), self.n(from), self.n(to)],

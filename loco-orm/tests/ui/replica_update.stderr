@@ -12,10 +12,10 @@ error[E0277]: `Replica` cannot run this write
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `PostChanges::<OneRow>::update`
  --> tests/ui/support/models.rs
@@ -35,10 +35,10 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `PostChanges::<OneRow>::update`
  --> tests/ui/support/models.rs
@@ -58,10 +58,10 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `PostChanges::<OneRow>::update`
  --> tests/ui/support/models.rs

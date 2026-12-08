@@ -1039,3 +1039,37 @@ mod gaps {
             calculations__test_should_sum_scoped_field_with_from;
     }
 }
+
+// ---- the async rows (unit DT, D235) ------------------------------------------------------------
+//
+// `assert_async_equal` first asserts the result is an `ActiveRecord::Promise` (`#0`) and then its
+// value (`#1`). A query is a future already (SPEC §4.8): the flag is type-guaranteed, the value
+// is what the awaited query returns.
+
+#[tokio::test]
+async fn calculations__test_async_pluck_none_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = Topic::query().none().select(Topic::id).all(&tx).await;
+    check("L919#1", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_ids_async_on_loaded_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `loaded_companies.async_ids` asks the database again: the ids of an ordered read.
+    let loaded = Company::query()
+        .order_by(Company::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let from_loaded: Vec<Id<Company>> = loaded.iter().map(|c| c.id).collect();
+    let asked = Company::query()
+        .order_by(Company::id.asc())
+        .ids(&tx)
+        .await
+        .unwrap();
+    check("L1128#1", &from_loaded);
+    check("L1128#1", &asked);
+}

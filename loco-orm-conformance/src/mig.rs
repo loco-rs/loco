@@ -58,8 +58,10 @@ pub struct Mig {
     catalog: Catalog,
     steps: Vec<Step>,
     file: Option<std::path::PathBuf>,
-    // Dropped last: ends the oracle and hands back the test lock.
-    cx: Cx,
+    // Dropped last: ends the oracle and hands back the test lock. A second database of the
+    // same test (`Mig::secondary`) has none: the first one holds it.
+    cx: Option<Cx>,
+    dialect: Dialect,
 }
 
 impl std::fmt::Debug for Mig {
@@ -87,10 +89,24 @@ impl Mig {
     /// When the scratch database cannot be set up or the test has no trace.
     pub async fn new() -> Self {
         let cx = Cx::new(&[]).await;
-        let (db, catalog, file) = match cx.dialect() {
+        let dialect = cx.dialect();
+        Self::open(Some(cx), dialect, "").await
+    }
+
+    /// A second scratch database of the same test: Rails' `:secondary` connection next to
+    /// the primary one this `Mig` is. It shares the primary's oracle and test lock.
+    ///
+    /// # Panics
+    /// When the scratch database cannot be set up.
+    pub async fn secondary(&self) -> Self {
+        Self::open(None, self.dialect, "_b").await
+    }
+
+    async fn open(cx: Option<Cx>, dialect: Dialect, suffix: &'static str) -> Self {
+        let (db, catalog, file) = match dialect {
             Dialect::Sqlite => {
-                let path =
-                    std::env::temp_dir().join(format!("loco-orm-mig-{}.db", std::process::id()));
+                let path = std::env::temp_dir()
+                    .join(format!("loco-orm-mig-{}{suffix}.db", std::process::id()));
                 for suffix in ["", "-wal", "-shm", "-journal"] {
                     let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
                 }
@@ -104,7 +120,7 @@ impl Mig {
                 (db, Catalog::Sqlite(conn), Some(path))
             }
             Dialect::Postgres => {
-                let schema = pg_scratch()
+                let schema = pg_scratch(suffix)
                     .await
                     .unwrap_or_else(|e| panic!("mig: scratch schema: {e}"));
                 let url = pg_url_with_path(&schema);
@@ -123,13 +139,14 @@ impl Mig {
             steps: Vec::new(),
             file,
             cx,
+            dialect,
         }
     }
 
     /// The dialect of this run.
     #[must_use]
     pub const fn dialect(&self) -> Dialect {
-        self.cx.dialect()
+        self.dialect
     }
 
     /// The scratch database.
@@ -408,8 +425,8 @@ fn pg_url_with_path(schema: &str) -> String {
     format!("{url}{sep}options=-c%20search_path%3D{schema}")
 }
 
-async fn pg_scratch() -> Result<String, sqlx::Error> {
-    let name = format!("mig_p{}", std::process::id());
+async fn pg_scratch(suffix: &str) -> Result<String, sqlx::Error> {
+    let name = format!("mig_p{}{suffix}", std::process::id());
     let mut admin = sqlx::PgConnection::connect(&pg_admin_url()).await?;
     let schemas: Vec<(String,)> =
         sqlx::query_as("SELECT nspname::text FROM pg_namespace WHERE nspname LIKE 'mig\\_p%'")
@@ -417,7 +434,8 @@ async fn pg_scratch() -> Result<String, sqlx::Error> {
             .await?;
     for (s,) in schemas {
         let stale = s.strip_prefix("mig_p").is_some_and(|pid| {
-            pid.parse::<u32>()
+            pid.trim_end_matches("_b")
+                .parse::<u32>()
                 .is_ok_and(|p| !std::path::Path::new(&format!("/proc/{p}")).exists())
         });
         if stale || s == name {

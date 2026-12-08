@@ -12,6 +12,8 @@ type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
+type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
+
 
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
@@ -62,7 +64,10 @@ pub struct Hooks {
     list: RwLock<Vec<Hook>>,
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
+    inst_list: RwLock<Vec<InstHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
+    /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
+    error_on_ignored_order: std::sync::atomic::AtomicBool,
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
@@ -93,6 +98,15 @@ impl Hooks {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         }
+    }
+
+    pub fn error_on_ignored_order(&self) -> bool {
+        self.error_on_ignored_order.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.error_on_ignored_order
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn target_verified(&self, key: &str) -> bool {
@@ -209,6 +223,33 @@ impl Hooks {
         }
     }
 
+    pub fn add_instantiation(&self, hook: InstHook) {
+        match self.inst_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    /// Report that a result set was turned into `record_count` records of `model` (Rails
+    /// `instantiation.active_record`). `record_count` is the rows read, so an eager load that
+    /// joins reports every joined row.
+    pub fn instantiated(&self, model: &'static str, record_count: usize) {
+        let hooks = match self.inst_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() {
+            return;
+        }
+        let event = InstantiationEvent {
+            model,
+            record_count,
+        };
+        for hook in hooks {
+            hook(&event);
+        }
+    }
+
     pub fn add_deprecation(&self, hook: DepHook) {
         match self.dep_list.write() {
             Ok(mut list) => list.push(hook),
@@ -298,6 +339,8 @@ impl Hooks {
             binds,
             dialect,
             started: Instant::now(),
+            asynchronous: statement.asynchronous,
+            lock_wait: None,
         })
     }
 
@@ -313,6 +356,8 @@ impl Hooks {
             binds: Vec::new(),
             dialect,
             started: Instant::now(),
+            asynchronous: false,
+            lock_wait: None,
         })
     }
 }
@@ -324,15 +369,26 @@ pub struct Pending {
     binds: Vec<Value>,
     dialect: Dialect,
     started: Instant,
+    asynchronous: bool,
+    lock_wait: Option<Duration>,
 }
 
 impl Pending {
+    /// How long the statement waited for a pooled connection before it was sent.
+    #[must_use]
+    pub const fn with_lock_wait(mut self, wait: Duration) -> Self {
+        self.lock_wait = Some(wait);
+        self
+    }
+
     fn emit(&self, outcome: Outcome<'_>) {
         let event = StatementEvent {
             sql: &self.sql,
             binds: &self.binds,
             dialect: self.dialect,
             elapsed: self.started.elapsed(),
+            asynchronous: self.asynchronous,
+            lock_wait: self.lock_wait,
             outcome,
         };
         for hook in self.hooks.snapshot() {
@@ -427,10 +483,87 @@ pub struct StatementEvent<'a> {
     binds: &'a [Value],
     dialect: Dialect,
     elapsed: Duration,
+    asynchronous: bool,
+    lock_wait: Option<Duration>,
     outcome: Outcome<'a>,
 }
 
+/// The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
+/// `Update`, `Destroy`), read from the statement's leading keyword.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Operation {
+    /// `SELECT` (and `WITH`).
+    Select,
+    /// `INSERT`.
+    Insert,
+    /// `UPDATE`.
+    Update,
+    /// `DELETE`.
+    Delete,
+    /// `BEGIN`, `COMMIT`, `ROLLBACK` and the savepoint statements.
+    Transaction,
+    /// Anything else: DDL, pragmas, `COPY`.
+    Other,
+}
+
+/// A result set turned into records (Rails `instantiation.active_record`, D235): the model
+/// and how many rows were instantiated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InstantiationEvent<'a> {
+    model: &'a str,
+    record_count: usize,
+}
+
+impl InstantiationEvent<'_> {
+    /// The model's name (Rails `class_name`).
+    #[must_use]
+    pub const fn model(&self) -> &str {
+        self.model
+    }
+
+    /// The rows instantiated (Rails `record_count`): an eager load that joins counts every
+    /// joined row, not only the distinct parents.
+    #[must_use]
+    pub const fn record_count(&self) -> usize {
+        self.record_count
+    }
+}
+
 impl StatementEvent<'_> {
+    /// What kind of statement this is.
+    #[must_use]
+    pub fn operation(&self) -> Operation {
+        let first = self.sql.split_whitespace().next().unwrap_or("");
+        let is = |keywords: &[&str]| keywords.iter().any(|k| first.eq_ignore_ascii_case(k));
+        if is(&["SELECT", "WITH"]) {
+            Operation::Select
+        } else if is(&["INSERT"]) {
+            Operation::Insert
+        } else if is(&["UPDATE"]) {
+            Operation::Update
+        } else if is(&["DELETE"]) {
+            Operation::Delete
+        } else if self.is_transaction_control() {
+            Operation::Transaction
+        } else {
+            Operation::Other
+        }
+    }
+
+    /// Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails
+    /// `payload[:async]`).
+    #[must_use]
+    pub const fn is_async(&self) -> bool {
+        self.asynchronous
+    }
+
+    /// How long the statement waited for a pooled connection (Rails `payload[:lock_wait]`);
+    /// `None` on a connection the caller already holds: a transaction, a savepoint.
+    #[must_use]
+    pub const fn lock_wait(&self) -> Option<Duration> {
+        self.lock_wait
+    }
+
     /// The SQL text, with the dialect's placeholders (`?` or `$n`).
     #[must_use]
     pub const fn sql(&self) -> &str {

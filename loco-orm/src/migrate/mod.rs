@@ -51,7 +51,8 @@ pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
     Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
-    IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder, UniqueBuilder,
+    IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
+    UniqueBuilder,
 };
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,

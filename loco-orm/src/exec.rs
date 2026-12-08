@@ -20,7 +20,10 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod guard;
 mod explain;
-pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
+pub use explain::{
+    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
+    IGNORED_NAMES,
+};
 mod instrument;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
@@ -31,9 +34,10 @@ use tx_options::BeginPlan;
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{NoTouch, Suppressed};
+pub(crate) use guard::AsyncLoad;
 pub use instrument::{
-    DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
-    TransactionOutcome,
+    DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
+    TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 
@@ -409,6 +413,9 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
         Ok(())
     }
+    /// Report that a result set became `count` records of `model` (see [`Db::on_instantiation`]).
+    #[doc(hidden)]
+    fn __instantiated(&self, _model: &'static str, _count: usize) {}
     /// Whether the upsert target `key` already passed its unique-index check on this pool
     /// (D220); `verified` records it.
     #[doc(hidden)]
@@ -631,6 +638,7 @@ fn plain(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        asynchronous: false,
         internal: false,
         sql: sql.into(),
         binds: Vec::new(),
@@ -961,6 +969,15 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
+    /// the model and the number of rows instantiated (D235).
+    pub fn on_instantiation<F>(&self, hook: F)
+    where
+        F: Fn(&InstantiationEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_instantiation(Arc::new(hook));
+    }
+
     /// Feed `registry` every statement this pool runs; the registry keeps those it is
     /// collecting (see [`ExplainRegistry`]).
     pub fn collect_explainable(&self, registry: &Arc<ExplainRegistry>) {
@@ -983,6 +1000,13 @@ impl Db {
     /// `Warn` without a backtrace.
     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
         self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
+    /// fails with `Error::Configuration` instead of dropping the order with a warning. A
+    /// walk's own `error_on_ignore(..)` wins. Off by default.
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.inner.hooks.set_error_on_ignored_order(on);
     }
 
     /// The current `deprecated_associations_options`.
@@ -1233,6 +1257,7 @@ impl Db {
         let statement = Statement {
             reports: Vec::new(),
             skip_cache: false,
+            asynchronous: false,
             internal: false,
             sql: "SELECT 1".into(),
             binds: Vec::new(),
@@ -1292,6 +1317,9 @@ impl Executor for Db {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.inner.hooks.report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.hooks.instantiated(model, count);
+    }
     fn __target_verified(&self, key: &str) -> bool {
         self.inner.hooks.target_verified(key)
     }
@@ -1319,6 +1347,16 @@ impl Executor for Db {
             self.inner.hooks.report(&statement.reports)?;
             self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            if traced.is_some() {
+                // A listener is attached: acquire first, so the event carries `lock_wait`.
+                return match self.inner.pool.fetch_waited(statement).await {
+                    Ok((rows, waited)) => instrument::fetched(
+                        traced.map(|pending| pending.with_lock_wait(waited)),
+                        Ok(rows),
+                    ),
+                    Err(error) => instrument::fetched(traced, Err(error)),
+                };
+            }
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
         }
     }
@@ -1375,6 +1413,9 @@ impl Executor for Replica {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.db.inner.hooks.report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.db.inner.hooks.instantiated(model, count);
+    }
     fn __target_verified(&self, key: &str) -> bool {
         self.db.inner.hooks.target_verified(key)
     }
@@ -1419,6 +1460,9 @@ impl Executor for Connection {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.hooks.target_verified(key)
@@ -1633,6 +1677,7 @@ fn bare(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        asynchronous: false,
         internal: false,
         sql: sql.into(),
         binds: Vec::new(),
@@ -2240,6 +2285,9 @@ impl Executor for Transaction<'_> {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.core.open.hooks.instantiated(model, count);
+    }
     fn __target_verified(&self, key: &str) -> bool {
         self.core.open.hooks.target_verified(key)
     }
@@ -2487,6 +2535,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.core.open.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.core.open.hooks.target_verified(key)
