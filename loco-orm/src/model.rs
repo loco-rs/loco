@@ -80,6 +80,61 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const SOFT_DELETE: Option<&'static str> = None;
 
+    /// `#[model(filter_attributes = [..])]` (D254): the model's own filters, replacing the default.
+    #[doc(hidden)]
+    #[must_use]
+    fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {
+        None
+    }
+
+    /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
+    /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
+    #[must_use]
+    fn attribute_for_inspect<C: Column<Model = Self>>(&self, column: C) -> String
+    where
+        C::Type: Debug,
+    {
+        crate::filter::attribute_for_inspect(self, column)
+    /// `#[model(cache_versioning)]` (Rails `cache_versioning`, D255): `cache_key` carries no
+    /// timestamp, `cache_version` does.
+    #[doc(hidden)]
+    const CACHE_VERSIONING: bool = false;
+    /// `#[model(collection_cache_versioning)]`: a query's `cache_key` is stable, its
+    /// `cache_version` is `"<size>-<timestamp>"`.
+    #[doc(hidden)]
+    const COLLECTION_CACHE_VERSIONING: bool = false;
+    /// `#[model(cache_timestamp_format = number)]`.
+    #[doc(hidden)]
+    const CACHE_FORMAT: crate::integration::CacheFormat = crate::integration::CacheFormat::Usec;
+    /// Rails `model_name.cache_key`: the struct's name, snake-cased and pluralised, unless
+    /// `#[model(cache_key = "..")]`.
+    #[doc(hidden)]
+    const CACHE_KEY_NAME: &'static str = Self::TABLE;
+    /// `#[model(ignored_columns)]`: the table has columns the struct leaves out, so `to_sql_inline`
+    /// (Rails `to_sql`) lists the columns instead of `"table".*`.
+    #[doc(hidden)]
+    const IGNORED_COLUMNS: bool = false;
+    /// `#[model(param_delimiter = ",")]`: what joins a composite key in `to_param`.
+    #[doc(hidden)]
+    const PARAM_DELIMITER: &'static str = "_";
+    /// The largest non-NULL `#[timestamp(updated)]` value of this record (Rails
+    /// `max_updated_column_timestamp`).
+    #[doc(hidden)]
+    fn __cache_timestamp(&self) -> Option<Timestamp> {
+        None
+    }
+    /// The first `#[timestamp(updated)]` value (Rails `:updated_at`): what a loaded collection's
+    /// cache key reads.
+    #[doc(hidden)]
+    fn __collection_timestamp(&self) -> Option<Timestamp> {
+        None
+    }
+    /// `#[model(to_param = field)]`: the field's text, `None` when blank.
+    #[doc(hidden)]
+    fn __param_suffix(&self) -> Option<String> {
+        None
+    }
+
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
 

@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_find_single_value_object"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_find_multiple_value_object"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_find_multiple_value_object"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_change_single_value_object"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_change_single_value_object"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_immutable_value_objects"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_immutable_value_objects"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_inferred_mapping"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_inferred_mapping"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_reloaded_instance_refreshes_aggregations"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_reloaded_instance_refreshes_aggregations"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_gps_equality"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_gps_equality"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_gps_inequality"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_gps_inequality"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_allow_nil_gps_is_nil"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_allow_nil_gps_is_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_allow_nil_gps_set_to_nil"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_allow_nil_gps_set_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_allow_nil_set_address_attributes_to_nil"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_allow_nil_set_address_attributes_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_allow_nil_address_set_to_nil"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_allow_nil_address_set_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_nil_raises_error_when_allow_nil_is_false"
@@ -119,7 +131,9 @@ area = "attributes"
 ruby = "test_nil_raises_error_when_allow_nil_is_false"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composed-non-nil"]
 
 [[test]]
 id = "aggregations__test_allow_nil_address_loaded_when_only_some_attributes_are_nil"
@@ -128,7 +142,8 @@ area = "attributes"
 ruby = "test_allow_nil_address_loaded_when_only_some_attributes_are_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_nil_assignment_results_in_nil"
@@ -137,7 +152,8 @@ area = "attributes"
 ruby = "test_nil_assignment_results_in_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_nil_return_from_converter_is_respected_when_allow_nil_is_true"
@@ -146,7 +162,8 @@ area = "attributes"
 ruby = "test_nil_return_from_converter_is_respected_when_allow_nil_is_true"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false"
@@ -155,7 +172,9 @@ area = "attributes"
 ruby = "test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composed-non-nil"]
 
 [[test]]
 id = "aggregations__test_do_not_run_the_converter_when_nil_was_set"
@@ -164,7 +183,8 @@ area = "attributes"
 ruby = "test_do_not_run_the_converter_when_nil_was_set"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_custom_constructor"
@@ -173,7 +193,8 @@ area = "attributes"
 ruby = "test_custom_constructor"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_custom_converter"
@@ -182,7 +203,8 @@ area = "attributes"
 ruby = "test_custom_converter"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_assigning_hash_to_custom_converter"
@@ -191,7 +213,8 @@ area = "attributes"
 ruby = "test_assigning_hash_to_custom_converter"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_assigning_hash_without_custom_converter"
@@ -200,7 +223,8 @@ area = "attributes"
 ruby = "test_assigning_hash_without_custom_converter"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_hash_mapping"
@@ -209,7 +233,8 @@ area = "attributes"
 ruby = "test_hash_mapping"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_value_object_with_hash_mapping_assignment_changes_model_attributes"
@@ -218,7 +243,8 @@ area = "attributes"
 ruby = "test_value_object_with_hash_mapping_assignment_changes_model_attributes"
 class = "AggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "aggregations__test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited"
@@ -227,4 +253,5 @@ area = "attributes"
 ruby = "test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAggregationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"

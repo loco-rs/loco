@@ -1,0 +1,5 @@
+//! Conformance tests, unit AT (D254): `aggregations_test.rb`. `attributes_test.rb` is VI's (D266),
+//! `multiparameter_attributes_test.rb` is na(R03). See PORTING.md.
+#![allow(non_snake_case)]
+
+mod aggregations;

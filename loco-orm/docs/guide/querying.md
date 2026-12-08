@@ -5434,6 +5434,70 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
 
+## 142. Cache keys, `to_param` and secure passwords (BM, D255)
+
+A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model(..)]`, so each is fixed per
+model (there is no class-level setting to flip in a test; a second model over the same table has the other
+setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
+
+```rust,ignore
+#[model(table = "notes")]                                   // "notes/1-20260108123456123456"
+pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+
+#[model(table = "notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
+pub struct VersionedNote { /* the same fields */ }
+
+note.cache_key();                  // "notes/1-20260108123456123456"
+versioned.cache_key();             // "bm/notes/1": stable
+versioned.cache_version();         // Some("20260108123456")
+versioned.cache_key_with_version() // "bm/notes/1-20260108123456"
+```
+
+A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
+table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
+sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
+from them:
+
+```rust,ignore
+Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
+let rows = Note::query().load_keyed(db).await?;
+rows.cache_key();                                      // no statement
+```
+
+`to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
+characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
+
+```rust,ignore
+#[model(table = "firms", to_param = name)]
+pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
+
+firm.to_param();                                      // "4-flamboyant-software"
+Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
+```
+
+`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
+`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
+empty password answers `None` without a statement; a call with no conditions or no password does not compile:
+
+```rust,ignore
+#[model(table = "users")]
+pub struct User {
+    pub id: Id<User>,
+    pub token: String,
+    #[column(secure_password(cost = 4))] pub password_digest: Option<String>,
+    #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
+}
+
+let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
+User::password_digest.authenticate(&user, "abc123");            // Some(&user)
+User::query()
+    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
+    .await?;                                                     // Some(user)
+```
+
+`tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
+
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5719,6 +5783,36 @@ It reads and never writes: the shape is not a stored row (SPEC §12.7).
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
 `tests/ui/kq_*.rs`.
 
+### Carrying a key change into the children
+
+Rails autosaves a loaded `has_one` child with the key it now reads. Here the carry is named on
+the changeset, `cascade(relation)`: after the owner's `UPDATE`, in the same transaction, the
+relation's rows get the new key (`UPDATE .. SET fk = new WHERE fk = old`). It runs only when a
+column of the link moved.
+
+```rust,ignore
+order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
+```
+
+Only a direct `has_one` / `has_many` can be named (a `belongs_to` or a `through` has no rows to
+rewrite and does not compile). A NULL old key sends nothing, a polymorphic link (`as = ..`) also
+matches its type column, and a scoped link its scope.
+
+Covered by `guide_cascade_key_change` and `guide_cascade_guards` in `tests/kq_features.rs`.
+
+### A `has_one` through a `has_many`
+
+A `has_one … through` may end on a `has_many` source; it reads the first row, as Rails does. When
+the link in the middle is itself a `has_one`, a preload keeps that link's first row per owner
+before the next hop, so it never reads the rest.
+
+```rust,ignore
+#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+let remark = writer.related(Writer::first_remark).first(&db).await?;
+```
+
+Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
+
 ## 140. Association writers over a held target (AW, D252)
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
@@ -5778,6 +5872,246 @@ column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push`
 not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
 update is one `Create` hearing the final state, and a delete wins over any other op.
+## 141. Attribute predicates and `composed_of` assignment (AT, D254)
+
+**Attribute predicates.** Rails' `title?` and `attribute_present?(:title)` are two methods on a record, a create
+shape or any value. The column is its typed marker, never a string.
+
+- `row.present(Topic::title)` is `attribute_present?`: `false` for NULL and for an empty string, an empty JSON
+  document (`{}`, `[]`) or an empty byte string; `0` and `false` are present, and so is `"  "`.
+- `row.predicate(Topic::title)` is `title?`: `false` for NULL, `false`, a zero number and a blank string; `true`
+  for anything else (so `"false"` and `"0"` in a text column are `true`: the column is text).
+- `use loco_orm::Attribute;` gives the same two methods on a value: `value.present()`, `value.predicate()`, for
+  every column type and for `Option` of one. A typed projection of a computed column (`1 = 2`) is a value,
+  so `select((Topic::id, val(1).eq(val(2))))` answers `is_test?` as `.predicate()` on the second field.
+- A column of another model does not compile.
+
+```rust,ignore
+use loco_orm::prelude::*;
+
+let shape = Item::new().title("hello there!".to_owned()).qty(0);
+assert!(shape.present(Item::title));
+assert!(shape.present(Item::qty));                 // 0 is present
+assert!(!shape.present(Item::doc));                // never set
+let spaces = Item::new().title("  ".to_owned());
+assert!(spaces.present(Item::title));              // attribute_present? does not strip
+assert!(!spaces.predicate(Item::title));           // title? does
+```
+
+```rust,ignore
+let stored = Item::new().active(false).create(&db).await?;
+let found = Item::find(stored.id, &db).await?;
+assert!(found.present(Item::active));              // false is a value
+assert!(!found.predicate(Item::active));           // and is not true
+```
+
+```rust,ignore
+for (value, expected) in [(None, false), (Some(0), false), (Some(1), true)] {
+    let row = Item::new().qty(value).create(&db).await?;
+    assert_eq!(Item::find(row.id, &db).await?.predicate(Item::qty), expected);
+}
+let rows = Item::query()
+    .select((Item::id, sql::val(1).eq(sql::val(2)), sql::val(2).eq(sql::val(2))))
+    .all(&db)
+    .await?;
+assert!(!rows[0].1.predicate() && rows[0].2.predicate());
+```
+
+**Assigning a value object.** `composed_of` could be read (`Address::compose(&row)`) and filtered
+(`Address::matches`); it can now be written. An aggregate that is assignable implements `ComposedWrite`, whose
+`decompose` lists one typed `Part` per mapped column (`Part::new(Customer::balance, 100)`; a column of another
+model, a key or a read-only column does not compile; `Part::null(col)` needs a nullable column). The changeset
+then has:
+
+| Rails | loco-orm |
+|---|---|
+| `customer.address = address` | `change.compose(&address)` |
+| `customer.address = nil` (`allow_nil: true`) | `change.compose_none::<Address>()`, needs `impl ComposedNil` |
+| `customer.fullname = "Barnoit Gumbleau"` (`converter:`) | `change.compose_from::<Fullname, _>("Barnoit Gumbleau")`, needs `impl Convert<Customer, &str>` |
+| a converter that may answer nil | `change.compose_from_nil::<Gps, _>(input)`, needs `impl ConvertNil<Customer, &str>`; `None` writes NULL |
+| `customer.address` after assigning | `change.composed::<Address>()` |
+
+Rails raises `NoMethodError` for nil assigned to an aggregate without `allow_nil` and for a value with no
+converter; here the call does not compile. `compose_none` takes no input, so no converter runs for nil
+(`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
+and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
+
+```rust,ignore
+impl ComposedWrite<Customer> for Address {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![
+            Part::new(Customer::address_street, self.street.clone()),
+            Part::new(Customer::address_city, self.city.clone()),
+            Part::new(Customer::address_country, self.country.clone()),
+        ]
+    }
+}
+impl ComposedNil<Customer> for Address {
+    fn nil() -> Vec<Part<Customer>> {
+        vec![
+            Part::null(Customer::address_street),
+            Part::null(Customer::address_city),
+            Part::null(Customer::address_country),
+        ]
+    }
+}
+
+let change = row.change().compose(&elm);
+assert_eq!(change.composed::<Address>(), Some(elm));   // in memory, before the write
+let saved = change.update(&db).await?;
+let cleared = saved.change().compose_none::<Address>().update(&db).await?;
+```
+
+```rust,ignore
+impl Convert<Customer, &str> for Fullname {
+    fn convert(input: &str) -> Self { /* split at the first space */ }
+}
+let change = row.change().compose_from::<Fullname, _>("Barnoit Gumbleau");   // name = "Barnoit GUMBLEAU"
+let gps = row.change().compose_from_nil::<Gps, _>("");                       // "" is nil: gps_location = NULL
+```
+
+Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`ComposedWrite` are written by hand, as `Composed` is.
+
+`loco-orm/tests/at_features.rs` runs this page on SQLite and PostgreSQL (`guide_present_on_a_create_shape`,
+`guide_present_with_booleans_and_after_a_round_trip`, `guide_predicates_by_type`, `guide_predicate_of_a_computed_column`,
+`guide_compose_writes_every_mapped_column`, `guide_compose_none_writes_null`, `guide_compose_from_runs_the_converter`,
+`guide_a_converter_may_answer_nil_and_nil_runs_none`, `compose_in_update_all`); the refusals are the probes `tests/ui/at_*.rs`.
+
+**A store key.** Rails' `store :settings, accessors: [:color, :homepage]` is a field of the typed document
+`Json<Settings>`. Dirty tracking stays per column; a *key* is a typed projection of the document, declared once
+as a const next to the model. `prefix:` and `suffix:` are the const's name.
+
+```rust,ignore
+#[model(table = "users")]
+pub struct Member {
+    pub id: Id<Member>,
+    pub settings: Option<Json<Settings>>,
+    pub spouse: Option<Json<Spouse>>,
+}
+
+impl Member {
+    pub const COLOR: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.color.clone());
+    pub const HOMEPAGE: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.homepage.clone());
+    pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
+}
+```
+
+`Key::new` takes the column constant and a non-capturing accessor: a column that is not a `Json<T>` column of the
+model does not compile, and a key of one model does not fit another model's changeset. A changeset (and the
+create shape) answers the six dirty methods Rails generates per accessor:
+
+| Rails | loco-orm |
+|---|---|
+| `color_changed?` | `change.will_save_change_to_key(Member::COLOR)` |
+| `color_change` | `change.attribute_change_key(Member::COLOR)`: `Some((was, now))` or `None` |
+| `color_was` | `change.attribute_was_key(Member::COLOR)` |
+| `saved_change_to_color?` | `saved.saved_change_to_key(Member::COLOR)` |
+| `saved_change_to_color` | `saved.saved_key_change(Member::COLOR)` |
+| `color_before_last_save` | `saved.key_before_last_save(Member::COLOR)` |
+
+```rust,ignore
+let change = john.change().settings(Json(Settings { color: Some("red".into()), homepage: None }));
+assert!(change.will_save_change_to(Member::settings));            // the column
+assert!(change.will_save_change_to_key(Member::COLOR));           // the key
+assert!(!change.will_save_change_to_key(Member::HOMEPAGE));       // a sibling key is not changed
+assert_eq!(
+    change.attribute_change_key(Member::COLOR),
+    Some((Some("black".to_owned()), Some("red".to_owned())))
+);
+```
+
+A key is changed when the column is and the accessor reads a different value from the stored and the new
+document: replacing the whole document with one that reads the same color changes the column and not the key, and
+assigning the stored value back changes neither. A NULL document reads as `T::default()` (Rails' empty store), so
+`Member::new()` has `attribute_was_key(COLOR) == None` and nullifying the store is `(Some("black"), None)`.
+
+```rust,ignore
+let saved = john.change().settings(Json(red)).update_saved(&db).await?;
+assert!(saved.saved_change_to_key(Member::COLOR));
+assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
+assert_eq!(saved.key_before_last_save(Member::COLOR), Some("black".to_owned()));
+```
+
+**`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
+value shows as `[FILTERED]`; NULL is never filtered. The redacting `Debug` is opt-in: a model without
+`filter_attributes` keeps the derived `Debug` and prints every value. `#[model(filter_attributes)]` (bare) redacts
+with the process-wide default (below); `filter_attributes = [..]` lists the model's own filters, which replace the
+default; `filter_attributes = []` filters nothing.
+
+```rust,ignore
+#[model(
+    table = "logins",
+    filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
+)]
+pub struct Login { /* id, name, password, auth_token */ }
+
+let shown = format!("{login:?}");   // Login { id: .., name: Some("David"), password: [FILTERED], auth_token: [FILTERED] }
+assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
+```
+
+| Rails pattern | loco-orm |
+|---|---|
+| a symbol or string (partial match on the name) | `AttrFilter::name_contains("auth")`, ignoring case; or exactly one column, `AttrFilter::column(Login::password)` |
+| a regexp | `AttrFilter::name_where(\|name\| re.is_match(name))` (loco-orm has no regex dependency) |
+| a proc | `AttrFilter::rewrite::<M>(\|column, text\| ..)`: the typed `ColumnRef<M>` and the value's `Debug` text; the result is printed as is |
+| `ActiveRecord::Base.filter_attributes = [..]` | `filter::set_default([..])`, a guard that restores the previous default when dropped (`.keep()` leaves it set) |
+
+```rust,ignore
+let _default = filter::set_default([AttrFilter::column(Plain::name)]);
+assert!(format!("{plain:?}").contains("name: [FILTERED]"));
+let _default = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| {
+    if column.is(Plain::name) { text.chars().rev().collect() } else { text }
+})]);
+```
+
+The default is one process-wide value (like Rails' `Base.filter_attributes`), so code that sets it concurrently
+must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is told apart from a mask.
+
+`tests/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
+`guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
+`guide_name_patterns_and_rewrites`).
+
+## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
+
+Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
+`Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is
+nullable in the table); a row that is read is always `Some`.
+
+```rust,ignore
+pub type Hash = BTreeMap<String, String>;
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub settings: Option<Serialized<Hash>>,           // serialize :settings, type: Hash
+    pub tags: Option<Serialized<Vec<String>>>,        // serialize :tags, type: Array
+    pub blob: Option<SerializedBlob<Vec<String>>>,    // serialize :blob, type: Array, on a binary column
+    pub plain: Option<Json<Hash>>,                    // not serialized: NULL stays None
+}
+
+let topic = Topic::new().create(&db).await?;          // every column is NULL in the table
+assert_eq!(topic.settings, Some(Serialized(Hash::new())));
+assert_eq!(topic.tags, Some(Serialized(Vec::new())));
+assert_eq!(topic.blob, Some(SerializedBlob(Vec::new())));
+assert_eq!(topic.plain, None);
+```
+
+The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
+another type is `Error::Decode`, and so is a blob that is not JSON.
+
+The write side is `Json<T>`'s. A document is written as the document, `None` as NULL, and the empty document as the
+text `{}`, so `where(settings: nil)` finds the NULL rows only (Rails also writes `{}` as NULL; loco-orm does not).
+
+```rust,ignore
+let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(&db).await?;
+let cleared = topic.change().settings(None::<Serialized<Hash>>).update(&db).await?;
+assert_eq!(cleared.settings, Some(Serialized(Hash::new())));       // NULL in the table, `{}` when read
+let nulls = Topic::query().filter(Topic::settings.is_null()).all(&db).await?;
+```
+
+A record that reads NULL as `Some(default)` compares that value, not the NULL, so assigning `None` to it is a change;
+keep a column on `Json<T>` when that must stay unchanged. The document type needs `Default`; one without does not
+compile.
 
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 

@@ -1,0 +1,67 @@
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<&str>` is not satisfied
+  --> tests/ui/misc_base__test_sql_injection_via_find.rs:13:17
+   |
+13 |     Topic::find("123456 OR id > 0", tx).await
+   |     ----------- ^^^^^^^^^^^^^^^^^^ the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+help: the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `&str` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<&str>` is not satisfied
+  --> tests/ui/misc_base__test_sql_injection_via_find.rs:13:5
+   |
+13 |     Topic::find("123456 OR id > 0", tx).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `&str` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<&str>` is not satisfied
+  --> tests/ui/misc_base__test_sql_injection_via_find.rs:13:41
+   |
+13 |     Topic::find("123456 OR id > 0", tx).await
+   |                                         ^^^^^ the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<&str>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `&str` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`

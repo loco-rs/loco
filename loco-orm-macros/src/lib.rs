@@ -332,6 +332,29 @@ struct ModelArgs {
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
+    /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
+    filter: Option<Vec<Expr>>,
+    /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
+    /// (D254, opt-in: any other model keeps the derived `Debug`).
+    filter_debug: bool,
+    /// Cache keys, `to_param` and the param delimiter (D255).
+    extras: Extras,
+}
+
+/// `#[model(cache_versioning, collection_cache_versioning, cache_timestamp_format = f, cache_key = "..",
+/// to_param = field, param_delimiter = "..")]` (D255): Rails' class attributes of
+/// `ActiveRecord::Integration`, fixed per model.
+#[derive(Default, Clone)]
+struct Extras {
+    cache_versioning: bool,
+    collection_cache_versioning: bool,
+    cache_format: Option<Ident>,
+    cache_key: Option<String>,
+    /// `#[model(ignored_columns)]` (Rails `self.ignored_columns = [..]`): the struct leaves out
+    /// columns the table has, so Rails' `to_sql` lists the columns instead of `"t".*`.
+    ignored_columns: bool,
+    to_param: Option<Ident>,
+    param_delimiter: Option<String>,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -503,6 +526,9 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         no_record_timestamps: false,
         validators: Vec::new(),
         sti: None,
+        filter: None,
+        filter_debug: false,
+        extras: Extras::default(),
     };
     if args.is_empty() {
         return Ok(out);
@@ -520,6 +546,43 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("cache_versioning", Meta::Path(_)) => out.extras.cache_versioning = true,
+            ("collection_cache_versioning", Meta::Path(_)) => {
+                out.extras.collection_cache_versioning = true;
+            }
+            ("cache_timestamp_format", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path)
+                    if ["usec", "number", "nsec", "db"]
+                        .iter()
+                        .any(|f| path.path.is_ident(f)) =>
+                {
+                    out.extras.cache_format = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`cache_timestamp_format` is `usec`, `number`, `nsec` or `db`",
+                    ))
+                }
+            },
+            ("ignored_columns", Meta::Path(_)) => out.extras.ignored_columns = true,
+            ("cache_key", Meta::NameValue(pair)) => {
+                out.extras.cache_key = Some(string_value(&pair.value)?);
+            }
+            ("param_delimiter", Meta::NameValue(pair)) => {
+                out.extras.param_delimiter = Some(string_value(&pair.value)?);
+            }
+            ("to_param", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    out.extras.to_param = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`to_param` names a `String` field: `#[model(to_param = name)]`",
+                    ))
+                }
+            },
             ("hooks", Meta::Path(_)) => {
                 return Err(Error::new(
                     meta.span(),
@@ -528,6 +591,18 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
+            ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
+            ("filter_attributes", Meta::NameValue(pair)) => {
+                out.filter_debug = true;
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains(\"token\")]`; `[]` filters nothing",
+                    ));
+                };
+                out.filter = Some(list.elems.iter().cloned().collect());
+            }
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(
@@ -1379,6 +1454,9 @@ struct FieldInfo {
     normalize: Option<syn::Path>,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
+    /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
+    /// the digest column; the cost is the bcrypt cost.
+    secure_password: Option<u32>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
     /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
@@ -1987,6 +2065,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut normalize: Option<syn::Path> = None;
     let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
+    let mut secure_password: Option<u32> = None;
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
     let mut transient = false;
@@ -2029,6 +2108,30 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         normalize = Some(path.path.clone());
+                    }
+                    ("secure_password", Meta::Path(_)) => secure_password = Some(12),
+                    ("secure_password", Meta::List(list)) => {
+                        let mut cost = 12u32;
+                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                            match &inner {
+                                Meta::NameValue(pair) if pair.path.is_ident("cost") => {
+                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
+                                        return Err(Error::new(pair.value.span(), "the cost is an integer"));
+                                    };
+                                    cost = n.base10_parse()?;
+                                    if !(4..=31).contains(&cost) {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "a bcrypt cost is 4 to 31",
+                                        ));
+                                    }
+                                }
+                                _ => {
+                                    return Err(Error::new(inner.span(), "`secure_password` takes `cost = n`"))
+                                }
+                            }
+                        }
+                        secure_password = Some(cost);
                     }
                     ("initial", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2275,6 +2378,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         generate,
         normalize,
         secure_token,
+        secure_password,
         secure_initialize,
         initial,
         transient,
@@ -2449,6 +2553,51 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             ));
         }
     }
+    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
+    // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
+    // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
+    // called) and the other column keeps its name on the
+    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
+    if !args.constraints.is_empty() {
+        let owner = item.ident.to_string();
+        let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
+        for relation in relations.iter_mut().filter(|r| {
+            matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+                && r.foreign_key.is_none()
+                && r.through.is_none()
+                && r.morph_as.is_none()
+        }) {
+            if args.constraints.len() > 2 {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints list on the `{owner}` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            }
+            let Some(key) = key_name.as_ref().filter(|k| args.constraints.contains(k)) else {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            };
+            let derived = format_ident!("{}_id", snake_case(&owner));
+            let fks: Vec<Ident> = args
+                .constraints
+                .iter()
+                .map(|c| if c == key { derived.clone() } else { c.clone() })
+                .collect();
+            if fks.len() == 1 {
+                // One constraint, the key: the ordinary one-column link.
+                relation.foreign_key = Some(fks[0].clone());
+            } else {
+                relation.foreign_key = Some(fks[0].clone());
+                relation.foreign_key_rest = fks[1..].to_vec();
+                if relation.primary_key.is_none() {
+                    relation.primary_key = Some(args.constraints[0].clone());
+                    relation.primary_key_rest = args.constraints[1..].to_vec();
+                }
+            }
+        }
+    }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),
@@ -2514,6 +2663,16 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
+    let debug = if args.filter_debug {
+        debug_impl(&item, &fields, args.krate.as_ref())
+    } else {
+        quote!()
+    };
+    let derive_debug = if args.filter_debug {
+        quote!()
+    } else {
+        quote!(::core::fmt::Debug,)
+    };
     let generator = Generator::new(
         &item,
         &args,
@@ -2528,10 +2687,44 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generated = generator.generate()?;
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
-        #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
+        #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
+        #debug
         #generated
     })
+}
+
+/// The `Debug` of a model (D254): the derived output, one `Show` hook per column for `filter_attributes`.
+fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
+    let krate = crate_tokens(krate);
+    let p = quote!(#krate::__private);
+    let model = &item.ident;
+    let name = model.to_string();
+    let Fields::Named(named) = &item.fields else {
+        return quote!();
+    };
+    let steps = named.named.iter().filter_map(|field| {
+        let ident = field.ident.as_ref()?;
+        let label = ident.to_string();
+        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
+        Some(match fields.iter().find(|f| f.ident == *ident) {
+            Some(f) if f.nullable => {
+                quote! { __d.field(#label, &__active.show_opt(#label, &self.#ident)); }
+            }
+            Some(_) => quote! { __d.field(#label, &__active.show(#label, &self.#ident)); },
+            None => quote! { __d.field(#label, &self.#ident); },
+        })
+    });
+    quote! {
+        impl ::core::fmt::Debug for #model {
+            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let __active = #p::ActiveFilters::<#model>::of();
+                let mut __d = __f.debug_struct(#name);
+                #(#steps)*
+                __d.finish()
+            }
+        }
+    }
 }
 
 struct Generator<'a> {
@@ -2570,6 +2763,8 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    filter: Option<Vec<Expr>>,
+    extras: Extras,
 }
 
 impl<'a> Generator<'a> {
@@ -2620,11 +2815,74 @@ impl<'a> Generator<'a> {
             validators: args.validators.clone(),
             params: args.params,
             sti,
+            filter: args.filter.clone(),
+            extras: args.extras.clone(),
             sti_within: args
                 .sti
                 .as_ref()
                 .map(|s| s.within.clone())
                 .unwrap_or_default(),
+        }
+    }
+
+    /// The `Model` items of Rails' `Integration` (D255): cache key settings, the cache
+    /// timestamp and the `to_param` text.
+    fn integration_items(&self) -> Tokens {
+        let p = &self.krate;
+        let x = &self.extras;
+        let versioning = x.cache_versioning;
+        let collection = x.collection_cache_versioning;
+        let format = x
+            .cache_format
+            .as_ref()
+            .map_or_else(|| format_ident!("usec"), Clone::clone);
+        let variant = match format.to_string().as_str() {
+            "number" => format_ident!("Number"),
+            "nsec" => format_ident!("Nsec"),
+            "db" => format_ident!("Db"),
+            _ => format_ident!("Usec"),
+        };
+        let name = x
+            .cache_key
+            .clone()
+            .unwrap_or_else(|| pluralize(&snake_case(&self.model_name)));
+        let stamps: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| f.stamp == Some(Stamp::Updated))
+            .map(|f| &f.ident)
+            .collect();
+        let first_stamp = stamps.first().copied().cloned();
+        let timestamp = first_stamp.as_ref().map(|first_stamp| {
+            quote! {
+                fn __cache_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    [#(#p::CacheStamp::cache_stamp(&self.#stamps)),*].into_iter().flatten().max()
+                }
+                fn __collection_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    #p::CacheStamp::cache_stamp(&self.#first_stamp)
+                }
+            }
+        });
+        let ignored = x.ignored_columns;
+        let delimiter = x.param_delimiter.as_ref().map(|d| {
+            quote! { const PARAM_DELIMITER: &'static str = #d; }
+        });
+        let suffix = x.to_param.as_ref().map(|field| {
+            quote! {
+                fn __param_suffix(&self) -> ::core::option::Option<::std::string::String> {
+                    #p::ParamText::param_text(&self.#field)
+                }
+            }
+        });
+        quote! {
+            const CACHE_VERSIONING: bool = #versioning;
+            const COLLECTION_CACHE_VERSIONING: bool = #collection;
+            const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;
+            const CACHE_KEY_NAME: &'static str = #name;
+            const IGNORED_COLUMNS: bool = #ignored;
+            #delimiter
+            #timestamp
+            #suffix
         }
     }
 
@@ -4013,7 +4271,19 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let filters = self.filter.as_ref().map(|list| {
+            quote! {
+                fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
+                    static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
+                        ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(
+                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
+                    )
+                }
+            }
+        });
         let record_ts = !self.no_record_timestamps;
+        let integration = self.integration_items();
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
@@ -4163,6 +4433,9 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #integration
+
+                #filters
 
                 type Write = #write_kind;
                 #scoped
@@ -4503,7 +4776,7 @@ impl<'a> Generator<'a> {
                     )
                 } else {
                     let single = (relation.kind == RelationKind::HasOne).then(|| {
-                        quote! { #p::check_single(#through); #p::check_single(#via); }
+                        quote! { #p::check_single(#through); }
                     });
                     (
                         quote!(#p::hops_of(#via)),
@@ -4949,6 +5222,17 @@ impl<'a> Generator<'a> {
                     }
                 },
                 None => hops,
+            };
+            let hops = if relation.kind == RelationKind::HasOne && relation.through.is_none() {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::first_last(&mut __hops);
+                        __hops
+                    }
+                }
+            } else {
+                hops
             };
             let hops = if relation.scope_with.is_some() {
                 quote! {
@@ -6219,7 +6503,7 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
-        let tokens: Vec<Tokens> = self
+        let mut tokens: Vec<Tokens> = self
             .fields
             .iter()
             .filter_map(|f| {
@@ -6232,6 +6516,15 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
+        tokens.extend(self.fields.iter().filter_map(|f| {
+            let cost = f.secure_password?;
+            let ident = &f.ident;
+            Some(quote! {
+                impl #p::SecurePassword for #module::#ident {
+                    const COST: u32 = #cost;
+                }
+            })
+        }));
         let normalize_cmp: Vec<Tokens> = self
             .fields
             .iter()
@@ -6795,6 +7088,18 @@ impl<'a> Generator<'a> {
                     values
                 }
 
+                /// Rails `attribute_present?` of an unsaved record (D254).
+                #[must_use]
+                pub fn present<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    #krate::Attribute::present(&self.attribute(column))
+                }
+
+                /// Rails `title?` of an unsaved record (D254).
+                #[must_use]
+                pub fn predicate<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    #krate::Attribute::predicate(&self.attribute(column))
+                }
+
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
                 /// record answers it; `None` when the column is unset or set to NULL.
                 #[must_use]
@@ -6837,6 +7142,33 @@ impl<'a> Generator<'a> {
                     ::core::option::Option<C::Type>,
                 )> {
                     #p::new_record_change_to::<#model, C>(&self.values)
+                }
+
+                /// Whether the draft changes the key of a document column (Rails `color_changed?`).
+                #[must_use]
+                pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> bool {
+                    self.attribute_change_key(key).is_some()
+                }
+
+                /// The key's value before (the default document's) and after (Rails `color_change`).
+                #[must_use]
+                pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> ::core::option::Option<(V, V)> {
+                    key.__of_changes(&self.changes())
+                }
+
+                /// The key's value of a new record before it is set (Rails `color_was`): the default document's.
+                #[must_use]
+                pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> V {
+                    key.__of_default()
                 }
 
                 /// Create without running the model's `#[validate]` rules
@@ -7175,6 +7507,42 @@ impl<'a> Generator<'a> {
                 });
             }
             setters.push(quote! {
+                /// Assign a value object to every column it maps (Rails `customer.address = value`).
+                #[must_use]
+                pub fn compose<V: #krate::ComposedWrite<#model>>(self, value: &V) -> Self {
+                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(value)))
+                }
+
+                /// Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
+                /// (Rails `customer.address = nil`). No converter runs.
+                #[must_use]
+                pub fn compose_none<V: #krate::ComposedNil<#model>>(self) -> Self {
+                    Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
+                }
+
+                /// Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+                /// a value that is not the value object).
+                #[must_use]
+                pub fn compose_from<V: #krate::Convert<#model, In>, In>(self, input: In) -> Self {
+                    let value = <V as #krate::Convert<#model, In>>::convert(input);
+                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
+                }
+
+                /// [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+                /// converter may answer nil: nil writes every mapped column NULL.
+                #[must_use]
+                pub fn compose_from_nil<V: #krate::ConvertNil<#model, In>, In>(self, input: In) -> Self {
+                    match <V as #krate::ConvertNil<#model, In>>::convert(input) {
+                        ::core::option::Option::Some(value) => {
+                            Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
+                        }
+                        ::core::option::Option::None => {
+                            Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
+                        }
+                    }
+                }
+            });
+            setters.push(quote! {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
                 #[must_use]
@@ -7392,12 +7760,42 @@ impl<'a> Generator<'a> {
                         self.0.attribute_change(column)
                     }
 
+                    /// Whether it changes the key of a document column (`color_changed?`).
+                    pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> bool {
+                        self.0.will_save_change_to_key(key)
+                    }
+
+                    /// The key's value before and after (`color_change`).
+                    pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> ::core::option::Option<(V, V)> {
+                        self.0.attribute_change_key(key)
+                    }
+
+                    /// The key's value in the stored document (`color_was`).
+                    pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> V {
+                        self.0.attribute_was_key(key)
+                    }
+
                     /// The value the record holds now (`attribute_was`).
                     pub fn attribute_was<C: #p::Column<Model = #model>>(
                         &self,
                         column: C,
                     ) -> ::core::option::Option<C::Type> {
                         self.0.attribute_was(column)
+                    }
+
+                    /// The aggregate as the record holds it once written (Rails `customer.address`
+                    /// after assigning it).
+                    pub fn composed<V: #krate::Composed<#model>>(&self) -> ::core::option::Option<V> {
+                        self.0.__composed::<V>()
                     }
 
                     /// The value the column holds once written (the one set, else stored).
@@ -7447,6 +7845,13 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
                         Self(self.0.rekey(key))
+                    }
+
+                    /// Carry a key change into the rows of a `has_one` / `has_many` in the same
+                    /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
+                    #[must_use]
+                    pub fn cascade<R: #p::Relation<Source = #model> + #p::Owns>(self, relation: R) -> Self {
+                        Self(self.0.cascade(relation))
                     }
 
                     /// Whether it changes the relation's link (`parent_changed?`).

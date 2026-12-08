@@ -1,0 +1,273 @@
+//! Models of `serialized_attribute_test.rb` (D254): the `topics` table with `content` (and
+//! `important`) as a typed JSON document, one model per `serialize` declaration.
+//!
+//! Rails re-declares `Topic.serialize(:content, type: ..)` on one class between tests; a Rust model
+//! has one declaration, so each declaration is its own model over the same table. `serialize :x,
+//! type: Hash` is `Option<Json<Hash>>`, `type: Array` is `Option<Json<Array>>`, no class is
+//! `Option<Json<serde_json::Value>>`. `default:` is `#[column(generate = f)]` (the column is
+//! filled on create when the caller leaves it unset).
+#![allow(missing_docs, dead_code)]
+
+use std::collections::BTreeMap;
+
+use loco_orm::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+/// A Ruby `Hash` of string keys (or symbols, rendered by [`sym_hash`]).
+pub type Hash = BTreeMap<String, Value>;
+/// A Ruby `Array`.
+pub type Array = Vec<Value>;
+
+/// `MyObject = Struct.new :attribute1, :attribute2`: a struct is not a Hash, so its document is
+/// the array of its members.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MyObject(pub String, pub String);
+
+pub fn hash_of<const N: usize>(pairs: [(&str, Value); N]) -> Hash {
+    pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+}
+
+/// `default: { key: "value" }` of `serialize` and of `attribute :content, default:`.
+pub fn key_value() -> Json<Hash> {
+    Json(hash_of([("key", json!("value"))]))
+}
+
+/// A `type: Hash` attribute starts as `{}`.
+pub fn empty_hash() -> Json<Hash> {
+    Json(Hash::new())
+}
+
+/// A `type: Array` attribute starts as `[]`.
+pub fn empty_array() -> Json<Vec<String>> {
+    Json(Vec::new())
+}
+
+macro_rules! topic {
+    ($(#[$doc:meta])* $name:ident, $content:ty $(, generate = $gen:ident)?) => {
+        topic!(@model $(#[$doc])* $name, $content, String, Vec<u8> $(, $gen)?);
+    };
+    ($(#[$doc:meta])* $name:ident, $content:ty, important = $imp:ty) => {
+        topic!(@model $(#[$doc])* $name, $content, $imp, Vec<u8>);
+    };
+    ($(#[$doc:meta])* $name:ident, $content:ty, binary = $bin:ty) => {
+        topic!(@model $(#[$doc])* $name, $content, String, $bin);
+    };
+    (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty, $bin:ty $(, $gen:ident)?) => {
+        $(#[$doc])*
+        #[model(table = "topics")]
+        pub struct $name {
+            pub id: Id<$name>,
+            pub title: Option<String>,
+            pub author_name: Option<String>,
+            pub author_email_address: Option<String>,
+            pub written_on: Option<NaiveDateTime>,
+            pub bonus_time: Option<Time>,
+            pub last_read: Option<Date>,
+            $(#[column(generate = $gen)])?
+            pub content: Option<$content>,
+            pub important: Option<$imp>,
+            pub binary_content: Option<$bin>,
+            #[column(default)]
+            pub approved: Option<bool>,
+            #[column(default)]
+            pub replies_count: Option<i32>,
+            #[column(default)]
+            pub unique_replies_count: Option<i32>,
+            pub parent_id: Option<i32>,
+            pub parent_title: Option<String>,
+            #[column(name = "type")]
+            pub type_: Option<String>,
+            #[column(name = "group")]
+            pub group_: Option<String>,
+            #[timestamp(created)]
+            pub created_at: Option<NaiveDateTime>,
+            #[timestamp(updated)]
+            pub updated_at: Option<NaiveDateTime>,
+        }
+    };
+}
+
+topic!(
+    /// `Topic` with `serialize :content` (no class constraint).
+    AnyTopic,
+    Json<Value>
+);
+topic!(
+    /// `Topic.serialize("content", type: MyObject)`.
+    MyTopic,
+    Json<MyObject>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)`.
+    HashTopic,
+    Serialized<Hash>
+);
+topic!(
+    /// `Topic.serialize :content, coder: JSON`: the stored JSON text `null` is `nil`, the default of `Value`
+    /// (`serialized_attribute_test.rb:131`).
+    NullableJsonTopic,
+    Serialized<Value>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)` on a subclass of an abstract class.
+    AbstractSubTopic,
+    Json<Hash>
+);
+topic!(
+    /// `Topic.serialize :content, coder: JSON, type: Hash`: a new record holds `{}`.
+    EmptyHashTopic,
+    Json<Hash>,
+    generate = empty_hash
+);
+topic!(
+    /// `serialize(:content, type: Hash, default: { key: "value" })`.
+    DefaultedTopic,
+    Json<Hash>,
+    generate = key_value
+);
+topic!(
+    /// `attribute :content, default: { key: "value" }` and then `serialize :content, type: Hash`.
+    CustomDefaultTopic,
+    Json<Hash>,
+    generate = key_value
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)` in a run where an earlier test had declared
+    /// `serialize(:binary_content, type: Array)` on the shared `Topic` class.
+    BinaryArrayHashTopic,
+    Serialized<Hash>,
+    binary = SerializedBlob<Array>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Array)`, and `binary_content` an Array document (an earlier
+    /// test of the run declared it).
+    ArrayTopic,
+    Json<Array>,
+    binary = SerializedBlob<Array>
+);
+topic!(
+    /// `Topic.serialize("content", type: String)`.
+    StringTopic,
+    Json<String>
+);
+topic!(
+    /// `serialize :content`, holding a `Time`.
+    TimeTopic,
+    Json<NaiveDateTime>
+);
+topic!(
+    /// `ImportantTopic < Topic`: `serialize :important, type: Hash` on top of `serialize :content, type: Hash`.
+    ImportantTopic,
+    Json<Hash>,
+    important = Json<Hash>
+);
+
+loco_orm_conformance::ser_model!(
+    AnyTopic,
+    MyTopic,
+    HashTopic,
+    AbstractSubTopic,
+    EmptyHashTopic,
+    DefaultedTopic,
+    CustomDefaultTopic,
+    StringTopic,
+    TimeTopic,
+    ImportantTopic
+);
+
+/// A topic whose `binary_content` is an Array document: Ruby shows the document, the column
+/// holds its bytes.
+macro_rules! ser_array_blob {
+    ($($t:ty),+) => {$(
+        impl loco_orm_conformance::ser::Ser for $t {
+            fn ser(&self) -> Value {
+                let mut record = loco_orm_conformance::ser::record(self);
+                record["attributes"]["binary_content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.binary_content);
+                record
+            }
+        }
+    )+};
+}
+ser_array_blob!(ArrayTopic, BinaryArrayHashTopic);
+
+/// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
+#[model(table = "topics")]
+pub struct AliasObjectTopic {
+    pub id: Id<AliasObjectTopic>,
+    #[column(name = "content")]
+    pub object: Json<MyObject>,
+}
+
+/// `alias_attribute :object, :content; serialize :object, type: Hash`.
+#[model(table = "topics")]
+pub struct AliasHashTopic {
+    pub id: Id<AliasHashTopic>,
+    #[column(name = "content")]
+    pub object: Json<Hash>,
+}
+
+/// `TrafficLight`: `serialize :state, type: Array` and `serialize :long_state, type: Array`
+/// (`long_state` is `text`, `NOT NULL`).
+#[model(table = "traffic_lights")]
+pub struct LightTopic {
+    pub id: Id<LightTopic>,
+    pub location: Option<String>,
+    #[column(generate = empty_array)]
+    pub state: Json<Vec<String>>,
+    #[column(generate = empty_array)]
+    pub long_state: Json<Vec<String>>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+// ---- Ruby's reading of what the models hold -----------------------------------------------------
+
+/// `value.class` (`assert_instance_of Hash`, `assert_equal Hash, x.class`).
+pub fn ruby_class(value: &Value) -> Value {
+    let name = match value {
+        Value::Null => "NilClass",
+        Value::Bool(true) => "TrueClass",
+        Value::Bool(false) => "FalseClass",
+        Value::Number(_) => "Integer",
+        Value::String(_) => "String",
+        Value::Array(_) => "Array",
+        Value::Object(_) => "Hash",
+    };
+    json!({ "__class": name })
+}
+
+/// A hash written with symbol keys (`{ key: "value" }`), the way Ruby shows it; a symbol value
+/// (`{ foo: :bar }`) is `sym_values`.
+pub fn sym_hash(content: &Option<Json<Hash>>, sym_values: bool) -> Value {
+    match content {
+        None => Value::Null,
+        Some(Json(h)) => Value::Object(
+            h.iter()
+                .map(|(k, v)| {
+                    let v = match v {
+                        Value::String(s) if sym_values => json!({ "__sym": s }),
+                        other => other.clone(),
+                    };
+                    (format!(":{k}"), v)
+                })
+                .collect(),
+        ),
+    }
+}
+
+/// A record in Ruby's reading: `attributes` named here replace the model's raw column value.
+pub fn view(mut record: Value, patches: &[(&str, Value)]) -> Value {
+    for (name, value) in patches {
+        record["attributes"][name] = value.clone();
+    }
+    record
+}
+
+/// A relation holding `records`.
+pub fn relation(records: Vec<Value>) -> Value {
+    json!({ "__relation": "SerializedAttributeTest::Topic", "records": records })
+}

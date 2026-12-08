@@ -97,7 +97,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if !M::ENUMERATE_COLUMNS && ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
@@ -765,4 +765,91 @@ impl<S, M> Grouped<S, M> {
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
         sql_with_binds(&self.ast, dialect)
     }
+}
+// ---- `composed_of` assignment (D254) ----
+//
+// `customer.address = value` writes every column the aggregate maps. A column is named by its
+// typed marker (`Part::new(Customer::balance, 100)`), so a column of another model, a key or a
+// read-only column does not compile; `allow_nil: true` is the trait `ComposedNil`, so assigning
+// nil to an aggregate that does not allow it does not compile either.
+
+/// One typed column write of an aggregate's decomposition.
+pub struct Part<M> {
+    pub(crate) column: &'static str,
+    pub(crate) bind: Bind,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M> Clone for Part<M> {
+    fn clone(&self) -> Self {
+        Self {
+            column: self.column,
+            bind: self.bind.clone(),
+            _model: PhantomData,
+        }
+    }
+}
+
+impl<M: Model> Part<M> {
+    /// Write `value` to `column`.
+    pub fn new<C>(_column: C, value: impl Into<C::Type>) -> Self
+    where
+        C: crate::model::Column<Model = M> + crate::write::Assignable,
+    {
+        Self {
+            column: C::NAME,
+            bind: SqlType::to_bind(&value.into()),
+            _model: PhantomData,
+        }
+    }
+
+    /// Write NULL to a nullable `column`.
+    #[must_use]
+    pub fn null<C>(_column: C) -> Self
+    where
+        C: crate::model::Column<Model = M, Null = Nullable> + crate::write::Assignable,
+    {
+        Self {
+            column: C::NAME,
+            bind: Bind::Null(<C::Type as SqlType>::LOGICAL),
+            _model: PhantomData,
+        }
+    }
+
+    /// Write the value, or NULL for `None`, to a nullable `column`.
+    pub fn opt<C>(column: C, value: Option<C::Type>) -> Self
+    where
+        C: crate::model::Column<Model = M, Null = Nullable> + crate::write::Assignable,
+    {
+        match value {
+            Some(value) => Self::new(column, value),
+            None => Self::null(column),
+        }
+    }
+}
+
+/// A value object a changeset can assign (`customer.address = address`): the write of every
+/// column the aggregate maps.
+pub trait ComposedWrite<M: Model>: Composed<M> {
+    /// One [`Part`] per mapped column.
+    fn decompose(&self) -> Vec<Part<M>>;
+}
+
+/// An aggregate with `allow_nil: true`: it can be assigned nil (every mapped column NULL).
+pub trait ComposedNil<M: Model>: ComposedWrite<M> {
+    /// One NULL [`Part`] per mapped column.
+    fn nil() -> Vec<Part<M>>;
+}
+
+/// Rails `converter:`: build the value object from an input that is not one (a string, a hash).
+/// One impl per input type.
+pub trait Convert<M: Model, In>: ComposedWrite<M> {
+    /// The value object `input` stands for.
+    fn convert(input: In) -> Self;
+}
+
+/// A converter of an `allow_nil: true` aggregate: `None` assigns nil.
+pub trait ConvertNil<M: Model, In>: ComposedNil<M> {
+    /// The value object `input` stands for, or `None` for nil.
+    fn convert(input: In) -> Option<Self>;
 }

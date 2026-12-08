@@ -19,7 +19,7 @@
 
 use base64::Engine as _;
 use loco_orm::__private::{Bind, Model};
-use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Serialized, SerializedBlob, Time, Timestamp, Uuid};
 use serde_json::{json, Map, Value};
 
 /// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
@@ -179,9 +179,27 @@ impl<M, K: Ser> Ser for Id<M, K> {
     }
 }
 
+/// A document as JSON. A value that does not serialize is shown as an error marker, which no oracle value
+/// equals, so the check fails loudly instead of reading as `null`.
+fn document<T: serde::Serialize>(doc: &T) -> Value {
+    serde_json::to_value(doc).unwrap_or_else(|e| json!({ "__ser_error": e.to_string() }))
+}
+
 impl<T: serde::Serialize> Ser for Json<T> {
     fn ser(&self) -> Value {
-        serde_json::to_value(&self.0).unwrap_or(Value::Null)
+        document(&self.0)
+    }
+}
+
+impl<T: serde::Serialize> Ser for Serialized<T> {
+    fn ser(&self) -> Value {
+        document(&self.0)
+    }
+}
+
+impl<T: serde::Serialize> Ser for SerializedBlob<T> {
+    fn ser(&self) -> Value {
+        document(&self.0)
     }
 }
 

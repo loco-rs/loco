@@ -1,0 +1,10 @@
+error[E0599]: no method named `title` found for struct `ReadonlyTitlePostChanges<T>` in the current scope
+  --> tests/ui/misc_base__test_readonly_attributes.rs:11:10
+   |
+ 9 |       let _ = post
+   |  _____________-
+10 | |         .change()
+11 | |         .title("changed via assignment")
+   | |         -^^^^^ method not found in `ReadonlyTitlePostChanges<loco_orm::write::OneRow>`
+   | |_________|
+   |

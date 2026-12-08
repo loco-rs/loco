@@ -19,6 +19,8 @@ use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
 };
 use loco_orm_conformance::fixtures::{clubs, memberships};
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -630,11 +632,25 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    // `has_one :order_agreement, through: :order, source: :order_agreements`: a has_one through a
-    // belongs_to whose source is a has_many (Rails reads its first row). `check_single` refuses a
-    // `has_one` through with a `Many` source, so the relation is not declarable.
-    if gap("has-one-through-many") {
-        return;
-    }
-    unreachable!("known gap: has-one-through-many");
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(1).create(&tx).await.unwrap();
+    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .set(KqBookWithOrderAgreements::order, &order);
+    CrOrderAgreement::new()
+        .id(Id::new(1))
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert_equal(order_agreement, book.order_agreement)`: the has_one reads the first agreement.
+    let held = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L467", &held);
 }

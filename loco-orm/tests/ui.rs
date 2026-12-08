@@ -22,13 +22,23 @@ fn ui() {
         return;
     }
     let cases = trybuild::TestCases::new();
-    for probe in [
-        "p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1", "w1", "w4", "q", "q2", "r2",
-        "a3", "w2a", "a4", "w2b", "w2c", "b7p", "b7w", "b7m", "e3", "d187", "d191", "ab", "ht",
-        "rr", "ds", "pl", "sa", "hb", "hc", "va", "au", "cr", "so", "js", "ql", "mg", "ep", "sg", "dy",
-        "dj", "dt", "ck", "vi", "sc", "ms", "kq", "hy", "aw", "nq",
-    ] {
-        cases.compile_fail(format!("tests/ui/{probe}_*.rs"));
+    // Probes are discovered, not listed: every `tests/ui/<prefix>_*.rs` is a compile-fail
+    // group (a hand-kept list conflicted on every merge). `ok_*` must compile; `support`
+    // holds shared helpers.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let mut prefixes: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| {
+            let name = e.unwrap().file_name().into_string().unwrap();
+            let stem = name.strip_suffix(".rs")?;
+            Some(stem.split('_').next().unwrap().to_owned())
+        })
+        .filter(|p| p != "ok" && p != "support")
+        .collect();
+    prefixes.sort();
+    prefixes.dedup();
+    for p in &prefixes {
+        cases.compile_fail(format!("tests/ui/{p}_*.rs"));
     }
     cases.pass("tests/ui/ok_*.rs");
 }

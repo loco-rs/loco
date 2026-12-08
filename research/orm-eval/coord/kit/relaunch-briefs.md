@@ -43,11 +43,19 @@ discarding an asserted value; no `matches!(.. | ..)`; one distinct body per Rail
 implicit-order reads; never hard-code the value you then check. oracle_lint rejects assert!/assert_eq! in
 conformance tests.
 
-Workflow: iterate with `scripts/orm/verify.sh unit --through V4 --only <bins>`; run ONE full unit verify
+Workflow: iterate with `scripts/orm/verify.sh unit --through V4 --only <bins>`; right before the full
+verify run `ORM_PG_URL=... scripts/orm/precheck.sh` and get PRECHECK PASS, then recreate orm_test
+(`su postgres -c "dropdb --if-exists orm_test && createdb -O orm orm_test"`; stale orm_test state gave false
+failures); run ONE full unit verify
 (no --only) per round; push BEFORE that verify and send the coordinator the SHA so review runs in
 parallel; then send the summary line + KPI 4. Do NOT run crate-wide `cargo fmt`. Never commit conflict
 markers. Coordinator base moves: merge it again right before your final verify. Report with
 send_message @parent (one short message per event: plan, SHA pushed, verify result).
+
+Shared files: new SQL equivalences go in `loco-orm-conformance/manifest/sql-equivalences.d/<unit>.toml`
+(never in `sql-equivalences.toml`). UI probes need no list edit (`loco-orm/tests/ui.rs` discovers them).
+GAPS-PP, DECISIONS, SPEC and COORD-LOG merge by union: append rows, never reorder or rewrite another
+unit's rows, and after a merge check for stale duplicate rows.
 
 ## UNIT blocks
 

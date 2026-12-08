@@ -140,10 +140,11 @@ crate::ser_model!(KqNonCpkBook);
 
 /// `Cpk::BookWithOrderAgreements`: `belongs_to :order` over `[:shop_id, :order_id]`, and the order's
 /// agreements through it (`has_many :order_agreements, through: :order`). Its `has_one :order_agreement,
-/// through: :order, source: :order_agreements` names a has_many as the source of a has_one: refused.
+/// through: :order, source: :order_agreements` reads the first row of a has_many source.
 #[model(table = "cpk_books", key = (author_id, id))]
 #[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = (shop_id, order_id))]
 #[has_many(order_agreements: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
+#[has_one(order_agreement: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
 pub struct KqBookWithOrderAgreements {
     pub author_id: i32,
     pub id: i32,
@@ -153,3 +154,35 @@ pub struct KqBookWithOrderAgreements {
     pub shop_id: Option<i32>,
 }
 crate::ser_model!(KqBookWithOrderAgreements);
+
+/// `Cpk::Author` as `Cpk::Book`'s owner here: `has_many :books` over the author's `id`.
+#[model(table = "cpk_authors")]
+#[has_many(books: KqAuthoredBook, foreign_key = author_id)]
+pub struct KqAuthor {
+    pub id: Id<KqAuthor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(KqAuthor);
+
+/// `Cpk::Book` built through `author.books.build(id: [nil, 1])` and handed to a `Cpk::Order` with no
+/// shop (`shop_id` NULL): `belongs_to :author` and `belongs_to :order` over `[:shop_id, :order_id]`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(author: KqAuthor)]
+#[belongs_to(order: KqOrder, foreign_key = (shop_id, order_id))]
+pub struct KqAuthoredBook {
+    pub author_id: Id<KqAuthor>,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqAuthoredBook);
+
+/// `Sharded::Blog`: `sharded_blogs.id` is a bigint (`DyBlog` reads it as `i32`, which Postgres refuses).
+#[model(table = "sharded_blogs")]
+pub struct KqBlog {
+    pub id: i64,
+    pub name: Option<String>,
+}
+crate::ser_model!(KqBlog);

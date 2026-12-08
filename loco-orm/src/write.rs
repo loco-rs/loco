@@ -31,7 +31,7 @@ use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable}
 use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
-use dirty::{AttributeChange, ColumnRef, Saved};
+use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -1748,6 +1748,8 @@ pub struct Changes<M, T> {
     no_touch: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
+    /// Child links to rewrite when the owner's key changes (`cascade`).
+    cascades: Vec<crate::load::Hop>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -1762,6 +1764,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             contexts: self.contexts,
             no_touch: self.no_touch,
             expect_lock: self.expect_lock,
+            cascades: self.cascades.clone(),
             _target: PhantomData,
         }
     }
@@ -1823,6 +1826,33 @@ impl<M: Model, T> Changes<M, T> {
         V::Out: Within<M, I>,
     {
         self.set(C::NAME, value.assign_node())
+    }
+
+    /// Write the columns of an aggregate's decomposition (`composed_of` assignment, D254).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __parts(mut self, parts: Vec<crate::query::Part<M>>) -> Self {
+        for part in parts {
+            self = self.set(part.column, Node::Bind(part.bind));
+        }
+        self
+    }
+
+    /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
+    /// `customer.address` after assigning it).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __composed<V: crate::query::Composed<M>>(&self) -> Option<V> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
+        for (name, node) in &self.sets {
+            if let Node::Bind(bind) = node {
+                binds.push((*name, bind.clone()));
+            }
+        }
+        V::compose(&record.__with_binds(&binds))
     }
 
     /// Set a polymorphic reference: its kind and its key.
@@ -1887,6 +1917,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -2047,6 +2078,28 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         dirty::change_to::<M, C>(&self.changes())
     }
 
+    /// Whether the changeset changes the key of a document column (Rails `color_changed?` of a store
+    /// accessor): the column changes and the key reads a different value in the new document.
+    #[must_use]
+    pub fn will_save_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+        self.attribute_change_key(key).is_some()
+    }
+
+    /// The key's value before and after (Rails `color_change`); `None` when the key does not change.
+    #[must_use]
+    pub fn attribute_change_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
+        key.of_changes(&self.changes())
+    }
+
+    /// The key's value in the stored document (Rails `color_was`); the default document's for a query.
+    #[must_use]
+    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> V {
+        match &self.target {
+            Target::Record(record) => key.of_record(record),
+            Target::Query(_) => key.of_default(),
+        }
+    }
+
     /// The value the record holds now, before this changeset (Rails `attribute_was`,
     /// `attribute_in_database`); `None` for NULL.
     #[must_use]
@@ -2137,6 +2190,22 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
+    /// Carry the owner's key change into the rows of a `has_one` / `has_many`: after the
+    /// owner's `UPDATE`, in the same transaction, `UPDATE child SET fk = <new key> WHERE
+    /// fk = <old key>` (Rails autosaves the loaded `has_one` child with the key it now
+    /// reads, `test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record`).
+    /// Nothing runs unless a column of the relation's link changed, and nothing when the old key
+    /// is NULL (it would match every orphan). A polymorphic link also matches the type column and a
+    /// scoped link its scope. A `belongs_to` or a `through` relation does not compile (only a direct `has_one` / `has_many` is `Owns`).
+    #[must_use]
+    pub fn cascade<R: crate::load::Relation<Source = M> + assoc::Owns>(
+        mut self,
+        _relation: R,
+    ) -> Self {
+        self.cascades.push(assoc::one_hop::<R>());
+        self
+    }
+
     /// Whether the changeset changes the relation's link (Rails `parent_changed?` of a
     /// `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
     #[must_use]
@@ -2174,6 +2243,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             no_touch,
             forced,
             expect_lock,
+            cascades,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -2269,6 +2339,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, !no_touch, db).await?;
         }
+        for hop in &cascades {
+            assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
+        }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
@@ -2307,6 +2380,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }

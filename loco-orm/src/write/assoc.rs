@@ -40,6 +40,24 @@ pub trait PartialRow<M: Model>: Sized {
         use crate::load::Cardinality;
         R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
     }
+
+    /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
+    /// columns take the target's key, as `assoc(rel).set` writes them to a stored row, and a column the
+    /// shape already holds is replaced. A `belongs_to` only: a `has_one` keeps its key on the target and
+    /// a polymorphic `#[morph_to]` has no single target type. The answer is a [`Built`] shape, which
+    /// can be created, read with [`related`](Self::related) or inserted in bulk.
+    fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>
+    where
+        R: Relation<Source = M> + for<'a> Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
+        R::Target: Keyed,
+    {
+        let mut values = self.__partial();
+        for (column, bind) in linked_sets::<R>(&one_hop::<R>(), target) {
+            values.retain(|(name, _)| *name != column);
+            values.push((column, bind));
+        }
+        Built::new(values)
+    }
 }
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.
@@ -61,6 +79,11 @@ impl<M: Model> Built<M> {
 }
 
 impl<M: Model> Built<M> {
+    /// The columns the shape sets, in the order set (for `to_param`).
+    pub(crate) fn values(&self) -> &[(&'static str, Bind)] {
+        &self.values
+    }
+
     /// The value the unsaved row holds for the column (Rails reading an attribute of a
     /// record from `new`); `None` when the shape gives none, or NULL.
     #[must_use]
@@ -255,6 +278,62 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 }
 
 // ---- shared helpers ---------------------------------------------------------------------------
+
+/// `UPDATE table SET to = <new> WHERE to = <old>` for the link columns the owner's write
+/// changed (`Changes::cascade`).
+pub(super) async fn cascade_key<M: Model, E: Executor>(
+    before: &M,
+    after: &M,
+    hop: &Hop,
+    db: &E,
+) -> Result<()> {
+    let (table, from, to) = (hop.to_table, hop.from_cols(), hop.to_cols());
+    let value = |row: &M, column: &str| {
+        M::COLUMNS
+            .iter()
+            .position(|c| c.name == column)
+            .and_then(|at| row.__binds().into_iter().nth(at))
+    };
+    let mut sets = Vec::new();
+    let mut filter: Option<Node> = None;
+    let mut moved = false;
+    for (f, t) in from.iter().zip(&to) {
+        let (Some(old), Some(new)) = (value(before, f), value(after, f)) else {
+            continue;
+        };
+        if matches!(old, Bind::Null(_)) {
+            // A NULL old key links no child: `fk IS NULL` would rewrite every orphan.
+            return Ok(());
+        }
+        moved |= old != new;
+        sets.push((*t, Node::Bind(new)));
+        let condition = Node::column(table, t).binary(BinOp::Eq, Node::Bind(old));
+        filter = Some(match filter {
+            Some(previous) => previous.and(condition),
+            None => condition,
+        });
+    }
+    if !moved {
+        return Ok(());
+    }
+    if let Some((extra_table, column, stored)) = hop.extra
+        && extra_table == table
+    {
+        let kind = Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())));
+        filter = filter.map(|f| f.and(kind));
+    }
+    if let Some(scope) = hop.scope.filter.clone() {
+        filter = filter.map(|f| f.and(scope));
+    }
+    let ast = crate::ast::UpdateAst {
+        table,
+        sets,
+        filter,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?).await?;
+    Ok(())
+}
 
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
 /// `has_many as:` the type column too (an optional `#[morph_to]` on the target, D207).
