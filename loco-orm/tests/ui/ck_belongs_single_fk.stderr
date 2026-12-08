@@ -11,7 +11,7 @@ help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0080]: evaluation panicked: a composite-key model has no single key column: relations, batch walks and sequence resets over it are not built yet (D187)
+error[E0080]: evaluation panicked: a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)
  --> tests/ui/ck_belongs_single_fk.rs:5:1
   |
 5 | #[model(table = "ui_orders", key = (shop_id, id))]
