@@ -67,3 +67,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 08:00 v73 rerun SIGKILLed again in V3 (conformance lib OOM, deterministic). v73 RED; merges not pushed; coord docs pushed alone. See UNITS.md.
 08:01 EP hand-in d2120faf (stale ui stderr fixed; needs one full verify for v74).
 08:07 KQ hand-in eb69295b (r3 green; unreviewed).
+08:10 SC hand-in f32da115 (needs full verify).
