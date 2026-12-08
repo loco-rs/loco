@@ -5045,6 +5045,45 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
 
+## 127. `disable_joins`: a `through` read one statement per link (DJ, D231)
+
+`disable_joins` on a `through` relation is Rails' `disable_joins: true`: reading it sends one statement per
+link instead of one `JOIN`. It is for a database or a sharding layout where the links live in tables that
+cannot be joined; the rows are the same.
+
+```rust,ignore
+#[model(table = "authors")]
+#[has_many(posts: Post)]
+#[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
+#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
+pub struct Author { pub id: Id<Author>, pub name: String }
+
+// SELECT posts.id FROM posts WHERE posts.author_id = ?
+// SELECT comments.* FROM comments WHERE comments.post_id IN (?, ?, ..)
+let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
+let n = mary.related(Author::no_joins_comments).count(db).await?;   // the same two statements, `COUNT(*)`
+```
+
+`related(..)` is still a query: `filter`, `order_by`, `limit`, `count`, `first`, `select(..)` apply to the
+target. The links before the last are read when a terminal method runs, each by the ids the one before
+returned (deduplicated, in the order read, `= ?` for one id and `IN (..)` for several); the last link
+is the query's own `WHERE <key> IN (..)`. An owner with no rows on a link costs the statements up to that
+link: the next one is not sent. A scope on a link (`scope = |q| ..`) filters and orders that link's
+statement, and the relation's own scope the last one, as it does for a joined read.
+
+- **Order.** When the link before the last is ordered and the relation's scope has no order, the last
+  statement carries no `ORDER BY`, `LIMIT` or `OFFSET`: the rows are put in the order of the ids and
+  `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). A relation scope
+  that orders keeps SQL order, and `reorder` replaces it.
+- **Through a `disable_joins` relation.** A relation declared through another `disable_joins`
+  relation reads one statement per link of the whole chain (`no_joins_ratings` is three).
+- **`with(..)`.** `Author::query().with(Author::no_joins_comments)` reads the owners, then one statement
+  per link over every owner's key (no join), and each owner is given its rows.
+- **Keys.** The intermediate columns are read without a model: integer, text and uuid keys, composite
+  links as row values (`(shop_id, order_id) IN ..`).
+- `disable_joins` without `through` is a compile error.
+
+`tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)

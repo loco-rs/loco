@@ -1175,6 +1175,7 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(courses: Course, join_table = "courses_students")]` as `#[has_and_belongs_to_many(..)]` | the join table, named by a string; columns `<this model>_id` and `<target>_id` | many |
 | `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101); `limit`, `offset` and joins read one owner (D121) | as the relation |
 | `#[has_many(mine: Post, scope_with = |q, owner| ..)]` | a scope that reads the owner record (D121); read through `record.related` | as the relation |
+| `#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]` | `through` read one statement per link, no `JOIN` (D231); the links before the last are read when a terminal method runs, the last is the query's own `WHERE key IN (ids)`; an ordered link before an unordered last one orders and limits in memory (Rails `disable_joins: true`); `with(..)` reads one statement per link for every owner; a flag on a plain relation is a compile error | as the relation |
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 

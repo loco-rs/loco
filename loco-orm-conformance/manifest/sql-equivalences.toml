@@ -5859,6 +5859,756 @@ rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'
 
 [[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through"
+key = "L86"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through_using_custom_foreign_key"
+key = "L94"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_using_relation_with_scope"
+key = "L123#0"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT COUNT(*) FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND (ratings.value > 5)'
+loco = 'SELECT COUNT(*) FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "ratings"."value" > ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_using_relation_with_scope"
+key = "L124#0"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT COUNT(*) FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND (ratings.value > 5)'
+loco = 'SELECT COUNT(*) FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND "ratings"."value" > ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through"
+key = "L100#1"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through_using_custom_foreign_key"
+key = "L106#1"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through"
+key = "L65"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) ORDER BY "comments"."id" ASC LIMIT ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) ORDER BY "comments"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through_using_custom_foreign_key"
+key = "L71"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) ORDER BY "comments"."id" ASC LIMIT ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) ORDER BY "comments"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L183#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY comments.post_id DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "comments"."post_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L184#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L184#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L193#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY comments.post_id DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "comments"."post_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L194#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L194#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L178#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L179#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L179#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?)'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_ordered_disable_joins_through_with_composite_primary_key_source"
+key = "L209"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "cpk_orders".* FROM "cpk_orders" WHERE ("cpk_orders"."shop_id" = ? AND "cpk_orders"."id" = ? OR "cpk_orders"."shop_id" = ? AND "cpk_orders"."id" = ?)'
+loco = 'SELECT "cpk_orders"."shop_id", "cpk_orders"."id", "cpk_orders"."status", "cpk_orders"."books_count", "cpk_orders"."created_at", "cpk_orders"."updated_at" FROM "cpk_orders" WHERE ("cpk_orders"."shop_id" = ? AND "cpk_orders"."id" = ?) OR ("cpk_orders"."shop_id" = ? AND "cpk_orders"."id" = ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_counting"
+key = "L139#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L143#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L144#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L144#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) ORDER BY "members"."id" DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) ORDER BY "members"."id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
+key = "L163#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL AND "members"."member_type_id" = ? ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL AND "members"."member_type_id" = ? ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
+key = "L164#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
+key = "L164#0"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?, ?, ?) AND "members"."name" IS NULL AND "members"."member_type_id" = ? ORDER BY "members"."id" DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?, ?, ?) AND ("members"."name" IS NULL AND "members"."member_type_id" = ?) ORDER BY "members"."id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L173#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L174#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L174#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L168#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L169#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L169#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT ?'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L153#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L154#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L154#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) AND "members"."name" IS NULL ORDER BY "members"."id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L148#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY "members"."id" ASC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "comments"."origin_type" = ? ORDER BY "members"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L149#0"
+dialect = "sqlite"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?) AND "comments"."origin_type" = ? ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L149#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?) ORDER BY "members"."id" ASC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?) ORDER BY "members"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_through"
+key = "L78"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?, ?, ?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
+key = "L128#0"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "ratings".* FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND (ratings.value > 5) ORDER BY "ratings"."id" ASC'
+loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? AND "ratings"."value" > ? ORDER BY "ratings"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
+key = "L129#0"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT "ratings".* FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND (ratings.value > 5) ORDER BY "ratings"."id" ASC'
+loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND "ratings"."value" > ? ORDER BY "ratings"."id" ASC'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through"
+key = "L87"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through_using_custom_foreign_key"
+key = "L95"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through"
+key = "L101#1"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through_using_custom_foreign_key"
+key = "L107#1"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN (?, ?)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN (?, ?)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through"
+key = "L66"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? ORDER BY "comments"."id" ASC LIMIT ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? ORDER BY "comments"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through_using_custom_foreign_key"
+key = "L72"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? ORDER BY "comments"."id" ASC LIMIT ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ? ORDER BY "comments"."id" ASC LIMIT ?'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_through"
+key = "L79"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through"
+key = "L86"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through_using_custom_foreign_key"
+key = "L94"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_using_relation_with_scope"
+key = "L123#0"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT COUNT(*) FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND (ratings.value > 5)'
+loco = 'SELECT COUNT(*) FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "ratings"."value" > $2'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_using_relation_with_scope"
+key = "L124#0"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT COUNT(*) FROM "ratings" WHERE "ratings"."comment_id" IN ($1, $2, $3) AND (ratings.value > 5)'
+loco = 'SELECT COUNT(*) FROM "ratings" WHERE "ratings"."comment_id" IN ($1, $2, $3) AND "ratings"."value" > $4'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through"
+key = "L100#1"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through_using_custom_foreign_key"
+key = "L106#1"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through"
+key = "L65"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) ORDER BY "comments"."id" ASC LIMIT $6'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) ORDER BY "comments"."id" ASC LIMIT $6'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through_using_custom_foreign_key"
+key = "L71"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) ORDER BY "comments"."id" ASC LIMIT $6'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) ORDER BY "comments"."id" ASC LIMIT $6'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L183#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY comments.post_id DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "comments"."post_id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L184#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
+key = "L184#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L193#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY comments.post_id DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "comments"."post_id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L194#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
+key = "L194#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L178#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L179#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
+key = "L179#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2)'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_ordered_disable_joins_through_with_composite_primary_key_source"
+key = "L209"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "cpk_orders".* FROM "cpk_orders" WHERE ("cpk_orders"."shop_id" = $1 AND "cpk_orders"."id" = $2 OR "cpk_orders"."shop_id" = $3 AND "cpk_orders"."id" = $4)'
+loco = 'SELECT "cpk_orders"."shop_id", "cpk_orders"."id", "cpk_orders"."status", "cpk_orders"."books_count", "cpk_orders"."created_at", "cpk_orders"."updated_at" FROM "cpk_orders" WHERE ("cpk_orders"."shop_id" = $1 AND "cpk_orders"."id" = $2) OR ("cpk_orders"."shop_id" = $3 AND "cpk_orders"."id" = $4)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_counting"
+key = "L139#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L143#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L144#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
+key = "L144#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) ORDER BY "members"."id" DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) ORDER BY "members"."id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
+key = "L163#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL AND "members"."member_type_id" = $3 ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL AND "members"."member_type_id" = $3 ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
+key = "L164#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L173#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L174#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
+key = "L174#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L168#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L169#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
+key = "L169#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT $3'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC LIMIT $3'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L153#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, comments.post_id DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 AND "members"."name" IS NULL ORDER BY "members"."id" DESC, "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L154#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
+key = "L154#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) AND "members"."name" IS NULL ORDER BY "members"."id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L148#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY "members"."id" ASC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" INNER JOIN "comments" ON "members"."id" = "comments"."origin_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "comments"."origin_type" = $2 ORDER BY "members"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L149#0"
+dialect = "postgres"
+reason = "unqualified-column"
+rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY comments.post_id DESC'
+loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
+key = "L149#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2) ORDER BY "members"."id" ASC'
+loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2) ORDER BY "members"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
+key = "L128#0"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "ratings".* FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND (ratings.value > 5) ORDER BY "ratings"."id" ASC'
+loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" INNER JOIN "comments" ON "ratings"."comment_id" = "comments"."id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 AND "ratings"."value" > $2 ORDER BY "ratings"."id" ASC'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
+key = "L129#0"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal+unqualified-column"
+rails = 'SELECT "ratings".* FROM "ratings" WHERE "ratings"."comment_id" IN ($1, $2, $3) AND (ratings.value > 5) ORDER BY "ratings"."id" ASC'
+loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" WHERE "ratings"."comment_id" IN ($1, $2, $3) AND "ratings"."value" > $4 ORDER BY "ratings"."id" ASC'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through"
+key = "L87"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through_using_custom_foreign_key"
+key = "L95"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through"
+key = "L101#1"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through_using_custom_foreign_key"
+key = "L107#1"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2)'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through"
+key = "L66"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 ORDER BY "comments"."id" ASC LIMIT $2'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 ORDER BY "comments"."id" ASC LIMIT $2'
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through_using_custom_foreign_key"
+key = "L72"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 ORDER BY "comments"."id" ASC LIMIT $2'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1 ORDER BY "comments"."id" ASC LIMIT $2'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_through"
+key = "L78"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5)'
+
+
+[[equivalent]]
+test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_through"
+key = "L79"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
+
+[[equivalent]]
 test = "normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values"
 key = "L51#0"
 dialect = "all"

@@ -583,6 +583,38 @@ pub struct SelectAst {
     /// The `(table, column)` pairs whose conditions `unscope(column)` took off: a relation's
     /// scope applies them to the target's default scope (Rails `unscope(where: :name)`, D201).
     pub unscoped_columns: Vec<(&'static str, &'static str)>,
+    /// A `through` relation read without a join (`disable_joins`, D231): the links before the
+    /// last are read one statement each when the query runs, and the last becomes this
+    /// query's `WHERE <key> IN (<ids>)`.
+    pub disabled: Option<Box<DisabledJoins>>,
+}
+
+/// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
+/// the link before it produced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DisabledLink {
+    pub table: &'static str,
+    /// The columns compared with the ids (the link's `to` side).
+    pub key_cols: Vec<&'static str>,
+    /// The columns read for the next link (its `from` side); empty on the last link.
+    pub next_cols: Vec<&'static str>,
+    /// The polymorphic type tests and the relation scope's condition, in the order Rails writes.
+    pub filter: Option<Node>,
+    /// The scope's order: applied to the statement that reads this link.
+    pub order: Vec<OrderAst>,
+    pub distinct: bool,
+}
+
+/// The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DisabledJoins {
+    pub links: Vec<DisabledLink>,
+    /// The owner's value of the first link's column.
+    pub owner: Bind,
+    /// The link before the last is ordered and the last is not: the last statement has no order,
+    /// limit or offset and the rows are put in the order of the ids in memory (Rails'
+    /// `DisableJoinsAssociationRelation`).
+    pub memory_order: bool,
 }
 
 /// A clause of a query that [`Query::unscope`] can remove (D109).
@@ -636,6 +668,7 @@ impl SelectAst {
             probe: false,
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
+            disabled: None,
             pending: None,
             reordering: false,
             invalid: None,

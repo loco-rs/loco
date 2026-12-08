@@ -688,6 +688,8 @@ struct RelationDecl {
     touch_column: Option<Ident>,
     /// `deprecated`: using the association is reported (D131).
     deprecated: bool,
+    /// `disable_joins` (DJ, D231): a `through` read one statement per link, no JOIN.
+    disable_joins: bool,
     /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
     readonly: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
@@ -823,6 +825,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         touch: false,
         touch_column: None,
         deprecated: false,
+        disable_joins: false,
         readonly: false,
         through: None,
         source: None,
@@ -863,6 +866,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
+            "disable_joins" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.disable_joins = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
             "readonly" => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -1170,6 +1185,12 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         return Err(Error::new(
             decl.name.span(),
             "`source` and `source_type` go with `through`",
+        ));
+    }
+    if decl.disable_joins && decl.through.is_none() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`disable_joins` goes with `through`: a plain relation has no join to disable",
         ));
     }
     if decl.morph_as.is_some() {
@@ -4403,6 +4424,7 @@ impl<'a> Generator<'a> {
                 })
                 .collect();
             let deprecated = relation.deprecated;
+            let disable_joins = relation.disable_joins;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
             let size_bound = |bound: &Option<Expr>| match bound {
@@ -4453,6 +4475,7 @@ impl<'a> Generator<'a> {
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
                     const THROUGH: bool = #through_flag;
+                    const DISABLE_JOINS: bool = #disable_joins;
                     #counter_fn
                     fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #assoc_pk
