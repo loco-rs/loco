@@ -111,3 +111,4 @@ MS d8eb287a + VI f4526748. KPI 1 161/162, 165/166; KPI 2 4125/4508, 4281/4671 (+
 
 D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistence; generate had rewritten its 75 rows to misc) + manifest generate (53 shards out->in; in scope 8005). Verify 76: MI b7d11214, VI bd81b353, HY 96466c85 (macros conflict: attribute_names + relation_infos both kept), guide §144 dup removed.
 - 13:08 Watchdog: v76 at V4. EP idle since 12:06 (merged base 6a3ec1ab, never resumed), nudged. SC/BM idle, awaiting their verify reports.
+- 13:12 VI verify green on 2a67c976 (KPI4 0/4602). Told to renumber D275->D276, D277 na(R09) accepted; new slice D278 persistence known gaps.
