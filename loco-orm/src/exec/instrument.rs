@@ -61,6 +61,9 @@ impl DeprecatedAssociations {
 #[derive(Default)]
 pub struct Hooks {
     list: RwLock<Vec<Hook>>,
+    /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
+    /// callbacks registered through `add_with_cached`, so plain hooks never count them.
+    cached_list: RwLock<Vec<Hook>>,
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
@@ -226,6 +229,15 @@ impl Hooks {
         }
     }
 
+    /// Register `hook` for sent statements and for query-cache answers.
+    pub fn add_with_cached(&self, hook: Hook) {
+        match self.cached_list.write() {
+            Ok(mut list) => list.push(hook.clone()),
+            Err(poisoned) => poisoned.into_inner().push(hook.clone()),
+        }
+        self.add(hook);
+    }
+
     pub fn add_transaction(&self, hook: TxHook) {
         match self.tx_list.write() {
             Ok(mut list) => list.push(hook),
@@ -365,7 +377,11 @@ impl Hooks {
     /// Report a read the query cache answered (Rails' `sql.active_record` with
     /// `cached: true`): same shape as a sent statement, no elapsed time, flagged cached.
     pub fn cache_hit(&self, statement: &Statement, rows: usize, dialect: Dialect) {
-        if !self.active() || statement.internal {
+        let hooks = match self.cached_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() || statement.internal {
             return;
         }
         let Some(binds) = statement
@@ -387,7 +403,7 @@ impl Hooks {
             label: statement.label,
             cached: true,
         };
-        for hook in self.snapshot() {
+        for hook in hooks {
             hook(&event);
         }
     }

@@ -45,7 +45,7 @@ type Log = Arc<Mutex<Vec<Seen>>>;
 fn subscribe(db: &Db) -> Log {
     let seen: Log = Arc::default();
     let sink = Arc::clone(&seen);
-    db.on_statement(move |event| {
+    db.on_statement_with_cached(move |event| {
         sink.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(Seen {

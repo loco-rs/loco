@@ -1041,7 +1041,17 @@ impl Db {
     /// data>`; query-cache answers start with `CACHE`; schema and explain statements are
     /// skipped.
     pub fn log_statements(&self) {
-        self.on_statement(log::log_event);
+        self.inner.hooks.add_with_cached(Arc::new(log::log_event));
+    }
+
+    /// Like [`Db::on_statement`], but the hook also sees reads the query cache answered
+    /// (`event.cached()` is true; Rails' `sql.active_record` with `cached: true`). Plain
+    /// `on_statement` hooks never see those, so statement counters stay unchanged.
+    pub fn on_statement_with_cached<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_with_cached(Arc::new(hook));
     }
 
     /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
