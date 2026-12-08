@@ -414,14 +414,53 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     check("L233", &retrieved);
 }
 
-/// `has_one :recent_response, through: :recent_post, source: :comments`: a `has_one` through a `has_one` whose source is a `has_many` (GAPS-PP `has-one-through-many`).
+/// `has_one :recent_response, through: :recent_post, source: :comments`: preloading `recent_response: :author` instantiates only the author of the recent post's comment, besides the owner.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_preloading_across_has_one_through_constrains_loaded_records(
 ) {
-    if gap("has-one-through-many") {
-        return;
-    }
-    unreachable!("known gap: has-one-through-many");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ij::HookedAuthor::find(Id::new(1), &tx).await.unwrap();
+    let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
+    let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
+    let old_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(old_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(mary.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let recent_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(recent_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(bob.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::reset_recorded();
+    ij::HookedAuthor::query()
+        .filter(ij::HookedAuthor::id.eq(david.id))
+        .with(ij::HookedAuthor::recent_response.with(ij::HookedComment::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    let retrieved = ij::recorded_authors();
+    check("L253", &retrieved.len());
+    check("L254", &retrieved);
 }
 
 // ---- STI rows (unit T3, D126): `Topic` / `Reply` and `Post` / `SpecialComment` -------------------

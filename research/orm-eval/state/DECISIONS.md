@@ -1439,3 +1439,6 @@ See `research/orm-eval/state/decisions/D278.md`.
 ## D290
 
 See `research/orm-eval/state/decisions/D290.md`.
+## D350
+
+See `research/orm-eval/state/decisions/D350.md`: KQ (D251 round 6c): the conformance `Member#membership` has_one is read in key order, because Rails passes `hairy_club` only through SQLite rowid order and the reversed-select run exposes it; loco-orm's first-row-per-owner preload is unchanged.

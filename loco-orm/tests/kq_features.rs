@@ -46,14 +46,45 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 5] = [
+const SQLITE_DDL: [&str; 18] = [
+    "CREATE TABLE kq_folders (folder_no INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_folder_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, folder_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_threads (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, thread_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_posts2 (blog_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (blog_id, id))",
+    "CREATE TABLE kq_remarks2 (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, post_id INTEGER, body TEXT)",
+    "CREATE TABLE kq_writers (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE kq_articles (id INTEGER PRIMARY KEY AUTOINCREMENT, writer_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL)",
     "CREATE TABLE kq_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE kq_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, body TEXT)",
     "CREATE TABLE kq_clothing (id INTEGER PRIMARY KEY AUTOINCREMENT, clothing_type TEXT NOT NULL, color TEXT NOT NULL, size TEXT, description TEXT)",
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
+    "CREATE TABLE kq_bins (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT)",
+    "CREATE TABLE kq_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, bin_code TEXT, kind TEXT NOT NULL)",
+    "CREATE TABLE kq_pallets (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE kq_marks (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_type TEXT NOT NULL, owner_id INTEGER NOT NULL)",
 ];
-const POSTGRES_DDL: [&str; 10] = [
+const POSTGRES_DDL: [&str; 36] = [
+    "DROP TABLE IF EXISTS kq_folders",
+    "DROP TABLE IF EXISTS kq_folder_items",
+    "CREATE TABLE kq_folders (folder_no bigserial PRIMARY KEY, shop_id integer NOT NULL)",
+    "CREATE TABLE kq_folder_items (id bigserial PRIMARY KEY, shop_id integer NOT NULL, folder_id bigint NOT NULL)",
+    "DROP TABLE IF EXISTS kq_threads",
+    "DROP TABLE IF EXISTS kq_replies",
+    "DROP TABLE IF EXISTS kq_posts2",
+    "DROP TABLE IF EXISTS kq_remarks2",
+    "CREATE TABLE kq_threads (id bigserial PRIMARY KEY, blog_id integer NOT NULL)",
+    "CREATE TABLE kq_replies (id bigserial PRIMARY KEY, blog_id integer NOT NULL, thread_id bigint NOT NULL)",
+    "CREATE TABLE kq_posts2 (blog_id integer NOT NULL, id bigint NOT NULL, PRIMARY KEY (blog_id, id))",
+    "CREATE TABLE kq_remarks2 (id bigserial PRIMARY KEY, blog_id integer, post_id bigint, body text)",
+    "DROP TABLE IF EXISTS kq_writers",
+    "DROP TABLE IF EXISTS kq_articles",
+    "DROP TABLE IF EXISTS kq_remarks",
+    "CREATE TABLE kq_writers (id bigserial PRIMARY KEY)",
+    "CREATE TABLE kq_articles (id bigserial PRIMARY KEY, writer_id bigint NOT NULL)",
+    "CREATE TABLE kq_remarks (id bigserial PRIMARY KEY, article_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS kq_authors",
     "DROP TABLE IF EXISTS kq_notes",
     "CREATE TABLE kq_authors (id bigserial PRIMARY KEY, name text)",
@@ -64,6 +95,14 @@ const POSTGRES_DDL: [&str; 10] = [
     "CREATE TABLE kq_clothing (id bigserial PRIMARY KEY, clothing_type text NOT NULL, color text NOT NULL, size text, description text)",
     "CREATE TABLE kq_comments (id bigserial PRIMARY KEY, blog_id integer, body text)",
     "CREATE TABLE kq_posts (id bigserial PRIMARY KEY, blog_id integer, body text)",
+    "DROP TABLE IF EXISTS kq_bins",
+    "DROP TABLE IF EXISTS kq_parts",
+    "DROP TABLE IF EXISTS kq_pallets",
+    "DROP TABLE IF EXISTS kq_marks",
+    "CREATE TABLE kq_bins (id bigserial PRIMARY KEY, code text)",
+    "CREATE TABLE kq_parts (id bigserial PRIMARY KEY, bin_code text, kind text NOT NULL)",
+    "CREATE TABLE kq_pallets (id bigserial PRIMARY KEY)",
+    "CREATE TABLE kq_marks (id bigserial PRIMARY KEY, owner_type text NOT NULL, owner_id bigint NOT NULL)",
 ];
 
 /// The statements the block sent, in order.
@@ -225,6 +264,111 @@ pub struct Note {
     pub body: Option<String>,
 }
 
+/// A `disable_joins` through, read from a draft: one statement per link, no join.
+#[model(table = "kq_writers")]
+#[has_many(articles: Article, foreign_key = writer_id)]
+#[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
+#[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order_by(Article::id.desc()))]
+#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+pub struct Writer {
+    pub id: Id<Writer>,
+}
+
+#[model(table = "kq_articles")]
+#[has_many(remarks: Remark, foreign_key = article_id)]
+pub struct Article {
+    pub id: Id<Article>,
+    pub writer_id: Id<Writer>,
+}
+
+#[model(table = "kq_remarks")]
+pub struct Remark {
+    pub id: Id<Remark>,
+    pub article_id: Id<Article>,
+}
+
+/// A foreign key derived from `query_constraints` (Rails `derive_fk_query_constraints`): the key's place
+/// takes `<owner>_id` and the other constraint column keeps its name on the target.
+#[model(table = "kq_threads", query_constraints = (blog_id, id))]
+#[has_many(replies: Reply)]
+pub struct Thread {
+    pub id: Id<Thread>,
+    pub blog_id: i32,
+}
+
+#[model(table = "kq_replies")]
+pub struct Reply {
+    pub id: Id<Reply>,
+    pub blog_id: i32,
+    pub thread_id: Id<Thread>,
+}
+
+/// The same derivation over a key that is not called `id`: Rails names the foreign key
+/// `model_name.foreign_key`, so the target's column is `folder_id`, not `folder_folder_no`.
+#[model(table = "kq_folders", query_constraints = (shop_id, folder_no))]
+#[has_many(items: FolderItem)]
+pub struct Folder {
+    #[key]
+    #[column(default)]
+    pub folder_no: i64,
+    pub shop_id: i32,
+}
+
+#[model(table = "kq_folder_items")]
+pub struct FolderItem {
+    pub id: Id<FolderItem>,
+    pub shop_id: i32,
+    pub folder_id: i64,
+}
+
+/// Guard rows of `Changes::cascade`: an owner whose link is its nullable `code`, children that are
+/// plain, scoped (`kind = 'keep'`) and polymorphic (`Mark` belongs to a `Bin` or a `Pallet`).
+#[model(table = "kq_bins")]
+#[has_many(parts: Part, foreign_key = bin_code, primary_key = code)]
+#[has_many(kept_parts: Part, foreign_key = bin_code, primary_key = code,
+    scope = |q| q.filter(Part::kind.eq("keep")))]
+#[has_many(marks: Mark, as = owner)]
+pub struct Bin {
+    pub id: Id<Bin>,
+    pub code: Option<String>,
+}
+
+#[model(table = "kq_parts")]
+pub struct Part {
+    pub id: Id<Part>,
+    pub bin_code: Option<String>,
+    pub kind: String,
+}
+
+#[model(table = "kq_pallets")]
+#[has_many(marks: Mark, as = owner)]
+pub struct Pallet {
+    pub id: Id<Pallet>,
+}
+
+#[model(table = "kq_marks")]
+pub struct Mark {
+    pub id: Id<Mark>,
+    #[morph_to(Bin, Pallet)]
+    pub owner: Owner,
+}
+
+/// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
+#[model(table = "kq_posts2", key = (blog_id, id))]
+pub struct Post2 {
+    pub blog_id: i32,
+    pub id: i64,
+}
+
+#[model(table = "kq_remarks2")]
+#[belongs_to(post: Post2, foreign_key = (blog_id, post_id))]
+pub struct Remark2 {
+    pub id: Id<Remark2>,
+    pub blog_id: Option<i32>,
+    pub post_id: Option<i64>,
+    pub body: Option<String>,
+}
+
 /// A nullable key component: the key is `(Option<i32>, i64)`, a NULL component is `IS NULL` in
 /// `find`, `reload`, `update`, `delete` and a key list, and a row with one is read back.
 async fn guide_nullable_key(db: &Db) -> Result<()> {
@@ -291,6 +435,267 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A `has_one` through whose source is a `has_many` reads the first row (Rails
+/// `has_one :recent_response, through: :recent_post, source: :comments`): a read, a preload.
+async fn guide_has_one_through_many(db: &Db) -> Result<()> {
+    let writer = Writer::new().create(db).await?;
+    let bare = Writer::new().create(db).await?;
+    let article = Article::new().writer_id(writer.id).create(db).await?;
+    let first = Remark::new().article_id(article.id).create(db).await?;
+    Remark::new().article_id(article.id).create(db).await?;
+    // A second article of the same writer: `newest_article` is one row and its remark is the
+    // first of that article, so a plain read of every remark would answer another row.
+    let newer = Article::new().writer_id(writer.id).create(db).await?;
+    let newest_first = Remark::new().article_id(newer.id).create(db).await?;
+    Remark::new().article_id(newer.id).create(db).await?;
+    let read = writer.related(Writer::first_remark).first(db).await?;
+    assert_eq!(read, Some(newest_first.clone()));
+    assert_ne!(read, Some(first.clone()));
+    assert_eq!(bare.related(Writer::first_remark).first(db).await?, None);
+    // Two more writers with two articles each. The first one's remarks are inserted newest article
+    // first (key order agrees with `newest_article`), the second one's oldest article first (key order
+    // disagrees), so neither a plain key-ordered read nor a read of every article's remarks answers both.
+    let fwd = Writer::new().create(db).await?;
+    let fwd_old = Article::new().writer_id(fwd.id).create(db).await?;
+    let fwd_new = Article::new().writer_id(fwd.id).create(db).await?;
+    let rev = Writer::new().create(db).await?;
+    let rev_old = Article::new().writer_id(rev.id).create(db).await?;
+    let rev_new = Article::new().writer_id(rev.id).create(db).await?;
+    let fwd_first = Remark::new().article_id(fwd_new.id).create(db).await?;
+    Remark::new().article_id(fwd_new.id).create(db).await?;
+    Remark::new().article_id(fwd_old.id).create(db).await?;
+    Remark::new().article_id(rev_old.id).create(db).await?;
+    Remark::new().article_id(rev_old.id).create(db).await?;
+    let rev_first = Remark::new().article_id(rev_new.id).create(db).await?;
+    Remark::new().article_id(rev_new.id).create(db).await?;
+    // The newest article has no remark at all: a preload goes link by link (Rails' preloader), so the
+    // older article's remarks are not an answer (a single read joins every article and does reach them).
+    let hollow = Writer::new().create(db).await?;
+    let hollow_old = Article::new().writer_id(hollow.id).create(db).await?;
+    Article::new().writer_id(hollow.id).create(db).await?;
+    Remark::new().article_id(hollow_old.id).create(db).await?;
+    assert_eq!(
+        fwd.related(Writer::first_remark).first(db).await?,
+        Some(fwd_first.clone())
+    );
+    assert_eq!(
+        rev.related(Writer::first_remark).first(db).await?,
+        Some(rev_first.clone())
+    );
+    let loaded = Writer::query()
+        .with(Writer::first_remark)
+        .preload(
+            vec![
+                writer.clone(),
+                bare.clone(),
+                fwd.clone(),
+                rev.clone(),
+                hollow.clone(),
+            ],
+            db,
+        )
+        .await?;
+    assert_eq!(loaded.len(), 5);
+    assert_eq!(loaded[0].first_remark(), Some(&newest_first));
+    assert_eq!(loaded[1].first_remark(), None);
+    assert_eq!(loaded[2].first_remark(), Some(&fwd_first));
+    assert_eq!(loaded[3].first_remark(), Some(&rev_first));
+    assert_eq!(loaded[4].first_remark(), None);
+    Ok(())
+}
+
+/// A draft reads a `disable_joins` relation as a record does.
+async fn guide_draft_disable_joins(db: &Db) -> Result<()> {
+    let writer = Writer::new().create(db).await?;
+    let article = Article::new().writer_id(writer.id).create(db).await?;
+    let remark = Remark::new().article_id(article.id).create(db).await?;
+    let held = Writer::new()
+        .id(writer.id)
+        .related(Writer::remarks)
+        .all(db)
+        .await?;
+    assert_eq!(held, [remark]);
+    let none = Writer::new().related(Writer::remarks).all(db).await?;
+    assert_eq!(none, Vec::<Remark>::new());
+    Ok(())
+}
+
+/// The derived link: `blog_id` and `thread_id` both name the owner, so a reply of another blog with the
+/// same thread id is not the thread's.
+async fn guide_derived_fk(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let thread = Thread::new().blog_id(1).create(db).await?;
+    let other = Thread::new().blog_id(2).create(db).await?;
+    let mine = Reply::new()
+        .blog_id(1)
+        .thread_id(thread.id)
+        .create(db)
+        .await?;
+    Reply::new()
+        .blog_id(2)
+        .thread_id(thread.id)
+        .create(db)
+        .await?;
+    let theirs = Reply::new()
+        .blog_id(2)
+        .thread_id(other.id)
+        .create(db)
+        .await?;
+    let (held, sql) = sent(&log, thread.related(Thread::replies).all(db)).await?;
+    assert_eq!(held, [mine]);
+    assert!(
+        sql[0].contains(r#""kq_replies"."blog_id" = "#)
+            && sql[0].contains(r#""kq_replies"."thread_id" = "#),
+        "{sql:?}"
+    );
+    assert_eq!(other.related(Thread::replies).all(db).await?, [theirs]);
+    Ok(())
+}
+
+/// The derived name with a key that is not `id`: `folder_id` plus the other constraint column, and
+/// the link reads the owner's `(shop_id, folder_no)`.
+async fn guide_derived_fk_named_key(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let folder = Folder::new().shop_id(1).create(db).await?;
+    let other = Folder::new().shop_id(2).create(db).await?;
+    let mine = FolderItem::new()
+        .shop_id(1)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    FolderItem::new()
+        .shop_id(2)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    let theirs = FolderItem::new()
+        .shop_id(2)
+        .folder_id(other.folder_no)
+        .create(db)
+        .await?;
+    let (held, sql) = sent(&log, folder.related(Folder::items).all(db)).await?;
+    assert_eq!(held, [mine]);
+    assert!(
+        sql[0].contains(r#""kq_folder_items"."shop_id" = "#)
+            && sql[0].contains(r#""kq_folder_items"."folder_id" = "#)
+            && !sql[0].contains("folder_folder_no"),
+        "{sql:?}"
+    );
+    assert_eq!(other.related(Folder::items).all(db).await?, [theirs]);
+    Ok(())
+}
+
+/// `Changes::cascade`: a key change on the owner rewrites the child's link columns in the same
+/// save, one statement per cascaded relation, and only when a linked column moved.
+async fn guide_cascade_key_change(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    let folder = Folder::new().shop_id(1).create(db).await?;
+    let item = FolderItem::new()
+        .shop_id(1)
+        .folder_id(folder.folder_no)
+        .create(db)
+        .await?;
+    let other = Folder::new().shop_id(1).create(db).await?;
+    let stranger = FolderItem::new()
+        .shop_id(1)
+        .folder_id(other.folder_no)
+        .create(db)
+        .await?;
+    // A column outside the link: no statement for the child.
+    let (renamed, quiet) = sent(
+        &log,
+        folder.clone().change().shop_id(1).cascade(Folder::items).update(db),
+    )
+    .await?;
+    assert_eq!(quiet.len(), 0, "{quiet:?}");
+    assert_eq!(renamed.shop_id, 1);
+    let (moved, sql) = sent(
+        &log,
+        renamed.change().shop_id(3).cascade(Folder::items).update(db),
+    )
+    .await?;
+    assert_eq!(moved.shop_id, 3);
+    assert_eq!(sql.len(), 2, "{sql:?}");
+    assert!(
+        sql[1].starts_with(r#"UPDATE "kq_folder_items" SET "shop_id" = "#)
+            && sql[1].contains(r#"WHERE "kq_folder_items"."shop_id" = "#)
+            && sql[1].contains(r#""kq_folder_items"."folder_id" = "#),
+        "{sql:?}"
+    );
+    let reread = FolderItem::find(item.id, db).await?;
+    assert_eq!((reread.shop_id, reread.folder_id), (3, folder.folder_no));
+    let untouched = FolderItem::find(stranger.id, db).await?;
+    assert_eq!((untouched.shop_id, untouched.folder_id), (1, other.folder_no));
+    Ok(())
+}
+
+/// The guards of `cascade`: a NULL old key matches no row (zero statements), a polymorphic link
+/// keeps the other type's rows, a scoped link keeps the rows its scope excludes.
+async fn guide_cascade_guards(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    // NULL old key: the orphan (bin_code IS NULL) is not carried to the new code.
+    let nameless = Bin::new().create(db).await?;
+    let orphan = Part::new().kind("keep").create(db).await?;
+    let (coded, sql) = sent(
+        &log,
+        nameless.change().code("A").cascade(Bin::parts).update(db),
+    )
+    .await?;
+    assert_eq!(sql.len(), 1, "{sql:?}");
+    assert_eq!(coded.code, Some("A".to_owned()));
+    assert_eq!(Part::find(orphan.id, db).await?.bin_code, None);
+    // Scoped link: only the `keep` child follows the code.
+    let kept = Part::new().bin_code("A").kind("keep").create(db).await?;
+    let dropped = Part::new().bin_code("A").kind("drop").create(db).await?;
+    let (moved, _) = sent(
+        &log,
+        coded.change().code("B").cascade(Bin::kept_parts).update(db),
+    )
+    .await?;
+    assert_eq!(moved.code, Some("B".to_owned()));
+    assert_eq!(Part::find(kept.id, db).await?.bin_code, Some("B".to_owned()));
+    assert_eq!(Part::find(dropped.id, db).await?.bin_code, Some("A".to_owned()));
+    // Polymorphic link: a pallet's mark with the same id stays.
+    let bin = Bin::new().code("P").create(db).await?;
+    let pallet = Pallet::new()
+        .id(Id::new(*bin.id.get()))
+        .create(db)
+        .await?;
+    assert_eq!(bin.id.get(), pallet.id.get());
+    let own = Mark::new().owner(Owner::from(bin.id)).create(db).await?;
+    let foreign = Mark::new().owner(Owner::from(pallet.id)).create(db).await?;
+    let (rekeyed, _) = sent(
+        &log,
+        bin.change().rekey(Id::new(40)).cascade(Bin::marks).update(db),
+    )
+    .await?;
+    assert_eq!(*rekeyed.id.get(), 40);
+    assert_eq!(Mark::find(own.id, db).await?.owner, Owner::from(rekeyed.id));
+    assert_eq!(Mark::find(foreign.id, db).await?.owner, Owner::from(pallet.id));
+    Ok(())
+}
+
+/// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
+async fn guide_draft_set(db: &Db) -> Result<()> {
+    let post = Post2::new().blog_id(4).id(9).create(db).await?;
+    let draft = Remark2::new()
+        .blog_id(Some(1))
+        .body("x")
+        .set(Remark2::post, &post);
+    let remark = draft.create(db).await?;
+    assert_eq!((remark.blog_id, remark.post_id), (Some(4), Some(9)));
+    assert_eq!(remark.related(Remark2::post).first(db).await?, Some(post));
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -299,6 +704,13 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_nullable_constraint(db).await?;
     guide_nullable_key(db).await?;
     guide_draft_reads(db).await?;
+    guide_draft_disable_joins(db).await?;
+    guide_has_one_through_many(db).await?;
+    guide_derived_fk(db).await?;
+    guide_derived_fk_named_key(db).await?;
+    guide_draft_set(db).await?;
+    guide_cascade_key_change(db).await?;
+    guide_cascade_guards(db).await?;
     Ok(())
 }
 
@@ -320,6 +732,17 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_comments").run(&db).await?;
     raw::execute("DROP TABLE kq_posts").run(&db).await?;
     raw::execute("DROP TABLE kq_authors").run(&db).await?;
+    for t in ["kq_threads", "kq_replies", "kq_posts2", "kq_remarks2"] {
+        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+    }
+    raw::execute("DROP TABLE kq_writers").run(&db).await?;
+    raw::execute("DROP TABLE kq_articles").run(&db).await?;
+    raw::execute("DROP TABLE kq_remarks").run(&db).await?;
     raw::execute("DROP TABLE kq_notes").run(&db).await?;
+    raw::execute("DROP TABLE kq_folders").run(&db).await?;
+    raw::execute("DROP TABLE kq_folder_items").run(&db).await?;
+    for t in ["kq_bins", "kq_parts", "kq_pallets", "kq_marks"] {
+        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+    }
     Ok(())
 }

@@ -2449,6 +2449,51 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             ));
         }
     }
+    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
+    // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
+    // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
+    // called) and the other column keeps its name on the
+    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
+    if !args.constraints.is_empty() {
+        let owner = item.ident.to_string();
+        let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
+        for relation in relations.iter_mut().filter(|r| {
+            matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+                && r.foreign_key.is_none()
+                && r.through.is_none()
+                && r.morph_as.is_none()
+        }) {
+            if args.constraints.len() > 2 {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints list on the `{owner}` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            }
+            let Some(key) = key_name.as_ref().filter(|k| args.constraints.contains(k)) else {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            };
+            let derived = format_ident!("{}_id", snake_case(&owner));
+            let fks: Vec<Ident> = args
+                .constraints
+                .iter()
+                .map(|c| if c == key { derived.clone() } else { c.clone() })
+                .collect();
+            if fks.len() == 1 {
+                // One constraint, the key: the ordinary one-column link.
+                relation.foreign_key = Some(fks[0].clone());
+            } else {
+                relation.foreign_key = Some(fks[0].clone());
+                relation.foreign_key_rest = fks[1..].to_vec();
+                if relation.primary_key.is_none() {
+                    relation.primary_key = Some(args.constraints[0].clone());
+                    relation.primary_key_rest = args.constraints[1..].to_vec();
+                }
+            }
+        }
+    }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),
@@ -4503,7 +4548,7 @@ impl<'a> Generator<'a> {
                     )
                 } else {
                     let single = (relation.kind == RelationKind::HasOne).then(|| {
-                        quote! { #p::check_single(#through); #p::check_single(#via); }
+                        quote! { #p::check_single(#through); }
                     });
                     (
                         quote!(#p::hops_of(#via)),
@@ -4949,6 +4994,17 @@ impl<'a> Generator<'a> {
                     }
                 },
                 None => hops,
+            };
+            let hops = if relation.kind == RelationKind::HasOne && relation.through.is_none() {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::first_last(&mut __hops);
+                        __hops
+                    }
+                }
+            } else {
+                hops
             };
             let hops = if relation.scope_with.is_some() {
                 quote! {
@@ -7447,6 +7503,13 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
                         Self(self.0.rekey(key))
+                    }
+
+                    /// Carry a key change into the rows of a `has_one` / `has_many` in the same
+                    /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
+                    #[must_use]
+                    pub fn cascade<R: #p::Relation<Source = #model> + #p::Owns>(self, relation: R) -> Self {
+                        Self(self.0.cascade(relation))
                     }
 
                     /// Whether it changes the relation's link (`parent_changed?`).

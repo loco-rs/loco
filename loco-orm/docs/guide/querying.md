@@ -5719,6 +5719,36 @@ It reads and never writes: the shape is not a stored row (SPEC §12.7).
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
 `tests/ui/kq_*.rs`.
 
+### Carrying a key change into the children
+
+Rails autosaves a loaded `has_one` child with the key it now reads. Here the carry is named on
+the changeset, `cascade(relation)`: after the owner's `UPDATE`, in the same transaction, the
+relation's rows get the new key (`UPDATE .. SET fk = new WHERE fk = old`). It runs only when a
+column of the link moved.
+
+```rust,ignore
+order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
+```
+
+Only a direct `has_one` / `has_many` can be named (a `belongs_to` or a `through` has no rows to
+rewrite and does not compile). A NULL old key sends nothing, a polymorphic link (`as = ..`) also
+matches its type column, and a scoped link its scope.
+
+Covered by `guide_cascade_key_change` and `guide_cascade_guards` in `tests/kq_features.rs`.
+
+### A `has_one` through a `has_many`
+
+A `has_one … through` may end on a `has_many` source; it reads the first row, as Rails does. When
+the link in the middle is itself a `has_one`, a preload keeps that link's first row per owner
+before the next hop, so it never reads the rest.
+
+```rust,ignore
+#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+let remark = writer.related(Writer::first_remark).first(&db).await?;
+```
+
+Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
+
 ## 140. Association writers over a held target (AW, D252)
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.

@@ -230,11 +230,11 @@ async fn associations__has_many_through_associations__test_loading_cpk_associati
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
     let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
     let book = KqBookWithOrderAgreements::new()
         .author_id(1)
         .id(2)
-        .shop_id(Some(order.shop_id))
-        .order_id(Some(order.id));
+        .set(KqBookWithOrderAgreements::order, &order);
     CrOrderAgreement::new()
         .order_id(Some(order.id))
         .create(&tx)
