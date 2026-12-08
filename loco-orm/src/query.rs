@@ -2602,6 +2602,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and
     /// returns it with the columns to write. Answers the rows as stored. The first failure
     /// stops the run and is returned (Rails `update!`); rows already written stay.
+    ///
+    /// # Errors
+    /// The failure of the read, or the first row's `update` that fails (a validation, an
+    /// `Error::Aborted` from a callback, `Error::Stale`, a database error).
     pub async fn update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
     where
         M: crate::model::Record,
@@ -2614,6 +2618,32 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         for row in rows {
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(row.change()).into();
+            stored.push(changes.update(db).await?);
+        }
+        Ok(stored)
+    }
+
+    /// Update the rows with these keys, one `update` each, callbacks included (Rails
+    /// `relation.update(ids, attributes_list)`). The receiver's own conditions are not
+    /// consulted, as Rails sends it to the class (`none.update(ids, ..)` still updates);
+    /// `change` receives the position of the key in `keys` and that row's changeset. A key
+    /// with no row is `Error::NotFound`.
+    ///
+    /// # Errors
+    /// `Error::NotFound` for a key with no row, or the first `update` that fails.
+    pub async fn update_ids<E, F, K>(self, db: &E, keys: K, mut change: F) -> Result<Vec<M>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        K: IntoIterator<Item = M::Key>,
+        F: FnMut(usize, M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let mut stored = Vec::new();
+        for (i, key) in keys.into_iter().enumerate() {
+            let row = M::find(key, db).await?;
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(i, row.change()).into();
             stored.push(changes.update(db).await?);
         }
         Ok(stored)

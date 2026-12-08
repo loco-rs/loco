@@ -570,11 +570,10 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new().title("arel").create(&tx).await.unwrap();
     let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
-    // Rails `none.update(ids, attrs)` updates through the class, so the relation's `none` is
-    // not consulted: the ids are the whole selection.
+    // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
     UpdateCallbackTopic::query()
-        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
-        .update_each(&tx, |c| c.title("adequaterecord"))
+        .none()
+        .update_ids(&tx, [t1.id, t2.id], |_, c| c.title("adequaterecord"))
         .await
         .unwrap();
     check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
