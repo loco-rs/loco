@@ -1,6 +1,6 @@
 {
- "verify": 78,
- "asof": "8 December 2026, 14:35 UTC. Verify 78 green; KPI 1 (Arel SQL) now met on both databases. Reviews now run before each unit's full verify. Accepted and running their own verify: EP, BM, MI, AW, NQ, HY. Fix rounds: KQ (key-change cascade safety), VI (probes, renumber), AT. SC: Postgres check before verify 79.",
+ "verify": 79,
+ "asof": "8 December 2026, 16:05 UTC. Verify 79 green and pushed (EP, HY, MI). Verify 80 running with SC, HY r3, EP r7, VI, AW, NQ and MI's final round. Units finished and stood down: EP, VI, AW, NQ, MI, HY, SC. Still working: KQ (own verify), BM (own verify), AT (own verify), MS (r6 in review). Process fixes landing: conflict-free shared files and a 10-minute precheck before each full verify.",
  "hist": [
   [
    16,
@@ -296,63 +296,68 @@
    78,
    4146,
    4302
+  ],
+  [
+   79,
+   4158,
+   4315
   ]
  ],
  "units": [
   [
    "MI",
    "STI, touch, write SQL",
-   "Accepted; own verify"
+   "Done (v80)"
   ],
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Fix round (cascade safety, 6 items)"
+   "Own verify"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Merged (v78)"
+   "Round 6 in review"
   ],
   [
    "EP",
    "Nested eager loading",
-   "Accepted; own verify"
+   "Done (v80)"
   ],
   [
    "HY",
    "Required belongs_to, result objects",
-   "Accepted; own verify"
+   "Done (v80)"
   ],
   [
    "NQ",
    "In-memory association reads",
-   "Accepted; own verify"
+   "Done (v80)"
   ],
   [
    "SC",
    "Default scopes",
-   "Accepted; Postgres check"
+   "Done (v80)"
   ],
   [
    "VI",
    "Attributes API, insert/upsert",
-   "Merged (v78); next batch fix round"
+   "Done (v80)"
   ],
   [
    "AW",
    "Association writes, counters",
-   "Accepted; own verify"
+   "Done (v80)"
   ],
   [
    "AT",
    "Attributes area (582 tests)",
-   "Fix round (ports, gaps)"
+   "Own verify"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Accepted; re-merge + own verify"
+   "Own verify"
   ]
  ],
  "kpis": [
@@ -363,7 +368,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,146/4,516 SQLite, 4,302/4,679 Postgres (98% target)",
+   "4,158/4,516 SQLite, 4,315/4,679 Postgres (98% target)",
    "not met"
   ],
   [
@@ -373,12 +378,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,600 still pass when broken",
+   "0 of 4,601 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "269/269",
+   "270/270",
    "met"
   ],
   [
