@@ -97,6 +97,15 @@ fn node<C: Column>() -> Node {
     }
 }
 
+impl<M: Model, C: Column<Model = M>> PartialColumns<M> for C {
+    fn nodes(self, out: &mut Vec<Node>) {
+        out.push(node::<C>());
+    }
+    fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+        one::<C>(row, index, out)
+    }
+}
+
 macro_rules! partial_columns {
     ($(($c:ident, $v:ident)),+) => {
         impl<M: Model, $($c: Column<Model = M>),+> PartialColumns<M> for ($($c,)+) {
