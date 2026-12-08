@@ -14,4 +14,3 @@ kind = "def"
 status = "port"
 decision = "D235"
 tags = ["was:na(R18)", "dt:was:deferred(inverse-of)"]
-

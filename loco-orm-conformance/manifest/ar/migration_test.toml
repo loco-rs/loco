@@ -465,9 +465,9 @@ ruby = "test_out_of_range_integer_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_out_of_range_text_limit_should_raise"
@@ -477,9 +477,9 @@ ruby = "test_out_of_range_text_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_out_of_range_binary_limit_should_raise"
@@ -489,9 +489,9 @@ ruby = "test_out_of_range_binary_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_invalid_text_size_should_raise"
@@ -552,8 +552,8 @@ ruby = "test_with_advisory_lock_closes_connection"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["t1f:was:na(R07)"]
 dialects = ["postgres"]
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "migration__test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock"

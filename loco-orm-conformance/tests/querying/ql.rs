@@ -267,11 +267,15 @@ async fn statement_cache__test_statement_cache_with_complex_statement() {
 
 #[tokio::test]
 async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
-    // The recorded `NumericData` has `decimal_number` / `numeric_number` (numeric without precision), which the model cannot map (SPEC 2.3).
-    if gap("unconstrained-numeric-column") {
-        return;
-    }
-    unreachable!("known gap: unconstrained-numeric-column");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    NumericData::new()
+        .temperature(1.5)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let found = NumericData::filter(NumericData::temperature.eq(1.5)).first(&tx).await;
+    check("L81", &found);
 }
 
 #[tokio::test]

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/collection_cache_key_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "collection_cache_key__test_collection_cache_key_on_model"

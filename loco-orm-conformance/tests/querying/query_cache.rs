@@ -297,10 +297,7 @@ async fn query_cache__test_cache_does_not_wrap_results_in_arrays() {
 
 #[tokio::test]
 async fn query_cache__test_cache_is_ignored_for_locked_relations() {
-    // SQLite has no row locks; Rails ignores the clause there, loco-orm refuses it.
-    if known_gap(OracleDialect::Sqlite, "sqlite-row-lock") {
-        return;
-    }
+    // SQLite has no row locks; the lock clause renders as nothing there, as in Rails (SPEC §4.9).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
@@ -311,8 +308,8 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
                 .for_update()
                 .all(&cache)
         };
-        let _ = lock().await;
-        lock().await
+        let first = lock().await.map(|rows| rows.len());
+        first.and(lock().await.map(|rows| rows.len()))
     })
     .await;
     check("L541", &queries(&sql));

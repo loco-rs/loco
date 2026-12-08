@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/marshal_serialization_test.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "marshal_serialization__test_deserializing_rails_6_1_marshal_basic"

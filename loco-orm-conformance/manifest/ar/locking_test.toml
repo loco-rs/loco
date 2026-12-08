@@ -365,6 +365,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "locking__test_yaml_dumping_with_lock_column"
 src = "locking_test.rb:580"
@@ -513,8 +514,8 @@ ruby = "test_lock_sending_custom_lock_statement"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "locking__test_with_lock_sets_isolation"
@@ -524,8 +525,8 @@ ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "to:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "locking__test_with_lock_locks_with_no_args"
@@ -535,8 +536,8 @@ ruby = "test_with_lock_locks_with_no_args"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "locking__test_no_locks_no_wait"

@@ -5,6 +5,7 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -161,9 +162,10 @@ async fn associations__has_many_through_associations__test_circular_autosave_ass
 #[tokio::test]
 async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
 ) {
-    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: the flag is the
-    // state of one object held in the association target. `Destroy(part)` is the type-level
-    // form of the flag, and a target to look it up in does not exist.
+    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: Rails asserts the
+    // flag survives loading the association target. `Destroy(part)` on a graph answers the mark
+    // from its own wrapper (a constant), not from a load, so it cannot show survival; a mark on a
+    // loaded row has no counterpart (D264: `Graph::targets` reads a graph being built only).
     if gap("association-target-memory") {
         return;
     }
@@ -492,6 +494,36 @@ async fn associations__test_save_on_parent_saves_children() {
     }
     unreachable!("known gap: callback-built-children");
 }
+#[tokio::test]
+async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
+    // Rails L899: `book.author` is loaded, then a grouped `Preloader` over `[book, post]` and
+    // both accessors, all under `assert_no_queries`: the loaded author is the available row.
+    let cx = Cx::new(&["authors", "books", "posts"]).await;
+    let tx = cx.tx().await;
+    let book = NqBook::find(1, &tx).await.unwrap();
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let author = NqAuthor::find(1, &tx).await.unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![book])
+            .with(NqBook::author.available(vec![author.clone()]))
+            .also(Preloader::on(vec![post]).with(NqPost::author.available(vec![author.clone()])))
+            .run(&tx)
+            .await
+    })
+    .await;
+    let (books, posts) = loaded.unwrap();
+    let (_, reads) = capture(async { (books[0].author().map(|a| a.id), posts[0].author().map(|a| a.id)) }).await;
+    check("L904/1:assert_equal", &(sql.statements.len() + reads.statements.len()));
+}
+
+#[tokio::test]
+async fn associations__test_preload_grouped_queries_of_through_records() {
+    // Rails L922: a through preload is one joined statement here (2 for the pair), Rails reads the middle rows level by level (3)
+    if gap("preload-through-hops") {
+        return;
+    }
+    unreachable!("known gap: preload-through-hops");
+}
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
@@ -576,11 +608,3 @@ async fn associations__test_preload_with_some_records_already_loaded() {
     unreachable!("known gap: preload-loaded-rows");
 }
 
-#[tokio::test]
-async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
-    // Rails L899: a row that carries its author is a `book::With<..>`, which `Preloader::on` does not take (`preload-loaded-rows`)
-    if gap("preload-loaded-rows") {
-        return;
-    }
-    unreachable!("known gap: preload-loaded-rows");
-}

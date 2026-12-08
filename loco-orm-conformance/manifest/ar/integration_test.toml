@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/integration_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "integration__test_to_param_should_return_string"

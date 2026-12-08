@@ -12,8 +12,8 @@ ruby = "test_default_primary_key_comment"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -24,8 +24,8 @@ ruby = "test_column_created_in_block"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -36,8 +36,8 @@ ruby = "test_blank_columns_created_in_block"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -48,8 +48,8 @@ ruby = "test_blank_indexes_created_in_block"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -60,8 +60,8 @@ ruby = "test_add_column_with_comment_later"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -102,8 +102,8 @@ ruby = "test_rename_column_preserves_comment"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "t1f:was:deferred(schema-reflection)", "g2:was:port"]
 
 [[test]]
@@ -114,8 +114,8 @@ ruby = "test_schema_dump_with_comments"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -126,8 +126,8 @@ ruby = "test_schema_dump_omits_blank_comments"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -188,6 +188,6 @@ ruby = "test_schema_dump_with_primary_key_comment"
 class = "CommentTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]

@@ -760,9 +760,9 @@ async fn migration__columns__test_rename_column_with_multi_column_index() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_column_with_multi_column_index() {
-    // Rails' SQLite adapter copies the table and keeps the index on the column
-    // that is left; loco-orm drops an index with any of its columns, on both
-    // dialects.
+    // SQLite half (D263): Rails' SQLite adapter copies the table and keeps the index on the
+    // column that is left, under its old name; loco-orm drops every index that has the column,
+    // on both dialects, so one migration means one schema. PostgreSQL asserts.
     if known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "sqlite-remove-column-keeps-index",

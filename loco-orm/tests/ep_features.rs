@@ -112,7 +112,9 @@ async fn sqlite() -> Result<()> {
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
-    belongs_to_owner_scope(&db).await
+    belongs_to_owner_scope(&db).await?;
+    nested_eager_load(&db).await?;
+    nested_eager_refusals(&db).await
 }
 
 #[tokio::test]
@@ -128,6 +130,8 @@ async fn postgres() -> Result<()> {
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
+    nested_eager_load(&db).await?;
+    nested_eager_refusals(&db).await?;
     for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
@@ -151,6 +155,68 @@ async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
             ("North Mug", None),
         ]
     );
+    Ok(())
+}
+
+/// A nested `eager_load` joins every level into one statement (Rails `JoinDependency`): a
+/// condition on the second level's table is expressible, and the graph is deduplicated per level.
+async fn nested_eager_load(db: &Db) -> Result<()> {
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        if !e.is_transaction_control() {
+            sink.lock().unwrap().push(e.sql().to_owned());
+        }
+    });
+    std::mem::take(&mut *log.lock().unwrap());
+    let shops = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags))
+        .order_by(Shop::id.asc())
+        .all(db)
+        .await?;
+    let sent = std::mem::take(&mut *log.lock().unwrap());
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    let mut labels: Vec<Vec<&str>> = shops
+        .iter()
+        .map(|s| {
+            let mut tags: Vec<&str> = s
+                .items()
+                .iter()
+                .flat_map(|i| i.tags().iter().map(|t| t.label.as_str()))
+                .collect();
+            tags.sort_unstable();
+            tags
+        })
+        .collect();
+    assert_eq!(labels.remove(0), ["tag of Coffee", "tag of North Tea"]);
+    assert_eq!(labels.remove(0), ["tag of North Mug", "tag of South Mug"]);
+    // A condition on the second level keeps the shops that have such a tag, with all their items.
+    let filtered = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags))
+        .filter(Tag::label.eq("tag of Coffee"))
+        .all(db)
+        .await?;
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].name, "North");
+    Ok(())
+}
+
+/// A nested `eager_load` level is a join: a `filter` on it is refused, not dropped, and so is a
+/// scope that reads the owner (Rails raises for an instance-dependent scope at any level).
+async fn nested_eager_refusals(db: &Db) -> Result<()> {
+    let filtered = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags.filter(Tag::label.eq("tag of Coffee"))))
+        .all(db)
+        .await;
+    assert!(filtered.unwrap_err().to_string().contains("needs `with`"));
+    let owner_scoped = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::home))
+        .all(db)
+        .await;
+    assert!(owner_scoped
+        .unwrap_err()
+        .to_string()
+        .contains("instance dependent"));
     Ok(())
 }
 

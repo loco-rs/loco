@@ -6,19 +6,39 @@ everything you need: the unit *sessions* below belong to the previous account an
 cannot message them, but every unit's work is on its pushed branch, and each row says
 what is accepted, what is waiting on a fix, and what comes next.
 
-Last update: 2026-12-08 07:30 UTC, verify 72 running (base 8f846274 = verify 71 green).
+Last update: 2026-12-08 12:35 UTC. Verify 75 GREEN (c0fd796d5, pushed). Verify 76 collecting.
+All 11 units relaunched by the second coordinator from base 5ab5de5; their next steps are the
+UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column below).
 
-## Merge queue (verify 73), in this order
+## Merge queue (verify 75)
 
-| # | What | SHA | Why it is ready |
+| # | What | SHA | Status |
 |---|---|---|---|
-| 1 | AT oracle traces (D256, protected, additive) | `1eb399f4` | VI already cherry-picked it; must be in base first |
-| 2 | KQ r2 | `8ad22bd9` | own verify green, review ACCEPT |
-| 3 | MS r2 | `9501789b` | own verify green, review ACCEPT (r3 is separate, FIX) |
-| 4 | MI D262 r2 | `940057d2` | GREEN + ACCEPT; merge that SHA (tip 714d5471 adds 2 unverified uniqueness ports) |
+| 1 | MS D247 r3 | `d8eb287a` | MERGED, verify 75 GREEN |
+| 2 | VI D249/D266 | `f4526748` | MERGED, verify 75 GREEN |
+| 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | 96466c85 merged, in v76; 9809c41a GREEN (KPI4 0/4563) -> v77 |
+| 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
+| 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
+| 7 | VI D266 r2 | `bd81b353` (817058ff+nits) | merged, in v76 |
+| 8 | MI D262 r3 | `b7d11214` | merged, in v76 |
+| 9 | MI D262 r4 | `bb4869dfa` | review FIX: counter-touch-merge build, SillyReply, timestamp-second-pair port, split before-committed; gap row rewrite |
+| 6 | AW D252 | `8aa6daf38` | review FIX (counter-cache-size, callback-writes, has-many-counter-live, after-commit-dedupe); sent back |
 
-Merge each with `research/orm-eval/coord/kit/mergeone.sh <SHA>`, resolve code conflicts by
-hand, ratchet check (`scripts/orm/verify.sh` V0), commit, next. Then one numbered verify.
+## Relaunched sessions (second coordinator's account)
+
+| Unit | Branch | Session |
+|---|---|---|
+| AW | au | session_01KLubvedXmKN7dLLpmDHkYA |
+| MI | mi | session_01KLubvf9qRcqd6HBto1VMuo |
+| NQ | nq | session_01KLubvivizkikRyr8KsKDN5 |
+| MS | ms | session_01KLubvho5aKitHJ9c2Dogsu |
+| AT | at | session_01KLubvggrVrfpCWip8zfAhL |
+| BM | bm | session_01KLubvhNBsQ1PJ4pYcrxBSd |
+| EP | ep | session_01KLubvfy159BnDoEf33quqm |
+| KQ | kq | session_01KLubveboMDzC5qUngbArXQ |
+| SC | sc2 | session_01KLubvfa2D9GZTGncoT29YD |
+| HY | hy | session_01KLubvh2PzLeL9PrV5fXt9u |
+| VI | vi | session_01KLubvfLdK5NvhsMqpbCRNK |
 
 ## Units
 
@@ -38,7 +58,7 @@ Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinat
 | **AT** attributes area (582 rows) | D254, D256 (protected) / 141 | `at` (`c079b85f`, WIP; batch 1 `0bf46a3` reviewed) | batch 1 **FIX** | store helper rows → R09; serialized default-null: build or gap (no NULL folding); trivial types row deferred; enum fixture-date mask in oracle.rs; no `.is_ok()`; legacy null; mislabels; probe diagnostics. Owns filter_attributes + aggregations (built on ce5d3351) and the other deferred rows except VI's two areas. multiparameter → na(R03) ruled. Mapping D261 already in base |
 | **BM** misc + serialization (543 rows) | D255, D265 / 142 | `bm` (`52cc733b`) | **FIX** | 24 quoting rows wrongly na(R15): port via `render::ddl::literal` / `to_sql_inline`, D row for any reclass; register all known_gap slugs in GAPS-PP; flip 78 batch-d rows deferred→port; has_secure_password → bcrypt cost 12, 72-byte max, verify cost ceiling, no short-circuit in authenticate_by, D row; split recorder commit fda286bb (oracle_common.rb + traces + TRACES.sha256 own commit, own D row = D267; oracle.rs separate). Then base_test (69) + serialization json_shared (17) |
 
-next_decision after these grants: **D268** (D266 = VI slice, D267 = BM recorder change).
+next_decision: **D390** (coordinator; units use their blocks below; D279 given to SC: none() as query flag) (D278 given to VI: persistence known-gaps slice (lock-version-residual, timestamp-volatile, upsert-index-name/expr, insert-returning-expr, failed-save-state, persistence-key-update, schema-cache*); D276 VI marked-for-destruction port; D277 VI attribute-type-objects na(R09); D275 = manifest RULES inheritance_test -> persistence; D270 = IN_SCOPE done; D274 given to VI: i18n-generate-message-hook na(R14); D273 given to MS: check_sql empty-projection + bare qualifier folding; D272 = layers RANK present/filter/serialized) (D270 reserved: coordinator IN_SCOPE misc/serialization/attributes; D271 given to BM: oracle check_today).
 
 ## Scope picture (verify 71, fixed denominator 8,005 = D253)
 
@@ -78,3 +98,27 @@ Every unit was told to stop at a stable state, push, and report. The next coordi
 **Verify 73 is RED (OOM, not a code error) and its merges were NOT pushed.** v73 = this branch + `mergeone.sh` of 1eb399f4 (AT traces), 8ad22bd9 (KQ r2), 9501789b (MS r2). Both runs SIGKILLed rustc building the `loco-orm-conformance` lib in V3. Hand-resolved conflicts to redo: `associations_h3_gaps.rs` (drop the two through-preload stubs EP ported in associations_ep.rs and the 3 composite preload stubs KQ made na(R17); close the brace), `loco-orm/tests/ui.rs` probe list `"dj","dt","ck","vi","sc","ms","kq"`, `manifest/sql-equivalences.toml` (union both sides), GAPS-PP (union). **First job of the next coordinator: fix the conformance lib's peak memory (see Memory choke point), then redo v73 and add the v74 queue (MI 940057d2, NQ be85e5c, EP d2120faf once green).**
 
 **Memory choke point (read first).** The `loco-orm-conformance` lib test-profile build peaks near the container's 16 GB, and even the pushed v72 base (5a8599a6) + HY hits 13.7 GB and is killed: v72 and v73 each had a first run SIGKILLed in V3 (rustc, no code error; rerun passes), and AT's macro additions pushed it to ~13.6 GB and OOM. Before adding per-model macro expansion, measure `/usr/bin/time -v cargo build -p loco-orm-conformance --lib`. Fix candidates: split `loco-orm-conformance/src/ar/**` into more crates or modules behind features, make heavy derive output opt-in, `codegen-units`/`debug=0` for that crate in the dev profile. A V3 SIGKILL = rerun once, then treat as red.
+
+## Number blocks (from 2026-12-08 13:50; process change, see kit/presubmit.md)
+
+Each unit takes D numbers and SPEC §12 rows only from its own block. The coordinator keeps D390 and up, and SPEC §12 rows 95 and up. Numbers given out before this table (D273 MS, D274/D276/D277/D278 VI, D279 SC none-flag, SPEC §12 row 35 BM, row 36 HY) stay with those units.
+
+| unit | D block | SPEC §12 rows |
+|---|---|---|
+| AW | D280-D289 | 40-44 |
+| MI | D290-D299 | 45-49 |
+| NQ | D300-D309 | 50-54 |
+| MS | D310-D319 | 55-59 |
+| AT | D320-D329 | 60-64 |
+| BM | D330-D339 | 65-69 |
+| EP | D340-D349 | 70-74 |
+| KQ | D350-D359 | 75-79 |
+| SC | D360-D369 | 80-84 |
+| HY | D370-D379 | 85-89 |
+| VI | D380-D389 | 90-94 |
+
+The SPEC §12 table may have gaps in its numbering; rows are numbered by block, not in sequence.
+
+## Review before verify (from 2026-12-08 13:50)
+
+Units push and send "REVIEW <sha>". The coordinator runs a Sonnet review and replies ACCEPT or FIX. The unit applies the FIX list, then runs its ONE full verify and sends "GREEN <sha>" with KPI lines. An ACCEPT plus GREEN goes into the next base verify. Checklist: kit/presubmit.md.

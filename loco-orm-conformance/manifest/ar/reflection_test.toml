@@ -333,6 +333,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "reflection__test_has_many_through_reflection"
 src = "reflection_test.rb:358"
