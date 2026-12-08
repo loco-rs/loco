@@ -26,7 +26,7 @@ BASE="${KPI8_BASE:-$(git -C "$main" rev-parse HEAD)}"
 mkdir -p "$LOGS"
 
 if [ ! -d "$WT" ]; then git -C "$main" worktree add --detach "$WT" "$BASE" >/dev/null || exit 1; fi
-git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE" && git -C "$WT" clean -qfd -e target || exit 1
+git -C "$WT" reset -q --hard && git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE" && git -C "$WT" clean -qfd -e target || exit 1
 
 if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/patches" | sed 's/\.patch$//')); fi
 rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
