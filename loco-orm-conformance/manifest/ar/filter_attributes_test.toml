@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/filter_attributes_test.rb"
 area = "attributes"
-scope = "in"
+scope = "out"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes"
@@ -11,8 +11,7 @@ area = "attributes"
 ruby = "test_filter_attributes"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_affects_attribute_for_inspect"
@@ -21,8 +20,7 @@ area = "attributes"
 ruby = "test_filter_attributes_affects_attribute_for_inspect"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_string_filter_attributes_perform_partial_match"
@@ -31,8 +29,7 @@ area = "attributes"
 ruby = "test_string_filter_attributes_perform_partial_match"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_regex_filter_attributes_are_accepted"
@@ -41,8 +38,7 @@ area = "attributes"
 ruby = "test_regex_filter_attributes_are_accepted"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_proc_filter_attributes_are_accepted"
@@ -51,8 +47,7 @@ area = "attributes"
 ruby = "test_proc_filter_attributes_are_accepted"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_proc_filter_attributes_don_t_prevent_marshal_dump"
@@ -61,8 +56,7 @@ area = "attributes"
 ruby = "test_proc_filter_attributes_don't_prevent_marshal_dump"
 class = "FilterAttributesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_could_be_overwritten_by_models"
@@ -71,8 +65,7 @@ area = "attributes"
 ruby = "test_filter_attributes_could_be_overwritten_by_models"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_should_not_filter_nil_value"
@@ -81,8 +74,7 @@ area = "attributes"
 ruby = "test_filter_attributes_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_should_handle_filtered_value_properly"
@@ -91,8 +83,7 @@ area = "attributes"
 ruby = "test_filter_attributes_should_handle_[FILTERED]_value_properly"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_on_pretty_print"
@@ -101,8 +92,7 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_on_pretty_print_should_not_filter_nil_value"
@@ -111,8 +101,7 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly"
@@ -121,5 +110,4 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print_should_handle_[FILTERED]_value_properly"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
-decision = "D254"
+status = "untriaged"
