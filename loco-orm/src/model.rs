@@ -1088,6 +1088,26 @@ pub trait Record: Keyed {
         async move { crate::write::touch_record::<Self, E>(self, Vec::new(), db).await }
     }
 
+    /// [`touch`](Self::touch), and the result also says what the touch changed (Rails
+    /// `saved_changes` after `touch`: the stamped columns, and a lock version it bumped).
+    fn touch_saved<E>(&self, db: &E) -> impl Future<Output = Result<crate::write::dirty::Saved<Self>>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            let stored = crate::write::touch_record::<Self, E>(self, Vec::new(), db).await?;
+            let changes = crate::write::dirty::diff::<Self>(
+                &self.__binds(),
+                Self::COLUMNS
+                    .iter()
+                    .map(|c| c.name)
+                    .zip(stored.__binds().into_iter().map(Some)),
+            );
+            Ok(crate::write::dirty::Saved::new(stored, changes))
+        }
+    }
+
     /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`
     /// or a tuple of columns. They all get the same clock reading.
     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send

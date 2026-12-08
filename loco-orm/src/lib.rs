@@ -69,14 +69,14 @@ pub use exec::{
     NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
-pub use exec::{AsDbError, Isolation, Retry, TxOptions};
+pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
-    RowCompare, Sort, Text, Window,
+    RowCompare, Sort, Text, Window, sanitize_like,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
+    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
@@ -187,6 +187,7 @@ pub mod __private {
     pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
+    pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::{
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
