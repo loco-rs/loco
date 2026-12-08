@@ -4,7 +4,7 @@
 mod assoc;
 mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
-mod graph;
+pub(crate) mod graph;
 mod nested;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
@@ -12,7 +12,7 @@ pub use assoc::{
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, SetIds, Through};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -754,7 +754,8 @@ where
         // or the parent row is gone. Like Rails there is no cycle guard, so a parent chain that
         // loops back on itself would not end; the three-deep `Node` chain is
         // `touch_later__test_touching_three_deep`.
-        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db)).await?;
+        let later = format!("{}:{:?}", P::TABLE, key);
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), db)).await?;
     }
     Ok(())
 }
@@ -790,10 +791,23 @@ where
     P: Model,
     E: Executor,
 {
-    touch_rows_with::<P, E>(filter, &[], db).await
+    touch_rows_with::<P, E>(filter, &[], None, db).await
 }
 
-async fn touch_rows_with<P, E>(filter: Node, extra: &[&'static str], db: &E) -> Result<()>
+/// `later`: the parent's key, for a touch that Rails queues with `touch_later` (D262): inside a
+/// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
+/// transaction and one `UPDATE` covers repeated touches of the same parent.
+/// Whether a touched row of `P` has callbacks to run (so its touch cannot be queued).
+fn listens_for<P: Model>() -> bool {
+    P::HOOKED || P::TOUCHES
+}
+
+async fn touch_rows_with<P, E>(
+    filter: Node,
+    extra: &[&'static str],
+    later: Option<String>,
+    db: &E,
+) -> Result<()>
 where
     P: Model,
     E: Executor,
@@ -802,8 +816,15 @@ where
         return Ok(());
     }
     let now = db.now();
+    // A parent touched again in the transaction: one `UPDATE` carries the union of the columns,
+    // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
+    let queued = !listens_for::<P>() && db.__in_block();
+    let prior = match (&later, queued) {
+        (Some(key), true) => db.__take_later(key).unwrap_or_default(),
+        _ => Vec::new(),
+    };
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
-    for c in P::UPDATED_AT.iter().chain(extra) {
+    for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
         }
@@ -828,6 +849,19 @@ where
     };
     let statement = crate::render::update(&ast, db.dialect())?;
     if !listens {
+        if let Some(key) = later
+            && db.__in_block()
+        {
+            let columns: Vec<&'static str> = ast
+                .sets
+                .iter()
+                .map(|(name, _)| *name)
+                .filter(|name| P::LOCK_VERSION != Some(*name))
+                .collect();
+            if db.__later(key, columns, statement.clone()) {
+                return Ok(());
+            }
+        }
         db.__execute(statement).await?;
         return Ok(());
     }
@@ -2536,6 +2570,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
 }
 
 async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+    // A record deleted in the transaction is no longer persisted: its queued touch is dropped
+    // (Rails skips `touch_later` of a record that is not `persisted?`).
+    db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {

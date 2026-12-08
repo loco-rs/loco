@@ -20,8 +20,11 @@ use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
-use loco_orm_conformance::ar::js::{JsDeveloper, JsProject};
-use loco_orm_conformance::ar::ms::{MsDeveloper, MsProject};
+use loco_orm::sql::sum;
+use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
+use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
+use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
+use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
@@ -1551,19 +1554,42 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
 /// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_grouped_by_title`: `group("title").select("title")`
+    let titles = |category: MsCategory| {
+        category
+            .related(MsCategory::posts)
+            .group_by(MsPost::title)
+            .select(MsPost::title)
+    };
+    let general = MsCategory::find(1, &tx).await.unwrap();
+    check("L727", &titles(general).all(&tx).await.unwrap().len());
+    let technology = MsCategory::find(2, &tx).await.unwrap();
+    check("L728", &titles(technology).all(&tx).await.unwrap().len());
 }
 
 /// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `well_paid_salary_groups`: `group("developers.salary").having("SUM(salary) > 10000")
+    // .select("SUM(salary) as salary")`
+    let active_record = MsProject::find(1, &tx).await.unwrap();
+    let groups = active_record
+        .related(MsProject::developers)
+        .group_by(MsDeveloper::salary)
+        .having(sum(MsDeveloper::salary).gt(10000_i64))
+        .select(sum(MsDeveloper::salary))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L732", &groups.len());
+    check(
+        "L733",
+        &groups.iter().all(|salary| salary.is_some_and(|total| total > 10000)),
+    );
 }
 
 /// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).
@@ -1614,28 +1640,51 @@ async fn associations__has_and_belongs_to_many_associations__test_alternate_data
 /// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_symbol_join_table() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L651: `developer.sym_special_projects.create("name" => "omg")`, reload, then
+    // `assert_includes developer.sym_special_projects, sp` (the relation's own SQL is recorded).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = NqDeveloper::query().order_by(NqDeveloper::id).first(&tx).await.unwrap().unwrap();
+    let sp = JsSpecialProject::new().name("omg").create(&tx).await.unwrap();
+    developer.assoc(NqDeveloper::sym_special_projects).push(&sp, &tx).await.unwrap();
+    let developer = developer.reload(&tx).await.unwrap();
+    let (projects, sql) = capture(developer.related(NqDeveloper::sym_special_projects).all(&tx)).await;
+    check_relation_sql("L655", &sql);
+    if !projects.unwrap().iter().any(|p| p.id == sp.id) {
+        panic!("`developer.sym_special_projects` lacks the created project");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L893: `magazine.articles << article`, `magazine.save`, `assert_includes magazine.articles, article`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let magazine = NqMagazine::new().create(&tx).await.unwrap();
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    magazine.assoc(NqMagazine::articles).push(&article, &tx).await.unwrap();
+    let (articles, sql) = capture(magazine.related(NqMagazine::articles).all(&tx)).await;
+    check_relation_sql("L899", &sql);
+    if !articles.unwrap().iter().any(|a| a.id == article.id) {
+        panic!("`magazine.articles` lacks the article");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model() {
-    if crate::common::gap("relation-unloaded-sql") {
-        return;
+    // Rails L902: `article.tags << tag`, `article.save`, `assert_includes article.tags, tag`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    let tag = Tag::new().create(&tx).await.unwrap();
+    article.assoc(NqArticle::tags).push(&tag, &tx).await.unwrap();
+    let (tags, sql) = capture(article.related(NqArticle::tags).all(&tx)).await;
+    check_relation_sql("L908", &sql);
+    if !tags.unwrap().iter().any(|t| t.id == tag.id) {
+        panic!("`article.tags` lacks the tag");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).

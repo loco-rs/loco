@@ -5433,6 +5433,7 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
+
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5492,7 +5493,8 @@ rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comme
 A column of another model, an expression or a name does not compile (use `select` for a tuple of
 typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
-Rails `size` and whose `all().len()` is `length`.
+Rails `size` (which loads the target for a grouped relation; the count is the same number) and whose
+`all().len()` is `length`.
 
 **A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
 `Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
@@ -5511,8 +5513,8 @@ let ids = Post::filter(Post::tags_count.gt(1))
 select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
 
 **A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
-`loaded.pluck(Company::new_name)` and `loaded.pick(..)` send no statement; an aliased attribute is a second
-const of the column.
+`loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
+const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 `tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
 ## 136. Eager loading and preload statement shape (EP, D248)
@@ -5544,8 +5546,14 @@ one statement per link, each keyed by the previous link's rows, and merges the s
 `through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
 joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
 
+**A nested `eager_load` is one statement** (`Shop::query().eager_load(Shop::items.eager_load(Item::tags))`,
+Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
+condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
+(`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
+twice is refused (use `eager_load_as` for one self-join).
+
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
 
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 
@@ -5619,7 +5627,6 @@ is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext
 came from another scope. Two files with one version or one name are `Error::Configuration`.
 
 `tests/mi_features.rs` runs this page (`guide_migration_files`).
-
 
 
 
@@ -5966,3 +5973,91 @@ let nulls = Topic::query().filter(Topic::settings.is_null()).all(&db).await?;
 A record that reads NULL as `Some(default)` compares that value, not the NULL, so assigning `None` to it is a change;
 keep a column on `Json<T>` when that must stay unchanged. The document type needs `Default`; one without does not
 compile.
+
+## 144. Write SQL, touches and the remaining STI rows (D262)
+
+**`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
+
+**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
+
+**Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
+
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
+
+## 145. Reading a graph before it is saved
+
+`Graph::targets(relation)` answers the records attached under a relation, oldest first, before
+anything is written (Rails' `shop.items` on a record being built). Each entry is a typed draft,
+never a model value: `is_new()` tells a create shape from a stored record, `marked_for_destruction()`
+reads a `Destroy(..)` mark, and `get(Item::name)` reads a column a new record will be written with.
+Nothing is read from the database.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::Graph;
+# fn main() {}
+# #[model(table = "shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_targets_page(db: &Db) -> Result<()> {
+let graph = Graph::create(Shop::new().name("North"))
+    .has_many(Shop::items, Item::new().name("Tea"))
+    .has_many(Shop::items, Item::new().name("Mug"));
+let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
+# let _ = names;
+let shop = graph.save(db).await?;
+# let _ = shop;
+# Ok(()) }
+```
+## 146. Precision and the attributes API (VI, D266)
+
+**Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the
+value is truncated to `n` fractional digits when it is assigned, so what the draft holds is what the database
+stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
+rejects more than six digits with Rails' message.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(precision = 3)]
+    pub starts_at: Option<NaiveDateTime>,
+}
+let event = Event::new().starts_at(time_with_nanos(123_456_789));
+assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
+```
+
+**Attributes.** Rails' `attribute :name, :type, default:` has two halves here. The default is
+`#[column(initial = f)]` (`f` is a path to a function returning the value, called again for every `new()`, so a counter
+or a clock works like Rails' proc default; `Model::column_defaults()` lists them). The type is an
+`Attr<T: AttributeType>` field: `IntegerAttr<f64>` casts `"1.9"` to `1`, `FloatAttr` to `1.9`, `StringAttr<LIMIT>` carries
+a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
+is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(initial = five_hundred)]
+    pub score: Option<Attr<IntegerAttr<f64>>>,
+    pub label: Option<Attr<StringAttr<5>>>,
+}
+assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
+let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
+assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
+```
+
+`Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
+`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
+`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
+`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+
+Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
+subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
+
+

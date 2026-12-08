@@ -12,8 +12,8 @@ ruby = "test_marshal_dump"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
-tags = ["t1e:was:deferred(habtm)"]
 decision = "D61"
+tags = ["t1e:was:deferred(habtm)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_should_property_quote_string_primary_keys"
@@ -63,8 +63,8 @@ ruby = "test_adding_type_mismatch"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "compile-fail"
-tags = ["t1f:was:deferred(habtm)"]
 decision = "D61"
+tags = ["t1f:was:deferred(habtm)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_from_the_project"
@@ -418,7 +418,6 @@ status = "na(R17)"
 decision = "D205"
 tags = ["spec:type-guaranteed:readonly-association-write"]
 
-
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection"
 src = "associations/has_and_belongs_to_many_associations_test.rb:592"
@@ -449,6 +448,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(association-extensions)"]
+
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_replace_with_less"
 src = "associations/has_and_belongs_to_many_associations_test.rb:616"
@@ -960,4 +960,3 @@ class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
 status = "port"
 decision = "D122"
-

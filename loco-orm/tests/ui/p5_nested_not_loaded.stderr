@@ -12,6 +12,7 @@ help: the following other types implement trait `__has_post<I>`
   | ^^^^^^^^
   | |
   | `(Include<comment::post, N>, T)`
+  | `(loco_orm::load::JoinedNested<Include<comment::post, N>>, T)`
   | `(loco_orm::load::Seeded<comment::post>, T)`
 note: required by a bound in `LoadedComment::<L>::post`
  --> tests/ui/support/models.rs

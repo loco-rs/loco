@@ -24,7 +24,8 @@ import sys
 RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
         "expr": 6, "scope": 6, "write": 6, "upsert": 6, "raw": 6, "model": 6, "load": 6, "query": 6,
         "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6,
-        "query_logs": 5, "statement_cache": 6}  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
+        "query_logs": 5, "statement_cache": 6, "integration": 6, "password": 6,
+        "present": 6, "filter": 6, "serialized": 6}  # D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
 # driver's `Row` through the re-export `crate::driver::Row` (D63.6).

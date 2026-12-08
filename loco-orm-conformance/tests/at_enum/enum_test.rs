@@ -780,12 +780,21 @@ async fn enum__test_validate_uniqueness() {
         .status(Status1::Written)
         .validate_with(&tx)
         .await;
-    check("L645", &written.is_ok());
+    check("L645", &invalid_messages(written).is_empty());
     let proposed = UniqBook::new()
         .status(Status1::Proposed)
         .validate_with(&tx)
         .await;
-    check("L647", &proposed.is_err());
+    check("L647", &!invalid_messages(proposed).is_empty());
+}
+
+/// `errors.full_messages` of a failed validation; empty when the record is valid.
+fn invalid_messages(result: loco_orm::Result<()>) -> Vec<String> {
+    match result {
+        Ok(()) => Vec::new(),
+        Err(loco_orm::Error::Validation(errors)) => errors.full_messages(),
+        Err(other) => panic!("not a validation failure: {other}"),
+    }
 }
 
 #[tokio::test]
@@ -797,11 +806,16 @@ async fn enum__test_validate_inclusion_of_value_in_array() {
         &InclBook::new()
             .status(Status1::Proposed)
             .validate()
-            .is_err(),
+            .err()
+            .is_some_and(|e| !e.full_messages().is_empty()),
     );
     check(
         "L659",
-        &InclBook::new().status(Status1::Written).validate().is_ok(),
+        &InclBook::new()
+            .status(Status1::Written)
+            .validate()
+            .err()
+            .map_or(true, |e| e.full_messages().is_empty()),
     );
 }
 

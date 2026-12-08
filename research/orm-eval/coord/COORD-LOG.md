@@ -74,3 +74,41 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 09:10 Measured: v72 base conformance lib alone peaks >13.6 GB, SIGKILLed. -Z time-passes: macro_expand 3.2 GB, coherence +4.1 GB, typeck to 9.5 GB, borrowck to 13 GB; codegen irrelevant. Cause: ~1,480 #[model] structs in one crate. Ruling D268: split the lib into a chain of crates (core + model layers, <=~350 models each), source files stay in place via #[path], facade keeps every public path. Sonnet agent building it. KQ eb69295b review launched.
 09:40 KQ eb69295b FIX: (1) drop the `r.primary_key.is_none()` guard in query_constraints derivation (Rails derives/raises regardless of primary_key; reflection.rb:565-572), restore `primary_key = (blog_id, id)` in the 3 conformance ui probes; (2) derived FK must be `<owner>_id` (Rails derive_foreign_key) or a D251 divergence row; nits: kq_set_has_one probe should build a real Book (extra E0308), garbled `set` doc in write/assoc.rs, belongs_to-side derivation gap row, mark stale r2 GAPS-PP derivation row superseded. v73 uses 8ad22bd9.
 10:00 Status page republished by the new account: https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w (slug 94d8f385-0f53-4413-acca-8ef54faa92e2). Owner allows splitting work over several cloud sessions when token-effective.
+
+## 2026-12-08 11:05 — verify 73 green, units relaunched, verify 74 merging
+Verify 73 GREEN (KPI2 4082/4481 sqlite, 4238/4641 pg), pushed 5ab5de5. All 11 units relaunched as
+Sonnet cloud sessions from 5ab5de5 with briefs in kit/relaunch-briefs.md (session ids in UNITS.md).
+Verify 74: MI 940057d2 merged; NQ be85e5c conflicts being resolved (nq.rs goes into a layer crate's
+assoc_mods.rs); EP d2120faf next.
+
+## 2026-12-08 11:45 — verify 74 green
+Verify 74 GREEN first run (MI 940057d2, NQ be85e5c, EP d2120faf; D269 layers RANK for BM's
+integration/password modules; the EP merge left two §136 blocks in querying.md, deduped keeping EP's).
+KPI2 sqlite 4096/4481, pg 4251/4641 (+14/+13); KPI4 0 of 4562; KPI5 266/266. Pushed fef4684.
+Verify 75 queue in UNITS.md (MS, VI accepted+green; HY, SC, BM, AW pending verify/review).
+After v75: D253 follow-up, add misc/serialization to ormlib IN_SCOPE (protected, own D row).
+
+## 2026-12-08 12:05 — AW review FIX
+AW 8aa6daf38: asks (1)-(3) accepted. FIX: counter-cache-size reason stale (HasManyOf::size reads the
+counter since HB D218), callback-writes row 1 and transaction_callbacks leaky row stale (AU r3 closed
+executor-in-callback), has-many-counter-live is AW's to build, after-commit-dedupe needs a real deferral
+note in D252. Verify 75 running (MS d8eb287a, VI f4526748); a guide test re-sorts sections, so a merge
+that misplaces one shows as a working-tree change, which gets committed.
+
+## 2026-12-08 12:15 — D253 scope fix assessed (apply after verify 75)
+ormlib.py:19 IN_SCOPE lacks attributes, serialization, misc. Edit: add those three (and fix the
+line-17 comment), own commit, D270; then `manifest.py generate` (counts.toml, shard scope) in its own
+step, edit FIRST (AT hand-set 3 attribute shards to "in"; a generate before the edit flips them back).
+Simulated vs verify 74: KPI 1/4/5 unchanged; KPI 2 pass numerators/denominators unchanged (the 1,060 new
+rows are untriaged), rows 6753 -> 7296, triaged 92.2% -> 85.3%; in-scope total 8005 = D253's fixed
+denominator. No lint newly fails. Not applied during the verify, because kpi.py reads AREAS.
+
+## 12:35 Verify 75 GREEN, pushed
+
+MS d8eb287a + VI f4526748. KPI 1 161/162, 165/166; KPI 2 4125/4508, 4281/4671 (+29/+30); KPI 4 0 of 4592; KPI 5 267/267. Pushed c0fd796d5; status page updated. Rulings since 12:15: BM D271 check_today (harness clock), FIX2 reversed to na(R17)+SPEC row 35 with per-dialect unit test, timing row must be structural; AT D272 layers RANK; SC where-clause-opaque na(R12); MS D273: empty-projection accepted narrowly, qualifier folding as normalisation, subselect-column-alias rejected (use Expr::as_); VI D274 i18n hook na(R14), VI area nearly exhausted. Next: D270 IN_SCOPE, verify 76.
+
+## 12:50 D270 applied, verify 76 started
+
+D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistence; generate had rewritten its 75 rows to misc) + manifest generate (53 shards out->in; in scope 8005). Verify 76: MI b7d11214, VI bd81b353, HY 96466c85 (macros conflict: attribute_names + relation_infos both kept), guide §144 dup removed.
+- 13:08 Watchdog: v76 at V4. EP idle since 12:06 (merged base 6a3ec1ab, never resumed), nudged. SC/BM idle, awaiting their verify reports.
+- 13:12 VI verify green on 2a67c976 (KPI4 0/4602). Told to renumber D275->D276, D277 na(R09) accepted; new slice D278 persistence known gaps.

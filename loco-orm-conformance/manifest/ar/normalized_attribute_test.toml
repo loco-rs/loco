@@ -70,4 +70,3 @@ kind = "test"
 status = "na(R17)"
 decision = "D205"
 tags = ["spec:12.8"]
-
