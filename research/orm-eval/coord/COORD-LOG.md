@@ -58,3 +58,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 08:00 SC 83587b5d r2 (double scope fixed); ruled build none-to-sql + blank-args. EP r5 431dcdba addresses all 3 FIX items; accept on its green (then nested aliasing).
 08:35 VI 5dfe3959 FIX (tautological type checks, in-place-mutation na R17, build attribute-names, cast parity, AT-owned rows). 
 08:40 MI 940057d2 GREEN + accepted -> v74 queue (with EP 431dcdba on green).
+08:42 NQ be85e5c GREEN; review fixes in -> accept for v74 (follow-up tests next round).
