@@ -12,6 +12,7 @@ help: the following other types implement trait `__has_mentor<I>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `(Include<developer::mentor, N>, T)`
+   | `(loco_orm::load::JoinedNested<Include<developer::mentor, N>>, T)`
    | `(loco_orm::load::Seeded<developer::mentor>, T)`
 note: required by a bound in `LoadedDeveloper::<L>::mentor`
   --> tests/ui/associations_strict_loading__test_raises_on_lazy_loading_a_strict_loading_belongs_to_relation.rs:6:1
