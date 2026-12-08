@@ -2031,24 +2031,38 @@ where
 /// What `Query::eager_load` takes: a relation, or one asked for soft-deleted rows
 /// (`Author::posts.with_deleted()`).
 #[doc(hidden)]
-pub trait EagerSpec {
+pub trait EagerSpec: Sized {
     /// The relation joined.
     type Rel: Relation;
+    /// The load the query carries for it: the relation read from the join, with the relations
+    /// of its target rows preloaded (`Author::posts.with(Post::comments)`, EP, D248).
+    type Include;
     /// The soft-delete ask, and whether the spec has a filter or order a join cannot hold.
     fn __spec(&self) -> (Option<Deleted>, bool);
+    /// The include, read from the parent statement's join.
+    fn __into_include(self) -> Self::Include;
 }
 
 impl<R: Relation> EagerSpec for R {
     type Rel = R;
+    type Include = Include<R, ()>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         (None, false)
     }
+    fn __into_include(self) -> Include<R, ()> {
+        Include::joined(None)
+    }
 }
 
-impl<R: Relation> EagerSpec for Include<R, ()> {
+impl<R: Relation, N> EagerSpec for Include<R, N> {
     type Rel = R;
+    type Include = Include<R, N>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         self.join_spec()
+    }
+    fn __into_include(mut self) -> Include<R, N> {
+        self.joined = true;
+        self
     }
 }
 

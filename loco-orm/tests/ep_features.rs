@@ -112,7 +112,8 @@ async fn sqlite() -> Result<()> {
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
-    belongs_to_owner_scope(&db).await
+    belongs_to_owner_scope(&db).await?;
+    nested_eager_load(&db).await
 }
 
 #[tokio::test]
@@ -128,6 +129,7 @@ async fn postgres() -> Result<()> {
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
+    nested_eager_load(&db).await?;
     for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
@@ -151,6 +153,31 @@ async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
             ("North Mug", None),
         ]
     );
+    Ok(())
+}
+
+/// `eager_load` of a relation with relations of its own: the first level is read from the join,
+/// the next level is preloaded (Rails `eager_load(items: :tags)`).
+async fn nested_eager_load(db: &Db) -> Result<()> {
+    let shops = Shop::query()
+        .eager_load(Shop::items.with(Item::tags))
+        .order_by(Shop::id.asc())
+        .all(db)
+        .await?;
+    let mut labels: Vec<Vec<&str>> = shops
+        .iter()
+        .map(|s| {
+            let mut tags: Vec<&str> = s
+                .items()
+                .iter()
+                .flat_map(|i| i.tags().iter().map(|t| t.label.as_str()))
+                .collect();
+            tags.sort_unstable();
+            tags
+        })
+        .collect();
+    assert_eq!(labels.remove(0), ["tag of Coffee", "tag of North Tea"]);
+    assert_eq!(labels.remove(0), ["tag of North Mug", "tag of South Mug"]);
     Ok(())
 }
 

@@ -1009,7 +1009,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn eager_load<E, I>(
         mut self,
         spec: E,
-    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (crate::load::Include<E::Rel, ()>, L)>
+    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (E::Include, L)>
     where
         E: crate::load::EagerSpec,
         <E::Rel as Relation>::Source: Within<S, I>,
@@ -1031,7 +1031,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
         Query {
             ast: self.ast,
-            loads: (crate::load::Include::joined(deleted), self.loads),
+            loads: (spec.__into_include(), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
