@@ -48,8 +48,8 @@ ruby = "test_skip should add an offset"
 class = "Arel::TableTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__table__test_having_adds_a_having_clause"
@@ -59,8 +59,8 @@ ruby = "test_having adds a having clause"
 class = "Arel::TableTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_noops_on_nil"
@@ -90,8 +90,8 @@ ruby = "test_backwards compat join takes a second argument for join type"
 class = "Arel::TableTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_creates_an_outer_join"
@@ -101,8 +101,8 @@ ruby = "test_backwards compat join creates an outer join"
 class = "Arel::TableTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__table__test_group_should_create_a_group"
@@ -112,8 +112,8 @@ ruby = "test_group should create a group"
 class = "Arel::TableTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__table__test_alias_should_create_a_node_that_proxies_to_a_table"

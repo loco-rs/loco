@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/reserved_word_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "reserved_word__test_create_tables"

@@ -249,8 +249,8 @@ ruby = "test_change_column_default_preserves_existing_column_default_function"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__columns__test_change_column_default_supports_default_function_with_concatenation_operator"
@@ -260,8 +260,8 @@ ruby = "test_change_column_default_supports_default_function_with_concatenation_
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__columns__test_change_column_null_false"
@@ -367,4 +367,3 @@ kind = "def"
 status = "port"
 decision = "D61"
 tags = ["was:na(R13)"]
-

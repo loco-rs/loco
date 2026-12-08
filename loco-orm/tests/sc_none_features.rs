@@ -72,10 +72,66 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
     Ok(())
 }
 
+/// Every destructive write and read on a `none` query, through each combinator: nothing is sent.
 #[tokio::test]
-async fn or_with_a_live_query_is_not_none() -> Result<()> {
+async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
+    let (db, seen) = setup().await?;
+    let db = &db;
+    let live = || Item::filter(Item::name.eq("a"));
+
+    // touch_all and force_delete_all through invert_where / unscope(Where) / distinct.
+    assert_eq!(Item::none().invert_where().change().touch_all(None, db).await?, 0);
+    assert_eq!(
+        Item::none().unscope(Clause::Where).change().touch_all(None, db).await?,
+        0
+    );
+    assert_eq!(Item::none().unscope(Clause::Where).force_delete_all(db).await?, 0);
+    assert_eq!(Item::none().distinct().change().touch_all(None, db).await?, 0);
+    assert_eq!(Item::none().distinct().force_delete_all(db).await?, 0);
+    assert_eq!(Item::none().distinct().all(db).await?.len(), 0);
+    assert_eq!(Item::none().invert_where().all(db).await?.len(), 0);
+    assert_eq!(Item::none().invert_where().count(db).await?, 0);
+
+    // A CTE and a set operation on a none query.
+    assert_eq!(Item::none().with_cte(&live()).all(db).await?.len(), 0);
+    assert_eq!(Item::none().with_cte(&live()).delete_all(db).await?, 0);
+    let r = Item::none().with_cte(&live()).change().name("x").update_all(db).await;
+    eprintln!("cte update_all: {r:?}");
+    let r = Item::none().union(live()).change().name("x").update_all(db).await;
+    eprintln!("union update_all: {r:?}");
+    // Rails: a set operation builds a fresh relation from both arms, so a live arm still reads.
+    assert_eq!(Item::none().union(live()).all(db).await?.len(), 1);
+    assert!(Item::none().union(live()).delete_all(db).await.is_err());
+
+    // none on the right-hand side of a merge: still none.
+    assert_eq!(live().merge(Item::none()).all(db).await?.len(), 0);
+    assert_eq!(live().merge(Item::none()).delete_all(db).await?, 0);
+    assert_eq!(Item::none().merge(live()).all(db).await?.len(), 0);
+    assert_eq!(Item::none().merge(live()).delete_all(db).await?, 0);
+    // Only the set-operation read (a fresh relation, not none) reached the database.
+    {
+        let sent = seen.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].contains("UNION"));
+    }
+    assert_eq!(Item::query().count(db).await?, 3);
+    Ok(())
+}
+
+/// Rails `none.or(x)` is `x` and `x.or(none)` is `x`: the result is not none.
+#[tokio::test]
+async fn or_with_none_is_the_other_side() -> Result<()> {
     let (db, _) = setup().await?;
-    let both = Item::none().or(Item::query());
-    assert_eq!(both.all(&db).await?.len(), 3);
+    let db = &db;
+    let live = || Item::filter(Item::name.eq("a"));
+    assert_eq!(Item::none().or(Item::query()).all(db).await?.len(), 3);
+    assert_eq!(Item::query().or(Item::none()).all(db).await?.len(), 3);
+    assert_eq!(live().or(Item::none()).all(db).await?.len(), 1);
+    assert_eq!(Item::none().or(live()).all(db).await?.len(), 1);
+    // `to_sql` renders `x`, not `(1=0) OR x`.
+    assert_eq!(
+        Item::none().or(live()).to_sql(db.dialect())?,
+        live().to_sql(db.dialect())?
+    );
     Ok(())
 }

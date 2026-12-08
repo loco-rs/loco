@@ -769,6 +769,9 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
+    /// a save checks the parent exists; `always` also when the key did not change.
+    required: Option<bool>,
     /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
     /// `valid_with(Relation.holding(..))`.
     size: Option<(Option<Expr>, Option<Expr>)>,
@@ -894,6 +897,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        required: None,
         size: None,
         callbacks: Vec::new(),
         nested: None,
@@ -932,6 +936,19 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(
                         other.span(),
                         "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
+            "required" if kind == RelationKind::BelongsTo => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required = flag.value.then_some(false),
+                Expr::Path(path) if path.path.is_ident("always") => decl.required = Some(true),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`required` is a flag, or `required = always` to check the parent when the key did not change",
                     ))
                 }
             },
@@ -1299,6 +1316,9 @@ struct MorphInfo {
     foreign_type: Option<String>,
     /// `foreign_key = col`: the column holding the target's key; `<field>_id` otherwise.
     foreign_key: Option<String>,
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
+    /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
+    required: Option<bool>,
 }
 
 impl MorphInfo {
@@ -1356,6 +1376,9 @@ struct FieldInfo {
     secure_token: Option<usize>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
+    /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
+    /// holds `path()` already; a function is called again by every `new()`.
+    initial: Option<syn::Path>,
     /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
     /// on the create shape and the changeset, and read by validators; nothing is stored.
     transient: bool,
@@ -1832,8 +1855,25 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
+    let mut required = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            Meta::Path(path) if path.is_ident("required") => {
+                required = Some(false);
+                continue;
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("required") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("always") => required = Some(true),
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "`required` is a flag, or `required = always` to check the target when the reference did not change",
+                        ));
+                    }
+                }
+                continue;
+            }
             // `touch = wheels_owned_at`: the lower-case option names a column of the targets.
             Meta::NameValue(pair) if pair.path.is_ident("touch") => {
                 let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("touch", pair.path.span()));
@@ -1915,6 +1955,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         counter_cache,
         foreign_type,
         foreign_key,
+        required,
     })
 }
 
@@ -1936,8 +1977,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut has_default = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
+    let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_initialize = false;
+    let mut initial: Option<syn::Path> = None;
     let mut transient = false;
     let mut decimal_cast = None;
     let mut unmanaged = false;
@@ -1978,6 +2021,34 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         normalize = Some(path.path.clone());
+                    }
+                    ("initial", Meta::NameValue(pair)) => {
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`initial` takes the path of a `fn() -> T`, for example `initial = default_name`",
+                            ));
+                        };
+                        initial = Some(path.path.clone());
+                    }
+                    ("precision", Meta::NameValue(pair)) => {
+                        // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
+                        // digits, as Rails' `precision:` casts on assignment. It is a
+                        // `normalize` with the type's truncation.
+                        let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(digits), .. }) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`precision` takes a number of fractional digits, `precision = 3`",
+                            ));
+                        };
+                        let digits: u32 = digits.base10_parse()?;
+                        if digits > 6 {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "a time column keeps at most 6 fractional digits (Rails: `No timestamp type has precision of 7`)",
+                            ));
+                        }
+                        precision = Some(digits);
                     }
                     ("secure_token", Meta::Path(_)) => secure_token = Some(24),
                     ("secure_token", Meta::List(list)) => {
@@ -2162,6 +2233,17 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             ));
         }
     }
+    if let Some(digits) = precision {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`precision` is a normalizer of its own; it does not go with `normalize = ..`",
+            ));
+        }
+        let helper = if nullable { "truncate_to_opt" } else { "truncate_to" };
+        let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
     let kind = match morph_attr {
         // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).
         Some(attr) => FieldKind::Morph(parse_morph(&attr, &ty)?),
@@ -2186,6 +2268,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         normalize,
         secure_token,
         secure_initialize,
+        initial,
         transient,
         decimal_cast,
     })
@@ -2590,7 +2673,10 @@ impl<'a> Generator<'a> {
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
+        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty())
+            || !self.validators.is_empty()
+            || self.relations.iter().any(|r| r.required.is_some())
+            || self.fields.iter().any(|f| matches!(&f.kind, FieldKind::Morph(m) if m.required.is_some()))
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -2928,7 +3014,11 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|f| {
                 let ident = &f.ident;
-                quote! { #ident: ::core::default::Default::default() }
+                match (&f.initial, f.nullable) {
+                    (Some(path), true) => quote! { #ident: ::core::option::Option::Some(#path()) },
+                    (Some(path), false) => quote! { #ident: #path() },
+                    (None, _) => quote! { #ident: ::core::default::Default::default() },
+                }
             })
             .collect();
         let from_named = (!has_morph && self.sti.is_some()).then(|| {
@@ -3476,7 +3566,74 @@ impl<'a> Generator<'a> {
                     quote! { if __d.__in_context(0u64 #(#masks)*) #call }
                 });
             }
-            let query_blocks = blocks_of(true);
+            let mut query_blocks = blocks_of(true);
+            // `belongs_to .. required` (D260): the parent exists, checked with the other query rules.
+            for r in self.relations.iter().filter(|r| r.required.is_some()) {
+                let always = r.required == Some(true);
+                let target = &r.target;
+                let name = r.name.to_string();
+                let columns = r.foreign_key.iter().chain(r.foreign_key_rest.iter());
+                let scope = r.scope.as_ref().map_or_else(
+                    || quote! { ::core::option::Option::None },
+                    |scope| {
+                        quote! { ::core::option::Option::Some({
+                            let __s: fn(#p::Query<#target>) -> #p::Query<#target> = #scope;
+                            __s
+                        }) }
+                    },
+                );
+                query_blocks.push(quote! {
+                    if #p::parent_missing::<Self, #target, _>(
+                        __d,
+                        __db,
+                        &[#(#krate::validate::column_name(Self::#columns)),*],
+                        &[],
+                        #always,
+                        #scope,
+                    )
+                    .await?
+                    {
+                        __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
+                    }
+                });
+            }
+            // `#[morph_to(.., required)]` (D260): the row the reference names exists.
+            for field in self.fields.iter() {
+                let FieldKind::Morph(morph) = &field.kind else {
+                    continue;
+                };
+                let Some(always_flag) = morph.required else {
+                    continue;
+                };
+                let (type_column, key_column) = morph.columns(&field.ident.unraw().to_string());
+                let name = field.ident.unraw().to_string();
+                let arms = morph.targets.iter().map(|target| {
+                    let (ty, stored) = (&target.ty, &target.stored);
+                    quote! {
+                        #stored => #p::parent_missing::<Self, #ty, _>(
+                            __d,
+                            __db,
+                            &[#key_column],
+                            &[#type_column],
+                            #always_flag,
+                            ::core::option::Option::None,
+                        )
+                        .await?,
+                    }
+                });
+                query_blocks.push(quote! {
+                    let __missing = match __d.__effective(#type_column) {
+                        ::core::option::Option::Some(#p::Bind::Text(__kind)) => match __kind.as_str() {
+                            #(#arms)*
+                            _ => true,
+                        },
+                        _ => true,
+                    };
+                    if __missing {
+                        __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
+                    }
+                });
+            }
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
                     const QUERY_RULES: bool = true;
@@ -5779,8 +5936,27 @@ impl<'a> Generator<'a> {
             .map(|f| &f.ident)
             .chain(self.transients.iter().map(|f| &f.ident))
             .chain(self.relations.iter().map(|r| &r.name));
+        let transient_names: Vec<String> =
+            self.transients.iter().map(|f| f.ident.unraw().to_string()).collect();
+        let attribute_names = (!transient_names.is_empty()).then(|| {
+            quote! {
+                /// The column names, then the attributes no column backs (`#[transient]`): Rails
+                /// `attribute_names`.
+                #[must_use]
+                pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
+                    let mut names: ::std::vec::Vec<&'static str> =
+                        <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
+                    names.extend_from_slice(&[#(#transient_names),*]);
+                    names
+                }
+            }
+        });
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
+        });
+        let relation_infos = self.relations.iter().map(|r| {
+            let name = &r.name;
+            quote! { #krate::RelationInfo::describe(Self::#name) }
         });
         let state = self
             .required()
@@ -5797,15 +5973,36 @@ impl<'a> Generator<'a> {
         let initial_tokens: Vec<Tokens> = self
             .fields
             .iter()
-            .filter(|f| f.secure_initialize)
             .filter_map(|f| {
-                let length = f.secure_token?;
                 let column = &f.column;
+                if let Some(path) = &f.initial {
+                    return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
+                }
+                if !f.secure_initialize {
+                    return None;
+                }
+                let length = f.secure_token?;
                 Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
             })
             .collect();
+        let transient_initial: Vec<Tokens> = self
+            .transients
+            .iter()
+            .filter_map(|f| {
+                let path = f.initial.as_ref()?;
+                let column = format!("~{}", f.ident.unraw());
+                Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+            })
+            .collect();
+        let initial_tokens: Vec<Tokens> = initial_tokens.into_iter().chain(transient_initial).collect();
         let create = self.writable.then(|| {
             quote! {
+                /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
+                /// function called again (Rails `column_defaults` with its procs).
+                pub fn column_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    ::std::vec![#(#initial_tokens),*]
+                }
+
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #init
@@ -6083,6 +6280,14 @@ impl<'a> Generator<'a> {
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
+
+                #attribute_names
+
+                /// Every relation declared on this model, described (Rails'
+                /// `reflect_on_all_associations`), in declaration order.
+                pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
+                    ::std::vec![#(#relation_infos),*]
+                }
 
                 #create
             }
@@ -6447,7 +6652,11 @@ impl<'a> Generator<'a> {
                         .iter()
                         .rev()
                         .find(|(__n, _)| *__n == C::NAME)
-                        .and_then(|(_, __b)| <C::Type as #p::SqlType>::from_bind(__b))
+                        .and_then(|(_, __b)| {
+                            // The value as the write will store it (`normalize`, `precision`).
+                            let __b = <#model as #p::Model>::__normalize(C::NAME, __b.clone());
+                            <C::Type as #p::SqlType>::from_bind(&__b)
+                        })
                 }
 
                 /// Every column the draft sets, with the value before (NULL: a new record's

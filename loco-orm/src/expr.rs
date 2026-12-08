@@ -379,6 +379,23 @@ values! {
     serde_json::Value => [serde_json::Value];
 }
 
+impl<X, T> Operand<X, crate::types::Attr<T>> for crate::types::Attr<T>
+where
+    T: crate::types::AttributeType,
+    X: IntoExpr<Type = crate::types::Attr<T>>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T: crate::types::AttributeType> Value<X, crate::types::Attr<T>> for crate::types::Attr<T> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
 impl<X, M, K> Operand<X, Self> for Id<M, K>
 where
     M: 'static,
@@ -652,9 +669,17 @@ impl<S> IntoOrder<S, ()> for () {
     fn into_orders(self, _out: &mut Vec<OrderAst>) {}
 }
 
-order_tuple!((O1, I1), (O2, I2));
-order_tuple!((O1, I1), (O2, I2), (O3, I3));
-order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
+/// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
+/// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
+macro_rules! order_tuples {
+    (($o:ident, $i:ident)) => {};
+    (($o:ident, $i:ident) $(, ($os:ident, $is:ident))+) => {
+        order_tuples!($(($os, $is)),+);
+        order_tuple!(($o, $i) $(, ($os, $is))+);
+    };
+}
+
+order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {

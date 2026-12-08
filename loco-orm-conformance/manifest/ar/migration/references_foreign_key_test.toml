@@ -229,4 +229,3 @@ class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
 status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
-

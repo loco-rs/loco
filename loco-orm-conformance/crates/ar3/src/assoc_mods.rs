@@ -9,10 +9,6 @@ pub mod c2;
 #[path = "../../../src/ar/assoc/c3.rs"]
 pub mod c3;
 
-/// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
-#[path = "../../../src/ar/assoc/hy.rs"]
-pub mod hy;
-
 /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
 #[path = "../../../src/ar/assoc/i2.rs"]
 pub mod i2;

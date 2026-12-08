@@ -15,6 +15,6 @@ error[E0277]: column `user::name` is `String`; it cannot be compared with `Optio
             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
             `&str` implements `loco_orm::expr::Operand<X, String>`
+            `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
             `Expr<S, T, N>` implements `loco_orm::expr::Operand<X, T>`
-            `Param<T>` implements `loco_orm::expr::Operand<X, T>`
           and $N others

@@ -53,6 +53,22 @@ pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Nod
 }
 
 /// Rails `WhereClause#or`: the terms both sides share stay, the rest are `OR`ed.
+/// Rails `or`: a `none` side adds nothing (`none.or(x)` is `x`, `x.or(none)` is `x`; query_methods.rb
+/// `other.spawn`), and the result is `none` only when both sides are (D279).
+fn or_into(ast: &mut SelectAst, other: &SelectAst) {
+    if other.none && !ast.none {
+        return;
+    }
+    if ast.none && !other.none {
+        ast.filter = other.filter.clone();
+        ast.having = other.having.clone();
+        ast.none = false;
+        return;
+    }
+    ast.filter = or_terms(ast.filter.take(), other.filter.clone());
+    ast.having = or_terms(ast.having.take(), other.having.clone());
+}
+
 fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
     let (left, right) = (
         left.map(Node::terms).unwrap_or_default(),
@@ -309,9 +325,7 @@ impl<S> super::Grouped<S> {
     #[must_use]
     pub fn or(mut self, other: Self) -> Self {
         combine_ast(&mut self.ast, &other.ast, "or", |ast, other| {
-            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
-            ast.having = or_terms(ast.having.take(), other.having.clone());
-            ast.none &= other.none;
+            or_into(ast, other);
         });
         self
     }
@@ -436,9 +450,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "or", |ast, other| {
-            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
-            ast.having = or_terms(ast.having.take(), other.having.clone());
-            ast.none &= other.none;
+            or_into(ast, other);
         })
     }
 }

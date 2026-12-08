@@ -42,8 +42,8 @@ ruby = "test_should support DISTINCT ON"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port"]
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__postgres__test_should_support_distinct"
@@ -360,9 +360,9 @@ ruby = "test_Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
 status = "port"
-tags = ["t1e:was:port", "pp:was:na(R12)"]
-dialects = ["postgres"]
 decision = "D66/D75: a jsonb `products.metadata @>` operand; the schema has no jsonb column, and an array bind is not a bind-vs-literal (GAPS-PP)"
+dialects = ["postgres"]
+tags = ["t1e:was:port", "pp:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps"
@@ -372,7 +372,6 @@ ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
 status = "port"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port", "pp:was:na(R12)"]
-dialects = ["postgres"]
 decision = "D75: `Vec<T>` columns have `overlaps`, so the row is expressible; the array bind is not a bind-vs-literal (GAPS-PP)"
-
+dialects = ["postgres"]
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port", "pp:was:na(R12)"]
