@@ -36,8 +36,14 @@ async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment
     let m = foos(Some(0), Some(6)).await;
     let time = with_nanos(123_456_789);
     let foo = ViFooP0P6::new().created_at(time).updated_at(time);
-    check("L39", &foo.attribute(ViFooP0P6::created_at).map(|t| t.nanosecond()));
-    check("L40", &foo.attribute(ViFooP0P6::updated_at).map(|t| t.nanosecond()));
+    check(
+        "L39",
+        &foo.attribute(ViFooP0P6::created_at).map(|t| t.nanosecond()),
+    );
+    check(
+        "L40",
+        &foo.attribute(ViFooP0P6::updated_at).map(|t| t.nanosecond()),
+    );
     let saved = foo.create(m.db()).await.expect("ok");
     let foo = ViFooP0P6::find(saved.id, m.db()).await.expect("ok");
     check("L45", &foo.created_at.map(|t| t.nanosecond()));
@@ -49,8 +55,16 @@ async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assig
     let m = foos(None, Some(6)).await;
     let time = with_nanos(123);
     let foo = ViFooNoPrecision::new().created_at(time).updated_at(time);
-    check("L58", &foo.attribute(ViFooNoPrecision::created_at).map(|t| t.nanosecond()));
-    check("L59", &foo.attribute(ViFooNoPrecision::updated_at).map(|t| t.nanosecond()));
+    check(
+        "L58",
+        &foo.attribute(ViFooNoPrecision::created_at)
+            .map(|t| t.nanosecond()),
+    );
+    check(
+        "L59",
+        &foo.attribute(ViFooNoPrecision::updated_at)
+            .map(|t| t.nanosecond()),
+    );
     let saved = foo.create(m.db()).await.expect("ok");
     let foo = ViFooNoPrecision::find(saved.id, m.db()).await.expect("ok");
     check("L64", &foo.created_at.map(|t| t.nanosecond()));
@@ -68,8 +82,16 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
     let date = NaiveDate::from_ymd_opt(2014, 8, 17)
         .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
         .expect("a valid time");
-    ViFooP0P4::new().created_at(date).updated_at(date).create(m.db()).await.expect("ok");
-    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date)).first(m.db()).await.expect("ok");
+    ViFooP0P4::new()
+        .created_at(date)
+        .updated_at(date)
+        .create(m.db())
+        .await
+        .expect("ok");
+    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date))
+        .first(m.db())
+        .await
+        .expect("ok");
     let record = |foo: &ViFooP0P4| {
         let stamp =
             |t: Option<NaiveDateTime>| t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
@@ -81,7 +103,10 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
     check("L102", &record(found.as_ref().unwrap()));
     check(
         "L103",
-        &ViFooP0P4::filter(ViFooP0P4::updated_at.eq(date)).count(m.db()).await.unwrap(),
+        &ViFooP0P4::filter(ViFooP0P4::updated_at.eq(date))
+            .count(m.db())
+            .await
+            .unwrap(),
     );
     let foo = found.expect("ok");
     let (created, updated) = (foo.created_at.unwrap(), foo.updated_at.unwrap());
@@ -126,8 +151,16 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
         .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
         .expect("a valid time")
         .and_utc();
-    ViFooTz::new().created_at(date).updated_at(date).create(m.db()).await.expect("ok");
-    let found = ViFooTz::filter(ViFooTz::created_at.eq(date)).first(m.db()).await.expect("ok");
+    ViFooTz::new()
+        .created_at(date)
+        .updated_at(date)
+        .create(m.db())
+        .await
+        .expect("ok");
+    let found = ViFooTz::filter(ViFooTz::created_at.eq(date))
+        .first(m.db())
+        .await
+        .expect("ok");
     let stamp = |t: Option<chrono::DateTime<chrono::Utc>>| {
         t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
     };
@@ -141,7 +174,10 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     );
     check(
         "L143",
-        &ViFooTz::filter(ViFooTz::updated_at.eq(date)).count(m.db()).await.unwrap(),
+        &ViFooTz::filter(ViFooTz::updated_at.eq(date))
+            .count(m.db())
+            .await
+            .unwrap(),
     );
     let (created, updated) = (foo.created_at.unwrap(), foo.updated_at.unwrap());
     check("L144", &created.timestamp());
@@ -156,7 +192,9 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
 async fn date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil() {
     // `t.timestamps precision: nil` dumps as `precision: nil`; the dump reads a column with no
     // fractional digits and one with the default six both as "no precision to write"
-    if known_gap(Dialect::Sqlite, "dump-precision-nil") || known_gap(Dialect::Postgres, "dump-precision-nil") {
+    if known_gap(Dialect::Sqlite, "dump-precision-nil")
+        || known_gap(Dialect::Postgres, "dump-precision-nil")
+    {
         return;
     }
     unreachable!("known gap: dump-precision-nil");

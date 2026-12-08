@@ -31,8 +31,14 @@ async fn time_precision__test_time_precision_is_truncated_on_assignment() {
     let m = foos(Some(0), Some(6)).await;
     let time = at(123_456_789);
     let foo = ViTimeP0P6::new().start(time).finish(time);
-    check("L38", &foo.attribute(ViTimeP0P6::start).map(|t| t.nanosecond()));
-    check("L39", &foo.attribute(ViTimeP0P6::finish).map(|t| t.nanosecond()));
+    check(
+        "L38",
+        &foo.attribute(ViTimeP0P6::start).map(|t| t.nanosecond()),
+    );
+    check(
+        "L39",
+        &foo.attribute(ViTimeP0P6::finish).map(|t| t.nanosecond()),
+    );
     let saved = foo.create(m.db()).await.expect("ok");
     let foo = ViTimeP0P6::find(saved.id, m.db()).await.expect("ok");
     check("L44", &foo.start.map(|t| t.nanosecond()));
@@ -44,8 +50,16 @@ async fn time_precision__test_no_time_precision_isnt_truncated_on_assignment() {
     let m = foos(None, Some(6)).await;
     let time = at(123);
     let foo = ViTimeNoPrecision::new().start(time).finish(time);
-    check("L57", &foo.attribute(ViTimeNoPrecision::start).map(|t| t.nanosecond()));
-    check("L58", &foo.attribute(ViTimeNoPrecision::finish).map(|t| t.nanosecond()));
+    check(
+        "L57",
+        &foo.attribute(ViTimeNoPrecision::start)
+            .map(|t| t.nanosecond()),
+    );
+    check(
+        "L58",
+        &foo.attribute(ViTimeNoPrecision::finish)
+            .map(|t| t.nanosecond()),
+    );
     let saved = foo.create(m.db()).await.expect("ok");
     let foo = ViTimeNoPrecision::find(saved.id, m.db()).await.expect("ok");
     check("L63", &foo.start.map(|t| t.nanosecond()));
@@ -71,8 +85,16 @@ async fn time_precision__test_invalid_time_precision_raises_error() {
 async fn time_precision__test_formatting_time_according_to_precision() {
     let m = foos(Some(0), Some(4)).await;
     let time = NaiveTime::from_hms_micro_opt(12, 30, 0, 999_999).expect("a valid time");
-    ViTimeP0P4::new().start(time).finish(time).create(m.db()).await.expect("ok");
-    let found = ViTimeP0P4::filter(ViTimeP0P4::start.eq(time)).first(m.db()).await.expect("ok");
+    ViTimeP0P4::new()
+        .start(time)
+        .finish(time)
+        .create(m.db())
+        .await
+        .expect("ok");
+    let found = ViTimeP0P4::filter(ViTimeP0P4::start.eq(time))
+        .first(m.db())
+        .await
+        .expect("ok");
     let record = |foo: &ViTimeP0P4| {
         let day = NaiveDate::from_ymd_opt(2000, 1, 1).expect("a date");
         let stamp = |t: Option<NaiveTime>| {
@@ -86,7 +108,10 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     check("L95", &record(found.as_ref().unwrap()));
     check(
         "L96",
-        &ViTimeP0P4::filter(ViTimeP0P4::finish.eq(time)).count(m.db()).await.unwrap(),
+        &ViTimeP0P4::filter(ViTimeP0P4::finish.eq(time))
+            .count(m.db())
+            .await
+            .unwrap(),
     );
     let foo = found.expect("ok");
     let day = NaiveDate::from_ymd_opt(2000, 1, 1).expect("a date");

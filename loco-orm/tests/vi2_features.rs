@@ -3,7 +3,12 @@
 //! `guide_precision` and `guide_attributes`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use chrono::{NaiveDate, Timelike};
 use loco_orm::prelude::*;
@@ -41,7 +46,10 @@ fn nanos(n: u32) -> NaiveDateTime {
 /// docs/guide/querying.md §146 (precision).
 fn guide_precision() {
     let event = Event::new().starts_at(nanos(123_456_789));
-    assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
+    assert_eq!(
+        event.attribute(Event::starts_at).map(|t| t.nanosecond()),
+        Some(123_000_000)
+    );
 }
 
 /// docs/guide/querying.md §146 (attributes).
@@ -64,7 +72,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     guide_precision();
     guide_attributes();
-    let saved = Event::new().starts_at(nanos(123_456_789)).create(db).await?;
+    let saved = Event::new()
+        .starts_at(nanos(123_456_789))
+        .create(db)
+        .await?;
     let found = Event::find(saved.id, db).await?;
     assert_eq!(found.starts_at.map(|t| t.nanosecond()), Some(123_000_000));
     assert_eq!(found.title.as_deref(), Some("untitled"));

@@ -652,21 +652,24 @@ fn keep_digits(nanos: u32, digits: u32) -> u32 {
 impl Precision for NaiveDateTime {
     fn truncated(self, digits: u32) -> Self {
         use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
     }
 }
 
 impl Precision for Timestamp {
     fn truncated(self, digits: u32) -> Self {
         use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
     }
 }
 
 impl Precision for Time {
     fn truncated(self, digits: u32) -> Self {
         use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
     }
 }
 

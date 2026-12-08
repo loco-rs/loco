@@ -34,13 +34,29 @@ async fn column_limit(cx: &Cx, name: &str) -> Option<usize> {
 async fn attributes__test_overloading_types() {
     let _cx = Cx::new(&[]).await;
     let data = ViOverloaded::new();
-    check("L29", &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0));
-    check("L30", &data.attribute(ViOverloaded::unoverloaded_float).map(|a| a.0));
+    check(
+        "L29",
+        &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
+    );
+    check(
+        "L30",
+        &data
+            .attribute(ViOverloaded::unoverloaded_float)
+            .map(|a| a.0),
+    );
     let data = data
         .overloaded_float(Attr::cast("1.1").unwrap())
         .unoverloaded_float(Attr::cast("1.1").unwrap());
-    check("L35", &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0));
-    check("L36", &data.attribute(ViOverloaded::unoverloaded_float).map(|a| a.0));
+    check(
+        "L35",
+        &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
+    );
+    check(
+        "L36",
+        &data
+            .attribute(ViOverloaded::unoverloaded_float)
+            .map(|a| a.0),
+    );
 }
 
 #[tokio::test]
@@ -74,21 +90,33 @@ async fn attributes__test_overloaded_properties_save() {
 async fn attributes__test_properties_assigned_in_constructor() {
     let _cx = Cx::new(&[]).await;
     let data = ViOverloaded::new().overloaded_float(Attr::cast("3.3").unwrap());
-    check("L67", &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0));
+    check(
+        "L67",
+        &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
+    );
 }
 
 #[tokio::test]
 async fn attributes__test_overloaded_properties_with_limit() {
     let cx = Cx::new(&[]).await;
     check("L79", &Attr::<StringAttr<50>>::limit());
-    check("L80", &column_limit(&cx, "overloaded_string_with_limit").await);
+    check(
+        "L80",
+        &column_limit(&cx, "overloaded_string_with_limit").await,
+    );
 }
 
 #[tokio::test]
 async fn attributes__test_overloaded_default_but_keeping_its_own_type() {
     let cx = Cx::new(&[]).await;
-    check("L88", &column_limit(&cx, "overloaded_string_with_limit").await);
-    check("L89", &column_limit(&cx, "overloaded_string_with_limit").await);
+    check(
+        "L88",
+        &column_limit(&cx, "overloaded_string_with_limit").await,
+    );
+    check(
+        "L89",
+        &column_limit(&cx, "overloaded_string_with_limit").await,
+    );
     check(
         "L91",
         &ViUnoverloaded::new().attribute(ViUnoverloaded::overloaded_string_with_limit),
@@ -125,7 +153,10 @@ async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constru
     };
     check("L115", &class(type_class));
     let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
-    check("L116", &starts_at.map(|_| class(Attr::<DateTimeAttr<3, 2, 1>>::class())));
+    check(
+        "L116",
+        &starts_at.map(|_| class(Attr::<DateTimeAttr<3, 2, 1>>::class())),
+    );
 }
 
 #[tokio::test]
@@ -159,7 +190,9 @@ async fn attributes__test_the_given_default_value_is_cast_from_user() {
     let _cx = Cx::new(&[]).await;
     check(
         "L219",
-        &ViWibble::new().attribute(ViWibble::inferred_string).map(|a| a.0),
+        &ViWibble::new()
+            .attribute(ViWibble::inferred_string)
+            .map(|a| a.0),
     );
 }
 
@@ -168,11 +201,15 @@ async fn attributes__test_procs_for_default_values() {
     let _cx = Cx::new(&[]).await;
     check(
         "L228",
-        &ViCounterA::new().attribute(ViCounterA::overloaded_float).map(|a| a.0),
+        &ViCounterA::new()
+            .attribute(ViCounterA::overloaded_float)
+            .map(|a| a.0),
     );
     check(
         "L229",
-        &ViCounterA::new().attribute(ViCounterA::overloaded_float).map(|a| a.0),
+        &ViCounterA::new()
+            .attribute(ViCounterA::overloaded_float)
+            .map(|a| a.0),
     );
 }
 
@@ -182,13 +219,17 @@ async fn attributes__test_procs_for_default_values_are_evaluated_even_after_colu
     let _cx = Cx::new(&[]).await;
     check(
         "L238",
-        &ViCounterB::new().attribute(ViCounterB::overloaded_float).map(|a| a.0),
+        &ViCounterB::new()
+            .attribute(ViCounterB::overloaded_float)
+            .map(|a| a.0),
     );
     // `klass.column_defaults` calls the proc once
     std::hint::black_box(ViCounterB::column_defaults());
     check(
         "L243",
-        &ViCounterB::new().attribute(ViCounterB::overloaded_float).map(|a| a.0),
+        &ViCounterB::new()
+            .attribute(ViCounterB::overloaded_float)
+            .map(|a| a.0),
     );
 }
 
@@ -196,8 +237,14 @@ async fn attributes__test_procs_for_default_values_are_evaluated_even_after_colu
 async fn attributes__test_procs_are_memoized_before_type_casting() {
     let _cx = Cx::new(&[]).await;
     let model = ViCounterC::new();
-    check("L253", &model.attribute(ViCounterC::overloaded_float).map(|a| a.0));
-    check("L254", &model.attribute(ViCounterC::overloaded_float).map(|a| a.0));
+    check(
+        "L253",
+        &model.attribute(ViCounterC::overloaded_float).map(|a| a.0),
+    );
+    check(
+        "L254",
+        &model.attribute(ViCounterC::overloaded_float).map(|a| a.0),
+    );
 }
 
 #[tokio::test]
@@ -229,7 +276,10 @@ async fn attributes__test_attributes_not_backed_by_database_columns_are_always_i
         .expect("ok");
     check("L316", &model.non_existent_decimal);
     let changed = model.change().non_existent_decimal("123");
-    check("L318", &changed.attribute(ViOverloaded::non_existent_decimal));
+    check(
+        "L318",
+        &changed.attribute(ViOverloaded::non_existent_decimal),
+    );
 }
 
 #[tokio::test]
