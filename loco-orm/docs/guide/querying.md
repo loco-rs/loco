@@ -6265,3 +6265,5 @@ The first failure (a validation, an `Error::Aborted` from a hook) stops the run 
 `relation.update(ids, attrs_list)` is `update_ids` above.
 
 A row compared with exactly one tuple renders as Rails writes it: `(a, b).in_list([(1, 2)])` is `a = ? AND b = ?` and `not_in_list` is `NOT (a = ? AND b = ?)`; two or more tuples stay `(a, b) IN ((..), (..))`.
+
+An `order_by` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order_by(Author::id.desc()).change().rekey_with(expr).update_all(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).

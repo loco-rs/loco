@@ -1,11 +1,15 @@
 //! `relation/update_all_test.rb` (unit R4, D175): grouped `update_all`, `update_all` over joins
 //! written as Rails writes it (`UPDATE .. FROM`, a SET value may read a joined table).
 
+use loco_orm_conformance::ar::assoc::r1::Author;
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::fixtures;
+use loco_orm_conformance::oracle::{
+    check_instants, check_match, known_gap, Dialect as OracleDialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
 use std::sync::atomic::Ordering;
 
@@ -494,10 +498,39 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
 /// kept in the key subselect.
 #[tokio::test]
 async fn relation__update_all__test_update_all_doesnt_ignore_order() {
-    if gap("update-all-order-no-limit") {
-        return;
-    }
-    unreachable!("known gap: update-all-order-no-limit");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_equal authors(:david).id + 1, authors(:mary).id`: the update below must collide.
+    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let mary = Author::find(Id::new(fixtures::authors::MARY), &tx)
+        .await
+        .unwrap();
+    check("L490", &(*david.id.get() + 1));
+    assert_eq!(*david.id.get() + 1, *mary.id.get());
+    // `Author.order("id DESC").update_all("id = id + 1")`. Rails' statement fails on a duplicate
+    // key and the test asserts the statement it sent: an UPDATE over a subselect that keeps the
+    // order. The statement text is not compared (the order and SET are written as typed
+    // expressions, not as the string Rails gets), only its shape.
+    let (_, sql) = capture(
+        Author::query()
+            .all_rows()
+            .order_by(Author::id.desc())
+            .change()
+            .rekey_with(loco_orm::__private::arithmetic(
+                Author::id,
+                loco_orm::__private::Arith::Add,
+                Id::<Author>::new(1),
+            ))
+            .update_all(&tx),
+    )
+    .await;
+    check_match(
+        "L502",
+        sql.only(),
+        r#"(?is)\AUPDATE .+ \(SELECT .* ORDER BY .* DESC\)\z"#,
+    );
 }
 
 /// `Cpk::Order.joins(:order_agreements).where(order_agreements: {signature: ..}).update_all(status:

@@ -2361,6 +2361,21 @@ pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
 }
 
 impl<M: Writable> Changes<M, ManyRows> {
+    /// `SET key = <expr>` on every row the query names (Rails `update_all("id = id + 1")`):
+    /// `Author::query().order_by(Author::id.desc()).change().rekey_with(Author::id + 1)`.
+    /// A single-column key only.
+    ///
+    /// # Panics
+    /// On a model without a key, or with a composite one.
+    #[must_use]
+    pub fn rekey_with<X: crate::expr::IntoExpr>(self, expr: X) -> Self {
+        let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+        let (Some(column), None) = (keys.next(), keys.next()) else {
+            panic!("rekey_with takes a single-column key");
+        };
+        self.set(column.name, expr.into_node())
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2588,7 +2603,8 @@ fn bulk_filter<M: Model>(
         crate::query::lift_soft_delete::<M>(&mut asked);
         filtered(&asked, operation)?;
     }
-    if !limited && !grouped && query.joins.is_empty() {
+    // An order says which row goes first: Rails keeps it in the key subselect (D394).
+    if !limited && !grouped && query.joins.is_empty() && query.order.is_empty() {
         return Ok(query.filter);
     }
     // The key as one expression: the column, or the row value `(a, b)` of a composite key

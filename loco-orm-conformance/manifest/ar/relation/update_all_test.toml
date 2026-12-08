@@ -380,6 +380,7 @@ ruby = "test_update_all_doesnt_ignore_order"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_with_order_and_limit_updates_subset_only"
