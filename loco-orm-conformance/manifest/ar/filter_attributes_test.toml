@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_filter_attributes"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "attributes"
 ruby = "test_filter_attributes_affects_attribute_for_inspect"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "attributes"
 ruby = "test_string_filter_attributes_perform_partial_match"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "attributes"
 ruby = "test_regex_filter_attributes_are_accepted"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -51,7 +51,7 @@ area = "attributes"
 ruby = "test_proc_filter_attributes_are_accepted"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "attributes"
 ruby = "test_filter_attributes_could_be_overwritten_by_models"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "attributes"
 ruby = "test_filter_attributes_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -91,7 +91,7 @@ area = "attributes"
 ruby = "test_filter_attributes_should_handle_[FILTERED]_value_properly"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -111,7 +111,7 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -121,5 +121,5 @@ area = "attributes"
 ruby = "test_filter_attributes_on_pretty_print_should_handle_[FILTERED]_value_properly"
 class = "FilterAttributesTest"
 kind = "test"
-status = "deferred(filter-attributes)"
+status = "port"
 decision = "D254"

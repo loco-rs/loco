@@ -29,3 +29,12 @@ pub struct Trinket {
     pub looter: TrinketLooter,
 }
 loco_orm_conformance::ser_model!(Trinket);
+
+/// `Admin::Account.filter_attributes = []` (`filter_attributes_test.rb:80`): the model's own, empty list
+/// replaces the process-wide default for this model only.
+#[model(table = "admin_accounts", filter_attributes = [])]
+pub struct UnfilteredAccount {
+    pub id: Id<UnfilteredAccount>,
+    pub name: Option<String>,
+}
+loco_orm_conformance::ser_model!(UnfilteredAccount);
