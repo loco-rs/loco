@@ -2344,7 +2344,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             }
         }
         let notes = query.annotations.clone();
-        let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
@@ -2359,7 +2359,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             && query.ctes.is_empty()
             && M::COLUMNS.iter().any(|column| column.primary_key))
         .then(|| (*query).clone());
-        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
             return Err(Error::Configuration(
@@ -2367,8 +2366,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             ));
         }
         if never {
+            // Rails `return 0 if @none`: before the statement is built, so a `distinct`, CTE or
+            // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
+        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
@@ -2903,11 +2905,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let notes = query.annotations.clone();
-    let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
-    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
+    let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
     if never {
         return Ok(0);
     }
+    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
             let mut sets = soft_sets::<M>(marker, db.now());

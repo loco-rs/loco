@@ -77,7 +77,8 @@ fn an_unscope_in_a_relation_scope_drops_the_default_scope_condition() {
     let car = Car { id: Id::new(1) };
     same(
         sql(|d| car.related(Car::bulbs).to_sql(d)),
-        r#"SELECT "hm_bulbs"."id", "hm_bulbs"."car_id", "hm_bulbs"."name" FROM "hm_bulbs" WHERE "hm_bulbs"."car_id" = ? AND "hm_bulbs"."name" = ?"#,
+        // Rails: the target's default scope, then the owner's key (D246).
+        r#"SELECT "hm_bulbs"."id", "hm_bulbs"."car_id", "hm_bulbs"."name" FROM "hm_bulbs" WHERE "hm_bulbs"."name" = ? AND "hm_bulbs"."car_id" = ?"#,
     );
     same(
         sql(|d| car.related(Car::all_bulbs).to_sql(d)),

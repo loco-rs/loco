@@ -661,10 +661,11 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
 
 #[tokio::test]
 async fn relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation() {
-    if gap("none-to-sql") {
-        return;
-    }
-    unreachable!("known gap: none-to-sql");
+    let cx = Cx::new(FIXTURES).await;
+    let arel_relation = || Post::filter(abs(Post::tags_count).eq(0));
+    let merged = arel_relation().merge(arel_relation().none());
+    let sql = Sql::of(&merged, cx.db().dialect());
+    check_relation_sql("L371", &sql);
 }
 
 #[tokio::test]

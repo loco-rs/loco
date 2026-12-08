@@ -16,7 +16,7 @@ async fn first_with(
 ) -> (Option<QlPost>, String) {
     let mut query = QlPost::query();
     for note in notes {
-        query = query.annotate(note);
+        query = query.annotate(*note);
     }
     let (post, sql) = capture(query.first(tx)).await;
     (post.unwrap_or_else(|e| panic!("first: {e}")), sql.only().to_owned())
