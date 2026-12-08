@@ -638,8 +638,8 @@ ruby = "test_partial_insert_off_with_changed_composite_identity_primary_key_attr
 class = "DirtyTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D163"
+dialects = ["postgres"]
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
