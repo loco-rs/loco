@@ -284,6 +284,39 @@ pub struct RrNotification {
     pub message: Option<String>,
 }
 
+/// `UserWithNotification < User`: `after_create -> { Notification.create! message: "A new user has
+/// been created." }`. The hook writes through the executor of the save (D395), so a
+/// `Notification.suppress` guard around the save reaches it; Rails' suppressed `create!` is a quiet
+/// no-op, so the hook takes `Error::Suppressed` as done.
+#[model(table = "users", callbacks)]
+pub struct RrUserWithNotification {
+    pub id: Id<RrUserWithNotification>,
+    #[column(secure_token)]
+    pub token: Option<String>,
+    #[column(secure_token(length = 36))]
+    pub auth_token: Option<String>,
+}
+
+impl Callbacks for RrUserWithNotification {
+    async fn before_write_in<E: loco_orm::Primary>(
+        _draft: &mut Draft<'_, Self>,
+        op: Op,
+        db: &E,
+    ) -> Result<()> {
+        if op != Op::Create {
+            return Ok(());
+        }
+        match RrNotification::new()
+            .message("A new user has been created.")
+            .create(db)
+            .await
+        {
+            Ok(_) | Err(Error::Suppressed { .. }) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+}
+
 // ---- virtual attributes (`#[transient]`, D219) ----------------------------------------------------
 
 /// `Pet.attr_accessor(:nickname)`, `validates_length_of :name, :nickname, minimum: 1`.
