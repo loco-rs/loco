@@ -96,7 +96,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, Member, NewValues, Owner, ManyRows,
+    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
 };
 
@@ -185,7 +185,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
+    pub use crate::validate::{ChildCheck, ContextName, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};

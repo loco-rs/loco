@@ -132,12 +132,15 @@ pub fn range<T: PartialOrd + ToString>(
 }
 
 /// What a decimal transient (`#[transient(decimal(precision = p, scale = s))]`) takes on
-/// assignment: a float, text or a decimal, as Rails' `attribute :n, :decimal` does (D249).
+/// assignment: a float, text, a decimal or nothing, as Rails' `attribute :n, :decimal` does
+/// (D249).
 #[derive(Clone, Debug, PartialEq)]
 pub enum DecimalInput {
-    /// A `Float`: cast through its shortest decimal text.
+    /// `nil`: the attribute is nil.
+    Nil,
+    /// A `Float`.
     Float(f64),
-    /// A `String`: parsed, `0` when it is not a number.
+    /// A `String`: blank is nil, otherwise Ruby's `String#to_d` prefix parse.
     Text(String),
     /// A `BigDecimal` or an integer.
     Number(rust_decimal::Decimal),
@@ -172,10 +175,18 @@ impl From<i32> for DecimalInput {
         Self::Number(v.into())
     }
 }
+impl<T: Into<DecimalInput>> From<Option<T>> for DecimalInput {
+    fn from(v: Option<T>) -> Self {
+        v.map_or(Self::Nil, Into::into)
+    }
+}
 
 /// The cast of `attribute :n, :decimal, precision: p, scale: s` (`ActiveModel::Type::Decimal`):
-/// scale rounds half away from zero; a float is first rounded to `precision` significant
-/// digits (at most 16, Rails' `Float::DIG + 1`) through its shortest decimal text.
+/// a float is rounded with `Float#round(scale)` on its binary value, then to `precision`
+/// significant digits (at most 16, Rails' `Float::DIG + 1`) through its shortest decimal text;
+/// without a precision it is its shortest text, rounded to the scale as a `BigDecimal` is; text
+/// is `String#to_d` (a numeric prefix, `0` when there is none; blank is nil); a decimal is only
+/// scaled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecimalCast {
     /// Significant digits.
@@ -198,25 +209,126 @@ impl DecimalCast {
         }
     }
 
-    /// The value an assignment stores.
+    /// The value an assignment stores: `None` for nil and for blank text.
     #[must_use]
-    pub fn cast(self, input: impl Into<DecimalInput>) -> rust_decimal::Decimal {
+    pub fn cast(self, input: impl Into<DecimalInput>) -> Option<rust_decimal::Decimal> {
         use std::str::FromStr;
-        let zero = rust_decimal::Decimal::ZERO;
+        let shortest = |f: f64| rust_decimal::Decimal::from_str(&f.to_string()).ok();
         let value = match input.into() {
-            DecimalInput::Float(f) => {
-                let d = rust_decimal::Decimal::from_str(&f.to_string()).unwrap_or(zero);
-                let d = self.apply_scale(d);
-                match self.precision {
-                    Some(p) => round_digits(d, p.min(16)),
-                    None => d,
+            DecimalInput::Nil => return None,
+            DecimalInput::Float(f) => match (self.precision, self.scale) {
+                (Some(p), scale) => {
+                    let rounded = scale.map_or(f, |s| ruby_float_round(f, s));
+                    round_digits(shortest(rounded)?, p.min(16))
                 }
+                (None, _) => shortest(f)?,
+            },
+            DecimalInput::Text(text) => {
+                if text.trim().is_empty() {
+                    return None;
+                }
+                string_to_d(&text)
             }
-            DecimalInput::Text(t) => rust_decimal::Decimal::from_str(t.trim()).unwrap_or(zero),
             DecimalInput::Number(n) => n,
         };
-        self.apply_scale(value)
+        Some(self.apply_scale(value))
     }
+}
+
+/// Ruby's `Float#round(ndigits)` (half up on the binary value, with its correction step).
+fn ruby_float_round(x: f64, ndigits: u32) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let (_, exponent) = frexp(x);
+    let digits = i32::try_from(ndigits).unwrap_or(i32::MAX);
+    let overflow = digits >= 17 - if exponent > 0 { exponent / 4 } else { exponent / 3 - 1 };
+    if overflow || digits > 14 {
+        return x;
+    }
+    let underflow = digits < -(if exponent > 0 { exponent / 3 + 1 } else { exponent / 4 });
+    if x > 0.0 && underflow {
+        return 0.0;
+    }
+    let s = 10f64.powi(digits);
+    let mut f = (x * s).round();
+    if x > 0.0 {
+        if (f + 0.5) / s <= x {
+            f += 1.0;
+        }
+    } else if (f - 0.5) / s >= x {
+        f -= 1.0;
+    }
+    f / s
+}
+
+/// C `frexp`: the binary exponent of `x` (`x = m * 2^e`, `0.5 <= |m| < 1`).
+fn frexp(x: f64) -> (f64, i32) {
+    let bits = x.to_bits();
+    let raw = i32::try_from((bits >> 52) & 0x7ff).unwrap_or(0);
+    if raw == 0 {
+        // subnormal: scale up first
+        let (m, e) = frexp(x * 2f64.powi(54));
+        return (m, e - 54);
+    }
+    let exponent = raw - 1022;
+    (f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)), exponent)
+}
+
+/// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
+/// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`.
+fn string_to_d(text: &str) -> rust_decimal::Decimal {
+    use std::str::FromStr;
+    let bytes = text.trim_start().as_bytes();
+    let mut i = 0;
+    let mut out = String::new();
+    if let Some(sign @ (b'+' | b'-')) = bytes.first() {
+        if *sign == b'-' {
+            out.push('-');
+        }
+        i += 1;
+    }
+    // digits, with one `_` allowed between two digits
+    let digits = |i: &mut usize, out: &mut String| -> bool {
+        let start = *i;
+        while *i < bytes.len() {
+            match bytes[*i] {
+                b'0'..=b'9' => out.push(char::from(bytes[*i])),
+                b'_' if *i > start
+                    && bytes[*i - 1].is_ascii_digit()
+                    && bytes.get(*i + 1).is_some_and(u8::is_ascii_digit) => {}
+                _ => break,
+            }
+            *i += 1;
+        }
+        *i > start
+    };
+    let mut any = digits(&mut i, &mut out);
+    if bytes.get(i) == Some(&b'.') && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+        if !any {
+            out.push('0');
+        }
+        out.push('.');
+        any = digits(&mut i, &mut out) || any;
+    }
+    if !any {
+        return rust_decimal::Decimal::ZERO;
+    }
+    if matches!(bytes.get(i), Some(b'e' | b'E')) {
+        let mut j = i + 1;
+        let mut exp = String::from("e");
+        if let Some(sign @ (b'+' | b'-')) = bytes.get(j) {
+            exp.push(char::from(*sign));
+            j += 1;
+        }
+        if digits(&mut j, &mut exp) {
+            out.push_str(&exp);
+        }
+    }
+    rust_decimal::Decimal::from_str(&out)
+        .or_else(|_| rust_decimal::Decimal::from_scientific(&out))
+        .unwrap_or(rust_decimal::Decimal::ZERO)
 }
 
 /// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.
@@ -366,7 +478,29 @@ pub trait ValidationContext: Copy {
     fn mask(self) -> u64;
     /// The context's name (`create`, `update`, or the name a rule gave with `on = name`): what
     /// travels from an owner to its associated records, whose own enums number it differently.
-    fn context_name(self) -> &'static str;
+    fn context_name(self) -> ContextName;
+}
+
+/// The name of a validation context, as it travels from an owner to its associated records
+/// (D249). Only a context can make one ([`ValidationContext::context_name`]); there is no
+/// public constructor from text, so a record is never asked for a context by a raw string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContextName(&'static str);
+
+impl ContextName {
+    /// Used by the generated context enums.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new(name: &'static str) -> Self {
+        Self(name)
+    }
+
+    /// The name, for a model to find its own bit.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __as_str(self) -> &'static str {
+        self.0
+    }
 }
 
 /// The two contexts every model has.
@@ -382,10 +516,10 @@ impl ValidationContext for Context {
     fn mask(self) -> u64 {
         1 << (self as u32)
     }
-    fn context_name(self) -> &'static str {
+    fn context_name(self) -> ContextName {
         match self {
-            Self::Create => "create",
-            Self::Update => "update",
+            Self::Create => ContextName("create"),
+            Self::Update => ContextName("update"),
         }
     }
 }
@@ -527,7 +661,7 @@ pub trait Valid {
     ///
     /// # Errors
     /// The rules that failed.
-    fn check_in(&self, context: Option<&'static str>) -> Result<(), crate::error::ValidationErrors> {
+    fn check_in(&self, context: Option<ContextName>) -> Result<(), crate::error::ValidationErrors> {
         let _ = context;
         self.check()
     }
@@ -538,18 +672,18 @@ pub struct Children<'a, R: crate::load::Relation, T: Valid<Model = R::Target>> {
     relation: R,
     items: &'a [T],
     /// `validates_associated :pets, on: :name` (D249): the contexts the rule runs in.
-    on: Vec<&'static str>,
+    on: Option<ContextName>,
     /// `validates_associated :pets, message: ".."` (D249).
     message: Option<String>,
 }
 
 impl<R: crate::load::Relation, T: Valid<Model = R::Target>> Children<'_, R, T> {
     /// `validates_associated .., on: :context`: the check runs only when the owner is validated
-    /// in this context (`valid_in_with`), and then validates the children in it too. Naming a
+    /// in this context (`valid_in_with`), and then validates the children in it too. A second `.on(..)` replaces the first (Rails takes one `on:` per rule). Naming a
     /// context makes the check explicit: it runs whether or not the relation declares `validate`.
     #[must_use]
     pub fn on(mut self, context: impl ValidationContext) -> Self {
-        self.on.push(context.context_name());
+        self.on = Some(context.context_name());
         self
     }
 
@@ -566,17 +700,19 @@ pub trait ChildCheck {
     /// File what the relation's `validate` / `size(..)` declare under the relation, for an owner
     /// validated in the contexts of `context`.
     #[doc(hidden)]
-    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>);
+    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<ContextName>);
 }
 
 impl<R: crate::load::Relation, T: Valid<Model = R::Target>> ChildCheck for Children<'_, R, T> {
-    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>) {
-        if !self.on.is_empty() && !context.is_some_and(|c| self.on.contains(&c)) {
+    fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<ContextName>) {
+        if self.on.is_some() && self.on != context {
             return;
         }
         // Only a custom context travels to the children (Rails does not pass `:create` along).
-        let custom = context.filter(|c| !matches!(*c, "create" | "update"));
-        let explicit = !self.on.is_empty() || self.message.is_some();
+        let custom = context.filter(|c| {
+            *c != Context::Create.context_name() && *c != Context::Update.context_name()
+        });
+        let explicit = self.on.is_some() || self.message.is_some();
         if explicit || crate::write::validates_children::<R>() {
             let results = self.items.iter().map(|item| item.check_in(custom));
             match &self.message {
@@ -594,7 +730,7 @@ macro_rules! child_tuples {
     ($($name:ident),+) => {
         impl<$($name: ChildCheck),+> ChildCheck for ($($name,)+) {
             #[allow(non_snake_case)]
-            fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<&'static str>) {
+            fn __check(&self, errors: &mut crate::error::ValidationErrors, context: Option<ContextName>) {
                 let ($($name,)+) = self;
                 $($name.__check(errors, context);)+
             }
@@ -613,7 +749,7 @@ pub trait Holding: crate::load::Relation {
         Children {
             relation: self,
             items,
-            on: Vec::new(),
+            on: None,
             message: None,
         }
     }
@@ -628,7 +764,7 @@ impl crate::error::ValidationErrors {
     }
 
     /// [`children`](Self::children) for an owner validated in `context` (D249).
-    pub fn children_in(&mut self, children: impl crate::validate::ChildCheck, context: Option<&'static str>) {
+    pub fn children_in(&mut self, children: impl crate::validate::ChildCheck, context: Option<crate::validate::ContextName>) {
         children.__check(self, context);
     }
 }

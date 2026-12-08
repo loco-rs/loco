@@ -755,7 +755,8 @@ pub trait Keyed: Ordered {
                 match by_key.get(key) {
                     Some(row) => out.push(row.clone()),
                     None => {
-                        let asked: Vec<&Self::Key> = keys.iter().collect();
+                        // Rails' `ids.uniq`: each id is named and counted once.
+                        let asked: Vec<&Self::Key> = unique.iter().collect();
                         return Err(key_not_found::<Self>(&asked, by_key.len()));
                     }
                 }
@@ -799,7 +800,7 @@ fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
     Error::NotFound {
         model: M::NAME,
         lookup: Some(Box::new(crate::error::KeyLookup {
-            column: M::KEY_COLUMNS.join(", "),
+            columns: M::KEY_COLUMNS.to_vec(),
             ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
             found,
         })),

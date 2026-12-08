@@ -2552,12 +2552,12 @@ impl<'a> Generator<'a> {
                 fn mask(self) -> u64 {
                     1u64 << (self as u32)
                 }
-                fn context_name(self) -> &'static str {
-                    match self {
+                fn context_name(self) -> #p::ContextName {
+                    #p::ContextName::__new(match self {
                         Self::Create => "create",
                         Self::Update => "update",
                         #(Self::#named => #snakes,)*
-                    }
+                    })
                 }
             }
 
@@ -2565,8 +2565,8 @@ impl<'a> Generator<'a> {
                 /// The bit of the context called `name` in this model's numbering (0 when the
                 /// model has no rule in that context).
                 #[doc(hidden)]
-                pub fn __mask_of(name: &str) -> u64 {
-                    match name {
+                pub fn __mask_of(name: #p::ContextName) -> u64 {
+                    match name.__as_str() {
                         "create" => 1,
                         "update" => 2,
                         #(#snakes => 1u64 << #indexes,)*
@@ -6061,8 +6061,11 @@ impl<'a> Generator<'a> {
                 optional.push(quote! {
                     /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
                     pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
-                        let cast: #ty = #krate::validate::DecimalCast::new(#precision, #scale).cast(value);
-                        self.values.push((#column, #p::SqlType::to_bind(&cast)));
+                        let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                            ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        };
+                        self.values.push((#column, bind));
                         self
                     }
                 });
@@ -6193,7 +6196,7 @@ impl<'a> Generator<'a> {
                     fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #krate::Record::valid(self)
                     }
-                    fn check_in(&self, context: ::core::option::Option<&'static str>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #record_check_in
                     }
                 }
@@ -6360,7 +6363,7 @@ impl<'a> Generator<'a> {
                 fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
                 }
-                fn check_in(&self, context: ::core::option::Option<&'static str>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #shape_check_in
                 }
             }
@@ -6595,8 +6598,11 @@ impl<'a> Generator<'a> {
                     setters.push(quote! {
                         /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
                         pub fn #ident(self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
-                            let cast: #ty = #krate::validate::DecimalCast::new(#precision, #scale).cast(value);
-                            Self(self.0.__set_bind::<#module::#ident>(#p::SqlType::to_bind(&cast)))
+                            let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                                ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                                ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                            };
+                            Self(self.0.__set_bind::<#module::#ident>(bind))
                         }
                     });
                     continue;

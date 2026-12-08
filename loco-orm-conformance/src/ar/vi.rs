@@ -185,3 +185,51 @@ pub struct ViPerson {
     pub id: Id<ViPerson>,
     pub first_name: String,
 }
+
+/// `error.inner_error` is an `ActiveModel::Error`, which the oracle records as an opaque value
+/// (the check is that the nested error carries one).
+impl crate::ser::Ser for loco_orm::InnerError<'_> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__opaque": "ActiveModel::Error" })
+    }
+}
+
+// ---- nested errors from nested attributes (`nested_error_test`) ---------------------------------
+
+/// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
+pub fn odd_pitch(peg: &ViPegParams) -> bool {
+    peg.pitch
+        .flatten()
+        .is_some_and(|pitch| pitch.fract() == 0.0 && (pitch as i64) % 2 != 0)
+}
+
+/// `Guitar`: `has_many :tuning_pegs, index_errors: :nested_attributes_order`,
+/// `accepts_nested_attributes_for :tuning_pegs, reject_if: ..`.
+#[model(table = "guitars")]
+#[has_many(tuning_pegs: ViPeg, foreign_key = guitar_id, autosave, nested(reject_if = odd_pitch, index_errors))]
+pub struct ViGuitar {
+    pub id: Id<ViGuitar>,
+    pub color: Option<String>,
+}
+crate::ser_model!(ViGuitar);
+
+/// `TuningPeg`: `validates_numericality_of :pitch`.
+#[model(table = "tuning_pegs", params)]
+pub struct ViPeg {
+    pub id: Id<ViPeg>,
+    pub guitar_id: Option<Id<ViGuitar>>,
+    #[validate(numericality)]
+    pub pitch: Option<f64>,
+}
+
+/// The validation errors of a failed write.
+///
+/// # Panics
+/// When the error is something else.
+#[must_use]
+pub fn validation_of(error: loco_orm::Error) -> loco_orm::error::ValidationErrors {
+    match error {
+        loco_orm::Error::Validation(errors) => errors,
+        other => panic!("not a validation error: {other}"),
+    }
+}

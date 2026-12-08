@@ -12,8 +12,8 @@ use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
 };
-use loco_orm::validate::Valid;
-use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip};
+use loco_orm::validate::{Valid, ValidationContext};
+use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
@@ -917,7 +917,7 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
     let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
     check("L2918", &conference.is_ok());
     // `ship.errors[:name].first`: the ship was validated in the owner's context
-    let ship_errors = Valid::check_in(&held[0], Some("conference")).unwrap_err();
+    let ship_errors = Valid::check_in(&held[0], Some(ViFamousShipContext::Conference.context_name())).unwrap_err();
     check("L2919", &ship_errors.on(ViFamousShip::name).next());
 }
 

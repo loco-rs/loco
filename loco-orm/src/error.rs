@@ -650,8 +650,8 @@ pub enum Error {
 /// The key a `find` looked for and found nothing under (D249).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyLookup {
-    /// The key column.
-    pub column: String,
+    /// The key column; a composite key lists its columns, which Rails prints as an array.
+    pub columns: Vec<&'static str>,
     /// The ids asked for, each as Rails' `inspect` writes it.
     pub ids: Vec<String>,
     /// How many rows the lookup found.
@@ -804,7 +804,14 @@ impl fmt::Display for Error {
             Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { column, ids, found } = &**lookup;
+                let KeyLookup { columns, ids, found } = &**lookup;
+                let column = match columns.as_slice() {
+                    [one] => (*one).to_owned(),
+                    many => format!(
+                        "[{}]",
+                        many.iter().map(|c| format!("{c:?}")).collect::<Vec<_>>().join(", ")
+                    ),
+                };
                 match ids.as_slice() {
                     [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
                     many => write!(
@@ -1044,14 +1051,153 @@ pub(crate) mod fx {
     pub(crate) type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
 }
 
-/// `"MercedesCar".pluralize`: the plural of a model name as Rails' inflector writes the common
-/// endings (D249).
-fn pluralize(name: &str) -> String {
-    if let Some(stem) = name.strip_suffix('y').filter(|s| !s.ends_with(['a', 'e', 'i', 'o', 'u'])) {
-        format!("{stem}ies")
-    } else if name.ends_with(['s', 'x']) || name.ends_with("ch") || name.ends_with("sh") {
-        format!("{name}es")
-    } else {
-        format!("{name}s")
+/// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
+/// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
+fn pluralize(word: &str) -> String {
+    let lower = word.to_ascii_lowercase();
+    let len = word.len();
+    let ends = |suffix: &str| lower.ends_with(suffix);
+    let whole = |text: &str| lower == text;
+    // `\b(?:equipment|information|..)\Z`: a whole word at the end, after a non-word character.
+    for uncountable in [
+        "equipment", "information", "rice", "money", "species", "series", "fish", "sheep", "jeans",
+        "police",
+    ] {
+        if lower.ends_with(uncountable) {
+            let before = lower[..len - uncountable.len()].chars().next_back();
+            if before.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_')) {
+                return word.to_owned();
+            }
+        }
+    }
+    // `with` replaces the last `cut` bytes of the word.
+    let with = |cut: usize, tail: &str| format!("{}{tail}", &word[..len - cut]);
+    // The irregulars, newest first: `(p)erson$` -> `\1eople`, and the plural itself stays.
+    for (singular, plural) in [
+        ("zombie", "zombies"),
+        ("move", "moves"),
+        ("sex", "sexes"),
+        ("child", "children"),
+        ("man", "men"),
+        ("person", "people"),
+    ] {
+        for form in [plural, singular] {
+            if ends(form) {
+                return format!("{}{}{}", &word[..len - form.len()], &word[len - form.len()..=len - form.len()], &plural[1..]);
+            }
+        }
+    }
+    if ends("quiz") {
+        return with(0, "zes");
+    }
+    if whole("oxen") {
+        return with(2, "");
+    }
+    if whole("ox") {
+        return with(0, "en");
+    }
+    if whole("mice") || whole("lice") {
+        return word.to_owned();
+    }
+    if whole("mouse") || whole("louse") {
+        return with(4, "ice");
+    }
+    for stem in ["matr", "vert", "ind"] {
+        for tail in ["ix", "ex"] {
+            if ends(&format!("{stem}{tail}")) {
+                return with(2, "ices");
+            }
+        }
+    }
+    if ["x", "ch", "ss", "sh"].iter().any(|t| ends(t)) {
+        return with(0, "es");
+    }
+    if lower.ends_with('y')
+        && len >= 2
+        && (!matches!(lower.as_bytes()[len - 2], b'a' | b'e' | b'i' | b'o' | b'u' | b'y')
+            || ends("quy"))
+    {
+        return with(1, "ies");
+    }
+    if ends("hive") {
+        return with(0, "s");
+    }
+    if ends("fe") && len >= 3 && lower.as_bytes()[len - 3] != b'f' {
+        return with(2, "ves");
+    }
+    if (ends("lf") || ends("rf")) && len >= 2 {
+        return with(1, "ves");
+    }
+    if ends("sis") {
+        return with(3, "ses");
+    }
+    if ends("ta") || ends("ia") {
+        return word.to_owned();
+    }
+    if ends("tum") || ends("ium") {
+        return with(2, "a");
+    }
+    if ends("buffalo") || ends("tomato") {
+        return with(0, "es");
+    }
+    if ends("bus") {
+        return with(1, "ses");
+    }
+    if ends("alias") || ends("status") {
+        return with(0, "es");
+    }
+    if ends("octopi") || ends("viri") {
+        return word.to_owned();
+    }
+    if ends("octopus") || ends("virus") {
+        return with(2, "i");
+    }
+    if whole("axis") || whole("testis") {
+        return with(2, "es");
+    }
+    if ends("s") {
+        return word.to_owned();
+    }
+    with(0, "s")
+}
+
+#[cfg(test)]
+mod pluralize_tests {
+    use super::pluralize;
+
+    #[test]
+    fn follows_active_support_defaults() {
+        for (word, plural) in [
+            ("MercedesCar", "MercedesCars"),
+            ("Index", "Indices"),
+            ("Person", "People"),
+            ("Child", "Children"),
+            ("Salesperson", "Salespeople"),
+            ("Woman", "Women"),
+            ("Box", "Boxes"),
+            ("Category", "Categories"),
+            ("Day", "Days"),
+            ("Quiz", "Quizzes"),
+            ("Matrix", "Matrices"),
+            ("Mouse", "Mice"),
+            ("Ox", "Oxen"),
+            ("Wolf", "Wolves"),
+            ("Knife", "Knives"),
+            ("Status", "Statuses"),
+            ("Analysis", "Analyses"),
+            ("Bus", "Buses"),
+            ("Tomato", "Tomatoes"),
+            ("Datum", "Data"),
+            ("Octopus", "Octopi"),
+            ("Move", "Moves"),
+            ("Sex", "Sexes"),
+            ("Series", "Series"),
+            ("Sheep", "Sheep"),
+            ("Money", "Money"),
+            ("Post", "Posts"),
+            ("Comments", "Comments"),
+        ] {
+            assert_eq!(pluralize(word), plural, "{word}");
+        }
     }
 }
