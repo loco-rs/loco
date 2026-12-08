@@ -1858,6 +1858,21 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "an empty capture on both sides compares nothing")]
+    fn check_sql_rejects_an_empty_capture() {
+        // Rails recorded no statement for the line and loco-orm sent none: nothing was compared.
+        let mut st = state(&json!([{"line": 5, "occurrence": 0, "kind": "assert_queries", "statements": []}]));
+        st.file = PathBuf::from("t.toml");
+        *lock(&STATE) = Some(st);
+        let empty = Sql { statements: Vec::new(), binds: Vec::new() };
+        let outcome = std::panic::catch_unwind(|| check_sql("L5", &empty));
+        *lock(&STATE) = None;
+        if let Err(e) = outcome {
+            std::panic::resume_unwind(e);
+        }
+    }
+
+    #[test]
     #[should_panic(expected = "nothing recorded for key L99")]
     fn nested_key_with_missing_outer_panics() {
         let mut st = state(&json!([block()]));

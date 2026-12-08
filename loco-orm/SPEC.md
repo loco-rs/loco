@@ -1152,7 +1152,8 @@ at its own type with `get(C)`; a column the select did not name is `Error::Missi
 `MissingAttributeError`). `Query::from_cte(&cte)` attaches a common table and reads it as the model's own table
 (`FROM "cte" AS "model_table"`; Rails `with(..).from("cte AS table")`); `merge` takes it, and two CTEs of one name
 with different definitions are both sent (the database decides). `Query::<M>::derived(select)` reads a select as a
-derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Loaded::pluck(col)` / `pick(col)`
+derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Query::join_derived::<N, _, _, _>(select, cond)` / `left_join_derived` join a select as a derived table
+`JOIN (..) AS "n_table" ON ..` under the shape model `N` (the select's row is `N::Row`; the condition reads `N`'s columns; left join makes them `Option`). `Loaded::pluck(col)` / `pick(col)`
 read a loaded relation's rows, no statement.
 
 ### 4.12 Raw SQL
@@ -3264,8 +3265,8 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 32 | Ruby class inheritance and class attributes: `Class.new(User)`, `class_attribute :signed_id_verifier`, `assert_same` on the object a subclass inherits | none. A model is one struct; a setting that is per model is a value on the pool (`MessageVerifiers::for_model::<M>`), a token definition belongs to the model it is declared for, and STI children are one model (row 27) (D241) | a subclass that inherits and overrides a class-level setting is run-time dispatch over class objects; Loco has no class objects, so it has neither the inheritance nor the object identity to assert |
 | 33 | `signed_id` / `generates_token_for` write Rails' Marshal/JSON message, base64 inside base64, `--` and a SHA1 or SHA256 hex digest, readable by any Rails app with the secret | a Loco envelope: base64url of `{"_rails":{"message","exp","pur"}}`, `--`, hex HMAC-SHA256, constant-time compare (D241) | a token is read only by the pool that wrote it; behaviour (round trip, refusal by reason, expiry, purpose, rotation) is what is shared, the bytes are not |
 | 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
-| 35 | `insert_all` / `upsert_all` without a unique index raises "No unique index found for id" (`type-guaranteed:unique-by-columns`) | the conflict target is typed columns, `.on_conflict((Cart::shop_id, Cart::id))`; a plain `insert_many` has no target to miss | the target is chosen by the caller, as columns of the model (D186, D251) |
-| 36 | `where(id: relation)` with no `select` on a composite-key model raises "Cannot map composite primary key to a single column" (`type-guaranteed:in-query-single-column`) | `in_query` takes a one-column select; a whole `Query<M>` does not compile (probe `ck_subquery_no_select`) | a sub-select is one typed column (D243) |
+| 75 | `insert_all` / `upsert_all` without a unique index raises "No unique index found for id" (`type-guaranteed:unique-by-columns`) | the conflict target is typed columns, `.on_conflict((Cart::shop_id, Cart::id))`; a plain `insert_many` has no target to miss | the target is chosen by the caller, as columns of the model (D186, D251) |
+| 76 | `where(id: relation)` with no `select` on a composite-key model raises "Cannot map composite primary key to a single column" (`type-guaranteed:in-query-single-column`) | `in_query` takes a one-column select; a whole `Query<M>` does not compile (probe `ck_subquery_no_select`) | a sub-select is one typed column (D243) |
 
 ---
 

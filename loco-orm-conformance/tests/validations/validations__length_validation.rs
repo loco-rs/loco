@@ -6,14 +6,6 @@
 use loco_orm_conformance::ar::va::*;
 use loco_orm_conformance::prelude::*;
 
-fn gap(slug: &str) -> bool {
-    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            slug,
-        )
-}
-
 type Outcome = Result<(), loco_orm::error::ValidationErrors>;
 
 fn any(outcome: &Outcome) -> bool {
@@ -91,9 +83,26 @@ async fn validations__length_validation__test_validates_size_of_association_utf8
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_respects_records_marked_for_destruction(
 ) {
-    // Rails L49
-    if gap("marked-for-destruction-flag") {
-        return;
-    }
-    unreachable!("known gap: marked-for-destruction-flag");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `validates_size_of :pets, minimum: 1`; `@owner.new` with no pet cannot be saved.
+    let none: [VaPet; 0] = [];
+    let bare = VaOwner::new().validate_children(VaOwner::pets.holding(&none));
+    check("L52", &bare.is_ok());
+    check("L53", &any(&bare));
+    // `owner.pets.build`: valid, and it saves.
+    let with_pet = || Graph::create(VaOwner::new()).has_many(VaOwner::pets, VaPet::new());
+    check("L55", &with_pet().validate().is_ok());
+    let saved = with_pet().save(&tx).await;
+    check("L56", &saved.is_ok());
+    let owner = saved.unwrap();
+    let pet = VaPet::query().first(&tx).await.unwrap().unwrap();
+    // `owner.update pets_attributes: [{ _destroy: 1, id: pet.id }]`: the only pet is marked for
+    // destruction, so it no longer counts towards the minimum.
+    let destroy = || Graph::of(&owner).has_many(VaOwner::pets, Destroy(pet.clone()));
+    check("L59", &destroy().save(&tx).await.is_ok());
+    check("L60", &destroy().validate().is_err());
+    check("L61", &any(&destroy().validate()));
+    let n = VaPet::query().count(&tx).await.unwrap();
+    check("L62", &n);
 }

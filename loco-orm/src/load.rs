@@ -941,6 +941,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
             hop.on_as(from_name, name)
         });
         ast.joins.push(JoinAst {
+            source: None,
             left,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
@@ -1305,6 +1306,7 @@ pub(crate) fn chain_select_in(
     for j in (1..hops.len()).rev() {
         let hop = &hops[j];
         ast.joins.push(JoinAst {
+            source: None,
             left: false,
             assoc: None,
             table: hop.from_table,
@@ -3728,6 +3730,7 @@ mod scope_join_tests {
     fn joined_hop(filter: Node, assoc: &'static str) -> Hop {
         let mut hop = hop(filter);
         hop.scope.joins = vec![JoinAst {
+            source: None,
             left: true,
             assoc: Some(assoc),
             table: "shops",
