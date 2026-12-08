@@ -6166,8 +6166,8 @@ assert_eq!(topic.plain, None);
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
 another type is `Error::Decode`, and so is a blob that is not JSON.
 
-The write side is `Json<T>`'s. A document is written as the document, `None` as NULL, and the empty document as the
-text `{}`, so `where(settings: nil)` finds the NULL rows only (Rails also writes `{}` as NULL; loco-orm does not).
+A document is written as the document, and `None` and the empty document (`{}`, `[]`) are both written as NULL, as
+in Rails, so `where(settings: nil)` finds both.
 
 ```rust,ignore
 let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(&db).await?;
