@@ -113,7 +113,8 @@ async fn sqlite() -> Result<()> {
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
-    nested_eager_load(&db).await
+    nested_eager_load(&db).await?;
+    nested_eager_refusals(&db).await
 }
 
 #[tokio::test]
@@ -130,6 +131,7 @@ async fn postgres() -> Result<()> {
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
     nested_eager_load(&db).await?;
+    nested_eager_refusals(&db).await?;
     for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
@@ -196,6 +198,25 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "North");
+    Ok(())
+}
+
+/// A nested `eager_load` level is a join: a `filter` on it is refused, not dropped, and so is a
+/// scope that reads the owner (Rails raises for an instance-dependent scope at any level).
+async fn nested_eager_refusals(db: &Db) -> Result<()> {
+    let filtered = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags.filter(Tag::label.eq("tag of Coffee"))))
+        .all(db)
+        .await;
+    assert!(filtered.unwrap_err().to_string().contains("needs `with`"));
+    let owner_scoped = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::home))
+        .all(db)
+        .await;
+    assert!(owner_scoped
+        .unwrap_err()
+        .to_string()
+        .contains("instance dependent"));
     Ok(())
 }
 

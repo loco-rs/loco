@@ -2408,6 +2408,20 @@ where
 
     fn eager_joins(&self, ast: &mut SelectAst) {
         if self.joined && self.alias.is_none() {
+            // Every level of the tree is a join: a filter, order or pool on it is not one, and a
+            // scope that reads the owner cannot be joined.
+            if self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty() {
+                ast.invalid = Some(
+                    "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                        .to_owned(),
+                );
+            }
+            if R::OWNER_SCOPED {
+                ast.invalid = Some(format!(
+                    "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                    R::NAME
+                ));
+            }
             push_forward_joins::<R>(ast, true, false, self.deleted);
             self.nested.eager_joins(ast);
         }

@@ -23,8 +23,8 @@ pub trait Scope {
     type Plus<N>: Scope;
 }
 
-/// The scope of a query that reads more tables than the typed scope tracks (EP, D248): nothing is
-/// `Within` it, so a column of a further table does not compile.
+/// The scope of a query that reads more than eight tables (EP, D248; eight is the typed limit of
+/// D217): nothing is `Within` it, so a column of a further table does not compile.
 pub struct ScopeFull;
 
 impl Scope for ScopeFull {
@@ -189,7 +189,10 @@ scope_plus!([A, B, C]);
 scope_plus!([A, B, C, D]);
 scope_plus!([A, B, C, D, E]);
 scope_plus!([A, B, C, D, E, F]);
-impl<A, B, C, D, E, F, G> Scope for (A, B, C, D, E, F, G) {
+scope_plus!([A, B, C, D, E, F, G]);
+
+// Eight tables is the largest typed scope (D217): one more table is `ScopeFull`.
+impl<A, B, C, D, E, F, G, H> Scope for (A, B, C, D, E, F, G, H) {
     type Plus<N> = ScopeFull;
 }
 

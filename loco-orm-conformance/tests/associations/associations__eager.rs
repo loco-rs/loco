@@ -2272,11 +2272,11 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
-    // Rails L1382: nested joined includes (GAPS-PP eager-load-nested)
-    if gap("eager-load-nested") {
+    // Rails L1382: nested joined includes (GAPS-PP `eager-load-nested-alias`: the tree reads `developers` and `contracts` twice, through `mentor` and directly, and Rails aliases the second visit)
+    if gap("eager-load-nested-alias") {
         return;
     }
-    unreachable!("known gap: eager-load-nested");
+    unreachable!("known gap: eager-load-nested-alias");
 }
 
 #[tokio::test]

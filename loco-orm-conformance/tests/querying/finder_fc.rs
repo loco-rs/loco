@@ -379,12 +379,11 @@ async fn finder__test_exists_with_eager_load() {
 #[tokio::test]
 async fn finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct(
 ) {
-    // `includes(authors: :author_address).order("author_addresses.id DESC").limit(2)`: a limit over a
-    // `has_many` windows the parents' keys, and an order on a joined column is refused on PostgreSQL.
-    if gap("eager-load-order-limit") {
+    // `includes(authors: :author_address)..limit(2)` and then `includes(author: :author_address, authors: :author_address)`: the second statement reads `author_addresses` through two paths of one tree, under the alias `author_addresses_authors`; a nested `eager_load` refuses a table it already reads (GAPS-PP `eager-load-nested-alias`).
+    if gap("eager-load-nested-alias") {
         return;
     }
-    unreachable!("known gap: eager-load-order-limit");
+    unreachable!("known gap: eager-load-nested-alias");
 }
 
 #[tokio::test]
