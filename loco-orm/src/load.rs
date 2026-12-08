@@ -2679,6 +2679,14 @@ fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> S
         ast.and_filter(filter.clone());
     }
     ast.order.extend(hop.scope.order.iter().cloned());
+    // A habtm's join-table read keeps the join rows' insertion order (Rails reads it unordered).
+    if k == 0 && R::KIND == "has_and_belongs_to_many" && ast.order.is_empty() {
+        ast.order.push(OrderAst {
+            expr: Node::column(table, crate::ast::ROW_INSERTION),
+            desc: false,
+            nulls: None,
+        });
+    }
     ast
 }
 
