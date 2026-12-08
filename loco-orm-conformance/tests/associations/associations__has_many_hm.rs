@@ -567,8 +567,12 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
-    // Rails L287: a new row built through the association starts from the link's scope.
-    let author = ScAuthor::new();
+    // Rails L287: a new row built through the association starts from the link's scope. Rails
+    // builds from `Author.new`; an association handle needs a stored owner, and the scope's
+    // default does not depend on it.
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::find(Id::new(1), &tx).await.unwrap();
     let post = author.assoc(ScAuthor::thinking_posts).build(PlainPost::new());
     check("L291", &post.get(PlainPost::title));
 }
