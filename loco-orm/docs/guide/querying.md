@@ -6243,3 +6243,21 @@ Not built (known gap): array and range type objects. Not ported (R17): in-place 
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
+
+## 149. Updating each row of a query through its callbacks (QR, D394)
+
+`Query::update_all` is one `UPDATE` and runs no callbacks. Rails' `relation.update(attrs)` loads each row and
+updates it as a record, so `before_update`, validations and `after_write` run per row. That is
+`Query::update_each`:
+
+```rust
+let rows = Topic::query()
+    .filter(Topic::id.in_list([a.id, b.id]))
+    .update_each(&tx, |c| c.title("adequaterecord"))
+    .await?;
+```
+
+The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
+The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
+`update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
+`relation.update(ids, attrs_list)` picks rows by id through the class; filter on the ids instead.
