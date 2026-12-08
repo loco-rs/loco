@@ -287,7 +287,6 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let topic = topic.unwrap();
     // `Topic.serialize(:content, type: Hash)`: the stored Struct is not a Hash.
     let loaded = HashTopic::find(rekey(&topic.id), &tx).await;
-    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L236", &loaded);
 }
 
@@ -482,7 +481,6 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     // `Topic.serialize :content, type: Array`: the stored Hash is not an Array. The message text
     // (L355, Ruby's `inspect` of the hash) is Rails' own and is not compared.
     let loaded = ArrayTopic::find(rekey(&topic.id), &tx).await;
-    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L351", &loaded);
 }
 
@@ -742,7 +740,6 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
         .unwrap();
     // The message text (L685, Ruby's `inspect` of the hash) is Rails' own and is not compared.
     let loaded = ArrayTopic::find(rekey(&topic.id), &tx).await;
-    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L681", &loaded);
 }
 
@@ -779,7 +776,6 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let topic = topic.unwrap();
     // `Topic.serialize(:content, type: String)`: the stored Hash is not a String.
     let loaded = StringTopic::find(rekey(&topic.id), &tx).await;
-    eprintln!("TMPLABEL {:?}", loaded.as_ref().err().map(|e| e.label()));
     check_err("L705", &loaded);
 }
 

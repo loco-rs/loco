@@ -28,8 +28,14 @@ async fn enum__test_query_state_by_predicate() {
     check("L56", &(book.status != Some(BStatus::Proposed)));
     check("L58", &(book.last_read == Some(LastRead::Read)));
     check("L59", &(book.language == Some(Language::English)));
-    check("L60", &(book.author_visibility == Some(Visibility::Visible)));
-    check("L61", &(book.illustrator_visibility == Some(Visibility::Visible)));
+    check(
+        "L60",
+        &(book.author_visibility == Some(Visibility::Visible)),
+    );
+    check(
+        "L61",
+        &(book.illustrator_visibility == Some(Visibility::Visible)),
+    );
     check("L62", &(book.font_size == Some(FontSize::Medium)));
     check("L63", &(book.difficulty == Some(Difficulty::Medium)));
 }
@@ -62,15 +68,24 @@ async fn enum__test_find_via_scope() {
     // `Book.published`, `.read`, `.in_english`, ..: `where(col: value)`.
     check(
         "L77",
-        &EBook::filter(EBook::status.eq(BStatus::Published)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.eq(BStatus::Published))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L78",
-        &EBook::filter(EBook::last_read.eq(LastRead::Read)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::last_read.eq(LastRead::Read))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L79",
-        &EBook::filter(EBook::language.eq(Language::English)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::language.eq(Language::English))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L80",
@@ -88,13 +103,26 @@ async fn enum__test_find_via_scope() {
     );
     check(
         "L82",
-        &EBook::filter(EBook::difficulty.eq(Difficulty::Medium)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::difficulty.eq(Difficulty::Medium))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     // `Book.forgotten` is `forgotten: nil`, the NULL label.
-    check("L83", &EBook::filter(EBook::last_read.is_null()).first(&tx).await.unwrap());
+    check(
+        "L83",
+        &EBook::filter(EBook::last_read.is_null())
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     check(
         "L84",
-        &david.related(EAuthor::unpublished_books).first(&tx).await.unwrap(),
+        &david
+            .related(EAuthor::unpublished_books)
+            .first(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -130,18 +158,48 @@ async fn enum__test_find_via_where_with_values() {
     // column takes the value itself.
     let published = BStatus::from_int(BStatus::Published.as_int()).unwrap();
     let written = BStatus::from_int(BStatus::Written.as_int()).unwrap();
-    check("L95", &EBook::filter(EBook::status.eq(published)).first(&tx).await.unwrap());
-    check("L96", &EBook::filter(EBook::status.eq(written)).first(&tx).await.unwrap());
+    check(
+        "L95",
+        &EBook::filter(EBook::status.eq(published))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L96",
+        &EBook::filter(EBook::status.eq(written))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     check(
         "L97",
-        &EBook::filter(EBook::status.in_list([published, published])).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.in_list([published, published]))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L98",
-        &EBook::filter(EBook::status.in_list([written, written])).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.in_list([written, written]))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
-    check("L99", &EBook::filter(EBook::status.ne(published)).first(&tx).await.unwrap());
-    check("L100", &EBook::filter(EBook::status.ne(written)).first(&tx).await.unwrap());
+    check(
+        "L99",
+        &EBook::filter(EBook::status.ne(published))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L100",
+        &EBook::filter(EBook::status.ne(written))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -155,11 +213,17 @@ async fn enum__test_find_via_where_with_symbols() {
     // `where(status: :prohibited)` (L123) names no variant: it does not compile (D254).
     check(
         "L116",
-        &EBook::filter(EBook::status.eq(BStatus::Published)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.eq(BStatus::Published))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L117",
-        &EBook::filter(EBook::status.eq(BStatus::Written)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.eq(BStatus::Written))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L118",
@@ -177,20 +241,38 @@ async fn enum__test_find_via_where_with_symbols() {
     );
     check(
         "L120",
-        &EBook::filter(EBook::status.ne(BStatus::Published)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.ne(BStatus::Published))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L121",
-        &EBook::filter(EBook::status.ne(BStatus::Written)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.ne(BStatus::Written))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
-    check("L122", &EBook::filter(EBook::last_read.is_null()).first(&tx).await.unwrap());
+    check(
+        "L122",
+        &EBook::filter(EBook::last_read.is_null())
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     check(
         "L124",
-        &EBook::filter(EBook::cover.eq(Cover::Soft)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::cover.eq(Cover::Soft))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L125",
-        &EBook::filter(EBook::cover.ne(Cover::Hard)).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::cover.ne(Cover::Hard))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -205,28 +287,70 @@ async fn enum__test_find_via_where_with_strings() {
     // A name cast to its value; `"prohibited"` (L136) has no value to cast to.
     let published = BStatus::from_name("published").unwrap();
     let written = BStatus::from_name("written").unwrap();
-    check("L129", &EBook::filter(EBook::status.eq(published)).first(&tx).await.unwrap());
-    check("L130", &EBook::filter(EBook::status.eq(written)).first(&tx).await.unwrap());
+    check(
+        "L129",
+        &EBook::filter(EBook::status.eq(published))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L130",
+        &EBook::filter(EBook::status.eq(written))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     check(
         "L131",
-        &EBook::filter(EBook::status.in_list([published, published])).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.in_list([published, published]))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L132",
-        &EBook::filter(EBook::status.in_list([written, written])).first(&tx).await.unwrap(),
+        &EBook::filter(EBook::status.in_list([written, written]))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
-    check("L133", &EBook::filter(EBook::status.ne(published)).first(&tx).await.unwrap());
-    check("L134", &EBook::filter(EBook::status.ne(written)).first(&tx).await.unwrap());
+    check(
+        "L133",
+        &EBook::filter(EBook::status.ne(published))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L134",
+        &EBook::filter(EBook::status.ne(written))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     // `where(last_read: "forgotten")`: the label of NULL.
-    check("L135", &EBook::filter(EBook::last_read.is_null()).first(&tx).await.unwrap());
+    check(
+        "L135",
+        &EBook::filter(EBook::last_read.is_null())
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn enum__test_build_from_scope() {
     let _cx = Cx::new(FIXTURES).await;
     let written = EBook::filter(EBook::status.eq(BStatus::Written)).build(EBook::new());
-    check("L157", &(written.get(EBook::status) == Some(BStatus::Written)));
-    check("L158", &(written.get(EBook::status) != Some(BStatus::Proposed)));
+    check(
+        "L157",
+        &(written.get(EBook::status) == Some(BStatus::Written)),
+    );
+    check(
+        "L158",
+        &(written.get(EBook::status) != Some(BStatus::Proposed)),
+    );
     let hard = PBook::filter(PBook::cover.eq(PCover::Hard)).build(PBook::new());
     check("L159", &(hard.get(PBook::cover) == Some(PCover::Hard)));
     check("L160", &(hard.get(PBook::cover) != Some(PCover::Soft)));
@@ -236,16 +360,35 @@ async fn enum__test_build_from_scope() {
 async fn enum__test_build_from_where() {
     let _cx = Cx::new(FIXTURES).await;
     // `where(status: Book.statuses[:written])`, `where(status: :written)`, `where(status: "written")`.
-    let by_value = EBook::filter(EBook::status.eq(BStatus::from_int(1).unwrap())).build(EBook::new());
-    check("L164", &(by_value.get(EBook::status) == Some(BStatus::Written)));
-    check("L165", &(by_value.get(EBook::status) != Some(BStatus::Proposed)));
+    let by_value =
+        EBook::filter(EBook::status.eq(BStatus::from_int(1).unwrap())).build(EBook::new());
+    check(
+        "L164",
+        &(by_value.get(EBook::status) == Some(BStatus::Written)),
+    );
+    check(
+        "L165",
+        &(by_value.get(EBook::status) != Some(BStatus::Proposed)),
+    );
     let by_symbol = EBook::filter(EBook::status.eq(BStatus::Written)).build(EBook::new());
-    check("L166", &(by_symbol.get(EBook::status) == Some(BStatus::Written)));
-    check("L167", &(by_symbol.get(EBook::status) != Some(BStatus::Proposed)));
+    check(
+        "L166",
+        &(by_symbol.get(EBook::status) == Some(BStatus::Written)),
+    );
+    check(
+        "L167",
+        &(by_symbol.get(EBook::status) != Some(BStatus::Proposed)),
+    );
     let by_string =
         EBook::filter(EBook::status.eq(BStatus::from_name("written").unwrap())).build(EBook::new());
-    check("L168", &(by_string.get(EBook::status) == Some(BStatus::Written)));
-    check("L169", &(by_string.get(EBook::status) != Some(BStatus::Proposed)));
+    check(
+        "L168",
+        &(by_string.get(EBook::status) == Some(BStatus::Written)),
+    );
+    check(
+        "L169",
+        &(by_string.get(EBook::status) != Some(BStatus::Proposed)),
+    );
 }
 
 #[tokio::test]
@@ -254,9 +397,19 @@ async fn enum__test_update_by_declaration() {
     let tx = cx.tx().await;
     // `@book.written!` and the other bang setters: one `update` each.
     let book = awdr(&tx).await;
-    let book = book.change().status(BStatus::Written).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .status(BStatus::Written)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L174", &(book.status == Some(BStatus::Written)));
-    let book = book.change().language(Language::English).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .language(Language::English)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L176", &(book.language == Some(Language::English)));
     let book = book
         .change()
@@ -264,7 +417,10 @@ async fn enum__test_update_by_declaration() {
         .update(&tx)
         .await
         .unwrap();
-    check("L178", &(book.author_visibility == Some(Visibility::Visible)));
+    check(
+        "L178",
+        &(book.author_visibility == Some(Visibility::Visible)),
+    );
     let book = book.change().cover(Cover::Hard).update(&tx).await.unwrap();
     check("L180", &(book.cover == Some(Cover::Hard)));
 }
@@ -274,7 +430,12 @@ async fn enum__test_update_by_setter() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
-    let book = book.change().status(BStatus::Written).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .status(BStatus::Written)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L185", &(book.status == Some(BStatus::Written)));
     let book = book.change().cover(Cover::Hard).update(&tx).await.unwrap();
     check("L187", &(book.cover == Some(Cover::Hard)));
@@ -286,9 +447,15 @@ async fn enum__test_direct_assignment() {
     let tx = cx.tx().await;
     // `@book.status = :written`: the changeset holds the assigned value.
     let change = awdr(&tx).await.change().status(BStatus::Written);
-    check("L197", &(change.attribute(EBook::status) == Some(BStatus::Written)));
+    check(
+        "L197",
+        &(change.attribute(EBook::status) == Some(BStatus::Written)),
+    );
     let change = change.cover(Cover::Hard);
-    check("L199", &(change.attribute(EBook::cover) == Some(Cover::Hard)));
+    check(
+        "L199",
+        &(change.attribute(EBook::cover) == Some(Cover::Hard)),
+    );
 }
 
 #[tokio::test]
@@ -299,9 +466,15 @@ async fn enum__test_assign_string_value() {
         .await
         .change()
         .status(BStatus::from_name("written").unwrap());
-    check("L204", &(change.attribute(EBook::status) == Some(BStatus::Written)));
+    check(
+        "L204",
+        &(change.attribute(EBook::status) == Some(BStatus::Written)),
+    );
     let change = change.cover(Cover::from_name("hard").unwrap());
-    check("L206", &(change.attribute(EBook::cover) == Some(Cover::Hard)));
+    check(
+        "L206",
+        &(change.attribute(EBook::cover) == Some(Cover::Hard)),
+    );
 }
 
 #[tokio::test]
@@ -397,7 +570,10 @@ async fn enum__test_enum_attribute_changed_from() {
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
     let (old_status, old_language) = (book.status, book.language);
-    let change = book.change().status(BStatus::Proposed).language(Language::French);
+    let change = book
+        .change()
+        .status(BStatus::Proposed)
+        .language(Language::French);
     // `attribute_changed?(:status, from: old_status)`
     let status_from = change.attribute_change(EBook::status).map(|(was, _)| was);
     check("L265", &(status_from == Some(old_status)));
@@ -411,7 +587,10 @@ async fn enum__test_enum_attribute_changed_from_old_status_to_new_status() {
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
     let (old_status, old_language) = (book.status, book.language);
-    let change = book.change().status(BStatus::Proposed).language(Language::French);
+    let change = book
+        .change()
+        .status(BStatus::Proposed)
+        .language(Language::French);
     let status = change.attribute_change(EBook::status);
     check(
         "L274",
@@ -525,11 +704,20 @@ async fn enum__test_constant_to_access_the_mapping() {
 async fn enum__test_building_new_objects_with_enum_scopes() {
     let _cx = Cx::new(FIXTURES).await;
     let written = EBook::filter(EBook::status.eq(BStatus::Written)).build(EBook::new());
-    check("L400", &(written.get(EBook::status) == Some(BStatus::Written)));
+    check(
+        "L400",
+        &(written.get(EBook::status) == Some(BStatus::Written)),
+    );
     let read = EBook::filter(EBook::last_read.eq(LastRead::Read)).build(EBook::new());
-    check("L401", &(read.get(EBook::last_read) == Some(LastRead::Read)));
+    check(
+        "L401",
+        &(read.get(EBook::last_read) == Some(LastRead::Read)),
+    );
     let spanish = EBook::filter(EBook::language.eq(Language::Spanish)).build(EBook::new());
-    check("L402", &(spanish.get(EBook::language) == Some(Language::Spanish)));
+    check(
+        "L402",
+        &(spanish.get(EBook::language) == Some(Language::Spanish)),
+    );
     let invisible =
         EBook::filter(EBook::illustrator_visibility.eq(Visibility::Invisible)).build(EBook::new());
     check(
@@ -574,7 +762,9 @@ async fn enum__test_attribute_for_database() {
     let book = awdr(&tx).await;
     check("L424", &book.status.map(|s| s.as_int()));
     check("L425", &book.status);
-    let change = book.change().status(BStatus::from_name("published").unwrap());
+    let change = book
+        .change()
+        .status(BStatus::from_name("published").unwrap());
     check("L429", &change.attribute(EBook::status).map(|s| s.as_int()));
     check("L430", &change.attribute(EBook::status));
 }
@@ -590,9 +780,15 @@ async fn enum__test_validate_uniqueness() {
         .create(&tx)
         .await
         .unwrap();
-    let written = UniqBook::new().status(Status1::Written).validate_with(&tx).await;
+    let written = UniqBook::new()
+        .status(Status1::Written)
+        .validate_with(&tx)
+        .await;
     check("L645", &written.is_ok());
-    let proposed = UniqBook::new().status(Status1::Proposed).validate_with(&tx).await;
+    let proposed = UniqBook::new()
+        .status(Status1::Proposed)
+        .validate_with(&tx)
+        .await;
     check("L647", &proposed.is_err());
 }
 
@@ -600,8 +796,17 @@ async fn enum__test_validate_uniqueness() {
 async fn enum__test_validate_inclusion_of_value_in_array() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    check("L657", &InclBook::new().status(Status1::Proposed).validate().is_err());
-    check("L659", &InclBook::new().status(Status1::Written).validate().is_ok());
+    check(
+        "L657",
+        &InclBook::new()
+            .status(Status1::Proposed)
+            .validate()
+            .is_err(),
+    );
+    check(
+        "L659",
+        &InclBook::new().status(Status1::Written).validate().is_ok(),
+    );
 }
 
 #[tokio::test]
@@ -667,7 +872,10 @@ async fn enum__test_enum_with_a_hash_with_symbol_values() {
         .await
         .unwrap();
     check("L758", &book.symbol_status);
-    check("L759", &(book.symbol_status == Some(SymbolStatus::Proposed)));
+    check(
+        "L759",
+        &(book.symbol_status == Some(SymbolStatus::Proposed)),
+    );
 }
 
 #[tokio::test]
@@ -675,10 +883,22 @@ async fn enum__test_query_state_by_predicate_with_prefix() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
-    check("L763", &(book.author_visibility == Some(Visibility::Visible)));
-    check("L764", &(book.author_visibility != Some(Visibility::Invisible)));
-    check("L765", &(book.illustrator_visibility == Some(Visibility::Visible)));
-    check("L766", &(book.illustrator_visibility != Some(Visibility::Invisible)));
+    check(
+        "L763",
+        &(book.author_visibility == Some(Visibility::Visible)),
+    );
+    check(
+        "L764",
+        &(book.author_visibility != Some(Visibility::Invisible)),
+    );
+    check(
+        "L765",
+        &(book.illustrator_visibility == Some(Visibility::Visible)),
+    );
+    check(
+        "L766",
+        &(book.illustrator_visibility != Some(Visibility::Invisible)),
+    );
 }
 
 #[tokio::test]
@@ -706,15 +926,30 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
-    let book = book.change().difficulty(Difficulty::Medium).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .difficulty(Difficulty::Medium)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L797", &(book.difficulty != Some(Difficulty::Easy)));
     check("L798", &(book.difficulty == Some(Difficulty::Medium)));
     check("L799", &(book.difficulty != Some(Difficulty::Hard)));
-    let book = book.change().difficulty(Difficulty::Easy).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .difficulty(Difficulty::Easy)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L802", &(book.difficulty == Some(Difficulty::Easy)));
     check("L803", &(book.difficulty != Some(Difficulty::Medium)));
     check("L804", &(book.difficulty != Some(Difficulty::Hard)));
-    let book = book.change().difficulty(Difficulty::Hard).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .difficulty(Difficulty::Hard)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L807", &(book.difficulty != Some(Difficulty::Easy)));
     check("L808", &(book.difficulty != Some(Difficulty::Medium)));
     check("L809", &(book.difficulty == Some(Difficulty::Hard)));
@@ -798,6 +1033,12 @@ async fn enum__test_mangling_collision_for_enum_names() {
     let _cx = Cx::new(FIXTURES).await;
     let computer =
         ZComputer::filter(ZComputer::timezone.eq(Zone::EtcGmtPlus1)).build(ZComputer::new());
-    check("L1008", &(computer.get(ZComputer::timezone) == Some(Zone::EtcGmtPlus1)));
-    check("L1009", &(computer.get(ZComputer::timezone) != Some(Zone::EtcGmtMinus1)));
+    check(
+        "L1008",
+        &(computer.get(ZComputer::timezone) == Some(Zone::EtcGmtPlus1)),
+    );
+    check(
+        "L1009",
+        &(computer.get(ZComputer::timezone) != Some(Zone::EtcGmtMinus1)),
+    );
 }

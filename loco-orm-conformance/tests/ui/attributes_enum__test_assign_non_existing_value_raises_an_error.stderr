@@ -1,0 +1,22 @@
+error[E0277]: column `book::status` is `BStatus`; it cannot be compared with `&str`
+  --> tests/ui/attributes_enum__test_assign_non_existing_value_raises_an_error.rs:21:26
+   |
+21 |     let _ = |book: Book| book.change().status("unknown");
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BStatus` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<book::status, BStatus>` is not implemented for `&str`
+help: the trait `loco_orm::expr::Operand<X, String>` is implemented for `&str`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,5 @@
+error: only `#[db_enum(text)]`, `#[db_enum(int)]` (and `crate = path`) are supported yet
+ --> tests/ui/attributes_enum__test_scopes_is_invalid_in_the_new_api.rs:7:16
+  |
+7 | #[db_enum(int, _scopes = false)]
+  |                ^^^^^^^
