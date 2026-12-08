@@ -441,7 +441,7 @@ area = "attributes"
 ruby = "test_dump,_load_and_dump_again_a_model"
 class = "StoreTest"
 kind = "test"
-status = "na(R9)"
+status = "na(R09)"
 decision = "D254"
 
 [[test]]
