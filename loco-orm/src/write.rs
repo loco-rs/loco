@@ -711,10 +711,10 @@ where
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
     if M::TOUCHES {
-        record.__touch_parents(None, db).await?;
+        record.__touch_parents(None, M::COUNTS, db).await?;
     }
     if M::COUNTS {
-        record.__count_parents(None, 1, db).await?;
+        record.__count_parents(None, 1, true, db).await?;
     }
     settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
     Ok(record)
@@ -874,7 +874,7 @@ where
             }
         }
         if P::TOUCHES {
-            touched.__touch_parents(None, db).await?;
+            touched.__touch_parents(None, false, db).await?;
         }
     }
     Ok(())
@@ -947,6 +947,74 @@ where
     P: Model,
     E: Executor,
 {
+    count_where_touch::<P, E>(column, filter, delta, None, db).await
+}
+
+/// `count_parent` for a relation that also has `touch` (D262): Rails sends ONE `UPDATE` for the
+/// counter, the stamps and the lock bump. A parent with callbacks to run (or a model without
+/// stamp columns, or one inside `no_touching`) keeps the two statements, touch first.
+#[doc(hidden)]
+pub async fn count_parent_touch<P, E>(
+    column: &'static str,
+    key: Option<P::Key>,
+    delta: i64,
+    extra: &[&'static str],
+    db: &E,
+) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, Some(extra), db).await
+}
+
+/// [`count_parent_touch`] for a `belongs_to` with `primary_key = col`.
+#[doc(hidden)]
+pub async fn count_parent_on_touch<P, K, E>(
+    column: &'static str,
+    key_col: &'static str,
+    key: Option<K>,
+    delta: i64,
+    extra: &[&'static str],
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    K: crate::types::SqlType,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    count_where_touch::<P, E>(column, filter, delta, Some(extra), db).await
+}
+
+async fn count_where_touch<P, E>(
+    column: &'static str,
+    filter: Node,
+    delta: i64,
+    touch: Option<&[&'static str]>,
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
+    let mut stamps: &[&'static str] = &[];
+    let mut stamp = false;
+    if let Some(extra) = touch {
+        let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
+        if touchable && listens_for::<P>() {
+            touch_rows_with::<P, E>(filter.clone(), extra, None, db).await?;
+        } else if touchable {
+            stamp = true;
+            stamps = extra;
+        }
+    }
     let info = P::COLUMNS.iter().find(|c| c.name == column);
     let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
     let amount = if wide {
@@ -973,6 +1041,14 @@ where
             .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
         let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
         sets.push((lock, bumped::<P>(lock, &current)));
+    }
+    if stamp {
+        let now = db.now();
+        for c in P::UPDATED_AT.iter().chain(stamps) {
+            if !sets.iter().any(|(name, _)| name == c) {
+                sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+            }
+        }
     }
     let ast = UpdateAst {
         table: P::TABLE,
@@ -2147,10 +2223,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             _ => decode_returned::<M>(&rows)?,
         };
         if M::TOUCHES && !no_touch {
-            stored.__touch_parents(Some(&record), db).await?;
+            stored.__touch_parents(Some(&record), false, db).await?;
         }
         if M::COUNTS {
-            stored.__count_parents(Some(&record), 0, db).await?;
+            stored.__count_parents(Some(&record), 0, !no_touch, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
@@ -2581,12 +2657,13 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
-            if M::TOUCHES {
-                record.__touch_parents(None, db).await?;
-            }
             // A force delete of a row already marked: its counters moved down at the soft delete.
-            if M::COUNTS && (soft.is_some() || !already_marked(record)) {
-                record.__count_parents(None, -1, db).await?;
+            let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
+            if M::TOUCHES {
+                record.__touch_parents(None, counted, db).await?;
+            }
+            if counted {
+                record.__count_parents(None, -1, true, db).await?;
             }
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
@@ -2683,7 +2760,7 @@ where
     if sets.is_empty() {
         // Nothing of its own to stamp: the touched record still touches what it points at.
         if M::TOUCHES {
-            record.__touch_parents(None, db).await?;
+            record.__touch_parents(None, false, db).await?;
         }
         return Ok(record.clone());
     }
@@ -2705,7 +2782,7 @@ where
     };
     if M::TOUCHES {
         // A touched record touches the parents (and owned rows) of its `touch` relations.
-        stored.__touch_parents(None, db).await?;
+        stored.__touch_parents(None, false, db).await?;
     }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
@@ -2873,7 +2950,7 @@ where
     let counts = M::COUNTS;
     let (stored, _) = changes.update_in(db).await?;
     if counts {
-        stored.__count_parents(None, 1, db).await?;
+        stored.__count_parents(None, 1, false, db).await?;
     }
     Ok(stored)
 }

@@ -1876,6 +1876,8 @@ separate feature (§5.1).
 
 `belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
 
+A `belongs_to` or `#[morph_to]` with both `touch` and `counter_cache` (`counter-touch-merge`, D262) is one `UPDATE` for the counter, the `updated_at` stamp, the named touch column and the parent's `#[lock_version]` bump (Rails' `update_counters(.., touch:)`): a create, a delete, or an update that moves the reference sends it for each parent it counts, and the touch of that write is not sent again. An update that moves no counter still touches alone. A parent with callbacks to run, or one inside `no_touching`, keeps the touch and the counter as two statements (touch first); a relation with a composite key keeps two statements.
+
 ### 6.7 Soft delete
 
 A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `SoftDelete`:

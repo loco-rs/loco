@@ -3014,6 +3014,37 @@ impl<'a> Generator<'a> {
             .iter()
             .filter(|r| r.touch)
             .map(|relation| {
+                // A relation with `touch` and `counter_cache` (D262): the counter `UPDATE` carries
+                // the stamp, so this touch runs only for a write that moves no counter.
+                let merged = relation.kind == RelationKind::BelongsTo
+                    && relation.counter_cache.is_some()
+                    && relation.foreign_key_rest.is_empty();
+                let fk_of = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let moved = if !merged {
+                    quote!(false)
+                } else if let Some(fty) = relation
+                    .primary_key
+                    .as_ref()
+                    .and_then(|_| self.fields.iter().find(|f| f.ident == fk_of).map(|f| f.ty.clone()))
+                {
+                    quote! {
+                        __old.is_some_and(|old| {
+                            #p::KeyField::<#fty>::key_option(&old.#fk_of) != #p::KeyField::<#fty>::key_option(&self.#fk_of)
+                        })
+                    }
+                } else {
+                    let target = &relation.target;
+                    quote! {
+                        __old.is_some_and(|old| {
+                            #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk_of)
+                                != #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk_of)
+                        })
+                    }
+                };
+                let body = (|| -> Tokens {
                 if relation.kind != RelationKind::BelongsTo {
                     let (module, rname) = (&self.module, &relation.name);
                     return quote! {
@@ -3071,6 +3102,12 @@ impl<'a> Generator<'a> {
                     )
                     .await?;
                 }
+                })();
+                if merged {
+                    quote! { if !(__counted || #moved) { #body } }
+                } else {
+                    body
+                }
             })
             .chain(self.fields.iter().filter_map(|field| {
                 let FieldKind::Morph(morph) = &field.kind else {
@@ -3127,7 +3164,7 @@ impl<'a> Generator<'a> {
                         }
                     }
                 });
-                Some(quote! {
+                let body = quote! {
                     {
                         let __current = #current;
                         let __previous = #previous;
@@ -3140,6 +3177,13 @@ impl<'a> Generator<'a> {
                             _ => {}
                         }
                     }
+                };
+                Some(if morph.counter_cache.is_some() {
+                    quote! {
+                        if !(__counted || __old.is_some_and(|old| old.#ident != self.#ident)) { #body }
+                    }
+                } else {
+                    body
                 })
             }))
             .collect::<Vec<_>>();
@@ -3156,6 +3200,15 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                let touch_cols = if relation.touch {
+                    match &relation.touch_column {
+                        Some(col) => quote! { &[#p::column_name(<#target>::#col)] },
+                        None => quote! { &[] },
+                    }
+                } else {
+                    quote! { &[] }
+                };
+                let merged = relation.touch;
                 if !relation.foreign_key_rest.is_empty() {
                     let new = composite_fk_key(&p, relation, quote!(self));
                     let was = composite_fk_key(&p, relation, quote!(__old));
@@ -3186,17 +3239,24 @@ impl<'a> Generator<'a> {
                             let __column = #p::counter_column::<#target, _>(<#target>::#column);
                             let __key = #p::column_name(<#target>::#pk);
                             let __new = #p::KeyField::<#fty>::key_option(&self.#fk);
+                            let __count_on = |__k: ::core::option::Option<#fty>, __d: i64| async move {
+                                if __merge && #merged {
+                                    #p::count_parent_on_touch::<#target, #fty, _>(__column, __key, __k, __d, #touch_cols, db).await
+                                } else {
+                                    #p::count_parent_on::<#target, #fty, _>(__column, __key, __k, __d, db).await
+                                }
+                            };
                             match (__delta, __old) {
                                 (0, ::core::option::Option::Some(__old)) => {
                                     let __was = #p::KeyField::<#fty>::key_option(&__old.#fk);
                                     if __was != __new {
-                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __was, -1, db).await?;
-                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, 1, db).await?;
+                                        __count_on(__was, -1).await?;
+                                        __count_on(__new, 1).await?;
                                     }
                                 }
                                 (0, ::core::option::Option::None) => {}
                                 (__sign, _) => {
-                                    #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, i64::from(__sign), db).await?;
+                                    __count_on(__new, i64::from(__sign)).await?;
                                 }
                             }
                         }
@@ -3206,17 +3266,24 @@ impl<'a> Generator<'a> {
                     {
                         let __column = #p::counter_column::<#target, _>(<#target>::#column);
                         let __new = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk);
+                        let __count = |__k: ::core::option::Option<<#target as #p::Keyed>::Key>, __d: i64| async move {
+                            if __merge && #merged {
+                                #p::count_parent_touch::<#target, _>(__column, __k, __d, #touch_cols, db).await
+                            } else {
+                                #p::count_parent::<#target, _>(__column, __k, __d, db).await
+                            }
+                        };
                         match (__delta, __old) {
                             (0, ::core::option::Option::Some(__old)) => {
                                 let __was = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&__old.#fk);
                                 if __was != __new {
-                                    #p::count_parent::<#target, _>(__column, __was, -1, db).await?;
-                                    #p::count_parent::<#target, _>(__column, __new, 1, db).await?;
+                                    __count(__was, -1).await?;
+                                    __count(__new, 1).await?;
                                 }
                             }
                             (0, ::core::option::Option::None) => {}
                             (__sign, _) => {
-                                #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
+                                __count(__new, i64::from(__sign)).await?;
                             }
                         }
                     }
@@ -3230,6 +3297,8 @@ impl<'a> Generator<'a> {
                 let column = morph.counter_cache.as_ref()?;
                 let ident = &field.ident;
                 let key_enum = &morph.key_enum;
+                let morph_touch = morph.touch;
+                let touch_columns = &morph.touch_columns;
                 let arms = |delta: Tokens| {
                     morph
                         .targets
@@ -3238,13 +3307,24 @@ impl<'a> Generator<'a> {
                             let (variant, ty) = (&target.variant, &target.ty);
                             quote! {
                                 #key_enum::#variant(__id) => {
-                                    #p::count_parent::<#ty, _>(
-                                        #p::counter_column::<#ty, _>(<#ty>::#column),
-                                        ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
-                                        #delta,
-                                        db,
-                                    )
-                                    .await?;
+                                    if __merge && #morph_touch {
+                                        #p::count_parent_touch::<#ty, _>(
+                                            #p::counter_column::<#ty, _>(<#ty>::#column),
+                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                            #delta,
+                                            &[#(#p::column_name(<#ty>::#touch_columns)),*],
+                                            db,
+                                        )
+                                        .await?;
+                                    } else {
+                                        #p::count_parent::<#ty, _>(
+                                            #p::counter_column::<#ty, _>(<#ty>::#column),
+                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                            #delta,
+                                            db,
+                                        )
+                                        .await?;
+                                    }
                                 }
                             }
                         })
@@ -3362,6 +3442,7 @@ impl<'a> Generator<'a> {
                     &self,
                     __old: ::core::option::Option<&Self>,
                     __delta: i8,
+                    __merge: bool,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -3401,6 +3482,7 @@ impl<'a> Generator<'a> {
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
+                    __counted: bool,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {

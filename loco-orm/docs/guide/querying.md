@@ -5434,18 +5434,6 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
 
-## 144. Write SQL, touches and the remaining STI rows (D262)
-
-**`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
-
-**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
-
-**Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
-
-**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
-
-`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
-
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5768,7 +5756,9 @@ The STI `type IN (...)` condition and the soft-delete term stay; only the target
 
 **Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
 
-`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
+**Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[morph_to(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
 ## 145. Reading a graph before it is saved
 

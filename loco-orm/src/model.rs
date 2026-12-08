@@ -226,11 +226,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TOUCHES: bool = false;
 
     /// Touch the parents of the `touch` relations: this record's, and `old`'s when it
-    /// pointed elsewhere before an update.
+    /// pointed elsewhere before an update. `counted`: a `__count_parents` call follows for this
+    /// write (create or delete), and it carries the stamp of a relation with both `touch` and
+    /// `counter_cache` (one `UPDATE`, D262).
     #[doc(hidden)]
     fn __touch_parents<E: Executor>(
         &self,
         _old: Option<&Self>,
+        _counted: bool,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
@@ -242,12 +245,15 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const COUNTS: bool = false;
 
     /// Move the counters of the parents: `delta` 1 for a create, -1 for a delete, 0 for an
-    /// update (then `old` is the record before it).
+    /// update (then `old` is the record before it). `merge`: the write also runs the touch of
+    /// `__touch_parents` (it skips the relations counted here), so the counter `UPDATE` of a
+    /// relation with both `touch` and `counter_cache` carries the stamp and the lock bump too.
     #[doc(hidden)]
     fn __count_parents<E: Executor>(
         &self,
         _old: Option<&Self>,
         _delta: i8,
+        _merge: bool,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }

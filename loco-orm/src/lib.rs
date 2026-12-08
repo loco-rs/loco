@@ -193,7 +193,7 @@ pub mod __private {
     pub use crate::write::StampColumns;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::{
-        count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
+        count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
