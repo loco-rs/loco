@@ -6250,7 +6250,7 @@ subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-a
 updates it as a record, so `before_update`, validations and `after_write` run per row. That is
 `Query::update_each`:
 
-```rust
+```rust,ignore
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
     .update_each(&tx, |c| c.title("adequaterecord"))
