@@ -11,8 +11,9 @@ area = "attributes"
 ruby = "test_a_class_can_be_registered_for_a_symbol"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_a_block_can_be_registered"
@@ -21,8 +22,9 @@ area = "attributes"
 ruby = "test_a_block_can_be_registered"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_filtering_by_adapter"
@@ -31,8 +33,9 @@ area = "attributes"
 ruby = "test_filtering_by_adapter"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_an_error_is_raised_if_both_a_generic_and_adapter_specific_type_match"
@@ -41,8 +44,9 @@ area = "attributes"
 ruby = "test_an_error_is_raised_if_both_a_generic_and_adapter_specific_type_match"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_a_generic_type_can_explicitly_override_an_adapter_specific_type"
@@ -51,8 +55,9 @@ area = "attributes"
 ruby = "test_a_generic_type_can_explicitly_override_an_adapter_specific_type"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_a_generic_type_can_explicitly_allow_an_adapter_type_to_be_used_instead"
@@ -61,8 +66,9 @@ area = "attributes"
 ruby = "test_a_generic_type_can_explicitly_allow_an_adapter_type_to_be_used_instead"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_a_reasonable_error_is_given_when_no_type_is_found"
@@ -71,8 +77,9 @@ area = "attributes"
 ruby = "test_a_reasonable_error_is_given_when_no_type_is_found"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_construct_args_are_passed_to_the_type"
@@ -81,8 +88,9 @@ area = "attributes"
 ruby = "test_construct_args_are_passed_to_the_type"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_registering_a_modifier"
@@ -91,8 +99,9 @@ area = "attributes"
 ruby = "test_registering_a_modifier"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_registering_multiple_modifiers"
@@ -101,8 +110,9 @@ area = "attributes"
 ruby = "test_registering_multiple_modifiers"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__adapter_specific_registry__test_registering_adapter_specific_modifiers"
@@ -111,5 +121,6 @@ area = "attributes"
 ruby = "test_registering_adapter_specific_modifiers"
 class = "ActiveRecord::AdapterSpecificRegistryTest"
 kind = "test"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]

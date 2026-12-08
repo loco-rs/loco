@@ -90,3 +90,20 @@ impl AtCpkOrder {
     /// `alias_attribute :id_value, :id` of a composite-key model.
     pub const id_value: at_cpk_order::id = at_cpk_order::id;
 }
+
+/// `Class.new(ActiveRecord::Base) { self.table_name = Topic.table_name; attribute :user_defined_text, :text; .. }`:
+/// attributes with no column.
+#[model(table = "topics")]
+pub struct UserDefined {
+    pub id: Id<UserDefined>,
+    #[transient]
+    pub user_defined_text: String,
+    #[transient]
+    pub user_defined_date: Date,
+    #[transient]
+    pub user_defined_datetime: NaiveDateTime,
+    #[transient]
+    pub user_defined_time: Time,
+    #[transient]
+    pub user_defined_json: serde_json::Value,
+}

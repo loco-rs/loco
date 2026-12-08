@@ -1,5 +1,5 @@
 //! Rows of unit AT (D254) triaged to a known gap (attributes, `composed_of` assignment); see
-//! `research/orm-eval/state/GAPS-AT-attributes.md`.
+//! `research/orm-eval/state/GAPS-PP.md`.
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 
 fn gap(slug: &str) -> bool {
@@ -211,90 +211,3 @@ async fn attributes__test_nonexistent_attribute() {
     unreachable!("known gap: virtual-attributes");
 }
 
-#[tokio::test]
-async fn aggregations__test_change_single_value_object() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_inferred_mapping() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_allow_nil_gps_set_to_nil() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_allow_nil_set_address_attributes_to_nil() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_allow_nil_address_set_to_nil() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_nil_assignment_results_in_nil() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_nil_is_true() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_do_not_run_the_converter_when_nil_was_set() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_custom_converter() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_assigning_hash_to_custom_converter() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}
-
-#[tokio::test]
-async fn aggregations__test_value_object_with_hash_mapping_assignment_changes_model_attributes() {
-    if gap("composed-assign") {
-        return;
-    }
-    unreachable!("known gap: composed-assign");
-}

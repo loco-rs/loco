@@ -81,8 +81,9 @@ area = "attributes"
 ruby = "test_overriding_a_read_accessor"
 class = "StoreTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:port"]
 
 [[test]]
 id = "store__test_overriding_a_read_accessor_using_super"
@@ -91,8 +92,9 @@ area = "attributes"
 ruby = "test_overriding_a_read_accessor_using_super"
 class = "StoreTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:port"]
 
 [[test]]
 id = "store__test_updating_the_store_will_mark_it_as_changed"
@@ -271,8 +273,9 @@ area = "attributes"
 ruby = "test_overriding_a_write_accessor"
 class = "StoreTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:port"]
 
 [[test]]
 id = "store__test_overriding_a_write_accessor_using_super"
@@ -281,8 +284,9 @@ area = "attributes"
 ruby = "test_overriding_a_write_accessor_using_super"
 class = "StoreTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:port"]
 
 [[test]]
 id = "store__test_preserve_store_attributes_data_in_hashwithindifferentaccess_format_without_any_conversion"

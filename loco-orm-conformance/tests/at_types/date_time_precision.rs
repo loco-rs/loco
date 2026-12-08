@@ -7,7 +7,7 @@
 //! "x", null: false` is `t.datetime("x");` (`t.timestamp` on PostgreSQL, where `timestamps()`
 //! is `timestamptz`), the absence of `.null()` being `null: false` (`check_match`, D129).
 //! The assignment-truncation and formatting rows need a per-column precision cast on
-//! the model field and the builder's range check (GAPS-AT-types).
+//! the model field and the builder's range check (research/orm-eval/state/GAPS-PP.md).
 use loco_orm::migrate::DumpOptions;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;

@@ -10,7 +10,7 @@
 #![allow(missing_docs, non_upper_case_globals)]
 
 use loco_orm::prelude::*;
-use loco_orm::{AggregateInfo, Composed};
+use loco_orm::{AggregateInfo, Composed, ComposedNil, ComposedWrite, Part};
 
 /// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
 #[model(table = "edges", key = none, implicit_order = [source_id])]
@@ -172,6 +172,46 @@ impl Composed<Customer> for GpsLocation {
         AggregateInfo::new::<Customer, Self>("gps_location")
             .map(Customer::gps_location, "gps_location")
             .allow_nil()
+    }
+}
+
+// `customer.address = value` writes every mapped column (D254).
+impl ComposedWrite<Customer> for Address {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![
+            Part::new(Customer::address_street, self.street.clone()),
+            Part::new(Customer::address_city, self.city.clone()),
+            Part::new(Customer::address_country, self.country.clone()),
+        ]
+    }
+}
+
+/// `allow_nil: true`: `customer.address = nil`.
+impl ComposedNil<Customer> for Address {
+    fn nil() -> Vec<Part<Customer>> {
+        vec![
+            Part::null(Customer::address_street),
+            Part::null(Customer::address_city),
+            Part::null(Customer::address_country),
+        ]
+    }
+}
+
+impl ComposedWrite<Customer> for Money {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![Part::new(Customer::balance, self.amount)]
+    }
+}
+
+impl ComposedWrite<Customer> for GpsLocation {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![Part::new(Customer::gps_location, self.gps_location.clone())]
+    }
+}
+
+impl ComposedNil<Customer> for GpsLocation {
+    fn nil() -> Vec<Part<Customer>> {
+        vec![Part::null(Customer::gps_location)]
     }
 }
 

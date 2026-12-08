@@ -45,12 +45,15 @@ pub fn empty_array() -> Json<Vec<String>> {
 
 macro_rules! topic {
     ($(#[$doc:meta])* $name:ident, $content:ty $(, generate = $gen:ident)?) => {
-        topic!(@model $(#[$doc])* $name, $content, String $(, $gen)?);
+        topic!(@model $(#[$doc])* $name, $content, Option<String>, Option<Vec<u8>> $(, $gen)?);
     };
     ($(#[$doc:meta])* $name:ident, $content:ty, important = $imp:ty) => {
-        topic!(@model $(#[$doc])* $name, $content, $imp);
+        topic!(@model $(#[$doc])* $name, $content, $imp, Option<Vec<u8>>);
     };
-    (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty $(, $gen:ident)?) => {
+    ($(#[$doc:meta])* $name:ident, $content:ty, binary = $bin:ty) => {
+        topic!(@model $(#[$doc])* $name, $content, Option<String>, $bin);
+    };
+    (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty, $bin:ty $(, $gen:ident)?) => {
         $(#[$doc])*
         #[model(table = "topics")]
         pub struct $name {
@@ -62,9 +65,9 @@ macro_rules! topic {
             pub bonus_time: Option<Time>,
             pub last_read: Option<Date>,
             $(#[column(generate = $gen)])?
-            pub content: Option<Json<$content>>,
-            pub important: Option<$imp>,
-            pub binary_content: Option<Vec<u8>>,
+            pub content: $content,
+            pub important: $imp,
+            pub binary_content: $bin,
             #[column(default)]
             pub approved: Option<bool>,
             #[column(default)]
@@ -82,69 +85,106 @@ macro_rules! topic {
             #[timestamp(updated)]
             pub updated_at: Option<NaiveDateTime>,
         }
-        loco_orm_conformance::ser_model!($name);
     };
 }
 
 topic!(
     /// `Topic` with `serialize :content` (no class constraint).
     AnyTopic,
-    Value
+    Option<Json<Value>>
 );
 topic!(
     /// `Topic.serialize("content", type: MyObject)`.
     MyTopic,
-    MyObject
+    Option<Json<MyObject>>
 );
 topic!(
     /// `Topic.serialize(:content, type: Hash)`.
     HashTopic,
-    Hash
+    Option<Serialized<Hash>>
 );
 topic!(
     /// `Topic.serialize(:content, type: Hash)` on a subclass of an abstract class.
     AbstractSubTopic,
-    Hash
+    Option<Json<Hash>>
 );
 topic!(
     /// `Topic.serialize :content, coder: JSON, type: Hash`: a new record holds `{}`.
     EmptyHashTopic,
-    Hash,
+    Option<Json<Hash>>,
     generate = empty_hash
 );
 topic!(
     /// `serialize(:content, type: Hash, default: { key: "value" })`.
     DefaultedTopic,
-    Hash,
+    Option<Json<Hash>>,
     generate = key_value
 );
 topic!(
     /// `attribute :content, default: { key: "value" }` and then `serialize :content, type: Hash`.
     CustomDefaultTopic,
-    Hash,
+    Option<Json<Hash>>,
     generate = key_value
 );
 topic!(
-    /// `Topic.serialize(:content, type: Array)`.
+    /// `Topic.serialize(:content, type: Hash)` in a run where an earlier test had declared
+    /// `serialize(:binary_content, type: Array)` on the shared `Topic` class.
+    BinaryArrayHashTopic,
+    Option<Serialized<Hash>>,
+    binary = Option<SerializedBlob<Array>>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Array)`, and `binary_content` an Array document (an earlier
+    /// test of the run declared it).
     ArrayTopic,
-    Array
+    Option<Json<Array>>,
+    binary = Option<SerializedBlob<Array>>
 );
 topic!(
     /// `Topic.serialize("content", type: String)`.
     StringTopic,
-    String
+    Option<Json<String>>
 );
 topic!(
     /// `serialize :content`, holding a `Time`.
     TimeTopic,
-    NaiveDateTime
+    Option<Json<NaiveDateTime>>
 );
 topic!(
     /// `ImportantTopic < Topic`: `serialize :important, type: Hash` on top of `serialize :content, type: Hash`.
     ImportantTopic,
-    Hash,
-    important = Json<Hash>
+    Option<Json<Hash>>,
+    important = Option<Json<Hash>>
 );
+
+loco_orm_conformance::ser_model!(
+    AnyTopic,
+    MyTopic,
+    HashTopic,
+    AbstractSubTopic,
+    EmptyHashTopic,
+    DefaultedTopic,
+    CustomDefaultTopic,
+    StringTopic,
+    TimeTopic,
+    ImportantTopic
+);
+
+/// A topic whose `binary_content` is an Array document: Ruby shows the document, the column
+/// holds its bytes.
+macro_rules! ser_array_blob {
+    ($($t:ty),+) => {$(
+        impl loco_orm_conformance::ser::Ser for $t {
+            fn ser(&self) -> Value {
+                let mut record = loco_orm_conformance::ser::record(self);
+                record["attributes"]["binary_content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.binary_content);
+                record
+            }
+        }
+    )+};
+}
+ser_array_blob!(ArrayTopic, BinaryArrayHashTopic);
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
 #[model(table = "topics")]
@@ -211,26 +251,6 @@ pub fn sym_hash(content: &Option<Json<Hash>>, sym_values: bool) -> Value {
                 .collect(),
         ),
     }
-}
-
-/// A `type: Hash` attribute reads NULL as `{}`.
-pub fn hash_or_empty(content: &Option<Json<Hash>>) -> Value {
-    serde_json::to_value(content.as_ref().map_or_else(Hash::new, |j| j.0.clone()))
-        .unwrap_or(Value::Null)
-}
-
-/// A `type: Array` attribute reads NULL as `[]`.
-pub fn array_or_empty(content: &Option<Json<Array>>) -> Value {
-    serde_json::to_value(content.as_ref().map_or_else(Array::new, |j| j.0.clone()))
-        .unwrap_or(Value::Null)
-}
-
-/// `binary_content` of a run in which an earlier test had declared `serialize(:binary_content,
-/// type: Array)` on the shared `Topic` class: the blob is an Array document, NULL reads `[]`.
-pub fn binary_array(blob: &Option<Vec<u8>>) -> Value {
-    blob.as_ref()
-        .and_then(|b| serde_json::from_slice(b).ok())
-        .unwrap_or_else(|| json!([]))
 }
 
 /// A record in Ruby's reading: `attributes` named here replace the model's raw column value.

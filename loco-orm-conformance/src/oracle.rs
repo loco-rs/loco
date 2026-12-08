@@ -734,6 +734,7 @@ fn expected_of(a: &Value) -> Expected {
                 return Expected::Skip(format!("volatile ({p})"));
             }
             if let Some(rest) = p.strip_prefix(root) {
+                mask_date_sibling(&mut v, rest);
                 mask(&mut v, rest);
             } else if root == "value" {
                 mask_timestamps_like_expected(&mut v, p);
@@ -776,6 +777,34 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
             if cell.is_string() {
                 *cell = json!({ "__masked": true });
             }
+        }
+    }
+}
+
+/// A date column (`updated_on`) that sits beside a volatile timestamp (`updated_at`) in the same
+/// row and holds that timestamp's day is the recording day, not a fixed value: the shared
+/// fixtures hold their own date. Narrow: only `<name>_on` next to a volatile `<name>_at`, only
+/// when it equals the day of the recorded `<name>_at`.
+fn mask_date_sibling(v: &mut Value, path: &str) {
+    let Some((head, at)) = path.rsplit_once('.') else {
+        return;
+    };
+    let Some(name) = at.strip_suffix("_at") else {
+        return;
+    };
+    let ptr = head.replace('.', "/").replace('[', "/").replace(']', "");
+    let Some(row) = v.pointer_mut(&ptr).and_then(Value::as_object_mut) else {
+        return;
+    };
+    let day = row
+        .get(at)
+        .and_then(Value::as_str)
+        .and_then(|t| t.get(..10))
+        .map(str::to_owned);
+    let on = format!("{name}_on");
+    if let (Some(day), Some(cell)) = (day, row.get_mut(&on)) {
+        if cell.as_str() == Some(day.as_str()) {
+            *cell = json!({ "__masked": true });
         }
     }
 }

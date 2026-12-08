@@ -1,6 +1,6 @@
 // enum_test.rb:309 `@book.status = :unknown` raises `ArgumentError` ("'unknown' is not a valid
-// status"). The changeset setter takes the enum, so a name that is not one of its variants is a
-// type error.
+// status"). The changeset setter takes the enum, so a variant that does not exist is the
+// missing item: the enum's variants are closed.
 
 use loco_orm::prelude::*;
 
@@ -18,5 +18,7 @@ pub struct Book {
 }
 
 fn main() {
-    let _ = |book: Book| book.change().status("unknown");
+    let _ = |book: Book| book.change().status(BStatus::Unknown);
 }
+
+// probe-expects: E0599
