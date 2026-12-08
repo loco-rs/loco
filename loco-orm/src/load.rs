@@ -626,7 +626,10 @@ pub(crate) fn split_bind(key: Bind) -> Vec<Bind> {
 /// `table.column = bind` for each pair, `AND`ed (Rails' text for a composite key).
 fn eq_sets(table: &'static str, sets: Vec<(&'static str, Bind)>) -> Node {
     sets.into_iter()
-        .map(|(c, b)| Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)))
+        .map(|(c, b)| match b {
+            Bind::Null(_) => Node::IsNull(Box::new(Node::column(table, c))),
+            b => Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)),
+        })
         .reduce(Node::and)
         .unwrap_or(Node::Bind(Bind::Bool(true)))
 }

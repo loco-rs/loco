@@ -1,0 +1,5 @@
+error: a field appears twice in `query_constraints`
+ --> tests/ui/kq_constraints_duplicate.rs:3:62
+  |
+3 | #[model(table = "ui_comments", query_constraints = (blog_id, blog_id))]
+  |                                                              ^^^^^^^
