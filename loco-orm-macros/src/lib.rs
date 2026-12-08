@@ -5210,8 +5210,42 @@ impl<'a> Generator<'a> {
                 }
             }
         };
+        // The same relation joined into a parent's `eager_load` (EP, D248) reads like an include.
+        let nested_impls = if is_include {
+            quote! {
+                impl #loader_generics __ser_head for #p::JoinedNested<#head>
+                where
+                    #loader_where
+                    #head: #p::Load<#model>,
+                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
+                {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        __value: &<Self as #p::Load<#model>>::Value,
+                        __map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        __map.serialize_entry(#relation_text, __value)
+                    }
+                }
+
+                impl #generics #has<#p::Here> for (#p::JoinedNested<#head>, T)
+                where
+                    #head_bounds
+                {
+                    type Item = #item;
+                    fn __get(
+                        __values: &<Self as #p::LoadSet<#model>>::Values,
+                    ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                        &__values.0
+                    }
+                }
+            }
+        } else {
+            quote!()
+        };
         quote! {
             #ser_head
+
+            #nested_impls
 
             #[doc(hidden)]
             #[diagnostic::on_unimplemented(message = #message, label = #label)]
@@ -5440,6 +5474,10 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl #p::EagerStep for #optional_ident {
+                type Step<S: #p::ScopeOf> = S;
+            }
+
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
@@ -5527,6 +5565,10 @@ impl<'a> Generator<'a> {
             }
 
             #optional_items
+
+            impl #p::EagerStep for #ident {
+                type Step<S: #p::ScopeOf> = S;
+            }
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;

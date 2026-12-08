@@ -432,6 +432,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_transaction()
     }
 
+    fn __in_block(&self) -> bool {
+        self.inner.__in_block()
+    }
+
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.inner.__later(key, columns, statement)
     }
