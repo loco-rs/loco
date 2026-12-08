@@ -329,6 +329,8 @@ struct ModelArgs {
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
+    /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
+    filter: Option<Vec<Expr>>,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -499,6 +501,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         no_record_timestamps: false,
         validators: Vec::new(),
         sti: None,
+        filter: None,
     };
     if args.is_empty() {
         return Ok(out);
@@ -523,6 +526,15 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("filter_attributes", Meta::NameValue(pair)) => {
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains(\"token\")]`; `[]` filters nothing",
+                    ));
+                };
+                out.filter = Some(list.elems.iter().cloned().collect());
+            }
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(
@@ -2423,6 +2435,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
+    let debug = debug_impl(&item, &fields, args.krate.as_ref());
     let generator = Generator::new(
         &item,
         &args,
@@ -2437,10 +2450,44 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generated = generator.generate()?;
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
-        #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
+        #[derive(::core::clone::Clone, ::core::cmp::PartialEq)]
         #item
+        #debug
         #generated
     })
+}
+
+/// The `Debug` of a model (D254): the derived output, one `Show` hook per column for `filter_attributes`.
+fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
+    let krate = crate_tokens(krate);
+    let p = quote!(#krate::__private);
+    let model = &item.ident;
+    let name = model.to_string();
+    let Fields::Named(named) = &item.fields else {
+        return quote!();
+    };
+    let steps = named.named.iter().filter_map(|field| {
+        let ident = field.ident.as_ref()?;
+        let label = ident.to_string();
+        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
+        Some(match fields.iter().find(|f| f.ident == *ident) {
+            Some(f) if f.nullable => {
+                quote! { __d.field(#label, &__active.show_opt(#label, &self.#ident)); }
+            }
+            Some(_) => quote! { __d.field(#label, &__active.show(#label, &self.#ident)); },
+            None => quote! { __d.field(#label, &self.#ident); },
+        })
+    });
+    quote! {
+        impl ::core::fmt::Debug for #model {
+            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let __active = #p::ActiveFilters::<#model>::of();
+                let mut __d = __f.debug_struct(#name);
+                #(#steps)*
+                __d.finish()
+            }
+        }
+    }
 }
 
 struct Generator<'a> {
@@ -2477,6 +2524,7 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    filter: Option<Vec<Expr>>,
 }
 
 impl<'a> Generator<'a> {
@@ -2526,6 +2574,7 @@ impl<'a> Generator<'a> {
             validators: args.validators.clone(),
             params: args.params,
             sti,
+            filter: args.filter.clone(),
             sti_within: args
                 .sti
                 .as_ref()
@@ -3717,6 +3766,17 @@ impl<'a> Generator<'a> {
             Err(e) => return e.to_compile_error(),
         };
         let implicit_only = self.implicit_only;
+        let filters = self.filter.as_ref().map(|list| {
+            quote! {
+                fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
+                    static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
+                        ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(
+                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
+                    )
+                }
+            }
+        });
         let record_ts = !self.no_record_timestamps;
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
@@ -3866,6 +3926,8 @@ impl<'a> Generator<'a> {
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+
+                #filters
 
                 type Write = #write_kind;
                 #scoped
