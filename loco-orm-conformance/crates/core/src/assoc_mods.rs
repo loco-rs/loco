@@ -1,0 +1,9 @@
+//! `ar::assoc::*` modules compiled in the core crate (D268).
+
+pub use crate::ar_base::assoc::*;
+
+#[path = "../../../src/ar/assoc/a5.rs"]
+pub mod a5;
+
+#[path = "../../../src/ar/assoc/s1.rs"]
+pub mod s1;

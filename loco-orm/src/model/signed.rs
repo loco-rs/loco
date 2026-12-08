@@ -92,7 +92,7 @@ where
         options: Signing,
         db: &E,
     ) -> impl Future<Output = Result<Option<Self>>> + Send {
-        Self::query().find_signed_with(token, options, db)
+        crate::query::Query::<Self>::new().find_signed_with(token, options, db)
     }
 
     /// `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify,
@@ -107,7 +107,7 @@ where
         options: Signing,
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
-        Self::query().find_signed_or_fail_with(token, options, db)
+        crate::query::Query::<Self>::new().find_signed_or_fail_with(token, options, db)
     }
 }
 
@@ -269,7 +269,7 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Option<Self>>> + Send {
-        Self::query().find_by_token_for::<P, E>(token, db)
+        crate::query::Query::<Self>::new().find_by_token_for::<P, E>(token, db)
     }
 
     /// `Model.find_by_token_for!(:purpose, token)`.
@@ -277,7 +277,7 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
-        Self::query().find_by_token_for_or_fail::<P, E>(token, db)
+        crate::query::Query::<Self>::new().find_by_token_for_or_fail::<P, E>(token, db)
     }
 }
 

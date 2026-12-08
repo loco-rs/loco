@@ -1,0 +1,16 @@
+error[E0271]: type mismatch resolving `<[Category; 1] as IntoIterator>::Item == Author`
+  --> tests/ui/associations__test_preload_wont_set_the_wrong_target.rs:25:59
+   |
+25 |     Preloader::on(vec![post]).with(Post::author.available([other])).run(db).await?;
+   |                                                 --------- ^^^^^^^ expected `Author`, found `Category`
+   |                                                 |
+   |                                                 required by a bound introduced by this call
+   |
+note: required by a bound in `available`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |     fn available<P>(self, pool: P) -> Include<Self, ()>
+   |        --------- required by a bound in this associated function
+...
+   |         P: IntoIterator<Item = Self::Target>,
+   |                         ^^^^^^^^^^^^^^^^^^^ required by this bound in `RelationOps::available`

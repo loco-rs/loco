@@ -161,7 +161,7 @@ async fn query_logs__test_update_is_commented() {
     // The block is `Dashboard.first` then the save: SELECT, SAVEPOINT, UPDATE, RELEASE.
     let seen = Everything::watch(cx.db());
     let outcome: loco_orm::Result<()> = async {
-        let record = Dashboard::query().first(&tx).await?.ok_or(loco_orm::Error::NotFound { model: "Dashboard" })?;
+        let record = Dashboard::query().first(&tx).await?.ok_or(loco_orm::Error::NotFound { model: "Dashboard", lookup: None })?;
         let sp = tx.begin_savepoint().await?;
         record.change().name("New name").update(&sp).await?;
         sp.release().await

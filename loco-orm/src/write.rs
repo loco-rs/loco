@@ -12,7 +12,7 @@ pub use assoc::{
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, SetIds, Through};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -126,7 +126,7 @@ fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
 /// The `WHERE` of a write to one record; `with_lock` leaves the lock version out (a delete
 /// that already checked it before its dependents moved it).
 fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node {
-    let mut key = key_filter::<M>(&record.key());
+    let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
         && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())
@@ -153,7 +153,7 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
 fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
     match rows.first() {
         Some(row) => M::__from_row(row, 0),
-        None => Err(Error::NotFound { model: M::NAME }),
+        None => Err(Error::not_found(M::NAME)),
     }
 }
 
@@ -411,7 +411,8 @@ pub(crate) fn valid_record<M: Model>(
 }
 
 /// [`valid_record`] in the contexts of `mask` (0: the update context).
-pub(crate) fn valid_record_in<M: Model>(
+#[doc(hidden)]
+pub fn valid_record_in<M: Model>(
     record: &M,
     mask: u64,
 ) -> Result<(), crate::error::ValidationErrors> {
@@ -748,7 +749,11 @@ where
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
-        // this call recursive through the touched rows' own `touch` parents.
+        // this call recursive through the touched rows' own `touch` parents. The recursion ends
+        // where Rails' does: a touched row's `touch` parent key is `NULL` (the root has no parent)
+        // or the parent row is gone. Like Rails there is no cycle guard, so a parent chain that
+        // loops back on itself would not end; the three-deep `Node` chain is
+        // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
         Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), db)).await?;
     }
@@ -1591,7 +1596,7 @@ impl<M: Writable + Keyed> InsertMany<M> {
         let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
         fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
             Some(key) => Ok(key),
-            None => Err(Error::NotFound { model: M::NAME }),
+            None => Err(Error::not_found(M::NAME)),
         })
         .await
     }
@@ -2055,7 +2060,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             ..
         } = self;
         let Target::Record(record) = target else {
-            return Err(Error::NotFound { model: M::NAME });
+            return Err(Error::not_found(M::NAME));
         };
         if db.__suppressed(M::TABLE) {
             return Err(Error::Suppressed { model: M::NAME });
@@ -2523,6 +2528,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
+        record.__before_delete_in(db).await?;
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record)?;
         }
@@ -2573,7 +2579,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
     };
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
-        0 => Err(Error::NotFound { model: M::NAME }),
+        0 => Err(Error::not_found(M::NAME)),
         _ => {
             if M::TOUCHES {
                 record.__touch_parents(None, db).await?;

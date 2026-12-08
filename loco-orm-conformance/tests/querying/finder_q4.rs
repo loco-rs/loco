@@ -585,7 +585,7 @@ async fn finder__test_find_one_message_on_primary_key() {
     let missing = loco_orm_conformance::models::Car::find(Id::new(0), &tx).await;
     check_err("L1906", &missing);
     let model = match &missing {
-        Err(Error::NotFound { model }) => *model,
+        Err(Error::NotFound { model, .. }) => *model,
         _ => "",
     };
     check("L1911", &model);
