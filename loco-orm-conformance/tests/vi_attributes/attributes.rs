@@ -8,7 +8,6 @@ use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
 use loco_orm::types::{Attr, AttributeType, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
 use loco_orm_conformance::ar::vi::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// Type-object rows (`type_for_attribute(..)` identity: L100, L115, L336) are recorded opaque by
@@ -36,10 +35,6 @@ where
 
 /// `assert_kind_of Klass, value`: the compiler holds the value to the type.
 fn kind_of<T>(_value: Option<T>) {}
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 /// `Klass.type_for_attribute("..").limit` of the column as the database has it, read from the
 /// table and column of the field's own model.
@@ -385,24 +380,6 @@ async fn attributes__test_overloading_properties_does_not_attribute_method_order
     // `attribute_names` is the columns, then the attributes no column backs.
     let _cx = Cx::new(&[]).await;
     check("L183", &ViOverloaded::attribute_names());
-}
-
-#[tokio::test]
-async fn attributes__test_array_types_can_be_specified() {
-    // `OID::Array.new(Type::String.new(limit: 50))`: Ruby type objects compared for equality
-    if gap("attribute-type-objects") {
-        return;
-    }
-    unreachable!("known gap: attribute-type-objects");
-}
-
-#[tokio::test]
-async fn attributes__test_range_types_can_be_specified() {
-    // `OID::Range.new(Type::Integer.new)`: Ruby type objects compared for equality
-    if gap("attribute-type-objects") {
-        return;
-    }
-    unreachable!("known gap: attribute-type-objects");
 }
 
 #[tokio::test]
