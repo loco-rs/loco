@@ -17,7 +17,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | 1 | MS D247 r3 | `d8eb287a` | ACCEPT, full verify green |
 | 2 | VI D249/D266 | `f4526748` | ACCEPT, full verify green |
 | 3 | HY D260 | `96466c85` (-> `9809c41a` ACCEPT if its verify is green) | ACCEPT, full verify green -> verify 76 |
-| 4 | SC D246 | `342491a4` | FIX applied; re-review after its full verify |
+| 4 | SC D246 | `a631fcb7`+ (342491a4 FIX applied; items a-d done, e next) | review after its full verify |
 | 5 | BM D255 | `093132ad` (693011bb red: bad toml union) | review running; full verify rerunning |
 | 7 | VI D266 r2 | `817058ff` | ACCEPT (nits sent); full verify running -> verify 76 |
 | 8 | MI D262 r3 | `b7d11214` | ACCEPT (uniqueness STI ports), full verify green -> verify 76 |
