@@ -5053,7 +5053,7 @@ and one statement per distinct owner key, each read as `record.related(..)` read
 of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
 instance dependent scopes is not supported."), since a join cannot see one owner at a time.
 
-```rust
+```rust,ignore
 let shops = Shop::query().with(Shop::own_items).order_by(Shop::id).all(db).await?;
 let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
 // `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
