@@ -214,7 +214,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let post = Post::new().create(db).await?;
     post.assoc(Post::marks).create(Mark::new(), db).await?;
     assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "has_many create counts once");
-    let direct = Mark::new().markable(&post).create(db).await?;
+    let direct = Mark::new().markable(post.id).create(db).await?;
     assert_eq!(Post::find(post.id, db).await?.marks_count, Some(2), "the child's own counter counts once");
     direct.delete(db).await?;
     assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "destroy moves it once");
