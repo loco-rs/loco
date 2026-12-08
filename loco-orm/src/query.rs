@@ -21,7 +21,7 @@ pub use batches::{
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, Correlated, InQuery, Locked};
+pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Correlated, InQuery, Locked, Part};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
