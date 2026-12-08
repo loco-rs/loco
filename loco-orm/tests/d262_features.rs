@@ -131,8 +131,16 @@ async fn unbounded_decimal_column_declares_numeric() {
 #[model(table = "d262_boards")]
 pub struct Board {
     pub id: Id<Board>,
+    pub pinned_at: Option<NaiveDateTime>,
     #[timestamp(updated)]
     pub updated_at: NaiveDateTime,
+}
+
+#[model(table = "d262_pins")]
+#[belongs_to(board: Board, foreign_key = board_id, touch = pinned_at)]
+pub struct Pin {
+    pub id: Id<Pin>,
+    pub board_id: Option<Id<Board>>,
 }
 
 #[model(table = "d262_cards")]
@@ -152,15 +160,18 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         };
         for ddl in [
             "DROP TABLE IF EXISTS d262_cards".to_owned(),
+            "DROP TABLE IF EXISTS d262_pins".to_owned(),
             "DROP TABLE IF EXISTS d262_boards".to_owned(),
-            format!("CREATE TABLE d262_boards (id {pk}, updated_at {ts} NOT NULL)"),
+            format!("CREATE TABLE d262_boards (id {pk}, pinned_at {ts}, updated_at {ts} NOT NULL)"),
             format!("CREATE TABLE d262_cards (id {pk}, board_id bigint)"),
+            format!("CREATE TABLE d262_pins (id {pk}, board_id bigint)"),
         ] {
             raw::execute(&ddl).run(&db).await.unwrap();
         }
         let board = Board::new().create(&db).await.unwrap();
         let one = Card::new().board_id(board.id).create(&db).await.unwrap();
         let two = Card::new().board_id(board.id).create(&db).await.unwrap();
+        let pin = Pin::new().board_id(board.id).create(&db).await.unwrap();
 
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
@@ -206,9 +217,38 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         .unwrap();
         assert_eq!(board_updates(), 3);
 
+        // Touches that name different columns are one `UPDATE` with their union, stamped once.
+        let before_union = board_updates();
+        let last_sql = || seen.lock().unwrap().iter().rev().find(|s| s.starts_with("UPDATE \"d262_boards\"")).cloned().unwrap();
+        db.transaction(async |tx| {
+            one.touch(tx).await?;
+            pin.touch(tx).await?;
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), before_union + 1, "one UPDATE for both columns");
+        let sql = last_sql();
+        assert!(sql.contains("\"pinned_at\"") && sql.contains("\"updated_at\""), "{sql}");
+
+        // A parent deleted in the transaction is not touched at its end.
+        let before_delete = board_updates();
+        let doomed = Board::new().create(&db).await.unwrap();
+        let child = Card::new().board_id(doomed.id).create(&db).await.unwrap();
+        let before_delete = before_delete.max(board_updates());
+        db.transaction(async |tx| {
+            child.touch(tx).await?;
+            doomed.clone().delete(tx).await?;
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), before_delete, "no UPDATE of a deleted parent");
+
         // Without a transaction each touch is its own `UPDATE`.
+        let before_plain = board_updates();
         one.touch(&db).await.unwrap();
         two.touch(&db).await.unwrap();
-        assert_eq!(board_updates(), 5);
+        assert_eq!(board_updates(), before_plain + 2);
     }
 }

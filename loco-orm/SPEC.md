@@ -1859,7 +1859,7 @@ separate feature (§5.1).
 
 ### 6.6.1 Queued parent touches (D262)
 
-`belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. The queued stamp is the first touch's clock reading (Rails resets `@_touch_time` on each `touch_later`; the second reading is later by microseconds). Without a transaction the touch is sent with the write.
+`belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
 
 ### 6.7 Soft delete
 

@@ -46,7 +46,9 @@ fn arm<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, n: usize, out: &m
 /// `UNION`/`INTERSECT`/`EXCEPT`: each arm keeps its own order and limit. `ast` is the
 /// compound (its own columns are the first arm) or the compound inside a redundant wrapper.
 pub(crate) fn compound<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
-    if ast.lock.is_some() {
+    // SQLite has no row locks and writes none (as Rails does); PostgreSQL refuses `FOR UPDATE`
+    // on a compound select.
+    if ast.lock.is_some() && D::DIALECT == Dialect::Postgres {
         return Err(unsupported("row lock on a compound select", D::DIALECT));
     }
     arm::<D, S>(ast, true, 0, out)?;

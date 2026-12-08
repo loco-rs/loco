@@ -792,6 +792,11 @@ where
 /// `later`: the parent's key, for a touch that Rails queues with `touch_later` (D262): inside a
 /// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
 /// transaction and one `UPDATE` covers repeated touches of the same parent.
+/// Whether a touched row of `P` has callbacks to run (so its touch cannot be queued).
+fn listens_for<P: Model>() -> bool {
+    P::HOOKED || P::TOUCHES
+}
+
 async fn touch_rows_with<P, E>(
     filter: Node,
     extra: &[&'static str],
@@ -806,8 +811,15 @@ where
         return Ok(());
     }
     let now = db.now();
+    // A parent touched again in the transaction: one `UPDATE` carries the union of the columns,
+    // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
+    let queued = !listens_for::<P>() && db.__in_block();
+    let prior = match (&later, queued) {
+        (Some(key), true) => db.__take_later(key).unwrap_or_default(),
+        _ => Vec::new(),
+    };
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
-    for c in P::UPDATED_AT.iter().chain(extra) {
+    for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
         }
@@ -2504,6 +2516,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
 }
 
 async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+    // A record deleted in the transaction is no longer persisted: its queued touch is dropped
+    // (Rails skips `touch_later` of a record that is not `persisted?`).
+    db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {

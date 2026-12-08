@@ -433,9 +433,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
     }
 
     fn __in_block(&self) -> bool {
-
         self.inner.__in_block()
-
     }
 
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
