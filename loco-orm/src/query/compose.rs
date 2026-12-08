@@ -183,6 +183,22 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the rows of a common table as this model's own table (Rails
+    /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
+    /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this
+    /// query's columns and conditions still name `posts.col`. The CTE model must hold the
+    /// columns the query reads; the database reports one it lacks.
+    #[must_use]
+    pub fn from_cte<N: Model, S2, L2>(mut self, cte: &Query<N, S2, L2>) -> Self {
+        for def in &cte.ast.ctes {
+            if !self.ast.ctes.iter().any(|own| own == def) {
+                self.ast.ctes.push(def.clone());
+            }
+        }
+        self.ast.from_table = Some(N::TABLE);
+        self
+    }
+
     /// A subquery that may also read the columns of the enclosing query's table
     /// `O`; pass it to `exists` or `not_exists`.
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>
@@ -209,6 +225,18 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             query: select.ast,
             recursive: false,
         });
+        query
+    }
+
+    /// Read the rows of a select as a derived table with columns of its own (Rails
+    /// `Post.select(:join).from(Post.select("id AS join"))`, D247): `SELECT … FROM (<select>) AS
+    /// "<M::TABLE>"`. `M` is a shape model (no table of its own) whose fields are the select's
+    /// row, as for [`cte`](Self::cte); unlike [`from_query`](Query::from_query) the derived table
+    /// need not carry the columns of the model it was read from.
+    #[must_use]
+    pub fn derived<S>(select: Select<S, M::Row>) -> Self {
+        let mut query = Self::new();
+        query.ast.from = Some(Box::new(select.ast));
         query
     }
 

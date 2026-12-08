@@ -667,27 +667,66 @@ async fn relation__merging__test_merging_where_relation_having_arel_equality_wit
 
 #[tokio::test]
 async fn relation__merging__test_merging_relation_with_common_table_expression() {
-    if gap("merge-cte-raw") {
-        return;
-    }
-    unreachable!("known gap: merge-cte-raw");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, merged into the posts
+    // with legacy comments.
+    let posts_with_tags = RqPost::query().from_cte(&RqPost::with_tags_cte());
+    let posts_with_comments = RqPost::filter(RqPost::legacy_comments_count.gt(0));
+    let ids = posts_with_comments
+        .merge(posts_with_tags)
+        .order_by(RqPost::id.asc())
+        .select(RqPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L380", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_multiple_relations_with_common_table_expression() {
-    if gap("merge-cte-raw") {
-        return;
-    }
-    unreachable!("known gap: merge-cte-raw");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let with_tags = RqPost::query().with_cte(&RqPost::with_tags_cte());
+    let with_comments = RqPost::query().with_cte(&Query::<RqPostsWithComments>::cte(
+        RqPost::filter(RqPost::legacy_comments_count.gt(0)).select((
+            RqPost::id,
+            RqPost::tags_count,
+            RqPost::legacy_comments_count,
+        )),
+    ));
+    // `.joins("JOIN posts_with_tags pwt ON .. JOIN posts_with_comments pwc ON ..")`
+    let ids = with_comments
+        .merge(with_tags)
+        .join_on::<RqPostsWithTags, _, _>(RqPostsWithTags::id.eq(RqPost::id))
+        .join_on::<RqPostsWithComments, _, _>(RqPostsWithComments::id.eq(RqPost::id))
+        .order_by(RqPost::id.asc())
+        .select(RqPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L389", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
 }
 
 #[tokio::test]
 async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_what_to_do_when_multiple_ctes_with_same_alias_are_passed(
 ) {
-    if gap("merge-cte-raw") {
-        return;
-    }
-    unreachable!("known gap: merge-cte-raw");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let columns = (RqPost::id, RqPost::tags_count, RqPost::legacy_comments_count);
+    let posts_with_tags = RqPost::query().with_cte(&Query::<MsPopularPosts>::cte(
+        RqPost::filter(RqPost::tags_count.gt(0)).select(columns),
+    ));
+    let posts_with_comments = RqPost::query().with_cte(&Query::<MsPopularPosts>::cte(
+        RqPost::filter(RqPost::legacy_comments_count.gt(0)).select(columns),
+    ));
+    // `.joins("JOIN popular_posts pp ON pp.id = posts.id")`: both definitions are sent.
+    let loaded = posts_with_tags
+        .merge(posts_with_comments)
+        .join_on::<MsPopularPosts, _, _>(MsPopularPosts::id.eq(RqPost::id))
+        .all(&tx)
+        .await;
+    check_err("L397", &loaded);
 }
 
 #[tokio::test]

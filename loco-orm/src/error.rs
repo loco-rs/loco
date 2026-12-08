@@ -485,6 +485,12 @@ impl AssociationUse {
 pub enum Error {
     /// A row that had to exist does not.
     NotFound { model: &'static str },
+    /// A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails
+    /// `MissingAttributeError`).
+    MissingAttribute {
+        model: &'static str,
+        column: &'static str,
+    },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
     /// `one()` matched more than one row.
@@ -693,6 +699,7 @@ impl Error {
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
             Self::Suppressed { .. } => "suppressed",
+            Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
@@ -771,6 +778,9 @@ impl fmt::Display for Error {
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
+            Self::MissingAttribute { model, column } => {
+                write!(f, "{model}: missing attribute '{column}'")
+            }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),

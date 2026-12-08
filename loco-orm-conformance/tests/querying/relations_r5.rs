@@ -7,6 +7,8 @@ use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber
 use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::ar::assoc::{e4, f1, t3};
 use loco_orm_conformance::ar::assoc::{Account, Company};
+use loco_orm::sql::{avg, count_of};
+use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -826,11 +828,24 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
     // .average("post_count")`: the outer query reads columns (`post_count`) that exist only in
     // the derived table, aliased under another name. `from_query` keeps the model's columns and
     // its table alias; a derived table with its own columns is a `#[cte]` model.
-    if known_gap(OracleDialect::Sqlite, "from-derived-columns")
-        || known_gap(OracleDialect::Postgres, "from-derived-columns")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let counts = || {
+        MsComment::query().group_by(MsComment::type_).select((
+            count_of(MsComment::post_id).as_(MsGroupedComment::post_count),
+            MsComment::type_.as_(MsGroupedComment::type_),
+        ))
+    };
+    // `Comment.from(relation, "grouped_comments").group("type").average("post_count")`
+    let averages = MsGroupedComment::derived(counts())
+        .group_by(MsGroupedComment::type_)
+        .select((MsGroupedComment::type_, avg(MsGroupedComment::post_count)))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut values: Vec<f64> = averages.iter().filter_map(|(_, average)| *average).collect();
+    values.sort_by(f64::total_cmp);
+    check("L240", &values);
 }
 
 #[tokio::test]

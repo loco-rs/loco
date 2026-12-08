@@ -146,6 +146,12 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(") AS ");
             out.ident(ast.table);
         }
+        None if ast.from_table.is_some() => {
+            out.push(" FROM ");
+            table_ref(out, ast.from_table.unwrap_or_default());
+            out.push(" AS ");
+            out.ident(ast.table);
+        }
         None if ast.tableless => {}
         None => {
             out.push(" FROM ");

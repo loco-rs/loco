@@ -15,6 +15,8 @@ use loco_orm_conformance::ar::au::{
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
+use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
@@ -612,29 +614,60 @@ async fn associations__has_many_associations__test_cant_save_has_many_readonly_a
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_scoped_grouped() {
-    // Rails L989: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = MsFirm::find(1, &tx).await.unwrap();
+    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. `size` asks the
+    // database (one count of the groups), `length` loads them.
+    let by_firm = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::firm_id)
+            .select(MsClient::firm_id)
+    };
+    check("L990", &by_firm().count(&tx).await.unwrap());
+    check("L991", &by_firm().all(&tx).await.unwrap().len());
+    let by_name = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::name)
+            .select(MsClient::name)
+    };
+    check("L992", &by_name().count(&tx).await.unwrap());
+    check("L993", &by_name().all(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_scoped_grouped_having() {
-    // Rails L996: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `popular_grouped_posts`: `group("type").having("SUM(legacy_comments_count) > 1").select("type")`.
+    let popular = |author: MsAuthor| {
+        author
+            .related(MsAuthor::posts)
+            .group_by(MsPost::type_)
+            .having(sum(MsPost::legacy_comments_count).gt(1_i64))
+            .select(MsPost::type_)
+    };
+    let david = MsAuthor::find(1, &tx).await.unwrap();
+    check("L997", &popular(david).all(&tx).await.unwrap().len());
+    let mary = MsAuthor::find(2, &tx).await.unwrap();
+    check("L998", &popular(mary).all(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_select_query_method() {
-    // Rails L1005: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = MsPost::find(1, &tx).await.unwrap();
+    // `posts(:welcome).comments.select(:id, :body).first.attributes.keys`
+    let first = welcome
+        .related(MsPost::comments)
+        .order_by(MsComment::id.asc())
+        .select_partial((MsComment::id, MsComment::body))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1006", &first.attribute_names());
 }
 
 #[tokio::test]

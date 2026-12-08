@@ -5044,3 +5044,46 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)
+
+Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
+`MissingAttributeError`. `select_partial` is that read, typed: the rows are `Partial<M>`.
+
+```rust
+let rows = post.related(Post::comments)
+    .order_by(Comment::id.asc())
+    .select_partial((Comment::id, Comment::body))      // columns of Comment only, up to 8
+    .all(&db).await?;
+rows[0].attribute_names();        // ["id", "body"]            Rails attributes.keys
+rows[0].has(Comment::body);       // true                      Rails has_attribute?
+rows[0].get(Comment::body)?;      // the value, at the column's own type (Option<T> if nullable)
+rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comment", column: "post_id" })
+```
+
+A column of another model, an expression or a name does not compile (use `select` for a tuple of
+typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
+`firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
+Rails `size` and whose `all().len()` is `length`.
+
+**A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
+`Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
+the query's columns and conditions still name `posts.col`. `merge` carries it, and a merge that brings two
+different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
+twice is kept once.
+
+```rust
+let ids = Post::filter(Post::tags_count.gt(1))
+    .merge(Post::query().from_cte(&tagged))
+    .select(Post::title).all(&db).await?;
+```
+
+**A select as a table with columns of its own.** `Query::<Shape>::derived(select)` reads
+`SELECT .. FROM (<select>) AS "shape"`, where `Shape` is a shape model (as for `Query::cte`) whose fields are the
+select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
+
+**A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
+`loaded.pluck(Company::new_name)` and `loaded.pick(..)` send no statement; an aliased attribute is a second
+const of the column.
+
+`tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).

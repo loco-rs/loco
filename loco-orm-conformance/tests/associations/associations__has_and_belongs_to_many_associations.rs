@@ -21,6 +21,7 @@ use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject};
+use loco_orm_conformance::ar::ms::{MsDeveloper, MsProject};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
@@ -952,11 +953,19 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_selects_
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select_query_method(
 ) {
-    // `projects.select(:id).first.attributes.keys`: a projection is not a record with attributes.
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = MsDeveloper::find(1, &tx).await.unwrap();
+    // `developers(:david).projects.select(:id).first.attributes.keys`
+    let first = david
+        .related(MsDeveloper::projects)
+        .order_by(MsProject::id.asc())
+        .select_partial(MsProject::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L689", &first.attribute_names());
 }
 
 #[tokio::test]
