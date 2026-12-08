@@ -1084,6 +1084,9 @@ pub enum Dependent {
     Nullify,
     /// `Error::ForeignKeyViolation` when a row depends on the record.
     Restrict,
+    /// `Error::Validation` with a `base` error naming the dependents (Rails
+    /// `restrict_with_error`); the delete does not happen.
+    RestrictWithError,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -1132,6 +1135,20 @@ where
                         <R::Target as Model>::NAME
                     ),
                 }));
+            }
+            Ok(())
+        }
+        Dependent::RestrictWithError => {
+            if query.exists(db).await? {
+                let record = crate::error::humanize(R::NAME).to_lowercase();
+                let message = if R::KIND == "has_one" {
+                    format!("Cannot delete record because a dependent {record} exists")
+                } else {
+                    format!("Cannot delete record because dependent {record} exist")
+                };
+                let mut errors = crate::error::ValidationErrors::new();
+                errors.add_base("base", message);
+                return Err(Error::Validation(errors));
             }
             Ok(())
         }
@@ -1243,7 +1260,7 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    if how == Dependent::Restrict {
+    if matches!(how, Dependent::Restrict | Dependent::RestrictWithError) {
         return run_dependent::<R, E>(how, source, db).await;
     }
     let through = T::hops();

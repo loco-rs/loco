@@ -35,3 +35,7 @@ pub mod w2;
 /// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
 #[path = "../../../src/ar/assoc/hy.rs"]
 pub mod hy;
+
+/// Unit AG (D392): association write models (`src/ar/assoc/ag.rs`).
+#[path = "../../../src/ar/assoc/ag.rs"]
+pub mod ag;

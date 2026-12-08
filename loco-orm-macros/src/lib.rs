@@ -1134,13 +1134,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
                     ));
                 }
-                if !["delete", "delete_all", "nullify", "restrict"]
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error"]
                     .contains(&how.to_string().as_str())
                 {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
-                         (one DELETE), `nullify` or `restrict`",
+                         (one DELETE), `nullify`, `restrict` or `restrict_with_error`",
                     ));
                 }
                 decl.dependent = Some(how);
@@ -3745,6 +3745,7 @@ impl<'a> Generator<'a> {
                     "delete" => quote!(Delete),
                     "delete_all" => quote!(DeleteAll),
                     "nullify" => quote!(Nullify),
+                    "restrict_with_error" => quote!(RestrictWithError),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;
