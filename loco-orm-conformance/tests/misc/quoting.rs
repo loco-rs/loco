@@ -21,6 +21,165 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+// ---- quoting_test.rb ----------------------------------------------------------------------
+//
+// Rails asserts the strings of the abstract `Quoting` module. loco-orm writes a value into SQL
+// in one place, `render::ddl::literal`, and shows it through `Select::to_sql_inline`, so each
+// row renders its value as the one expression of `SELECT <value> FROM "topics"` and cuts the
+// literal out. Rows whose Rails value is dialect- or adapter-specific are `na` in the manifest:
+// booleans are `1`/`0` on SQLite (`quoted_true` is `TRUE`), a backslash is not doubled
+// (`standard_conforming_strings`), time is always UTC (SPEC §12 row 20), and the abstract
+// `quote_column_name` / `quote_table_name` raise `NotImplementedError`.
+
+/// `quote(value)`: the literal loco-orm writes for `value` on this run's dialect.
+fn quoted<T: loco_orm::types::SqlType>(db: &loco_orm::Db, value: T) -> String {
+    let sql = loco_orm_conformance::models::Topic::query()
+        .select(loco_orm::sql::val(value))
+        .to_sql_inline(db.dialect())
+        .unwrap_or_else(|e| panic!("to_sql_inline: {e}"));
+    sql.strip_prefix("SELECT ")
+        .and_then(|s| s.strip_suffix(" FROM \"topics\""))
+        .unwrap_or(&sql)
+        .to_owned()
+}
+
+/// A time literal without its quotes, cut to `len` characters (`to_fs(:db)`, no fraction).
+fn unquoted(literal: &str, len: usize) -> String {
+    literal.trim_matches('\'').chars().take(len).collect()
+}
+
+#[tokio::test]
+async fn quoting__test_quote_nil() {
+    // A NULL value has no expression (`val` takes a `SqlType`, and `Option<T>` is not one), so
+    // the literal `NULL` cannot be rendered through `to_sql_inline`.
+    if gap("null-literal-render") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn quoting__test_quote_float() {
+    let cx = Cx::new(&[]).await;
+    check("L151", &quoted(cx.db(), 1.2_f64));
+}
+
+#[tokio::test]
+async fn quoting__test_quote_integer() {
+    let cx = Cx::new(&[]).await;
+    check("L156", &quoted(cx.db(), 1_i32));
+}
+
+#[tokio::test]
+async fn quoting__test_quote_bignum() {
+    // `1 << 100` is past the 96 bits of `Decimal`, the widest number a bind holds.
+    if gap("big-numeric-literal") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn quoting__test_quote_bigdecimal() {
+    if gap("big-numeric-literal") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn quoting__test_quote_string() {
+    let cx = Cx::new(&[]).await;
+    // `quote_string` is the text between the quotes. L49 and L51 (a backslash doubled, MySQL's
+    // rule in the abstract module) are not checked: loco-orm assumes
+    // `standard_conforming_strings`, so a backslash is written as it is.
+    let inner = |text: &str| {
+        let literal = quoted(cx.db(), text.to_owned());
+        literal
+            .strip_prefix('\'')
+            .and_then(|l| l.strip_suffix('\''))
+            .map_or(literal.clone(), str::to_owned)
+    };
+    check("L48", &inner("'"));
+    check("L50", &inner("hi'i"));
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_date() {
+    let cx = Cx::new(&[]).await;
+    // `Date.today.to_fs(:db)`: the trace holds the day it was recorded.
+    let today = chrono::Utc::now().date_naive();
+    check("L56", &unquoted(&quoted(cx.db(), today), 10));
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_timestamp_utc() {
+    let cx = Cx::new(&[]).await;
+    let now =
+        chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
+    check("L62", &unquoted(&quoted(cx.db(), now), 19));
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_time_utc() {
+    let cx = Cx::new(&[]).await;
+    let now =
+        chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
+    check("L80", &unquoted(&quoted(cx.db(), now.time()), 8));
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_time_dst_utc() {
+    let cx = Cx::new(&[]).await;
+    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, quoted in UTC: `slice(11..-1)` of the stamp.
+    let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
+    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
+        .single()
+        .unwrap_or_else(|| panic!("time"))
+        .with_timezone(&chrono::Utc);
+    let literal = quoted(cx.db(), t);
+    check(
+        "L103",
+        &literal
+            .trim_matches('\'')
+            .chars()
+            .skip(11)
+            .take(8)
+            .collect::<String>(),
+    );
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_datetime_utc() {
+    let cx = Cx::new(&[]).await;
+    let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
+        .unwrap_or_default()
+        .naive_utc();
+    check("L124", &unquoted(&quoted(cx.db(), now), 19));
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_datetime_local() {
+    let cx = Cx::new(&[]).await;
+    // `DateTime` has no `getlocal`: the value is written as it is.
+    let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
+        .unwrap_or_default()
+        .naive_utc();
+    check("L133", &unquoted(&quoted(cx.db(), now), 19));
+}
+
+#[tokio::test]
+async fn quoting__test_type_cast_date() {
+    let cx = Cx::new(&[]).await;
+    // `type_cast(date)` is `quoted_date(date)`; the trace holds the day it was recorded.
+    let today = chrono::Utc::now().date_naive();
+    check("L221", &unquoted(&quoted(cx.db(), today), 10));
+}
+
+#[tokio::test]
+async fn quoting__test_type_cast_time() {
+    let cx = Cx::new(&[]).await;
+    let now = chrono::Utc::now();
+    check("L231", &unquoted(&quoted(cx.db(), now), 26));
+}
+
 // ---- mixin_test.rb ---------------------------------------------------------------------------
 
 const MIXIN_FIXTURES: &[&str] = &["mixins"];

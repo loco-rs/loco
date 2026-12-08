@@ -11,7 +11,7 @@ area = "misc"
 ruby = "test_quoted_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R17)"
 decision = "D255"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "misc"
 ruby = "test_quoted_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R17)"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "misc"
 ruby = "test_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R09)"
 decision = "D255"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "misc"
 ruby = "test_quote_table_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R09)"
 decision = "D255"
 
 [[test]]
@@ -61,7 +61,7 @@ area = "misc"
 ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "misc"
 ruby = "test_quoted_date"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "misc"
 ruby = "test_quoted_timestamp_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -91,8 +91,9 @@ area = "misc"
 ruby = "test_quoted_timestamp_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
-decision = "D255"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_time_utc"
@@ -101,7 +102,7 @@ area = "misc"
 ruby = "test_quoted_time_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -111,8 +112,9 @@ area = "misc"
 ruby = "test_quoted_time_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
-decision = "D255"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_time_dst_utc"
@@ -121,7 +123,7 @@ area = "misc"
 ruby = "test_quoted_time_dst_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -131,8 +133,9 @@ area = "misc"
 ruby = "test_quoted_time_dst_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
-decision = "D255"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_datetime_utc"
@@ -141,7 +144,7 @@ area = "misc"
 ruby = "test_quoted_datetime_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -151,7 +154,7 @@ area = "misc"
 ruby = "test_quoted_datetime_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -161,7 +164,7 @@ area = "misc"
 ruby = "test_quote_nil"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -171,7 +174,7 @@ area = "misc"
 ruby = "test_quote_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R17)"
 decision = "D255"
 
 [[test]]
@@ -181,7 +184,7 @@ area = "misc"
 ruby = "test_quote_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R17)"
 decision = "D255"
 
 [[test]]
@@ -191,7 +194,7 @@ area = "misc"
 ruby = "test_quote_float"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -201,7 +204,7 @@ area = "misc"
 ruby = "test_quote_integer"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -211,7 +214,7 @@ area = "misc"
 ruby = "test_quote_bignum"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -221,7 +224,7 @@ area = "misc"
 ruby = "test_quote_bigdecimal"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -261,7 +264,7 @@ area = "misc"
 ruby = "test_quote_string_no_column"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R17)"
 decision = "D255"
 
 [[test]]
@@ -301,7 +304,7 @@ area = "misc"
 ruby = "test_type_cast_date"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -311,7 +314,7 @@ area = "misc"
 ruby = "test_type_cast_time"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 decision = "D255"
 
 [[test]]

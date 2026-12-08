@@ -83,10 +83,22 @@ them. Every password must match (Rails). A `None` or empty secret returns `None`
 not found still hashes (a fixed dummy digest) so the time does not tell. Zero passwords or zero
 conditions do not compile (Rails `ArgumentError`).
 
-Hash: PBKDF2-HMAC-SHA256 (hmac and sha2 are already dependencies), PHC string
-`$pbkdf2-sha256$i=<cost>$<salt>$<hash>`, 16-byte random salt, constant-time compare. Default cost 120000
-(a test model passes a small `cost`, Rails `ActiveModel::SecurePassword.min_cost`). Not bcrypt: no crate
-for it is vendored and the digest is opaque to every Rails assertion (the digest is a volatile value).
+Hash: bcrypt (crate `bcrypt` 0.19, `$2b$<cost>$..`), as Rails. Default cost 12; `secure_password(cost = n)`
+takes 4 to 31 (a test model passes 4, Rails `min_cost`). `digest` returns `Result<String, ValidationErrors>`: a
+password over 72 BYTES is `TooLong { count: 72 }` on the column, never truncated (Rails `validates_length_of
+:password, maximum: 72`). `verify` refuses (no match, nothing computed) a stored digest that is not bcrypt or
+whose cost exceeds `MAX_VERIFY_COST` = 16 (bcrypt allows 31, minutes per attempt, so a tampered row cannot stall
+a login), and a secret over 72 bytes. `authenticate_by` checks every given password with no short-circuit
+(`fold`, not `all`), and hashes each when no record is found.
+
+## Differences from Rails in the collection key SQL
+
+Rails sends `SELECT COUNT(*) AS "size", MAX(t.updated_at) AS timestamp FROM ..`; ours is
+`SELECT COUNT(*), MAX(t.updated_at) FROM ..` (columns are read by position, no aliases). With a limit, offset,
+`DISTINCT`, `GROUP BY` or a set operation the select is wrapped in a derived table `subquery_for_cache_key`; Rails
+does that for limit/offset/distinct only and keeps the select list (ours keeps only the timestamp column, or the
+model columns under `DISTINCT`) with `AS collection_cache_key_timestamp`. The digest hashes `to_sql_inline` and
+matches Rails' where the SQL text is equal (a model with `#[model(ignored_columns)]` lists its columns).
 
 ## Rows
 

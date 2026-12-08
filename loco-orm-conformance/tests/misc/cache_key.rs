@@ -1265,8 +1265,16 @@ async fn secure_user(tx: &Transaction<'_>) -> User {
     tx_err(
         "create",
         User::new()
-            .password_digest(User::password_digest.digest("abc123"))
-            .recovery_password_digest(User::recovery_password_digest.digest("123abc"))
+            .password_digest(
+                User::password_digest
+                    .digest("abc123")
+                    .unwrap_or_else(|e| panic!("digest: {e:?}")),
+            )
+            .recovery_password_digest(
+                User::recovery_password_digest
+                    .digest("123abc")
+                    .unwrap_or_else(|e| panic!("digest: {e:?}")),
+            )
             .create(tx)
             .await,
     )

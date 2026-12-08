@@ -295,10 +295,10 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // A secure password: the digest column hashes, `authenticate` and `authenticate_by` verify.
-    let digest = User::password_digest.digest("abc123");
+    let digest = User::password_digest.digest("abc123").unwrap();
     let user = User::new()
         .password_digest(digest)
-        .recovery_password_digest(User::recovery_password_digest.digest("123abc"))
+        .recovery_password_digest(User::recovery_password_digest.digest("123abc").unwrap())
         .create(db)
         .await?;
     assert!(User::password_digest
@@ -325,6 +325,15 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .authenticate_by(User::token.eq(user.token.clone()), wrong, db)
         .await?
         .is_none());
+    // Over 72 bytes is a validation error, not a silent cut.
+    let long = "x".repeat(73);
+    assert!(User::password_digest.digest(&long).is_err());
+    assert!(User::password_digest.digest(&"x".repeat(72)).is_ok());
+    // A stored cost over the ceiling never matches.
+    assert!(!loco_orm::password::verify(
+        "$2b$31$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "x"
+    ));
     take(&log);
     let none = User::query()
         .authenticate_by(

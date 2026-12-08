@@ -1354,7 +1354,7 @@ struct FieldInfo {
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
-    /// the digest column; the cost is the PBKDF2 iteration count.
+    /// the digest column; the cost is the bcrypt cost.
     secure_password: Option<u32>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
@@ -1964,9 +1964,9 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         };
                         normalize = Some(path.path.clone());
                     }
-                    ("secure_password", Meta::Path(_)) => secure_password = Some(120_000),
+                    ("secure_password", Meta::Path(_)) => secure_password = Some(12),
                     ("secure_password", Meta::List(list)) => {
-                        let mut cost = 120_000u32;
+                        let mut cost = 12u32;
                         for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
@@ -1974,6 +1974,12 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                                         return Err(Error::new(pair.value.span(), "the cost is an integer"));
                                     };
                                     cost = n.base10_parse()?;
+                                    if !(4..=31).contains(&cost) {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "a bcrypt cost is 4 to 31",
+                                        ));
+                                    }
                                 }
                                 _ => {
                                     return Err(Error::new(inner.span(), "`secure_password` takes `cost = n`"))

@@ -5454,8 +5454,8 @@ firm.to_param();                                      // "4-flamboyant-software"
 Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
 ```
 
-`#[column(secure_password)]` marks the digest column. `digest` writes it, `authenticate` is Rails'
-`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. A missing or
+`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
+`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
 empty password answers `None` without a statement; a call with no conditions or no password does not compile:
 
 ```rust,ignore
@@ -5467,7 +5467,7 @@ pub struct User {
     #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
 }
 
-let user = User::new().token("t").password_digest(User::password_digest.digest("abc123")).create(db).await?;
+let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
 User::password_digest.authenticate(&user, "abc123");            // Some(&user)
 User::query()
     .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)

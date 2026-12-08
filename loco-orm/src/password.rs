@@ -1,108 +1,74 @@
 //! Secure passwords (D255): Rails' `has_secure_password` digest and `authenticate_by`.
 //!
 //! A digest column is declared `#[column(secure_password)]` (or `secure_password(cost = n)`),
-//! which implements [`SecurePassword`] for the column's type. The digest is PBKDF2-HMAC-SHA256,
-//! written `$pbkdf2-sha256$i=<cost>$<salt hex>$<hash hex>`; `cost` is the iteration count.
+//! which implements [`SecurePassword`] for the column's type. The digest is bcrypt, as Rails'.
 
-use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
-
-use crate::error::Result;
+use crate::error::{ErrorKind, Result, ValidationErrors};
 use crate::exec::Executor;
 use crate::expr::IntoCond;
 use crate::model::{Column, Keyed, Model};
 use crate::query::Query;
 use crate::types::Bind;
 
-type HmacSha256 = Hmac<Sha256>;
+/// The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails' `BCrypt::Engine::DEFAULT_COST`).
+pub const DEFAULT_COST: u32 = 12;
 
-/// The iteration count of a `#[column(secure_password)]` without a `cost`.
-pub const DEFAULT_COST: u32 = 120_000;
+/// The longest password bcrypt reads, in bytes. A longer one is a validation error, never
+/// silently cut (Rails `validates_length_of :password, maximum: 72`).
+pub const MAX_PASSWORD_BYTES: usize = 72;
 
-fn pbkdf2(password: &[u8], salt: &[u8], iterations: u32) -> Vec<u8> {
-    let Ok(base) = <HmacSha256 as KeyInit>::new_from_slice(password) else {
-        return Vec::new();
-    };
-    let mut first = base.clone();
-    first.update(salt);
-    first.update(&1_u32.to_be_bytes());
-    let mut u = first.finalize().into_bytes().to_vec();
-    let mut out = u.clone();
-    for _ in 1..iterations.max(1) {
-        let mut mac = base.clone();
-        mac.update(&u);
-        u = mac.finalize().into_bytes().to_vec();
-        for (o, b) in out.iter_mut().zip(&u) {
-            *o ^= b;
-        }
-    }
-    out
-}
+/// The highest cost `verify` accepts in a stored digest. bcrypt allows 31, which takes minutes
+/// per attempt: a digest above this ceiling is refused (no match) rather than computed, so a
+/// tampered row cannot stall a login.
+pub const MAX_VERIFY_COST: u32 = 16;
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn unhex(text: &str) -> Option<Vec<u8>> {
-    if text.len() % 2 != 0 {
+/// The digest of `plain` (bcrypt, `$2b$<cost>$..`), or `TooLong` past 72 bytes.
+fn hash_plain(plain: &str, cost: u32) -> Option<String> {
+    if plain.len() > MAX_PASSWORD_BYTES {
         return None;
     }
-    (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(text.get(at..at + 2)?, 16).ok())
-        .collect()
+    bcrypt::hash(plain, cost).ok()
 }
 
-/// The digest of `plain` with a fresh random salt.
-#[must_use]
-pub fn digest(plain: &str, cost: u32) -> String {
-    let mut salt = uuid::Uuid::new_v4().into_bytes().to_vec();
-    salt.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
-    let hash = pbkdf2(plain.as_bytes(), &salt, cost);
-    format!("$pbkdf2-sha256$i={cost}${}${}", hex(&salt), hex(&hash))
-}
-
-/// Whether `stored` is the digest of `plain` (constant time in the hash).
+/// Whether `stored` is the bcrypt digest of `plain`. A digest whose cost is above
+/// [`MAX_VERIFY_COST`], one that is not bcrypt, and a password over 72 bytes (none was ever
+/// stored) never match.
 #[must_use]
 pub fn verify(stored: &str, plain: &str) -> bool {
     let mut parts = stored.split('$');
-    let (Some(""), Some("pbkdf2-sha256"), Some(params), Some(salt), Some(hash), None) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return false;
+    let cost = match (parts.next(), parts.next(), parts.next()) {
+        (Some(""), Some("2a" | "2b" | "2x" | "2y"), Some(cost)) => cost.parse::<u32>().ok(),
+        _ => None,
     };
-    let Some(cost) = params
-        .strip_prefix("i=")
-        .and_then(|c| c.parse::<u32>().ok())
-    else {
-        return false;
-    };
-    let (Some(salt), Some(expected)) = (unhex(salt), unhex(hash)) else {
-        return false;
-    };
-    let actual = pbkdf2(plain.as_bytes(), &salt, cost);
-    actual.len() == expected.len()
-        && actual
-            .iter()
-            .zip(&expected)
-            .fold(0_u8, |diff, (a, b)| diff | (a ^ b))
-            == 0
+    match cost {
+        Some(cost) if cost <= MAX_VERIFY_COST && plain.len() <= MAX_PASSWORD_BYTES => {
+            bcrypt::verify(plain, stored).unwrap_or(false)
+        }
+        _ => false,
+    }
 }
 
 /// A `String` digest column declared `#[column(secure_password)]` (Rails `has_secure_password`).
 pub trait SecurePassword: Column<Type = String> {
-    /// The PBKDF2 iteration count.
+    /// The bcrypt cost (4 to 31; `secure_password(cost = n)`).
     const COST: u32;
 
     /// The digest of `plain`: the value to write to the column (Rails `password=`).
-    #[must_use]
-    fn digest(self, plain: &str) -> String {
-        digest(plain, Self::COST)
+    ///
+    /// # Errors
+    /// `TooLong { count: 72 }` on this column when `plain` is over 72 bytes (Rails'
+    /// `password` length validation).
+    fn digest(self, plain: &str) -> std::result::Result<String, ValidationErrors> {
+        hash_plain(plain, Self::COST).ok_or_else(|| {
+            let mut errors = ValidationErrors::default();
+            errors.add_kind(
+                self,
+                ErrorKind::TooLong {
+                    count: MAX_PASSWORD_BYTES,
+                },
+            );
+            errors
+        })
     }
 
     /// Rails `authenticate(password)`: the record when its digest matches, `None` otherwise
@@ -209,7 +175,12 @@ impl<M: Keyed, S> Query<M, S, ()> {
         let Some(record) = found else {
             for (_, cost, secret) in &passwords.checks {
                 if let Some(secret) = secret {
-                    let _ = digest(secret, *cost);
+                    let _unused = bcrypt::hash(
+                        secret
+                            .get(..MAX_PASSWORD_BYTES.min(secret.len()))
+                            .unwrap_or(""),
+                        *cost,
+                    );
                 }
             }
             return Ok(None);
