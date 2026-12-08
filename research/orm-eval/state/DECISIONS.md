@@ -207,6 +207,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D226 | Unit BN: first measurement of KPI 17 (loco-orm / raw sqlx). `loco-orm-bench/run.sh DIR` writes bench.json; first result `kpi17/bench-1.json`, audited and corrected `kpi17/bench-2.json` (use this one). Raw sqlx is given loco-orm's SQLite settings and no ping-on-acquire so the ratio measures the ORM. Details `decisions/D226.md`. | The KPI must compare like with like; sqlx defaults (synchronous=FULL, ping per acquire) made loco-orm look 2-7x faster than the floor. |
 | D235 | Unit DT: delegated types and association remainders. Built: `#[delegated_type(role(A, B), over = field)]` over a `#[morph_to]` field (typed `<Key>Class`/`<Key>Built`, `<role>_types/_class/_name/build_<role>`, per type scope, `is_x`, `x_id`, `x(db)`, `Model::DELEGATED`); typed instrumentation (`StatementEvent::operation/is_async/lock_wait`, `Db::on_instantiation`, `exec::AsyncLoad` wrapper executor, no task-local); `#[morph_to(.., touch = col)]`; `RelationInfo::foreign_key_columns`; `query_constraints` on a relation is Rails' error at compile time. Rows: delegated_type 13, async-load 7, instrumentation 8, eager-load-join 4, query-constraints 2, polymorphic 5, inverse-of 2; gaps `morph-custom-columns`, `polymorphic-alias`, `callback-instance-state`. See `research/orm-eval/state/decisions/D235.md`. | Unit DT brief |
 | D230 | Unit QL: query logs (`loco_orm::query_logs`: per-`Db` `QueryLogs`, closed `Tag` enum plus typed custom tags, context carried by a `Db` handle), `annotate` on `update_all` / `delete_all` and Rails-exact comment sanitising, `StatementCache` (render once, typed `Param` slots), index-aware `unique` (schema reflection, `Statement::internal`); annotate, query_logs, statement_cache, bind_parameter and unique-index rows (guide §126) | see `decisions/D230.md` |
+| D243 | Composite keys end to end (CK round 2): `through` writers over composite hops (`push`, `create`, `replace`, `delete`, `clear`), a key order independent of the struct's field order, nullable constraint columns read through a model keyed by the table key, `na(R17)` for the arity / scalar-id / subquery rows with trybuild probes. | the remaining composite-key rows of the Rails suite; see `decisions/D243.md`. |
+
 | D240 | Unit DY: dirty-tracking remainders and small query features (guide §131, `loco-orm/tests/dy_features.rs`). Built: `Changes::rekey` (key assignment, composite too), cloneable changesets, `Saved::rolled_back` / `and_then`, create-shape `changes` / `attribute_change`, `association_changed` / `association_previously_changed` / `BelongsToOf::set_saved`, `touch_saved`, `Db::raw_connection` / `Transaction::raw_connection`, `optimizer_hints`, `sanitize_like` / `LikePattern::literal`, `timestamps().index()`, `foreign_key_columns`, a compile error for `query_constraints` on has_many / has_one | see `decisions/D240.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
@@ -1390,6 +1392,10 @@ See `research/orm-eval/state/decisions/D219.md`.
 ## D235
 
 See `research/orm-eval/state/decisions/D235.md`.
+## D243
+
+See `research/orm-eval/state/decisions/D243.md`.
+
 
 ## D237
 

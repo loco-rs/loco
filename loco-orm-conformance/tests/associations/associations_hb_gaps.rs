@@ -2,6 +2,7 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key(
@@ -26,11 +27,24 @@ async fn associations__belongs_to_associations__test_belongs_to_with_explicit_co
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
 ) {
-    // Rails L425: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    use loco_orm_conformance::schema::s::ShardedBlog;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let blog = ShardedBlog::new().create(&tx).await.unwrap();
+    let blog_id = i32::try_from(*blog.id.get()).unwrap();
+    let blog_post = CkBlogPost::new().blog_id(blog_id).create(&tx).await.unwrap();
+    let comment = CkComment::new().blog_id(Some(blog_id)).create(&tx).await.unwrap();
+    // `comment.blog_post` (nothing yet), then `comment.blog_post_id = blog_post.id`: the
+    // association follows the foreign key.
+    let comment = comment
+        .change()
+        .blog_post_id(Some(blog_post.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let found = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L434", &found);
 }
 
 #[tokio::test]
@@ -210,9 +224,9 @@ async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_
 #[tokio::test]
 async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
 ) {
-    // Rails L687: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-    unreachable!("known gap: relation-primary-key");
+    use loco_orm::{RelColumn, RelationInfo};
+    use loco_orm_conformance::ar::cr::ShComment;
+    let _cx = Cx::new(&[]).await;
+    let info = RelationInfo::describe(ShComment::blog_post_by_id);
+    check("L689", &info.association_primary_key.map(RelColumn::name));
 }
