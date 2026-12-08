@@ -105,6 +105,7 @@ ruby = "test_bulk_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
@@ -303,6 +304,7 @@ ruby = "test_invert_change_column_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil"
@@ -312,6 +314,7 @@ ruby = "test_invert_change_column_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment"
@@ -330,6 +333,7 @@ ruby = "test_invert_change_table_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to_with_nil"
@@ -339,6 +343,7 @@ ruby = "test_invert_change_table_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_null"

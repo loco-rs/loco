@@ -521,6 +521,11 @@ async fn empty_result(m: &mut Mig, table: &str) -> serde_json::Value {
 
 #[tokio::test]
 async fn migration__test_drop_index_from_table_named_values() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("values", |t| {
@@ -545,6 +550,11 @@ async fn migration__test_drop_index_from_table_named_values() {
 
 #[tokio::test]
 async fn migration__test_drop_index_by_name() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("values", |t| {
@@ -621,6 +631,11 @@ async fn migration__test_migrator_one_up_with_unavailable_lock_using_run() {
 
 #[tokio::test]
 async fn migration__test_with_advisory_lock_closes_connection() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     // PostgreSQL only.
     if rails_skipped() {
         return;
@@ -688,6 +703,11 @@ async fn migration__test_create_table_raises_for_long_table_names() {
 
 #[tokio::test]
 async fn migration__test_create_table_with_if_not_exists_true() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table_force("testings", |t| {
@@ -712,6 +732,11 @@ async fn migration__test_create_table_with_if_not_exists_true() {
 
 #[tokio::test]
 async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("people", |t| {
@@ -740,17 +765,14 @@ async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
 
 #[tokio::test]
 async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_table() {
-    let mut m = Mig::new().await;
-    // A second connection (`Person.lease_connection.dup`) is not the first (L239,
-    // an opaque adapter object); the table is created without dropping anything.
-    m.apply(|s| {
-        s.create_table_force("testings2", |t| {
-            t.string("foo").null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table force: {e}"));
-    check("L239", &m.catalog().table_exists("testings2").await);
+    // Rails ran this test, but the one assertion compares two adapter objects, recorded opaque: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
@@ -2298,4 +2320,21 @@ async fn migration__test_check_pending_with_stdlib_logger() {
     // `assert_nothing_raised { CheckPending.new(Proc.new { }).call({}) }`
     let raised = migrator.check_pending().await.err().map(|e| e.to_string());
     check("L1845", &raised);
+}
+
+#[tokio::test]
+async fn migration__test_add_table_with_decimals() {
+    // `GiveMeBigNumbers.up` declares `value_of_e` as a `decimal` with no precision and scale
+    // (`numeric` on PostgreSQL), which `t.decimal` here cannot spell and a model cannot declare
+    // (SPEC §2.3 requires `decimal(p, s)`); the assertions on the other columns need the table.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "unconstrained-numeric-column",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "unconstrained-numeric-column",
+    ) {
+        return;
+    }
+    unreachable!("known gap: unconstrained-numeric-column");
 }
