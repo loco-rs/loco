@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
+--- a/loco-orm/src/render/select.rs
++++ b/loco-orm/src/render/select.rs
+@@ -183,7 +183,7 @@
+     }
+     if !ast.group_by.is_empty() {
+         out.push(" GROUP BY ");
+-        list_w(out, &ast.group_by, |o, g| expr::<D, S>(g, o))?;
++        list_w(out, &ast.group_by[..1], |o, g| expr::<D, S>(g, o))?;
+     }
+     if let Some(having) = &ast.having {
+         out.push(" HAVING ");
