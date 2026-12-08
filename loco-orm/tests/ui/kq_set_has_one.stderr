@@ -1,7 +1,7 @@
 error[E0271]: type mismatch resolving `<book as Assoc>::Proxy<'a> == BelongsToOf<'a, book>`
   --> tests/ui/kq_set_has_one.rs:18:22
    |
-18 |     Order::new().set(Order::book, &book);
+18 |     Order::new().set(Order::book, book);
    |                  --- ^^^^^^^^^^^ type mismatch resolving `<book as Assoc>::Proxy<'a> == BelongsToOf<'a, book>`
    |                  |
    |                  required by a bound introduced by this call
@@ -22,19 +22,3 @@ note: required by a bound in `set`
    |         R: Relation<Source = M> + for<'a> Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PartialRow::set`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0308]: mismatched types
-  --> tests/ui/kq_set_has_one.rs:18:35
-   |
-18 |     Order::new().set(Order::book, &book);
-   |                  ---              ^^^^^ expected `&Book`, found `&NewBook<(Set,)>`
-   |                  |
-   |                  arguments to this method are incorrect
-   |
-   = note: expected reference `&Book`
-              found reference `&NewBook<(loco_orm::write::Set,)>`
-note: method defined here
-  --> src/write/assoc.rs
-   |
-   |     fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>
-   |        ^^^
