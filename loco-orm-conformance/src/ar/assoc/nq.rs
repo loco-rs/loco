@@ -191,3 +191,33 @@ pub struct NqOwnedBook {
     pub author_id: Option<Id<NqFullAuthor>>,
 }
 crate::ser_model!(NqOwnedBook);
+
+// ---- Human with a face and interests (presence / absence of an association) -----------------------
+
+/// `Boy < Human`: `has_one :face`, `has_many :interests`.
+#[model(table = "humans")]
+#[has_one(face: NqBoyFace, foreign_key = human_id)]
+#[has_many(interests: NqBoyInterest, foreign_key = human_id)]
+pub struct NqBoy {
+    pub id: Id<NqBoy>,
+    pub name: Option<String>,
+}
+crate::ser_model!(NqBoy);
+
+/// `Face`.
+#[model(table = "faces")]
+#[belongs_to(boy: NqBoy, foreign_key = human_id)]
+pub struct NqBoyFace {
+    pub id: Id<NqBoyFace>,
+    pub human_id: Option<Id<NqBoy>>,
+}
+crate::ser_model!(NqBoyFace);
+
+/// `Interest`.
+#[model(table = "interests")]
+#[belongs_to(boy: NqBoy, foreign_key = human_id)]
+pub struct NqBoyInterest {
+    pub id: Id<NqBoyInterest>,
+    pub human_id: Option<Id<NqBoy>>,
+}
+crate::ser_model!(NqBoyInterest);

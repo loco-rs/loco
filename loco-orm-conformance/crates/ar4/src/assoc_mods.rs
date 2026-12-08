@@ -31,6 +31,3 @@ pub mod q6;
 
 #[path = "../../../src/ar/assoc/w2.rs"]
 pub mod w2;
-
-#[path = "../../../src/ar/assoc/nq.rs"]
-pub mod nq;
