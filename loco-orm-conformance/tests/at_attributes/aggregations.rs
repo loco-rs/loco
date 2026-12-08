@@ -203,38 +203,6 @@ async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
 }
 
 #[tokio::test]
-async fn aggregations__test_gps_equality() {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
-}
-
-#[tokio::test]
-async fn aggregations__test_gps_inequality() {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
-}
-
-#[tokio::test]
 async fn aggregations__test_allow_nil_gps_is_nil() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

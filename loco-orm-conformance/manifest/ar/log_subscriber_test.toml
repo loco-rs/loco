@@ -11,8 +11,8 @@ area = "misc"
 ruby = "test_schema_statements_are_ignored"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
-decision = "D255"
+status = "na(R13)"
+decision = "D397"
 
 [[test]]
 id = "log_subscriber__test_sql_statements_are_not_squeezed"
@@ -21,8 +21,8 @@ area = "misc"
 ruby = "test_sql_statements_are_not_squeezed"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
-decision = "D255"
+status = "na(R13)"
+decision = "D397"
 
 [[test]]
 id = "log_subscriber__test_basic_query_logging"
@@ -81,8 +81,8 @@ area = "misc"
 ruby = "test_async_query"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
-decision = "D255"
+status = "na(R13)"
+decision = "D397"
 
 [[test]]
 id = "log_subscriber__test_query_logging_coloration_with_nested_select"

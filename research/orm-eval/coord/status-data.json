@@ -1,6 +1,6 @@
 {
- "verify": 83,
- "asof": "2026-12-08 19:22 UTC: verify 83 green (AT round 7 merged); wave 2 (six units on the remaining KPI 2 gap) launching",
+ "verify": 84,
+ "asof": "2026-12-08 20:13 UTC: verify 84 green (TG triage merged, 6 rows n/a); wave 2 units AG AH QR BE SR IN in review",
  "hist": [
   [
    16,
@@ -316,6 +316,11 @@
    83,
    4625,
    4776
+  ],
+  [
+   84,
+   4625,
+   4776
   ]
  ],
  "units": [
@@ -373,6 +378,41 @@
    "BM",
    "Misc + serialization (543 tests)",
    "Done (v82)"
+  ],
+  [
+   "TG",
+   "n/a triage (D397)",
+   "Done (v84)"
+  ],
+  [
+   "AG",
+   "Association writes (D392)",
+   "In review"
+  ],
+  [
+   "AH",
+   "Association reads (D393)",
+   "In review"
+  ],
+  [
+   "QR",
+   "Relation and query (D394)",
+   "In review"
+  ],
+  [
+   "BE",
+   "Base, STI, enum, callbacks (D395)",
+   "Accepted, verifying"
+  ],
+  [
+   "SR",
+   "Serialization, schema (D396)",
+   "In review"
+  ],
+  [
+   "IN",
+   "Instrumentation (D398)",
+   "Building"
   ]
  ],
  "kpis": [
@@ -383,7 +423,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,625/4,985 SQLite, 4,776/5,148 Postgres (98% target)",
+   "4,625/4,982 SQLite, 4,776/5,145 Postgres (98% target)",
    "not met"
   ],
   [
@@ -393,7 +433,7 @@
   ],
   [
    "4 No false passes",
-   "0 of 5,036 still pass when broken",
+   "0 of 5,033 still pass when broken",
    "met"
   ],
   [
