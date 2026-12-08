@@ -455,10 +455,12 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
 #[tokio::test]
 async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
 ) {
-    if gap("unsaved-owner-relation") {
+    // Rails asserts only `book.association(:order).loaded?` after `author.save!` (the in-memory
+    // target state); the keys the save writes are ported in `belongs_to` L397-L398.
+    if gap("association-target-memory") {
         return;
     }
-    unreachable!("known gap: unsaved-owner-relation");
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

@@ -324,10 +324,13 @@ async fn associations__test_nullify_composite_foreign_key_belongs_to_association
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    if gap("unsaved-owner-relation") {
+    // `comment.blog_post = BlogPost.new(..)` with no save: every value Rails asserts is the
+    // in-memory target and the unsaved owner's attributes (the keys a save writes are ported in
+    // `_with_autosave`).
+    if gap("association-target-memory") {
         return;
     }
-    unreachable!("known gap: unsaved-owner-relation");
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
@@ -375,10 +378,29 @@ async fn associations__test_append_composite_foreign_key_has_many_association_wi
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave() {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    let another_blog = loco_orm_conformance::ar::kq::KqBlog::find(308_674_288, &tx).await.unwrap();
+    check("L444", &another_blog.id);
+    // `comment.blog_post = BlogPost.new(title:, blog_id: another_blog.id); comment.save`: the new parent
+    // is saved first and the comment takes both halves of the link.
+    Graph::of(&comment)
+        .belongs_to(
+            CkComment::blog_post,
+            CkBlogPost::new().title("New post").blog_id(i32::try_from(another_blog.id).unwrap()),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let comment = comment.reload(&tx).await.unwrap();
+    let blog_post = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L450", &blog_post.is_some());
+    check("L451", &blog_post);
+    check("L452", &blog_post.as_ref().map(|p| p.blog_id));
+    check("L453", &comment.blog_id);
+    check("L454", &comment.blog_post_id);
 }
 
 #[tokio::test]

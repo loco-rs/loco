@@ -660,12 +660,19 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
-    // `author.books.build(id: [nil, 1])`, `Cpk::Order.new(book: book)`, `author.save!`: a graph of unsaved
-    // owners that no stored row anchors (GAPS-PP `unsaved-owner-relation`).
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::kq::{KqAuthor, KqAuthoredBook, KqOrder};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Graph::create(KqAuthor::new().name("John")).has_many(
+        KqAuthor::books,
+        Graph::create(KqAuthoredBook::new().id(1).title("The Rails Way"))
+            .belongs_to(KqAuthoredBook::order, Graph::create(KqOrder::new().status("paid"))),
+    );
+    let author = author.save(&tx).await.unwrap();
+    let book = author.related(KqAuthor::books).first(&tx).await.unwrap().unwrap();
+    let order = book.related(KqAuthoredBook::order).first(&tx).await.unwrap();
+    check("L397", &order.map(|o| o.id));
+    check("L398", &book.order_id);
 }
 
 #[tokio::test]
