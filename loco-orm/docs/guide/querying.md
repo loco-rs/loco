@@ -6264,5 +6264,5 @@ assert_eq!(
 ```
 
 `dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
-association the check runs on the join rows, as for `restrict`. The relation name is humanized (`line_items` is
+association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
