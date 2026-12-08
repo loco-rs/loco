@@ -60,3 +60,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 08:40 MI 940057d2 GREEN + accepted -> v74 queue (with EP 431dcdba on green).
 08:42 NQ be85e5c GREEN; review fixes in -> accept for v74 (follow-up tests next round).
 07:46 WIND-DOWN sent to all 11 units. Hand-ins: AW 5d9578ca (merged), MI 714d5471 (940057d2 green for v74). See UNITS.md §Wind-down.
+07:47 NQ hand-in 93ebdef (be85e5c green for v74).
