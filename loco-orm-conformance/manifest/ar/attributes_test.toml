@@ -379,9 +379,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_retains_limit_information"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R10)"
+status = "na(R09)"
 decision = "D254"
-tags = ["at:was:na(R09)"]
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_does_not_affect_attribute_foo_string"

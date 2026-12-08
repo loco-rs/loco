@@ -3,14 +3,14 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
-use loco_orm::{Key, Primary};
+use loco_orm::Primary;
 use serde::{Deserialize, Serialize};
 
 /// Keys the accessors do not expose (`@john.settings[:icecream] = ..`).
 type Extra = BTreeMap<String, String>;
 
 /// `store :settings, accessors: [:color, :homepage]` and `store_accessor :settings, :favorite_food`,
-
+/// plus the `phone_number` key the overriding accessors read and write.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -19,6 +19,8 @@ pub struct Settings {
     pub homepage: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favorite_food: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone_number: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -85,13 +87,6 @@ pub struct Params {
     pub token: Option<String>,
 }
 
-/// `store_accessor :json_options, :enable_friend_requests`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct JsonOptions {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enable_friend_requests: Option<bool>,
-}
-
 /// `Admin::User` over `admin_users`.
 #[model(table = "admin_users")]
 pub struct StoreUser {
@@ -112,35 +107,32 @@ pub struct StoreUser {
     #[column(max_len = 1024, default)]
     pub json_data_empty: Option<Json<JsonDataEmpty>>,
     pub params: Option<Json<Params>>,
-    pub json_options: Option<Json<JsonOptions>>,
 }
 loco_orm_conformance::ser_model!(StoreUser);
 
-/// The store accessors' dirty methods (`color_changed?`, `color_was`, `color_change`, `saved_change_to_color`,
-/// `color_before_last_save`): a typed key of the document, named as Rails names the accessor.
-impl StoreUser {
-    pub const COLOR: Key<Self, Settings, Option<String>> =
-        Key::new(Self::settings, |s| s.color.clone());
-    pub const HOMEPAGE: Key<Self, Settings, Option<String>> =
-        Key::new(Self::settings, |s| s.homepage.clone());
-    pub const TWO_FACTOR_AUTH_CONFIGS: Key<Self, Configs, Option<bool>> =
-        Key::new(Self::configs, |s| s.two_factor_auth);
-    pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> =
-        Key::new(Self::spouse, |s| s.name.clone());
-    pub const ENABLE_FRIEND_REQUESTS: Key<Self, JsonOptions, Option<bool>> =
-        Key::new(Self::json_options, |s| s.enable_friend_requests);
-}
-
 impl Settings {
-    /// `color = value`: the `color` key of the document.
+    /// `def color=(value)`: a colour outside the list is `"blue"`, then `super` stores it.
     pub fn with_color(mut self, value: &str) -> Self {
+        let value = if ["black", "red", "green", "blue"].contains(&value) {
+            value
+        } else {
+            "blue"
+        };
         self.color = Some(value.to_owned());
         self
     }
 
-    /// `homepage = value`.
+    /// `homepage = value`: a `nil` leaves an absent key absent (an unchanged value is not written).
     pub fn with_homepage(mut self, value: Option<&str>) -> Self {
-        self.homepage = value.map(str::to_owned);
+        if self.homepage.as_deref() != value {
+            self.homepage = value.map(str::to_owned);
+        }
+        self
+    }
+
+    /// `def phone_number=(value)`: `write_store_attribute(.., value && value.gsub(/[^\d]/, ""))`.
+    pub fn with_phone_number(mut self, value: Option<&str>) -> Self {
+        self.phone_number = value.map(|v| v.chars().filter(char::is_ascii_digit).collect());
         self
     }
 }
@@ -175,11 +167,21 @@ impl StoreUser {
         self.params.clone().map(|j| j.0).unwrap_or_default()
     }
 
-    pub fn color(&self) -> Option<String> {
-        self.settings_doc().color
+    /// `def color; super || "red"; end`.
+    pub fn color(&self) -> String {
+        self.settings_doc()
+            .color
+            .unwrap_or_else(|| "red".to_owned())
     }
     pub fn homepage(&self) -> Option<String> {
         self.settings_doc().homepage
+    }
+    /// `def phone_number`: the stored digits as `(123) 456-7890`.
+    pub fn phone_number(&self) -> Option<String> {
+        let digits = regex::Regex::new(r"(\d{3})(\d{3})(\d{4})").expect("pattern");
+        self.settings_doc()
+            .phone_number
+            .map(|n| digits.replace_all(&n, "($1) $2-$3").into_owned())
     }
     pub fn parent_name(&self) -> Option<String> {
         self.parent_doc().name

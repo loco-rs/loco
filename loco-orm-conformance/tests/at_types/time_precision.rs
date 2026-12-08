@@ -1,6 +1,6 @@
 //! `time_precision_test.rb`. Same shape as `date_time_precision`: a scratch table, the
 //! reflected column, the migration-source dump. The assignment-truncation, formatting and
-//! range rows are known gaps (research/orm-eval/state/GAPS-PP.md).
+//! range rows are known gaps (GAPS-AT-types).
 use loco_orm::migrate::DumpOptions;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;

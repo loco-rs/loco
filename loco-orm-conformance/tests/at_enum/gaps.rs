@@ -1,4 +1,4 @@
-//! Rows of `enum_test.rb` triaged to a known gap (D254); see `research/orm-eval/state/GAPS-PP.md`.
+//! Rows of `enum_test.rb` triaged to a known gap (D254); see `GAPS-AT-enum.md`.
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 
 fn gap(slug: &str) -> bool {

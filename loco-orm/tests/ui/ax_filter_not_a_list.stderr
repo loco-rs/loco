@@ -1,5 +1,0 @@
-error: `filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains("token")]`; `[]` filters nothing
- --> tests/ui/ax_filter_not_a_list.rs:3:47
-  |
-3 | #[model(table = "logins", filter_attributes = AttrFilter::name_contains("token"))]
-  |                                               ^^^^^^^^^^

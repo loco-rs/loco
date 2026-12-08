@@ -51,9 +51,8 @@ area = "attributes"
 ruby = "test_find_via_scope"
 class = "EnumTest"
 kind = "test"
-status = "port"
+status = "deferred(fixture-date)"
 decision = "D254"
-tags = ["at:was:deferred(fixture-date)"]
 
 [[test]]
 id = "enum__test_find_via_negative_scope"
@@ -72,9 +71,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_values"
 class = "EnumTest"
 kind = "test"
-status = "port"
+status = "deferred(fixture-date)"
 decision = "D254"
-tags = ["at:was:deferred(fixture-date)"]
 
 [[test]]
 id = "enum__test_find_via_where_with_values_to_s"
@@ -93,9 +91,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_symbols"
 class = "EnumTest"
 kind = "test"
-status = "port"
+status = "deferred(fixture-date)"
 decision = "D254"
-tags = ["at:was:deferred(fixture-date)"]
 
 [[test]]
 id = "enum__test_find_via_where_with_strings"
@@ -104,9 +101,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_strings"
 class = "EnumTest"
 kind = "test"
-status = "port"
+status = "deferred(fixture-date)"
 decision = "D254"
-tags = ["at:was:deferred(fixture-date)"]
 
 [[test]]
 id = "enum__test_find_via_where_with_large_number"

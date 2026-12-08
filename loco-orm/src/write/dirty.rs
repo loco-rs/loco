@@ -127,80 +127,6 @@ impl<M: Model> AttributeChange<M> {
     }
 }
 
-/// A field of a `Json<T>` document column, as a typed projection (Rails `store_accessor :settings, :color`):
-/// `Key::new(User::settings, |s| s.color.clone())`. Declare it once as a const next to the model and ask a
-/// changeset, a create shape or a [`Saved`] about it (`will_save_change_to_key`, `attribute_change_key`,
-/// `attribute_was_key`, `saved_change_to_key`, `saved_key_change`, `key_before_last_save`). A NULL document
-/// reads as `T::default()` (Rails' empty store).
-pub struct Key<M, T, V> {
-    column: &'static str,
-    decode: fn(&Bind) -> Option<crate::types::Json<T>>,
-    read: fn(&T) -> V,
-    _model: PhantomData<fn() -> M>,
-}
-
-impl<M, T, V> Clone for Key<M, T, V> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<M, T, V> Copy for Key<M, T, V> {}
-
-impl<M: Model, T, V> Key<M, T, V> {
-    /// The key `read` of the document column `column`. The column must be a `Json<T>` column of `M`.
-    pub const fn new<C>(_column: C, read: fn(&T) -> V) -> Self
-    where
-        C: Column<Model = M, Type = crate::types::Json<T>>,
-        T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
-    {
-        Self {
-            column: C::NAME,
-            decode: <crate::types::Json<T> as SqlType>::from_bind,
-            read,
-            _model: PhantomData,
-        }
-    }
-}
-
-impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
-    /// The key's value in a stored bind of the column; a NULL or absent document reads as the default.
-    pub(crate) fn value_of(&self, bind: Option<&Bind>) -> V {
-        let doc = bind
-            .and_then(|b| (self.decode)(b))
-            .map(|j| j.0)
-            .unwrap_or_default();
-        (self.read)(&doc)
-    }
-
-    pub(crate) fn of_record(&self, record: &M) -> V {
-        let at = M::COLUMNS.iter().position(|c| c.name == self.column);
-        let binds = record.__binds();
-        self.value_of(at.and_then(|at| binds.get(at)))
-    }
-
-    pub(crate) fn of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
-        let change = changes.iter().find(|c| c.column.name == self.column)?;
-        let was = self.value_of(Some(&change.was));
-        let now = self.value_of(change.now.as_ref());
-        (was != now).then_some((was, now))
-    }
-
-    #[doc(hidden)]
-    pub fn __of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
-        self.of_changes(changes)
-    }
-
-    #[doc(hidden)]
-    pub fn __of_default(&self) -> V {
-        self.of_default()
-    }
-
-    /// The key's value in a column that the changes did not touch: the default document.
-    pub(crate) fn of_default(&self) -> V {
-        self.value_of(None)
-    }
-}
-
 /// The changes a set of values makes against stored values: columns whose value differs.
 pub(crate) fn diff<M: Model>(
     stored: &[Bind],
@@ -282,29 +208,6 @@ impl<M: Model> Saved<M> {
         _column: C,
     ) -> Option<(Option<C::Type>, Option<C::Type>)> {
         change_to::<M, C>(&self.changes)
-    }
-
-    /// Whether the write changed the key of a document column (Rails `saved_change_to_color?`).
-    #[must_use]
-    pub fn saved_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
-        self.saved_key_change(key).is_some()
-    }
-
-    /// The key's value before and after the write (Rails `saved_change_to_color`); `None` when the
-    /// write left it alone, also when it replaced the document with one that reads the same.
-    #[must_use]
-    pub fn saved_key_change<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
-        key.of_changes(&self.changes)
-    }
-
-    /// The key's value before the write (Rails `color_before_last_save`); the current value when the
-    /// write did not change it.
-    #[must_use]
-    pub fn key_before_last_save<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> V {
-        match key.of_changes(&self.changes) {
-            Some((was, _)) => was,
-            None => key.of_record(&self.record),
-        }
     }
 
     /// Whether the write changed the link of the relation (Rails `parent_previously_changed?`

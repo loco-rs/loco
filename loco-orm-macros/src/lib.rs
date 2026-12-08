@@ -324,8 +324,6 @@ struct ModelArgs {
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
-    /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
-    filter: Option<Vec<Expr>>,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -494,7 +492,6 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         no_record_timestamps: false,
         validators: Vec::new(),
         sti: None,
-        filter: None,
     };
     if args.is_empty() {
         return Ok(out);
@@ -519,15 +516,6 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
-            ("filter_attributes", Meta::NameValue(pair)) => {
-                let Expr::Array(list) = &pair.value else {
-                    return Err(Error::new(
-                        pair.value.span(),
-                        "`filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains(\"token\")]`; `[]` filters nothing",
-                    ));
-                };
-                out.filter = Some(list.elems.iter().cloned().collect());
-            }
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(
@@ -2321,7 +2309,6 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
-    let debug = debug_impl(&item, &fields, args.krate.as_ref());
     let generator = Generator::new(
         &item,
         &args,
@@ -2336,58 +2323,10 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generated = generator.generate()?;
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
-        #[derive(::core::clone::Clone, ::core::cmp::PartialEq)]
+        #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
         #item
-        #debug
         #generated
     })
-}
-
-/// The `Debug` of a model (D254): the derived output, with a `filter_attributes` hook per column.
-fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
-    let krate = crate_tokens(krate);
-    let p = quote!(#krate::__private);
-    let model = &item.ident;
-    let name = model.to_string();
-    let Fields::Named(named) = &item.fields else {
-        return quote!();
-    };
-    let steps = named.named.iter().filter_map(|field| {
-        let ident = field.ident.as_ref()?;
-        let label = ident.to_string();
-        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
-        let info = fields.iter().find(|f| f.ident == *ident);
-        Some(match info {
-            Some(f) => {
-                let call = if f.nullable {
-                    quote!(__active.shown_opt(#label, &self.#ident))
-                } else {
-                    quote!(__active.shown(#label, &self.#ident))
-                };
-                quote! {
-                    match #call {
-                        ::core::option::Option::Some(__text) => {
-                            __d.field(#label, &#p::Raw(__text));
-                        }
-                        ::core::option::Option::None => {
-                            __d.field(#label, &self.#ident);
-                        }
-                    }
-                }
-            }
-            None => quote! { __d.field(#label, &self.#ident); },
-        })
-    });
-    quote! {
-        impl ::core::fmt::Debug for #model {
-            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                let __active = #p::ActiveFilters::<#model>::of();
-                let mut __d = __f.debug_struct(#name);
-                #(#steps)*
-                __d.finish()
-            }
-        }
-    }
 }
 
 struct Generator<'a> {
@@ -2421,7 +2360,6 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
-    filter: Option<Vec<Expr>>,
 }
 
 impl<'a> Generator<'a> {
@@ -2465,7 +2403,6 @@ impl<'a> Generator<'a> {
             validators: args.validators.clone(),
             params: args.params,
             sti,
-            filter: args.filter.clone(),
             sti_within: args
                 .sti
                 .as_ref()
@@ -3589,17 +3526,6 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let record_ts = !self.no_record_timestamps;
-        let filters = self.filter.as_ref().map(|list| {
-            quote! {
-                fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
-                    static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
-                        ::std::sync::OnceLock::new();
-                    ::core::option::Option::Some(
-                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
-                    )
-                }
-            }
-        });
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
@@ -3739,7 +3665,6 @@ impl<'a> Generator<'a> {
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
 
-                #filters
                 type Write = #write_kind;
                 #scoped
                 #sti_items
@@ -6168,18 +6093,6 @@ impl<'a> Generator<'a> {
                     values
                 }
 
-                /// Rails `attribute_present?` of an unsaved record (D254).
-                #[must_use]
-                pub fn present<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                    #krate::Attribute::present(&self.attribute(column))
-                }
-
-                /// Rails `title?` of an unsaved record (D254).
-                #[must_use]
-                pub fn predicate<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                    #krate::Attribute::predicate(&self.attribute(column))
-                }
-
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
                 /// record answers it; `None` when the column is unset or set to NULL.
                 #[must_use]
@@ -6218,33 +6131,6 @@ impl<'a> Generator<'a> {
                     ::core::option::Option<C::Type>,
                 )> {
                     #p::new_record_change_to::<#model, C>(&self.values)
-                }
-
-                /// Whether the draft changes the key of a document column (Rails `color_changed?`).
-                #[must_use]
-                pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> bool {
-                    self.attribute_change_key(key).is_some()
-                }
-
-                /// The key's value before (the default document's) and after (Rails `color_change`).
-                #[must_use]
-                pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> ::core::option::Option<(V, V)> {
-                    key.__of_changes(&self.changes())
-                }
-
-                /// The key's value of a new record before it is set (Rails `color_was`): the default document's.
-                #[must_use]
-                pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> V {
-                    key.__of_default()
                 }
 
                 /// Create without running the model's `#[validate]` rules
@@ -6564,42 +6450,6 @@ impl<'a> Generator<'a> {
                 });
             }
             setters.push(quote! {
-                /// Assign a value object to every column it maps (Rails `customer.address = value`).
-                #[must_use]
-                pub fn compose<V: #krate::ComposedWrite<#model>>(self, value: &V) -> Self {
-                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(value)))
-                }
-
-                /// Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
-                /// (Rails `customer.address = nil`). No converter runs.
-                #[must_use]
-                pub fn compose_none<V: #krate::ComposedNil<#model>>(self) -> Self {
-                    Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
-                }
-
-                /// Assign what the aggregate's converter makes of `input` (Rails `converter:` on
-                /// a value that is not the value object).
-                #[must_use]
-                pub fn compose_from<V: #krate::Convert<#model, In>, In>(self, input: In) -> Self {
-                    let value = <V as #krate::Convert<#model, In>>::convert(input);
-                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
-                }
-
-                /// [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
-                /// converter may answer nil: nil writes every mapped column NULL.
-                #[must_use]
-                pub fn compose_from_nil<V: #krate::ConvertNil<#model, In>, In>(self, input: In) -> Self {
-                    match <V as #krate::ConvertNil<#model, In>>::convert(input) {
-                        ::core::option::Option::Some(value) => {
-                            Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
-                        }
-                        ::core::option::Option::None => {
-                            Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
-                        }
-                    }
-                }
-            });
-            setters.push(quote! {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
                 #[must_use]
@@ -6817,42 +6667,12 @@ impl<'a> Generator<'a> {
                         self.0.attribute_change(column)
                     }
 
-                    /// Whether it changes the key of a document column (`color_changed?`).
-                    pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> bool {
-                        self.0.will_save_change_to_key(key)
-                    }
-
-                    /// The key's value before and after (`color_change`).
-                    pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> ::core::option::Option<(V, V)> {
-                        self.0.attribute_change_key(key)
-                    }
-
-                    /// The key's value in the stored document (`color_was`).
-                    pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> V {
-                        self.0.attribute_was_key(key)
-                    }
-
                     /// The value the record holds now (`attribute_was`).
                     pub fn attribute_was<C: #p::Column<Model = #model>>(
                         &self,
                         column: C,
                     ) -> ::core::option::Option<C::Type> {
                         self.0.attribute_was(column)
-                    }
-
-                    /// The aggregate as the record holds it once written (Rails `customer.address`
-                    /// after assigning it).
-                    pub fn composed<V: #krate::Composed<#model>>(&self) -> ::core::option::Option<V> {
-                        self.0.__composed::<V>()
                     }
 
                     /// The value the column holds once written (the one set, else stored).
