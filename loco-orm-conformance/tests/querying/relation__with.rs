@@ -293,7 +293,7 @@ async fn relation__with__test_unscoping() {
     .await;
     check(
         "L165",
-        &Option::<bool>::None.or(without.nth(1).contains("WITH").then_some(true)),
+        &Option::<bool>::None.or(without.nth(1).only().contains("WITH").then_some(true)),
     );
     check("L166", &count.unwrap());
     check_sql("L166", &without);
