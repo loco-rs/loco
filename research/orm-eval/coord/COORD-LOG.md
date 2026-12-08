@@ -150,3 +150,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 15:18 SC b939f45a (merged EP/HY) still conflicts with base (HopScope unscopable vs lead; GAPS-PP): resolved in scratch worktree be4cb259b (both fields kept), for verify 80.
 - 15:19 HY d2efdf67 ACCEPT (coordinator; sqlite decimal narrowed to L492 write-path, gapped). HY stands down after GREEN (queue empty).
 - 15:2x AT be1c8883 FIX(1): opt-in filter_attributes broke at_features_b guide tests (Plain no longer redacts); nits b-d
+- 15:29 MI b5ddcf7af ACCEPT (stand down after GREEN). AT e237b878 ACCEPT; full verify next. SC merge be4cb259b compiles; held for v80.
