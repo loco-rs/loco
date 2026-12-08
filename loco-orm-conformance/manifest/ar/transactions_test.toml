@@ -368,7 +368,7 @@ ruby = "test_cancellation_from_before_destroy_rollbacks_in_destroy"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -379,7 +379,7 @@ ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}"
 class = "TransactionTest"
 kind = "define_method"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -390,7 +390,7 @@ ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}!"
 class = "TransactionTest"
 kind = "define_method"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
