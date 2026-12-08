@@ -1,7 +1,8 @@
 //! Unit H3 (D166): the deferred rows of `has_many_associations_test`, `has_many_through_associations_test`
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
-use crate::common::gap;
+use crate::common::{gap, relation};
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
@@ -231,18 +232,50 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `Sharded::Comment.new(body:).save`: both constraint columns are NULL.
+    let saved = CkComment::new().body("Great post! :clap:").create(&tx).await.unwrap();
+    let comment = blog_post
+        .assoc(CkBlogPost::comments)
+        .push(&saved, &tx)
+        .await
+        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L324", &sql);
+    check("L324/1:assert", &rows.map(|r| r.contains(&comment)));
+    check("L324/2:assert", &included);
+    check("L325", &comment.blog_post_id);
+    check("L326", &comment.blog_id);
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let (before, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L333", &sql);
+    check("L333/1:refute", &before.unwrap().is_empty());
+    // `blog_post.comments = []`
+    blog_post
+        .assoc(CkBlogPost::comments)
+        .replace(&[], &tx)
+        .await
+        .unwrap();
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    check("L337", &comment.blog_post_id);
+    check("L338", &comment.blog_id);
+    let after = blog_post.related(CkBlogPost::comments).all(&tx).await;
+    check("L340", &relation("Sharded::Comment", &after));
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let (again, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L341", &sql);
+    check("L341/1:assert", &again.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -272,10 +305,21 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::CkComment;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L361", &parent);
+    // `comment.blog_post = nil; comment.save`
+    let comment = comment.assoc(CkComment::blog_post).clear(&tx).await.unwrap();
+    check("L364", &comment.blog_id);
+    check("L365", &comment.blog_post_id);
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L368", &parent);
+    let comment = comment.reload(&tx).await.unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L369", &parent);
 }
 
 #[tokio::test]
@@ -308,10 +352,25 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `blog_post.comments << Sharded::Comment.new(body:)`: an unsaved record is saved by the append.
+    let comment: CkComment = blog_post
+        .assoc(CkBlogPost::comments)
+        .create(CkComment::new().body("Great post! :clap:"), &tx)
+        .await
+        .unwrap();
+    let persisted = CkComment::query().filter(CkComment::id.eq(comment.id)).exists(&tx).await;
+    check("L435", &persisted);
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L436", &sql);
+    check("L436/1:assert", &rows.map(|r| r.contains(&comment)));
+    check("L436/2:assert", &included);
+    check("L437", &comment.blog_post_id);
+    check("L438", &comment.blog_id);
 }
 
 #[tokio::test]
@@ -324,26 +383,82 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association_
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let tag = CkTag::new()
+        .blog_id(blog_post.blog_id)
+        .name("Ruby on Rails")
+        .create(&tx)
+        .await
+        .unwrap();
+    blog_post.assoc(CkBlogPost::tags).push(&tag, &tx).await.unwrap();
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L464", &sql);
+    check("L464/1:assert", &rows.map(|r| r.contains(&tag)));
+    check("L464/2:assert", &included);
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .filter(CkBlogPostTag::tag_id.eq(tag.id))
+        .exists(&tx)
+        .await;
+    check("L465", &linked);
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `blog_post.tags << Sharded::Tag.new(..)`: the unsaved tag is saved by the append.
+    let tag = blog_post
+        .assoc(CkBlogPost::tags)
+        .create(CkTag::new().blog_id(blog_post.blog_id).name("Ruby on Rails"), &tx)
+        .await
+        .unwrap();
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L474", &sql);
+    check("L474/1:assert", &rows.map(|r| r.contains(&tag)));
+    check("L474/2:assert", &included);
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .filter(CkBlogPostTag::tag_id.eq(tag.id))
+        .exists(&tx)
+        .await;
+    check("L475", &linked);
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let (before, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L480", &sql);
+    check("L480/1:refute", &before.unwrap().is_empty());
+    // `blog_post.tags = []`
+    blog_post.assoc(CkBlogPost::tags).replace(&[], &tx).await.unwrap();
+    let after = blog_post.related(CkBlogPost::tags).all(&tx).await;
+    check("L484", &relation("Sharded::Tag", &after));
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let (again, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L485", &sql);
+    check("L485/1:assert", &again.unwrap().is_empty());
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .exists(&tx)
+        .await;
+    check("L486", &linked.map(|exists| !exists));
 }
 
 #[tokio::test]

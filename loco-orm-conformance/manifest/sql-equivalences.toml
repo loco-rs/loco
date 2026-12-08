@@ -6762,6 +6762,70 @@ rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_proje
 loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
 
 [[equivalent]]
+test = "associations__test_append_composite_foreign_key_has_many_association"
+key = "L324"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_comments".* FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = 969142904 AND "sharded_comments"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_comments"."id", "sharded_comments"."body", "sharded_comments"."blog_post_id", "sharded_comments"."blog_id" FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = ? AND "sharded_comments"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_append_composite_foreign_key_has_many_association_with_autosave"
+key = "L436"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_comments".* FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = 969142904 AND "sharded_comments"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_comments"."id", "sharded_comments"."body", "sharded_comments"."blog_post_id", "sharded_comments"."blog_id" FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = ? AND "sharded_comments"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_nullify_composite_foreign_key_has_many_association"
+key = "L333"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_comments".* FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = 969142904 AND "sharded_comments"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_comments"."id", "sharded_comments"."body", "sharded_comments"."blog_post_id", "sharded_comments"."blog_id" FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = ? AND "sharded_comments"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_nullify_composite_foreign_key_has_many_association"
+key = "L341"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_comments".* FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = 969142904 AND "sharded_comments"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_comments"."id", "sharded_comments"."body", "sharded_comments"."blog_post_id", "sharded_comments"."blog_id" FROM "sharded_comments" WHERE "sharded_comments"."blog_id" = ? AND "sharded_comments"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_append_composite_has_many_through_association"
+key = "L464"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_append_composite_has_many_through_association_with_autosave"
+key = "L474"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_nullify_composite_has_many_through_association"
+key = "L480"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+
+[[equivalent]]
+test = "associations__test_nullify_composite_has_many_through_association"
+key = "L485"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+
+[[equivalent]]
 test = "associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association"
 key = "L70"
 dialect = "all"

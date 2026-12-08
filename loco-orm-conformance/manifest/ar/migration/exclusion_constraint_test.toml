@@ -12,6 +12,7 @@ ruby = "test_exclusion_constraints"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_exclusion_constraints_scoped_to_schemas"
@@ -21,6 +22,7 @@ ruby = "test_exclusion_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint"
@@ -30,6 +32,7 @@ ruby = "test_add_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_with_multiline_expression"
@@ -39,6 +42,7 @@ ruby = "test_add_exclusion_constraint_with_multiline_expression"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_false"
@@ -48,6 +52,7 @@ ruby = "test_add_exclusion_constraint_deferrable_false"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_immediate"
@@ -57,6 +62,7 @@ ruby = "test_add_exclusion_constraint_deferrable_initially_immediate"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_deferred"
@@ -66,6 +72,7 @@ ruby = "test_add_exclusion_constraint_deferrable_initially_deferred"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_invalid"
@@ -84,6 +91,7 @@ ruby = "test_added_exclusion_constraint_ensures_valid_values"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_added_deferrable_initially_immediate_exclusion_constraint"
@@ -93,6 +101,7 @@ ruby = "test_added_deferrable_initially_immediate_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_remove_exclusion_constraint"
@@ -102,6 +111,7 @@ ruby = "test_remove_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_remove_non_existing_exclusion_constraint"
@@ -111,6 +121,7 @@ ruby = "test_remove_non_existing_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__exclusion_constraint__test_exclusion_constraint_violation_on_update"
@@ -120,3 +131,4 @@ ruby = "test_exclusion_constraint_violation_on_update"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

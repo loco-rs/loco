@@ -225,6 +225,8 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
 
 #[tokio::test]
 async fn associations__has_one_associations__test_nullification_on_cpk_association() {
+    // `Cpk::Order.create!(book:)` leaves `shop_id` NULL; a has_one over `primary_key = (shop_id, id)`
+    // with a NULL component has no key to write (`HasOneOf::key`), so the link cannot be set.
     if gap("composite-key-nullable-component") {
         return;
     }

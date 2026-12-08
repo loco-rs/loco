@@ -211,6 +211,7 @@ ruby = "test_unique_constraint_creates_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -221,6 +222,7 @@ ruby = "test_remove_unique_constraint_removes_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
