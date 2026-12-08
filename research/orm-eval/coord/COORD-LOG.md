@@ -55,3 +55,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 07:45 KQ d6de5f96 FIX (set bound belongs_to-only + polymorphic type, build query_constraints FK derivation, Rails wording). 8ad22bd9 still -> v73.
 07:47 Owner approved backup branch claude/zen-cerf-rrf4oa-wip: push local unverified merges there after every merge.
 07:58 Status page rebuilt (pixel map hero, generated via kit/build_status.py + status-data.json); published 1796713866-9f8a.
+08:00 SC 83587b5d r2 (double scope fixed); ruled build none-to-sql + blank-args. EP r5 431dcdba addresses all 3 FIX items; accept on its green (then nested aliasing).
