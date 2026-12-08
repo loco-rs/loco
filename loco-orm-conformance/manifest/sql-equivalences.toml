@@ -7130,6 +7130,8 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
 loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
 test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
 key = "L663"
 dialect = "sqlite"
