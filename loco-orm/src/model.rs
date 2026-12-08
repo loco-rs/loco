@@ -95,6 +95,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         C::Type: Debug,
     {
         crate::filter::attribute_for_inspect(self, column)
+    }
+
     /// `#[model(cache_versioning)]` (Rails `cache_versioning`, D255): `cache_key` carries no
     /// timestamp, `cache_version` does.
     #[doc(hidden)]
