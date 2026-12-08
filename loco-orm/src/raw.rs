@@ -219,8 +219,8 @@ impl<T: FromRow> RawQuery<T> {
     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
         let mut rows = self.all(db).await?;
         match rows.len() {
-            1 => rows.pop().ok_or(Error::NotFound { model: T::NAME }),
-            0 => Err(Error::NotFound { model: T::NAME }),
+            1 => rows.pop().ok_or(Error::not_found(T::NAME)),
+            0 => Err(Error::not_found(T::NAME)),
             _ => Err(Error::MultipleRows { model: T::NAME }),
         }
     }

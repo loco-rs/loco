@@ -1080,8 +1080,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: M::NAME }),
-            1 => rows.pop().ok_or(Error::NotFound { model: M::NAME }),
+            0 => Err(Error::not_found(M::NAME)),
+            1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
     }
@@ -1401,7 +1401,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::NotFound { model: M::NAME })
+            .ok_or(Error::not_found(M::NAME))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
@@ -1428,7 +1428,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let not_found = || Error::NotFound { model: M::NAME };
+        let not_found = || Error::not_found(M::NAME);
         let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
@@ -1906,8 +1906,8 @@ impl<S, T> Select<S, T> {
         self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: "row" }),
-            1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
+            0 => Err(Error::not_found("row")),
+            1 => rows.pop().ok_or(Error::not_found("row")),
             _ => Err(Error::MultipleRows { model: "row" }),
         }
     }
@@ -2268,7 +2268,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
                 // a transaction is open).
                 match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(Error::NotFound { model: M::NAME }),
+                    None => Err(Error::not_found(M::NAME)),
                 }
             }
             Err(error) => Err(error),

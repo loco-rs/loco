@@ -1570,7 +1570,7 @@ where
         });
         let rows = fetch_models::<R::Target, E>(ast, db).await?;
         if rows.len() != binds.len() {
-            return Err(Error::NotFound { model: <R::Target as Model>::NAME });
+            return Err(Error::not_found(<R::Target as Model>::NAME));
         }
         self.replace(&rows, db).await
     }

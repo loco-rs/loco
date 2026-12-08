@@ -4950,9 +4950,7 @@ impl<'a> Generator<'a> {
                         #record_enum::#variant(::core::clone::Clone::clone(__row))
                     }
                     ::core::option::Option::None => {
-                        return ::core::result::Result::Err(#p::Error::NotFound {
-                            model: <#ty as #p::Model>::NAME,
-                        });
+                        return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                     }
                 }
             }

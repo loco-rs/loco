@@ -1,4 +1,4 @@
-//! Unit VI (D249): decimal transients, `KeyNotFound`, an empty `any_of`, context-aware
+//! Unit VI (D249): decimal transients, `find` lookups, an empty `any_of`, context-aware
 //! associated validation, a duck-typed `Valid`, and the `Messages` locale chain. SQLite always,
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §137 is `guide_decimal_transient`,
 //! `guide_key_not_found` and `guide_associated_contexts`.

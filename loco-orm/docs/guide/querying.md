@@ -5066,8 +5066,8 @@ let price = Price::new().amount(99.999_f64);   // stored as 100.00: invalid
 assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
 ```
 
-**`find` says what it looked for.** `Model::find` and `find_many` answer `Error::KeyNotFound { model, column, ids,
-found }` (still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
+**`find` says what it looked for.** `Model::find` and `find_many` answer `Error::NotFound { model, lookup }` (`lookup` is
+`Some(KeyLookup { column, ids, found })`; still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
 ``Couldn't find Car with 'name'="Hello World!"`` and ``Couldn't find all Cars with 'name': ("a", "b") (found 1
 results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `one`) keeps `Error::NotFound`.
 An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never()` stays `FALSE`.

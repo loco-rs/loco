@@ -357,9 +357,7 @@ async fn add_in_transaction<E: Transact>(label: &str, fail: bool, db: &E) -> Res
     db.transaction(async |tx| {
         add(label, tx).await?;
         if fail {
-            return Err(Error::NotFound {
-                model: "deliberate",
-            });
+            return Err(Error::not_found("deliberate"));
         }
         Ok(())
     })
@@ -431,11 +429,11 @@ async fn required_names_the_model(db: &Db) -> Result<()> {
         .find_by(Item::label.eq("no such label"), db)
         .await
         .required();
-    assert!(matches!(missing, Err(Error::NotFound { model }) if model == Item::NAME));
+    assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
     let missing = Item::find_by(Item::label.eq("no such label"), db)
         .await
         .required();
-    assert!(matches!(missing, Err(Error::NotFound { model }) if model == Item::NAME));
+    assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
     Ok(())
 }
 

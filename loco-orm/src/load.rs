@@ -175,7 +175,7 @@ impl Cardinality for One {
         (owner.clone(), nested)
     }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
-        items.into_iter().next().ok_or(Error::NotFound { model })
+        items.into_iter().next().ok_or(Error::not_found(model))
     }
 }
 

@@ -484,18 +484,12 @@ impl AssociationUse {
 #[non_exhaustive]
 pub enum Error {
     /// A row that had to exist does not.
-    NotFound { model: &'static str },
-    /// `find` found no row for the key (Rails `RecordNotFound` of `find`, D249): the key column
-    /// and the ids asked for, as Rails prints them (`"Hello"`, `1`).
-    KeyNotFound {
+    NotFound {
         /// The model.
         model: &'static str,
-        /// The key column.
-        column: String,
-        /// The ids asked for, each as Rails' `inspect` writes it.
-        ids: Vec<String>,
-        /// How many rows the lookup found.
-        found: usize,
+        /// What `find` looked for (Rails' `RecordNotFound` message names the key column and the
+        /// ids, D249); `None` for the finders whose message names nothing more.
+        lookup: Option<Box<KeyLookup>>,
     },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
@@ -623,11 +617,28 @@ pub enum Error {
     Database(DatabaseError),
 }
 
+/// The key a `find` looked for and found nothing under (D249).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyLookup {
+    /// The key column.
+    pub column: String,
+    /// The ids asked for, each as Rails' `inspect` writes it.
+    pub ids: Vec<String>,
+    /// How many rows the lookup found.
+    pub found: usize,
+}
+
 impl Error {
+    /// A row that had to exist does not (`NotFound` without a key to name).
+    #[must_use]
+    pub const fn not_found(model: &'static str) -> Self {
+        Self::NotFound { model, lookup: None }
+    }
+
     /// A row that had to exist does not.
     #[must_use]
     pub const fn is_not_found(&self) -> bool {
-        matches!(self, Self::NotFound { .. } | Self::KeyNotFound { .. })
+        matches!(self, Self::NotFound { .. })
     }
 
     /// A unique or primary-key violation.
@@ -688,7 +699,7 @@ impl Error {
     #[must_use]
     pub const fn label(&self) -> &'static str {
         match self {
-            Self::NotFound { .. } | Self::KeyNotFound { .. } => "not_found",
+            Self::NotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::Aborted { .. } => "aborted",
@@ -759,18 +770,21 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound { model } => write!(f, "{model}: record not found"),
+            Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
             // Rails' `RecordNotFound#message` of `find`.
-            Self::KeyNotFound { model, column, ids, found } => match ids.as_slice() {
-                [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
-                many => write!(
-                    f,
-                    "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
-                    pluralize(model),
-                    many.join(", "),
-                    many.len()
-                ),
-            },
+            Self::NotFound { model, lookup: Some(lookup) } => {
+                let KeyLookup { column, ids, found } = &**lookup;
+                match ids.as_slice() {
+                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                    many => write!(
+                        f,
+                        "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                        pluralize(model),
+                        many.join(", "),
+                        many.len()
+                    ),
+                }
+            }
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             Self::Aborted { model, operation } => {

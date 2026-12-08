@@ -796,11 +796,13 @@ fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
             other => format!("{other:?}"),
         }
     }
-    Error::KeyNotFound {
+    Error::NotFound {
         model: M::NAME,
-        column: M::KEY_COLUMNS.join(", "),
-        ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
-        found,
+        lookup: Some(Box::new(crate::error::KeyLookup {
+            column: M::KEY_COLUMNS.join(", "),
+            ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
+            found,
+        })),
     }
 }
 
@@ -1024,7 +1026,7 @@ impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
 
 impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
-        self?.ok_or(Error::NotFound { model: M::MODEL })
+        self?.ok_or(Error::not_found(M::MODEL))
     }
 }
 
@@ -1252,7 +1254,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 
@@ -1269,7 +1271,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 
