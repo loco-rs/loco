@@ -136,6 +136,7 @@ reports drift instead.
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(enumerate_columns)]` | `to_sql_inline` lists every column (`"posts"."id", "posts"."title", ..`) where a full-column read is otherwise written `"posts".*` (Rails `enumerate_columns_in_select_statements`, D260); the statement sent is unchanged | off |
 | `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
@@ -3262,6 +3263,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 32 | Ruby class inheritance and class attributes: `Class.new(User)`, `class_attribute :signed_id_verifier`, `assert_same` on the object a subclass inherits | none. A model is one struct; a setting that is per model is a value on the pool (`MessageVerifiers::for_model::<M>`), a token definition belongs to the model it is declared for, and STI children are one model (row 27) (D241) | a subclass that inherits and overrides a class-level setting is run-time dispatch over class objects; Loco has no class objects, so it has neither the inheritance nor the object identity to assert |
 | 33 | `signed_id` / `generates_token_for` write Rails' Marshal/JSON message, base64 inside base64, `--` and a SHA1 or SHA256 hex digest, readable by any Rails app with the secret | a Loco envelope: base64url of `{"_rails":{"message","exp","pur"}}`, `--`, hex HMAC-SHA256, constant-time compare (D241) | a token is read only by the pool that wrote it; behaviour (round trip, refusal by reason, expiry, purpose, rotation) is what is shared, the bytes are not |
 | 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
+| 36 | an unconstrained `decimal` keeps every digit, and a created record holds the assigned `BigDecimal` | on SQLite an unconstrained `decimal` is stored as REAL, so the value read back (and a created record's, which is read back) is the float's shortest form (D260, `sqlite-real-decimal-readback`) | SQLite has no exact decimal type; PostgreSQL's `numeric` keeps every digit |
 
 ---
 

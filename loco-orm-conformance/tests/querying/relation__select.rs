@@ -204,13 +204,42 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
     unreachable!("known gap: select-with-loads");
 }
 
+/// `Post` with `enumerate_columns_in_select_statements = true` (`#[model(enumerate_columns)]`).
+#[model(table = "posts", enumerate_columns)]
+pub struct EnumeratedPost {
+    pub id: Id<EnumeratedPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+
 #[tokio::test]
 async fn relation__select__test_enumerate_columns_in_select_statements() {
-    // `Post.enumerate_columns_in_select_statements = true` makes `Post.all.to_sql` list every
-    // column (`SELECT "posts"."id", "posts"."author_id", ..`). A loco-orm query selects
-    // `"posts".*`, and no setting lists the columns.
-    if gap("enumerate-select-columns") {
-        return;
+    // `Post.enumerate_columns_in_select_statements = true; sql = Post.all.to_sql`, then
+    // `assert_includes sql, column_name` for each of `Post.column_names`. `to_sql` writes
+    // `"posts".*` unless the model is `#[model(enumerate_columns)]` (`EnumeratedPost`).
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let sql = EnumeratedPost::query().to_sql_inline(tx.dialect()).unwrap();
+    for (i, column) in EnumeratedPost::COLUMNS.iter().enumerate() {
+        let pattern = format!("\"posts\"\\.\"{}\"", column.name);
+        loco_orm_conformance::oracle::check_match(&format!("L200#{i}"), &sql, &pattern);
     }
-    unreachable!("known gap: enumerate-select-columns");
 }

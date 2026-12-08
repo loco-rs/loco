@@ -308,6 +308,9 @@ struct ModelArgs {
     constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
+    /// `enumerate_columns_in_select_statements`).
+    enumerate_columns: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
@@ -490,6 +493,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         composite: Vec::new(),
         constraints: Vec::new(),
         callbacks: false,
+        enumerate_columns: false,
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
@@ -515,6 +519,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
+            ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
             ("hooks", Meta::Path(_)) => {
                 return Err(Error::new(
                     meta.span(),
@@ -681,7 +686,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -2552,6 +2557,8 @@ struct Generator<'a> {
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
     callbacks: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
+    enumerate_columns: bool,
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
@@ -2603,6 +2610,7 @@ impl<'a> Generator<'a> {
                 .collect(),
             writable: !args.view,
             callbacks: args.callbacks,
+            enumerate_columns: args.enumerate_columns,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
@@ -3877,6 +3885,7 @@ impl<'a> Generator<'a> {
             Err(e) => return e.to_compile_error(),
         };
         let implicit_only = self.implicit_only;
+        let enumerate_columns = self.enumerate_columns;
         let record_ts = !self.no_record_timestamps;
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
@@ -4024,6 +4033,7 @@ impl<'a> Generator<'a> {
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
 
