@@ -1,6 +1,6 @@
 {
- "verify": 71,
- "asof": "8 December 2026, 07:50 UTC. Verify 72 is running.",
+ "verify": 72,
+ "asof": "8 December 2026, 08:15 UTC. Verify 73 is next.",
  "hist": [
   [
    16,
@@ -261,6 +261,11 @@
    71,
    4000,
    4156
+  ],
+  [
+   72,
+   4073,
+   4229
   ]
  ],
  "units": [
@@ -282,7 +287,7 @@
   [
    "EP",
    "Nested eager loading",
-   "Fixing"
+   "Verifying"
   ],
   [
    "HY",
@@ -297,7 +302,7 @@
   [
    "SC",
    "Default scopes",
-   "Building"
+   "Verifying"
   ],
   [
    "VI",
@@ -328,7 +333,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,000/4,493 SQLite, 4,156/4,653 Postgres (98% target)",
+   "4,073/4,488 SQLite, 4,229/4,648 Postgres (98% target)",
    "not met"
   ],
   [
@@ -338,12 +343,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,575 still pass when broken",
+   "0 of 4,570 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "248/248",
+   "260/260",
    "met"
   ],
   [
