@@ -215,12 +215,14 @@ pub fn sym_hash(content: &Option<Json<Hash>>, sym_values: bool) -> Value {
 
 /// A `type: Hash` attribute reads NULL as `{}`.
 pub fn hash_or_empty(content: &Option<Json<Hash>>) -> Value {
-    serde_json::to_value(content.as_ref().map_or_else(Hash::new, |j| j.0.clone())).unwrap_or(Value::Null)
+    serde_json::to_value(content.as_ref().map_or_else(Hash::new, |j| j.0.clone()))
+        .unwrap_or(Value::Null)
 }
 
 /// A `type: Array` attribute reads NULL as `[]`.
 pub fn array_or_empty(content: &Option<Json<Array>>) -> Value {
-    serde_json::to_value(content.as_ref().map_or_else(Array::new, |j| j.0.clone())).unwrap_or(Value::Null)
+    serde_json::to_value(content.as_ref().map_or_else(Array::new, |j| j.0.clone()))
+        .unwrap_or(Value::Null)
 }
 
 /// `binary_content` of a run in which an earlier test had declared `serialize(:binary_content,
