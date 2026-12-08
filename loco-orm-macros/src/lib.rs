@@ -5655,8 +5655,8 @@ impl<'a> Generator<'a> {
                 let (precision, scale) = (opt_u32(precision), opt_u32(scale));
                 optional.push(quote! {
                     /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
-                    pub fn #ident(mut self, value: impl ::core::convert::Into<#p::validate::DecimalInput>) -> Self {
-                        let cast: #ty = #p::validate::DecimalCast::new(#precision, #scale).cast(value);
+                    pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                        let cast: #ty = #krate::validate::DecimalCast::new(#precision, #scale).cast(value);
                         self.values.push((#column, #p::SqlType::to_bind(&cast)));
                         self
                     }
@@ -5738,6 +5738,26 @@ impl<'a> Generator<'a> {
                 quote! { let _ = context; self.check() },
             )
         };
+        let (record_check_in, shape_check_in) = if self.has_rules() {
+            (
+                quote! {
+                    let mask = context.map_or(0, #ctx_enum::__mask_of);
+                    #p::valid_record_in(self, mask)
+                },
+                quote! {
+                    let mut values = Self::__generated(self.values.clone());
+                    if let ::core::option::Option::Some(name) = context {
+                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
+                    }
+                    #p::validate_new::<#model>(&values)
+                },
+            )
+        } else {
+            (
+                quote! { let _ = context; #krate::Record::valid(self) },
+                quote! { let _ = context; self.check() },
+            )
+        };
         let validate_children_in = self.has_rules().then(|| {
             quote! {
                 /// [`validate_children`](Self::validate_children) in a named context (Rails
@@ -5749,10 +5769,9 @@ impl<'a> Generator<'a> {
                     children: impl #p::ChildCheck,
                 ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     let name = #p::ValidationContext::name(context);
-                    let mut errors = ::core::result::Result::err(
-                        <Self as #p::Valid>::check_in(self, ::core::option::Option::Some(name)),
-                    )
-                    .unwrap_or_default();
+                    let context = ::core::option::Option::Some(name);
+                    let mut errors = ::core::result::Result::err({ #shape_check_in })
+                        .unwrap_or_default();
                     errors.children_in(children, ::core::option::Option::Some(name));
                     if errors.is_empty() {
                         ::core::result::Result::Ok(())
@@ -6144,8 +6163,8 @@ impl<'a> Generator<'a> {
                     let (precision, scale) = (opt_u32(precision), opt_u32(scale));
                     setters.push(quote! {
                         /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
-                        pub fn #ident(self, value: impl ::core::convert::Into<#p::validate::DecimalInput>) -> Self {
-                            let cast: #ty = #p::validate::DecimalCast::new(#precision, #scale).cast(value);
+                        pub fn #ident(self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                            let cast: #ty = #krate::validate::DecimalCast::new(#precision, #scale).cast(value);
                             Self(self.0.__set_bind::<#module::#ident>(#p::SqlType::to_bind(&cast)))
                         }
                     });
