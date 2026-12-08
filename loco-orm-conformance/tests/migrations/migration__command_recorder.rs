@@ -64,6 +64,124 @@ async fn migration__command_recorder__test_invert_change_column() {
 }
 
 #[tokio::test]
+async fn migration__command_recorder__test_invert_rename_index() {
+    let _cx = Cx::new(&[]).await;
+    let rename = inverse(SYM, |s| s.rename_index("table", "old", "new"));
+    check("L384", &rename);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_rename_enum() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enum_ = inverse(SYM, |s| s.rename_enum("dog_breed", "breed"));
+    check("L594", &enum_);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_rename_enum_with_to_option() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `rename_enum :dog_breed, to: :breed`: `to:` is the second positional name here, so
+    // the call is the same one; the inverse is read from the reverted list.
+    let ops = reverted_ops(|s| s.rename_enum("dog_breed", "breed"));
+    let enum_ = ops.first().map(|op| SYM.cmd(op));
+    check("L599", &enum_);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_rename_enum_value() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enum_value = inverse(SYM, |s| s.rename_enum_value("dog_breed", "retriever", "beagle"));
+    check("L610", &enum_value);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_enable_extension() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let disable = inverse(SYM, |s| s.enable_extension("uuid-ossp"));
+    check("L424", &disable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_disable_extension() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| s.disable_extension("uuid-ossp"));
+    check("L429", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_create_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let disable = inverse(SYM, |s| s.create_schema("myschema"));
+    check("L434", &disable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| s.drop_schema("myschema"));
+    check("L439", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_create_virtual_table() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let drop = inverse(SYM, |s| {
+        s.create_virtual_table(
+            "searchables",
+            "fts5",
+            ["content", "meta UNINDEXED", "tokenize='porter ascii'"],
+        );
+    });
+    check("L627", &drop);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_virtual_table() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let create = inverse(SYM, |s| {
+        s.drop_virtual_table_with("searchables", "fts5", ["title", "content"]);
+    });
+    check("L632", &create);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_virtual_table_without_options() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let r = mig::check_reversible(|s| s.drop_virtual_table("searchables"));
+    check_err("L636", &r);
+}
+
+#[tokio::test]
 async fn migration__command_recorder__test_invert_add_enum_value() {
     let _cx = Cx::new(&[]).await;
     let r = mig::check_reversible(|s| s.add_enum_value("dog_breed", "beagle"));

@@ -191,9 +191,9 @@ area = "persistence"
 ruby = "test_primary_key_prefix"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "primary_keys__test_delete_should_quote_pkey"

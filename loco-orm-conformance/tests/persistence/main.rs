@@ -38,7 +38,7 @@ mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
 mod persistence;
 /// `persistence/reload_association_cache_test.rb`: 1 manifest rows, 0 `port`.
-mod persistence__reload_association_cache {}
+mod persistence__reload_association_cache;
 /// `primary_keys_test.rb`: 61 manifest rows, 23 `port`.
 mod primary_keys;
 mod primary_keys_pk;

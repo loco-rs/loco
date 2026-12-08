@@ -7,7 +7,7 @@ error[E0308]: mismatched types
    |         arguments to this function are incorrect
    |
    = note: expected reference `&loco_orm::Db`
-              found reference `&Transaction<'_>`
+              found reference `&loco_orm::Transaction<'_>`
 note: function defined here
   --> tests/ui/transaction_isolation__test_with_transaction_isolation_level_cannot_be_set_within_open_transaction.rs:7:4
    |

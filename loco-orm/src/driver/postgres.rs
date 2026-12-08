@@ -291,6 +291,27 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
     }
 }
 
+/// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
+pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let name = raw.type_info().name().to_ascii_uppercase();
+    drop(raw);
+    Ok(Some(match name.as_str() {
+        "INT2" => Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT4" => Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT8" => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "UUID" => Bind::Uuid(get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => {
+            Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
+    }))
+}
+
 /// `bigint`, or a narrower integer widened.
 pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
     match row.try_get::<Option<i64>, _>(index) {

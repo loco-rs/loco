@@ -131,7 +131,7 @@ area = "migrations"
 ruby = "test_migrate_enable_and_disable_extension"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_drop_table"

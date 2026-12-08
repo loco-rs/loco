@@ -51,7 +51,7 @@ area = "migrations"
 ruby = "test_with_multiple_database"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "deferred(multi-db)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -61,6 +61,6 @@ area = "migrations"
 ruby = "test_with_stdlib_logger"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(instrumentation)"]

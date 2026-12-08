@@ -181,7 +181,7 @@ area = "migrations"
 ruby = "test_xml_creates_xml_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(xml-column)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_exclusion_constraint_creates_exclusion_constraint"
@@ -340,7 +340,7 @@ area = "migrations"
 ruby = "test_rename_index_renames_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_change_changes_column"
@@ -479,7 +479,7 @@ area = "migrations"
 ruby = "test_validate_check_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -489,7 +489,7 @@ area = "migrations"
 ruby = "test_validate_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]

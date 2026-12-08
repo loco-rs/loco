@@ -102,7 +102,7 @@ area = "migrations"
 ruby = "test_create_table_with_primary_key_prefix_as_table_name_with_underscore"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name"
@@ -111,7 +111,7 @@ area = "migrations"
 ruby = "test_create_table_with_primary_key_prefix_as_table_name"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_create_table_raises_when_redefining_primary_key_column"
@@ -347,5 +347,5 @@ area = "migrations"
 ruby = "test_create_table_with_force_cascade_drops_dependent_objects"
 class = "ActiveRecord::Migration::ChangeSchemaWithDependentObjectsTest"
 kind = "def"
-status = "deferred(create-table-force-cascade)"
+status = "port"
 dialects = ["postgres"]

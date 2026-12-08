@@ -565,7 +565,7 @@ area = "migrations"
 ruby = "test_foreign_key_to_table_in_quoted_schema"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(pg-schemas)"
+status = "port"
 dialects = ["postgres"]
 tags = ["t1e:was:port"]
 

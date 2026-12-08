@@ -688,6 +688,8 @@ struct RelationDecl {
     touch_column: Option<Ident>,
     /// `deprecated`: using the association is reported (D131).
     deprecated: bool,
+    /// `disable_joins` (DJ, D231): a `through` read one statement per link, no JOIN.
+    disable_joins: bool,
     /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
     readonly: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
@@ -823,6 +825,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         touch: false,
         touch_column: None,
         deprecated: false,
+        disable_joins: false,
         readonly: false,
         through: None,
         source: None,
@@ -863,6 +866,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
+            "disable_joins" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.disable_joins = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
             "readonly" => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -1146,6 +1161,14 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     "a polymorphic reference is a field: write `#[morph_to(A, B)]` on it (§5.5)",
                 ));
             }
+            "query_constraints" => {
+                // Rails raises `ConfigurationError` from `Reflection.create` (D235).
+                return Err(Error::new(
+                    key.span(),
+                    "setting `query_constraints` on a relation is not allowed. \
+                     To get the same behavior, use `foreign_key = (a, b)` instead",
+                ));
+            }
             _ => {
                 return Err(Error::new(
                     key.span(),
@@ -1170,6 +1193,12 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         return Err(Error::new(
             decl.name.span(),
             "`source` and `source_type` go with `through`",
+        ));
+    }
+    if decl.disable_joins && decl.through.is_none() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`disable_joins` goes with `through`: a plain relation has no join to disable",
         ));
     }
     if decl.morph_as.is_some() {
@@ -1199,6 +1228,12 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `touch = col`: the target column that moves with `updated_at` (Rails
+    /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
+    touch_columns: Vec<Ident>,
+    /// `no_from`: no `From<Key>` per target, for targets that share a key type (D235): the
+    /// reference is built from the enum's variants.
+    no_from: bool,
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
@@ -1718,11 +1753,20 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut targets = Vec::new();
     let mut touch = false;
+    let mut touch_columns: Vec<Ident> = Vec::new();
+    let mut no_from = false;
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            // `touch = wheels_owned_at`: the lower-case option names a column of the targets.
+            Meta::NameValue(pair) if pair.path.is_ident("touch") => {
+                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("touch", pair.path.span()));
+                touch = true;
+                touch_columns.push(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
             // columns when they are not `<field>_type` and `<field>_id` (D223).
             Meta::NameValue(pair)
@@ -1741,6 +1785,10 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
                 let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
                 counter_cache = Some(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            Meta::Path(path) if path.is_ident("no_from") => {
+                no_from = true;
                 continue;
             }
             // The lower-case flag `touch` is not a model: models are CamelCase.
@@ -1788,6 +1836,8 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        touch_columns,
+        no_from,
         counter_cache,
         foreign_type,
         foreign_key,
@@ -2041,6 +2091,45 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
 }
 
 // ---------------------------------------------------------------------------
+/// `#[delegated_type(role(A, B), over = field)]` (D235): a typed closed set of delegates that
+/// reads one `#[morph_to]` field.
+struct DelegatedDecl {
+    role: Ident,
+    types: Vec<syn::Path>,
+    /// The `#[morph_to]` field whose two columns store the reference (default: the role).
+    over: Ident,
+}
+
+fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
+    attr.parse_args_with(|input: ParseStream| {
+        let role: Ident = input.parse()?;
+        let content;
+        syn::parenthesized!(content in input);
+        let types = Punctuated::<syn::Path, Token![,]>::parse_terminated(&content)?
+            .into_iter()
+            .collect::<Vec<_>>();
+        if types.is_empty() {
+            return Err(Error::new(
+                role.span(),
+                "`#[delegated_type]` needs at least one delegate model",
+            ));
+        }
+        let mut over = role.clone();
+        if input.parse::<Option<Token![,]>>()?.is_some() && !input.is_empty() {
+            let key: Ident = input.parse()?;
+            if key != "over" {
+                return Err(Error::new(
+                    key.span(),
+                    "unknown `#[delegated_type]` option: only `over = field` is taken (the columns are the morph field's)",
+                ));
+            }
+            input.parse::<Token![=]>()?;
+            over = input.parse()?;
+        }
+        Ok(DelegatedDecl { role, types, over })
+    })
+}
+
 // #[model]
 
 fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -2054,9 +2143,12 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
 
     let mut relations = Vec::new();
+    let mut delegated = Vec::new();
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut item.attrs) {
-        if attr.path().is_ident("belongs_to") {
+        if attr.path().is_ident("delegated_type") {
+            delegated.push(parse_delegated(&attr)?);
+        } else if attr.path().is_ident("belongs_to") {
             relations.push(parse_relation(&attr, RelationKind::BelongsTo)?);
         } else if attr.path().is_ident("has_many") {
             relations.push(parse_relation(&attr, RelationKind::HasMany)?);
@@ -2233,6 +2325,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         &fields,
         &transients,
         &relations,
+        &delegated,
         key,
         composite,
         args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
@@ -2259,6 +2352,7 @@ struct Generator<'a> {
     /// `#[transient]` fields: not columns.
     transients: &'a [FieldInfo],
     relations: &'a [RelationDecl],
+    delegated: &'a [DelegatedDecl],
     key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`key = (a, b)`), empty for any other model.
     composite: Vec<&'a FieldInfo>,
@@ -2285,6 +2379,7 @@ impl<'a> Generator<'a> {
         fields: &'a [FieldInfo],
         transients: &'a [FieldInfo],
         relations: &'a [RelationDecl],
+        delegated: &'a [DelegatedDecl],
         key: Option<&'a FieldInfo>,
         composite: Vec<&'a FieldInfo>,
         sti: Option<(&'a Ident, &'a [Expr])>,
@@ -2305,6 +2400,7 @@ impl<'a> Generator<'a> {
             fields,
             transients,
             relations,
+            delegated,
             key,
             composite,
             writable: !args.view,
@@ -2338,6 +2434,7 @@ impl<'a> Generator<'a> {
         let changes = self.changes();
         let loaded = self.loaded();
         let morphs = self.morph_enums();
+        let delegates = self.delegated_items()?;
         let context_enum = self.context_enum();
         let params =
             (self.params && self.writable && self.has_key()).then(|| self.params_struct());
@@ -2351,6 +2448,7 @@ impl<'a> Generator<'a> {
             #changes
             #loaded
             #morphs
+            #delegates
             #context_enum
             #params
         })
@@ -2846,6 +2944,7 @@ impl<'a> Generator<'a> {
                         quote!(__old.map(|old| &old.#ident)),
                     )
                 };
+                let touch_columns = &morph.touch_columns;
                 let touched = morph.targets.iter().map(|target| {
                     let (variant, ty) = (&target.variant, &target.ty);
                     quote! {
@@ -2856,7 +2955,8 @@ impl<'a> Generator<'a> {
                                 }
                                 _ => ::core::option::Option::None,
                             };
-                            #p::touch_parent::<#ty, _>(
+                            #p::touch_parent_cols::<#ty, _>(
+                                &[#(#p::column_name(<#ty>::#touch_columns)),*],
                                 ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
                                 __was,
                                 db,
@@ -2871,7 +2971,8 @@ impl<'a> Generator<'a> {
                         ::core::option::Option::Some(#key_enum::#variant(__was))
                             if !::core::matches!(__current, ::core::option::Option::Some(#key_enum::#variant(_))) =>
                         {
-                            #p::touch_parent::<#ty, _>(
+                            #p::touch_parent_cols::<#ty, _>(
+                                &[#(#p::column_name(<#ty>::#touch_columns)),*],
                                 ::core::option::Option::None,
                                 ::core::option::Option::Some(::core::clone::Clone::clone(__was)),
                                 db,
@@ -4403,6 +4504,7 @@ impl<'a> Generator<'a> {
                 })
                 .collect();
             let deprecated = relation.deprecated;
+            let disable_joins = relation.disable_joins;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
             let size_bound = |bound: &Option<Expr>| match bound {
@@ -4453,6 +4555,7 @@ impl<'a> Generator<'a> {
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
                     const THROUGH: bool = #through_flag;
+                    const DISABLE_JOINS: bool = #disable_joins;
                     #counter_fn
                     fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #assoc_pk
@@ -5122,6 +5225,286 @@ impl<'a> Generator<'a> {
         }
     }
 
+    // -- delegated types (D235) ------------------------------------------------
+
+    /// `#[delegated_type(role(A, B), over = field)]`: the class enum of a morph field and, per
+    /// declaration, the types, class, name, scopes, predicates, accessors and builder.
+    fn delegated_items(&self) -> Result<Tokens> {
+        if self.delegated.is_empty() {
+            return Ok(Tokens::new());
+        }
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let module = &self.module;
+        let mut enums = Vec::new();
+        let mut methods = Vec::new();
+        let mut infos = Vec::new();
+        let mut done: Vec<&Ident> = Vec::new();
+        for decl in self.delegated {
+            let Some((field, morph)) = self.fields.iter().find_map(|f| match &f.kind {
+                FieldKind::Morph(m) if f.ident == decl.over => Some((f, m)),
+                _ => None,
+            }) else {
+                return Err(Error::new(
+                    decl.over.span(),
+                    format!(
+                        "`#[delegated_type({})]` reads the `#[morph_to]` field `{}`, which this struct does not have",
+                        decl.role, decl.over
+                    ),
+                ));
+            };
+            let key_enum = &morph.key_enum;
+            let class = format_ident!("{}Class", key_enum);
+            let built = format_ident!("{}Built", key_enum);
+            let ident = &field.ident;
+            let nullable = field.nullable;
+            if !done.contains(&&decl.over) {
+                done.push(&decl.over);
+                let variants: Vec<&Ident> = morph.targets.iter().map(|t| &t.variant).collect();
+                let stored: Vec<&String> = morph.targets.iter().map(|t| &t.stored).collect();
+                let singular: Vec<String> = morph
+                    .targets
+                    .iter()
+                    .map(|t| snake_case(&t.stored.replace("::", "")))
+                    .collect();
+                let predicates = variants.iter().zip(&singular).map(|(v, one)| {
+                    let name = format_ident!("is_{}", one);
+                    quote! {
+                        /// Whether this is the class (Rails `entryable_name.message?`).
+                        #[must_use]
+                        pub const fn #name(self) -> bool {
+                            matches!(self, #class::#v)
+                        }
+                    }
+                });
+                let built_variants = morph.targets.iter().map(|t| {
+                    let v = &t.variant;
+                    let ty = &t.ty;
+                    quote! { #v(<#ty as #p::Blank>::Shape) }
+                });
+                let built_arms = variants
+                    .iter()
+                    .map(|v| quote! { #built::#v(_) => #class::#v });
+                let blank_arms = morph.targets.iter().map(|t| {
+                    let v = &t.variant;
+                    let ty = &t.ty;
+                    quote! { #class::#v => #built::#v(<#ty as #p::Blank>::blank()) }
+                });
+                enums.push(quote! {
+                    /// The delegate classes of a polymorphic reference: Rails' `entryable_class`,
+                    /// as a closed set (D235).
+                    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+                    #vis enum #class {
+                        #(#variants,)*
+                    }
+
+                    impl #class {
+                        /// Every class, in declaration order.
+                        pub const ALL: &'static [#class] = &[#(#class::#variants,)*];
+
+                        /// The class name as the type column stores it (Rails `class.name`).
+                        #[must_use]
+                        pub const fn name(self) -> &'static str {
+                            match self { #(#class::#variants => #stored,)* }
+                        }
+
+                        /// The singular model name (Rails `model_name.singular`).
+                        #[must_use]
+                        pub const fn singular(self) -> &'static str {
+                            match self { #(#class::#variants => #singular,)* }
+                        }
+
+                        /// The class a type column holds, or `None` for a name outside the set.
+                        #[must_use]
+                        pub fn from_stored(stored: &str) -> ::core::option::Option<#class> {
+                            match stored {
+                                #(#stored => ::core::option::Option::Some(#class::#variants),)*
+                                _ => ::core::option::Option::None,
+                            }
+                        }
+
+                        #(#predicates)*
+
+                        /// Build the delegate of this class: its create shape with nothing set.
+                        #[must_use]
+                        pub fn build(self) -> #built {
+                            match self { #(#blank_arms,)* }
+                        }
+                    }
+
+                    /// A delegate built for a class (Rails `build_entryable`): its empty create shape.
+                    #vis enum #built {
+                        #(#built_variants,)*
+                    }
+
+                    impl #built {
+                        /// The class this delegate was built as.
+                        #[must_use]
+                        pub fn class(&self) -> #class {
+                            match self { #(#built_arms,)* }
+                        }
+                    }
+                });
+            }
+            let role = &decl.role;
+            let types_fn = format_ident!("{}_types", role);
+            let class_fn = format_ident!("{}_class", role);
+            let name_fn = format_ident!("{}_name", role);
+            let build_fn = format_ident!("build_{}", role);
+            let mut type_variants = Vec::new();
+            for path in &decl.types {
+                let Some(last) = path.segments.last() else {
+                    return Err(Error::new(path.span(), "expected a delegate model"));
+                };
+                let Some(target) = morph.targets.iter().find(|t| t.variant == last.ident) else {
+                    return Err(Error::new(
+                        path.span(),
+                        format!(
+                            "`{}` is not a target of `#[morph_to]` on `{}`: a delegated type reads a closed set the morph field declares",
+                            last.ident, decl.over
+                        ),
+                    ));
+                };
+                type_variants.push(target);
+            }
+            let variants: Vec<&Ident> = type_variants.iter().map(|t| &t.variant).collect();
+            let class_arms: Vec<Tokens> = morph
+                .targets
+                .iter()
+                .map(|t| {
+                    let v = &t.variant;
+                    quote! { #key_enum::#v(_) => #class::#v }
+                })
+                .collect();
+            let (class_body, class_ty) = if nullable {
+                (
+                    quote! {
+                        match &self.#ident {
+                            ::core::option::Option::Some(__key) => {
+                                ::core::option::Option::Some(match __key { #(#class_arms,)* })
+                            }
+                            ::core::option::Option::None => ::core::option::Option::None,
+                        }
+                    },
+                    quote!(::core::option::Option<#class>),
+                )
+            } else {
+                (
+                    quote! { match &self.#ident { #(#class_arms,)* } },
+                    quote!(#class),
+                )
+            };
+            let key_of = if nullable {
+                quote!(self.#ident.as_ref())
+            } else {
+                quote!(::core::option::Option::Some(&self.#ident))
+            };
+            let mut per_type = Vec::new();
+            for target in &type_variants {
+                let v = &target.variant;
+                let ty = &target.ty;
+                let one = snake_case(&target.stored.replace("::", ""));
+                let many = pluralize(&one);
+                let scope = format_ident!("{}", many);
+                let predicate = format_ident!("is_{}", one);
+                let id_fn = format_ident!("{}_id", one);
+                let load_fn = format_ident!("{}", one);
+                per_type.push(quote! {
+                    /// The rows whose delegate is of this class (Rails scope `Entry.messages`).
+                    #[must_use]
+                    pub fn #scope() -> #p::Query<#model> {
+                        <#model as #p::Model>::filter(Self::#ident.is_a::<#ty>())
+                    }
+
+                    /// Whether the delegate is of this class (Rails `message?`).
+                    #[must_use]
+                    pub fn #predicate(&self) -> bool {
+                        matches!(#key_of, ::core::option::Option::Some(#key_enum::#v(_)))
+                    }
+
+                    /// The delegate's key when it is of this class, else `None` (Rails `message_id`).
+                    #[must_use]
+                    pub fn #id_fn(&self) -> ::core::option::Option<<#ty as #p::Keyed>::Key> {
+                        match #key_of {
+                            ::core::option::Option::Some(#key_enum::#v(__id)) => {
+                                ::core::option::Option::Some(::core::clone::Clone::clone(__id))
+                            }
+                            _ => ::core::option::Option::None,
+                        }
+                    }
+
+                    /// Load the delegate when it is of this class, else `None` (Rails `message`).
+                    /// Explicit: it sends one statement.
+                    pub async fn #load_fn<__E: #p::Executor>(
+                        &self,
+                        __db: &__E,
+                    ) -> #p::Result<::core::option::Option<#ty>> {
+                        match #key_of {
+                            ::core::option::Option::Some(#key_enum::#v(__id)) => {
+                                <#ty as #p::Keyed>::find(::core::clone::Clone::clone(__id), __db)
+                                    .await
+                                    .map(::core::option::Option::Some)
+                            }
+                            _ => ::core::result::Result::Ok(::core::option::Option::None),
+                        }
+                    }
+                });
+            }
+            let names: Vec<String> = type_variants.iter().map(|t| t.stored.clone()).collect();
+            let role_text = role.to_string();
+            methods.push(quote! {
+                /// The typed set of delegate classes (Rails `entryable_types`).
+                #[must_use]
+                pub const fn #types_fn() -> &'static [#class] {
+                    &[#(#class::#variants,)*]
+                }
+
+                /// The class of the delegate (Rails `entryable_class`): any class the
+                /// column holds, not only this declaration's types.
+                #[must_use]
+                pub fn #class_fn(&self) -> #class_ty {
+                    #class_body
+                }
+
+                /// The class as a name (Rails `entryable_name`): `singular()` is the name
+                /// and `is_message()` the inquirer.
+                #[must_use]
+                pub fn #name_fn(&self) -> #class_ty {
+                    self.#class_fn()
+                }
+
+                /// Build a delegate of a class (Rails `build_entryable`).
+                #[must_use]
+                pub fn #build_fn(class: #class) -> #built {
+                    class.build()
+                }
+
+                #(#per_type)*
+            });
+            infos.push(quote! {
+                #krate::DelegatedInfo {
+                    role: #role_text,
+                    types: &[#(#names),*],
+                    foreign_type: <#module::#ident as #p::Morph>::TYPE_COLUMN,
+                    foreign_key: <#module::#ident as #p::Morph>::ID_COLUMN,
+                }
+            });
+        }
+        Ok(quote! {
+            #(#enums)*
+
+            #[allow(non_upper_case_globals)]
+            impl #model {
+                /// The `#[delegated_type]` declarations of this model.
+                pub const DELEGATED: &'static [#krate::DelegatedInfo] = &[#(#infos),*];
+
+                #(#methods)*
+            }
+        })
+    }
+
     // -- Post::title constants ---------------------------------------------
 
     fn consts(&self) -> Tokens {
@@ -5422,6 +5805,16 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
+        let blank = self.writable.then(|| {
+            quote! {
+                impl #p::Blank for #model {
+                    type Shape = #new_shape<(#(#state,)*)>;
+                    fn blank() -> Self::Shape {
+                        #model::new()
+                    }
+                }
+            }
+        });
         let normalize_impl = (!normalize_fns.is_empty()).then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
         quote! {
             #normalize_impl
@@ -5433,6 +5826,8 @@ impl<'a> Generator<'a> {
 
                 #create
             }
+
+            #blank
         }
     }
 
@@ -6574,7 +6969,7 @@ impl<'a> Generator<'a> {
                 let ty = &target.ty;
                 quote! { #variant(#ty) }
             });
-            let conversions = morph.targets.iter().map(|target| {
+            let conversions = morph.targets.iter().filter(|_| !morph.no_from).map(|target| {
                 let variant = &target.variant;
                 let ty = &target.ty;
                 quote! {
