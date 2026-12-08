@@ -74,8 +74,8 @@ pub struct OpenLogin {
     pub auth_token: Option<String>,
 }
 
-/// A model with no setting of its own: the process-wide default applies.
-#[model(table = "at_plain")]
+/// A model with the bare option: the process-wide default applies.
+#[model(table = "at_plain", filter_attributes)]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: Option<String>,

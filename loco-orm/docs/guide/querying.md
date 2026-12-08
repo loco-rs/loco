@@ -5909,8 +5909,10 @@ assert_eq!(saved.key_before_last_save(Member::COLOR), Some("black".to_owned()));
 ```
 
 **`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
-value shows as `[FILTERED]`; NULL is never filtered. A model lists its own filters, which replace the default;
-`filter_attributes = []` filters nothing.
+value shows as `[FILTERED]`; NULL is never filtered. The redacting `Debug` is opt-in: a model without
+`filter_attributes` keeps the derived `Debug` and prints every value. `#[model(filter_attributes)]` (bare) redacts
+with the process-wide default (below); `filter_attributes = [..]` lists the model's own filters, which replace the
+default; `filter_attributes = []` filters nothing.
 
 ```rust,ignore
 #[model(

@@ -5,7 +5,6 @@
 use loco_orm::{
     AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
 use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
 use loco_orm_conformance::prelude::*;
 
@@ -383,8 +382,11 @@ struct NonBlankGps {
     gps_location: String,
 }
 
-/// `Customer.gps_conversion_was_run`.
-static GPS_CONVERSION_WAS_RUN: AtomicBool = AtomicBool::new(false);
+std::thread_local! {
+    /// `Customer.gps_conversion_was_run`. `#[tokio::test]` runs each test on its own thread, so
+    /// the flag is per test and tests do not share it.
+    static GPS_CONVERSION_WAS_RUN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 impl Composed<Customer> for NonBlankGps {
     fn matches(&self) -> Cond<Customer> {
@@ -419,7 +421,7 @@ impl ComposedNil<Customer> for NonBlankGps {
 
 impl ConvertNil<Customer, &str> for NonBlankGps {
     fn convert(input: &str) -> Option<Self> {
-        GPS_CONVERSION_WAS_RUN.store(true, Ordering::SeqCst);
+        GPS_CONVERSION_WAS_RUN.set(true);
         (!input.is_empty()).then(|| Self {
             gps_location: input.to_owned(),
         })
@@ -532,12 +534,12 @@ async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_ni
 async fn aggregations__test_do_not_run_the_converter_when_nil_was_set() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    GPS_CONVERSION_WAS_RUN.store(false, Ordering::SeqCst);
+    GPS_CONVERSION_WAS_RUN.set(false);
     let _ = customer(&tx, DAVID)
         .await
         .change()
         .compose_none::<NonBlankGps>();
-    check("L132", &GPS_CONVERSION_WAS_RUN.load(Ordering::SeqCst).then_some(true));
+    check("L132", &GPS_CONVERSION_WAS_RUN.get().then_some(true));
 }
 
 #[tokio::test]

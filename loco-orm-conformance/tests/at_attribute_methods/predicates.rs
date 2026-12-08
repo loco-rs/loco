@@ -68,15 +68,23 @@ async fn attribute_methods__test_string_attribute_predicate() {
     }
 }
 
+/// `Developer.new(salary: "0")`: the string goes through the integer attribute cast.
+fn cast_int(text: &str) -> i32 {
+    let cast = loco_orm::types::Attr::<loco_orm::types::IntegerAttr<i64>>::cast(text)
+        .expect("cast")
+        .expect("a non-blank string casts to an integer");
+    i32::try_from(cast.0).expect("fits an i32")
+}
+
 #[tokio::test]
 async fn attribute_methods__test_number_attribute_predicate() {
     let _cx = Cx::new(FIXTURES).await;
     // `Developer.new(salary: nil / 0 / "0")`: nil, zero and the cast "0" all end as nil or zero.
     check("L575", &Developer::new().predicate(Developer::salary));
     check("L575", &Developer::new().salary(0).predicate(Developer::salary));
-    check("L575", &Developer::new().salary("0".parse::<i32>().unwrap()).predicate(Developer::salary));
+    check("L575", &Developer::new().salary(cast_int("0")).predicate(Developer::salary));
     check("L578", &Developer::new().salary(1).predicate(Developer::salary));
-    check("L579", &Developer::new().salary("1".parse::<i32>().unwrap()).predicate(Developer::salary));
+    check("L579", &Developer::new().salary(cast_int("1")).predicate(Developer::salary));
 }
 
 #[tokio::test]
