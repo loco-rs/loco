@@ -2363,11 +2363,11 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
     let via_mentor = via_mentor.unwrap();
     let via_habtm = via_habtm.unwrap();
     // `projects.last.mentor.developers.first.contracts`
-    let from_mentor = via_mentor.mentor().developers()[0].contracts().to_vec();
+    let from_mentor = via_mentor.mentor().unwrap().developers()[0].contracts().to_vec();
     // `projects.last.developers.last.contracts`
     let from_habtm = via_habtm.developers().last().unwrap().contracts().to_vec();
-    check("L1389", &relation("Contract", &from_mentor));
-    check("L1389#0", &relation("Contract", &from_habtm));
+    check("L1389", &relation("Contract", &Ok(from_mentor)));
+    check("L1389#0", &relation("Contract", &Ok(from_habtm)));
 }
 
 #[tokio::test]
