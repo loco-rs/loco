@@ -3536,6 +3536,51 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let counted_parents: Vec<Tokens> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::BelongsTo)
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let target = &relation.target;
+                Some(vec![quote! {
+                    (
+                        <#target as #p::Model>::TABLE,
+                        #p::counter_column::<#target, _>(<#target>::#column),
+                    )
+                }])
+            })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                Some(
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let ty = &target.ty;
+                            quote! {
+                                (
+                                    <#ty as #p::Model>::TABLE,
+                                    #p::counter_column::<#ty, _>(<#ty>::#column),
+                                )
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }))
+            .flatten()
+            .collect();
+        let counted_fn = (!counted_parents.is_empty()).then(|| {
+            quote! {
+                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                    ::std::vec![#(#counted_parents),*]
+                }
+            }
+        });
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
@@ -4131,6 +4176,7 @@ impl<'a> Generator<'a> {
                 #address
                 #touches
                 #counts
+                #counted_fn
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;

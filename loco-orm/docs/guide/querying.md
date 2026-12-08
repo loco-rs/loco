@@ -5735,6 +5735,11 @@ Assigning the held record sends nothing. Any other record replaces the held one 
 record is written. `set` is the same assignment for an owner that holds nothing: it reads the
 current target first.
 
+`clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
+`dependent` runs on that one record (`delete` here destroys it, so its `before_delete_in` runs inside
+the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
+answer is `false`. `before_delete_in` only reads (`E: Executor`): a write there does not compile.
+
 **A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
 with the executor the delete runs on, so a hook can look at the record's associations (Rails
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
@@ -5763,6 +5768,16 @@ let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?
 ```
 
 The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+
+### 140.5 Collection counters and commit-callback dedupe (AW round 3)
+
+A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
+`destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
+rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `morph_to` already keeps the same
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
+not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
+`after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
+update is one `Create` hearing the final state, and a delete wins over any other op.
 
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 

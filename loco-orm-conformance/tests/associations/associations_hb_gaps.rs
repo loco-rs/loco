@@ -28,44 +28,8 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
 }
 
 #[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save() {
-    // Rails L124: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save() {
     // Rails L145: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_remove_callback() {
-    // Rails L159: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear() {
-    // Rails L172: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent() {
-    // Rails L186: association-callbacks
     if gap("association-callbacks") {
         return;
     }

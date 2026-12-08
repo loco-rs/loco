@@ -53,3 +53,45 @@ impl Callbacks for AwGuardedStudent {
         Ok(())
     }
 }
+
+/// `Firm`: `has_one :account, dependent: :destroy` (`has_one_associations_test`, `test_has_one_transaction`).
+#[model(table = "companies")]
+#[has_one(account: AwAccount, foreign_key = firm_id, dependent = delete)]
+pub struct AwFirm {
+    pub id: Id<AwFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(AwFirm);
+
+/// `Account`: `belongs_to :firm`, `before_destroy { account.firm ... }` reads the firm.
+#[model(table = "accounts", callbacks)]
+#[belongs_to(firm: AwFirm)]
+pub struct AwAccount {
+    pub id: Id<AwAccount>,
+    pub firm_id: Option<Id<AwFirm>>,
+    pub firm_name: Option<String>,
+    pub credit_limit: Option<i32>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(AwAccount);
+
+impl Callbacks for AwAccount {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        self.related(AwAccount::firm).take(db).await?;
+        Ok(())
+    }
+}
