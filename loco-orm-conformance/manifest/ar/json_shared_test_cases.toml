@@ -31,7 +31,7 @@ area = "serialization"
 ruby = "test_schema_dumping"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D255"
 
 [[test]]

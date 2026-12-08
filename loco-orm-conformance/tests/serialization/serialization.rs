@@ -931,9 +931,13 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
 
 #[tokio::test]
 async fn json_shared_test_cases__test_schema_dumping() {
-    if known_gap(OracleDialect::Sqlite, "schema-dump")
-        || known_gap(OracleDialect::Postgres, "schema-dump")
-    {
-        return;
-    }
+    let m = table().await;
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["json_data_type"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    // `t.json "settings"` is `t.json("settings")` in the migration DSL (`jsonb` is `json` there).
+    check_match("L45", &out, r#"t\.json\("settings"\)"#);
 }

@@ -568,34 +568,53 @@ async fn migration__change_table__test_index_creates_index() {
 // `TableBuilder` records DDL operations only; the question is asked of `db.schema()`
 // (`index_exists`, `check_constraint_name_exists`, ported in migration__index / migration__check_constraint).
 
+/// The table the `change_table` mock stands for: `delete_me` with a `bar` column.
+async fn delete_me(unique: bool) -> loco_orm_conformance::mig::Mig {
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.apply(move |s| {
+        s.create_table("delete_me", |t| {
+            t.id();
+            t.integer("bar").null();
+            if unique {
+                t.index("bar").unique();
+            } else {
+                t.index("bar");
+            }
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    m
+}
+
+/// `t.index_exists?(:bar)` inside `change_table`: the question is asked of the catalog, which
+/// holds the index the table was built with (the mock's recorded call has the same answer, L13).
 #[tokio::test]
 async fn migration__change_table__test_index_exists() {
-    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
-        return;
-    }
+    let mut m = delete_me(false).await;
+    check("L13", &m.catalog().index_exists("delete_me", &["bar"]).await);
 }
 
+/// `t.index_exists?(:bar, unique: true)`: an index on `bar` that is unique.
 #[tokio::test]
 async fn migration__change_table__test_index_exists_with_options() {
-    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
-        return;
-    }
+    let mut m = delete_me(true).await;
+    let indexes = m.catalog().indexes("delete_me").await;
+    check("L13", &indexes.iter().any(|i| i.columns == ["bar"] && i.unique));
 }
 
+/// `t.check_constraint_exists?(name: "price_check")` is false on a table with no such check.
 #[tokio::test]
 async fn migration__change_table__test_check_constraint_exists() {
-    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
-        return;
-    }
+    let mut m = delete_me(false).await;
+    let exists = m
+        .db()
+        .schema()
+        .check_constraint_name_exists("delete_me", "ck_delete_me_price_check")
+        .await
+        .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
+    // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
+    check("L362", &exists.then_some(true));
 }
 
 // ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------
