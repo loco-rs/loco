@@ -408,6 +408,7 @@ impl SelectAll {
             .__fetch(Statement {
                 reports: Vec::new(),
                 skip_cache: false,
+                asynchronous: false,
                 internal: false,
                 sql: self.sql.into(),
                 binds: self.binds,
