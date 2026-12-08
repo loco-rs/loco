@@ -6,24 +6,14 @@ error[E0277]: the trait bound `(&str, &str): loco_orm::expr::IntoOrder<Post, _>`
    |                   |
    |                   required by a bound introduced by this call
    |
-help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`
-  --> $WORKSPACE/loco-orm/src/expr.rs
-   |
-   | /         impl<S, $($o, $i),+> IntoOrder<S, ($($i,)+)> for ($($o,)+)
-   | |         where
-   | |             $($o: IntoOrder<S, $i>),+
-   | |                                  ^
-   | |                                  |
-   | |                                  `(O1, O2)` implements `loco_orm::expr::IntoOrder<S, (I1, I2)>`
-   | |__________________________________`(O1, O2, O3)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3)>`
-   |                                    `(O1, O2, O3, O4)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4)>`
-...
-   |   order_tuple!((O1, I1), (O2, I2));
-   |   -------------------------------- in this macro invocation
-   |   order_tuple!((O1, I1), (O2, I2), (O3, I3));
-   |   ------------------------------------------ in this macro invocation
-   |   order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
-   |   ---------------------------------------------------- in this macro invocation
+   = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
+             `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
+             `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
+             `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`
+             `(O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I4, I5, I6, I7, I8)>`
+             `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
+             `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
+             `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
 note: required by a bound in `loco_orm::Query::<M, S, L>::order_by`
   --> $WORKSPACE/loco-orm/src/query.rs
    |
@@ -32,4 +22,3 @@ note: required by a bound in `loco_orm::Query::<M, S, L>::order_by`
    |     where
    |         O: IntoOrder<S, I>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`
-   = note: this error originates in the macro `order_tuple` (in Nightly builds, run with -Z macro-backtrace for more info)
