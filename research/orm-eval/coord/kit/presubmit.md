@@ -7,7 +7,8 @@ The review loop now runs BEFORE your full verify:
 3. Push and send the coordinator "REVIEW <sha>". The review takes a few minutes.
 4. Apply the FIX list (if any), push again.
 5. Run `ORM_PG_URL=... scripts/orm/precheck.sh` and get PRECHECK PASS (minutes; it catches base-merge compile breaks, reversed-select order dependence, stale equivalences and a stale PostgreSQL).
-6. Only then run the ONE full verify (`scripts/orm/verify.sh unit --through V4`) and send "GREEN <sha>" with the KPI lines.
+6. Recreate orm_test: `su postgres -c "dropdb --if-exists orm_test && createdb -O orm orm_test"` (stale orm_test state, such as leftover tables or an extension like pgcrypto, caused false failures).
+7. Only then run the ONE full verify (`scripts/orm/verify.sh unit --through V4`) and send "GREEN <sha>" with the KPI lines.
    A green that follows an ACCEPT goes straight into the next base verify. A green on a SHA that never got a review is reviewed first, so it costs you a round.
 
 Every item below is a reason a submission came back FIX at least twice.
