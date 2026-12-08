@@ -6446,6 +6446,33 @@ impl<'a> Generator<'a> {
                     #p::new_record_change_to::<#model, C>(&self.values)
                 }
 
+                /// Whether the draft changes the key of a document column (Rails `color_changed?`).
+                #[must_use]
+                pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> bool {
+                    self.attribute_change_key(key).is_some()
+                }
+
+                /// The key's value before (the default document's) and after (Rails `color_change`).
+                #[must_use]
+                pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> ::core::option::Option<(V, V)> {
+                    key.__of_changes(&self.changes())
+                }
+
+                /// The key's value of a new record before it is set (Rails `color_was`): the default document's.
+                #[must_use]
+                pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                    &self,
+                    key: #krate::Key<#model, T, V>,
+                ) -> V {
+                    key.__of_default()
+                }
+
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
                 pub fn skip_validation(mut self) -> Self {
@@ -7033,6 +7060,30 @@ impl<'a> Generator<'a> {
                         ::core::option::Option<C::Type>,
                     )> {
                         self.0.attribute_change(column)
+                    }
+
+                    /// Whether it changes the key of a document column (`color_changed?`).
+                    pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> bool {
+                        self.0.will_save_change_to_key(key)
+                    }
+
+                    /// The key's value before and after (`color_change`).
+                    pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> ::core::option::Option<(V, V)> {
+                        self.0.attribute_change_key(key)
+                    }
+
+                    /// The key's value in the stored document (`color_was`).
+                    pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
+                        &self,
+                        key: #krate::Key<#model, T, V>,
+                    ) -> V {
+                        self.0.attribute_was_key(key)
                     }
 
                     /// The value the record holds now (`attribute_was`).

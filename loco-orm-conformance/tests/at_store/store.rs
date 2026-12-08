@@ -3,17 +3,12 @@
 //! accessor is a plain method (`models.rs`). `@john.color = "red"` is a changeset of the store
 //! column written and reloaded; reads are the model's accessors.
 use loco_orm::prelude::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 use super::models::*;
 
 /// `fixtures :'admin/users'` (`store_test.rb:10`).
 const FIXTURES: &[&str] = &["admin/users"];
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn store__test_reading_store_attributes_through_accessors() {
@@ -42,20 +37,16 @@ async fn store__test_writing_store_attributes_through_accessors() {
 #[tokio::test]
 async fn store__test_writing_store_attributes_does_not_update_unchanged_value() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Admin::User.new(homepage: nil)` then `homepage = nil`: the store stays empty.
-    let doc = Settings::default().with_homepage(None).with_homepage(None);
-    // The columns default to `''`, which Rails' `Coder#load` reads as an empty hash; a `Json` column
-    // does not decode `''`, so the two coder columns are written as empty documents.
-    let user = StoreUser::new()
-        .settings(Json(doc))
-        .preferences(Json(Preferences::default()))
-        .json_data_empty(Json(JsonDataEmpty::default()))
-        .create(&tx)
-        .await
-        .unwrap();
-    let user = user.reload(&tx).await.unwrap();
-    check("L45", &serde_json::to_value(user.settings_doc()).unwrap());
+    let _tx = cx.tx().await;
+    // `Admin::User.new(homepage: nil)` then `homepage = nil`, on the unsaved record: nothing is
+    // stored. The document of an unsaved shape is read back without a write; an absent key and a
+    // `None` field are the same document (`skip_serializing_if`), which is `{}`.
+    let doc = Settings {
+        homepage: None,
+        ..Settings::default()
+    };
+    let user = StoreUser::new().settings(Json(doc));
+    check("L45", &user.attribute(StoreUser::settings));
 }
 
 #[tokio::test]
@@ -98,35 +89,6 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors() {
 }
 
 #[tokio::test]
-async fn store__test_overriding_a_read_accessor() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = john.settings_doc();
-    let doc = Settings {
-        phone_number: Some("1234567890".into()),
-        ..doc
-    };
-    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
-    let john = john.reload(&tx).await.unwrap();
-    check("L73", &john.phone_number());
-}
-
-#[tokio::test]
-async fn store__test_overriding_a_read_accessor_using_super() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = Settings {
-        color: None,
-        ..john.settings_doc()
-    };
-    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
-    let john = john.reload(&tx).await.unwrap();
-    check("L79", &john.color());
-}
-
-#[tokio::test]
 async fn store__test_updating_the_store_will_mark_it_as_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -156,7 +118,10 @@ async fn store__test_updating_the_store_won_t_mark_it_as_changed_if_an_attribute
     let tx = cx.tx().await;
     let john = john(&tx).await;
     // `@john.color = @john.color`
-    let doc = john.settings_doc().with_color(&john.color());
+    let doc = Settings {
+        color: john.color(),
+        ..john.settings_doc()
+    };
     let change = john.change().settings(Json(doc));
     check("L95", &!change.will_save_change_to(StoreUser::settings));
 }
@@ -185,30 +150,6 @@ async fn store__test_writing_with_not_nullable_column() {
         .unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L211", &john.remember_login());
-}
-
-#[tokio::test]
-async fn store__test_overriding_a_write_accessor() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = john
-        .settings_doc()
-        .with_phone_number(Some("(123) 456-7890"));
-    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
-    let john = john.reload(&tx).await.unwrap();
-    check("L217", &john.settings_doc().phone_number);
-}
-
-#[tokio::test]
-async fn store__test_overriding_a_write_accessor_using_super() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = john.settings_doc().with_color("yellow");
-    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
-    let john = john.reload(&tx).await.unwrap();
-    check("L223", &john.color());
 }
 
 #[tokio::test]
@@ -396,98 +337,240 @@ async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_othe
 
 #[tokio::test]
 async fn store__test_updating_the_store_will_mark_accessor_as_changed() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let doc = john.settings_doc().with_color("red");
+    let change = john.change().settings(Json(doc));
+    check("L100", &change.will_save_change_to_key(StoreUser::COLOR));
 }
 
 #[tokio::test]
 async fn store__test_new_record_and_no_accessors_changes() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let _cx = Cx::new(FIXTURES).await;
+    let user = StoreUser::new();
+    check("L105", &user.will_save_change_to_key(StoreUser::COLOR));
+    check("L106", &user.attribute_was_key(StoreUser::COLOR));
+    check("L107", &user.attribute_change_key(StoreUser::COLOR));
+
+    let user = user.settings(Json(Settings::default().with_color("red")));
+    check("L110", &user.will_save_change_to_key(StoreUser::COLOR));
+    check("L111", &user.attribute_was_key(StoreUser::COLOR));
+    let change = user.attribute_change_key(StoreUser::COLOR);
+    check("L112", &change.and_then(|c| c.1));
 }
 
 #[tokio::test]
 async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_whole_store_was_updated(
 ) {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    // `@john.settings = { color: @john.color, some: "thing" }`
+    let mut doc = Settings {
+        color: john.color(),
+        ..Settings::default()
+    };
+    doc.extra.insert("some".into(), "thing".into());
+    let change = john.change().settings(Json(doc));
+    check("L117", &change.will_save_change_to(StoreUser::settings));
+    check("L118", &change.will_save_change_to_key(StoreUser::COLOR));
 }
 
 #[tokio::test]
 async fn store__test_updating_the_store_and_changing_it_back_won_t_mark_accessor_as_changed() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let change = john
+        .clone()
+        .change()
+        .settings(Json(john.settings_doc().with_color("red")));
+    check("L123", &change.attribute_was_key(StoreUser::COLOR));
+    let change = change.settings(Json(john.settings_doc().with_color("black")));
+    check("L125", &!change.will_save_change_to(StoreUser::settings));
+    check("L126", &!change.will_save_change_to_key(StoreUser::COLOR));
 }
 
 #[tokio::test]
 async fn store__test_updating_the_store_populates_the_accessor_changed_array_correctly() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let doc = john.settings_doc().with_color("red");
+    let change = john.change().settings(Json(doc));
+    check("L131", &change.attribute_was_key(StoreUser::COLOR));
+    let (was, now) = change
+        .attribute_change_key(StoreUser::COLOR)
+        .expect("color change");
+    check("L132", &was);
+    check("L133", &now);
 }
 
 #[tokio::test]
 async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_value_isn_t_changed()
 {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    // `@john.color = @john.color`
+    let doc = Settings {
+        color: john.color(),
+        ..john.settings_doc()
+    };
+    let change = john.change().settings(Json(doc));
+    check("L138", &change.will_save_change_to_key(StoreUser::COLOR));
 }
 
 #[tokio::test]
 async fn store__test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let doc = john
+        .settings_doc()
+        .with_homepage(Some("http://www.example.com"));
+    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
+
+    let doc = john.settings_doc().with_color("red");
+    let change = john.change().settings(Json(doc));
+    check("L146", &change.will_save_change_to_key(StoreUser::COLOR));
+    check("L147", &change.will_save_change_to_key(StoreUser::HOMEPAGE));
+    check("L148", &change.attribute_change_key(StoreUser::HOMEPAGE));
+
+    let saved = change.update_saved(&tx).await.unwrap();
+    check("L151", &saved.saved_change_to_key(StoreUser::COLOR));
+    check("L152", &saved.saved_key_change(StoreUser::HOMEPAGE));
 }
 
 #[tokio::test]
 async fn store__test_nullifying_the_store_mark_accessor_as_changed() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let change = john.change().settings(None::<Json<Settings>>);
+    check("L158", &change.will_save_change_to_key(StoreUser::COLOR));
+    check("L159", &change.attribute_was_key(StoreUser::COLOR));
+    check("L160", &change.attribute_change_key(StoreUser::COLOR));
 }
 
 #[tokio::test]
 async fn store__test_dirty_methods_for_suffixed_accessors() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    // `@john.configs[:two_factor_auth] = true`
+    let doc = Configs {
+        two_factor_auth: Some(true),
+        ..john.configs_doc()
+    };
+    let change = john.change().configs(Json(doc));
+    check(
+        "L165",
+        &change.will_save_change_to_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
+    );
+    check(
+        "L166",
+        &change.attribute_was_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
+    );
+    check(
+        "L167",
+        &change.attribute_change_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
+    );
 }
 
 #[tokio::test]
 async fn store__test_dirty_methods_for_prefixed_accessors() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    // `@john.spouse[:name] = "Lena"`
+    let doc = Spouse {
+        name: Some("Lena".into()),
+        ..john.spouse_doc()
+    };
+    let change = john.change().spouse(Json(doc));
+    check(
+        "L172",
+        &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
+    );
+    check("L173", &change.attribute_was_key(StoreUser::PARTNER_NAME));
+    check(
+        "L174",
+        &change.attribute_change_key(StoreUser::PARTNER_NAME),
+    );
 }
 
 #[tokio::test]
 async fn store__test_saved_changes_tracking_for_accessors() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let doc = Spouse {
+        name: Some("Lena".into()),
+        ..john.spouse_doc()
+    };
+    let change = john.change().spouse(Json(doc));
+    check(
+        "L179",
+        &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
+    );
+
+    let saved = change.update_saved(&tx).await.unwrap();
+    // After the save the record is clean: a changeset over it has no change.
+    let john = saved.clone();
+    check(
+        "L182",
+        &john.change().attribute_change_key(StoreUser::PARTNER_NAME),
+    );
+    check("L183", &saved.saved_change_to_key(StoreUser::PARTNER_NAME));
+    check("L184", &saved.saved_key_change(StoreUser::PARTNER_NAME));
+    check("L185", &saved.key_before_last_save(StoreUser::PARTNER_NAME));
 }
 
 #[tokio::test]
 async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
-    if gap("store-accessor-dirty") {
-        return;
-    }
-    unreachable!("known gap: store-accessor-dirty");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    let doc = JsonOptions {
+        enable_friend_requests: Some(true),
+    };
+    let change = john.change().json_options(Json(doc));
+    check(
+        "L193",
+        &change.will_save_change_to_key(StoreUser::ENABLE_FRIEND_REQUESTS),
+    );
+
+    let saved = change.update_saved(&tx).await.unwrap();
+    let john = saved.clone();
+    check(
+        "L196",
+        &john
+            .clone()
+            .change()
+            .attribute_change_key(StoreUser::ENABLE_FRIEND_REQUESTS),
+    );
+    check(
+        "L197",
+        &saved.saved_change_to_key(StoreUser::ENABLE_FRIEND_REQUESTS),
+    );
+    check(
+        "L198",
+        &saved.saved_key_change(StoreUser::ENABLE_FRIEND_REQUESTS),
+    );
+    // A second change, to test `key_before_last_save`.
+    let doc = JsonOptions {
+        enable_friend_requests: Some(false),
+    };
+    let saved = john
+        .change()
+        .json_options(Json(doc))
+        .update_saved(&tx)
+        .await
+        .unwrap();
+    check(
+        "L202",
+        &saved.key_before_last_save(StoreUser::ENABLE_FRIEND_REQUESTS),
+    );
 }

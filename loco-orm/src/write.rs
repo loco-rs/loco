@@ -30,7 +30,7 @@ use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
-use dirty::{AttributeChange, ColumnRef, Saved};
+use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -1921,6 +1921,28 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         _column: C,
     ) -> Option<(Option<C::Type>, Option<C::Type>)> {
         dirty::change_to::<M, C>(&self.changes())
+    }
+
+    /// Whether the changeset changes the key of a document column (Rails `color_changed?` of a store
+    /// accessor): the column changes and the key reads a different value in the new document.
+    #[must_use]
+    pub fn will_save_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+        self.attribute_change_key(key).is_some()
+    }
+
+    /// The key's value before and after (Rails `color_change`); `None` when the key does not change.
+    #[must_use]
+    pub fn attribute_change_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
+        key.of_changes(&self.changes())
+    }
+
+    /// The key's value in the stored document (Rails `color_was`); the default document's for a query.
+    #[must_use]
+    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> V {
+        match &self.target {
+            Target::Record(record) => key.of_record(record),
+            Target::Query(_) => key.of_default(),
+        }
     }
 
     /// The value the record holds now, before this changeset (Rails `attribute_was`,

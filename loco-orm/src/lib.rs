@@ -96,7 +96,7 @@ pub use present::{Attribute, Attributes};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
-pub use write::dirty::{AttributeChange, ColumnRef, Saved};
+pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
