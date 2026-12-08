@@ -12,10 +12,10 @@ pub(crate) trait SqlDialect: Copy + Default + 'static {
     const DIALECT: Dialect;
     /// Array binds (`CAST(.. AS t[])`, `= ANY`, `@>`, `&&`) exist.
     const ARRAYS: bool;
-    /// An `IN` list longer than this is written as literals instead of binds (Rails
-    /// `bind_params_length`): the driver refuses more variables than its protocol allows
-    /// (SQLite 32766, PostgreSQL 65535), and the rest of the statement binds too.
-    const IN_LIST_BIND_LIMIT: usize;
+    /// The most bind variables the driver accepts in one statement (SQLite 32766, PostgreSQL
+    /// 65535). A statement that would bind more is written again with its `IN` lists as
+    /// literals. This is the driver's limit, not Rails' `bind_params_length` (999 on SQLite).
+    const BIND_LIMIT: usize;
     /// Writes the placeholder of the `n`-th bind (1-based): `?` or `$n`.
     fn placeholder(sql: &mut String, n: usize);
 }
@@ -29,7 +29,7 @@ pub(crate) struct Postgres;
 impl SqlDialect for Sqlite {
     const DIALECT: Dialect = Dialect::Sqlite;
     const ARRAYS: bool = false;
-    const IN_LIST_BIND_LIMIT: usize = 30_000;
+    const BIND_LIMIT: usize = 32_766;
     fn placeholder(sql: &mut String, _n: usize) {
         sql.push('?');
     }
@@ -38,7 +38,7 @@ impl SqlDialect for Sqlite {
 impl SqlDialect for Postgres {
     const DIALECT: Dialect = Dialect::Postgres;
     const ARRAYS: bool = true;
-    const IN_LIST_BIND_LIMIT: usize = 60_000;
+    const BIND_LIMIT: usize = 65_535;
     fn placeholder(sql: &mut String, n: usize) {
         sql.push('$');
         push_uint(sql, n as u64);

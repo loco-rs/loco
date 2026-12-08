@@ -36,14 +36,19 @@ async fn nums(db: &Db) -> Num {
     last.unwrap()
 }
 
-// -- 1. `IN` lists past the driver's variable limit (in-list-bind-limit) ------------------
+// -- 1. statements past the driver's variable limit (in-list-bind-limit) ----------------------
+
+/// The driver's limit for `dialect`.
+fn limit(dialect: Dialect) -> usize {
+    if dialect == Dialect::Postgres { 65_535 } else { 32_766 }
+}
 
 #[tokio::test]
 async fn long_in_list_is_written_as_literals() {
     for db in dbs("d262_in_list").await {
         nums(&db).await;
-        // Past either driver's limit (SQLite 32766, PostgreSQL 65535 variables).
-        let ids = || (1..=70_000_i64).map(Id::<Num>::new);
+        let n = limit(db.dialect()) + 4_000;
+        let ids = move || (1..=n as i64).map(Id::<Num>::new);
         assert_eq!(Num::filter(Num::id.in_list(ids())).count(&db).await.unwrap(), 3);
         assert_eq!(Num::filter(Num::id.not_in_list(ids())).count(&db).await.unwrap(), 0);
         // A short list still binds.
@@ -51,6 +56,44 @@ async fn long_in_list_is_written_as_literals() {
         assert!(short.contains("IN (") && !short.contains("IN (1, 2)"), "{short}");
         let long = Num::filter(Num::id.in_list(ids())).to_sql(db.dialect()).unwrap();
         assert!(long.contains("IN (1, 2, 3, 4"), "{}", &long[..120.min(long.len())]);
+        // `NOT IN` is written as literals too.
+        let not_in = Num::filter(Num::id.not_in_list(ids())).to_sql(db.dialect()).unwrap();
+        assert!(not_in.contains("NOT IN (1, 2, 3, 4"), "{}", &not_in[..120.min(not_in.len())]);
+    }
+}
+
+#[tokio::test]
+async fn the_whole_statement_is_counted() {
+    for db in dbs("d262_in_list_mixed").await {
+        nums(&db).await;
+        let limit = limit(db.dialect());
+        // Two lists that are each under the limit but bind more together.
+        let each = limit * 6 / 10;
+        let a = move || (1..=each as i64).map(Id::<Num>::new);
+        let both = Num::filter(Num::id.in_list(a()).and(Num::id.in_list(a())));
+        assert_eq!(both.count(&db).await.unwrap(), 3);
+        // One list exactly at the limit plus another bind: over the limit together.
+        let at = move || (1..=limit as i64).map(Id::<Num>::new);
+        let mixed = Num::filter(Num::id.in_list(at()).and(Num::name.eq("a")));
+        assert_eq!(mixed.count(&db).await.unwrap(), 1);
+    }
+}
+
+#[tokio::test]
+async fn text_literals_are_quoted() {
+    for db in dbs("d262_in_list_text").await {
+        nums(&db).await;
+        Num::new().name("o'brien").create(&db).await.unwrap();
+        let n = limit(db.dialect()) + 10;
+        let names = move || {
+            std::iter::once("o'brien".to_owned())
+                .chain((0..n).map(|i| format!("missing {i}")))
+        };
+        let found = Num::filter(Num::name.in_list(names())).all(&db).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "o'brien");
+        let sql = Num::filter(Num::name.in_list(names())).to_sql(db.dialect()).unwrap();
+        assert!(sql.contains("IN ('o''brien', 'missing 0'"), "{}", &sql[..160.min(sql.len())]);
     }
 }
 
@@ -100,7 +143,7 @@ pub struct Card {
 }
 
 #[tokio::test]
-async fn parent_touches_in_a_block_are_one_update() {
+async fn parent_touches_in_a_transaction_are_one_update() {
     use std::sync::{Arc, Mutex};
     for db in dbs("d262_touch_later").await {
         let (pk, ts) = match db.dialect() {
@@ -130,22 +173,42 @@ async fn parent_touches_in_a_block_are_one_update() {
                 .count()
         };
 
-        // Inside a savepoint block both touches wait for the end of the transaction, and one
-        // `UPDATE` covers them (Rails `touch_later`, flushed before the commit).
+        // `Db::transaction`: both touches wait for the commit and one `UPDATE` covers them.
+        db.transaction(async |tx| {
+            one.touch(tx).await?;
+            two.touch(tx).await?;
+            assert_eq!(board_updates(), 0, "queued, not sent");
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), 1, "one UPDATE for both touches");
+
+        // A savepoint block inside a transaction: the same.
         let tx = db.begin().await.unwrap();
         let sp = tx.begin_savepoint().await.unwrap();
         one.touch(&sp).await.unwrap();
         two.touch(&sp).await.unwrap();
         sp.release().await.unwrap();
-        assert_eq!(board_updates(), 0, "queued, not sent");
         tx.commit().await.unwrap();
-        assert_eq!(board_updates(), 1, "one UPDATE for both touches");
+        assert_eq!(board_updates(), 2);
 
-        // Without a block each touch is its own `UPDATE`.
-        let tx = db.begin().await.unwrap();
-        one.touch(&tx).await.unwrap();
-        two.touch(&tx).await.unwrap();
-        tx.commit().await.unwrap();
+        // Through a query cache over the transaction (wrapper executors forward the queue).
+        db.transaction(async |tx| {
+            tx.cached(async |cache| {
+                one.touch(cache).await?;
+                two.touch(cache).await?;
+                Ok::<_, loco_orm::Error>(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
         assert_eq!(board_updates(), 3);
+
+        // Without a transaction each touch is its own `UPDATE`.
+        one.touch(&db).await.unwrap();
+        two.touch(&db).await.unwrap();
+        assert_eq!(board_updates(), 5);
     }
 }

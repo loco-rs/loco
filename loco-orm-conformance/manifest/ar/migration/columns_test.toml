@@ -118,9 +118,8 @@ area = "migrations"
 ruby = "test_remove_column_with_multi_column_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
-decision = "D263"
 
 [[test]]
 id = "migration__columns__test_change_type_of_not_null_column"

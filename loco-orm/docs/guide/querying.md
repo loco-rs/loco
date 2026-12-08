@@ -5466,10 +5466,10 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 
 **`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
 
-**Long `IN` lists.** A list longer than the driver's variable limit (SQLite 32766, PostgreSQL 65535; the writer switches at 30 000 / 60 000 to leave room for the statement's other binds) is written into the statement as literals, as Rails does past `bind_params_length`. Only integers and text have a literal form here; a list of anything else still binds. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length.
+**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
 
 **Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
 
-**`belongs_to(touch)` inside a savepoint block.** Inside a `transaction` closure or a `begin_savepoint` guard the parent's touch is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` when the outer transaction ends, for a parent with no callbacks. Outside a block the touch goes out with the write, as before.
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. The queued stamp is the first touch's clock reading.
 
 `tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).

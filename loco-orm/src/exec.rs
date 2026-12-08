@@ -389,8 +389,9 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
-    /// Whether a savepoint block (a `transaction` closure or a `begin_savepoint` guard) is open:
-    /// what Rails' implicit transaction around a save is, and where its `touch_later`s end.
+    /// Whether a parent touch is queued for the end of the transaction (Rails `touch_later`):
+    /// inside a savepoint block, and in a transaction that is not a harness's fixture
+    /// transaction (which never commits, so a queued touch would never be sent).
     #[doc(hidden)]
     fn __in_block(&self) -> bool {
         false
@@ -2291,7 +2292,7 @@ impl Executor for Transaction<'_> {
         true
     }
     fn __in_block(&self) -> bool {
-        !lock(&self.core.blocks).stack.is_empty()
+        !self.core.fixture.load(Ordering::Relaxed) || !lock(&self.core.blocks).stack.is_empty()
     }
     fn dialect(&self) -> Dialect {
         self.core.dialect
@@ -2545,7 +2546,7 @@ impl Executor for Savepoint<'_> {
         true
     }
     fn __in_block(&self) -> bool {
-        !lock(&self.core.blocks).stack.is_empty()
+        true
     }
     fn dialect(&self) -> Dialect {
         self.core.dialect

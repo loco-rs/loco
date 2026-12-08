@@ -633,9 +633,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 out.push(if *negated { "(1 = 1)" } else { "(1 = 0)" });
                 return Ok(());
             }
-            // A list past the driver's variable limit is written as literals (D262): only
-            // integers and text, which have an exact literal form.
-            let inline: Option<Vec<String>> = (list.len() > D::IN_LIST_BIND_LIMIT)
+            // A statement past the driver's variable limit is written again with its lists as
+            // literals (D262): only integers and text, which have an exact literal form.
+            let inline: Option<Vec<String>> = out
+                .inline_lists()
                 .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
                 .flatten();
             if let Some(literals) = inline {
