@@ -567,11 +567,10 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
-    // Rails L287: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L287: a new row built through the association starts from the link's scope.
+    let author = ScAuthor::new();
+    let post = author.assoc(ScAuthor::thinking_posts).build(PlainPost::new());
+    check("L291", &post.get(PlainPost::title));
 }
 
 #[tokio::test]
