@@ -1468,6 +1468,10 @@ See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/prec
 
 Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it cannot recreate `orm_precheck` and would fall back to the shared `orm_test` (previously a warning under PASS; seen at 18:09 after a container restart stopped PostgreSQL). `ORM_PRECHECK_ALLOW_SHARED_DB=1` accepts the fallback deliberately. Reason: precheck exists to rule out stale-database false failures (D390), so silently testing against the shared database defeats it.
 
+## D399
+
+See `research/orm-eval/state/decisions/D399.md` (SR): layers RANK for coded/serializable (D396 modules sit with the API layer).
+
 ## D396
 
 See `research/orm-eval/state/decisions/D396.md` (SR): `Serializable`/`Spec` (serializable_hash), `Serialized<T>` NULL write, change_table exists queries, PG sequence-id rows and the json schema-dump row ported from gaps.
