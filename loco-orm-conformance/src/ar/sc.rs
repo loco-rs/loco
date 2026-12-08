@@ -124,6 +124,12 @@ fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilte
 #[model(table = "authors")]
 #[has_many(categorizations: ScCategorization, foreign_key = author_id)]
 #[has_many(special_categorizations: ScSpecialCategorization, foreign_key = author_id)]
+#[has_many(posts_with_default_include: PostWithDefaultInclude, foreign_key = author_id)]
+#[has_many(
+    comments_on_posts_with_default_include: DefaultIncludeComment,
+    through = posts_with_default_include,
+    source = comments
+)]
 #[has_many(categories: ScCategory, through = categorizations, source = category)]
 #[has_many(special_categories: ScCategory, through = special_categorizations, source = category)]
 pub struct ScAuthor {
@@ -230,3 +236,44 @@ eager_developer!(
     /// `EagerDeveloperWithCallableDefaultScope`: `default_scope Struct.new(:call).new(includes(:projects))`.
     EagerDeveloperWithCallableDefaultScope
 );
+
+/// `PostWithDefaultInclude`: `default_scope { includes(:comments) }`, `has_many :comments`.
+#[model(table = "posts", default_load = [comments])]
+#[has_many(comments: DefaultIncludeComment, foreign_key = post_id)]
+pub struct PostWithDefaultInclude {
+    pub id: Id<PostWithDefaultInclude>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithDefaultInclude);
+
+/// `Comment` of a `PostWithDefaultInclude` (`comment.rb`).
+#[model(table = "comments")]
+pub struct DefaultIncludeComment {
+    pub id: Id<DefaultIncludeComment>,
+    pub post_id: Id<PostWithDefaultInclude>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(DefaultIncludeComment);

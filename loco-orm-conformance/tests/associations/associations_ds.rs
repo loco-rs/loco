@@ -31,10 +31,16 @@ async fn associations__belongs_to_associations__test_default_scope_on_relations_
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_ignores_default_includes() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let comments = david
+        .related(ScAuthor::comments_on_posts_with_default_include)
+        .order_by(DefaultIncludeComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L677", &comments);
 }
 
 #[tokio::test]
@@ -294,7 +300,7 @@ use loco_orm_conformance::ar::sc::{
     EagerDeveloperWithBlockDefaultScope, EagerDeveloperWithCallableDefaultScope,
     EagerDeveloperWithClassMethodDefaultScope, EagerDeveloperWithDefaultScope,
     EagerDeveloperWithLambdaDefaultScope,
-    ScAuthor, ScCategorization, ScCategory, SpecialCategorizationsCategories,
+    DefaultIncludeComment, ScAuthor, ScCategorization, ScCategory, SpecialCategorizationsCategories,
 };
 use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};
 use loco_orm_conformance::prelude::*;
