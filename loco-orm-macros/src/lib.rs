@@ -4386,6 +4386,15 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Morph(morph) => {
                     items.push(self.morph_marker(field, morph));
+                    // A polymorphic `belongs_to` declares no `inverse_of` (Rails' own
+                    // `has_inverse?` is false for it): the marker answers the reflection.
+                    items.push(quote! {
+                        impl #p::Reflected for #ident {
+                            fn __has_inverse(&self) -> bool {
+                                false
+                            }
+                        }
+                    });
                     let marker = format_ident!("__{}_is_set", ident.unraw());
                     let message = format!(
                         "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
@@ -4971,12 +4980,16 @@ impl<'a> Generator<'a> {
                 (RelationKind::HasMany, _) => "has_many",
                 (RelationKind::Habtm, _) => "has_and_belongs_to_many",
             };
-            let inv = if let Some(inverse) = &relation.inverse_of {
-                if relation.through.is_some() || relation.morph_as.is_some() {
+            let inv = if relation.morph_as.is_some() && relation.through.is_none() {
+                // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
+                // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
+                quote!(#p::PolymorphicInverse)
+            } else if let Some(inverse) = &relation.inverse_of {
+                if relation.through.is_some() {
                     return Err(Error::new(
                         inverse.span(),
-                        "`inverse_of` does not combine with `through` or `as`: a through or \
-                         polymorphic relation has no single row to hand back (D110)",
+                        "`inverse_of` does not combine with `through`: a through relation has \
+                         no single row to hand back (D110)",
                     ));
                 }
                 let Some(target_module) = module_of(target) else {

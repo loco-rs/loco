@@ -7292,6 +7292,86 @@ rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" 
 loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
 
 [[equivalent]]
+test = "autosave_association__test_should_not_resave_destroyed_association"
+key = "L1366"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+unqualified-column"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 19 ORDER BY \"birds\" . ID ASC"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
+
+[[equivalent]]
+test = "autosave_association__test_should_not_resave_destroyed_association"
+key = "L1366"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+unqualified-column"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 20 ORDER BY \"birds\" . ID ASC"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L504"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"tags\" . * FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = 2 AND \"taggings\" . \"taggable_type\" = 'Post'"
+loco = "SELECT \"tags\" . \"id\" , \"tags\" . \"name\" , \"tags\" . \"taggings_count\" FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = ? AND \"taggings\" . \"taggable_type\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L504"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"tags\" . * FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = 2 AND \"taggings\" . \"taggable_type\" = 'Post'"
+loco = "SELECT \"tags\" . \"id\" , \"tags\" . \"name\" , \"tags\" . \"taggings_count\" FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = ? AND \"taggings\" . \"taggable_type\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L529"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"vertices\" . * FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = 1"
+loco = "SELECT \"vertices\" . \"id\" , \"vertices\" . \"label\" FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L529"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"vertices\" . * FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = 1"
+loco = "SELECT \"vertices\" . \"id\" , \"vertices\" . \"label\" FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L574"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L576"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L574"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L576"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
 test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
 key = "L663"
 dialect = "sqlite"

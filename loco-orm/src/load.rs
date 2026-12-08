@@ -1565,6 +1565,31 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
+    /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
+    /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
+    fn declared() -> bool {
+        Self::info().is_some()
+    }
+}
+
+/// The inverse of an `as =` relation (Rails finds it automatically: the target's
+/// `belongs_to ..., polymorphic: true` field). It has no single relation to hand back, so it
+/// seeds nothing and only answers `has_inverse`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct PolymorphicInverse;
+
+impl<R: Relation> Inverse<R> for PolymorphicInverse {
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
 }
 
 /// No `inverse_of`.
@@ -1905,8 +1930,22 @@ pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn
 }
 
 /// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
-pub fn has_inverse<R: Relation>(_relation: R) -> bool {
-    <R::Inv as Inverse<R>>::info().is_some()
+pub fn has_inverse<R: Reflected>(relation: R) -> bool {
+    relation.__has_inverse()
+}
+
+/// What `has_inverse` reflects on: every [`Relation`], and the marker of a `#[morph_to]` field
+/// (a polymorphic `belongs_to`, which declares no inverse).
+#[doc(hidden)]
+pub trait Reflected {
+    /// Whether an inverse is declared.
+    fn __has_inverse(&self) -> bool;
+}
+
+impl<R: Relation> Reflected for R {
+    fn __has_inverse(&self) -> bool {
+        <R::Inv as Inverse<R>>::declared()
+    }
 }
 
 /// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.

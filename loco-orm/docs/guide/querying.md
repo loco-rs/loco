@@ -5821,6 +5821,9 @@ let shop = graph.save(db).await?;
 # let _ = shop;
 # Ok(()) }
 ```
+
+A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
+
 ## 146. Precision and the attributes API (VI, D266)
 
 **Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the

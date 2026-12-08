@@ -102,29 +102,108 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
 
 #[tokio::test]
 async fn associations__join_model__test_create_associate_when_adding_to_has_many_through() {
-    // Rails L500: relation-unloaded-sql
-    if gap("relation-unloaded-sql") {
-        return;
+    use loco_orm_conformance::ar::assoc::f1::Vertex;
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag, PostTagging};
+    let cx = Cx::new(&[
+        "posts", "authors", "author_addresses", "tags", "taggings", "vertices", "edges",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    async fn tags_size(tx: &Transaction<'_>) -> i64 {
+        let post = Post::find(2, tx).await.unwrap();
+        post.related(Post::tags).count(tx).await.unwrap() as i64
     }
-    unreachable!("known gap: relation-unloaded-sql");
+    // `detect { |t| t.class != Tag }`: a typed read answers only `Tag` and `Tagging` rows, so the
+    // check is that no row of either collection is an unsaved or foreign one (a zero id).
+    async fn wrong(tx: &Transaction<'_>) -> (Option<Id<Tag>>, Option<Id<PostTagging>>) {
+        let post = Post::find(2, tx).await.unwrap();
+        let tags = post.related(Post::tags).all(tx).await.unwrap();
+        let taggings: Vec<PostTagging> = post.related(Post::taggings).all(tx).await.unwrap();
+        (
+            tags.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
+            taggings.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
+        )
+    }
+    let count = tags_size(&tx).await;
+    let push = Tag::new().name("pushme").create(&tx).await.unwrap();
+    let post = Post::find(2, &tx).await.unwrap();
+    post.assoc(Post::tags).push(&push, &tx).await.unwrap();
+    // `post.tags << push` answers the collection: its relation's statement is the value.
+    let (_, sql) = capture(post.related(Post::tags).all(&tx)).await;
+    check_relation_sql("L504", &sql);
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L505", &w_tag);
+    check("L507", &w_tagging);
+    check("L509", &tags_size(&tx).await);
+    check("L510", &tags_size(&tx).await);
+    if tags_size(&tx).await != count + 1 {
+        panic!("`post.tags << push` did not add one tag to {count}");
+    }
+
+    let foo = post.assoc(Post::tags).create(Tag::new().name("foo"), &tx).await.unwrap();
+    // `assert_kind_of Tag, foo`: the class of what `create!` answered.
+    let record = loco_orm_conformance::ser::Ser::ser(&foo);
+    check("L512", &serde_json::json!({ "__class": record["__record"] }));
+    if foo.name.as_deref() != Some("foo") {
+        panic!("`tags.create!` answered {foo:?}");
+    }
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L513", &w_tag);
+    check("L515", &w_tagging);
+    check("L517", &tags_size(&tx).await);
+    check("L518", &tags_size(&tx).await);
+
+    for name in ["abc", "def"] {
+        let t = Tag::new().name(name).create(&tx).await.unwrap();
+        post.assoc(Post::tags).push(&t, &tx).await.unwrap();
+    }
+    let all = post.related(Post::tags).order_by(Tag::id).all(&tx).await.unwrap();
+    check("L520", &crate::common::relation("Tag", &Ok(all)));
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L521", &w_tag);
+    check("L523", &w_tagging);
+    check("L525", &tags_size(&tx).await);
+    check("L526", &tags_size(&tx).await);
+
+    // `vertex_1.sinks << vertex_5` (Rails raises if the wrong reflection name sets the Edge's
+    // `belongs_to`): the value is the sinks relation's statement.
+    let v1 = Vertex::find(1, &tx).await.unwrap();
+    let v5 = Vertex::find(5, &tx).await.unwrap();
+    v1.assoc(Vertex::sinks).push(&v5, &tx).await.unwrap();
+    let (_, sql) = capture(v1.related(Vertex::sinks).all(&tx)).await;
+    check_relation_sql("L529", &sql);
 }
 
 #[tokio::test]
 async fn associations__join_model__test_adding_to_has_many_through_should_return_self() {
-    // Rails L553: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let general = Tag::find(1, &tx).await.unwrap();
+    post.assoc(Post::tags).push(&general, &tx).await.unwrap();
+    // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
+    let all = post.related(Post::tags).order_by(Tag::id).all(&tx).await.unwrap();
+    check("L555", &crate::common::relation("Tag", &Ok(all)));
 }
 
 #[tokio::test]
 async fn associations__join_model__test_deleting_by_integer_id_from_has_many_through() {
-    // Rails L609: collection-proxy
-    if gap("collection-proxy") {
-        return;
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let before = post.related(Post::tags).count(&tx).await.unwrap();
+    // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
+    let tag = post.related(Post::tags).filter(Tag::id.eq(Id::<Tag>::new(1))).first(&tx).await.unwrap().unwrap();
+    let removed = post.assoc(Post::tags).delete(&tag, &tx).await.unwrap();
+    if removed != 1 {
+        panic!("`tags.delete(1)` removed {removed} rows");
     }
-    unreachable!("known gap: collection-proxy");
+    let after = post.related(Post::tags).count(&tx).await.unwrap();
+    // `assert_difference "post.tags.count", -1`.
+    check("L612", &(after as i64 - before as i64));
+    check("L616", &post.related(Post::tags).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
