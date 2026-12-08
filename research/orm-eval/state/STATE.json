@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 79 green (EP f83f8fb5, HY 659e6f507+5107e142, MI 20be8da9a, fix 14976abb4; KPI1 met 162/162, 166/166); next verify 80 with staged greens (SC, HY r3, EP r7, VI, AW, NQ, MI)",
+  "step": "verify 80 green (SC, HY, EP, VI, AW, NQ, MI merged); verify 81 staged: KQ, AT r6, BM, MS, process fixes (D390)",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 79,
+  "last_green": 80,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
