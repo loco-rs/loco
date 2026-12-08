@@ -1,17 +1,12 @@
 //! `enum_test.rb`: `enum` declarations of `Book` (`#[db_enum]` columns of `EBook`).
 use super::models::*;
-use loco_orm::types::DbIntEnum;
+use loco_orm::types::{DbFloatEnum, DbIntEnum};
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::int_enums::LastRead;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :books, :authors, :author_addresses` (`enum_test.rb:9`).
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 /// `@book = books(:awdr)` (`enum_test.rb:12`).
 async fn awdr(tx: &impl Executor) -> EBook {
@@ -56,10 +51,6 @@ async fn enum__test_query_state_with_strings() {
 
 #[tokio::test]
 async fn enum__test_find_via_scope() {
-    // `forgotten: nil` is a label of NULL; the recorded whole `Book` row prints `last_read: "forgotten"`.
-    if gap("enum-null-label") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = EAuthor::find(loco_orm_conformance::fixtures::authors::DAVID, &tx)
@@ -200,10 +191,6 @@ async fn enum__test_find_via_where_with_values() {
 
 #[tokio::test]
 async fn enum__test_find_via_where_with_symbols() {
-    // `forgotten: nil` is a label of NULL; the recorded whole `Book` row prints `last_read: "forgotten"`.
-    if gap("enum-null-label") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `where(status: :prohibited)` (L123) names no variant: it does not compile (D254).
@@ -274,10 +261,6 @@ async fn enum__test_find_via_where_with_symbols() {
 
 #[tokio::test]
 async fn enum__test_find_via_where_with_strings() {
-    // `forgotten: nil` is a label of NULL; the recorded whole `Book` row prints `last_read: "forgotten"`.
-    if gap("enum-null-label") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A name cast to its value; `"prohibited"` (L136) has no value to cast to.
@@ -1050,5 +1033,40 @@ async fn enum__test_mangling_collision_for_enum_names() {
     check(
         "L1009",
         &(computer.get(ZComputer::timezone) != Some(Zone::EtcGmtMinus1)),
+    );
+}
+
+#[tokio::test]
+async fn enum__test_enum_with_float_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `instance.rating_medium!` on a new record: one INSERT of `rating: 0.5`.
+    let instance = RatedBook::new()
+        .rating(Rating::Medium)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L523", &(instance.rating == Some(Rating::Medium)));
+    check("L524", &instance.rating.map(|r| r.as_float()));
+    check("L525", &instance.rating.map(Rating::name));
+}
+
+#[tokio::test]
+async fn enum__test_enum_on_custom_attribute_with_default() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `attribute :status, default: 2`: a new record already holds `published`.
+    check(
+        "L839",
+        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
+    );
+}
+
+#[tokio::test]
+async fn enum__test_overloaded_default_by_default() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `enum :status, .., default: :published`.
+    check(
+        "L848",
+        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
     );
 }

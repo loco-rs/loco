@@ -194,7 +194,7 @@ pub mod __private {
     pub use crate::types::Timestamp;
     pub use crate::types::{
         CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
-        DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
+        DbFloatEnum, DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ChildCheck, ContextName, ValidationContext, Valid, Validator, CONTEXT};

@@ -51,7 +51,7 @@ area = "attributes"
 ruby = "test_find_via_scope"
 class = "EnumTest"
 kind = "test"
-status = "deferred(enum-null-label)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -73,7 +73,6 @@ class = "EnumTest"
 kind = "test"
 status = "port"
 decision = "D254"
-tags = ["at:was:deferred(fixture-date)"]
 
 [[test]]
 id = "enum__test_find_via_where_with_values_to_s"
@@ -92,7 +91,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_symbols"
 class = "EnumTest"
 kind = "test"
-status = "deferred(enum-null-label)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -102,7 +101,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_strings"
 class = "EnumTest"
 kind = "test"
-status = "deferred(enum-null-label)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -514,7 +513,7 @@ area = "attributes"
 ruby = "test_enum_with_float_values"
 class = "EnumTest"
 kind = "test"
-status = "deferred(enum-float-values)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -770,7 +769,7 @@ area = "attributes"
 ruby = "test_enum_on_custom_attribute_with_default"
 class = "EnumTest"
 kind = "test"
-status = "deferred(attribute-default)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -780,7 +779,7 @@ area = "attributes"
 ruby = "test_overloaded_default_by_:default"
 class = "EnumTest"
 kind = "test"
-status = "deferred(attribute-default)"
+status = "port"
 decision = "D254"
 
 [[test]]

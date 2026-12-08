@@ -7769,6 +7769,7 @@ impl<'a> Generator<'a> {
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
+    let mut float = false;
     if !args.is_empty() {
         let metas =
             syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
@@ -7776,6 +7777,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             match meta {
                 Meta::Path(path) if path.is_ident("text") => {}
                 Meta::Path(path) if path.is_ident("int") => int = true,
+                Meta::Path(path) if path.is_ident("float") => float = true,
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
@@ -7783,7 +7785,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     // TODO(spec §2.4): `#[db_enum(native = "..")]`.
                     return Err(Error::new(
                         meta.span(),
-                        "only `#[db_enum(text)]`, `#[db_enum(int)]` (and `crate = path`) are supported yet",
+                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]` (and `crate = path`) are supported yet",
                     ));
                 }
             }
@@ -7797,6 +7799,9 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let name_text = name.to_string();
     if int {
         return db_enum_int(item, &p);
+    }
+    if float {
+        return db_enum_float(item, &p);
     }
     let mut variants = Vec::new();
     let mut stored = Vec::new();
@@ -7995,6 +8000,137 @@ fn db_enum_int(item: ItemEnum, p: &Tokens) -> Result<Tokens> {
             }
         }
     })
+}
+
+/// `#[db_enum(float)]`: a unit-variant enum stored in a float column. Every variant names its
+/// stored value with `#[stored(0.5)]`, like Rails' `enum :rating, { medium: 0.5 }`.
+fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
+    let name = item.ident.clone();
+    let name = &name;
+    let name_text = name.to_string();
+    let mut variants = Vec::new();
+    let mut values: Vec<f64> = Vec::new();
+    for variant in &mut item.variants {
+        if !matches!(variant.fields, Fields::Unit) {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(float)]` variants cannot hold data",
+            ));
+        }
+        let mut value = None;
+        let mut kept = Vec::new();
+        for attr in std::mem::take(&mut variant.attrs) {
+            if attr.path().is_ident("stored") {
+                let expr: Expr = attr.parse_args()?;
+                value = Some(float_literal(&expr)?);
+            } else {
+                kept.push(attr);
+            }
+        }
+        variant.attrs = kept;
+        let Some(value) = value else {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(float)]` needs `#[stored(0.5)]` on every variant",
+            ));
+        };
+        if values.contains(&value) {
+            return Err(Error::new(
+                variant.span(),
+                format!("the stored float {value} is used by two variants"),
+            ));
+        }
+        values.push(value);
+        variants.push(variant.ident.clone());
+    }
+    Ok(quote! {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #item
+
+        impl #p::DbFloatEnum for #name {
+            const VALUES: &'static [f64] = &[#(#values,)*];
+            fn as_float(&self) -> f64 {
+                match self {
+                    #(#name::#variants => #values,)*
+                }
+            }
+            fn from_float(value: f64) -> ::core::option::Option<Self> {
+                #(if value == #values { return ::core::option::Option::Some(#name::#variants); })*
+                ::core::option::Option::None
+            }
+        }
+
+        impl #p::SqlType for #name {
+            const LOGICAL: #p::LogicalType = #p::LogicalType::Double;
+            fn to_bind(&self) -> #p::Bind {
+                #p::Bind::F64(#p::DbFloatEnum::as_float(self))
+            }
+            fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
+                match bind {
+                    #p::Bind::F64(value) => <#name as #p::DbFloatEnum>::from_float(*value),
+                    _ => ::core::option::Option::None,
+                }
+            }
+            fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                match row.get_f64(index)? {
+                    ::core::option::Option::None => {
+                        ::core::result::Result::Ok(::core::option::Option::None)
+                    }
+                    ::core::option::Option::Some(stored) => {
+                        match <#name as #p::DbFloatEnum>::from_float(stored) {
+                            ::core::option::Option::Some(value) => {
+                                ::core::result::Result::Ok(::core::option::Option::Some(value))
+                            }
+                            ::core::option::Option::None => {
+                                ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!(
+                                        "`{}` is not a value of `{}`", stored, #name_text
+                                    ),
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        impl<X, T> #p::Present<X, T> for #name {}
+        impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
+            type Out = X::Scope;
+            type Null = #p::NotNull;
+            fn operand_node(self) -> #p::Fragment {
+                #p::Fragment::from(#p::SqlType::to_bind(&self))
+            }
+        }
+
+        impl<X> #p::Value<X, #name> for #name {
+            fn into_bind(self) -> #p::Bind {
+                #p::SqlType::to_bind(&self)
+            }
+        }
+    })
+}
+
+/// The `f64` of a float literal, optionally negative (`#[stored(-0.5)]`).
+fn float_literal(expr: &Expr) -> Result<f64> {
+    let bad = || {
+        Error::new(
+            expr.span(),
+            "a `#[db_enum(float)]` stored value is a float literal: `#[stored(0.5)]`",
+        )
+    };
+    match expr {
+        Expr::Lit(lit) => match &lit.lit {
+            syn::Lit::Float(float) => float.base10_parse::<f64>().map_err(|_| bad()),
+            _ => Err(bad()),
+        },
+        Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => {
+            float_literal(&unary.expr).map(|v| -v)
+        }
+        _ => Err(bad()),
+    }
 }
 
 /// The `i32` of an integer literal discriminant, optionally negative.

@@ -318,3 +318,35 @@ pub struct ZComputer {
     #[timestamp(updated)]
     pub updated_at: NaiveDateTime,
 }
+
+/// `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }, prefix: true` over the float column
+/// `books.rating` (`enum_test.rb:515`).
+#[db_enum(float)]
+pub enum Rating {
+    #[stored(0.0)]
+    Low,
+    #[stored(0.5)]
+    Medium,
+    #[stored(1.0)]
+    High,
+}
+named!(Rating { Low => "low", Medium => "medium", High => "high" });
+
+#[model(table = "books")]
+pub struct RatedBook {
+    pub id: Id<RatedBook, i32>,
+    pub rating: Option<Rating>,
+}
+
+/// `attribute :status, default: 2; enum :status, [:proposed, :written, :published]`
+/// and `enum :status, [..], default: :published` (`enum_test.rb:832`, `:842`).
+fn published() -> BStatus {
+    BStatus::Published
+}
+
+#[model(table = "books")]
+pub struct DefaultedBook {
+    pub id: Id<DefaultedBook, i32>,
+    #[column(initial = published)]
+    pub status: Option<BStatus>,
+}
