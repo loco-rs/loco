@@ -1,4 +1,4 @@
-error: setting `query_constraints` on a relation is not allowed. To get the same behavior, use `foreign_key = (a, b)` instead
+error: Setting `query_constraints:` option on `has_many :clients` is not allowed. To get the same behavior, use the `foreign_key` option instead.
   --> tests/ui/dt_query_constraints_on_relation.rs:13:29
    |
 13 | #[has_many(clients: Client, query_constraints = (firm_id, firm_name))]
