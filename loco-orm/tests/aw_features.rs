@@ -198,7 +198,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     .await?;
     let mut fired = std::mem::take(&mut *COMMITTED.lock().unwrap());
     fired.sort();
-    assert_eq!(fired.len(), 2, "one commit callback per model, not per row: {fired:?}");
+    let id = both.id;
+    assert_eq!(
+        fired,
+        vec![format!("captain {id}"), format!("skipper {id}")],
+        "one commit callback per model, not per row"
+    );
     // ... and one without goes.
     let lonely = Captain::new().name("Lonely").create(db).await?;
     lonely.clone().delete(db).await?;
