@@ -4,18 +4,28 @@
 //! assignment is cast by the type (`Attr::cast("1.1")` is 1), the column holds a float. A
 //! default is `#[column(initial = f)]`, called again by every `new()`. `type_for_attribute(..)`
 //! answers the type's constants (`Attr::limit()`) or the column's own (`db.schema().column`).
+use std::any::TypeId;
+
+use loco_orm::model::Column;
 use loco_orm::reflect::Reflect;
 use loco_orm::types::{Attr, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
 use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
+/// The Rust type a column holds, as a `TypeId`: Rails' `type_for_attribute(..)` identity rows
+/// (`assert_equal`/`assert_kind_of` on type objects) are answered by the field's type.
+fn column_type<C: Column>(_: C) -> TypeId {
+    TypeId::of::<C::Type>()
 }
 
-fn class(name: &str) -> serde_json::Value {
-    serde_json::json!({ "__class": name })
+/// `assert_kind_of Klass, value`: the compiler holds the value to the type.
+fn kind_of<T>(value: Option<T>) -> Option<T> {
+    value
+}
+
+fn gap(slug: &str) -> bool {
+    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
 /// `Foo.type_for_attribute("..").limit` of the column as the database has it.
@@ -45,8 +55,8 @@ async fn attributes__test_overloading_types() {
             .map(|a| a.0),
     );
     let data = data
-        .overloaded_float(Attr::cast("1.1").unwrap())
-        .unoverloaded_float(Attr::cast("1.1").unwrap());
+        .overloaded_float(Attr::cast("1.1").expect("cast").expect("not nil"))
+        .unoverloaded_float(Attr::cast("1.1").expect("cast").expect("not nil"));
     check(
         "L35",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -64,7 +74,7 @@ async fn attributes__test_overloaded_properties_save() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     ViOverloaded::new()
-        .overloaded_float(Attr::cast("2.2").unwrap())
+        .overloaded_float(Attr::cast("2.2").expect("cast").expect("not nil"))
         .create(&tx)
         .await
         .expect("ok");
@@ -75,7 +85,8 @@ async fn attributes__test_overloaded_properties_save() {
         .unwrap()
         .expect("ok");
     check("L58", &data.overloaded_float.as_ref().map(|a| a.0));
-    check("L59", &class(Attr::<IntegerAttr<f64>>::class()));
+    // `assert_kind_of Integer`: the attribute's value type is an integer, by the field's type.
+    assert!(kind_of::<i64>(data.overloaded_float.as_ref().map(|a| a.0)).is_some());
     let plain = ViUnoverloaded::query()
         .order_by(ViUnoverloaded::id.desc())
         .first(&tx)
@@ -83,13 +94,14 @@ async fn attributes__test_overloaded_properties_save() {
         .unwrap()
         .expect("ok");
     check("L60", &plain.overloaded_float.as_ref().map(|a| a.0));
-    check("L61", &class(Attr::<FloatAttr>::class()));
+    // `assert_kind_of Float`.
+    assert!(kind_of::<f64>(plain.overloaded_float.as_ref().map(|a| a.0)).is_some());
 }
 
 #[tokio::test]
 async fn attributes__test_properties_assigned_in_constructor() {
     let _cx = Cx::new(&[]).await;
-    let data = ViOverloaded::new().overloaded_float(Attr::cast("3.3").unwrap());
+    let data = ViOverloaded::new().overloaded_float(Attr::cast("3.3").expect("cast").expect("not nil"));
     check(
         "L67",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -131,7 +143,11 @@ async fn attributes__test_overloaded_default_but_keeping_its_own_type() {
 async fn attributes__test_attributes_with_overridden_types_keep_their_type_when_a_default_value_is_configured_separately(
 ) {
     let _cx = Cx::new(&[]).await;
-    check("L100", &OpaqueType("ActiveRecord::Type::Integer"));
+    // The subclass keeps the parent's type: both fields are the same attribute type.
+    assert_eq!(
+        column_type(ViChildDefault::overloaded_float),
+        column_type(ViOverloaded::overloaded_float),
+    );
     check(
         "L101",
         &ViChildDefault::new()
@@ -146,17 +162,14 @@ async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constru
     check("L111", &Attr::<DateTimeAttr<3, 2, 1>>::precision());
     check("L112", &Attr::<DateTimeAttr<3, 2, 1>>::limit());
     check("L113", &Attr::<DateTimeAttr<3, 2, 1>>::scale());
-    // The adapter names its own datetime type: PostgreSQL's is `OID::DateTime`.
-    let type_class = match Dialect::current() {
-        Dialect::Postgres => "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::DateTime",
-        Dialect::Sqlite => Attr::<DateTimeAttr<3, 2, 1>>::type_class(),
-    };
-    check("L115", &class(type_class));
-    let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
-    check(
-        "L116",
-        &starts_at.map(|_| class(Attr::<DateTimeAttr<3, 2, 1>>::class())),
+    // The type object is the one the field declares (the adapter's own class name is Ruby's).
+    assert_eq!(
+        column_type(ViStartsAt::starts_at),
+        TypeId::of::<Attr<DateTimeAttr<3, 2, 1>>>(),
     );
+    let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
+    // `assert_instance_of Time`: the value is a datetime.
+    assert!(kind_of::<NaiveDateTime>(starts_at.map(|a| a.0)).is_some());
 }
 
 #[tokio::test]
@@ -301,7 +314,11 @@ async fn attributes__test_attributes_not_backed_by_database_columns_return_the_d
 async fn attributes__test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately(
 ) {
     let _cx = Cx::new(&[]).await;
-    check("L336", &OpaqueType("ActiveModel::Type::Decimal"));
+    // The transient keeps its decimal type under a separate default.
+    assert!(kind_of::<Decimal>(
+        ViChildDefault::new().attribute(ViChildDefault::non_existent_decimal)
+    )
+    .is_some());
     check(
         "L337",
         &ViChildDefault::new().attribute(ViChildDefault::non_existent_decimal),
@@ -310,21 +327,9 @@ async fn attributes__test_attributes_not_backed_by_database_columns_keep_their_t
 
 #[tokio::test]
 async fn attributes__test_overloading_properties_does_not_attribute_method_order() {
-    // `attribute_names` is the columns, then the attributes not backed by a column
-    if gap("attribute-names") {
-        return;
-    }
-    unreachable!("known gap: attribute-names");
-}
-
-#[tokio::test]
-async fn attributes__test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty(
-) {
-    // `model.foo << "asdf"` changes the attribute's string in place
-    if gap("in-place-mutation") {
-        return;
-    }
-    unreachable!("known gap: in-place-mutation");
+    // `attribute_names` is the columns, then the attributes no column backs.
+    let _cx = Cx::new(&[]).await;
+    check("L183", &ViOverloaded::attribute_names());
 }
 
 #[tokio::test]

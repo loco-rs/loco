@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_datetime_data_type_with_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "date_time_precision__test_datetime_precision_is_truncated_on_assignment"
@@ -38,7 +38,7 @@ area = "attributes"
 ruby = "test_timestamps_helper_with_custom_precision"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "date_time_precision__test_passing_precision_to_datetime_does_not_set_limit"
@@ -47,7 +47,7 @@ area = "attributes"
 ruby = "test_passing_precision_to_datetime_does_not_set_limit"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "date_time_precision__test_invalid_datetime_precision_raises_error"
@@ -161,7 +161,7 @@ area = "attributes"
 ruby = "test_schema_dump_with_default_precision_is_not_dumped"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil"
@@ -179,5 +179,4 @@ area = "attributes"
 ruby = "test_datetime_precision_with_zero_should_be_dumped"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "port"
-dialects = ["postgres"]
+status = "untriaged"

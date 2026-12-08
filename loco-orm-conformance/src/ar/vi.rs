@@ -363,7 +363,7 @@ pub fn original_default() -> String {
 }
 #[must_use]
 pub fn one_two_three() -> Attr<IntegerAttr<f64>> {
-    Attr::cast("123").expect("a number")
+    Attr::cast("123").expect("cast").expect("not nil")
 }
 #[must_use]
 pub fn decimal_one_two_three() -> Decimal {
@@ -385,8 +385,15 @@ pub struct ViOverloaded {
     pub overloaded_string_with_limit: Option<Attr<StringAttr<50>>>,
     #[column(initial = overloaded_default)]
     pub string_with_default: Option<String>,
+    pub inferred_string: Option<String>,
+    pub overloaded_boolean: Option<bool>,
+    pub starts_at: Option<NaiveDateTime>,
+    pub ends_at: Option<NaiveDateTime>,
     #[transient(decimal)]
     pub non_existent_decimal: Option<Decimal>,
+    /// An attribute no column backs, typed by an `AttributeType`.
+    #[transient]
+    pub note: Option<Attr<StringAttr<5>>>,
 }
 
 /// `UnoverloadedType`: the same table with its columns as they are; the float casts text as a
@@ -435,9 +442,8 @@ pub struct FromUserAttr;
 impl AttributeType for FromUserAttr {
     type Value = String;
     type Db = String;
-    const CLASS: &'static str = "String";
-    fn cast(_: AttributeInput) -> Option<String> {
-        Some("from user".to_owned())
+    fn cast(_: AttributeInput) -> loco_orm::Result<Option<String>> {
+        Ok(Some("from user".to_owned()))
     }
     fn deserialize(db: String) -> String {
         db
@@ -449,7 +455,7 @@ impl AttributeType for FromUserAttr {
 
 #[must_use]
 pub fn wibble_default() -> Attr<FromUserAttr> {
-    Attr::cast("default").expect("a value")
+    Attr::cast("default").expect("cast").expect("not nil")
 }
 
 /// `attribute :wibble, custom_type.new, default: "default"`.

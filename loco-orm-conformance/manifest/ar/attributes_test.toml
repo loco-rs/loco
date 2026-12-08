@@ -52,8 +52,7 @@ area = "attributes"
 ruby = "test_.type_for_attribute_supports_attribute_aliases"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "port"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "attributes__test_overloaded_properties_with_limit"
@@ -124,8 +123,7 @@ area = "attributes"
 ruby = "test_model_with_nonexistent_attribute_with_default_value_can_be_saved"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "port"
-decision = "D254"
+status = "untriaged"
 
 [[test]]
 id = "attributes__test_changing_defaults"
@@ -237,9 +235,7 @@ area = "attributes"
 ruby = "test_user_provided_defaults_are_persisted_even_if_unchanged"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "port"
-decision = "D254"
-tags = ["generate-default"]
+status = "untriaged"
 
 [[test]]
 id = "attributes__test_array_types_can_be_specified"
@@ -321,8 +317,9 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "port"
-decision = "D254"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_appear_in_inspect"

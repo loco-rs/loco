@@ -5660,9 +5660,13 @@ let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
 assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 ```
 
-Not built (known gaps): `attribute_names` listing the transients, in-place mutation of an attribute (`<<`), array and range
-type objects. Not ported (R17): subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware
-attributes (all times are UTC).
+`Model::attribute_names()` is the column names, then the attributes no column backs (`#[transient]`), as Rails'
+`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
+`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
+`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+
+Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
+subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
 ## 140. Association writers over a held target (AW, D252)

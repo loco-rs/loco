@@ -5688,6 +5688,8 @@ impl<'a> Generator<'a> {
             .map(|f| &f.ident)
             .chain(self.transients.iter().map(|f| &f.ident))
             .chain(self.relations.iter().map(|r| &r.name));
+        let transient_names: Vec<String> =
+            self.transients.iter().map(|f| f.ident.unraw().to_string()).collect();
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
         });
@@ -6013,6 +6015,16 @@ impl<'a> Generator<'a> {
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
+
+                /// The column names, then the attributes no column backs (`#[transient]`): Rails
+                /// `attribute_names`.
+                #[must_use]
+                pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
+                    let mut names: ::std::vec::Vec<&'static str> =
+                        <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
+                    names.extend([#(#transient_names),*]);
+                    names
+                }
 
                 #create
             }

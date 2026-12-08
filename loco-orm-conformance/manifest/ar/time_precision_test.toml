@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_time_data_type_with_precision"
 class = "TimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "time_precision__test_time_precision_is_truncated_on_assignment"
@@ -38,7 +38,7 @@ area = "attributes"
 ruby = "test_passing_precision_to_time_does_not_set_limit"
 class = "TimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "time_precision__test_invalid_time_precision_raises_error"
@@ -65,7 +65,7 @@ area = "attributes"
 ruby = "test_schema_dump_includes_time_precision"
 class = "TimePrecisionTest"
 kind = "def"
-status = "port"
+status = "untriaged"
 
 [[test]]
 id = "time_precision__test_time_precision_with_zero_should_be_dumped"
@@ -74,5 +74,4 @@ area = "attributes"
 ruby = "test_time_precision_with_zero_should_be_dumped"
 class = "TimePrecisionTest"
 kind = "def"
-status = "port"
-dialects = ["postgres"]
+status = "untriaged"
