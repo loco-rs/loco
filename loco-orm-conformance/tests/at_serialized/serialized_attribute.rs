@@ -882,9 +882,8 @@ async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.create!(content: {})` and `Topic.create!(content: nil)`: both are stored as NULL.
-    // The SQLite run of Rails shows `binary_content` as `[]` (an earlier test of that run had
-    // declared `serialize :binary_content, type: Array` on the shared `Topic`), the PostgreSQL run
-    // as `nil`; the same two topic models stand for the two runs.
+    // In the oracle run of this class `binary_content` reads back as `[]` on both dialects (an
+    // earlier test had declared `serialize :binary_content, type: Array` on the shared `Topic`).
     macro_rules! scenario {
         ($topic:ident) => {{
             $topic::new()
@@ -906,9 +905,6 @@ async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() 
             topics.iter().map(Ser::ser).collect::<Vec<Value>>()
         }};
     }
-    let topics = match Dialect::current() {
-        Dialect::Sqlite => scenario!(BinaryArrayHashTopic),
-        _ => scenario!(HashTopic),
-    };
+    let topics = scenario!(BinaryArrayHashTopic);
     check("L443", &topics);
 }
