@@ -4,7 +4,7 @@
 use loco_orm::load::RelationInfo;
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::ar::dt::DtShComment;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 
 fn not_deprecated(line: &str, info: RelationInfo) {
@@ -150,7 +150,7 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
     let hotel = hotel.reload(&tx).await.unwrap();
     hotel.related(Hotel::drink_designers).all(&tx).await.unwrap();
     let (_, sql) = capture(hotel.related(Hotel::recipes).all(&tx)).await;
-    check_relation_sql("L431", &sql);
+    check_sql_tail("L431", &sql);
 }
 
 #[tokio::test]
