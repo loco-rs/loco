@@ -21,7 +21,7 @@ area = "misc"
 ruby = "test_schema_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-name)"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "misc"
 ruby = "test_explain_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-name)"
 decision = "D255"
 
 [[test]]
