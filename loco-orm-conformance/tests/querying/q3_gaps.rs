@@ -23,33 +23,6 @@ async fn relations__test_create_with_nested_attributes() {
 }
 
 #[tokio::test]
-async fn relation__update_all__test_update_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
-        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_update_with_ids_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
-        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_update_bang_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
-        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 // `Cpk::Book.find_or_initialize_by(order: order2)`: a `belongs_to :order` over the composite
 // foreign key `(shop_id, order_id)`; a relation here has one key column (GAPS-PP `composite-key-writer`).
 async fn relations__test_find_or_initialize_by_with_cpk_association() {

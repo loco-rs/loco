@@ -2598,6 +2598,27 @@ impl<M: Writable, S> Query<M, S, ()> {
 }
 
 impl<M: Writable + Keyed, S> Query<M, S, ()> {
+    /// Load the matching rows and update each one through its own `update`, callbacks
+    /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and
+    /// returns it with the columns to write. Answers the rows as stored. The first failure
+    /// stops the run and is returned (Rails `update!`); rows already written stay.
+    pub async fn update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let rows = self.all(db).await?;
+        let mut stored = Vec::with_capacity(rows.len());
+        for row in rows {
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(row.change()).into();
+            stored.push(changes.update(db).await?);
+        }
+        Ok(stored)
+    }
+
     /// The first matching row, or the row `new` creates through this query; `true` when
     /// it was created (Rails `first_or_create`, `find_or_create_by`).
     pub async fn first_or_create<E, N>(self, new: N, db: &E) -> Result<(M, bool)>
