@@ -48,6 +48,9 @@ pub struct Messages {
     names: Vec<(&'static str, &'static str, String)>,
     /// `errors.messages.record_invalid`.
     record_invalid: Option<String>,
+    /// The catalogue of the parent locale (`en` for `en-US`), asked for a scope this one has no entry
+    /// for before the next, wider scope is (D249).
+    parent: Option<Box<Messages>>,
 }
 
 impl Messages {
@@ -123,32 +126,55 @@ impl Messages {
         self
     }
 
+    /// This catalogue, then its parent locale's, and so on up.
+    fn chain(&self) -> impl Iterator<Item = &Self> {
+        std::iter::successors(Some(self), |m| m.parent.as_deref())
+    }
+
+    /// The parent locale's catalogue is asked about a scope when this one has no entry for it
+    /// (`I18n::Backend::Fallbacks`: each key is tried in every locale of the chain before the next
+    /// key is).
+    #[must_use]
+    pub fn fallback(mut self, parent: Self) -> Self {
+        self.parent = Some(Box::new(parent));
+        self
+    }
+
     fn pick<'a>(&'a self, model: &str, attribute: &str, code: &str) -> Option<&'a str> {
         let later =
             |entry: &'a (&'static str, String)| (entry.0 == code).then_some(entry.1.as_str());
-        self.attributes
-            .iter()
-            .rev()
-            .find(|(m, a, k, _)| *m == model && *a == attribute && *k == code)
-            .map(|(_, _, _, t)| t.as_str())
-            .or_else(|| {
-                self.models
+        self.chain()
+            .find_map(|m| {
+                m.attributes
                     .iter()
                     .rev()
-                    .find(|(m, k, _)| *m == model && *k == code)
-                    .map(|(_, _, t)| t.as_str())
+                    .find(|(mo, a, k, _)| *mo == model && *a == attribute && *k == code)
+                    .map(|(_, _, _, t)| t.as_str())
             })
-            .or_else(|| self.record.iter().rev().find_map(later))
-            .or_else(|| self.global.iter().rev().find_map(later))
+            .or_else(|| {
+                self.chain().find_map(|m| {
+                    m.models
+                        .iter()
+                        .rev()
+                        .find(|(mo, k, _)| *mo == model && *k == code)
+                        .map(|(_, _, t)| t.as_str())
+                })
+            })
+            .or_else(|| self.chain().find_map(|m| m.record.iter().rev().find_map(later)))
+            .or_else(|| self.chain().find_map(|m| m.global.iter().rev().find_map(later)))
     }
 
     /// The name a message calls an attribute: the override, else the humanised name.
     fn attribute_label(&self, model: &str, attribute: &str) -> String {
-        self.names
-            .iter()
-            .rev()
-            .find(|(m, a, _)| *m == model && *a == attribute)
-            .map_or_else(|| humanize(attribute), |(_, _, n)| n.clone())
+        self.chain()
+            .find_map(|c| {
+                c.names
+                    .iter()
+                    .rev()
+                    .find(|(m, a, _)| *m == model && *a == attribute)
+                    .map(|(_, _, n)| n.clone())
+            })
+            .unwrap_or_else(|| humanize(attribute))
     }
 
     /// `human_attribute_name`: the override, else the humanised column name.
@@ -196,12 +222,48 @@ impl Messages {
         out
     }
 
+    /// [`translate`](Self::translate) for the errors of a graph: an entry filed under
+    /// `relation.column` or `relation[i].column` is looked up in the scope of the relation's
+    /// target model (Rails: `activerecord.errors.models.<associated model>.blank`), every other
+    /// entry in the scope of the owner `R::Source` (D249). The entry keeps its name, so
+    /// `full_messages` still reads `Birds name cannot be blank`.
+    #[must_use]
+    pub fn translate_in<R: crate::load::Relation>(
+        &self,
+        _relation: R,
+        errors: &ValidationErrors,
+    ) -> ValidationErrors {
+        let mut out = ValidationErrors::new();
+        for (name, kind, message, explicit) in errors.details_flagged() {
+            let nested = name
+                .strip_prefix(R::NAME)
+                .and_then(|rest| rest.split_once('.'))
+                .filter(|(index, _)| index.is_empty() || (index.starts_with('[') && index.ends_with(']')))
+                .map(|(_, column)| column);
+            let (model, column) = match nested {
+                Some(column) => (<R::Target as Model>::NAME, column),
+                None => (<R::Source as Model>::NAME, name),
+            };
+            let text = match self.pick(model, column, kind.code()) {
+                Some(text) if !explicit => interpolate(
+                    text,
+                    Some(&self.attribute_label(model, column)),
+                    kind.count().as_deref(),
+                    None,
+                ),
+                _ => message.to_owned(),
+            };
+            out.push_entry(name.to_owned(), kind.clone(), text);
+        }
+        out
+    }
+
     /// Rails `RecordInvalid#message`: `Validation failed: ` and the full messages, or the
     /// `record_invalid` override (`errors.messages.record_invalid`).
     #[must_use]
     pub fn record_invalid_message(&self, errors: &ValidationErrors) -> String {
-        self.record_invalid
-            .clone()
+        self.chain()
+            .find_map(|m| m.record_invalid.clone())
             .unwrap_or_else(|| errors.record_invalid_message())
     }
 }

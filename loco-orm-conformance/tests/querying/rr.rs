@@ -4,6 +4,7 @@
 //! `alias_attribute :available_credit, :credit_limit` is a second const of the column
 //! (`AliasedAccount::available_credit`, guide §68): the SQL names the real column.
 use loco_orm_conformance::ar::assoc::q3::{AliasedAccount, AliasedTopic};
+use loco_orm_conformance::ar::ms::MsCompany;
 use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
@@ -64,18 +65,34 @@ async fn relation__where__test_aliased_attribute() {
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation_aliased_attribute() {
-    if gap("alias-loaded-relation") {
-        return;
-    }
-    unreachable!("known gap: alias-loaded-relation");
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    let companies = MsCompany::query()
+        .order_by(MsCompany::id.asc())
+        .limit(3)
+        .load(&tx)
+        .await
+        .unwrap();
+    // `assert_queries_count(0) { companies.pluck(:new_name) }`
+    let (names, sql) = capture(async { companies.pluck(MsCompany::new_name) }).await;
+    check("L1414/0:assert_equal", &names);
+    check("L1414/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn calculations__test_pick_loaded_relation_aliased_attribute() {
-    if gap("alias-loaded-relation") {
-        return;
-    }
-    unreachable!("known gap: alias-loaded-relation");
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    let companies = MsCompany::query()
+        .order_by(MsCompany::id.asc())
+        .limit(3)
+        .load(&tx)
+        .await
+        .unwrap();
+    // `assert_no_queries { companies.pick(:new_name) }`
+    let (name, sql) = capture(async { companies.pick(MsCompany::new_name) }).await;
+    check("L1471/0:assert_equal", &name);
+    check("L1471/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]

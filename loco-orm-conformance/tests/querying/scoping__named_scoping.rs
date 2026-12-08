@@ -605,50 +605,74 @@ mod r3 {
     #[tokio::test]
     async fn scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded(
     ) {
-        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
-        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
-        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
-        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
-            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
-        {
-            return;
+        // `topics.load` then `assert_no_queries { .. }`: the statements in the window are the one load;
+        // the reads of the loaded relation send none.
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let ((first, last), sql) = capture(async {
+            let loaded = base().load(&tx).await.unwrap();
+            (loaded.records().first().cloned(), loaded.records().last().cloned())
+        })
+        .await;
+        // asserted without an oracle key (D180): the loaded relation holds rows to read.
+        if first.is_none() || last.is_none() {
+            panic!("the base scope loaded no topics");
         }
+        check_sql("L222", &sql);
     }
 
     #[tokio::test]
     async fn scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded() {
-        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
-        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
-        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
-        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
-            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
-        {
-            return;
+        // `topics.load` then `assert_no_queries { .. }`: the statements in the window are the one load;
+        // the reads of the loaded relation send none.
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (any, sql) = capture(async {
+            let loaded = base().load(&tx).await.unwrap();
+            loaded.any()
+        })
+        .await;
+        // asserted without an oracle key (D180): `assert_predicate topics, :any?`.
+        if !any {
+            panic!("the base scope loaded no topics");
         }
+        check_sql("L258", &sql);
     }
 
     #[tokio::test]
     async fn scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded() {
-        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
-        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
-        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
-        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
-            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
-        {
-            return;
+        // `topics.load` then `assert_no_queries { .. }`: the statements in the window are the one load;
+        // the reads of the loaded relation send none.
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (many, sql) = capture(async {
+            let loaded = base().load(&tx).await.unwrap();
+            loaded.many()
+        })
+        .await;
+        // asserted without an oracle key (D180): `assert_predicate topics, :many?`.
+        if !many {
+            panic!("the base scope loaded one topic or none");
         }
+        check_sql("L288", &sql);
     }
 
     #[tokio::test]
     async fn scoping__named_scoping__test_size_should_use_length_when_results_are_loaded() {
-        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
-        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
-        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
-        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
-            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
-        {
-            return;
+        // `topics.load` then `assert_no_queries { .. }`: the statements in the window are the one load;
+        // the reads of the loaded relation send none.
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (size, sql) = capture(async {
+            let loaded = base().load(&tx).await.unwrap();
+            loaded.size()
+        })
+        .await;
+        // asserted without an oracle key (D180): `topics.size` of a loaded relation.
+        if size == 0 {
+            panic!("the base scope loaded no topics");
         }
+        check_sql("L438", &sql);
     }
 
     #[tokio::test]

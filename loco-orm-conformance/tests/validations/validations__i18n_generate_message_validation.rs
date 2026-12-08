@@ -136,9 +136,25 @@ async fn validations__i18n_generate_message_validation__test_translation_for_tak
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_activerecord_attributes_scope_falls_back_to_parent_locale_before_it_falls_back_to_the_errors_namespace(
 ) {
-    // Rails L91: i18n-locale (`en-US` falls back to `en`; a `Messages` is one locale)
-    if gap("i18n-locale") {
-        return;
-    }
-    unreachable!("known gap: i18n-locale");
+    let _cx = Cx::new(&[]).await;
+    // `store_translations "en", ..title.taken` and `"en-US", errors.messages.taken`, read in
+    // `en-US`: the `en-US` catalogue names `en` as its parent, which it asks for the attribute scope
+    // before it falls back to its own `errors` namespace. `generate_message(:heading, ..)` is a
+    // column of the model here.
+    let en = Messages::new().attribute_message(
+        VaTopic::title,
+        &ErrorKind::Taken,
+        "custom en message",
+    );
+    let en_us = Messages::new()
+        .default_message(&ErrorKind::Taken, "generic en-US fallback")
+        .fallback(en);
+    check(
+        "L97",
+        &en_us.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")),
+    );
+    check(
+        "L98",
+        &en_us.generate_message(VaTopic::content, &ErrorKind::Taken, None, Some("heading")),
+    );
 }

@@ -1,0 +1,129 @@
+//! Unit MS (D247): models of the partial-select, grouped-select and CTE-merge rows.
+#![allow(missing_docs, non_upper_case_globals)]
+
+use loco_orm::prelude::*;
+
+/// `Firm` (`company.rb`) with the `clients` of `has_many :clients_grouped_by_firm_id` and
+/// `:clients_grouped_by_name`: the `Client` family of `companies`, by `firm_id`.
+#[model(table = "companies")]
+#[has_many(clients: MsClient, foreign_key = firm_id, scope = |q| q.filter(MsClient::type_.in_list([
+    "Client", "SpecialClient", "LargeClient", "VerySpecialClient",
+].map(str::to_owned))))]
+pub struct MsFirm {
+    pub id: Id<MsFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MsFirm);
+
+/// `Client < Company`.
+#[model(table = "companies")]
+#[belongs_to(firm: MsFirm)]
+pub struct MsClient {
+    pub id: Id<MsClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<MsFirm>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MsClient);
+
+/// `Author`: `has_many :popular_grouped_posts` reads its posts.
+#[model(table = "authors")]
+#[has_many(posts: MsPost, foreign_key = author_id)]
+pub struct MsAuthor {
+    pub id: Id<MsAuthor>,
+    pub name: String,
+}
+crate::ser_model!(MsAuthor);
+
+/// `Post`: the columns the grouped and partial reads name.
+#[model(table = "posts")]
+#[belongs_to(author: MsAuthor)]
+#[has_many(comments: MsComment, foreign_key = post_id)]
+pub struct MsPost {
+    pub id: Id<MsPost>,
+    pub author_id: Option<Id<MsAuthor>>,
+    pub title: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+}
+crate::ser_model!(MsPost);
+
+/// `Comment`: `post.comments.select(:id, :body)`.
+#[model(table = "comments")]
+#[belongs_to(post: MsPost)]
+pub struct MsComment {
+    pub id: Id<MsComment>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub post_id: Option<Id<MsPost>>,
+    pub body: Option<String>,
+}
+crate::ser_model!(MsComment);
+
+/// `Developer` with `has_and_belongs_to_many :projects`.
+#[model(table = "developers")]
+#[has_and_belongs_to_many(projects: MsProject, join_table = "developers_projects",
+    foreign_key = "developer_id", association_foreign_key = "project_id")]
+pub struct MsDeveloper {
+    pub id: Id<MsDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MsDeveloper);
+
+/// `Project`.
+#[model(table = "projects")]
+pub struct MsProject {
+    pub id: Id<MsProject>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MsProject);
+
+/// `popular_posts`: the common table both `Post.with(popular_posts: ..)` calls of
+/// `merging_test.rb:393` name, with two different definitions.
+#[model(table = "popular_posts")]
+pub struct MsPopularPosts {
+    #[key]
+    pub id: Id<crate::ar::rq::RqPost>,
+    pub tags_count: Option<i32>,
+    pub legacy_comments_count: Option<i32>,
+}
+
+/// The derived table `subquery` of `Post.select(:join).from(Post.select("id AS join"))`
+/// (`relation_test.rb:313`): one column the posts do not have.
+#[model(table = "subquery")]
+pub struct MsJoined {
+    #[key]
+    #[column(name = "join")]
+    pub join_id: Id<MsPost>,
+}
+
+/// The derived table `grouped_comments` of `Comment.from(relation, "grouped_comments")`
+/// (`relations_test.rb:239`): the counts per type, under a name the comments do not have.
+#[model(table = "grouped_comments")]
+pub struct MsGroupedComment {
+    #[key]
+    pub post_count: i64,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+
+/// `Company` with `alias_attribute :new_name, :name` (`company.rb`): the alias is a second const of
+/// the column.
+#[model(table = "companies")]
+pub struct MsCompany {
+    pub id: Id<MsCompany>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MsCompany);
+
+impl MsCompany {
+    /// `alias_attribute :new_name, :name`.
+    pub const new_name: ms_company::name = ms_company::name;
+}

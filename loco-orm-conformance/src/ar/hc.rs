@@ -73,11 +73,24 @@ pub struct SponsorThing {
         crate::ar::assoc::t1::Member,
         crate::ar::assoc::t1::Author,
         foreign_type = sponsorable_type,
-        foreign_key = sponsorable_id
+        foreign_key = sponsorable_id,
+        no_from
     )]
     pub thing: Thing,
 }
 crate::ser_model!(SponsorThing);
+// D268: `no_from` + hand-written `From`: the macro's `From<<T as Keyed>::Key>` is rejected (E0119) when the
+// morph target is a type of another crate of the conformance chain; the key type is spelled out instead.
+impl From<Id<crate::ar::assoc::t1::Member>> for Thing {
+    fn from(id: Id<crate::ar::assoc::t1::Member>) -> Self {
+        Self::Member(id)
+    }
+}
+impl From<Id<crate::ar::assoc::t1::Author>> for Thing {
+    fn from(id: Id<crate::ar::assoc::t1::Author>) -> Self {
+        Self::Author(id)
+    }
+}
 
 /// The polymorphic kind is the struct's name (`Post`), so these two live in their own module.
 pub mod img {
@@ -165,21 +178,7 @@ pub struct InactiveBook {
 }
 crate::ser_model!(InactiveBook);
 
-impl crate::ser::Ser for loco_orm::AggregateInfo {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({
-            "__aggregate": self.name,
-            "class": self.class,
-            "allow_nil": self.allow_nil,
-            "mapping": self
-                .mapping
-                .iter()
-                .map(|(column, attribute)| serde_json::json!([column.name(), attribute]))
-                .collect::<Vec<_>>(),
-        })
-    }
-}
-
+// D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 // ---- hooks that record database state (`callback-instance-state`, D223) ---------------------------
 
 use std::sync::atomic::{AtomicI64, Ordering};

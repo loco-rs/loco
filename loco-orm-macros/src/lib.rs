@@ -303,6 +303,9 @@ struct ModelArgs {
     keyless: bool,
     /// `key = (a, b)`: the fields of a composite primary key, in key order.
     composite: Vec<Ident>,
+    /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
+    /// `delete` and `destroy` when that is not its key (D251).
+    constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
@@ -310,6 +313,8 @@ struct ModelArgs {
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
     scopes: Vec<(syn::Path, bool)>,
+    /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
+    default_load: Vec<Ident>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -501,9 +506,11 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         view: false,
         keyless: false,
         composite: Vec::new(),
+        constraints: Vec::new(),
         callbacks: false,
         krate: None,
         scopes: Vec::new(),
+        default_load: Vec::new(),
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -582,6 +589,23 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.scopes
                     .push((path.path.clone(), name == "default_scope_all_queries"));
             }
+            ("default_load", Meta::NameValue(pair)) => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`default_load` takes a list of relations of this model: `default_load = [projects]`",
+                    ));
+                };
+                for item in &array.elems {
+                    let Expr::Path(path) = item else {
+                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                    };
+                    let Some(ident) = path.path.get_ident() else {
+                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                    };
+                    out.default_load.push(ident.clone());
+                }
+            }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => {
                     out.no_record_timestamps = !b.value;
@@ -649,6 +673,39 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                             return Err(Error::new(
                                 item.span(),
                                 "a composite key lists field names: `key = (shop_id, id)`",
+                            ))
+                        }
+                    }
+                }
+            }
+            ("query_constraints", Meta::NameValue(pair)) => {
+                let items: Vec<&Expr> = match &pair.value {
+                    Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                    Expr::Paren(paren) => vec![&*paren.expr],
+                    other => vec![other],
+                };
+                if items.is_empty() || items.len() > 6 {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`query_constraints` names one to six fields: `#[model(query_constraints = (blog_id, id))]`",
+                    ));
+                }
+                for item in items {
+                    match item {
+                        Expr::Path(path) if path.path.get_ident().is_some() => {
+                            let ident = path.path.get_ident().cloned().expect("ident");
+                            if out.constraints.contains(&ident) {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a field appears twice in `query_constraints`",
+                                ));
+                            }
+                            out.constraints.push(ident);
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "`query_constraints` lists field names: `query_constraints = (blog_id, id)`",
                             ))
                         }
                     }
@@ -1361,6 +1418,16 @@ struct FieldInfo {
     /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
     /// on the create shape and the changeset, and read by validators; nothing is stored.
     transient: bool,
+    /// `#[transient(decimal(precision = p, scale = s))]` (D249): assignment casts a float, text
+    /// or decimal as Rails' `attribute :n, :decimal` does.
+    decimal_cast: Option<(Option<u32>, Option<u32>)>,
+}
+
+fn opt_u32(v: Option<u32>) -> Tokens {
+    match v {
+        Some(n) => quote!(::core::option::Option::Some(#n)),
+        None => quote!(::core::option::Option::None),
+    }
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
@@ -1651,6 +1718,7 @@ fn parse_validate(
             ("range", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None)];
                 let mut message = None;
+                let mut digits: Option<Expr> = None;
                 let pairs =
                     list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
@@ -1668,17 +1736,23 @@ fn parse_validate(
                     } else if pair.path.is_ident("message") {
                         message = Some(string_value(value)?);
                         continue;
+                    } else if pair.path.is_ident("digits") {
+                        digits = Some(value.clone());
+                        continue;
                     } else {
                         return Err(Error::new(
                             pair.span(),
-                            "expected `min`, `max` or `message`",
+                            "expected `min`, `max`, `digits` or `message`",
                         ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
                 let add = add_with(&col, &add, message);
-                quote! { let __r = #p::validate::range(__v, #min, #max); #add }
+                match digits {
+                    Some(d) => quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add },
+                    None => quote! { let __r = #p::validate::range(__v, #min, #max); #add },
+                }
             }
             ("email" | "url" | "uuid", Meta::Path(_) | Meta::List(_)) => {
                 if !text {
@@ -1925,6 +1999,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut secure_password: Option<u32> = None;
     let mut secure_initialize = false;
     let mut transient = false;
+    let mut decimal_cast = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -2027,6 +2102,31 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             }
         } else if attr.path().is_ident("transient") {
             transient = true;
+            if matches!(attr.meta, Meta::List(_)) {
+                attr.parse_nested_meta(|m| {
+                    if !m.path.is_ident("decimal") {
+                        return Err(m.error("expected `decimal(precision = p, scale = s)`"));
+                    }
+                    let (mut precision, mut scale) = (None, None);
+                    if !m.input.peek(syn::token::Paren) {
+                        decimal_cast = Some((None, None));
+                        return Ok(());
+                    }
+                    m.parse_nested_meta(|d| {
+                        let lit: syn::LitInt = d.value()?.parse()?;
+                        if d.path.is_ident("precision") {
+                            precision = Some(lit.base10_parse::<u32>()?);
+                        } else if d.path.is_ident("scale") {
+                            scale = Some(lit.base10_parse::<u32>()?);
+                        } else {
+                            return Err(d.error("expected `precision` or `scale`"));
+                        }
+                        Ok(())
+                    })?;
+                    decimal_cast = Some((precision, scale));
+                    Ok(())
+                })?;
+            }
         } else if attr.path().is_ident("key") {
             key_attr = true;
         } else if attr.path().is_ident("morph_to") {
@@ -2172,6 +2272,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         secure_password,
         secure_initialize,
         transient,
+        decimal_cast,
     })
 }
 
@@ -2317,17 +2418,30 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 format!("`key = (..)` names `{name}`, which is not a field of this struct"),
             ));
         };
-        if field.nullable
-            || field.key_attr
+        if field.key_attr
             || !matches!(field.kind, FieldKind::Plain)
             || matches!(field.ty, syn::Type::Tuple(_))
         {
             return Err(Error::new(
                 name.span(),
-                "a composite key field must be a plain NOT NULL column, without `#[key]` (the tuple names the key)",
+                "a composite key field must be a plain column, without `#[key]` (the tuple names the key)",
             ));
         }
         composite.push(field);
+    }
+    for name in &args.constraints {
+        let Some(field) = fields.iter().find(|f| &f.ident == name) else {
+            return Err(Error::new(
+                name.span(),
+                format!("`query_constraints` names `{name}`, which is not a field of this struct"),
+            ));
+        };
+        if !matches!(field.kind, FieldKind::Plain) || matches!(field.ty, syn::Type::Tuple(_)) {
+            return Err(Error::new(
+                name.span(),
+                "a `query_constraints` field must be a plain column field",
+            ));
+        }
     }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
@@ -2431,6 +2545,8 @@ struct Generator<'a> {
     key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`key = (a, b)`), empty for any other model.
     composite: Vec<&'a FieldInfo>,
+    /// The fields of `query_constraints = (..)`, in the order declared (D251).
+    constraints: Vec<&'a FieldInfo>,
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
@@ -2438,6 +2554,7 @@ struct Generator<'a> {
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
+    default_load: Vec<Ident>,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -2479,10 +2596,16 @@ impl<'a> Generator<'a> {
             delegated,
             key,
             composite,
+            constraints: args
+                .constraints
+                .iter()
+                .filter_map(|name| fields.iter().find(|f| &f.ident == name))
+                .collect(),
             writable: !args.view,
             callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
+            default_load: args.default_load.clone(),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -2626,6 +2749,8 @@ impl<'a> Generator<'a> {
         let vis = self.vis;
         let name = self.context_enum_name();
         let named = self.named_contexts();
+        let snakes: Vec<String> = named.iter().map(|n| snake_case(&n.to_string())).collect();
+        let indexes: Vec<u32> = (2..).take(named.len()).collect();
         let krate = &self.krate;
         let p = quote!(#krate::__private);
         Some(quote! {
@@ -2643,6 +2768,27 @@ impl<'a> Generator<'a> {
             impl #p::ValidationContext for #name {
                 fn mask(self) -> u64 {
                     1u64 << (self as u32)
+                }
+                fn context_name(self) -> #p::ContextName {
+                    #p::ContextName::__new(match self {
+                        Self::Create => "create",
+                        Self::Update => "update",
+                        #(Self::#named => #snakes,)*
+                    })
+                }
+            }
+
+            impl #name {
+                /// The bit of the context called `name` in this model's numbering (0 when the
+                /// model has no rule in that context).
+                #[doc(hidden)]
+                pub fn __mask_of(name: #p::ContextName) -> u64 {
+                    match name.__as_str() {
+                        "create" => 1,
+                        "update" => 2,
+                        #(#snakes => 1u64 << #indexes,)*
+                        _ => 0,
+                    }
                 }
             }
         })
@@ -2970,7 +3116,16 @@ impl<'a> Generator<'a> {
 
         let composite_keyed = (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
-            let tys: Vec<&syn::Type> = self.composite.iter().map(|f| &f.ty).collect();
+            // A nullable component is an `Option<T>` in the key: a NULL is a value, matched
+            // with `IS NULL` (Rails reads and writes `[nil, 5]`), D251.
+            let tys: Vec<Tokens> = self
+                .composite
+                .iter()
+                .map(|f| {
+                    let ty = &f.ty;
+                    if f.nullable { quote!(::core::option::Option<#ty>) } else { quote!(#ty) }
+                })
+                .collect();
             let columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
             quote! {
                 impl #p::Keyed for #model {
@@ -3516,6 +3671,37 @@ impl<'a> Generator<'a> {
                 }
             }
         }));
+        let address = (!self.constraints.is_empty()).then(|| {
+            let columns: Vec<&String> = self.constraints.iter().map(|f| &f.column).collect();
+            let binds: Vec<Tokens> = self
+                .constraints
+                .iter()
+                .map(|f| {
+                    let ident = &f.ident;
+                    let ty = &f.ty;
+                    if f.nullable {
+                        quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::None => {
+                                    #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
+                                }
+                            }
+                        }
+                    } else {
+                        quote! { #p::SqlType::to_bind(&self.#ident) }
+                    }
+                })
+                .collect();
+            quote! {
+                const CONSTRAINTS: &'static [&'static str] = &[#(#columns),*];
+                fn __address(&self) -> ::core::option::Option<::std::vec::Vec<(&'static str, #p::Bind)>> {
+                    ::core::option::Option::Some(::std::vec![
+                        #((#columns, #binds),)*
+                    ])
+                }
+            }
+        });
         let unfilled: Vec<&Ident> = self
             .fields
             .iter()
@@ -3626,6 +3812,12 @@ impl<'a> Generator<'a> {
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_delete(self)
                 }
+                fn __before_delete_in<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_delete_in(self, db)
+                }
                 fn __after_write<E: #p::Executor>(
                     &self,
                     op: #p::Op,
@@ -3675,6 +3867,16 @@ impl<'a> Generator<'a> {
         let implicit_only = self.implicit_only;
         let record_ts = !self.no_record_timestamps;
         let integration = self.integration_items();
+        let (default_loads_ty, default_loads_val) = {
+            let module = &self.module;
+            let mut ty = quote!(());
+            let mut val = quote!(());
+            for name in self.default_load.iter().rev() {
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+            }
+            (ty, val)
+        };
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
@@ -3824,12 +4026,18 @@ impl<'a> Generator<'a> {
                 #normalized
                 #with_binds
                 #key_bind
+                #address
                 #touches
                 #counts
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
+                type DefaultLoads = #default_loads_ty;
+
+                fn __default_loads() -> Self::DefaultLoads {
+                    #default_loads_val
+                }
 
                 fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
                     #loaded { model, values }
@@ -4266,6 +4474,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
@@ -4333,6 +4542,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: #first_to,
@@ -4382,6 +4592,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #to_col,
@@ -4438,6 +4649,7 @@ impl<'a> Generator<'a> {
                                 ::std::vec![
                                     #p::Hop {
                                         from_table: <#model as #p::Model>::TABLE,
+                                        key: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         to_col: #self_col,
@@ -4447,6 +4659,7 @@ impl<'a> Generator<'a> {
                                     },
                                     #p::Hop {
                                         from_table: #join,
+                                        key: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
@@ -4524,6 +4737,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
@@ -4601,6 +4815,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -4720,11 +4935,18 @@ impl<'a> Generator<'a> {
                     const SIZE_MAX: ::core::option::Option<usize> = #size_max;
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        #hops
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        for __hop in &mut __hops {
+                            if __hop.key.is_none() {
+                                __hop.key = ::core::option::Option::Some(#p::decode_key::<Self::Key>);
+                            }
+                        }
+                        __hops
                     }
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #owner_scoped_const
                     #owner_scope
                     #nested
                 }
@@ -5134,9 +5356,7 @@ impl<'a> Generator<'a> {
                         #record_enum::#variant(::core::clone::Clone::clone(__row))
                     }
                     ::core::option::Option::None => {
-                        return ::core::result::Result::Err(#p::Error::NotFound {
-                            model: <#ty as #p::Model>::NAME,
-                        });
+                        return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                     }
                 }
             }
@@ -6148,6 +6368,21 @@ impl<'a> Generator<'a> {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = format!("~{}", field.ident.unraw());
+            if let Some((precision, scale)) = field.decimal_cast {
+                let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                optional.push(quote! {
+                    /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
+                    pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                        let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                            ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        };
+                        self.values.push((#column, bind));
+                        self
+                    }
+                });
+                continue;
+            }
             optional.push(quote! {
                 /// `#[transient]`: read by the validations, never stored.
                 pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
@@ -6203,12 +6438,78 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let (record_check_in, shape_check_in) = if self.has_rules() {
+            (
+                quote! {
+                    let mask = context.map_or(0, #ctx_enum::__mask_of);
+                    #p::valid_record_in(self, mask)
+                },
+                quote! {
+                    let mut values = Self::__generated(self.values.clone());
+                    if let ::core::option::Option::Some(name) = context {
+                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
+                    }
+                    #p::validate_new::<#model>(&values)
+                },
+            )
+        } else {
+            (
+                quote! { let _ = context; #krate::Record::valid(self) },
+                quote! { let _ = context; self.check() },
+            )
+        };
+        let (record_check_in, shape_check_in) = if self.has_rules() {
+            (
+                quote! {
+                    let mask = context.map_or(0, #ctx_enum::__mask_of);
+                    #p::valid_record_in(self, mask)
+                },
+                quote! {
+                    let mut values = Self::__generated(self.values.clone());
+                    if let ::core::option::Option::Some(name) = context {
+                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
+                    }
+                    #p::validate_new::<#model>(&values)
+                },
+            )
+        } else {
+            (
+                quote! { let _ = context; #krate::Record::valid(self) },
+                quote! { let _ = context; self.check() },
+            )
+        };
+        let validate_children_in = self.has_rules().then(|| {
+            quote! {
+                /// [`validate_children`](Self::validate_children) in a named context (Rails
+                /// `valid?(:name)` with `validates_associated`): the record's rules of the
+                /// context, and the children checked in it too.
+                pub fn validate_children_in(
+                    &self,
+                    context: #ctx_enum,
+                    children: impl #p::ChildCheck,
+                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    let name = #p::ValidationContext::context_name(context);
+                    let context = ::core::option::Option::Some(name);
+                    let mut errors = ::core::result::Result::err({ #shape_check_in })
+                        .unwrap_or_default();
+                    errors.children_in(children, ::core::option::Option::Some(name));
+                    if errors.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(errors)
+                    }
+                }
+            }
+        });
         let record_valid = self.has_key().then(|| {
             quote! {
                 impl #p::Valid for #model {
                     type Model = #model;
-                    fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #krate::Record::valid(self)
+                    }
+                    fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                        #record_check_in
                     }
                 }
             }
@@ -6328,6 +6629,8 @@ impl<'a> Generator<'a> {
 
                 #validate_with_new
 
+                #validate_children_in
+
                 /// `validate` and the children this record would be saved with, checked against
                 /// their relations' `validate` and `size(..)` (`valid?` with
                 /// `validates_associated` / `validates_size_of`).
@@ -6369,8 +6672,11 @@ impl<'a> Generator<'a> {
                 #(#bounds,)*
             {
                 type Model = #model;
-                fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
+                }
+                fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #shape_check_in
                 }
             }
 
@@ -6599,6 +6905,20 @@ impl<'a> Generator<'a> {
             for field in self.transients {
                 let ident = &field.ident;
                 let ty = &field.ty;
+                if let Some((precision, scale)) = field.decimal_cast {
+                    let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                    setters.push(quote! {
+                        /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
+                        pub fn #ident(self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                            let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                                ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                                ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                            };
+                            Self(self.0.__set_bind::<#module::#ident>(bind))
+                        }
+                    });
+                    continue;
+                }
                 setters.push(quote! {
                     /// `#[transient]`: read by the validations, never stored.
                     pub fn #ident(self, value: impl ::core::convert::Into<#ty>) -> Self {

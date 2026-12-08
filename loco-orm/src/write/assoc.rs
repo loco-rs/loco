@@ -23,10 +23,23 @@ use crate::types::{Bind, LogicalType, SqlType};
 /// Every create shape, finished or not: the columns it sets so far. An association writer
 /// completes the shape with the owner's key, so a shape that lacks only that column is
 /// accepted; any other missing column is the database's `NotNullViolation`.
-pub trait PartialRow<M: Model> {
+pub trait PartialRow<M: Model>: Sized {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
     fn __partial(self) -> Vec<(&'static str, Bind)>;
+
+    /// The rows a relation reaches from this shape's values, before any save (Rails reads an
+    /// unsaved record's association by the key it was given: `Cpk::Book.new(id: [1, 10]).chapters`).
+    /// The columns the relation's first link reads must be set; one that is not reaches nothing.
+    /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
+    /// database holds for the values.
+    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    where
+        R: Relation<Source = M>,
+    {
+        use crate::load::Cardinality;
+        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
+    }
 }
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.
@@ -842,6 +855,38 @@ where
         in_tx!(db, run::<R, _>; &key, target)
     }
 
+    /// [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
+    /// `held` is that target (`None`: loaded, and there is none). No read of the current target
+    /// is sent: the same row is a no-op that sends nothing, another row replaces `held` as
+    /// `dependent` says and is then saved (Rails `replace` over a loaded target, D252).
+    pub async fn set_over<E>(&self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        if held.is_some_and(|h| h.key() == target.key()) {
+            return Ok(target.clone());
+        }
+        async fn run<R, E>(
+            key: &R::Key,
+            held: Option<&R::Target>,
+            target: &R::Target,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let hop = one_hop::<R>();
+            let old: Vec<R::Target> = held.into_iter().cloned().collect();
+            remove_children::<R, E>(&hop, &old, R::DEPENDENT, db).await?;
+            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &key, held, target)
+    }
+
     /// `firm.account = nil`: the current target leaves as `dependent` says. Answers whether
     /// there was one.
     pub async fn clear<E>(&self, db: &E) -> Result<bool>
@@ -1605,7 +1650,7 @@ where
         });
         let rows = fetch_models::<R::Target, E>(ast, db).await?;
         if rows.len() != binds.len() {
-            return Err(Error::NotFound { model: <R::Target as Model>::NAME });
+            return Err(Error::not_found(<R::Target as Model>::NAME));
         }
         self.replace(&rows, db).await
     }

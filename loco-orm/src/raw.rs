@@ -221,9 +221,223 @@ impl<T: FromRow> RawQuery<T> {
     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
         let mut rows = self.all(db).await?;
         match rows.len() {
-            1 => rows.pop().ok_or(Error::NotFound { model: T::NAME }),
-            0 => Err(Error::NotFound { model: T::NAME }),
+            1 => rows.pop().ok_or(Error::not_found(T::NAME)),
+            0 => Err(Error::not_found(T::NAME)),
             _ => Err(Error::MultipleRows { model: T::NAME }),
         }
+    }
+}
+
+// ---- the result object (SPEC §4.12, D250) -------------------------------------------
+
+/// One value of a [`ResultSet`] row.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cast {
+    Null,
+    Int(i64),
+    Float(f64),
+    Text(String),
+}
+
+/// What a result column's raw text is read as by [`ResultSet::cast_values`]
+/// (Rails `Type::Integer`, `Type::Float`); a column without one is read as is
+/// (Rails' identity `Type::Value`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CastType {
+    Integer,
+    Float,
+    /// The value, unchanged.
+    Identity,
+}
+
+impl CastType {
+    /// Read `value` as this type (Rails `type.cast` / `deserialize`).
+    #[must_use]
+    pub fn cast(self, value: &Cast) -> Cast {
+        let text = match value {
+            Cast::Null => return Cast::Null,
+            Cast::Int(i) => i.to_string(),
+            Cast::Float(f) => f.to_string(),
+            Cast::Text(t) => t.clone(),
+        };
+        match self {
+            Self::Identity => value.clone(),
+            // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
+            // `"abc"` is 0).
+            Self::Integer => {
+                let t = text.trim_start();
+                let (sign, digits) = match t.strip_prefix('-') {
+                    Some(rest) => (-1, rest),
+                    None => (1, t.strip_prefix('+').unwrap_or(t)),
+                };
+                let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+                Cast::Int(digits[..end].parse::<i64>().map_or(0, |n| sign * n))
+            }
+            Self::Float => text
+                .trim()
+                .parse()
+                .map_or(Cast::Float(0.0), Cast::Float),
+        }
+    }
+}
+
+/// The rows of a statement with their column names and cast types
+/// (`ActiveRecord::Result`): built by [`select_all`] or by hand with [`ResultSet::new`].
+///
+/// A statement that returns no row has no columns here (the driver reads the names off a row).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResultSet {
+    columns: Vec<String>,
+    rows: Vec<Vec<Cast>>,
+    types: Vec<Option<CastType>>,
+}
+
+impl ResultSet {
+    /// A result over `columns` and `rows`; `types[i]` casts column `i` (`None`, or a column past
+    /// the end of `types`, is read as is).
+    #[must_use]
+    pub fn new(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self {
+        Self { columns, rows, types }
+    }
+
+    /// The column names, in order.
+    #[must_use]
+    pub fn columns(&self) -> &[String] {
+        &self.columns
+    }
+
+    /// The rows as they came.
+    #[must_use]
+    pub fn rows(&self) -> &[Vec<Cast>] {
+        &self.rows
+    }
+
+    /// Number of rows.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// True when there are no rows.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// The cast type of column `name`: `Identity` for one with no type given.
+    #[must_use]
+    pub fn column_type(&self, name: &str) -> Option<CastType> {
+        let index = self.columns.iter().position(|c| c == name)?;
+        Some(self.types.get(index).copied().flatten().unwrap_or(CastType::Identity))
+    }
+
+    /// Every row with each value cast by its column's type.
+    #[must_use]
+    pub fn cast_values(&self) -> Vec<Vec<Cast>> {
+        self.cast_with(&[])
+    }
+
+    /// [`cast_values`](Self::cast_values), with `overrides` (`(column, type)`) used instead of the
+    /// column's own type.
+    #[must_use]
+    pub fn cast_values_with(&self, overrides: &[(&str, CastType)]) -> Vec<Vec<Cast>> {
+        self.cast_with(overrides)
+    }
+
+    /// The cast values of a one-column result, flat (Rails returns a one-dimensional array for it);
+    /// `None` when the result has another number of columns.
+    #[must_use]
+    pub fn cast_column(&self) -> Option<Vec<Cast>> {
+        (self.columns.len() == 1).then(|| {
+            self.cast_with(&[])
+                .into_iter()
+                .filter_map(|mut row| row.pop())
+                .collect()
+        })
+    }
+
+    fn cast_with(&self, overrides: &[(&str, CastType)]) -> Vec<Vec<Cast>> {
+        let types: Vec<CastType> = self
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                overrides
+                    .iter()
+                    .find(|(c, _)| c == name)
+                    .map(|(_, t)| *t)
+                    .or_else(|| self.types.get(i).copied().flatten())
+                    .unwrap_or(CastType::Identity)
+            })
+            .collect();
+        self.rows
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .map(|(i, v)| types.get(i).copied().unwrap_or(CastType::Identity).cast(v))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+/// A raw statement whose rows come back as a [`ResultSet`]; built by [`select_all`].
+pub struct SelectAll {
+    sql: String,
+    binds: Vec<Bind>,
+}
+
+/// `connection.select_all(text)`: run `text` and keep every row with its column names.
+#[must_use]
+pub fn select_all(text: &str) -> SelectAll {
+    SelectAll {
+        sql: text.into(),
+        binds: Vec::new(),
+    }
+}
+
+impl SelectAll {
+    /// Bind the next placeholder.
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn bind<V: SqlType>(mut self, value: V) -> Self {
+        self.binds.push(value.to_bind());
+        self
+    }
+
+    /// Run it. Values are read as integer, then float, then text.
+    pub async fn run<E: Executor>(self, db: &E) -> Result<ResultSet> {
+        let rows = db
+            .__fetch(Statement {
+                reports: Vec::new(),
+                skip_cache: false,
+                asynchronous: false,
+                internal: false,
+                sql: self.sql.into(),
+                binds: self.binds,
+            })
+            .await?;
+        let columns = rows.first().map(Row::column_names).unwrap_or_default();
+        let rows = rows
+            .iter()
+            .map(|row| {
+                (0..row.len())
+                    .map(|i| {
+                        if let Ok(v) = row.get_i64(i) {
+                            v.map_or(Cast::Null, Cast::Int)
+                        } else if let Ok(v) = row.get_f64(i) {
+                            v.map_or(Cast::Null, Cast::Float)
+                        } else {
+                            row.get_string(i).ok().flatten().map_or(Cast::Null, Cast::Text)
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        Ok(ResultSet {
+            columns,
+            rows,
+            types: Vec::new(),
+        })
     }
 }

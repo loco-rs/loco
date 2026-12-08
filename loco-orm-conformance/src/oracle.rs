@@ -89,10 +89,12 @@ impl Dialect {
     }
 }
 
-/// The conformance crate's directory.
+/// The `loco-orm-conformance` package directory (holds `manifest/`, `oracle/`, `fixtures/`).
+///
+/// D268: this file is compiled into `loco-orm-conformance-core` (`crates/core/`), two levels below it.
 #[must_use]
 pub fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 fn perturb_on() -> bool {
@@ -750,12 +752,43 @@ fn expected_of(a: &Value) -> Expected {
             }
             if let Some(rest) = p.strip_prefix(root) {
                 mask(&mut v, rest);
+                mask_later_rows(&mut v, rest);
             } else if root == "value" {
                 mask_timestamps_like_expected(&mut v, p);
             }
         }
     }
     Expected::Value(v)
+}
+
+/// The recorder flags the volatile timestamps of a relation's first few rows
+/// (`.records[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the
+/// later rows is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`:
+/// only `.records[n].attributes.<attr>` with `attr` a timestamp column (`*_at`, `*_on`), and only
+/// the cells that hold a string.
+fn mask_later_rows(v: &mut Value, path: &str) {
+    let Some(rest) = path.strip_prefix(".records[") else {
+        return;
+    };
+    let Some((_, after)) = rest.split_once("].attributes.") else {
+        return;
+    };
+    if after.is_empty()
+        || after.contains(['.', '['])
+        || !(after.ends_with("_at") || after.ends_with("_on"))
+    {
+        return;
+    }
+    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
+            if cell.is_string() {
+                *cell = json!({ "__masked": true });
+            }
+        }
+    }
 }
 
 /// A passing `assert_equal` holds the same data on both sides, but the recorder flags the
