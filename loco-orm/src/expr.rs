@@ -647,6 +647,11 @@ macro_rules! order_tuple {
     };
 }
 
+/// An empty list of terms (`order([])`): nothing is added.
+impl<S> IntoOrder<S, ()> for () {
+    fn into_orders(self, _out: &mut Vec<OrderAst>) {}
+}
+
 order_tuple!((O1, I1), (O2, I2));
 order_tuple!((O1, I1), (O2, I2), (O3, I3));
 order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));

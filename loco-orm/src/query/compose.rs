@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{decode_row, default_order, model_columns, Projection, Query, Select};
+use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
@@ -755,4 +755,12 @@ impl AggregateInfo {
 #[must_use]
 pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
     V::aggregate()
+}
+
+impl<S, M> Grouped<S, M> {
+    /// The SQL of the grouped query read as whole rows (no projection yet), with the values
+    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
+    }
 }
