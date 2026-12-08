@@ -1433,4 +1433,4 @@ See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted nar
 
 ## D390
 
-See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/precheck.sh`, a fast pre-check every unit runs before its full verify; catches base-merge compile breaks, reversed-select order dependence, stale equivalences and a stale PostgreSQL in minutes instead of a 35-min verify cycle.
+See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/precheck.sh`, a fast pre-check every unit runs before its full verify; catches base-merge compile breaks, reversed-select order dependence, stale equivalences and a stale PostgreSQL in minutes (Postgres steps run on a freshly recreated orm_precheck database, never orm_test) instead of a 35-min verify cycle.

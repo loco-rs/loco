@@ -6,7 +6,7 @@
 #   ORM_PG_URL=postgres://... scripts/orm/precheck.sh
 #
 # Steps (each prints PASS/FAIL; the last line is `PRECHECK PASS` or `PRECHECK FAIL`, exit 0 / 1):
-#   1 base merged   2 static checks   3 PostgreSQL healthy (ORM_PG_URL set)   4 cargo check --all-targets
+#   1 base merged   2 static checks   3 PostgreSQL healthy + a fresh orm_precheck database (ORM_PG_URL set)   4 cargo check --all-targets
 #   5 targeted tests for the files changed vs the base: sqlite, sqlite with
 #     ORM_REVERSE_UNORDERED_SELECTS=1, and Postgres when ORM_PG_URL is set. Never the whole suite.
 # Logs: target/precheck/ (not target/unit-verify).
@@ -92,19 +92,26 @@ step rustfmt_changed fmt_changed
 pg_healthy() {
   pg_isready -q -d "$ORM_PG_URL" || { echo "pg_isready: not accepting connections"; return 1; }
   psql "$ORM_PG_URL" -tAc 'select 1' >/dev/null || { echo "psql select 1 failed"; return 1; }
-  # bootstrap.sh creates orm_test empty (no tables in public, no schemas besides public); tests run
-  # against that. Tables or schemas left by earlier runs change reflection statement counts.
-  local n
-  n="$(psql "$ORM_PG_URL" -tAc "select (select count(*) from pg_tables where schemaname not in ('pg_catalog','information_schema')) + (select count(*) from pg_namespace where nspname not like 'pg_%' and nspname not in ('information_schema','public'))")" || { echo "psql leftover query failed"; return 1; }
-  [ "${n:-0}" -eq 0 ] || {
-    echo "stale orm_test state: recreate it (scripts/orm/bootstrap.sh); $n leftover tables/schemas, e.g.:"
-    psql "$ORM_PG_URL" -tAc "select schemaname||'.'||tablename from pg_tables where schemaname not in ('pg_catalog','information_schema') order by 1 limit 5"
-    echo "(nothing is dropped automatically: dropdb/createdb orm_test when no other verify is running)"
-    return 1
-  }
+}
+# Steps 4-5 use their own database, recreated fresh each run: orm_test keeps tables, schemas and
+# extensions from earlier runs (false failures) and the base verify uses it concurrently, so
+# precheck never touches it unless `su postgres` is unavailable (then: a warning and orm_test).
+fresh_db() {
+  su postgres -c "dropdb --if-exists orm_precheck && createdb -O orm orm_precheck" || return 1
+  export ORM_PG_URL="${ORM_PG_URL%/*}/orm_precheck"
+  psql "$ORM_PG_URL" -tAc 'select 1' >/dev/null || { echo "psql orm_precheck failed"; return 1; }
+  echo "using fresh database orm_precheck ($ORM_PG_URL)"
+}
+fresh_or_warn() {
+  if command -v su >/dev/null && fresh_db; then return 0; fi
+  echo "WARNING: could not recreate orm_precheck (su postgres unavailable or failed)."
+  echo "WARNING: falling back to $ORM_PG_URL; leftovers in it can cause false failures."
+  echo "         Recreate it first: su postgres -c \"dropdb --if-exists orm_test && createdb -O orm orm_test\""
 }
 if [ $PG -eq 1 ]; then
   if ! step postgres_healthy pg_healthy; then echo "        restart: pg_ctlcluster 16 main restart"; fi
+  step postgres_fresh_db fresh_or_warn
+  [ -f "$D/postgres_fresh_db.log" ] && sed 's/^/        /' "$D/postgres_fresh_db.log" | grep -i "using\|warning"
 else
   echo "SKIP  postgres_healthy (ORM_PG_URL not set; Postgres runs are skipped too)"
 fi
