@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/base_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "base__test_generated_association_methods_module_name"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_generated_association_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_generated_relation_methods_module_name"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_generated_relation_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_no_anonymous_modules"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_no_anonymous_modules"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_arel_attribute_normalization"
@@ -38,7 +41,8 @@ area = "misc"
 ruby = "test_arel_attribute_normalization"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
+decision = "D255"
 
 [[test]]
 id = "base__test_incomplete_schema_loading"
@@ -47,7 +51,8 @@ area = "misc"
 ruby = "test_incomplete_schema_loading"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_names_are_escaped"
@@ -56,7 +61,8 @@ area = "misc"
 ruby = "test_column_names_are_escaped"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_columns_should_obey_set_primary_key"
@@ -65,7 +71,8 @@ area = "misc"
 ruby = "test_columns_should_obey_set_primary_key"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_primary_key_with_no_id"
@@ -74,7 +81,8 @@ area = "misc"
 ruby = "test_primary_key_with_no_id"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_primary_key_and_references_columns_should_be_identical_type"
@@ -83,7 +91,8 @@ area = "misc"
 ruby = "test_primary_key_and_references_columns_should_be_identical_type"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_many_mutations"
@@ -92,7 +101,8 @@ area = "misc"
 ruby = "test_many_mutations"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_limit_without_comma"
@@ -101,7 +111,8 @@ area = "misc"
 ruby = "test_limit_without_comma"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_limit_should_take_value_from_latest_limit"
@@ -110,7 +121,8 @@ area = "misc"
 ruby = "test_limit_should_take_value_from_latest_limit"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_invalid_limit"
@@ -119,7 +131,9 @@ area = "misc"
 ruby = "test_invalid_limit"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:limit-string"]
 
 [[test]]
 id = "base__test_limit_should_sanitize_sql_injection_for_limit_without_commas"
@@ -128,7 +142,9 @@ area = "misc"
 ruby = "test_limit_should_sanitize_sql_injection_for_limit_without_commas"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:limit-string"]
 
 [[test]]
 id = "base__test_limit_should_sanitize_sql_injection_for_limit_with_commas"
@@ -137,7 +153,9 @@ area = "misc"
 ruby = "test_limit_should_sanitize_sql_injection_for_limit_with_commas"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:limit-string"]
 
 [[test]]
 id = "base__test_select_symbol"
@@ -146,7 +164,8 @@ area = "misc"
 ruby = "test_select_symbol"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_exists"
@@ -155,7 +174,8 @@ area = "misc"
 ruby = "test_table_exists"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_preserving_date_objects"
@@ -164,7 +184,8 @@ area = "misc"
 ruby = "test_preserving_date_objects"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_previously_changed"
@@ -173,7 +194,8 @@ area = "misc"
 ruby = "test_previously_changed"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_previously_changed_dup"
@@ -182,7 +204,8 @@ area = "misc"
 ruby = "test_previously_changed_dup"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_preserving_time_objects"
@@ -191,7 +214,8 @@ area = "misc"
 ruby = "test_preserving_time_objects"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_preserving_time_objects_with_local_time_conversion_to_default_timezone_utc"
@@ -200,7 +224,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_local_time_conversion_to_default_timezone_utc"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc"
@@ -209,7 +234,9 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local"
@@ -218,7 +245,9 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local"
@@ -227,7 +256,9 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_time_zone_aware_attribute_with_default_timezone_utc_on_utc_can_be_created"
@@ -236,7 +267,8 @@ area = "misc"
 ruby = "test_time_zone_aware_attribute_with_default_timezone_utc_on_utc_can_be_created"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_custom_mutator"
@@ -245,7 +277,8 @@ area = "misc"
 ruby = "test_custom_mutator"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_initialize_with_attributes"
@@ -254,7 +287,8 @@ area = "misc"
 ruby = "test_initialize_with_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_initialize_with_invalid_attribute"
@@ -263,7 +297,8 @@ area = "misc"
 ruby = "test_initialize_with_invalid_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_create_after_initialize_without_block"
@@ -272,7 +307,8 @@ area = "misc"
 ruby = "test_create_after_initialize_without_block"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_create_after_initialize_with_block"
@@ -281,7 +317,8 @@ area = "misc"
 ruby = "test_create_after_initialize_with_block"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_create_after_initialize_with_array_param"
@@ -290,7 +327,8 @@ area = "misc"
 ruby = "test_create_after_initialize_with_array_param"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_load"
@@ -299,7 +337,8 @@ area = "misc"
 ruby = "test_load"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_load_with_condition"
@@ -308,7 +347,8 @@ area = "misc"
 ruby = "test_load_with_condition"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_guesses"
@@ -317,7 +357,8 @@ area = "misc"
 ruby = "test_table_name_guesses"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_singular_table_name_guesses"
@@ -326,7 +367,8 @@ area = "misc"
 ruby = "test_singular_table_name_guesses"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-config)"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_guesses_with_prefixes_and_suffixes"
@@ -335,7 +377,8 @@ area = "misc"
 ruby = "test_table_name_guesses_with_prefixes_and_suffixes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-config)"
+decision = "D255"
 
 [[test]]
 id = "base__test_singular_table_name_guesses_with_prefixes_and_suffixes"
@@ -344,7 +387,8 @@ area = "misc"
 ruby = "test_singular_table_name_guesses_with_prefixes_and_suffixes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-config)"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_guesses_with_inherited_prefixes_and_suffixes"
@@ -353,7 +397,8 @@ area = "misc"
 ruby = "test_table_name_guesses_with_inherited_prefixes_and_suffixes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-config)"
+decision = "D255"
 
 [[test]]
 id = "base__test_singular_table_name_guesses_for_individual_table"
@@ -362,7 +407,8 @@ area = "misc"
 ruby = "test_singular_table_name_guesses_for_individual_table"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-config)"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_based_on_model_name"
@@ -371,7 +417,8 @@ area = "misc"
 ruby = "test_table_name_based_on_model_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_for_base_class"
@@ -380,7 +427,8 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_null_fields"
@@ -389,7 +437,8 @@ area = "misc"
 ruby = "test_null_fields"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_values"
@@ -398,7 +447,8 @@ area = "misc"
 ruby = "test_default_values"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_utc_as_time_zone"
@@ -407,7 +457,8 @@ area = "misc"
 ruby = "test_utc_as_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_utc_as_time_zone_and_new"
@@ -416,7 +467,8 @@ area = "misc"
 ruby = "test_utc_as_time_zone_and_new"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_values_on_empty_strings"
@@ -425,7 +477,8 @@ area = "misc"
 ruby = "test_default_values_on_empty_strings"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality"
@@ -434,7 +487,8 @@ area = "misc"
 ruby = "test_equality"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_by_slug"
@@ -443,7 +497,8 @@ area = "misc"
 ruby = "test_find_by_slug"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_out_of_range_slugs"
@@ -452,7 +507,8 @@ area = "misc"
 ruby = "test_out_of_range_slugs"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_by_slug_with_array"
@@ -461,7 +517,8 @@ area = "misc"
 ruby = "test_find_by_slug_with_array"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_by_slug_with_range"
@@ -470,7 +527,8 @@ area = "misc"
 ruby = "test_find_by_slug_with_range"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_new_records"
@@ -479,7 +537,8 @@ area = "misc"
 ruby = "test_equality_of_new_records"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_destroyed_records"
@@ -488,7 +547,8 @@ area = "misc"
 ruby = "test_equality_of_destroyed_records"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_with_blank_ids"
@@ -497,7 +557,8 @@ area = "misc"
 ruby = "test_equality_with_blank_ids"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_relation_and_collection_proxy"
@@ -506,7 +567,8 @@ area = "misc"
 ruby = "test_equality_of_relation_and_collection_proxy"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_relation_and_array"
@@ -515,7 +577,8 @@ area = "misc"
 ruby = "test_equality_of_relation_and_array"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_relation_and_association_relation"
@@ -524,7 +587,8 @@ area = "misc"
 ruby = "test_equality_of_relation_and_association_relation"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_equality_of_collection_proxy_and_association_relation"
@@ -533,7 +597,8 @@ area = "misc"
 ruby = "test_equality_of_collection_proxy_and_association_relation"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_hashing"
@@ -542,7 +607,8 @@ area = "misc"
 ruby = "test_hashing"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_successful_comparison_of_like_class_records"
@@ -551,7 +617,8 @@ area = "misc"
 ruby = "test_successful_comparison_of_like_class_records"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_failed_comparison_of_unlike_class_records"
@@ -560,7 +627,8 @@ area = "misc"
 ruby = "test_failed_comparison_of_unlike_class_records"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_create_without_prepared_statement"
@@ -569,7 +637,8 @@ area = "misc"
 ruby = "test_create_without_prepared_statement"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_destroy_without_prepared_statement"
@@ -578,7 +647,8 @@ area = "misc"
 ruby = "test_destroy_without_prepared_statement"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_comparison_with_different_objects"
@@ -587,7 +657,8 @@ area = "misc"
 ruby = "test_comparison_with_different_objects"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_comparison_with_different_objects_in_array"
@@ -596,7 +667,8 @@ area = "misc"
 ruby = "test_comparison_with_different_objects_in_array"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_readonly_attributes"
@@ -605,7 +677,8 @@ area = "misc"
 ruby = "test_readonly_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_readonly_attributes_on_a_new_record"
@@ -614,7 +687,8 @@ area = "misc"
 ruby = "test_readonly_attributes_on_a_new_record"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_readonly_attributes_in_abstract_class_descendant"
@@ -623,7 +697,8 @@ area = "misc"
 ruby = "test_readonly_attributes_in_abstract_class_descendant"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_readonly_attributes_when_configured_to_not_raise"
@@ -632,7 +707,9 @@ area = "misc"
 ruby = "test_readonly_attributes_when_configured_to_not_raise"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-attribute-write"]
 
 [[test]]
 id = "base__test_readonly_attributes_on_belongs_to_association"
@@ -641,7 +718,8 @@ area = "misc"
 ruby = "test_readonly_attributes_on_belongs_to_association"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_unicode_column_name"
@@ -650,7 +728,8 @@ area = "misc"
 ruby = "test_unicode_column_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_respect_internal_encoding"
@@ -659,7 +738,8 @@ area = "misc"
 ruby = "test_respect_internal_encoding"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_non_valid_identifier_column_name"
@@ -668,7 +748,8 @@ area = "misc"
 ruby = "test_non_valid_identifier_column_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_group_weirds_by_from"
@@ -677,7 +758,8 @@ area = "misc"
 ruby = "test_group_weirds_by_from"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_attributes_on_dummy_time"
@@ -686,7 +768,9 @@ area = "misc"
 ruby = "test_attributes_on_dummy_time"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_attributes_on_dummy_time_with_invalid_time"
@@ -695,7 +779,8 @@ area = "misc"
 ruby = "test_attributes_on_dummy_time_with_invalid_time"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "base__test_attributes"
@@ -704,7 +789,8 @@ area = "misc"
 ruby = "test_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_new_record_returns_boolean"
@@ -713,7 +799,8 @@ area = "misc"
 ruby = "test_new_record_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_previously_new_record_returns_boolean"
@@ -722,7 +809,9 @@ area = "misc"
 ruby = "test_previously_new_record_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
 id = "base__test_previously_new_record_on_destroyed_record"
@@ -731,7 +820,9 @@ area = "misc"
 ruby = "test_previously_new_record_on_destroyed_record"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
 id = "base__test_previously_persisted_returns_boolean"
@@ -740,7 +831,9 @@ area = "misc"
 ruby = "test_previously_persisted_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
 id = "base__test_dup"
@@ -749,7 +842,8 @@ area = "misc"
 ruby = "test_dup"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dup_for_a_composite_primary_key_model"
@@ -758,7 +852,8 @@ area = "misc"
 ruby = "test_dup_for_a_composite_primary_key_model"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dup_with_aggregate_of_same_name_as_attribute"
@@ -767,7 +862,8 @@ area = "misc"
 ruby = "test_dup_with_aggregate_of_same_name_as_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dup_does_not_copy_associations"
@@ -776,7 +872,8 @@ area = "misc"
 ruby = "test_dup_does_not_copy_associations"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clone_preserves_subtype"
@@ -785,7 +882,8 @@ area = "misc"
 ruby = "test_clone_preserves_subtype"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clone_of_new_object_with_defaults"
@@ -794,7 +892,8 @@ area = "misc"
 ruby = "test_clone_of_new_object_with_defaults"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clone_of_new_object_marks_attributes_as_dirty"
@@ -803,7 +902,8 @@ area = "misc"
 ruby = "test_clone_of_new_object_marks_attributes_as_dirty"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes"
@@ -812,7 +912,8 @@ area = "misc"
 ruby = "test_clone_of_new_object_marks_as_dirty_only_changed_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dup_of_saved_object_marks_attributes_as_dirty"
@@ -821,7 +922,8 @@ area = "misc"
 ruby = "test_dup_of_saved_object_marks_attributes_as_dirty"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes"
@@ -830,7 +932,8 @@ area = "misc"
 ruby = "test_dup_of_saved_object_marks_as_dirty_only_changed_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_bignum"
@@ -839,7 +942,8 @@ area = "misc"
 ruby = "test_bignum"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_bignum_pk"
@@ -848,7 +952,8 @@ area = "misc"
 ruby = "test_bignum_pk"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_char_types"
@@ -857,7 +962,8 @@ area = "misc"
 ruby = "test_default_char_types"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_in_local_time"
@@ -866,7 +972,9 @@ area = "misc"
 ruby = "test_default_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_default_in_utc"
@@ -875,7 +983,8 @@ area = "misc"
 ruby = "test_default_in_utc"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_in_utc_with_time_zone"
@@ -884,7 +993,9 @@ area = "misc"
 ruby = "test_default_in_utc_with_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_switching_default_time_zone"
@@ -893,7 +1004,9 @@ area = "misc"
 ruby = "test_switching_default_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_mutating_time_objects"
@@ -902,7 +1015,9 @@ area = "misc"
 ruby = "test_mutating_time_objects"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_connection_in_local_time"
@@ -911,7 +1026,9 @@ area = "misc"
 ruby = "test_connection_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "base__test_connection_in_utc_time"
@@ -920,7 +1037,8 @@ area = "misc"
 ruby = "test_connection_in_utc_time"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_auto_id"
@@ -929,7 +1047,8 @@ area = "misc"
 ruby = "test_auto_id"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_sql_injection_via_find"
@@ -938,7 +1057,8 @@ area = "misc"
 ruby = "test_sql_injection_via_find"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_name_properly_quoted"
@@ -947,7 +1067,8 @@ area = "misc"
 ruby = "test_column_name_properly_quoted"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_quoting_arrays"
@@ -956,7 +1077,8 @@ area = "misc"
 ruby = "test_quoting_arrays"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
+decision = "D255"
 
 [[test]]
 id = "base__test_quote"
@@ -965,7 +1087,8 @@ area = "misc"
 ruby = "test_quote"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_toggle_attribute"
@@ -974,7 +1097,8 @@ area = "misc"
 ruby = "test_toggle_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_reload"
@@ -983,7 +1107,8 @@ area = "misc"
 ruby = "test_reload"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_switching_between_table_name"
@@ -992,7 +1117,8 @@ area = "misc"
 ruby = "test_switching_between_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clear_cache_when_setting_table_name"
@@ -1001,7 +1127,8 @@ area = "misc"
 ruby = "test_clear_cache_when_setting_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dont_clear_sequence_name_when_setting_explicitly"
@@ -1010,7 +1137,8 @@ area = "misc"
 ruby = "test_dont_clear_sequence_name_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_dont_clear_inheritance_column_when_setting_explicitly"
@@ -1019,7 +1147,8 @@ area = "misc"
 ruby = "test_dont_clear_inheritance_column_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_set_table_name_symbol_converted_to_string"
@@ -1028,7 +1157,8 @@ area = "misc"
 ruby = "test_set_table_name_symbol_converted_to_string"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_quoted_table_name_after_set_table_name"
@@ -1037,7 +1167,8 @@ area = "misc"
 ruby = "test_quoted_table_name_after_set_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_set_table_name_with_inheritance"
@@ -1046,7 +1177,8 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_sequence_name_with_abstract_class"
@@ -1055,7 +1187,8 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_sequence_name_for_cpk_model"
@@ -1064,7 +1197,8 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_count_with_join"
@@ -1073,7 +1207,8 @@ area = "misc"
 ruby = "test_count_with_join"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
+decision = "D255"
 
 [[test]]
 id = "base__test_no_limit_offset"
@@ -1082,7 +1217,8 @@ area = "misc"
 ruby = "test_no_limit_offset"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_last"
@@ -1091,7 +1227,8 @@ area = "misc"
 ruby = "test_last"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_all"
@@ -1100,7 +1237,8 @@ area = "misc"
 ruby = "test_all"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_all_with_conditions"
@@ -1109,7 +1247,8 @@ area = "misc"
 ruby = "test_all_with_conditions"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_ordered_last"
@@ -1118,7 +1257,8 @@ area = "misc"
 ruby = "test_find_ordered_last"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_reverse_ordered_last"
@@ -1127,7 +1267,8 @@ area = "misc"
 ruby = "test_find_reverse_ordered_last"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_multiple_ordered_last"
@@ -1136,7 +1277,8 @@ area = "misc"
 ruby = "test_find_multiple_ordered_last"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_keeps_multiple_order_values"
@@ -1145,7 +1287,8 @@ area = "misc"
 ruby = "test_find_keeps_multiple_order_values"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_keeps_multiple_group_values"
@@ -1154,7 +1297,8 @@ area = "misc"
 ruby = "test_find_keeps_multiple_group_values"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_symbol_ordered_last"
@@ -1163,7 +1307,8 @@ area = "misc"
 ruby = "test_find_symbol_ordered_last"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_abstract_class_table_name"
@@ -1172,7 +1317,8 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_find_on_abstract_base_class_doesnt_use_type_condition"
@@ -1181,7 +1327,8 @@ area = "misc"
 ruby = "test_find_on_abstract_base_class_doesnt_use_type_condition"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_assert_queries_count"
@@ -1190,7 +1337,8 @@ area = "misc"
 ruby = "test_assert_queries_count"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_benchmark_with_log_level"
@@ -1199,7 +1347,8 @@ area = "misc"
 ruby = "test_benchmark_with_log_level"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
+decision = "D255"
 
 [[test]]
 id = "base__test_benchmark_with_use_silence"
@@ -1208,7 +1357,8 @@ area = "misc"
 ruby = "test_benchmark_with_use_silence"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
+decision = "D255"
 
 [[test]]
 id = "base__test_clear_cache"
@@ -1217,7 +1367,8 @@ area = "misc"
 ruby = "test_clear_cache!"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshal_round_trip"
@@ -1226,7 +1377,8 @@ area = "misc"
 ruby = "test_marshal_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshal_inspected_round_trip"
@@ -1235,7 +1387,8 @@ area = "misc"
 ruby = "test_marshal_inspected_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshal_new_record_round_trip"
@@ -1244,7 +1397,8 @@ area = "misc"
 ruby = "test_marshal_new_record_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshalling_with_associations_6_1"
@@ -1253,7 +1407,8 @@ area = "misc"
 ruby = "test_marshalling_with_associations_6_1"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshalling_with_associations_7_1"
@@ -1262,7 +1417,8 @@ area = "misc"
 ruby = "test_marshalling_with_associations_7_1"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshal_between_processes"
@@ -1271,7 +1427,8 @@ area = "misc"
 ruby = "test_marshal_between_processes"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_marshalling_new_record_round_trip_with_associations"
@@ -1280,7 +1437,8 @@ area = "misc"
 ruby = "test_marshalling_new_record_round_trip_with_associations"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_attribute_names"
@@ -1289,7 +1447,8 @@ area = "misc"
 ruby = "test_attribute_names"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_has_attribute"
@@ -1298,7 +1457,8 @@ area = "misc"
 ruby = "test_has_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_has_attribute_with_symbol"
@@ -1307,7 +1467,8 @@ area = "misc"
 ruby = "test_has_attribute_with_symbol"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_attribute_names_on_table_not_exists"
@@ -1316,7 +1477,8 @@ area = "misc"
 ruby = "test_attribute_names_on_table_not_exists"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_attribute_names_on_abstract_class"
@@ -1325,7 +1487,8 @@ area = "misc"
 ruby = "test_attribute_names_on_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_touch_should_raise_error_on_a_new_object"
@@ -1334,7 +1497,8 @@ area = "misc"
 ruby = "test_touch_should_raise_error_on_a_new_object"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_distinct_delegates_to_scoped"
@@ -1343,7 +1507,8 @@ area = "misc"
 ruby = "test_distinct_delegates_to_scoped"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_table_name_with_2_abstract_subclasses"
@@ -1352,7 +1517,8 @@ area = "misc"
 ruby = "test_table_name_with_2_abstract_subclasses"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_types_typecast"
@@ -1361,7 +1527,8 @@ area = "misc"
 ruby = "test_column_types_typecast"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_types_on_queries_on_postgresql"
@@ -1370,7 +1537,8 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_postgresql"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_types_on_queries_on_sqlite"
@@ -1379,7 +1547,8 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_sqlite"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_typecasting_aliases"
@@ -1388,7 +1557,8 @@ area = "misc"
 ruby = "test_typecasting_aliases"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_default_values_are_deeply_dupped"
@@ -1397,7 +1567,8 @@ area = "misc"
 ruby = "test_default_values_are_deeply_dupped"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_scoped_can_take_a_values_hash"
@@ -1406,7 +1577,8 @@ area = "misc"
 ruby = "test_scoped_can_take_a_values_hash"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connection_handler_can_be_overridden"
@@ -1415,7 +1587,8 @@ area = "misc"
 ruby = "test_connection_handler_can_be_overridden"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_new_threads_get_default_the_default_connection_handler"
@@ -1424,7 +1597,8 @@ area = "misc"
 ruby = "test_new_threads_get_default_the_default_connection_handler"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
@@ -1433,7 +1607,8 @@ area = "misc"
 ruby = "test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_records_without_an_id_have_unique_hashes"
@@ -1442,7 +1617,8 @@ area = "misc"
 ruby = "test_records_without_an_id_have_unique_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_records_of_different_classes_have_different_hashes"
@@ -1451,7 +1627,8 @@ area = "misc"
 ruby = "test_records_of_different_classes_have_different_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_resetting_column_information_doesn_t_remove_attribute_methods"
@@ -1460,7 +1637,8 @@ area = "misc"
 ruby = "test_resetting_column_information_doesn't_remove_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_ignored_columns_are_not_present_in_columns_hash"
@@ -1469,7 +1647,8 @@ area = "misc"
 ruby = "test_ignored_columns_are_not_present_in_columns_hash"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_columns_hash_raises_an_error_if_the_record_has_an_empty_table_name"
@@ -1478,7 +1657,8 @@ area = "misc"
 ruby = "test_.columns_hash_raises_an_error_if_the_record_has_an_empty_table_name"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_ignored_columns_have_no_attribute_methods"
@@ -1487,7 +1667,8 @@ area = "misc"
 ruby = "test_ignored_columns_have_no_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_ignored_columns_don_t_prevent_explicit_declaration_of_attribute_methods"
@@ -1496,7 +1677,8 @@ area = "misc"
 ruby = "test_ignored_columns_don't_prevent_explicit_declaration_of_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_permitted_columns_have_attribute_methods"
@@ -1505,7 +1687,8 @@ area = "misc"
 ruby = "test_permitted_columns_have_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_not_permitted_columns_have_not_attribute_methods"
@@ -1514,7 +1697,8 @@ area = "misc"
 ruby = "test_not_permitted_columns_have_not_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_ignored_columns_are_stored_as_an_array_of_string"
@@ -1523,7 +1707,8 @@ area = "misc"
 ruby = "test_ignored_columns_are_stored_as_an_array_of_string"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_when_reload_called_ignored_columns_attribute_methods_are_not_defined"
@@ -1532,7 +1717,8 @@ area = "misc"
 ruby = "test_when_#reload_called,_ignored_columns'_attribute_methods_are_not_defined"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type"
@@ -1541,7 +1727,8 @@ area = "misc"
 ruby = "test_when_ignored_attribute_is_loaded,_cast_type_should_be_preferred_over_DB_type"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"
@@ -1550,7 +1737,8 @@ area = "misc"
 ruby = "test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "base__test_ignored_columns_not_included_in_select"
@@ -1559,7 +1747,8 @@ area = "misc"
 ruby = "test_ignored_columns_not_included_in_SELECT"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_only_columns_are_enumerated_in_select"
@@ -1568,7 +1757,8 @@ area = "misc"
 ruby = "test_only_columns_are_enumerated_in_SELECT"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns"
@@ -1577,7 +1767,8 @@ area = "misc"
 ruby = "test_column_names_are_quoted_when_using_#from_clause_and_model_has_ignored_columns"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_using_table_name_qualified_column_names_unless_having_select_list_explicitly"
@@ -1586,7 +1777,8 @@ area = "misc"
 ruby = "test_using_table_name_qualified_column_names_unless_having_SELECT_list_explicitly"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "base__test_protected_environments_by_default_is_an_array_with_production"
@@ -1595,7 +1787,8 @@ area = "misc"
 ruby = "test_protected_environments_by_default_is_an_array_with_production"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(protected-environments)"
+decision = "D255"
 
 [[test]]
 id = "base__test_protected_environments_are_stored_as_an_array_of_string"
@@ -1604,7 +1797,8 @@ area = "misc"
 ruby = "test_protected_environments_are_stored_as_an_array_of_string"
 class = "BasicsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(protected-environments)"
+decision = "D255"
 
 [[test]]
 id = "base__test_present_and_blank_on_activerecord_base_classes"
@@ -1613,7 +1807,8 @@ area = "misc"
 ruby = "test_#present?_and_#blank?_on_ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes"
@@ -1622,7 +1817,8 @@ area = "misc"
 ruby = "test_cannot_call_connects_to_on_non-abstract_or_non-ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_cannot_call_connected_to_with_role_and_shard_on_non_abstract_classes"
@@ -1631,7 +1827,8 @@ area = "misc"
 ruby = "test_cannot_call_connected_to_with_role_and_shard_on_non-abstract_classes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_can_call_connected_to_with_role_and_shard_on_abstract_classes"
@@ -1640,7 +1837,8 @@ area = "misc"
 ruby = "test_can_call_connected_to_with_role_and_shard_on_abstract_classes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection"
@@ -1649,7 +1847,8 @@ area = "misc"
 ruby = "test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connecting_to_with_role"
@@ -1658,7 +1857,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_role"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connecting_to_with_role_and_shard"
@@ -1667,7 +1867,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_role_and_shard"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connecting_to_with_prevent_writes"
@@ -1676,7 +1877,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_prevent_writes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connected_to_many_cannot_be_called_on_anything_but_activerecord_base"
@@ -1685,7 +1887,8 @@ area = "misc"
 ruby = "test_#connected_to_many_cannot_be_called_on_anything_but_ActiveRecord::Base"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base"
@@ -1694,7 +1897,8 @@ area = "misc"
 ruby = "test_#connected_to_many_cannot_be_called_with_classes_that_include_ActiveRecord::Base"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connected_to_many_sets_prevent_writes_if_role_is_reading"
@@ -1703,7 +1907,8 @@ area = "misc"
 ruby = "test_#connected_to_many_sets_prevent_writes_if_role_is_reading"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connected_to_many_with_a_single_argument_for_classes"
@@ -1712,7 +1917,8 @@ area = "misc"
 ruby = "test_#connected_to_many_with_a_single_argument_for_classes"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"
 
 [[test]]
 id = "base__test_connected_to_many_with_a_multiple_classes_without_brackets_works"
@@ -1721,4 +1927,5 @@ area = "misc"
 ruby = "test_#connected_to_many_with_a_multiple_classes_without_brackets_works"
 class = "BasicsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
+decision = "D255"

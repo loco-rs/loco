@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/json_serialization_test.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "json_serialization__test_should_demodulize_root_in_json"
@@ -11,7 +11,8 @@ area = "serialization"
 ruby = "test_should_demodulize_root_in_json"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_include_root_in_json"
@@ -20,7 +21,8 @@ area = "serialization"
 ruby = "test_should_include_root_in_json"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_encode_all_encodable_attributes"
@@ -29,7 +31,8 @@ area = "serialization"
 ruby = "test_should_encode_all_encodable_attributes"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_attribute_filtering_with_only"
@@ -38,7 +41,8 @@ area = "serialization"
 ruby = "test_should_allow_attribute_filtering_with_only"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_attribute_filtering_with_except"
@@ -47,7 +51,8 @@ area = "serialization"
 ruby = "test_should_allow_attribute_filtering_with_except"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_methods_are_called_on_object"
@@ -56,7 +61,8 @@ area = "serialization"
 ruby = "test_methods_are_called_on_object"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_frozen_hash"
@@ -65,7 +71,8 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_frozen_hash"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_only_option"
@@ -74,7 +81,8 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_only_option"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_except_option"
@@ -83,7 +91,8 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_except_option"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_does_not_include_inheritance_column_from_sti"
@@ -92,7 +101,8 @@ area = "serialization"
 ruby = "test_does_not_include_inheritance_column_from_sti"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti"
@@ -101,7 +111,8 @@ area = "serialization"
 ruby = "test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_serializable_hash_should_not_modify_options_in_argument"
@@ -110,7 +121,8 @@ area = "serialization"
 ruby = "test_serializable_hash_should_not_modify_options_in_argument"
 class = "JsonSerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_includes_uses_association_name"
@@ -119,7 +131,8 @@ area = "serialization"
 ruby = "test_includes_uses_association_name"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_includes_uses_association_name_and_applies_attribute_filters"
@@ -128,7 +141,8 @@ area = "serialization"
 ruby = "test_includes_uses_association_name_and_applies_attribute_filters"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_includes_fetches_second_level_associations"
@@ -137,7 +151,8 @@ area = "serialization"
 ruby = "test_includes_fetches_second_level_associations"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_includes_fetches_nth_level_associations"
@@ -146,7 +161,8 @@ area = "serialization"
 ruby = "test_includes_fetches_nth_level_associations"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_includes_doesnt_merge_opts_from_base"
@@ -155,7 +171,8 @@ area = "serialization"
 ruby = "test_includes_doesnt_merge_opts_from_base"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_not_call_methods_on_associations_that_dont_respond"
@@ -164,7 +181,8 @@ area = "serialization"
 ruby = "test_should_not_call_methods_on_associations_that_dont_respond"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_only_option_for_list_of_authors"
@@ -173,7 +191,8 @@ area = "serialization"
 ruby = "test_should_allow_only_option_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_except_option_for_list_of_authors"
@@ -182,7 +201,8 @@ area = "serialization"
 ruby = "test_should_allow_except_option_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_includes_for_list_of_authors"
@@ -191,7 +211,8 @@ area = "serialization"
 ruby = "test_should_allow_includes_for_list_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_allow_options_for_hash_of_authors"
@@ -200,7 +221,8 @@ area = "serialization"
 ruby = "test_should_allow_options_for_hash_of_authors"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "json_serialization__test_should_be_able_to_encode_relation"
@@ -209,4 +231,5 @@ area = "serialization"
 ruby = "test_should_be_able_to_encode_relation"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"

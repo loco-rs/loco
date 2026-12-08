@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/json_shared_test_cases.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "json_shared_test_cases__test_column"
@@ -11,7 +11,8 @@ area = "serialization"
 ruby = "test_column"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_change_table_supports_json"
@@ -20,7 +21,8 @@ area = "serialization"
 ruby = "test_change_table_supports_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_schema_dumping"
@@ -29,7 +31,8 @@ area = "serialization"
 ruby = "test_schema_dumping"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "deferred(schema-dump)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_cast_value_on_write"
@@ -38,7 +41,8 @@ area = "serialization"
 ruby = "test_cast_value_on_write"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_type_cast_json"
@@ -47,7 +51,8 @@ area = "serialization"
 ruby = "test_type_cast_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_rewrite"
@@ -56,7 +61,8 @@ area = "serialization"
 ruby = "test_rewrite"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_select"
@@ -65,7 +71,8 @@ area = "serialization"
 ruby = "test_select"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_select_multikey"
@@ -74,7 +81,8 @@ area = "serialization"
 ruby = "test_select_multikey"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_null_json"
@@ -83,7 +91,8 @@ area = "serialization"
 ruby = "test_null_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_select_nil_json_after_create"
@@ -92,7 +101,8 @@ area = "serialization"
 ruby = "test_select_nil_json_after_create"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_select_nil_json_after_update"
@@ -101,7 +111,8 @@ area = "serialization"
 ruby = "test_select_nil_json_after_update"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_select_array_json_value"
@@ -110,7 +121,8 @@ area = "serialization"
 ruby = "test_select_array_json_value"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_rewrite_array_json_value"
@@ -119,7 +131,8 @@ area = "serialization"
 ruby = "test_rewrite_array_json_value"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_with_store_accessors"
@@ -128,7 +141,8 @@ area = "serialization"
 ruby = "test_with_store_accessors"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_duplication_with_store_accessors"
@@ -137,7 +151,8 @@ area = "serialization"
 ruby = "test_duplication_with_store_accessors"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_yaml_round_trip_with_store_accessors"
@@ -146,7 +161,8 @@ area = "serialization"
 ruby = "test_yaml_round_trip_with_store_accessors"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_changes_in_place"
@@ -155,7 +171,8 @@ area = "serialization"
 ruby = "test_changes_in_place"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_changes_in_place_ignores_key_order"
@@ -164,7 +181,8 @@ area = "serialization"
 ruby = "test_changes_in_place_ignores_key_order"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_changes_in_place_with_ruby_object"
@@ -173,7 +191,8 @@ area = "serialization"
 ruby = "test_changes_in_place_with_ruby_object"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_assigning_string_literal"
@@ -182,7 +201,8 @@ area = "serialization"
 ruby = "test_assigning_string_literal"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_assigning_number"
@@ -191,7 +211,8 @@ area = "serialization"
 ruby = "test_assigning_number"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_assigning_boolean"
@@ -200,7 +221,8 @@ area = "serialization"
 ruby = "test_assigning_boolean"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_not_compatible_with_serialize_json"
@@ -209,7 +231,9 @@ area = "serialization"
 ruby = "test_not_compatible_with_serialize_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:json-column-no-serialize"]
 
 [[test]]
 id = "json_shared_test_cases__test_not_compatible_with_serialize_active_record_coders_json"
@@ -218,7 +242,9 @@ area = "serialization"
 ruby = "test_not_compatible_with_serialize_active_record_coders_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:json-column-no-serialize"]
 
 [[test]]
 id = "json_shared_test_cases__test_json_with_serialized_attributes"
@@ -227,7 +253,8 @@ area = "serialization"
 ruby = "test_json_with_serialized_attributes"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "json_shared_test_cases__test_pretty_print"
@@ -236,4 +263,5 @@ area = "serialization"
 ruby = "test_pretty_print"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
