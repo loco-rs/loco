@@ -1304,7 +1304,9 @@ mod sti {
 async fn associations__join_model__test_create_through_has_many_with_piggyback() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `category.authors_with_select.create(name: "Ernie")`: the author, then the join row.
+    // Rails: `category.authors_with_select.create(name: "Ernie")`. That through-create write path is
+    // NOT exercised here: the author and the join row are created by hand (GAPS-PP `partial-select`
+    // MS r6 note); what is ported is the read-back through the select with `categorizations.post_id`.
     let category = Category::find(3, &tx).await.unwrap();
     let ernie = Author::new().name("Ernie").create(&tx).await.unwrap();
     Categorization::new()
