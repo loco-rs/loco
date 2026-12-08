@@ -1465,3 +1465,7 @@ See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/prec
 ## D391
 
 Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it cannot recreate `orm_precheck` and would fall back to the shared `orm_test` (previously a warning under PASS; seen at 18:09 after a container restart stopped PostgreSQL). `ORM_PRECHECK_ALLOW_SHARED_DB=1` accepts the fallback deliberately. Reason: precheck exists to rule out stale-database false failures (D390), so silently testing against the shared database defeats it.
+
+## D392
+
+See `research/orm-eval/state/decisions/D392.md` (AG): `dependent = restrict_with_error` on `has_many` / `has_one`, answering `Err(Error::Validation)` with Rails' base message; the two `test_restrict_with_error` oracle rows are ported.

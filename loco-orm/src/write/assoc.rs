@@ -9,9 +9,7 @@
 use std::collections::HashSet;
 use std::marker::PhantomData;
 
-use super::{
-    delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable,
-};
+use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
 use crate::ast::{BinOp, DeleteAst, Node};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
@@ -38,7 +36,9 @@ pub trait PartialRow<M: Model>: Sized {
         R: Relation<Source = M>,
     {
         use crate::load::Cardinality;
-        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
+        R::Card::rows(crate::query::related_query_of_values::<R>(
+            &self.__partial(),
+        ))
     }
 
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
@@ -272,7 +272,8 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
             table: M::TABLE,
             filter,
         };
-        db.__execute(crate::render::delete(&ast, db.dialect())?).await?;
+        db.__execute(crate::render::delete(&ast, db.dialect())?)
+            .await?;
     }
     Ok(())
 }
@@ -319,7 +320,8 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     if let Some((extra_table, column, stored)) = hop.extra
         && extra_table == table
     {
-        let kind = Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())));
+        let kind = Node::column(table, column)
+            .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())));
         filter = filter.map(|f| f.and(kind));
     }
     if let Some(scope) = hop.scope.filter.clone() {
@@ -331,7 +333,8 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
         filter,
         returning: Vec::new(),
     };
-    db.__execute(crate::render::update(&ast, db.dialect())?).await?;
+    db.__execute(crate::render::update(&ast, db.dialect())?)
+        .await?;
     Ok(())
 }
 
@@ -470,7 +473,8 @@ async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
         table: M::TABLE,
         filter: Some(key_filter::<M>(&record.key())),
     };
-    db.__execute(crate::render::delete(&ast, db.dialect())?).await
+    db.__execute(crate::render::delete(&ast, db.dialect())?)
+        .await
 }
 
 /// Take `children` out of the association the way `dependent` says: `Delete` destroys each
@@ -505,7 +509,6 @@ where
     Ok(())
 }
 
-
 /// The owner's count column a `has_many(.., counter_cache = col)` keeps by itself (Rails
 /// `has_many_association.rb` `update_counter`): `None` when the relation names none, is
 /// `active = false`, or the child's own `belongs_to` counter already moves that column
@@ -535,7 +538,9 @@ where
 
 /// Report a deprecated association's method (`create_deprecated_bulb`, `deprecated_tire_ids=`).
 fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind) -> Result<()> {
-    db.__report(&crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(kind)))
+    db.__report(&crate::load::uses_of_type::<R>(
+        crate::ast::UseContext::Method(kind),
+    ))
 }
 
 // ---- has_many ---------------------------------------------------------------------------------
@@ -585,7 +590,10 @@ where
         {
             let mut values = built.values;
             super::scope_defaults::<R::Target>(&mut values);
-            super::graph::before_add::<R>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            super::graph::before_add::<R>(
+                owner,
+                super::graph::Member::New(super::graph::NewValues::of(&values)),
+            )?;
             let made = insert_in::<R::Target, E>(values, db).await?;
             move_owner_counter::<R, E>(owner, 1, db).await?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
@@ -612,7 +620,10 @@ where
     }
 
     /// Rails `author.books.upsert_all(rows)`; the rows carry this owner's key.
-    pub fn upsert_many<N, I>(&self, rows: I) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    pub fn upsert_many<N, I>(
+        &self,
+        rows: I,
+    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
     where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
@@ -681,7 +692,8 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await
+        self.take(db, Some(&[child.key()]), Some(Dependent::Delete))
+            .await
     }
 
     /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
@@ -892,7 +904,9 @@ where
 
     /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-        crate::query::related_query::<R>(&self.key()).first(db).await
+        crate::query::related_query::<R>(&self.key())
+            .first(db)
+            .await
     }
 
     /// A create shape with this owner's key set (`build_account`); nothing is written and
@@ -967,7 +981,12 @@ where
     /// `held` is that target (`None`: loaded, and there is none). No read of the current target
     /// is sent: the same row is a no-op that sends nothing, another row replaces `held` as
     /// `dependent` says and is then saved (Rails `replace` over a loaded target, D252).
-    pub async fn set_over<E>(&self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target>
+    pub async fn set_over<E>(
+        &self,
+        held: Option<&R::Target>,
+        target: &R::Target,
+        db: &E,
+    ) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -1032,7 +1051,13 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            remove_children::<R, E>(&one_hop::<R>(), std::slice::from_ref(held), R::DEPENDENT, db).await?;
+            remove_children::<R, E>(
+                &one_hop::<R>(),
+                std::slice::from_ref(held),
+                R::DEPENDENT,
+                db,
+            )
+            .await?;
             Ok(true)
         }
         in_tx!(db, run::<R, _>; held)
@@ -1257,7 +1282,11 @@ fn join_row_target<J: Joined>(row: &J, to_target: &Hop) -> Option<Bind> {
         .into_iter()
         .map(|col| crate::model::bind_of::<J>(row, col))
         .collect::<Option<Vec<Bind>>>()?;
-    Some(if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) })
+    Some(if parts.len() == 1 {
+        parts.remove(0)
+    } else {
+        Bind::Row(parts)
+    })
 }
 
 /// Append the `extra` columns that `values` does not set yet.
@@ -1284,7 +1313,10 @@ fn join_values<R: ThroughJoin>(
     // type next to its id (`taggable_type = 'Post'`).
     if let Some((table, type_column, stored)) = to_target.extra {
         if table == to_join.to_table {
-            extend_missing(&mut values, vec![(type_column, Bind::Text(stored.to_owned()))]);
+            extend_missing(
+                &mut values,
+                vec![(type_column, Bind::Text(stored.to_owned()))],
+            );
         }
     }
     if let Some(filter) = to_join.scope.filter.clone() {
@@ -1328,7 +1360,8 @@ where
     ast.and_filter(to_join.to_eq(to_join.to_table, owner.to_bind()));
     if let Some((table, column, stored)) = to_join.extra {
         ast.and_filter(
-            Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
         );
     }
     if let Some(target) = target {
@@ -1338,7 +1371,8 @@ where
     if let Some((table, column, stored)) = to_target.extra {
         if table == to_join.to_table {
             ast.and_filter(
-                Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+                Node::column(table, column)
+                    .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
             );
         }
     }
@@ -1458,9 +1492,17 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            super::graph::before_add::<R>(
+                owner_row,
+                super::graph::Member::New(super::graph::NewValues::of(&values)),
+            )?;
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?);
+            let join = join_values::<R>(
+                &hops.0,
+                &hops.1,
+                owner,
+                join_target_bind::<R>(&hops.1, &target)?,
+            );
             insert_in::<R::Join, E>(join, db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
@@ -1478,7 +1520,12 @@ where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)?);
+        let join = join_values::<R>(
+            &to_join,
+            &to_target,
+            &self.key(),
+            join_target_bind::<R>(&to_target, target)?,
+        );
         self.linked(target, join, db).await
     }
 
@@ -1526,7 +1573,15 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)?));
+        extend_missing(
+            &mut values,
+            join_values::<R>(
+                &to_join,
+                &to_target,
+                &self.key(),
+                join_target_bind::<R>(&to_target, target)?,
+            ),
+        );
         self.linked(target, values, db).await
     }
 
@@ -1551,9 +1606,20 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            super::graph::before_add::<R>(
+                owner_row,
+                super::graph::Member::New(super::graph::NewValues::of(&values)),
+            )?;
             let target = insert_in::<R::Target, E>(values, db).await?;
-            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?));
+            extend_missing(
+                &mut join,
+                join_values::<R>(
+                    &hops.0,
+                    &hops.1,
+                    owner,
+                    join_target_bind::<R>(&hops.1, &target)?,
+                ),
+            );
             insert_in::<R::Join, E>(join, db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
@@ -1571,7 +1637,8 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
-        self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT).await
+        self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT)
+            .await
     }
 
     /// Unlink `target` by destroying each join row through its own delete, whatever
@@ -1639,7 +1706,9 @@ where
             Ok(rows.len() as u64)
         }
         let named = target.is_some();
-        let target = target.map(|t| join_target_bind::<R>(&to_target, t)).transpose()?;
+        let target = target
+            .map(|t| join_target_bind::<R>(&to_target, t))
+            .transpose()?;
         let hops = (to_join, to_target);
         let key = self.key();
         let counted = Keyed::key(self.owner);
@@ -1685,8 +1754,10 @@ where
             E: Executor,
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            let wanted: Vec<Bind> =
-                targets.iter().map(|t| join_target_bind::<R>(&hops.1, t)).collect::<Result<_>>()?;
+            let wanted: Vec<Bind> = targets
+                .iter()
+                .map(|t| join_target_bind::<R>(&hops.1, t))
+                .collect::<Result<_>>()?;
             // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
             // missing links are added, the existing ones stay.
             let mut have: Vec<(Bind, usize)> = Vec::new();
@@ -1728,14 +1799,22 @@ where
                 };
                 let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
                 if want > had {
-                    let member = targets.iter().find(|t| join_target_bind::<R>(&hops.1, t).is_ok_and(|b| b == bind));
+                    let member = targets
+                        .iter()
+                        .find(|t| join_target_bind::<R>(&hops.1, t).is_ok_and(|b| b == bind));
                     if let Some(target) = member {
-                        super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
+                        super::graph::before_add::<R>(
+                            owner_row,
+                            super::graph::Member::Stored(target),
+                        )?;
                     }
                     let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
                     insert_in::<R::Join, E>(join, db).await?;
                     if let Some(target) = member {
-                        super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(target))?;
+                        super::graph::after_add::<R>(
+                            owner_row,
+                            super::graph::Member::Stored(target),
+                        )?;
                     }
                     added += 1;
                 }
@@ -1826,7 +1905,9 @@ where
 
     /// `member.reload_club`: the owner's current target through its join row, read again.
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-        crate::query::related_query::<R>(&self.key()).first(db).await
+        crate::query::related_query::<R>(&self.key())
+            .first(db)
+            .await
     }
 }
 
@@ -1906,8 +1987,7 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            remove_join_rows::<R::Join, E>(&rows, &hops.1, Some(Dependent::Delete), db)
-                .await?;
+            remove_join_rows::<R::Join, E>(&rows, &hops.1, Some(Dependent::Delete), db).await?;
             Ok(!rows.is_empty())
         }
         let hops = (to_join, to_target);
@@ -1915,7 +1995,6 @@ where
         in_tx!(db, run::<R, _>; &hops, &key)
     }
 }
-
 
 // ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
 
@@ -2044,7 +2123,10 @@ where
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
         match &self.rows {
             Some(rows) => Ok(rows.len()),
-            None => Ok(related_query::<R>(&self.key).count(db).await?.unsigned_abs() as usize),
+            None => Ok(related_query::<R>(&self.key)
+                .count(db)
+                .await?
+                .unsigned_abs() as usize),
         }
     }
 }
@@ -2110,10 +2192,7 @@ macro_rules! collection_reads {
             }
 
             /// The keys of the children (`comment_ids`).
-            pub async fn ids<E: Executor>(
-                &self,
-                db: &E,
-            ) -> Result<Vec<<R::Target as Keyed>::Key>> {
+            pub async fn ids<E: Executor>(&self, db: &E) -> Result<Vec<<R::Target as Keyed>::Key>> {
                 report_method::<R, E>(db, crate::ast::MethodKind::Ids)?;
                 self.related().ids(db).await
             }
@@ -2202,7 +2281,11 @@ where
                 && R::BEFORE_REMOVE.is_empty()
                 && R::AFTER_REMOVE.is_empty()
             {
-                let n = crate::write::delete_matching::<R::Target, E>(related_query::<R>(key).into_ast(), db).await?;
+                let n = crate::write::delete_matching::<R::Target, E>(
+                    related_query::<R>(key).into_ast(),
+                    db,
+                )
+                .await?;
                 move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
                 return Ok(n);
             }
@@ -2296,12 +2379,16 @@ pub(super) async fn habtm_link<E: Executor>(
     let ast = crate::ast::InsertAst {
         table: hops.0.to_table,
         columns: vec![hops.0.to_col, hops.1.from_col],
-        rows: targets.into_iter().map(|t| vec![owner.clone(), t]).collect(),
+        rows: targets
+            .into_iter()
+            .map(|t| vec![owner.clone(), t])
+            .collect(),
         conflict: None,
         returning: Vec::new(),
         returning_exprs: Vec::new(),
     };
-    db.__execute(crate::render::insert(&ast, db.dialect())?).await?;
+    db.__execute(crate::render::insert(&ast, db.dialect())?)
+        .await?;
     Ok(())
 }
 
@@ -2318,7 +2405,9 @@ where
 {
     refuse_scope_joins([&hops.0, &hops.1], db)?;
     let ast = habtm_keys_ast(hops, owner);
-    let rows = db.__fetch(crate::render::select(&ast, db.dialect())?).await?;
+    let rows = db
+        .__fetch(crate::render::select(&ast, db.dialect())?)
+        .await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         match <<R::Target as Keyed>::Key as SqlType>::decode(row, 0) {
@@ -2344,7 +2433,12 @@ pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst 
 
 /// Link `target` to `owner` unless a join row exists (a graph save). A new owner has no join
 /// rows, so nothing is read; otherwise one statement asks for this pair only.
-pub(super) async fn habtm_ensure<R, E>(owner: &R::Key, target: Bind, fresh: bool, db: &E) -> Result<()>
+pub(super) async fn habtm_ensure<R, E>(
+    owner: &R::Key,
+    target: Bind,
+    fresh: bool,
+    db: &E,
+) -> Result<()>
 where
     R: crate::load::Habtm,
     R::Target: Keyed,
@@ -2355,10 +2449,15 @@ where
     if !fresh {
         let mut ast = habtm_keys_ast(&hops, &owner);
         ast.and_filter(
-            Node::column(hops.0.to_table, hops.1.from_col).binary(BinOp::Eq, Node::Bind(target.clone())),
+            Node::column(hops.0.to_table, hops.1.from_col)
+                .binary(BinOp::Eq, Node::Bind(target.clone())),
         );
         ast.limit = Some(1);
-        if !db.__fetch(crate::render::select(&ast, db.dialect())?).await?.is_empty() {
+        if !db
+            .__fetch(crate::render::select(&ast, db.dialect())?)
+            .await?
+            .is_empty()
+        {
             return Ok(());
         }
     }
@@ -2372,7 +2471,9 @@ where
     E: Executor,
 {
     let hops = through_hops::<R>(db.dialect())?;
-    habtm_unlink(&hops, &owner.to_bind(), Some(vec![target]), db).await.map(|_| ())
+    habtm_unlink(&hops, &owner.to_bind(), Some(vec![target]), db)
+        .await
+        .map(|_| ())
 }
 
 /// Delete the join rows of `owner`, only those of `targets` when given.
@@ -2382,8 +2483,8 @@ pub(super) async fn habtm_unlink<E: Executor>(
     targets: Option<Vec<Bind>>,
     db: &E,
 ) -> Result<u64> {
-    let mut filter = Node::column(hops.0.to_table, hops.0.to_col)
-        .binary(BinOp::Eq, Node::Bind(owner.clone()));
+    let mut filter =
+        Node::column(hops.0.to_table, hops.0.to_col).binary(BinOp::Eq, Node::Bind(owner.clone()));
     if let Some(targets) = targets {
         if targets.is_empty() {
             return Ok(0);
@@ -2398,7 +2499,8 @@ pub(super) async fn habtm_unlink<E: Executor>(
         table: hops.0.to_table,
         filter: Some(filter),
     };
-    db.__execute(crate::render::delete(&ast, db.dialect())?).await
+    db.__execute(crate::render::delete(&ast, db.dialect())?)
+        .await
 }
 
 impl<R> HabtmOf<'_, R>
@@ -2433,8 +2535,14 @@ where
             N: PartialRow<R::Target>,
         {
             let mut values = new.__partial();
-            extend_missing(&mut values, related_query::<R>(key).scope_for_create().into_values());
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            extend_missing(
+                &mut values,
+                related_query::<R>(key).scope_for_create().into_values(),
+            );
+            super::graph::before_add::<R>(
+                owner_row,
+                super::graph::Member::New(super::graph::NewValues::of(&values)),
+            )?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
@@ -2473,7 +2581,13 @@ where
             for target in targets {
                 super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            habtm_link(hops, &key.to_bind(), targets.iter().map(|t| t.key().to_bind()).collect(), db).await?;
+            habtm_link(
+                hops,
+                &key.to_bind(),
+                targets.iter().map(|t| t.key().to_bind()).collect(),
+                db,
+            )
+            .await?;
             for target in targets {
                 super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -2585,7 +2699,10 @@ where
             // joining the target table would apply its scopes and hide join rows of targets
             // outside them, so `replace` would insert duplicates for those.
             let current: HashSet<<R::Target as Keyed>::Key> =
-                habtm_linked_keys::<R, E>(hops, &owner, db).await?.into_iter().collect();
+                habtm_linked_keys::<R, E>(hops, &owner, db)
+                    .await?
+                    .into_iter()
+                    .collect();
             // A target listed twice is linked once; only the missing links are added.
             let mut seen = HashSet::new();
             let wanted: Vec<<R::Target as Keyed>::Key> = targets
@@ -2598,12 +2715,17 @@ where
                 .filter(|k| !seen.contains(*k))
                 .map(|k| k.to_bind())
                 .collect();
-            let gone: Vec<R::Target> = if !R::BEFORE_REMOVE.is_empty() || !R::AFTER_REMOVE.is_empty() {
-                let keys: Vec<<R::Target as Keyed>::Key> = current.iter().filter(|k| !seen.contains(*k)).cloned().collect();
-                <R::Target as Keyed>::find_many(keys, db).await?
-            } else {
-                Vec::new()
-            };
+            let gone: Vec<R::Target> =
+                if !R::BEFORE_REMOVE.is_empty() || !R::AFTER_REMOVE.is_empty() {
+                    let keys: Vec<<R::Target as Keyed>::Key> = current
+                        .iter()
+                        .filter(|k| !seen.contains(*k))
+                        .cloned()
+                        .collect();
+                    <R::Target as Keyed>::find_many(keys, db).await?
+                } else {
+                    Vec::new()
+                };
             for target in &gone {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -2617,7 +2739,10 @@ where
                 .map(|k| k.to_bind())
                 .collect();
             let n = added.len() as u64;
-            let joining: Vec<&R::Target> = targets.iter().filter(|t| added.contains(&t.key().to_bind())).collect();
+            let joining: Vec<&R::Target> = targets
+                .iter()
+                .filter(|t| added.contains(&t.key().to_bind()))
+                .collect();
             for target in &joining {
                 super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -2757,7 +2882,10 @@ where
         return Ok(Vec::new());
     }
     let mut ast = Query::<R::Target>::new().into_ast();
-    ast.and_filter(crate::load::in_keys(to_target.to_node(to_target.to_table), binds.into_iter()));
+    ast.and_filter(crate::load::in_keys(
+        to_target.to_node(to_target.to_table),
+        binds.into_iter(),
+    ));
     fetch_models::<R::Target, E>(ast, db).await
 }
 
@@ -2772,7 +2900,11 @@ where
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target)?;
-    Ok(!join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?.is_empty())
+    Ok(
+        !join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db)
+            .await?
+            .is_empty(),
+    )
 }
 
 /// Insert the join row of `owner` and `target`; `extra` are the join record's own columns.
@@ -2789,7 +2921,10 @@ where
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target)?;
-    extend_missing(&mut extra, join_values::<R>(&to_join, &to_target, owner, bind));
+    extend_missing(
+        &mut extra,
+        join_values::<R>(&to_join, &to_target, owner, bind),
+    );
     insert_in::<R::Join, E>(extra, db).await.map(|_| ())
 }
 

@@ -6243,3 +6243,26 @@ Not built (known gap): array and range type objects. Not ported (R17): in-place 
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
+
+## 147. `dependent = restrict_with_error` (AG, D392)
+
+Rails' `dependent: :restrict_with_error` refuses to destroy a parent that still has children and puts a message on the
+parent's `errors` instead of raising. Here the same option answers the destroy with `Err(Error::Validation)`; nothing is
+deleted, and the message is Rails' base error:
+
+```rust
+#[model(table = "firms")]
+#[has_many(clients: Client, dependent = restrict_with_error)]
+#[has_one(account: Account, dependent = restrict_with_error)]
+pub struct Firm { /* .. */ }
+
+let errors = firm.delete(db).await.unwrap_err().validation().unwrap();
+assert_eq!(
+    errors.full_messages(),
+    ["Cannot delete record because dependent clients exist"]
+); // has_one: "Cannot delete record because a dependent account exists"
+```
+
+`dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
+association the check runs on the join rows, as for `restrict`. The relation name is humanized (`line_items` is
+`line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).

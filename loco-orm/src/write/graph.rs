@@ -25,12 +25,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{
-    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind, one_hop,
-    Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
+    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind,
+    one_hop, Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
 };
 use super::{
-    callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules, Changes, OneRow, Saved, Writable,
-    SKIP_VALIDATION,
+    callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules,
+    Changes, OneRow, Saved, Writable, SKIP_VALIDATION,
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
@@ -153,7 +153,8 @@ impl<'a, T> Attached<'a, T> {
     /// NULL, or the target is a stored record (a stored target has no draft values to read).
     #[must_use]
     pub fn get<C: Column<Model = T>>(&self, column: C) -> Option<C::Type> {
-        self.shape.and_then(|values| NewValues::<T>::of(values).get(column))
+        self.shape
+            .and_then(|values| NewValues::<T>::of(values).get(column))
     }
 }
 
@@ -257,16 +258,28 @@ fn fire<R: Relation>(
 }
 
 /// The four association callbacks of a collection (D209).
-pub(super) fn before_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+pub(super) fn before_add<R: Relation>(
+    owner: &R::Source,
+    member: Member<'_, R::Target>,
+) -> Result<()> {
     fire::<R>(R::BEFORE_ADD, Owner::Stored(owner), member)
 }
-pub(super) fn after_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+pub(super) fn after_add<R: Relation>(
+    owner: &R::Source,
+    member: Member<'_, R::Target>,
+) -> Result<()> {
     fire::<R>(R::AFTER_ADD, Owner::Stored(owner), member)
 }
-pub(super) fn before_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+pub(super) fn before_remove<R: Relation>(
+    owner: &R::Source,
+    member: Member<'_, R::Target>,
+) -> Result<()> {
     fire::<R>(R::BEFORE_REMOVE, Owner::Stored(owner), member)
 }
-pub(super) fn after_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+pub(super) fn after_remove<R: Relation>(
+    owner: &R::Source,
+    member: Member<'_, R::Target>,
+) -> Result<()> {
     fire::<R>(R::AFTER_REMOVE, Owner::Stored(owner), member)
 }
 
@@ -658,7 +671,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 continue;
             }
             done.push(name);
-            let len = sizes.iter().filter(|(n, _, _, counted)| n == name && *counted).count();
+            let len = sizes
+                .iter()
+                .filter(|(n, _, _, counted)| n == name && *counted)
+                .count();
             if let Some(count) = min.filter(|c| len < *c) {
                 errors.push_named(name, ErrorKind::TooShort { count });
             } else if let Some(count) = max.filter(|c| len > *c) {
@@ -692,8 +708,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// `validates_presence_of :relation` over what is attached: a record marked for destruction
     /// does not count (Rails' `PresenceValidator` skips them), so only marked ones is `Blank`
     /// under the relation (D264).
-    pub fn validate_presence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
-        if self.targets(relation).iter().any(|t| !t.marked_for_destruction()) {
+    pub fn validate_presence_of<R: Relation<Source = M>>(
+        &self,
+        relation: R,
+    ) -> Result<(), ValidationErrors> {
+        if self
+            .targets(relation)
+            .iter()
+            .any(|t| !t.marked_for_destruction())
+        {
             return Ok(());
         }
         let mut errors = ValidationErrors::default();
@@ -703,8 +726,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// `validates_absence_of :relation` over what is attached: a record marked for destruction
     /// does not count, one that is not marked files `Present` once however many there are (D264).
-    pub fn validate_absence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
-        if self.targets(relation).iter().all(|t| t.marked_for_destruction()) {
+    pub fn validate_absence_of<R: Relation<Source = M>>(
+        &self,
+        relation: R,
+    ) -> Result<(), ValidationErrors> {
+        if self
+            .targets(relation)
+            .iter()
+            .all(|t| t.marked_for_destruction())
+        {
             return Ok(());
         }
         let mut errors = ValidationErrors::default();
@@ -951,7 +981,13 @@ impl ValidationErrors {
     /// `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
     /// outside `min..=max` files `too_short` / `too_long` under the relation (Rails counts the
     /// association target, built records included).
-    pub fn size_of<R: Relation>(&mut self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>) {
+    pub fn size_of<R: Relation>(
+        &mut self,
+        _relation: R,
+        len: usize,
+        min: Option<usize>,
+        max: Option<usize>,
+    ) {
         if let Some(count) = min.filter(|c| len < *c) {
             self.push_named(R::NAME, ErrorKind::TooShort { count });
         } else if let Some(count) = max.filter(|c| len > *c) {
@@ -984,13 +1020,23 @@ impl ValidationErrors {
             let index = if index.is_empty() {
                 None
             } else {
-                Some(index.strip_prefix('[')?.strip_suffix(']')?.parse::<usize>().ok()?)
+                Some(
+                    index
+                        .strip_prefix('[')?
+                        .strip_suffix(']')?
+                        .parse::<usize>()
+                        .ok()?,
+                )
             };
             Some(NestedError {
                 owner,
                 attribute: name,
                 index,
-                inner: InnerError { attribute: column, kind, message },
+                inner: InnerError {
+                    attribute: column,
+                    kind,
+                    message,
+                },
                 _relation: std::marker::PhantomData,
             })
         })
@@ -1435,7 +1481,10 @@ where
         }
     }
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self
+            .child
+            .as_ref()
+            .is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME);
         if matches {
             self.child = None;
@@ -1521,10 +1570,13 @@ where
         };
         let inject = link_values::<R>(&one_hop::<R>(), &key);
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> =
+            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         let mode_ = owned_mode::<R>(fresh);
         if child.__marked() {
-            if mode_ == MODE_ON && let Some(row) = &before {
+            if mode_ == MODE_ON
+                && let Some(row) = &before
+            {
                 before_remove::<R>(record, Member::Stored(row))?;
                 child.__persist(inject, mode_, skip, db).await?;
                 return after_remove::<R>(record, Member::Stored(row));
@@ -1752,7 +1804,10 @@ where
             return Ok(());
         };
         if let Some(saved) = parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
-            values.push((F::TYPE_COLUMN, Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned())));
+            values.push((
+                F::TYPE_COLUMN,
+                Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned()),
+            ));
             values.push((F::ID_COLUMN, saved.key().to_bind()));
         }
         Ok(())
@@ -1789,7 +1844,10 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self
+            .child
+            .as_ref()
+            .is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME);
         if matches {
             self.child = None;
@@ -1871,7 +1929,8 @@ where
         };
         let stored = child.__key();
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> =
+            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
             // A habtm destroys the join row only.
             let Some(target) = stored else {
@@ -1936,7 +1995,10 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self
+            .child
+            .as_ref()
+            .is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME || name == R::JOIN_NAME);
         if matches {
             self.child = None;
@@ -1945,7 +2007,9 @@ where
     }
 
     fn __count(&self, name: &str) -> usize {
-        usize::from(self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME))
+        usize::from(
+            self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
+        )
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -2030,7 +2094,8 @@ where
             return Ok(());
         };
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> =
+            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
             // As a habtm, a destroy takes the join rows out and leaves the target.
             let Some(target) = before else {

@@ -109,7 +109,9 @@ fn snake_case(name: &str) -> String {
 /// A relation name as the `u64` const generic of `RelOf` (FNV-1a), so a `through` can name
 /// the type of its `source` relation on the join model.
 fn rel_hash(name: &str) -> u64 {
-    name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
@@ -424,11 +426,15 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
 /// `dependent: ..` as an `Option<Dependent>`; any other word than `delete`, `delete_all` and
 /// `nullify` is `other`.
 fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
+    let restrict_word = other;
     let other = Ident::new(other, Span::call_site());
     match dependent.map(ToString::to_string).as_deref() {
         Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
         Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
         Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
+        Some("restrict_with_error") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithError))
+        }
         Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
         None => quote!(::core::option::Option::None),
     }
@@ -474,7 +480,10 @@ fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)
         };
         if pair.path.is_ident("with") {
             let Expr::Path(path) = &pair.value else {
-                return Err(Error::new(pair.value.span(), "`with` takes a function path"));
+                return Err(Error::new(
+                    pair.value.span(),
+                    "`with` takes a function path",
+                ));
             };
             with = Some(path.path.clone());
         } else if pair.path.is_ident("on") {
@@ -622,16 +631,25 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 };
                 for item in &array.elems {
                     let Expr::Path(path) = item else {
-                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                        return Err(Error::new(
+                            item.span(),
+                            "`default_load` names a relation of this model",
+                        ));
                     };
                     let Some(ident) = path.path.get_ident() else {
-                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                        return Err(Error::new(
+                            item.span(),
+                            "`default_load` names a relation of this model",
+                        ));
                     };
                     out.default_load.push(ident.clone());
                 }
             }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
-                Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => {
                     out.no_record_timestamps = !b.value;
                 }
                 _ => {
@@ -648,7 +666,11 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                         "`implicit_order` takes a list of field names: `implicit_order = [title, author_name]`; end it with `none` to leave the key out",
                     ));
                 };
-                if !list.elems.iter().any(|e| !matches!(e, Expr::Path(p) if p.path.is_ident("none"))) {
+                if !list
+                    .elems
+                    .iter()
+                    .any(|e| !matches!(e, Expr::Path(p) if p.path.is_ident("none")))
+                {
                     return Err(Error::new(
                         list.span(),
                         "`implicit_order` needs at least one field before `none`",
@@ -657,8 +679,11 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 for item in &list.elems {
                     match item {
                         Expr::Path(path) if path.path.is_ident("none") => out.implicit_only = true,
-                        Expr::Path(path) if path.path.get_ident().is_some() && !out.implicit_only => {
-                            out.implicit.push(path.path.get_ident().cloned().expect("ident"));
+                        Expr::Path(path)
+                            if path.path.get_ident().is_some() && !out.implicit_only =>
+                        {
+                            out.implicit
+                                .push(path.path.get_ident().cloned().expect("ident"));
                         }
                         _ => {
                             return Err(Error::new(
@@ -674,7 +699,9 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.keyless = true;
             }
             ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
-                let Expr::Tuple(tuple) = &pair.value else { unreachable!() };
+                let Expr::Tuple(tuple) = &pair.value else {
+                    unreachable!()
+                };
                 if !(2..=4).contains(&tuple.elems.len()) {
                     return Err(Error::new(
                         tuple.span(),
@@ -801,7 +828,10 @@ fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
 /// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
 /// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
 fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: Tokens) -> Tokens {
-    let fields = relation.foreign_key.iter().chain(&relation.foreign_key_rest);
+    let fields = relation
+        .foreign_key
+        .iter()
+        .chain(&relation.foreign_key_rest);
     let parts = fields.map(|f| quote!(#p::KeyField::key_option(&#recv.#f)?));
     quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))())
 }
@@ -1405,8 +1435,12 @@ impl MorphInfo {
     /// The kind and key columns of the field named `column`.
     fn columns(&self, column: &str) -> (String, String) {
         (
-            self.foreign_type.clone().unwrap_or_else(|| format!("{column}_type")),
-            self.foreign_key.clone().unwrap_or_else(|| format!("{column}_id")),
+            self.foreign_type
+                .clone()
+                .unwrap_or_else(|| format!("{column}_type")),
+            self.foreign_key
+                .clone()
+                .unwrap_or_else(|| format!("{column}_id")),
         )
     }
 }
@@ -1797,7 +1831,9 @@ fn parse_validate(
                 let [min, max] = bounds;
                 let add = add_with(&col, &add, message);
                 match digits {
-                    Some(d) => quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add },
+                    Some(d) => {
+                        quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add }
+                    }
                     None => quote! { let __r = #p::validate::range(__v, #min, #max); #add },
                 }
             }
@@ -1947,7 +1983,10 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             }
             Meta::NameValue(pair) if pair.path.is_ident("required") => {
                 match &pair.value {
-                    Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(flag), .. }) => {
+                    Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Bool(flag),
+                        ..
+                    }) => {
                         required = flag.value.then_some(false);
                     }
                     Expr::Path(value) if value.path.is_ident("always") => required = Some(true),
@@ -1962,7 +2001,11 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             }
             // `touch = wheels_owned_at`: the lower-case option names a column of the targets.
             Meta::NameValue(pair) if pair.path.is_ident("touch") => {
-                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("touch", pair.path.span()));
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
                 touch_columns.push(option_ident(&key, pair.value.clone())?);
                 continue;
@@ -1972,7 +2015,11 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             Meta::NameValue(pair)
                 if pair.path.is_ident("foreign_type") || pair.path.is_ident("foreign_key") =>
             {
-                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("foreign_key", pair.path.span()));
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("foreign_key", pair.path.span()));
                 let column = option_ident(&key, pair.value.clone())?.unraw().to_string();
                 if key == "foreign_type" {
                     foreign_type = Some(column);
@@ -1983,7 +2030,11 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             }
             // `counter_cache = wheels_count`: the lower-case option names a column, not a model.
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
-                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
                 counter_cache = Some(option_ident(&key, pair.value.clone())?);
                 continue;
             }
@@ -2112,11 +2163,20 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     ("secure_password", Meta::Path(_)) => secure_password = Some(12),
                     ("secure_password", Meta::List(list)) => {
                         let mut cost = 12u32;
-                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                        for inner in
+                            list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+                        {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
-                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
-                                        return Err(Error::new(pair.value.span(), "the cost is an integer"));
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Int(n),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "the cost is an integer",
+                                        ));
                                     };
                                     cost = n.base10_parse()?;
                                     if !(4..=31).contains(&cost) {
@@ -2127,7 +2187,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                                     }
                                 }
                                 _ => {
-                                    return Err(Error::new(inner.span(), "`secure_password` takes `cost = n`"))
+                                    return Err(Error::new(
+                                        inner.span(),
+                                        "`secure_password` takes `cost = n`",
+                                    ))
                                 }
                             }
                         }
@@ -2146,7 +2209,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
                         // digits, as Rails' `precision:` casts on assignment. It is a
                         // `normalize` with the type's truncation.
-                        let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(digits), .. }) = &pair.value else {
+                        let Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Int(digits),
+                            ..
+                        }) = &pair.value
+                        else {
                             return Err(Error::new(
                                 pair.value.span(),
                                 "`precision` takes a number of fractional digits, `precision = 3`",
@@ -2164,12 +2231,23 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     ("secure_token", Meta::Path(_)) => secure_token = Some(24),
                     ("secure_token", Meta::List(list)) => {
                         let mut length = 24usize;
-                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                        for inner in
+                            list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+                        {
                             match &inner {
-                                Meta::Path(path) if path.is_ident("initialize") => secure_initialize = true,
+                                Meta::Path(path) if path.is_ident("initialize") => {
+                                    secure_initialize = true
+                                }
                                 Meta::NameValue(pair) if pair.path.is_ident("length") => {
-                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
-                                        return Err(Error::new(pair.value.span(), "the token length is an integer"));
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Int(n),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "the token length is an integer",
+                                        ));
                                     };
                                     length = n.base10_parse()?;
                                     if length < 24 {
@@ -2281,7 +2359,9 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[soft_delete]` needs an `Option<Timestamp>` field",
         ));
     }
-    if soft_delete && (declared.is_some() || unmanaged || lock_version || key_attr || morph_attr.is_some()) {
+    if soft_delete
+        && (declared.is_some() || unmanaged || lock_version || key_attr || morph_attr.is_some())
+    {
         return Err(Error::new(
             field.span(),
             "`#[soft_delete]` is a plain deletion marker: not a managed timestamp, the key, a lock version or a `#[morph_to]`",
@@ -2330,7 +2410,14 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
-    if secure_token.is_some() && (generate.is_some() || key_attr || name == "id" || managed || lock_version || morph_attr.is_some()) {
+    if secure_token.is_some()
+        && (generate.is_some()
+            || key_attr
+            || name == "id"
+            || managed
+            || lock_version
+            || morph_attr.is_some())
+    {
         return Err(Error::new(
             field.span(),
             "`#[column(secure_token)]` is for a plain `String` column that does not also say `generate`",
@@ -2351,7 +2438,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 "`precision` is a normalizer of its own; it does not go with `normalize = ..`",
             ));
         }
-        let helper = if nullable { "truncate_to_opt" } else { "truncate_to" };
+        let helper = if nullable {
+            "truncate_to_opt"
+        } else {
+            "truncate_to"
+        };
         let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
@@ -2604,9 +2695,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[key]` contradicts `#[model(key = none)]`",
         ));
     }
-    if keys.len() > 1
-        || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty())
-    {
+    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
         return Err(Error::new(
             item.ident.span(),
             "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]` \
@@ -2615,14 +2704,12 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let key = keys.first().copied();
     if !composite.is_empty()
-        && let Some(relation) = relations
-            .iter()
-            .find(|r| {
-                !matches!(r.kind, RelationKind::BelongsTo)
-                    && r.foreign_key_rest.is_empty()
-                    && r.primary_key.is_none()
-                    && r.through.is_none()
-            })
+        && let Some(relation) = relations.iter().find(|r| {
+            !matches!(r.kind, RelationKind::BelongsTo)
+                && r.foreign_key_rest.is_empty()
+                && r.primary_key.is_none()
+                && r.through.is_none()
+        })
     {
         return Err(Error::new(
             relation.name.span(),
@@ -2901,8 +2988,7 @@ impl<'a> Generator<'a> {
         let morphs = self.morph_enums();
         let delegates = self.delegated_items()?;
         let context_enum = self.context_enum();
-        let params =
-            (self.params && self.writable && self.has_key()).then(|| self.params_struct());
+        let params = (self.params && self.writable && self.has_key()).then(|| self.params_struct());
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -2942,10 +3028,16 @@ impl<'a> Generator<'a> {
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty())
+        self.fields
+            .iter()
+            .chain(self.transients.iter())
+            .any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
             || self.relations.iter().any(|r| r.required.is_some())
-            || self.fields.iter().any(|f| matches!(&f.kind, FieldKind::Morph(m) if m.required.is_some()))
+            || self
+                .fields
+                .iter()
+                .any(|f| matches!(&f.kind, FieldKind::Morph(m) if m.required.is_some()))
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -3352,8 +3444,9 @@ impl<'a> Generator<'a> {
             }
         });
         let composite_columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
-        let ordered = (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
-            .then(|| quote!(impl #p::Ordered for #model {}));
+        let ordered =
+            (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
+                .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -4133,8 +4226,11 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let normalizers: Vec<&FieldInfo> =
-            self.fields.iter().filter(|f| f.normalize.is_some()).collect();
+        let normalizers: Vec<&FieldInfo> = self
+            .fields
+            .iter()
+            .filter(|f| f.normalize.is_some())
+            .collect();
         let normalized = (!normalizers.is_empty()).then(|| {
             let arms = normalizers.iter().map(|f| {
                 let column = &f.column;
@@ -4263,7 +4359,9 @@ impl<'a> Generator<'a> {
                     .iter()
                     .find(|f| f.ident == *id)
                     .map(|f| f.column.to_string())
-                    .ok_or_else(|| Error::new(id.span(), "`implicit_order` names a field of the model"))
+                    .ok_or_else(|| {
+                        Error::new(id.span(), "`implicit_order` names a field of the model")
+                    })
             })
             .collect::<std::result::Result<Vec<_>, _>>();
         let implicit_names = match implicit_names {
@@ -4857,9 +4955,15 @@ impl<'a> Generator<'a> {
                 // A composite link (D206): `foreign_key = (a, b)` names the foreign-key fields in
                 // the key order of the table they point at.
                 if relation.morph_as.is_some() {
-                    return Err(Error::new(name.span(), "`foreign_key = (..)` does not combine with `as`"));
+                    return Err(Error::new(
+                        name.span(),
+                        "`foreign_key = (..)` does not combine with `as`",
+                    ));
                 }
-                let mut fks = vec![relation.foreign_key.clone().expect("a composite link has a first field")];
+                let mut fks = vec![relation
+                    .foreign_key
+                    .clone()
+                    .expect("a composite link has a first field")];
                 fks.extend(relation.foreign_key_rest.iter().cloned());
                 let n = fks.len();
                 let arity = |what: &str, columns: Tokens| {
@@ -4889,16 +4993,23 @@ impl<'a> Generator<'a> {
                             "`primary_key` over a composite foreign key is not built: the link follows the target's key",
                         ));
                     }
-                    checks.push(arity("the target", quote!(<#target as #p::Keyed>::KEY_COLUMNS)));
-                    let card = if nullable { quote!(#p::OptionalOne) } else { quote!(#p::One) };
+                    checks.push(arity(
+                        "the target",
+                        quote!(<#target as #p::Keyed>::KEY_COLUMNS),
+                    ));
+                    let card = if nullable {
+                        quote!(#p::OptionalOne)
+                    } else {
+                        quote!(#p::One)
+                    };
                     let rest = columns[1..].iter().enumerate().map(|(i, c)| {
                         let i = i + 1;
                         quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
                     });
                     let first = &columns[0];
-                    let parts = fks.iter().map(|fk| {
-                        quote!(#p::KeyField::key_option(&__source.#fk)?)
-                    });
+                    let parts = fks
+                        .iter()
+                        .map(|fk| quote!(#p::KeyField::key_option(&__source.#fk)?));
                     (
                         card,
                         quote!(<#target as #p::Keyed>::Key),
@@ -4926,26 +5037,37 @@ impl<'a> Generator<'a> {
                         quote!(#p::OptionalOne)
                     };
                     // The owner's side: its key, or the `primary_key = (..)` fields.
-                    let (from_first, from_rest, key_ty, source_key) = if let Some(pk) = &relation.primary_key {
+                    let (from_first, from_rest, key_ty, source_key) = if let Some(pk) =
+                        &relation.primary_key
+                    {
                         let mut pks = vec![pk.clone()];
                         pks.extend(relation.primary_key_rest.iter().cloned());
                         if pks.len() != n {
-                            return Err(Error::new(pk.span(), "`primary_key` and `foreign_key` name a different number of fields"));
+                            return Err(Error::new(
+                                pk.span(),
+                                "`primary_key` and `foreign_key` name a different number of fields",
+                            ));
                         }
                         let mut columns = Vec::new();
                         let mut types = Vec::new();
                         for f in &pks {
                             let Some(field) = self.fields.iter().find(|x| &x.ident == f) else {
-                                return Err(Error::new(f.span(), format!("`primary_key = {f}` needs a field `{f}` on this model")));
+                                return Err(Error::new(
+                                    f.span(),
+                                    format!(
+                                        "`primary_key = {f}` needs a field `{f}` on this model"
+                                    ),
+                                ));
                             };
                             columns.push(field.column.clone());
                             types.push(field.ty.clone());
                         }
                         let first = columns[0].clone();
                         let rest: Vec<Tokens> = columns[1..].iter().map(|c| quote!(#c)).collect();
-                        let parts = pks.iter().zip(&types).map(|(f, ty)| {
-                            quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?)
-                        });
+                        let parts = pks
+                            .iter()
+                            .zip(&types)
+                            .map(|(f, ty)| quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?));
                         (
                             quote!(#first),
                             rest,
@@ -4953,8 +5075,13 @@ impl<'a> Generator<'a> {
                             quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         )
                     } else {
-                        checks.push(arity("this model", quote!(<#model as #p::Keyed>::KEY_COLUMNS)));
-                        let rest: Vec<Tokens> = (1..n).map(|i| quote!(<#model as #p::Keyed>::KEY_COLUMNS[#i])).collect();
+                        checks.push(arity(
+                            "this model",
+                            quote!(<#model as #p::Keyed>::KEY_COLUMNS),
+                        ));
+                        let rest: Vec<Tokens> = (1..n)
+                            .map(|i| quote!(<#model as #p::Keyed>::KEY_COLUMNS[#i]))
+                            .collect();
                         (
                             quote!(<#model as #p::Keyed>::KEY_COLUMNS[0]),
                             rest,
@@ -5183,7 +5310,9 @@ impl<'a> Generator<'a> {
                             let Some(field) = self.fields.iter().find(|f| &f.ident == pk) else {
                                 return Err(Error::new(
                                     pk.span(),
-                                    format!("`primary_key = {pk}` needs a field `{pk}` on this model"),
+                                    format!(
+                                        "`primary_key = {pk}` needs a field `{pk}` on this model"
+                                    ),
                                 ));
                             };
                             let (fty, col) = (&field.ty, &field.column);
@@ -5257,7 +5386,10 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
-            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
+            let owner_scoped_const = relation
+                .scope_with
+                .as_ref()
+                .map(|_| quote! { const OWNER_SCOPED: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -5327,7 +5459,10 @@ impl<'a> Generator<'a> {
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
             let active_flag = !relation.counter_inactive;
-            let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+            let counter_fn = match (
+                &relation.counter_cache,
+                relation.kind == RelationKind::HasMany,
+            ) {
                 (Some(column), true) => quote! {
                     const COUNTER_ACTIVE: bool = #active_flag;
                     fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
@@ -5340,7 +5475,10 @@ impl<'a> Generator<'a> {
                 _ => quote! {},
             };
             let active = !relation.counter_inactive;
-            let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+            let counted = match (
+                &relation.counter_cache,
+                relation.kind == RelationKind::HasMany,
+            ) {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
                         const ACTIVE: bool = #active;
@@ -5449,10 +5587,16 @@ impl<'a> Generator<'a> {
                         let via = if relation.source_type.is_some() {
                             quote!(#p::MorphVia)
                         } else {
-                            let source_name = relation.source.clone().unwrap_or_else(|| match relation.kind {
-                                RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
-                                _ => name.clone(),
-                            });
+                            let source_name =
+                                relation
+                                    .source
+                                    .clone()
+                                    .unwrap_or_else(|| match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    });
                             let hash = rel_hash(&source_name.unraw().to_string());
                             quote!(<<#through as #p::Relation>::Target as #p::RelOf<#hash>>::Rel)
                         };
@@ -5797,11 +5941,15 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let eq_arms = morph.targets.iter().map(|target| {
-            let variant = &target.variant;
-            let stored = &target.stored;
-            quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
-        }).collect::<Vec<_>>();
+        let eq_arms = morph
+            .targets
+            .iter()
+            .map(|target| {
+                let variant = &target.variant;
+                let stored = &target.stored;
+                quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
+            })
+            .collect::<Vec<_>>();
         let key_lists: Vec<Ident> = (0..morph.targets.len())
             .map(|i| format_ident!("__keys_{}", i))
             .collect();
@@ -5818,15 +5966,15 @@ impl<'a> Generator<'a> {
             let variant = &target.variant;
             quote! { #key_enum::#variant(__id) => #list.push(::core::clone::Clone::clone(__id)) }
         }).collect();
-        let fetch: Vec<Tokens> =
-            morph
-                .targets
-                .iter()
-                .zip(key_lists.iter().zip(&maps))
-                .map(|(target, (list, map))| {
-                    let ty = &target.ty;
-                    quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
-                }).collect();
+        let fetch: Vec<Tokens> = morph
+            .targets
+            .iter()
+            .zip(key_lists.iter().zip(&maps))
+            .map(|(target, (list, map))| {
+                let ty = &target.ty;
+                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+            })
+            .collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
             let ty = &target.ty;
@@ -5843,14 +5991,19 @@ impl<'a> Generator<'a> {
         }).collect::<Vec<_>>();
 
         let optional_ident = format_ident!("{}_optional", ident.unraw());
-        let attach_optional = morph.targets.iter().zip(&maps).map(|(target, map)| {
-            let variant = &target.variant;
-            quote! {
-                #key_enum::#variant(__id) => #map
-                    .get(__id)
-                    .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
-            }
-        }).collect::<Vec<_>>();
+        let attach_optional = morph
+            .targets
+            .iter()
+            .zip(&maps)
+            .map(|(target, map)| {
+                let variant = &target.variant;
+                quote! {
+                    #key_enum::#variant(__id) => #map
+                        .get(__id)
+                        .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
+                }
+            })
+            .collect::<Vec<_>>();
 
         let nullable = field.nullable;
         let value_ty = if nullable {
@@ -6375,8 +6528,11 @@ impl<'a> Generator<'a> {
             .map(|f| &f.ident)
             .chain(self.transients.iter().map(|f| &f.ident))
             .chain(self.relations.iter().map(|r| &r.name));
-        let transient_names: Vec<String> =
-            self.transients.iter().map(|f| f.ident.unraw().to_string()).collect();
+        let transient_names: Vec<String> = self
+            .transients
+            .iter()
+            .map(|f| f.ident.unraw().to_string())
+            .collect();
         let attribute_names = (!transient_names.is_empty()).then(|| {
             quote! {
                 /// The column names, then the attributes no column backs (`#[transient]`): Rails
@@ -6433,7 +6589,10 @@ impl<'a> Generator<'a> {
                 Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
             })
             .collect();
-        let initial_tokens: Vec<Tokens> = initial_tokens.into_iter().chain(transient_initial).collect();
+        let initial_tokens: Vec<Tokens> = initial_tokens
+            .into_iter()
+            .chain(transient_initial)
+            .collect();
         let create = self.writable.then(|| {
             quote! {
                 /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
@@ -6720,7 +6879,8 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let normalize_impl = (!normalize_fns.is_empty()).then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
+        let normalize_impl = (!normalize_fns.is_empty())
+            .then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
         quote! {
             #normalize_impl
             #(#tokens)*
@@ -6959,7 +7119,8 @@ impl<'a> Generator<'a> {
         });
         let generated: Vec<Tokens> = generated.chain(tokens).collect();
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
-        let normalized_values = normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
+        let normalized_values =
+            normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
         let ctx_enum = self.context_enum_name();
         let context_new = self.has_rules().then(|| {
             quote! {
@@ -8099,17 +8260,21 @@ impl<'a> Generator<'a> {
                 let ty = &target.ty;
                 quote! { #variant(#ty) }
             });
-            let conversions = morph.targets.iter().filter(|_| !morph.no_from).map(|target| {
-                let variant = &target.variant;
-                let ty = &target.ty;
-                quote! {
-                    impl ::core::convert::From<<#ty as #p::Keyed>::Key> for #key_enum {
-                        fn from(id: <#ty as #p::Keyed>::Key) -> Self {
-                            #key_enum::#variant(id)
+            let conversions = morph
+                .targets
+                .iter()
+                .filter(|_| !morph.no_from)
+                .map(|target| {
+                    let variant = &target.variant;
+                    let ty = &target.ty;
+                    quote! {
+                        impl ::core::convert::From<<#ty as #p::Keyed>::Key> for #key_enum {
+                            fn from(id: <#ty as #p::Keyed>::Key) -> Self {
+                                #key_enum::#variant(id)
+                            }
                         }
                     }
-                }
-            });
+                });
             out.push(quote! {
                 /// The record a polymorphic reference points at: the model and its key.
                 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
