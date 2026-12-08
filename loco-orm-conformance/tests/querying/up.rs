@@ -9,10 +9,23 @@ fn gap(slug: &str) -> bool {
 
 #[tokio::test]
 async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises() {
-    if gap("composite-keys") {
-        return;
-    }
-    unreachable!("known gap: composite-keys");
+    use loco_orm_conformance::ar::cr::CrOrder;
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `cpk_groceries_order_1`: `Cpk::Order.where(id: subquery.select(:id))`. A subquery that
+    // selects nothing (`where(id: subquery)`, Rails' ArgumentError "Cannot map composite primary
+    // key [..] to id") does not compile: `in_query` takes a select of one column (probe
+    // `ck_subquery_no_select`).
+    let subquery = CrOrder::query()
+        .filter_keys([(979_687_674, 885_633_525)])
+        .select(CrOrder::id);
+    let rows = CrOrder::query()
+        .filter(CrOrder::id.in_query(subquery))
+        .order_by(CrOrder::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L970", &rows);
 }
 
 // ---- real ports (D212) ---------------------------------------------------------------------------

@@ -50,6 +50,7 @@ mod secure_token {}
 mod signed_id {}
 /// `timestamp_test.rb`: 44 manifest rows, 23 `port`.
 mod timestamp;
+mod au_gaps;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.
