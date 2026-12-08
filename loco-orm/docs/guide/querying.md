@@ -5511,6 +5511,19 @@ let ids = Post::filter(Post::tags_count.gt(1))
 `SELECT .. FROM (<select>) AS "shape"`, where `Shape` is a shape model (as for `Query::cte`) whose fields are the
 select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
 
+**Joining a select under an alias.** `join_derived::<Shape, _, _, _>(select, condition)` and `left_join_derived` read
+`JOIN (<select>) AS "shape" ON ..` (Rails `posts.join(counts.as("counts")).on(..)`); `Shape`'s fields are the select's row,
+and its columns can be read in the condition and the projection (they are `Option` after a left join).
+
+```rust,ignore
+let counts = Comment::query().group_by(Comment::post_id)
+    .select((count().as_(Tally::n), Comment::post_id.as_(Tally::post)));
+let rows = Post::query()
+    .join_derived::<Tally, _, _, _>(counts, Tally::post.eq(Post::id))
+    .order_by(Post::id.asc())
+    .select((Post::title, Tally::n)).all(&db).await?;   // posts with comments, and their counts
+```
+
 **A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
 `loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
 const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
