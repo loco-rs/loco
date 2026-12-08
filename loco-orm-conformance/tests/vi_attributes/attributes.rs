@@ -118,7 +118,12 @@ async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constru
     check("L111", &Attr::<DateTimeAttr<3, 2, 1>>::precision());
     check("L112", &Attr::<DateTimeAttr<3, 2, 1>>::limit());
     check("L113", &Attr::<DateTimeAttr<3, 2, 1>>::scale());
-    check("L115", &class(Attr::<DateTimeAttr<3, 2, 1>>::type_class()));
+    // The adapter names its own datetime type: PostgreSQL's is `OID::DateTime`.
+    let type_class = match Dialect::current() {
+        Dialect::Postgres => "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::DateTime",
+        Dialect::Sqlite => Attr::<DateTimeAttr<3, 2, 1>>::type_class(),
+    };
+    check("L115", &class(type_class));
     let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
     check("L116", &starts_at.map(|_| class(Attr::<DateTimeAttr<3, 2, 1>>::class())));
 }

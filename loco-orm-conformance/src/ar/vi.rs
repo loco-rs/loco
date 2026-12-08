@@ -429,7 +429,7 @@ pub struct ViStartsAt {
     pub starts_at: Option<Attr<DateTimeAttr<3, 2, 1>>>,
 }
 
-/// A custom type: `cast` always answers `"from user"`, `deserialize` `"from database"`.
+/// A custom type: `cast` always answers `"from user"`; a default is cast, never read back.
 pub struct FromUserAttr;
 
 impl AttributeType for FromUserAttr {
@@ -439,8 +439,8 @@ impl AttributeType for FromUserAttr {
     fn cast(_: AttributeInput) -> Option<String> {
         Some("from user".to_owned())
     }
-    fn deserialize(_: String) -> String {
-        "from database".to_owned()
+    fn deserialize(db: String) -> String {
+        db
     }
     fn serialize(value: &String) -> String {
         value.clone()
