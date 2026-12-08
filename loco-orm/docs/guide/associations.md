@@ -67,7 +67,27 @@ let author: Author = Author::find(book.author_id, db).await?;
 ```
 
 The relation is required when the key field is `Id<Author>` and optional when it is
-`Option<Id<Author>>`; there is no separate `optional: true`. Migration:
+`Option<Id<Author>>`; there is no separate `optional: true`. A nullable key can still demand
+a parent that exists, as Rails' `belongs_to` does by default: `required` adds "Author must exist" to a
+save whose key is `NULL` or names no row. The parent is looked up by one `SELECT` when the key is new
+or changed, and not when it did not move; `required = always` looks every time
+(`belongs_to_required_validates_foreign_key`). A composite foreign key works the same way.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::Author;
+
+#[model]
+#[belongs_to(author: Author, foreign_key = author_id, required)]
+pub struct Draft {
+    pub id: Id<Draft>,
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+}
+```
+
+Migration:
 
 ```rust
 use loco_orm::migrate::prelude::*;

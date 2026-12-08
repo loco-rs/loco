@@ -270,7 +270,7 @@ impl loco_orm_conformance::ser::Ser for Described {
             self.0
                 .iter()
                 .map(|r| {
-                    serde_json::json!({"__reflection": r.kind, "name": r.name, "active_record": "Pirate"})
+                    serde_json::json!({"__reflection": r.kind, "name": r.name, "active_record": r.model})
                 })
                 .collect(),
         )

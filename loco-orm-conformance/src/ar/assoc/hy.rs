@@ -300,9 +300,11 @@ pub mod refl {
     use loco_orm::Model;
 
     use crate::ar::assoc::a2::{Bird, Parrot, Ship};
+    use crate::ar::assoc::e4::Matey;
+    use crate::schema::b::Bulb;
 
-    /// `Pirate` (`pirate.rb`): the relations `reflect_on_all_autosave_associations` reads. The
-    /// autosave ones are those `accepts_nested_attributes_for` makes; the rest carry no option.
+    /// `Pirate` (`pirate.rb`): all 19 of its relations, in the file's order. The autosave ones are
+    /// those `accepts_nested_attributes_for` makes; the rest carry no option.
     #[model(table = "pirates")]
     #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
     #[belongs_to(non_validated_parrot: Parrot, foreign_key = parrot_id)]
@@ -311,6 +313,8 @@ pub mod refl {
     #[has_and_belongs_to_many(parrots_with_method_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
     #[has_and_belongs_to_many(parrots_with_proc_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
     #[has_and_belongs_to_many(autosaved_parrots: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_many(treasures: Treasure, as = looter)]
+    #[has_many(treasure_estimates: PriceEstimate, through = treasures, source = price_estimates)]
     #[has_one(ship: Ship, foreign_key = pirate_id, autosave)]
     #[has_one(update_only_ship: Ship, foreign_key = pirate_id, autosave)]
     #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
@@ -318,11 +322,39 @@ pub mod refl {
     #[has_many(birds_with_method_callbacks: Bird, foreign_key = pirate_id, autosave)]
     #[has_many(birds_with_proc_callbacks: Bird, foreign_key = pirate_id, autosave)]
     #[has_many(birds_with_reject_all_blank: Bird, foreign_key = pirate_id, autosave)]
+    #[has_one(foo_bulb: Bulb, foreign_key = car_id, scope = |q| q.filter(Bulb::name.eq("foo")))]
+    #[has_many(mateys: Matey, foreign_key = pirate_id)]
+    #[has_one(attacker_matey: Matey, foreign_key = target_id)]
     pub struct Pirate {
         pub id: Id<Pirate>,
         pub parrot_id: Option<Id<Parrot>>,
     }
     crate::ser_model!(Pirate);
+
+    /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_many :price_estimates, as: :estimate_of`.
+    #[model(table = "treasures")]
+    #[has_many(price_estimates: PriceEstimate, as = estimate_of)]
+    pub struct Treasure {
+        pub id: Id<Treasure>,
+        pub name: Option<String>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[morph_to(Pirate)]
+        pub looter: Looter,
+        pub ship_id: Option<i64>,
+    }
+    crate::ser_model!(Treasure);
+
+    /// `PriceEstimate`: `belongs_to :estimate_of, polymorphic: true`.
+    #[model(table = "price_estimates")]
+    pub struct PriceEstimate {
+        pub id: Id<PriceEstimate>,
+        #[morph_to(Treasure)]
+        pub estimate_of: EstimateOf,
+        pub price: Option<i32>,
+        pub currency: Option<String>,
+    }
+    crate::ser_model!(PriceEstimate);
 
     /// `Client`: the target of `Firm`'s relations (table `companies`).
     #[model(table = "companies")]
@@ -354,3 +386,19 @@ pub mod refl {
     }
     crate::ser_model!(Firm);
 }
+
+// ---- `belongs_to_associations_test.rb`: a required parent (D260) --------------------------------
+
+use crate::ar::cr::{CrAuthor, CrOrder};
+
+/// `Cpk::BookWithRequiredOrder`: `belongs_to :order, foreign_key: [:shop_id, :order_id], required`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), required)]
+pub struct BookWithRequiredOrder {
+    pub author_id: Id<CrAuthor>,
+    pub id: i32,
+    pub title: Option<String>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(BookWithRequiredOrder);

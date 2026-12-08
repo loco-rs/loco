@@ -712,6 +712,9 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
+    /// a save checks the parent exists; `always` also when the key did not change.
+    required: Option<bool>,
     /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
     /// `valid_with(Relation.holding(..))`.
     size: Option<(Option<Expr>, Option<Expr>)>,
@@ -837,6 +840,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        required: None,
         size: None,
         callbacks: Vec::new(),
         nested: None,
@@ -875,6 +879,19 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(
                         other.span(),
                         "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
+            "required" if kind == RelationKind::BelongsTo => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required = flag.value.then_some(false),
+                Expr::Path(path) if path.path.is_ident("always") => decl.required = Some(true),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`required` is a flag, or `required = always` to check the parent when the key did not change",
                     ))
                 }
             },
@@ -2467,7 +2484,9 @@ impl<'a> Generator<'a> {
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
+        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty())
+            || !self.validators.is_empty()
+            || self.relations.iter().any(|r| r.required.is_some())
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -3321,7 +3340,36 @@ impl<'a> Generator<'a> {
                     quote! { if __d.__in_context(0u64 #(#masks)*) #call }
                 });
             }
-            let query_blocks = blocks_of(true);
+            let mut query_blocks = blocks_of(true);
+            // `belongs_to .. required` (D260): the parent exists, checked with the other query rules.
+            for r in self.relations.iter().filter(|r| r.required.is_some()) {
+                let always = r.required == Some(true);
+                let target = &r.target;
+                let name = r.name.to_string();
+                let columns = r.foreign_key.iter().chain(r.foreign_key_rest.iter());
+                let scope = r.scope.as_ref().map_or_else(
+                    || quote! { ::core::option::Option::None },
+                    |scope| {
+                        quote! { ::core::option::Option::Some({
+                            let __s: fn(#p::Query<#target>) -> #p::Query<#target> = #scope;
+                            __s
+                        }) }
+                    },
+                );
+                query_blocks.push(quote! {
+                    if #p::parent_missing::<Self, #target, _>(
+                        __d,
+                        __db,
+                        &[#(#krate::validate::column_name(Self::#columns)),*],
+                        #always,
+                        #scope,
+                    )
+                    .await?
+                    {
+                        __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
+                    }
+                });
+            }
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
                     const QUERY_RULES: bool = true;
