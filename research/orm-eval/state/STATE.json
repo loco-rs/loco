@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "v74 GREEN (MI 940057d2, NQ be85e5c, EP d2120faf). Units relaunched (11 sessions, coord/UNITS.md). Next: verify 75 queue (MS d8eb287a, VI f4526748, HY, SC, BM after review); then D253 IN_SCOPE misc/serialization.",
+  "step": "verify 75 green (MS d8eb287a, VI f4526748); next: D270 IN_SCOPE, verify 76 (MI b7d11214, VI bd81b353, HY)",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 74,
+  "last_green": 75,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -749,6 +749,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D270",
+  "next_decision": "D275",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

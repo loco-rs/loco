@@ -878,7 +878,7 @@ impl<M: Model, S, G> Grouped<M, S, G> {
 }
 ```
 
-A projection is one expression or a tuple of up to 16; its output is the tuple of
+A projection is one expression or a tuple of up to 16 (D247: 9 to 16 built; std's `Debug`, `PartialEq` and `Clone` stop at 12-tuples, so the rows of a 13 to 16 entry projection cannot be `assert_eq!`'d or `{:?}`'d as a whole); its output is the tuple of
 their Rust types, `Option<T>` where the expression is nullable or comes from a
 left-joined model:
 

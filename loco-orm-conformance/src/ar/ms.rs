@@ -74,11 +74,15 @@ crate::ser_model!(MsComment);
 pub struct MsDeveloper {
     pub id: Id<MsDeveloper>,
     pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
 }
 crate::ser_model!(MsDeveloper);
 
 /// `Project`.
 #[model(table = "projects")]
+#[has_and_belongs_to_many(developers: MsDeveloper, join_table = "developers_projects",
+    foreign_key = "project_id", association_foreign_key = "developer_id")]
 pub struct MsProject {
     pub id: Id<MsProject>,
     pub name: Option<String>,
@@ -127,3 +131,14 @@ impl MsCompany {
     /// `alias_attribute :new_name, :name`.
     pub const new_name: ms_company::name = ms_company::name;
 }
+
+/// `Category` (`category.rb`): `has_and_belongs_to_many :posts_grouped_by_title,
+/// -> { group("title").select("title") }, class_name: "Post"` reads these posts.
+#[model(table = "categories")]
+#[has_and_belongs_to_many(posts: MsPost, join_table = "categories_posts",
+    foreign_key = "category_id", association_foreign_key = "post_id")]
+pub struct MsCategory {
+    pub id: Id<MsCategory>,
+    pub name: String,
+}
+crate::ser_model!(MsCategory);
