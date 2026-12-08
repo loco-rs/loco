@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 82 green (KQ, AT r6, BM, MS, process fixes D390 merged; v81 failed only on a ui stderr drift, fixed b593ac53b); next: AT r7 (d3b8b2b2 accepted) merges base, precheck, verify",
+ "step": "verify 83 green (AT r7 9deff87b merged, precheck fix D391, wave 2 briefs); next: launch wave 2 units AG AH QR BE SR TG from this base; run cargo fmt on loco-orm/src/ast.rs (V0 fmt report-only diff)",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 82,
+ "last_green": 83,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
