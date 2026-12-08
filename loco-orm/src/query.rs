@@ -256,7 +256,7 @@ where
 
     fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
         let include = self.__into_include();
-        crate::load::Load::eager_joins(&include, ast);
+        crate::load::Load::eager_joins(&include, ast, None);
         (include, loads)
     }
 }
@@ -329,7 +329,7 @@ where
 
     fn apply(self, ast: &mut SelectAst, left: bool) {
         ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(ast, left, true, None);
+        crate::load::push_forward_joins::<R>(ast, left, true, None, None, None);
     }
 }
 
@@ -2850,7 +2850,7 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
     let changed = draft.record().is_none()
-        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
+        || columns.iter().chain(also_changed).any(|c| draft.__changes(c));
     if !changed && !always {
         return Ok(false);
     }

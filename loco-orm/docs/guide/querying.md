@@ -5550,10 +5550,15 @@ joined statement. Links with a polymorphic type, a composite key or a scope that
 Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
 condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
 (`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
-twice is refused (use `eager_load_as` for one self-join).
+twice is read under an alias, as Rails' `alias_tracker` names it: `<relation>_<parent table>`, then `_2`, `_3`
+(`Shop::query().eager_load(Shop::items.eager_load(Item::tags)).eager_load(Shop::north_items.eager_load(Item::tags))`
+reads `items` a second time as `"north_items_shops"` and the `tags` under it as `"tags_items"`; each branch is
+read from its own join).
+A typed column names the first visit; a filter on the second visit is not addressable (use `eager_load_as` for a
+self-join of the root).
 
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
 
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 

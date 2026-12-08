@@ -848,7 +848,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
     left: bool,
     alias_target: bool,
     deleted: Option<Deleted>,
-) {
+    from: Option<&'static str>,
+    target_alias: Option<&'static str>,
+) -> &'static str {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
     // A table the chain reaches again (the source table, or one a join already brought in)
@@ -866,7 +868,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // whose links carry scope joins shares a prefix: two unrelated relations over one table keep
     // their own joins, which D190's table-name collisions rely on (D214).
     let mut skip = 0;
-    let mut resume = hops.first().map_or(ast.table, |hop| hop.from_table);
+    let mut resume = from.unwrap_or_else(|| hops.first().map_or(ast.table, |hop| hop.from_table));
     {
         let mut from_name = resume;
         let mut found: Vec<usize> = Vec::new();
@@ -895,7 +897,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
                 }
             }
             if found.len() == hops.len() {
-                return;
+                return ast.joins[found[found.len() - 1]].alias.unwrap_or(hops[hops.len() - 1].to_table);
             }
             skip = found.len();
             resume = from_name;
@@ -911,9 +913,14 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // A join (not the source table) already reads the target's table: `join` and `left_join`
     // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
-    if target_taken && alias_target && names.last().is_some_and(|last| *last != ast.table) {
+    // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
+    // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    if target_taken
+        && (alias_target || target_alias.is_some())
+        && names.last().is_some_and(|last| *last != ast.table)
+    {
         if let Some(at) = names.len().checked_sub(1) {
-            names[at] = fresh_alias(hops[at].to_table, &used);
+            names[at] = target_alias.unwrap_or_else(|| fresh_alias(hops[at].to_table, &used));
         }
         target_taken = false;
     }
@@ -922,7 +929,13 @@ pub(crate) fn push_forward_joins<R: Relation>(
     }
     for at in (skip..hops.len().saturating_sub(1)).rev() {
         if used.contains(&hops[at].to_table) {
-            names[at] = fresh_alias(hops[at].to_table, &used);
+            // An eager load names a chain link as Rails does, `<table>_<parent>_join`
+            // (`developers_projects_projects_join`); the other joins keep `table_n`.
+            names[at] = if target_alias.is_some() {
+                chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
+            } else {
+                fresh_alias(hops[at].to_table, &used)
+            };
         }
         used.push(names[at]);
     }
@@ -972,6 +985,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
         from_name = name;
     }
+    from_name
 }
 
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
@@ -1132,8 +1146,10 @@ fn scope_mixed_term(hop: &Hop) -> Option<&'static str> {
         .then_some(MIXED_SCOPE_TERM)
 }
 
-/// The longest alias Postgres accepts (`table_alias_length`); SQLite takes more, but one spelling
-/// serves both dialects.
+/// The longest alias Postgres accepts (`table_alias_length`, 63). SQLite takes 64 (Rails'
+/// `max_identifier_length`), but an eager load's joins are named when the query is built, before
+/// any database is known, so one spelling serves both: the two differ only for an alias of
+/// exactly 64 bytes or more (GAPS-PP `alias-length-sqlite`).
 const ALIAS_LENGTH: usize = 63;
 
 /// Rails' `AliasTracker#aliased_table_for` name for a table read again: `base` cut to the alias
@@ -1159,6 +1175,13 @@ fn rails_alias(base: &str, taken: &[&'static str]) -> &'static str {
         }
         count += 1;
     }
+}
+
+/// The name Rails gives a `through` / habtm chain link whose table is taken
+/// (`join_dependency.rb`'s `table_alias_for(reflection, parent, true)`): `<table>_<parent>_join`,
+/// the parent being the table the whole link starts from.
+fn chain_link_alias(table: &str, parent: &str, taken: &[&'static str]) -> &'static str {
+    rails_alias(&format!("{table}_{parent}_join"), taken)
 }
 
 /// Rails' `reflection.plural_name` of `R`: a collection's name is plural already, a singular
@@ -1901,7 +1924,7 @@ pub trait Load<M: Model>: Send + Sync + 'static {
     }
     /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
     #[doc(hidden)]
-    fn eager_joins(&self, _ast: &mut SelectAst) {}
+    fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     /// As [`Load::load`], when the parent statement carried [`Load::eager_columns`]: `rows`
     /// are the statement's rows, `groups[i]` the rows of parent `i`, and this load's columns
     /// start at `offset`.
@@ -1947,7 +1970,7 @@ pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn eager_many(&self) -> bool;
     #[doc(hidden)]
-    fn eager_joins(&self, ast: &mut SelectAst);
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>);
     #[doc(hidden)]
     fn load_rows<E: Executor>(
         &self,
@@ -1989,7 +2012,7 @@ impl<M: Model> LoadSet<M> for () {
     fn eager_many(&self) -> bool {
         false
     }
-    fn eager_joins(&self, _ast: &mut SelectAst) {}
+    fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     fn load_rows<E: Executor>(
         &self,
         parents: &[M],
@@ -2049,9 +2072,9 @@ where
     fn eager_many(&self) -> bool {
         self.0.eager_many() || self.1.eager_many()
     }
-    fn eager_joins(&self, ast: &mut SelectAst) {
-        self.0.eager_joins(ast);
-        self.1.eager_joins(ast);
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.eager_joins(ast, from);
+        self.1.eager_joins(ast, from);
     }
     fn load_rows<E: Executor>(
         &self,
@@ -2148,8 +2171,8 @@ where
     fn eager_many(&self) -> bool {
         self.0.eager_many()
     }
-    fn eager_joins(&self, ast: &mut SelectAst) {
-        self.0.eager_joins(ast);
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.eager_joins(ast, from);
     }
     fn load_rows<E: Executor>(
         &self,
@@ -2216,6 +2239,9 @@ pub struct Include<R: Relation, N = ()> {
     joined: bool,
     /// The alias the joined target is read under (`Query::eager_load_as`, D214).
     alias: Option<&'static str>,
+    /// The alias a nested `eager_load` chose for a table the statement already read (Rails'
+    /// `alias_tracker`, EP D248); set once, when the joins are pushed.
+    auto_alias: std::sync::OnceLock<&'static str>,
     /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
     pool: Vec<R::Target>,
     /// The relation's links, built on first use: a default scope is a function, and one preload
@@ -2233,6 +2259,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             order: self.order.clone(),
             joined: self.joined,
             alias: self.alias,
+            auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
             hops: self.hops.clone(),
             _relation: PhantomData,
@@ -2251,6 +2278,7 @@ impl<R: Relation> Include<R, ()> {
             order: Vec::new(),
             joined: false,
             alias: None,
+            auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
             hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
@@ -2278,6 +2306,12 @@ impl<R: Relation> Include<R, ()> {
 }
 
 impl<R: Relation, N> Include<R, N> {
+    /// The alias the joined target is read under: the one asked for, or the one a repeated table
+    /// was given.
+    fn read_alias(&self) -> Option<&'static str> {
+        self.alias.or_else(|| self.auto_alias.get().copied())
+    }
+
     /// Also join a relation of the target rows into the same statement (`eager_load` of an
     /// `eager_load`: Rails' `JoinDependency` over `includes(a: :b)` with `references`). The
     /// query's scope gains the nested target.
@@ -2294,6 +2328,7 @@ impl<R: Relation, N> Include<R, N> {
             order: self.order,
             joined: self.joined,
             alias: self.alias,
+            auto_alias: self.auto_alias,
             pool: self.pool,
             hops: self.hops,
             _relation: PhantomData,
@@ -2322,6 +2357,7 @@ impl<R: Relation, N> Include<R, N> {
             order: self.order,
             joined: self.joined,
             alias: self.alias,
+            auto_alias: self.auto_alias,
             pool: self.pool,
             hops: self.hops,
             _relation: PhantomData,
@@ -2441,13 +2477,13 @@ where
             return Vec::new();
         }
         let mut columns = model_columns::<R::Target>();
-        if let Some(alias) = self.alias {
+        if let Some(alias) = self.read_alias() {
             columns = <R::Target as Model>::COLUMNS
                 .iter()
                 .map(|c| Node::column(alias, c.name))
                 .collect();
         }
-        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(self.alias))));
+        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(self.read_alias()))));
         columns.extend(self.nested.eager_columns());
         columns
     }
@@ -2456,7 +2492,7 @@ where
         self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
     }
 
-    fn eager_joins(&self, ast: &mut SelectAst) {
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
         if self.joined && self.alias.is_none() {
             // Every level of the tree is a join: a filter, order or pool on it is not one, and a
             // scope that reads the owner cannot be joined.
@@ -2472,8 +2508,27 @@ where
                     R::NAME
                 ));
             }
-            push_forward_joins::<R>(ast, true, false, self.deleted);
-            self.nested.eager_joins(ast);
+            // The target's table is one the statement already reads (a tree that reaches it by
+            // two paths): it is joined under Rails' alias, and what hangs off it follows.
+            let hops = R::hops();
+            // The alias candidate is `<plural_name>_<parent table>`, the parent being the table the
+            // link starts from (`reflection.alias_candidate(parent.table_name)`), not a join
+            // table a `through` or habtm chain passes on the way. A root table that is read again
+            // is not aliased (typed columns name it), so it gets no candidate.
+            let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
+                let mut taken: Vec<&'static str> = vec![ast.table];
+                taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+                (taken.contains(&last.to_table) && last.to_table != ast.table).then(|| {
+                    rails_alias(&format!("{}_{}", plural_name::<R>(), first.from_table), &taken)
+                })
+            });
+            let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
+            // Set once: the joins of a query are built once, when `eager_load` adds the include,
+            // against that query's own tables, so the name cannot go stale for another statement.
+            if hops.last().is_some_and(|last| last.to_table != name) {
+                let _ = self.auto_alias.set(name);
+            }
+            self.nested.eager_joins(ast, Some(name));
         }
     }
 
@@ -3714,6 +3769,25 @@ mod scope_join_tests {
         assert_eq!(third, "shops_items_2");
         taken.push(third);
         assert_eq!(rails_alias("shops_items", &taken), "shops_items_3");
+    }
+
+    /// `Project.developers` (habtm) read after `Mentor.developers`: Rails names the target
+    /// `developers_projects` (`<plural_name>_<parent table>`, the parent is `projects`, not the
+    /// join table) and the join table, now taken by it, `developers_projects_projects_join`
+    /// (`<table>_<parent>_join`); a second read of either gets `_2`.
+    #[test]
+    fn a_habtm_chain_is_named_from_its_parent_table() {
+        let mut taken: Vec<&'static str> = vec!["projects", "mentors", "developers"];
+        let target = rails_alias("developers_projects", &taken);
+        assert_eq!(target, "developers_projects");
+        taken.push(target);
+        let link = chain_link_alias("developers_projects", "projects", &taken);
+        assert_eq!(link, "developers_projects_projects_join");
+        taken.push(link);
+        assert_eq!(
+            chain_link_alias("developers_projects", "projects", &taken),
+            "developers_projects_projects_join_2"
+        );
     }
 
     /// The alias is cut to Postgres' 63 bytes (and the count to 61 plus `_n`).
