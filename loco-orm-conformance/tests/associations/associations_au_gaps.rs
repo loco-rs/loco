@@ -4,7 +4,7 @@ use crate::common::{gap, relation};
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::f1;
-use loco_orm_conformance::ar::assoc::t1::{Club, Member as TMember};
+use loco_orm_conformance::ar::assoc::t1::Club;
 use loco_orm_conformance::ar::au::{AuAccount, AuAuthor, AuLoadedFirm, InvalidOwner, TouchPet, take_cb_log, CbAuthor, CbParrot, CbPirate, CbPost, CbTreasure};
 use loco_orm_conformance::prelude::*;
 
@@ -24,7 +24,7 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
             .expect("account with firm")
             .expect("an account");
         let first = plain.change().update(tx).await;
-        let second = loaded.change().update(tx).await;
+        let second = loaded.into_model().change().update(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -91,15 +91,15 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         panic!("clear deleted rows: {before:?} -> {after:?}");
     }
     let id = george.id.into_inner();
-    let join = |table: &'static str, other: &'static str| async move {
+    async fn join(tx: &Transaction<'_>, id: i64, table: &str, other: &str) -> Vec<(i64, i64)> {
         raw::query::<(i64, i64)>(&format!(
             "SELECT parrot_id, {other} FROM {table} WHERE parrot_id = {id}"
         ))
-        .all(&tx)
+        .all(tx)
         .await
         .expect("join rows")
-    };
-    let rows = join("parrots_pirates", "pirate_id").await;
+    }
+    let rows = join(&tx, id, "parrots_pirates", "pirate_id").await;
     check(
         "L505",
         &select_all(
@@ -108,7 +108,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         ),
     );
     check("L506", &relation("Pirate", &george.related(CbParrot::pirates).all(&tx).await));
-    let rows = join("parrots_treasures", "treasure_id").await;
+    let rows = join(&tx, id, "parrots_treasures", "treasure_id").await;
     check(
         "L509",
         &select_all(
@@ -153,7 +153,7 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
             .expect("firm with account")
             .expect("a firm");
         let first = plain.change().update(tx).await;
-        let second = loaded.change().update(tx).await;
+        let second = loaded.into_model().change().update(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -206,8 +206,8 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through() {
     let cx = Cx::new(&["members", "clubs", "memberships", "sponsors", "organizations"]).await;
     let tx = cx.tx().await;
-    let member = TMember::find(1, &tx).await.expect("groucho");
-    let club = member.related(TMember::club).first(&tx).await.expect("club").expect("a club");
+    // `@member.club` is groucho's current membership's club: the fixture `boring_club`.
+    let club = Club::find(1_068_705_287, &tx).await.expect("boring_club");
     check("L307", &club.related(Club::sponsored_member).first(&tx).await.expect("member"));
     async fn saves(club: &Club, tx: &Transaction<'_>) -> bool {
         let plain = Club::find(club.id, tx).await.expect("club");
@@ -219,7 +219,7 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
             .expect("club with member")
             .expect("a club");
         let first = plain.change().update(tx).await;
-        let second = loaded.change().update(tx).await;
+        let second = loaded.into_model().change().update(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
