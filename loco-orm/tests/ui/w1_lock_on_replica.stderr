@@ -10,9 +10,9 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
   = help: the following other types implement trait `loco_orm::query::Lockable`:
             Cached<'_, E>
             Connection
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
 note: required by a bound in `Locked::<M, S, L>::first`
  --> src/query/compose.rs
   |
@@ -32,9 +32,9 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
   = help: the following other types implement trait `loco_orm::query::Lockable`:
             Cached<'_, E>
             Connection
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
 note: required by a bound in `Locked::<M, S, L>::first`
  --> src/query/compose.rs
   |
@@ -54,9 +54,9 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
   = help: the following other types implement trait `loco_orm::query::Lockable`:
             Cached<'_, E>
             Connection
-            Transaction<'_>
             loco_orm::Db
             loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
 note: required by a bound in `Locked::<M, S, L>::first`
  --> src/query/compose.rs
   |

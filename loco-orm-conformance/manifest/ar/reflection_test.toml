@@ -371,9 +371,9 @@ area = "associations"
 ruby = "test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case_and_subclass_source"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R05)", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
@@ -382,9 +382,9 @@ area = "associations"
 ruby = "test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R05)", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
@@ -741,8 +741,8 @@ ruby = "test_belongs_to_reflection_with_query_constraints_infers_correct_foreign
 class = "ReflectionTest"
 kind = "def"
 status = "port"
-decision = "D240"
-tags = ["was:na(R10)"]
+decision = "D235"
+tags = ["was:na(R10)", "dt:was:deferred(query-constraints)"]
 
 [[test]]
 id = "reflection__test_using_query_constraints_warns_about_changing_behavior"
@@ -752,8 +752,8 @@ ruby = "test_using_query_constraints_warns_about_changing_behavior"
 class = "ReflectionTest"
 kind = "def"
 status = "compile-fail"
-decision = "D240"
-tags = ["was:na(R10)"]
+decision = "D235"
+tags = ["was:na(R10)", "dt:was:deferred(query-constraints)"]
 
 [[test]]
 id = "reflection__test_counter_cache_column_defaults_when_counter_cache_is_true"

@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/relation_batches__test_each_should_raise_if_order_is_invalid.rs:9:47
+  |
+9 |     let _ = Post::query().in_batches(1).order("invalid");
+  |                                         ----- ^^^^^^^^^ expected `BatchOrder`, found `&str`
+  |                                         |
+  |                                         arguments to this method are incorrect
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/query/batches.rs
+  |
+  |     pub fn order(mut self, order: BatchOrder) -> Self {
+  |            ^^^^^

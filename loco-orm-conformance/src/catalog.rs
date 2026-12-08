@@ -186,10 +186,12 @@ impl Catalog {
                  JOIN pg_class t ON t.oid = ix.indrelid \
                  JOIN pg_class i ON i.oid = ix.indexrelid \
                  JOIN pg_namespace n ON n.oid = t.relnamespace \
-                 WHERE n.nspname = current_schema() AND t.relname = $1 AND NOT ix.indisprimary \
+                 WHERE n.nspname = COALESCE($2, current_schema()::text) AND t.relname = $1 \
+                 AND NOT ix.indisprimary \
                  ORDER BY i.relname",
             )
-            .bind(table)
+            .bind(table.split_once('.').map_or(table, |(_, t)| t))
+            .bind(table.split_once('.').map(|(s, _)| s))
             .fetch_all(c)
             .await
             .unwrap_or_else(|e| fail("indexes", &e))

@@ -787,16 +787,6 @@ async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_othe
 }
 
 #[tokio::test]
-async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
-    // `Cpk::Order` has a composite primary key and `in_batches` walks a single-column key.
-    if known_gap(OracleDialect::Sqlite, "batches-composite-key")
-        || known_gap(OracleDialect::Postgres, "batches-composite-key")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn batches__test_in_batches_when_loaded_iterates_using_custom_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

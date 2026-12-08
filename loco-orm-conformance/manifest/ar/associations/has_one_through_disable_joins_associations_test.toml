@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_counting_on_disable_joins_through"
 class = "HasOneThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_disable_joins_associations__test_nil_on_disable_joins_through"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_nil_on_disable_joins_through"
 class = "HasOneThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_disable_joins_associations__test_preload_on_disable_joins_through"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_preload_on_disable_joins_through"
 class = "HasOneThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_disable_joins_associations__test_has_one_through_with_belongs_to_on_disable_joins"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_has_one_through_with_belongs_to_on_disable_joins"
 class = "HasOneThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_disable_joins_associations__test_disable_joins_through_with_enum_type"
@@ -47,4 +47,4 @@ area = "associations"
 ruby = "test_disable_joins_through_with_enum_type"
 class = "HasOneThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"

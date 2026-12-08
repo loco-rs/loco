@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_does_not_share_options_with_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "deferred(reference-key-type)"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -131,7 +131,7 @@ area = "migrations"
 ruby = "test_creates_reference_id_with_specified_type"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "deferred(reference-key-type)"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
