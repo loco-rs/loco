@@ -1170,6 +1170,7 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
 
 #[tokio::test]
 async fn base__test_clone_of_new_object_with_defaults() {
+    let _cx = Cx::new(FIXTURES).await;
     let developer = BmDeveloper::new();
     check("L1049", &!developer.will_save_change_to(BmDeveloper::name));
     check("L1050", &!developer.will_save_change_to(BmDeveloper::salary));
@@ -1180,6 +1181,7 @@ async fn base__test_clone_of_new_object_with_defaults() {
 
 #[tokio::test]
 async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
+    let _cx = Cx::new(FIXTURES).await;
     let developer = BmDeveloper::new().name("Bjorn").salary(100_000);
     check("L1059", &developer.will_save_change_to(BmDeveloper::name));
     check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
@@ -1190,6 +1192,7 @@ async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
 
 #[tokio::test]
 async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes() {
+    let _cx = Cx::new(FIXTURES).await;
     let developer = BmDeveloper::new().name("Bjorn");
     check("L1069", &developer.will_save_change_to(BmDeveloper::name));
     check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
