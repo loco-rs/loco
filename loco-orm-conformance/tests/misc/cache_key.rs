@@ -1313,41 +1313,18 @@ async fn secure_password__test_authenticate_by_does_not_authenticate_when_passwo
     check("L24", &tx_err("authenticate_by", found));
 }
 
-/// Milliseconds as an instant, so `check_in_delta` can compare two totals.
-fn millis(ms: f64) -> NaiveDateTime {
-    chrono::DateTime::UNIX_EPOCH.naive_utc() + chrono::Duration::microseconds((ms * 1000.0) as i64)
-}
-
 #[tokio::test]
 async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
 ) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let user = secure_user(&tx).await;
-    // Rails times 1000 runs of each and asserts the averages are within 0.5 ms. A wall-clock
-    // assertion flakes under load, so the port asserts the public outcome the timing guards: a
-    // record that is found with a wrong password and a record that is not found both answer
-    // the same failure (no record). That both cost the same bcrypt work is pinned by the
-    // loco-orm unit test `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
-    let outcome = |token: String| {
-        let tx = &tx;
-        async move {
-            let record = User::query()
-                .authenticate_by(
-                    User::token.eq(token),
-                    password(User::password_digest, "wrong password"),
-                    tx,
-                )
-                .await
-                .expect("authenticate_by reads the user");
-            #[allow(clippy::cast_precision_loss)]
-            let returned = record.iter().count() as f64;
-            returned
-        }
-    };
-    let found = outcome(user.token.clone()).await;
-    let missing = outcome("wrong".to_owned()).await;
-    check_in_delta("L47", millis(found), millis(missing), 0.0005);
+    // Rails times 1000 runs of each lookup and asserts the two averages are within 0.5 ms. The
+    // oracle records no observable value for that, only a wall-clock property, so no check here
+    // can fail on the feature. The equal bcrypt work is pinned by the loco-orm unit test
+    // `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
+    if known_gap(OracleDialect::Sqlite, "timing-oracle")
+        || known_gap(OracleDialect::Postgres, "timing-oracle")
+    {
+        return;
+    }
 }
 
 #[tokio::test]

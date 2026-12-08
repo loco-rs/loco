@@ -654,9 +654,13 @@ async fn base__test_equality_of_relation_and_association_relation() {
 
 #[tokio::test]
 async fn base__test_equality_of_collection_proxy_and_association_relation() {
-    if known_gap(OracleDialect::Sqlite, "oracle-sequence-state") || known_gap(OracleDialect::Postgres, "oracle-sequence-state") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `car = Car.create!; car.bulbs.build; car.save`, then `car.bulbs` and `Bulb.where(car_id:)`.
+    // The new bulb's id is the state of the `bulbs` sequence: the other attributes compare.
+    let (_car, bulbs_of_car, where_car) = car_with_bulb(&tx).await;
+    check_sequence_ids("L655", &bulbs_of_car.map(|rows| relation("Bulb", &rows)), "ID");
+    check_sequence_ids("L656", &where_car.map(|rows| relation("Bulb", &rows)), "ID");
 }
 
 // ---- statements ---------------------------------------------------------------------------------
@@ -956,9 +960,11 @@ async fn base__test_reload() {
 
 #[tokio::test]
 async fn base__test_no_limit_offset() {
-    if known_gap(OracleDialect::Sqlite, "oracle-volatile-rows") || known_gap(OracleDialect::Postgres, "oracle-volatile-rows") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.all.merge!(offset: 2).to_a`: an offset with no limit reads the rest.
+    let rows = BmDeveloper::query().offset(2).all(&tx).await;
+    check("L1394", &rows);
 }
 
 #[tokio::test]
@@ -1177,4 +1183,7 @@ known_gaps! {
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
     base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
     base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
+    base__test_clone_of_new_object_with_defaults => "draft-from-record",
+    base__test_clone_of_new_object_marks_attributes_as_dirty => "draft-from-record",
+    base__test_dup_of_saved_object_marks_attributes_as_dirty => "draft-from-record",
 }

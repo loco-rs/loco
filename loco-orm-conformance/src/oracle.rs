@@ -762,13 +762,18 @@ fn expected_of(a: &Value) -> Expected {
 }
 
 /// The recorder flags the volatile timestamps of a relation's first few rows
-/// (`.records[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the
-/// later rows is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`:
-/// only `.records[n].attributes.<attr>` with `attr` a timestamp column (`*_at`, `*_on`), and only
-/// the cells that hold a string.
+/// (`.records[0].attributes.legacy_created_at` .. `[4]`), or of an array of records
+/// (`[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the later rows
+/// is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`: only
+/// `.records[n].attributes.<attr>` or `[n].attributes.<attr>` with `attr` a timestamp column
+/// (`*_at`, `*_on`), and only the cells that hold a string.
 fn mask_later_rows(v: &mut Value, path: &str) {
-    let Some(rest) = path.strip_prefix(".records[") else {
-        return;
+    let (rest, relation) = match path.strip_prefix(".records[") {
+        Some(rest) => (rest, true),
+        None => match path.strip_prefix('[') {
+            Some(rest) => (rest, false),
+            None => return,
+        },
     };
     let Some((_, after)) = rest.split_once("].attributes.") else {
         return;
@@ -779,7 +784,8 @@ fn mask_later_rows(v: &mut Value, path: &str) {
     {
         return;
     }
-    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+    let rows = if relation { v.get_mut("records") } else { Some(v) };
+    let Some(rows) = rows.and_then(Value::as_array_mut) else {
         return;
     };
     for row in rows {
@@ -1045,6 +1051,22 @@ fn sorted_array(v: &Value) -> Value {
 }
 
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
+    verify_masked(key, actual, what, unordered, None);
+}
+
+/// Replace `attr` of every record of a relation (`records[*].attributes.<attr>`) by the mask.
+fn mask_record_attr(v: &mut Value, attr: &str) {
+    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(attr)) {
+            *cell = json!({ "__masked": true });
+        }
+    }
+}
+
+fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Option<&str>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1064,11 +1086,15 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     } else {
         expected
     };
-    let (expected, actual) = if unordered {
+    let (mut expected, mut actual) = if unordered {
         (sorted_array(&expected), sorted_array(actual))
     } else {
         (expected, actual.clone())
     };
+    if let Some(attr) = ids {
+        mask_record_attr(&mut expected, attr);
+        mask_record_attr(&mut actual, attr);
+    }
     let actual = &actual;
     match compare(&expected, actual, "") {
         Ok(()) => st.tally.checks += 1,
@@ -1409,6 +1435,18 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
 #[track_caller]
 pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
+}
+
+/// Like [`check`] for a relation of records created by the test itself, whose `id_attr` value
+/// is the state of a database sequence (Rails records the id the sequence had reached, which
+/// depends on the tests that ran before, and does not flag it volatile). Every other attribute
+/// compares; the id is masked on both sides.
+///
+/// # Panics
+/// On a mismatch, with both values and the first differing path.
+#[track_caller]
+pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) {
+    verify_masked(key, &value.ser(), "value", false, Some(id_attr));
 }
 
 /// Like [`check`] for a collection the database returns in no particular order (the

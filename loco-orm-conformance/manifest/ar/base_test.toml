@@ -892,7 +892,7 @@ area = "misc"
 ruby = "test_clone_of_new_object_with_defaults"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -902,7 +902,7 @@ area = "misc"
 ruby = "test_clone_of_new_object_marks_attributes_as_dirty"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -922,7 +922,7 @@ area = "misc"
 ruby = "test_dup_of_saved_object_marks_attributes_as_dirty"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
