@@ -2454,7 +2454,7 @@ impl<'a> Generator<'a> {
                 fn mask(self) -> u64 {
                     1u64 << (self as u32)
                 }
-                fn name(self) -> &'static str {
+                fn context_name(self) -> &'static str {
                     match self {
                         Self::Create => "create",
                         Self::Update => "update",
@@ -5778,7 +5778,7 @@ impl<'a> Generator<'a> {
                     context: #ctx_enum,
                     children: impl #p::ChildCheck,
                 ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    let name = #p::ValidationContext::name(context);
+                    let name = #p::ValidationContext::context_name(context);
                     let context = ::core::option::Option::Some(name);
                     let mut errors = ::core::result::Result::err({ #shape_check_in })
                         .unwrap_or_default();

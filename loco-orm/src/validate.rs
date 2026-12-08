@@ -366,7 +366,7 @@ pub trait ValidationContext: Copy {
     fn mask(self) -> u64;
     /// The context's name (`create`, `update`, or the name a rule gave with `on = name`): what
     /// travels from an owner to its associated records, whose own enums number it differently.
-    fn name(self) -> &'static str;
+    fn context_name(self) -> &'static str;
 }
 
 /// The two contexts every model has.
@@ -382,7 +382,7 @@ impl ValidationContext for Context {
     fn mask(self) -> u64 {
         1 << (self as u32)
     }
-    fn name(self) -> &'static str {
+    fn context_name(self) -> &'static str {
         match self {
             Self::Create => "create",
             Self::Update => "update",
@@ -549,7 +549,7 @@ impl<R: crate::load::Relation, T: Valid<Model = R::Target>> Children<'_, R, T> {
     /// context makes the check explicit: it runs whether or not the relation declares `validate`.
     #[must_use]
     pub fn on(mut self, context: impl ValidationContext) -> Self {
-        self.on.push(context.name());
+        self.on.push(context.context_name());
         self
     }
 

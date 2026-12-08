@@ -1086,7 +1086,7 @@ pub trait Record: Keyed {
     {
         let mask = crate::validate::ValidationContext::mask(context);
         let mut errors = crate::write::valid_record_in(self, mask).err().unwrap_or_default();
-        errors.children_in(children, Some(crate::validate::ValidationContext::name(context)));
+        errors.children_in(children, Some(crate::validate::ValidationContext::context_name(context)));
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
