@@ -389,6 +389,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// Whether a savepoint block (a `transaction` closure or a `begin_savepoint` guard) is open:
+    /// what Rails' implicit transaction around a save is, and where its `touch_later`s end.
+    #[doc(hidden)]
+    fn __in_block(&self) -> bool {
+        false
+    }
     /// Whether a [`NoTouch`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __no_touch(&self, _table: &str) -> bool {
@@ -2284,6 +2290,9 @@ impl Executor for Transaction<'_> {
     fn __in_transaction(&self) -> bool {
         true
     }
+    fn __in_block(&self) -> bool {
+        !lock(&self.core.blocks).stack.is_empty()
+    }
     fn dialect(&self) -> Dialect {
         self.core.dialect
     }
@@ -2534,6 +2543,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __in_transaction(&self) -> bool {
         true
+    }
+    fn __in_block(&self) -> bool {
+        !lock(&self.core.blocks).stack.is_empty()
     }
     fn dialect(&self) -> Dialect {
         self.core.dialect

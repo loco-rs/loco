@@ -749,7 +749,8 @@ where
     for key in new.into_iter().chain(moved) {
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
         // this call recursive through the touched rows' own `touch` parents.
-        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db)).await?;
+        let later = format!("{}:{:?}", P::TABLE, key);
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), db)).await?;
     }
     Ok(())
 }
@@ -785,10 +786,18 @@ where
     P: Model,
     E: Executor,
 {
-    touch_rows_with::<P, E>(filter, &[], db).await
+    touch_rows_with::<P, E>(filter, &[], None, db).await
 }
 
-async fn touch_rows_with<P, E>(filter: Node, extra: &[&'static str], db: &E) -> Result<()>
+/// `later`: the parent's key, for a touch that Rails queues with `touch_later` (D262): inside a
+/// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
+/// transaction and one `UPDATE` covers repeated touches of the same parent.
+async fn touch_rows_with<P, E>(
+    filter: Node,
+    extra: &[&'static str],
+    later: Option<String>,
+    db: &E,
+) -> Result<()>
 where
     P: Model,
     E: Executor,
@@ -823,6 +832,19 @@ where
     };
     let statement = crate::render::update(&ast, db.dialect())?;
     if !listens {
+        if let Some(key) = later
+            && db.__in_block()
+        {
+            let columns: Vec<&'static str> = ast
+                .sets
+                .iter()
+                .map(|(name, _)| *name)
+                .filter(|name| P::LOCK_VERSION != Some(*name))
+                .collect();
+            if db.__later(key, columns, statement.clone()) {
+                return Ok(());
+            }
+        }
         db.__execute(statement).await?;
         return Ok(());
     }
