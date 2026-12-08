@@ -89,10 +89,12 @@ impl Dialect {
     }
 }
 
-/// The conformance crate's directory.
+/// The `loco-orm-conformance` package directory (holds `manifest/`, `oracle/`, `fixtures/`).
+///
+/// D268: this file is compiled into `loco-orm-conformance-core` (`crates/core/`), two levels below it.
 #[must_use]
 pub fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 fn perturb_on() -> bool {

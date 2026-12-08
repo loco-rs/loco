@@ -490,7 +490,7 @@ pub fn created(dialect: Dialect) -> Value {
 /// Rails' `test/migrations` fixture tree (`MIGRATIONS_ROOT`), copied into the crate.
 #[must_use]
 pub fn migrations_root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/migrations")
+    crate::oracle::root().join("fixtures/migrations")
 }
 
 /// A scratch copy of some of Rails' migration fixture directories, deleted on drop: the
