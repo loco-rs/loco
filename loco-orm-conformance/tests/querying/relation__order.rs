@@ -215,20 +215,17 @@ async fn relation__order__test_order_with_association_alias() {
     books(&tx).await;
     // `includes(:author)` joins `authors` under the alias `author`; the typed column is the
     // same table reached through the relation, whatever Rails names it.
-    let by_author = |direction: bool| {
-        let q = HyBook::query().left_join(HyBook::author);
-        if direction {
-            q.order_by(RqAuthor::name.asc())
-        } else {
-            q.order_by(RqAuthor::name.desc())
-        }
-    };
+    let by_author =
+        |sort: loco_orm::Sort<RqAuthor>| HyBook::query().left_join(HyBook::author).order_by(sort);
     // `order(author: { name: :asc }, books: { name: :asc })`.
     check(
         "L78",
         &relation(
             "Book",
-            &by_author(true).order_by(HyBook::name.asc()).all(&tx).await,
+            &by_author(RqAuthor::name.asc())
+                .order_by(HyBook::name.asc())
+                .all(&tx)
+                .await,
         ),
     );
     // `order({ author: { name: :asc } }, :name)`.
@@ -236,7 +233,10 @@ async fn relation__order__test_order_with_association_alias() {
         "L80",
         &relation(
             "Book",
-            &by_author(true).order_by(HyBook::name).all(&tx).await,
+            &by_author(RqAuthor::name.asc())
+                .order_by(HyBook::name)
+                .all(&tx)
+                .await,
         ),
     );
     // `order(author: { name: :desc }, books: { name: :asc })`.
@@ -244,7 +244,10 @@ async fn relation__order__test_order_with_association_alias() {
         "L85",
         &relation(
             "Book",
-            &by_author(false).order_by(HyBook::name.asc()).all(&tx).await,
+            &by_author(RqAuthor::name.desc())
+                .order_by(HyBook::name.asc())
+                .all(&tx)
+                .await,
         ),
     );
     // `order({ author: { name: :desc } }, :name)`.
@@ -252,7 +255,10 @@ async fn relation__order__test_order_with_association_alias() {
         "L87",
         &relation(
             "Book",
-            &by_author(false).order_by(HyBook::name).all(&tx).await,
+            &by_author(RqAuthor::name.desc())
+                .order_by(HyBook::name)
+                .all(&tx)
+                .await,
         ),
     );
 }
