@@ -377,6 +377,14 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
+    /// single-table-inheritance subtype and the soft-delete term stay).
+    #[must_use]
+    pub(crate) fn unscoped_default(mut self) -> Self {
+        crate::load::lift_default_scope::<M>(&mut self.ast);
+        self
+    }
+
     /// The query reading soft-deleted rows too (the internal form of `with_deleted`).
     #[must_use]
     pub(crate) fn lifted(mut self) -> Self {
@@ -711,6 +719,25 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
         crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
+        self.rescope()
+    }
+
+    /// `INNER JOIN` the target of a relation without the target's default scope (Rails
+    /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`.
+    pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+        );
         self.rescope()
     }
 

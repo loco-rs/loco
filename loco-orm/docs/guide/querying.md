@@ -5741,4 +5741,13 @@ impl Callbacks for Lesson {
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
+### Joining without the target's default scope
 
+```rust,ignore
+// Rails: SpecialComment.unscoped { Post.joins(:special_comments) }
+let posts = Post::query().join_unscoped(Post::special_comments).all(db).await?;
+let comments = post.related_unscoped(Post::special_comments).all(db).await?;
+let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
+```
+
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.

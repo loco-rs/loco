@@ -1352,6 +1352,22 @@ pub trait Record: Keyed {
             None => Query::<R::Target>::new().none(),
         })
     }
+
+    /// [`Record::related`] without the target's default scope (Rails `Target.unscoped { record.assoc }`):
+    /// the single-table-inheritance `type IN (..)` and the soft-delete term stay.
+    fn related_unscoped<R>(
+        &self,
+        _relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    where
+        R: Relation<Source = Self>,
+    {
+        use crate::load::Cardinality;
+        R::Card::rows(match R::source_key(self) {
+            Some(key) => crate::query::related_query_of::<R>(self, &key).unscoped_default(),
+            None => Query::<R::Target>::new().none(),
+        })
+    }
 }
 
 impl<M: Keyed> Record for M {}
