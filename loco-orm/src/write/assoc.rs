@@ -873,23 +873,31 @@ where
 /// The value a join row stores for `target`: the column the through link's source hop
 /// references (the target's key, or its `primary_key` column: `belongs_to :named_category,
 /// primary_key: :name`).
-fn join_target_bind<R: Relation>(to_target: &Hop, target: &R::Target) -> Bind
+fn join_target_bind<R: Relation>(to_target: &Hop, target: &R::Target) -> Result<Bind>
 where
     R::Target: Keyed,
 {
     if !to_target.is_composite() {
-        return linked_bind::<R>(to_target.to_col, target);
+        return Ok(linked_bind::<R>(to_target.to_col, target));
     }
-    // A composite source hop (D243): the target's columns the link names, in key order.
+    // A composite source hop (D243): the target's columns the link names, in key order; a
+    // column that is not a field of the target is the same position of its key.
     let key = crate::load::split_bind(target.key().to_bind());
-    Bind::Row(
-        to_target
-            .to_cols()
-            .into_iter()
-            .enumerate()
-            .map(|(i, col)| crate::model::bind_of(target, col).unwrap_or_else(|| key[i].clone()))
-            .collect(),
-    )
+    let mut parts = Vec::new();
+    for (i, col) in to_target.to_cols().into_iter().enumerate() {
+        let bind = match crate::model::bind_of(target, col) {
+            Some(bind) => bind,
+            None => key.get(i).cloned().ok_or_else(|| {
+                Error::Configuration(format!(
+                    "the link to `{}` names column `{col}`, which `{}` has neither as a field nor as a key component",
+                    to_target.to_table,
+                    <R::Target as Model>::NAME
+                ))
+            })?,
+        };
+        parts.push(bind);
+    }
+    Ok(Bind::Row(parts))
 }
 
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
@@ -1233,7 +1241,7 @@ where
         {
             super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target));
+            let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?);
             insert_in::<R::Join, E>(join, db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
@@ -1251,7 +1259,7 @@ where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target));
+        let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)?);
         self.linked(target, join, db).await
     }
 
@@ -1299,7 +1307,7 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)));
+        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)?));
         self.linked(target, values, db).await
     }
 
@@ -1326,7 +1334,7 @@ where
         {
             super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
-            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)));
+            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?));
             insert_in::<R::Join, E>(join, db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
@@ -1412,7 +1420,7 @@ where
             Ok(rows.len() as u64)
         }
         let named = target.is_some();
-        let target = target.map(|t| join_target_bind::<R>(&to_target, t));
+        let target = target.map(|t| join_target_bind::<R>(&to_target, t)).transpose()?;
         let hops = (to_join, to_target);
         let key = self.key();
         let counted = Keyed::key(self.owner);
@@ -1459,7 +1467,7 @@ where
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
             let wanted: Vec<Bind> =
-                targets.iter().map(|t| join_target_bind::<R>(&hops.1, t)).collect();
+                targets.iter().map(|t| join_target_bind::<R>(&hops.1, t)).collect::<Result<_>>()?;
             // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
             // missing links are added, the existing ones stay.
             let mut have: Vec<(Bind, usize)> = Vec::new();
@@ -1501,7 +1509,7 @@ where
                 };
                 let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
                 if want > had {
-                    let member = targets.iter().find(|t| join_target_bind::<R>(&hops.1, t) == bind);
+                    let member = targets.iter().find(|t| join_target_bind::<R>(&hops.1, t).is_ok_and(|b| b == bind));
                     if let Some(target) = member {
                         super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
                     }
@@ -1649,7 +1657,7 @@ where
                 }
             }
         }
-        let target = join_target_bind::<R>(&to_target, target);
+        let target = join_target_bind::<R>(&to_target, target)?;
         let hops = (to_join, to_target);
         let key = self.writer_key();
         in_tx!(db, run::<R, _>; &hops, &key, target)
@@ -2527,7 +2535,7 @@ where
     E: Executor,
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-    let bind = join_target_bind::<R>(&to_target, target);
+    let bind = join_target_bind::<R>(&to_target, target)?;
     Ok(!join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?.is_empty())
 }
 
@@ -2544,7 +2552,7 @@ where
     E: Executor,
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-    let bind = join_target_bind::<R>(&to_target, target);
+    let bind = join_target_bind::<R>(&to_target, target)?;
     extend_missing(&mut extra, join_values::<R>(&to_join, &to_target, owner, bind));
     insert_in::<R::Join, E>(extra, db).await.map(|_| ())
 }
@@ -2557,7 +2565,7 @@ where
     E: Executor,
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-    let bind = join_target_bind::<R>(&to_target, target);
+    let bind = join_target_bind::<R>(&to_target, target)?;
     let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
     remove_join_rows::<R::Join, E>(&rows, &to_target, <R as ThroughJoin>::DEPENDENT, db).await
 }

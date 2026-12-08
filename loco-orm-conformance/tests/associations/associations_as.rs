@@ -226,7 +226,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     check_match(
         "L1549",
         sql.statements.last().unwrap(),
-        r#"SELECT.*WHERE.* "cpk_order_agreements"\."order_id" (=|IN) "#,
+        r#"SELECT.*WHERE.* "cpk_order_agreements"\."order_id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
     );
     let loaded = loaded.unwrap();
     let mut sorted = loaded[0].order_agreements().to_vec();
@@ -255,7 +255,7 @@ async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_th
     check_match(
         "L1569",
         sql.statements.last().unwrap(),
-        r#"SELECT.*WHERE.* "cpk_orders"\."id" (=|IN) "#,
+        r#"SELECT.*WHERE.* "cpk_orders"\."id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
     );
     let loaded = loaded.unwrap();
     check("L1570", &loaded[0].order());

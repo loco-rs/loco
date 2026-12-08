@@ -104,3 +104,33 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
     let founding = MemberType::find(1, &tx).await.unwrap();
     check_err("L530", &groucho.assoc(Member::nested_member_type).set(&founding, &tx).await);
 }
+
+#[tokio::test]
+async fn associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises() {
+    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
+    // `query_constraints` list separate from the key is not built.
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}
+
+#[tokio::test]
+async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column() {
+    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
+    // `query_constraints` list separate from the key is not built.
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}
+
+#[tokio::test]
+async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns() {
+    // Rails infers a foreign key from `query_constraints` and raises when it cannot; a
+    // `query_constraints` list separate from the key is not built.
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}

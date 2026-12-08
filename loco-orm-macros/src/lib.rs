@@ -2718,7 +2718,7 @@ impl<'a> Generator<'a> {
                 impl #p::Keyed for #model {
                     type Key = #p::CompositeKey<(#(#tys,)*)>;
                     const KEY_COLUMN: &'static str = ::core::panic!(
-                        "a composite-key model has no single key column: relations, batch walks and sequence resets over it are not built yet (D187)"
+                        "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)"
                     );
                     const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
                     fn key(&self) -> Self::Key {

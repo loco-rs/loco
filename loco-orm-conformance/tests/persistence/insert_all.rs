@@ -479,8 +479,9 @@ async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary
     let tx = cx.tx().await;
     let before = CkCart::query().count(&tx).await.unwrap();
     // `insert_all [..], unique_by: [:shop_id, :id]`, then `upsert_all` over the same index.
-    CkCart::insert_many([CkCart::new().id(1).shop_id(1).title("My cart")])
-        .on_conflict_ignore()
+    CkCart::upsert_many([CkCart::new().id(1).shop_id(1).title("My cart")])
+        .on_conflict((CkCart::shop_id, CkCart::id))
+        .ignore()
         .run(&tx)
         .await
         .unwrap();
