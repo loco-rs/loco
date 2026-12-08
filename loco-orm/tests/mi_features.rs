@@ -209,3 +209,32 @@ fn integer_cast_reads_as_ruby_to_i() {
     assert_eq!(cast("-7x"), Cast::Int(-7));
     assert_eq!(cast("abc"), Cast::Int(0));
 }
+
+#[tokio::test]
+async fn savepoint_and_begin_carry_the_query_log_comment() {
+    use loco_orm::query_logs::QueryLogs;
+    use loco_orm::raw;
+    use std::sync::{Arc, Mutex};
+    for db in dbs("mi_logs").await {
+        db.set_query_logs(QueryLogs::new().application("mi"));
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().trim().to_owned()));
+        let tx = db.begin().await.unwrap();
+        raw::execute("SELECT 1").run(&tx).await.unwrap();
+        let sp = tx.begin_savepoint().await.unwrap();
+        raw::execute("SELECT 2").run(&sp).await.unwrap();
+        sp.release().await.unwrap();
+        tx.commit().await.unwrap();
+        let all = seen.lock().unwrap().clone();
+        let tagged = |prefix: &str| {
+            all.iter()
+                .any(|s| s.starts_with(prefix) && s.ends_with("/*application:mi*/"))
+        };
+        assert!(tagged("BEGIN"), "{all:?}");
+        assert!(tagged("SAVEPOINT"), "{all:?}");
+        assert!(tagged("RELEASE SAVEPOINT"), "{all:?}");
+        // The driver's own COMMIT text is sqlx's and stays bare.
+        assert!(all.iter().any(|s| s == "COMMIT"), "{all:?}");
+    }
+}
