@@ -108,28 +108,44 @@ async fn query_logs__test_exists_is_commented() {
 
 #[tokio::test]
 async fn query_logs__test_delete_is_commented() {
-    // Rails comments the `BEGIN` and `COMMIT` of the destroy as well (3 matching statements);
-    // the driver sends loco-orm's own.
-    if gap("query-log-control-statements") {
-        return;
-    }
-    unreachable!("known gap: query-log-control-statements");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().set_query_logs(logs().tag(Tag::Application));
+
+    // `Dashboard.first` is outside the block; the block is the destroy, which Rails wraps in a
+    // savepoint of the test transaction (3 commented statements: SAVEPOINT, DELETE, RELEASE).
+    let record = Dashboard::query().first(&tx).await.unwrap_or_else(|e| panic!("first: {e}"));
+    let record = record.unwrap_or_else(|| panic!("no dashboard"));
+    let (_, sql) = capture(tx.transaction(async |sp| record.clone().delete(sp).await)).await;
+    matched("L87", &sql, r"/\*application:active_record\*/");
 }
 
 #[tokio::test]
 async fn query_logs__test_update_is_commented() {
-    if gap("query-log-control-statements") {
-        return;
-    }
-    unreachable!("known gap: query-log-control-statements");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().set_query_logs(logs().tag(Tag::Application));
+
+    // The block is `Dashboard.first` then the save: SELECT, SAVEPOINT, UPDATE, RELEASE.
+    let (_, sql) = capture(async {
+        let record = Dashboard::query().first(&tx).await?.ok_or(loco_orm::Error::NotFound { model: "Dashboard" })?;
+        tx.transaction(async |sp| record.change().name("New name").update(sp).await).await
+    })
+    .await;
+    matched("L95", &sql, r"/\*application:active_record\*/");
 }
 
 #[tokio::test]
 async fn query_logs__test_create_is_commented() {
-    if gap("query-log-control-statements") {
-        return;
-    }
-    unreachable!("known gap: query-log-control-statements");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().set_query_logs(logs().tag(Tag::Application));
+
+    let (_, sql) = capture(tx.transaction(async |sp| {
+        Dashboard::new().dashboard_id("42").name("Another dashboard").create(sp).await
+    }))
+    .await;
+    matched("L105", &sql, r"/\*application:active_record\*/");
 }
 
 #[tokio::test]
