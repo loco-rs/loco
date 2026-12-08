@@ -6,19 +6,33 @@ everything you need: the unit *sessions* below belong to the previous account an
 cannot message them, but every unit's work is on its pushed branch, and each row says
 what is accepted, what is waiting on a fix, and what comes next.
 
-Last update: 2026-12-08 07:30 UTC, verify 72 running (base 8f846274 = verify 71 green).
+Last update: 2026-12-08 11:05 UTC. Verify 73 GREEN (5ab5de5, D268 crate split). Verify 74 merging.
+All 11 units relaunched by the second coordinator from base 5ab5de5; their next steps are the
+UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column below).
 
-## Merge queue (verify 73), in this order
+## Merge queue (verify 74), in this order
 
-| # | What | SHA | Why it is ready |
+| # | What | SHA | Status |
 |---|---|---|---|
-| 1 | AT oracle traces (D256, protected, additive) | `1eb399f4` | VI already cherry-picked it; must be in base first |
-| 2 | KQ r2 | `8ad22bd9` | own verify green, review ACCEPT |
-| 3 | MS r2 | `9501789b` | own verify green, review ACCEPT (r3 is separate, FIX) |
-| 4 | MI D262 r2 | `940057d2` | GREEN + ACCEPT; merge that SHA (tip 714d5471 adds 2 unverified uniqueness ports) |
+| 1 | MI D262 r2 | `940057d2` | merged (fd463ef) |
+| 2 | NQ D264 | `be85e5c` | merging (conflicts) |
+| 3 | EP D248 | `d2120faf` | next; drop it if it alone breaks verify 74 |
 
-Merge each with `research/orm-eval/coord/kit/mergeone.sh <SHA>`, resolve code conflicts by
-hand, ratchet check (`scripts/orm/verify.sh` V0), commit, next. Then one numbered verify.
+## Relaunched sessions (second coordinator's account)
+
+| Unit | Branch | Session |
+|---|---|---|
+| AW | au | session_01KLubvedXmKN7dLLpmDHkYA |
+| MI | mi | session_01KLubvf9qRcqd6HBto1VMuo |
+| NQ | nq | session_01KLubvivizkikRyr8KsKDN5 |
+| MS | ms | session_01KLubvho5aKitHJ9c2Dogsu |
+| AT | at | session_01KLubvggrVrfpCWip8zfAhL |
+| BM | bm | session_01KLubvhNBsQ1PJ4pYcrxBSd |
+| EP | ep | session_01KLubvfy159BnDoEf33quqm |
+| KQ | kq | session_01KLubveboMDzC5qUngbArXQ |
+| SC | sc2 | session_01KLubvfa2D9GZTGncoT29YD |
+| HY | hy | session_01KLubvh2PzLeL9PrV5fXt9u |
+| VI | vi | session_01KLubvfLdK5NvhsMqpbCRNK |
 
 ## Units
 
@@ -38,7 +52,7 @@ Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinat
 | **AT** attributes area (582 rows) | D254, D256 (protected) / 141 | `at` (`c079b85f`, WIP; batch 1 `0bf46a3` reviewed) | batch 1 **FIX** | store helper rows → R09; serialized default-null: build or gap (no NULL folding); trivial types row deferred; enum fixture-date mask in oracle.rs; no `.is_ok()`; legacy null; mislabels; probe diagnostics. Owns filter_attributes + aggregations (built on ce5d3351) and the other deferred rows except VI's two areas. multiparameter → na(R03) ruled. Mapping D261 already in base |
 | **BM** misc + serialization (543 rows) | D255, D265 / 142 | `bm` (`52cc733b`) | **FIX** | 24 quoting rows wrongly na(R15): port via `render::ddl::literal` / `to_sql_inline`, D row for any reclass; register all known_gap slugs in GAPS-PP; flip 78 batch-d rows deferred→port; has_secure_password → bcrypt cost 12, 72-byte max, verify cost ceiling, no short-circuit in authenticate_by, D row; split recorder commit fda286bb (oracle_common.rb + traces + TRACES.sha256 own commit, own D row = D267; oracle.rs separate). Then base_test (69) + serialization json_shared (17) |
 
-next_decision after these grants: **D268** (D266 = VI slice, D267 = BM recorder change).
+next_decision: **D269** (D268 = conformance crate split).
 
 ## Scope picture (verify 71, fixed denominator 8,005 = D253)
 
