@@ -4,8 +4,10 @@
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
 use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &[
     "authors",
@@ -498,6 +500,24 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     unreachable!("known gap: update-all-order-no-limit");
 }
 
+/// `Cpk::Order.joins(:order_agreements).where(order_agreements: {signature: ..}).update_all(status:
+/// "shipped")`: the update joins back to the table by every key column.
+#[tokio::test]
+async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // The statement text is not compared: loco-orm's `update_all` also stamps `updated_at` and
+    // groups the key ties in parentheses (Rails' asserted value is the count, one row).
+    let updated = CrOrder::query()
+        .join(CrOrder::order_agreements)
+        .filter(CrOrderAgreement::signature.eq("def321"))
+        .change()
+        .status("shipped")
+        .update_all(&tx)
+        .await;
+    check("L479", &updated.map(n));
+}
+
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.
 #[tokio::test]
 async fn relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table(
@@ -526,4 +546,94 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
         .count(&tx)
         .await;
     check("L221", &orphans);
+}
+
+async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
+    UpdateCallbackTopic::find(id, tx).await.unwrap()
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    UpdateCallbackTopic::query()
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
+        .update_each(&tx, |c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L329", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L331", &topic_by(&tx, t1.id).await.title);
+    check("L332", &topic_by(&tx, t2.id).await.title);
+    check("L334", &topic_by(&tx, t1.id).await.author_name);
+    check("L335", &topic_by(&tx, t2.id).await.author_name);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_with_ids_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
+    UpdateCallbackTopic::query()
+        .none()
+        .update_ids(&tx, [t1.id, t2.id], |_, c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L349", &topic_by(&tx, t1.id).await.title);
+    check("L350", &topic_by(&tx, t2.id).await.title);
+    check("L352", &topic_by(&tx, t1.id).await.author_name);
+    check("L353", &topic_by(&tx, t2.id).await.author_name);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_bang_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t3 = UpdateCallbackTopic::new()
+        .title("ar")
+        .create(&tx)
+        .await
+        .unwrap();
+    UpdateCallbackTopic::query()
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
+        .update_each(&tx, |c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L370", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L372", &topic_by(&tx, t1.id).await.title);
+    check("L373", &topic_by(&tx, t2.id).await.title);
+    check("L374", &topic_by(&tx, t3.id).await.title);
+    check("L376", &topic_by(&tx, t1.id).await.author_name);
+    check("L377", &topic_by(&tx, t2.id).await.author_name);
+    check("L378", &topic_by(&tx, t3.id).await.author_name);
 }
