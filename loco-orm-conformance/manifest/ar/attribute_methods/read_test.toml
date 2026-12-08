@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/attribute_methods/read_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "attribute_methods__read__test_define_attribute_methods"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_define_attribute_methods"
 class = "ActiveRecord::AttributeMethods::ReadTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__read__test_attribute_methods_generated"
@@ -20,4 +21,5 @@ area = "attributes"
 ruby = "test_attribute_methods_generated?"
 class = "ActiveRecord::AttributeMethods::ReadTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
