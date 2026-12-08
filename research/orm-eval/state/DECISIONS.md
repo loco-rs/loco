@@ -1454,3 +1454,7 @@ See `research/orm-eval/state/decisions/D320.md`: oracle `mask_date_sibling` narr
 ## D390
 
 See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/precheck.sh`, a fast pre-check every unit runs before its full verify; catches base-merge compile breaks, reversed-select order dependence, stale equivalences and a stale PostgreSQL in minutes (Postgres steps run on a freshly recreated orm_precheck database, never orm_test) instead of a 35-min verify cycle.
+
+## D391
+
+Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it cannot recreate `orm_precheck` and would fall back to the shared `orm_test` (previously a warning under PASS; seen at 18:09 after a container restart stopped PostgreSQL). `ORM_PRECHECK_ALLOW_SHARED_DB=1` accepts the fallback deliberately. Reason: precheck exists to rule out stale-database false failures (D390), so silently testing against the shared database defeats it.

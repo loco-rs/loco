@@ -102,16 +102,19 @@ fresh_db() {
   psql "$ORM_PG_URL" -tAc 'select 1' >/dev/null || { echo "psql orm_precheck failed"; return 1; }
   echo "using fresh database orm_precheck ($ORM_PG_URL)"
 }
-fresh_or_warn() {
+fresh_or_warn() {  # D391: the fallback is a FAIL unless ORM_PRECHECK_ALLOW_SHARED_DB=1
   if command -v su >/dev/null && fresh_db; then return 0; fi
   echo "WARNING: could not recreate orm_precheck (su postgres unavailable or failed)."
   echo "WARNING: falling back to $ORM_PG_URL; leftovers in it can cause false failures."
   echo "         Recreate it first: su postgres -c \"dropdb --if-exists orm_test && createdb -O orm orm_test\""
+  [ "${ORM_PRECHECK_ALLOW_SHARED_DB:-0}" = 1 ] && return 0
+  echo "         (set ORM_PRECHECK_ALLOW_SHARED_DB=1 to accept the shared database)"
+  return 1
 }
 if [ $PG -eq 1 ]; then
   if ! step postgres_healthy pg_healthy; then echo "        restart: pg_ctlcluster 16 main restart"; fi
   step postgres_fresh_db fresh_or_warn
-  [ -f "$D/postgres_fresh_db.log" ] && sed 's/^/        /' "$D/postgres_fresh_db.log" | grep -i "using\|warning"
+  [ -f "$D/postgres_fresh_db.log" ] && sed 's/^/        /' "$D/postgres_fresh_db.log" | grep -i "using\|warning\|ORM_PRECHECK"
 else
   echo "SKIP  postgres_healthy (ORM_PG_URL not set; Postgres runs are skipped too)"
 fi
