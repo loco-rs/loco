@@ -235,7 +235,7 @@ async fn condition_through_a_relation() -> Result<()> {
     // The record-level form of the same scope.
     let alice_row = User::find_by(alice(), &db)
         .await?
-        .ok_or(Error::NotFound { model: "User" })?;
+        .ok_or(Error::not_found("User"))?;
     let posts = alice_row
         .related(User::posts)
         .filter(popular())

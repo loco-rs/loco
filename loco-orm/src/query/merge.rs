@@ -190,6 +190,7 @@ fn alias_name(name: String) -> &'static str {
 
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
+    ast.joins_collection |= other.joins_collection;
     // Rails `unscope_values`: what the merged relation took off is taken off here first.
     for clause in &other.unscoped {
         crate::query::Unscope::apply(*clause, ast);

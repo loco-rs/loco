@@ -127,6 +127,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The columns a `#[model(query_constraints = (..))]` row is addressed by (D251); empty when
+    /// the row is addressed by its key.
+    #[doc(hidden)]
+    const CONSTRAINTS: &'static [&'static str] = &[];
+
+    /// This record's address when the model declares `query_constraints`: each constraint
+    /// column with the value the record holds (`Bind::Null` for a `None`, matched `IS NULL`).
+    #[doc(hidden)]
+    fn __address(&self) -> Option<Vec<(&'static str, Bind)>> {
+        None
+    }
+
     /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
     fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
@@ -182,6 +194,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __before_delete(&self) -> Result<()> {
         Ok(())
+    }
+    #[doc(hidden)]
+    fn __before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
     #[doc(hidden)]
     fn __after_write<E: Executor>(
@@ -341,6 +357,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
+    /// The relations every [`Model::query`] loads (`#[model(default_load = [rel, ..])]`, D246):
+    /// Rails' `default_scope { includes(..) }`. `()` when the model names none.
+    type DefaultLoads: LoadSet<Self>;
+
+    /// The default load list as a value.
+    #[doc(hidden)]
+    fn __default_loads() -> Self::DefaultLoads;
+
     /// The changeset of this model: one setter per column (SPEC §6.3).
     type Changes<T>: From<Changes<Self, T>>;
 
@@ -357,8 +381,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// A query over every row, with the model's default scope (D109).
     #[must_use]
-    fn query() -> Query<Self> {
-        Query::new()
+    fn query() -> Query<Self, Self, Self::DefaultLoads> {
+        Query::new().with_loads(Self::__default_loads())
     }
 
     /// A query over every row without the default scope (Rails `unscoped`, D109).
@@ -368,17 +392,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// A query over the rows matching a condition.
-    fn filter<C, I>(condition: C) -> Query<Self>
+    fn filter<C, I>(condition: C) -> Query<Self, Self, Self::DefaultLoads>
     where
         C: IntoCond<Self, I>,
     {
-        Query::new().filter(condition)
+        Self::query().filter(condition)
     }
 
     /// A query that matches nothing and sends no SQL.
     #[must_use]
-    fn none() -> Query<Self> {
-        Query::new().none()
+    fn none() -> Query<Self, Self, Self::DefaultLoads> {
+        Self::query().none()
     }
 
     /// Every row.
@@ -473,6 +497,14 @@ pub trait Callbacks: Record {
     /// Stop or allow a delete.
     fn before_delete(&self) -> Result<()> {
         Ok(())
+    }
+
+    /// [`before_delete`](Self::before_delete) that may read: it receives the executor the delete
+    /// runs on, so a hook can look at the record's associations (`raise unless students.empty?`)
+    /// or other rows before the delete. An `Err` stops the delete and, with it, the transaction
+    /// the call holds. Runs after `before_delete` and before the `before_destroy` chain (D252).
+    fn before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
 
     /// After the statement, on the same transaction: an `Err` fails the call, so the
@@ -715,7 +747,7 @@ pub trait Keyed: Ordered {
             if let Some(statement) = find_statement::<Self>(&key, db.dialect())? {
                 return match db.__fetch_first(statement).await? {
                     Some(row) => Self::__found(&row, 0),
-                    None => Err(Error::NotFound { model: Self::NAME }),
+                    None => Err(key_not_found::<Self>(&[&key], 0)),
                 };
             }
             let mut ast = Query::<Self>::new().into_ast();
@@ -725,7 +757,7 @@ pub trait Keyed: Ordered {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 
@@ -758,7 +790,11 @@ pub trait Keyed: Ordered {
             for key in &keys {
                 match by_key.get(key) {
                     Some(row) => out.push(row.clone()),
-                    None => return Err(Error::NotFound { model: Self::NAME }),
+                    None => {
+                        // Rails' `ids.uniq`: each id is named and counted once.
+                        let asked: Vec<&Self::Key> = unique.iter().collect();
+                        return Err(key_not_found::<Self>(&asked, by_key.len()));
+                    }
                 }
             }
             Ok(out)
@@ -771,16 +807,40 @@ pub trait Keyed: Ordered {
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails
-    /// `query_constraints_list`): `None` for a model with a one-column key; a composite-key
-    /// model returns its key columns (`query_constraints` as a separate declaration is a
-    /// later step, D187).
+    /// `query_constraints_list`): the `#[model(query_constraints = (..))]` columns when declared
+    /// (D251), else a composite-key model's key columns, else `None` for a one-column key.
     #[must_use]
     fn query_constraints_list() -> Option<&'static [&'static str]> {
-        if Self::KEY_COLUMNS.len() > 1 {
+        if !Self::CONSTRAINTS.is_empty() {
+            Some(Self::CONSTRAINTS)
+        } else if Self::KEY_COLUMNS.len() > 1 {
             Some(Self::KEY_COLUMNS)
         } else {
             None
         }
+    }
+}
+
+/// `RecordNotFound` of `find`: the key column and the ids asked for as Rails writes them.
+fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
+    fn inspect(bind: &Bind) -> String {
+        match bind {
+            Bind::Text(t) => format!("{t:?}"),
+            Bind::I16(n) => n.to_string(),
+            Bind::I32(n) => n.to_string(),
+            Bind::I64(n) => n.to_string(),
+            Bind::Uuid(u) => format!("\"{u}\""),
+            Bind::Row(items) => format!("[{}]", items.iter().map(inspect).collect::<Vec<_>>().join(", ")),
+            other => format!("{other:?}"),
+        }
+    }
+    Error::NotFound {
+        model: M::NAME,
+        lookup: Some(Box::new(crate::error::KeyLookup {
+            columns: M::KEY_COLUMNS.to_vec(),
+            ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
+            found,
+        })),
     }
 }
 
@@ -858,6 +918,12 @@ fn find_statement<M: Keyed>(
     if M::SCOPED || M::STI {
         return Ok(None);
     }
+    // A NULL key component is `IS NULL`, a different shape from the cached `= ?` (D251).
+    if let Bind::Row(items) = key.to_bind()
+        && items.iter().any(|item| matches!(item, Bind::Null(_)))
+    {
+        return Ok(None);
+    }
     let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
     let hit = cache
@@ -910,10 +976,31 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
         Bind::Row(items) => M::KEY_COLUMNS
             .iter()
             .zip(items)
-            .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+            .map(|(column, bind)| match bind {
+                // A nullable key component holding NULL is `IS NULL` (Rails `[nil, 5]`, D251).
+                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
+                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
+            })
             .reduce(|all, next| all.binary(BinOp::And, next))
             .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
         bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+    }
+}
+
+/// The `WHERE` that addresses one record's row: its `query_constraints` when the model
+/// declares them (a `None` column is `IS NULL`), else its key (D251).
+pub(crate) fn row_filter<M: Keyed>(record: &M) -> Node {
+    use crate::ast::BinOp;
+    match record.__address() {
+        Some(pairs) => pairs
+            .into_iter()
+            .map(|(column, bind)| match bind {
+                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
+                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
+            })
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        None => key_filter::<M>(&record.key()),
     }
 }
 
@@ -1005,7 +1092,7 @@ impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
 
 impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
-        self?.ok_or(Error::NotFound { model: M::MODEL })
+        self?.ok_or(Error::not_found(M::MODEL))
     }
 }
 
@@ -1047,6 +1134,25 @@ pub trait Record: Keyed {
     {
         let mut errors = self.valid().err().unwrap_or_default();
         errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
+    /// `valid?(:name)` with `validates_associated .., on: :name`, D249).
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_in_with(
+        &self,
+        context: impl crate::validate::ValidationContext,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mask = crate::validate::ValidationContext::mask(context);
+        let mut errors = crate::write::valid_record_in(self, mask).err().unwrap_or_default();
+        errors.children_in(children, Some(crate::validate::ValidationContext::context_name(context)));
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
@@ -1199,7 +1305,7 @@ pub trait Record: Keyed {
 
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
-        let key = self.key();
+        let row = row_filter::<Self>(self);
         async move {
             // A default scope reaches a reload only when it is `all_queries` (D109).
             let mut ast = Query::<Self>::raw().into_ast();
@@ -1208,30 +1314,30 @@ pub trait Record: Keyed {
             }
             // A reload is by key: it reads a soft-deleted row too (D215).
             crate::query::lift_soft_delete::<Self>(&mut ast);
-            ast.and_filter(key_filter::<Self>(&key));
+            ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 
     /// Read this row again without any default scope, even an `all_queries` one
     /// (Rails `reload(unscoped: true)`, D109).
     fn reload_unscoped<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
-        let key = self.key();
+        let row = row_filter::<Self>(self);
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
             crate::query::lift_soft_delete::<Self>(&mut ast);
-            ast.and_filter(key_filter::<Self>(&key));
+            ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 

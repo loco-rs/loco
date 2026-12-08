@@ -838,6 +838,33 @@ impl ValidationErrors {
         }
     }
 
+    /// The failures of the relation's children seen from the owner (Rails
+    /// `errors.objects.select { |e| e.is_a?(NestedError) }`, D249): each is a child's error filed
+    /// as `relation[i].column` or `relation.column`. `owner` is the record the errors belong to,
+    /// which the caller holds; [`NestedError::base`] hands it back.
+    pub fn nested<'a, R: Relation>(
+        &'a self,
+        _relation: R,
+        owner: &'a R::Source,
+    ) -> impl Iterator<Item = NestedError<'a, R>> + 'a {
+        self.details().filter_map(move |(name, kind, message)| {
+            let rest = name.strip_prefix(R::NAME)?;
+            let (index, column) = rest.split_once('.')?;
+            let index = if index.is_empty() {
+                None
+            } else {
+                Some(index.strip_prefix('[')?.strip_suffix(']')?.parse::<usize>().ok()?)
+            };
+            Some(NestedError {
+                owner,
+                attribute: name,
+                index,
+                inner: InnerError { attribute: column, kind, message },
+                _relation: std::marker::PhantomData,
+            })
+        })
+    }
+
     /// The messages filed under a relation of the graph (Rails `errors["account"]`: `is
     /// invalid`, for a relation without `autosave`).
     pub fn on_relation<R: Relation>(&self, _relation: R) -> impl Iterator<Item = &str> {
@@ -1881,5 +1908,69 @@ where
             return Ok(());
         };
         R::__proxy(record).__set_ids(ids, db).await.map(|_| ())
+    }
+}
+
+/// A child's own failure, as the child filed it (Rails `NestedError#inner_error`).
+#[derive(Clone, Copy, Debug)]
+pub struct InnerError<'a> {
+    /// The child's column (`pitch`, `base`).
+    pub attribute: &'a str,
+    /// What broke.
+    pub kind: &'a ErrorKind,
+    /// The message.
+    pub message: &'a str,
+}
+
+/// A child's failure seen from its owner (Rails `ActiveRecord::Associations::NestedError`).
+pub struct NestedError<'a, R: Relation> {
+    owner: &'a R::Source,
+    attribute: &'a str,
+    index: Option<usize>,
+    inner: InnerError<'a>,
+    _relation: std::marker::PhantomData<R>,
+}
+
+impl<'a, R: Relation> NestedError<'a, R> {
+    /// The class Rails answers for this object.
+    #[must_use]
+    pub const fn class_name(&self) -> &'static str {
+        "ActiveRecord::Associations::NestedError"
+    }
+
+    /// The owner the failure is about (Rails `error.base`).
+    #[must_use]
+    pub const fn base(&self) -> &'a R::Source {
+        self.owner
+    }
+
+    /// The name the owner files it under: `tuning_pegs[1].pitch`, or `pet.name`.
+    #[must_use]
+    pub const fn attribute(&self) -> &'a str {
+        self.attribute
+    }
+
+    /// The position among the relation's children when the errors are indexed.
+    #[must_use]
+    pub const fn index(&self) -> Option<usize> {
+        self.index
+    }
+
+    /// What broke (Rails `error.type`).
+    #[must_use]
+    pub const fn kind(&self) -> &'a ErrorKind {
+        self.inner.kind
+    }
+
+    /// The message.
+    #[must_use]
+    pub const fn message(&self) -> &'a str {
+        self.inner.message
+    }
+
+    /// The child's own failure.
+    #[must_use]
+    pub const fn inner_error(&self) -> InnerError<'a> {
+        self.inner
     }
 }

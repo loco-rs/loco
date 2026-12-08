@@ -11,19 +11,7 @@ use serde_json::{json, Value};
 
 use crate::ser::Ser;
 
-/// `:read_committed`, `:repeatable_read`, ..: a level is a symbol in the trace.
-impl Ser for Isolation {
-    fn ser(&self) -> Value {
-        let name = match self {
-            Self::ReadUncommitted => "read_uncommitted",
-            Self::ReadCommitted => "read_committed",
-            Self::RepeatableRead => "repeatable_read",
-            Self::Serializable => "serializable",
-        };
-        json!({ "__sym": name })
-    }
-}
-
+// D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 /// The statements a pool sends from now on, transaction control included (Rails'
 /// `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`).
 pub type Statements = Arc<Mutex<Vec<String>>>;

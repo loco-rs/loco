@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loco ORM status</title>
+<meta name="claude:search" content="Status board for building Loco's own Rust ORM against the Rails ActiveRecord test suite. A pixel map shows every in-scope Rails test as one square, coloured by whether it passes, is open, untriaged or not applicable, grouped by area like a contribution graph. Below are the passing-tests trend per verify, the KPIs and the work units in flight.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status board read by the owner and the next coordinator
+   IDEA a contribution graph: every Rails test is one square that fills in as it passes
+   PICTURE the pixel map, one row band per area, squares grouped by source file
+   COLOUR white ground, near-black ink, one green ramp for progress, grey for untriaged / n/a
+   TYPE Space Grotesk 500/700 + Inter
+   LAYOUT title and four figures on top, map full width, then trend + units side by side; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1110);--ink:light-dark(#0b0b10,#eef1ef);--mute:light-dark(#5d625f,#a3aaa6);--rule:light-dark(#e4e6e5,#262b29);--c-d:light-dark(#0b6338,#5fe0a0);--c-w:light-dark(#2a9a5f,#2f9a62);--c-x:light-dark(#f2b705,#e0a800);--c-o:light-dark(#d9dedb,#2c3330);--c-u:light-dark(#e3e5e4,#2a2e2c);--c-n:light-dark(#b9bdbb,#4a504d);--panel:light-dark(#f4f6f5,#161a18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.2vw,48px);font-weight:700;max-width:18ch}
+h2{font-size:22px;font-weight:700;margin-bottom:12px}
+.sub{color:var(--mute);margin:10px 0 0;font-size:15px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fg{border-top:3px solid var(--rule);padding-top:8px}
+.fg b{display:block;font:700 clamp(24px,2.6vw,34px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.fg span{font-size:13px;color:var(--mute)}
+.fg.lead{border-color:var(--c-d)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:28px 0 10px;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+@keyframes bl{50%{opacity:.35}}
+.legend i.blink{animation:bl .9s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.legend i.blink{animation:none}}
+.legend em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+#map{position:relative}
+#map canvas{display:block;width:100%}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;display:none;z-index:5;max-width:280px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.fig{position:relative;height:260px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--rule);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:6px 8px 6px 0;vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{white-space:nowrap;font-weight:600}
+.st.ok{color:var(--c-d)}
+.scroll{overflow-x:auto}
+.kpi td:first-child{white-space:nowrap}
+.panel{background:var(--panel)}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="title">Rails tests passing on every database</h1>
+      <p class="sub" id="asof"></p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div id="map"></div>
+</div></div>
+
+<div class="band panel"><div class="wrap two">
+  <div>
+    <h2>Passing tests per verify</h2>
+    <div class="fig" id="trend"></div>
+  </div>
+  <div>
+    <h2>Units at work</h2>
+    <div class="scroll"><table><thead><tr><th>Unit</th><th>Building</th><th>State</th></tr></thead><tbody id="units"></tbody></table></div>
+  </div>
+</div></div>
+
+<div class="band"><div class="wrap">
+  <h2>KPIs</h2>
+  <div class="scroll"><table class="kpi"><tbody id="kpis"></tbody></table></div>
+  <p class="sub">One square is one Rails ActiveRecord test in scope (D253). Done: passes on every database it applies to. Being worked on: in a unit's current round (blinks). Next up: assigned to a unit's next round. Not started: nobody has it yet. Source: <code>coord/kit/pixelmap.py</code> over the last green verify.</p>
+</div></div>
+<div id="tip"></div>
+
+<script>
+{
+const VERIFY=/*VERIFY*/71/*VERIFY*/;
+const ASOF=/*ASOF*/"8 December 2026, 07:50 UTC. Verify 72 is running."/*ASOF*/;
+const PM=/*PM*/{"areas":[],"na":[],"units":[]}/*PM*/;const MAP=PM.areas;
+const HIST=/*HIST*/[]/*HIST*/;
+const UNITS=/*UNITS*/[]/*UNITS*/;
+const KPIS=/*KPIS*/[]/*KPIS*/;
+
+const NAMES={d:"Done",w:"Being worked on",x:"Next up",o:"Not started",u:"Untriaged",n:"Not applicable"};
+const ORDER="dwxou";
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("en-US");
+const all={d:0,w:0,x:0,o:0,u:0,n:0};
+for(const [,fs] of MAP) for(const [,c] of fs) for(let k=0;k<c.length;k+=2) all[c[k]]++;
+for(const [,n] of PM.na) all.n+=n;
+const total=Object.values(all).reduce((a,b)=>a+b,0);
+const pct=n=>(100*n/total).toFixed(1)+"%";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+document.getElementById("title").textContent=`${fmt(all.d)} of ${fmt(total)} Rails tests pass on every database`;
+document.getElementById("asof").textContent=`Verify ${VERIFY} · ${ASOF}`;
+const figs=[["lead",pct(all.d),"done"],["",fmt(all.w),"being worked on"],["",fmt(all.x),"next up"],["",fmt(all.o+all.u),"not started"]];
+document.getElementById("figs").innerHTML=figs.map(f=>`<div class="fg ${f[0]}"><b>${f[1]}</b><span>${f[2]}</span></div>`).join("");
+document.getElementById("legend").innerHTML="dwxoun".split("").filter(k=>all[k]).map(k=>`<span><i class="${k==="w"?"blink":""}" style="${k==="n"?"background:transparent;box-shadow:inset 0 0 0 1.5px var(--c-n)":"background:var(--c-"+k+")"}"></i>${NAMES[k]} <em>${fmt(all[k])}</em></span>`).join("");
+
+const mapEl=document.getElementById("map");
+mapEl.innerHTML='<canvas role="img" aria-label="Every in-scope Rails test as one square, grouped by area"></canvas>';
+const cv=mapEl.firstChild,tip=document.getElementById("tip");
+const AREAS=MAP.map(([a,fs])=>{const cells=[];let d=0;for(const [f,c] of fs) for(let k=0;k<c.length;k+=2){const ch=c[k];cells.push([ch,f,c,c[k+1]]);if(ch==="d")d++;}return {name:a[0].toUpperCase()+a.slice(1),cells,label:`${fmt(d)} / ${fmt(cells.length)} done`};});
+{const cells=[];for(const [f,n] of PM.na) for(let k=0;k<n;k++) cells.push(["n",f,null,"-"]);AREAS.push({name:"Not applicable",cells,label:`${fmt(cells.length)}, all areas`});}
+function colors(){const o={},v={ink:"--ink",rule:"--rule",mute:"--mute",bg:"--bg"};for(const k of "dwxoun")v[k]=`--c-${k}`;for(const [k,c] of Object.entries(v)){const p=document.createElement("i");p.style.color=`var(${c})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
+let geo=null,col=null;
+function cell(x,ch,cx,cy,s,a){
+  if(ch==="n"){x.strokeStyle=col.n;x.lineWidth=1.2;x.strokeRect(cx+.6,cy+.6,s-1.2,s-1.2);return;}
+  if(ch==="w"){x.fillStyle=col.bg;x.fillRect(cx,cy,s,s);x.globalAlpha=a;x.fillStyle=col.w;x.fillRect(cx,cy,s,s);x.globalAlpha=1;return;}
+  x.fillStyle=col[ch];x.fillRect(cx,cy,s,s);
+}
+function draw(){
+  col=colors();const dpr=window.devicePixelRatio||1,W=cv.clientWidth,narrow=W<600;
+  const s=narrow?5:7,g=2,step=s+g,lw=narrow?0:150,labH=narrow?34:0,pad=9;
+  const per=Math.max(1,Math.floor((W-lw+g)/step));
+  let y=0;const blocks=[];
+  for(const a of AREAS){const rows=Math.ceil(a.cells.length/per),h=Math.max(rows*step-g,narrow?0:34);blocks.push({a,y,top:y+pad+labH,rows});y+=pad+labH+h+pad;}
+  const H=y;cv.style.height=H+"px";cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const live=[];
+  blocks.forEach((b,i)=>{
+    if(i){x.fillStyle=col.rule;x.fillRect(0,b.y,W,1);}
+    x.fillStyle=col.ink;x.font="600 14px Inter,system-ui,sans-serif";x.fillText(b.a.name,0,b.y+pad+12);
+    x.fillStyle=col.mute;x.font="14px Inter,system-ui,sans-serif";x.fillText(b.a.label,0,b.y+pad+29);
+    b.a.cells.forEach(([ch],k)=>{const cx=lw+(k%per)*step,cy=b.top+Math.floor(k/per)*step;cell(x,ch,cx,cy,s,1);if(ch==="w")live.push([cx,cy]);});
+  });
+  geo={blocks,per,step,lw,s,live,x};
+}
+let t0=performance.now();
+function blink(t){
+  if(geo&&geo.live.length&&!reduce&&!document.hidden){const a=.25+.75*(.5+.5*Math.cos((t-t0)/450));for(const [cx,cy] of geo.live)cell(geo.x,"w",cx,cy,geo.s,a);}
+  requestAnimationFrame(blink);
+}
+requestAnimationFrame(blink);
+cv.addEventListener("mousemove",e=>{if(!geo)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const b=geo.blocks.find(b=>py>=b.top&&py<b.top+b.rows*geo.step);const col=Math.floor((px-geo.lw)/geo.step);
+  const c=b&&px>=geo.lw&&col<geo.per?b.a.cells[Math.floor((py-b.top)/geo.step)*geo.per+col]:null;
+  if(!c){tip.style.display="none";return;}
+  let extra="";if(c[2]){const t={d:0,w:0,x:0,o:0,u:0};for(let k=0;k<c[2].length;k+=2)t[c[2][k]]++;extra=". File: "+ORDER.split("").filter(q=>t[q]).map(q=>t[q]+" "+NAMES[q].toLowerCase()).join(", ");}
+  const who=c[3]!=="-"?` (unit ${esc(PM.units[parseInt(c[3],36)]||"")})`:"";
+  tip.innerHTML=`<b>${esc(b.a.name==="Not applicable"?c[1]:b.a.name+" · "+c[1])}</b><br>${esc(NAMES[c[0]])}${who}${esc(extra)}`;
+  tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+14)+"px";});
+cv.addEventListener("mouseleave",()=>{tip.style.display="none";});
+const ro=new ResizeObserver(draw);ro.observe(mapEl);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+const tr=document.getElementById("trend");
+function trend(){
+  const W=tr.clientWidth,H=tr.clientHeight,pl=44,pr=112,pt=12,pb=26;
+  const v0=HIST[0][0],v1=HIST[HIST.length-1][0],max=Math.ceil(Math.max(...HIST.map(h=>Math.max(h[1]||0,h[2]||0)))/1000)*1000;
+  const x=v=>pl+(v-v0)/(v1-v0)*(W-pl-pr),y=v=>pt+(1-v/max)*(H-pt-pb);
+  let g=`<svg role="img" aria-label="Passing Rails tests per verify, SQLite and Postgres">`;
+  for(let t=0;t<=max;t+=1000)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${fmt(t)}</text>`;
+  const ticks=W<520?[v0,v1]:[v0,Math.round((v0+v1)/2),v1];
+  for(const v of ticks)g+=`<text x="${x(v)}" y="${H-6}" text-anchor="middle">v${v}</text>`;
+  const pts=i=>HIST.filter(h=>h[i]!=null).map(h=>x(h[0]).toFixed(1)+","+y(h[i]).toFixed(1)).join(" ");
+  g+=`<polyline fill="none" stroke="var(--c-o)" stroke-width="2" points="${pts(1)}"/><polyline fill="none" stroke="var(--c-d)" stroke-width="2" points="${pts(2)}"/>`;
+  const L=HIST[HIST.length-1];
+  g+=`<text x="${x(v1)+6}" y="${y(L[2])-4}" style="fill:var(--ink)">Postgres ${fmt(L[2])}</text><text x="${x(v1)+6}" y="${y(L[1])+14}" style="fill:var(--ink)">SQLite ${fmt(L[1])}</text></svg>`;
+  tr.innerHTML=g;
+}
+const ro2=new ResizeObserver(trend);ro2.observe(tr);
+
+document.getElementById("units").innerHTML=UNITS.map(u=>`<tr><td class="n"><b>${esc(u[0])}</b></td><td>${esc(u[1])}</td><td class="st ${u[2]==="Accepted"||u[2]==="Merged"?"ok":""}">${esc(u[2])}</td></tr>`).join("");
+document.getElementById("kpis").innerHTML=KPIS.map(k=>`<tr><td><b>${esc(k[0])}</b></td><td>${esc(k[1])}</td><td class="st ${k[2]==="met"?"ok":""}">${esc(k[2])}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

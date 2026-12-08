@@ -376,7 +376,7 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
     let found = human.related(Human::interests).find(0, &tx).await;
     check_err("L655", &found);
     let model = match found {
-        Err(loco_orm::Error::NotFound { model }) => model,
+        Err(loco_orm::Error::NotFound { model, .. }) => model,
         other => panic!("{other:?}"),
     };
     check("L657", &model);

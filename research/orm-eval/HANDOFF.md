@@ -2,6 +2,50 @@
 
 You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this file.
 
+## Takeover (start here if you are a new coordinator, possibly on another Claude account)
+
+Everything needed lives on branch `claude/zen-cerf-rrf4oa`. Nothing important is only in a
+scratchpad. Steps:
+
+1. Open a Claude Code session on `loco-rs/loco` at `claude/zen-cerf-rrf4oa`, then run `/orm-resume`.
+   That runs bootstrap (toolchain, PostgreSQL, Rails oracle) and the reading list.
+2. There is no backup branch (`claude/zen-cerf-rrf4oa-wip` was never pushed). As of 2026-12-08 the
+   state is: v72 last green, v73 RED on memory (merges not pushed), all units stopped. **First job:**
+   the conformance lib build OOM, see "Memory choke point" and "Verify 73 is RED" in `coord/UNITS.md`.
+3. Read **`coord/UNITS.md`** (live board: every unit's branch, tip SHA, accepted/FIX state,
+   next task, and the merge queue for the next numbered verify) and the tail of
+   **`coord/COORD-LOG.md`** (time-stamped rulings since the last verify).
+4. Last green numbered verify = `state/STATE.json` `last_green`. If `COORD-LOG.md` shows a
+   later verify was running and its result is not recorded, re-run it: check out the branch,
+   merge the queue rows in `UNITS.md` with `coord/kit/mergeone.sh <SHA>` one at a time, then
+   `rm -rf target/unit-verify.running target/unit-verify; ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_BUILD_JOBS=1 scripts/orm/verify.sh unit --through V4`
+   (about 30-60 min; if PostgreSQL tests all fail at setup with plpgsql.so, `pg_ctlcluster 16 main restart`).
+5. What does NOT carry over to a new account:
+   - the unit sessions (you cannot message them),
+   - the status-page artifact,
+   - the scheduled watchdog.
+
+   Handle each as follows:
+   - **Units:** relaunch them as your own Sonnet cloud sessions (create_session, model sonnet,
+     source = this repo, revision = a full SHA, outcome branch `claude/orm-unit-<x>`, the same
+     branch it had). Tell each one to `git fetch origin claude/orm-unit-<x>` and continue from its
+     tip with the "next" column of `UNITS.md` and any FIX list there. The brief template is
+     `coord/kit/brief-example-nq.md`.
+   - **Status page:** publish `coord/orm-status.html` as a new artifact of your own (rebuild it with `coord/kit/build_status.py <verify dir>` after editing `coord/status-data.json`; old
+     pattern: `coord/kit/page-patch-example.py`).
+   - **Watchdog:** re-arm a check-in every hour.
+6. Reviews: a background Sonnet agent with `coord/kit/review-common.md` as the preamble, a worktree
+   at the unit SHA, and the diff since the unit's last merged SHA. Verdict ACCEPT/FIX. Relay FIX lists to the unit.
+7. Record step after a green numbered verify N:
+   1. `cp -r target/unit-verify research/orm-eval/state/verify/N`, then `rm .../N/KPI.md`.
+   2. STATE.json `last_green=N`.
+   3. A dated line at the end of this file.
+   4. Commit "Orm-Verify: N green".
+   5. `python3 scripts/orm/kpi.py --verify research/orm-eval/state/verify/N --date <date>`, then commit.
+   6. Push.
+   7. Update `coord/UNITS.md`.
+8. Keep `coord/UNITS.md` and `coord/COORD-LOG.md` current and pushed. That is what makes the next takeover seamless.
+
 ## Goals (unchanged; owner-set)
 - Build Loco's own ORM (`loco-orm`, `loco-orm-macros`) to the targets in `KPIS.md`, plan in `PLAN.md`.
 - Layering: sea-query only in `loco-orm/src/render/`; sqlx only in `driver/`. No sea-orm, no migration crate (`python3 scripts/orm/layers.py`).
@@ -21,7 +65,7 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 | User guide | `loco-orm/docs/guide/querying.md` (next section: 51) |
 | Unit brief template + common rules | `coord/unit-common.md`, `coord/batch-common.md`, examples `coord/unit-*.md` |
 | Merge conflict resolver | `coord/merge_resolve.py` |
-| Status page source | `coord/orm-status.html` (owner artifact: https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx — republish as your own artifact; owner shares it) |
+| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w, slug 94d8f385-0f53-4413-acca-8ef54faa92e2, second coordinator account; a new account publishes its own) |
 | Rails oracle | `$ORM_EXT/rails-8.1.4.1` (default `/home/user/orm-ext`, cloned by bootstrap) |
 
 ## State at handoff
@@ -289,3 +333,6 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 04:30 Verify 68 GREEN (first run). CK aeee382b, HY 40fbb799 (explain.rs union, HY gap stubs after DT's file), AU r6 866f2738 (sql-equivalences blocks joined with an [[equivalent]] header). KPI 2 3956/4112 (+73/+74); KPI 1 159/162, 163/166 (MS owns the 3 arel rows); KPI 4 0 of 4575; KPI 5 248/248. Launched KQ (D251, composite-key remainders, query_constraints, unsaved-owner-relation); AU reassigned to D252 (association writes, counters, callbacks). Sent back: MI r2 (3 small), VI r1 (5 + typed nested errors). next_decision D253.
 - 04:56 Verify 69 GREEN (first run, MU r2 only: KPI 8 baseline 38/38). KPI 2 unchanged 3956/4112; KPI 4 0 of 4575; KPI 5 248/248. D253 committed: attributes (582), serialization (107) and misc (436) move into scope; units AT (D254) and BM (D255) triaged them (AT port 193/cf 18/na ~246/deferred 125; BM port 160/cf 9/na 239/deferred 135). Headline metric is now passing / all in-scope rows. Reviews accepted (merge on each unit's green verify): EP r3, VI r2, HY r2, SC, MS r1 (r2 must-fix: 3 arel rows portable, 2 habtm rows, GAPS count), MI r3 (doc fix). Next: D258 verify-speed patch, mappings.toml (AT classes + LessonError), verify 70.
 - 05:13 Verify 70 GREEN (first run): D258 (trybuild probes once per crate) and D259 (LessonError) only, as a clean speed measurement. 16 min wall-clock against verify 69's 27 (neither rebuilt); KPIs unchanged. D258's profile half withdrawn (no-op: bootstrap already sets debug = 0). D261: SerializationTypeMismatch mapping for AT. HY slice D260 (guide 143), MI slice D262 (guide 144). Ready for verify 71: HY 1b2c0c1, MI 26b9b0e.
+- 06:06 Verify 71 GREEN (first run): HY r2 (explain rows, D242 opaque gaps) and MI r3 (migrator runtime, schema cache, statement registry, query-log comments on transaction statements). KPI 2 4000/4156 (+44/+44); KPI 4 0 of 4575; KPI 5 248/248. Rebuild took 16m34s (conformance) at CARGO_BUILD_JOBS=1. New unit NQ (D264, in-memory association reads). Rulings: HY builds required belongs_to (opt-in existence check); NQ graph read-back view refines D93; MI D263 remove_column index divergence (Postgres half kept as port); BM D265 json_shared traces via adapter json_test files. AT batch 1 sent back (helper-reimplemented store rows, NULL folding, trivial types row).
+- 08:15 Verify 72 GREEN (second run; run 1 failed V1 on VI NotFound.lookup vs MI query_logs, fixed 2dadbdde). AW 5d9578ca, VI 1285c3f, SC f6eba2d5, EP 68b19da4, MS 7004d202. KPI 2 4073/4229 (+73/+73); KPI 4 0 of 4570; KPI 5 260/260. Pixel map: see coord/orm-status.html. Handoff kit in coord/ (UNITS.md, COORD-LOG.md, kit/). Verify 73 queue in coord/UNITS.md.
+- 10:59 Verify 73 GREEN (first run, new coordinator): D268 conformance crate split (core + ar1..ar4, every crate < 4.5 GB; old single lib OOMed at 13.6 GB), AT 1eb399f4 (D256 traces), KQ r2 8ad22bd9, MS r2 9501789b. KPI 2 4082/4238 (+9/+9); KPI 4 0 of 4562; KPI 5 265/265. KQ r3 eb69295b review FIX (see COORD-LOG). Next: verify 74 (MI 940057d2, NQ be85e5c, EP d2120faf), unit relaunch from coord/kit/relaunch-briefs.md.

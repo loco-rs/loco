@@ -85,7 +85,7 @@ mkdir -p "$D"
 trap 'mv "$D" "$FINAL"' EXIT
 cd "$L" || exit 2
 
-CRATES=(loco-orm loco-orm-macros loco-orm-conformance)
+CRATES=(loco-orm loco-orm-macros loco-orm-conformance loco-orm-conformance-core loco-orm-conformance-ar1 loco-orm-conformance-ar2 loco-orm-conformance-ar3 loco-orm-conformance-ar4)  # D268: the conformance lib is a chain of crates
 RUNTIME=(loco-orm loco-orm-macros)
 CI_LINTS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms)
 RUNTIME_LINTS=(-D clippy::panic -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo -D clippy::unimplemented)
@@ -116,8 +116,11 @@ if [ -n "$SHARD" ] || [ -n "$ONLY" ]; then
 import os, sys
 root, si, sn, only = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 units = {}  # "pkg/bin" -> weight (test files; conformance runs 3x: sqlite, sqlite-rev, perturb)
-for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance"):
+for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance", "loco-orm-conformance-core"):
     base, mult = os.path.join(root, pkg), (3 if pkg.endswith("conformance") else 1)
+    if pkg.endswith("-core"):  # D268: the harness crate; its lib holds the unit tests
+        base = os.path.join(root, "loco-orm-conformance", "crates", "core")
+        mult = 3
     if os.path.exists(os.path.join(base, "src", "lib.rs")):
         units[f"{pkg}/lib"] = mult
     if pkg.endswith("conformance"):
@@ -204,6 +207,9 @@ conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-confor
   { [ -n "${2:-}" ] || [ "$1" != sqlite ]; } && ui=1
   ORM_UI_SKIP="$ui" ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
     run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  # D268: the harness unit tests (formerly the facade's --lib) live in the core crate.
+  ORM_UI_SKIP="$ui" ORM_DIALECT="$1" run_pkg loco-orm-conformance-core "$out.core" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  [ -f "$out.core" ] && cat "$out.core" >>"$out" && rm -f "$out.core"
   note_timeouts "$out"
   return $rc
 }
@@ -251,7 +257,7 @@ v2() {
   "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}" \
     >"$D/clippy.txt" 2>&1 || rc=1
   if have_conf 2>/dev/null; then
-    "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}" \
+    "$CARGO" clippy -p loco-orm-conformance -p loco-orm-conformance-core -p loco-orm-conformance-ar1 -p loco-orm-conformance-ar2 -p loco-orm-conformance-ar3 -p loco-orm-conformance-ar4 --all-features --all-targets -- "${CI_LINTS[@]}" \
       >>"$D/clippy.txt" 2>&1 || rc=1
   fi
   grep -q '^error' "$D/clippy.txt" && rc=1
