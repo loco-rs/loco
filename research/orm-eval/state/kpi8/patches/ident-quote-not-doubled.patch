@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/sql.rs b/loco-orm/src/render/sql.rs
+--- a/loco-orm/src/render/sql.rs
++++ b/loco-orm/src/render/sql.rs
+@@ -209,7 +209,7 @@
+         self.push_char('"');
+         for (i, part) in name.split('"').enumerate() {
+             if i > 0 {
+-                self.push("\"\"");
++                self.push("\"");
+             }
+             self.push(part);
+         }

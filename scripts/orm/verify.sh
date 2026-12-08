@@ -198,8 +198,11 @@ conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-confor
   local out="$D/tests-conformance-$1${2:+-$2}.txt"
   have_conf >&2; local r=$?; [ $r -eq 1 ] && return 0; [ $r -eq 2 ] && return 1
   # --no-fail-fast: one failing binary must not hide the results of the others (KPI 1/2 count them).
-  local rc=0
-  ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
+  local rc=0 ui=""
+  # D258: trybuild probes are compile-time; only the plain sqlite run compiles them (ormlib.py
+  # gives their results to the other runs of the suite).
+  { [ -n "${2:-}" ] || [ "$1" != sqlite ]; } && ui=1
+  ORM_UI_SKIP="$ui" ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
     run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
   note_timeouts "$out"
   return $rc
@@ -296,7 +299,8 @@ prebuild() {  # prebuild TIER: build every test binary of the tier under the car
 }
 unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
+  ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
   run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
   # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
   [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
@@ -304,7 +308,7 @@ unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own test
 }
 conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
 perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
-  ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
+  ORM_UI_SKIP=1 ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
     run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
   note_timeouts "$D/perturb.txt"
   return 0
@@ -364,7 +368,7 @@ PYEOF
     [ -n "$units" ] || continue
     out="$D/tests-conformance-postgres.part$k.txt"; rep="$D/oracle-conformance-postgres.part$k.jsonl"
     ( FILTER=1; PLAN="$units"
-      ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
+      ORM_UI_SKIP=1 ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
         run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 ) &
     pids+=($!)
   done <<<"$plan"

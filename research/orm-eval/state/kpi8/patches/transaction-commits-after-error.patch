@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
+--- a/loco-orm/src/exec.rs
++++ b/loco-orm/src/exec.rs
+@@ -2167,7 +2167,7 @@
+             Ok(()) => tx.commit().await,
+             Err(e) => {
+                 if begun {
+-                    open.close("ROLLBACK", tx.rollback()).await.ok();
++                    open.close("COMMIT", tx.commit()).await.ok();
+                 }
+                 Err(e)
+             }
