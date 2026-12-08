@@ -14,6 +14,7 @@ use loco_orm_conformance::models::{
     Author, AutoIdTest, Bird, Category, Colnametest, Company, Default as Defaults, Post, Topic,
 };
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
