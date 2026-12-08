@@ -131,7 +131,7 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
         .await
         .unwrap()
         .unwrap();
-    mary_essay.change().category_id(Some(technology.name.clone())).save(&tx).await.unwrap();
+    mary_essay.change().category_id(Some(technology.name.clone())).update(&tx).await.unwrap();
     // The pool holds only mary's category: one statement for the essays, one for dave's category.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![mary, dave])
@@ -191,7 +191,7 @@ async fn associations__eager__test_duplicate_middle_objects() {
         Ok::<_, Error>(
             comments
                 .iter()
-                .map(|c| c.post().author().name.clone())
+                .map(|c| c.post().author().map(|a| a.name.clone()))
                 .collect::<Vec<_>>(),
         )
     })
