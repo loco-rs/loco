@@ -12,7 +12,7 @@ pub use assoc::{
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Draft, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,

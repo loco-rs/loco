@@ -130,13 +130,13 @@ impl<'a, T> NewValues<'a, T> {
 /// (D93): the columns a new record will be written with, or a stored record queued for
 /// destruction.
 #[derive(Debug)]
-pub struct Draft<'a, T> {
+pub struct Attached<'a, T> {
     shape: Option<&'a [(&'static str, Bind)]>,
     marked: bool,
     _row: PhantomData<fn() -> T>,
 }
 
-impl<'a, T> Draft<'a, T> {
+impl<'a, T> Attached<'a, T> {
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
     pub const fn is_new(&self) -> bool {
@@ -676,11 +676,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
     /// value (D93, D264). Nothing is read from the database.
-    pub fn targets<R: Relation>(&self, _relation: R) -> Vec<Draft<'_, R::Target>> {
+    pub fn targets<R: Relation>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
         let mut raw = Vec::new();
         self.kids.__targets(R::NAME, &mut raw);
         raw.into_iter()
-            .map(|t| Draft {
+            .map(|t| Attached {
                 shape: t.shape,
                 marked: t.marked,
                 _row: PhantomData,
