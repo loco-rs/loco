@@ -56,6 +56,28 @@ fn matched(key: &str, sql: &Sql, pattern: &str) {
     check(&format!("{key}/1:assert_operator"), &count);
 }
 
+/// The statements a block sends, transaction control included: `capture` leaves `SAVEPOINT` and
+/// `RELEASE` out, and these rows count exactly those (Rails' `assert_queries_match` sees them).
+struct Everything(Arc<std::sync::Mutex<Vec<String>>>);
+
+impl Everything {
+    fn watch(db: &Db) -> Self {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |event| {
+            if let Ok(mut all) = sink.lock() {
+                all.push(event.sql().trim().to_owned());
+            }
+        });
+        Self(seen)
+    }
+
+    fn sql(&self) -> Sql {
+        let statements = self.0.lock().map(|all| all.clone()).unwrap_or_default();
+        Sql { binds: vec![Vec::new(); statements.len()], statements }
+    }
+}
+
 #[tokio::test]
 async fn query_logs__test_escaping_good_comment() {
     let cx = Cx::new(FIXTURES).await;
@@ -118,12 +140,15 @@ async fn query_logs__test_delete_is_commented() {
     let record = record.unwrap_or_else(|| panic!("no dashboard"));
     // Rails' implicit write transaction is a savepoint guard here: `begin_savepoint` sends
     // its `SAVEPOINT` at once (a closure block sends none for a single write, SPEC 12.10).
-    let (_, sql) = capture(async {
+    let seen = Everything::watch(cx.db());
+    let outcome: loco_orm::Result<()> = async {
         let sp = tx.begin_savepoint().await?;
         record.delete(&sp).await?;
         sp.release().await
-    })
+    }
     .await;
+    outcome.unwrap_or_else(|e| panic!("destroy: {e}"));
+    let sql = seen.sql();
     matched("L87", &sql, r"/\*application:active_record\*/");
 }
 
@@ -134,13 +159,16 @@ async fn query_logs__test_update_is_commented() {
     cx.db().set_query_logs(logs().tag(Tag::Application));
 
     // The block is `Dashboard.first` then the save: SELECT, SAVEPOINT, UPDATE, RELEASE.
-    let (_, sql) = capture(async {
+    let seen = Everything::watch(cx.db());
+    let outcome: loco_orm::Result<()> = async {
         let record = Dashboard::query().first(&tx).await?.ok_or(loco_orm::Error::NotFound { model: "Dashboard" })?;
         let sp = tx.begin_savepoint().await?;
         record.change().name("New name").update(&sp).await?;
         sp.release().await
-    })
+    }
     .await;
+    outcome.unwrap_or_else(|e| panic!("save: {e}"));
+    let sql = seen.sql();
     matched("L95", &sql, r"/\*application:active_record\*/");
 }
 
@@ -150,13 +178,15 @@ async fn query_logs__test_create_is_commented() {
     let tx = cx.tx().await;
     cx.db().set_query_logs(logs().tag(Tag::Application));
 
-    let (_, sql) = capture(async {
+    let seen = Everything::watch(cx.db());
+    let outcome: loco_orm::Result<()> = async {
         let sp = tx.begin_savepoint().await?;
         Dashboard::new().dashboard_id("42").name("Another dashboard").create(&sp).await?;
         sp.release().await
-    })
+    }
     .await;
-    eprintln!("STMTS {:#?}", sql.statements);
+    outcome.unwrap_or_else(|e| panic!("create: {e}"));
+    let sql = seen.sql();
     matched("L105", &sql, r"/\*application:active_record\*/");
 }
 
