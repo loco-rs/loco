@@ -6782,6 +6782,42 @@ impl<'a> Generator<'a> {
                 });
             }
             setters.push(quote! {
+                /// Assign a value object to every column it maps (Rails `customer.address = value`).
+                #[must_use]
+                pub fn compose<V: #krate::ComposedWrite<#model>>(self, value: &V) -> Self {
+                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(value)))
+                }
+
+                /// Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
+                /// (Rails `customer.address = nil`). No converter runs.
+                #[must_use]
+                pub fn compose_none<V: #krate::ComposedNil<#model>>(self) -> Self {
+                    Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
+                }
+
+                /// Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+                /// a value that is not the value object).
+                #[must_use]
+                pub fn compose_from<V: #krate::Convert<#model, In>, In>(self, input: In) -> Self {
+                    let value = <V as #krate::Convert<#model, In>>::convert(input);
+                    Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
+                }
+
+                /// [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+                /// converter may answer nil: nil writes every mapped column NULL.
+                #[must_use]
+                pub fn compose_from_nil<V: #krate::ConvertNil<#model, In>, In>(self, input: In) -> Self {
+                    match <V as #krate::ConvertNil<#model, In>>::convert(input) {
+                        ::core::option::Option::Some(value) => {
+                            Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
+                        }
+                        ::core::option::Option::None => {
+                            Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
+                        }
+                    }
+                }
+            });
+            setters.push(quote! {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
                 #[must_use]
@@ -7005,6 +7041,12 @@ impl<'a> Generator<'a> {
                         column: C,
                     ) -> ::core::option::Option<C::Type> {
                         self.0.attribute_was(column)
+                    }
+
+                    /// The aggregate as the record holds it once written (Rails `customer.address`
+                    /// after assigning it).
+                    pub fn composed<V: #krate::Composed<#model>>(&self) -> ::core::option::Option<V> {
+                        self.0.__composed::<V>()
                     }
 
                     /// The value the column holds once written (the one set, else stored).

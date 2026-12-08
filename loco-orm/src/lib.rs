@@ -91,7 +91,7 @@ pub use query::{
     InQuery, Loaded, Loading, Locked, OrNew, Page, Partial, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
-pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};
+pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part, Writes};
 pub use present::{Attribute, Attributes};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
