@@ -2636,3 +2636,41 @@ fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
     }
     Ok(plan)
 }
+
+/// `belongs_to .. required`: whether the parent the key names is missing. A `NULL` key (or one
+/// `NULL` component of a composite key) is missing and sends nothing. A key this write sets, or
+/// any key of a new record, is looked up by one `SELECT` of the parent; an unchanged key of a
+/// stored record is not, unless `always` (Rails `belongs_to_required_validates_foreign_key`). The
+/// relation's `scope` applies to the lookup.
+#[doc(hidden)]
+pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
+    draft: &crate::model::Draft<'_, M>,
+    db: &E,
+    columns: &[&'static str],
+    also_changed: &[&'static str],
+    always: bool,
+    scope: Option<fn(Query<P>) -> Query<P>>,
+) -> Result<bool> {
+    let mut values = Vec::with_capacity(columns.len());
+    for column in columns {
+        match draft.__effective(column) {
+            Some(bind) if !matches!(bind, Bind::Null(_)) => values.push(bind),
+            _ => return Ok(true),
+        }
+    }
+    // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
+    let changed = draft.record().is_none()
+        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
+    if !changed && !always {
+        return Ok(false);
+    }
+    // The relation's scope narrows what counts as the parent (Rails loads it through the reflection).
+    let mut ast = match scope {
+        Some(scope) => scope(Query::<P>::new()).into_ast(),
+        None => SelectAst::new(P::TABLE, Vec::new()),
+    };
+    for (key, bind) in P::KEY_COLUMNS.iter().zip(values) {
+        ast.and_filter(Node::column(P::TABLE, key).binary(BinOp::Eq, Node::Bind(bind)));
+    }
+    Ok(!exists_rows::<E>(ast, false, db).await?)
+}

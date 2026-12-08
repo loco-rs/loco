@@ -178,7 +178,7 @@ pub mod __private {
         Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
-    pub use crate::query::{requery, Query, Shaped};
+    pub use crate::query::{parent_missing, requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
@@ -194,7 +194,7 @@ pub mod __private {
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
-        parent_missing, unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
+        unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
         Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Member, NewValues, Owner, Through,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
