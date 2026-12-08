@@ -6002,3 +6002,28 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "pirates".* FROM "pirates" INNER JOIN "parrots_pirates" ON "pirates"."id" = "parrots_pirates"."pirate_id" WHERE "parrots_pirates"."parrot_id" = 380982691'
 loco = 'SELECT "pirates"."id", "pirates"."catchphrase", "pirates"."parrot_id", "pirates"."non_validated_parrot_id", "pirates"."created_on", "pirates"."updated_on" FROM "pirates" INNER JOIN "parrots_pirates" ON "pirates"."id" = "parrots_pirates"."pirate_id" WHERE "parrots_pirates"."parrot_id" = ?'
+
+[[equivalent]]
+test = "associations__callbacks__test_dont_add_if_before_callback_raises_exception"
+key = "L204"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."author_id" = 1'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."author_id" = ?'
+
+[[equivalent]]
+test = "associations__callbacks__test_dont_add_if_before_callback_raises_exception"
+key = "L206"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."author_id" = 1'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."author_id" = ?'
+
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations"
+key = "L496"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "treasures".* FROM "treasures" INNER JOIN "parrots_treasures" ON "treasures"."id" = "parrots_treasures"."treasure_id" WHERE "parrots_treasures"."parrot_id" = 380982691'
+loco = 'SELECT "treasures"."id", "treasures"."name", "treasures"."type", "treasures"."looter_type", "treasures"."looter_id", "treasures"."ship_id" FROM "treasures" INNER JOIN "parrots_treasures" ON "treasures"."id" = "parrots_treasures"."treasure_id" WHERE "parrots_treasures"."parrot_id" = ?'

@@ -749,6 +749,11 @@ crate::ser_model!(CbPirate);
 pub struct CbTreasure {
     pub id: Id<CbTreasure>,
     pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+    pub ship_id: Option<i64>,
 }
 crate::ser_model!(CbTreasure);
 

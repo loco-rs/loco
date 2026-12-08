@@ -146,7 +146,7 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
     // The record carries the `aaaa..` column (64 characters in SQLite, cut to 63 by Postgres); the
     // model maps neither, so the recorded NULL is added under the dialect's own name.
     let account = firm.related(AuLoadedFirm::account).first(&tx).await.expect("account");
-    let mut recorded = serde_json::to_value(&account).expect("account as json");
+    let mut recorded = loco_orm_conformance::ser::Ser::ser(&account);
     let long = if matches!(cx.dialect(), Dialect::Sqlite) { 64 } else { 63 };
     recorded["attributes"]
         .as_object_mut()
