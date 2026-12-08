@@ -211,7 +211,7 @@ async fn relation__select__test_enumerate_columns_in_select_statements() {
     // writes `"posts".*`: it always lists the model's columns, so the setting is the default.
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let sql = Post::query().to_sql_inline(tx.dialect());
+    let sql = Post::query().to_sql_inline(tx.dialect()).unwrap();
     for (i, column) in Post::COLUMNS.iter().enumerate() {
         let pattern = format!("\"posts\"\\.\"{}\"", column.name);
         loco_orm_conformance::oracle::check_match(&format!("L200#{i}"), &sql, &pattern);
