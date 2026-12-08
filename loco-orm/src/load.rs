@@ -3083,6 +3083,16 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().with(preload)
     }
 
+    /// Also join a relation of the target into the same `eager_load` statement
+    /// (`Shop::items.eager_load(Item::tags)`, EP, D248).
+    fn eager_load<E>(self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>
+    where
+        E: EagerSpec,
+        E::Rel: Relation<Source = Self::Target>,
+    {
+        Include::<Self, ()>::new().eager_load(spec)
+    }
+
     /// Load only the target rows matching a condition.
     fn filter<C, I>(self, condition: C) -> Include<Self, ()>
     where
