@@ -285,6 +285,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
     #[doc(hidden)]
+    fn __before_commit_in(
+        &self,
+        _op: Op,
+        _tx: &crate::exec::Transaction<'_>,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
+    fn __after_commit_in(
+        &self,
+        _op: Op,
+        _db: &crate::exec::Db,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
     fn __before_commit(&self, _op: Op) -> Result<()> {
         Ok(())
     }
@@ -627,6 +643,30 @@ pub trait Callbacks: Record {
     /// cannot fail the write. Dropped, not run, when a savepoint around the write rolls
     /// back.
     fn after_commit(&self, _op: Op) {}
+
+    /// Just before the outermost transaction commits, inside it, once per row (Rails
+    /// `before_commit { update(..) }`): it receives the transaction, so it may write; its
+    /// writes commit with the rest and an `Err` rolls the whole transaction back. What the
+    /// hook's own writes queue does not run its `before_commit_in` again (D395).
+    fn before_commit_in(
+        &self,
+        _op: Op,
+        _tx: &crate::exec::Transaction<'_>,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    /// After the outermost transaction committed, on the pool, once per row, in the order the
+    /// writes were made (Rails `after_commit { update(..) }`): it may write, each write a
+    /// transaction of its own. An `Err` is the error of the commit call, the commit stands.
+    /// Guard on `op` as Rails guards with `on:` — a write made here runs this hook again (D395).
+    fn after_commit_in(
+        &self,
+        _op: Op,
+        _db: &crate::exec::Db,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
 
     /// After the write was undone: the transaction rolled back or failed to commit, or a
     /// savepoint around the write rolled back. Not run for a guard dropped without

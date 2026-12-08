@@ -41,3 +41,79 @@ impl Callbacks for BeDestroyTopic {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
+
+thread_local! {
+    static COMMITS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// What `BeCommitTopic`'s `after_commit` recorded (`history`), taken.
+#[must_use]
+pub fn take_commits() -> Vec<String> {
+    COMMITS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// `TopicWithCallbacks` with `add_transaction_execution_blocks` and
+/// `after_commit_block(:create) { |r| r.save! }` (`transaction_callbacks_test.rb:215`): the
+/// hook writes on the pool once the transaction committed (`after_commit_in`).
+#[model(table = "topics", callbacks)]
+pub struct BeCommitTopic {
+    pub id: Id<BeCommitTopic>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for BeCommitTopic {
+    fn after_commit(&self, op: Op) {
+        let name = match op {
+            Op::Create => "commit_on_create",
+            Op::Update => "commit_on_update",
+            _ => "commit_on_destroy",
+        };
+        COMMITS.with(|c| c.borrow_mut().push(name.to_owned()));
+    }
+
+    async fn after_commit_in(&self, op: Op, db: &Db) -> Result<()> {
+        if op == Op::Create {
+            self.clone().change().update(db).await?;
+        }
+        Ok(())
+    }
+}
+
+/// `Class.new(TopicWithCallbacks) { validates :title, presence: true }` with
+/// `after_commit { |r| r.update(title: nil) if r.persisted? }`
+/// (`transaction_callbacks_test.rb:418`).
+#[model(table = "topics", callbacks)]
+pub struct BeValidTopic {
+    pub id: Id<BeValidTopic>,
+    #[validate(presence)]
+    pub title: Option<String>,
+}
+
+impl Callbacks for BeValidTopic {
+    async fn after_commit_in(&self, op: Op, db: &Db) -> Result<()> {
+        if op == Op::Create {
+            // Rails' `update` answers `false` when validation fails; it does not raise.
+            match self.clone().change().title(None).update(db).await {
+                Err(Error::Validation(_)) | Ok(_) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `TopicWithCallbacksOnMultipleActions` with
+/// `before_commit(if: :update_title) { |r| r.update(title: "before commit title") }`
+/// (`transaction_callbacks_test.rb:601`, `update_title` set).
+#[model(table = "topics", callbacks)]
+pub struct BeBeforeCommitTopic {
+    pub id: Id<BeBeforeCommitTopic>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for BeBeforeCommitTopic {
+    async fn before_commit_in(&self, _op: Op, db: &loco_orm::Transaction<'_>) -> Result<()> {
+        self.clone().change().title("before commit title").update(db).await?;
+        Ok(())
+    }
+}
