@@ -210,20 +210,34 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
 
 #[tokio::test]
 async fn associations__join_model__test_adding_to_has_many_through_should_return_self() {
-    // Rails L553: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let general = Tag::find(1, &tx).await.unwrap();
+    post.assoc(Post::tags).push(&general, &tx).await.unwrap();
+    // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
+    let all = post.related(Post::tags).order_by(Tag::id).all(&tx).await.unwrap();
+    check("L555", &crate::common::relation("Tag", &Ok(all)));
 }
 
 #[tokio::test]
 async fn associations__join_model__test_deleting_by_integer_id_from_has_many_through() {
-    // Rails L609: collection-proxy
-    if gap("collection-proxy") {
-        return;
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let before = post.related(Post::tags).count(&tx).await.unwrap();
+    // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
+    let tag = post.related(Post::tags).filter(Tag::id.eq(Id::<Tag>::new(1))).first(&tx).await.unwrap().unwrap();
+    let removed = post.assoc(Post::tags).delete(&tag, &tx).await.unwrap();
+    if removed != 1 {
+        panic!("`tags.delete(1)` removed {removed} rows");
     }
-    unreachable!("known gap: collection-proxy");
+    let after = post.related(Post::tags).count(&tx).await.unwrap();
+    // `assert_difference "post.tags.count", -1`.
+    check("L612", &(after as i64 - before as i64));
+    check("L616", &post.related(Post::tags).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
