@@ -995,51 +995,6 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
     check("L980", &actual);
 }
 
-/// Rows that stop at a framework limit (GAPS-PP.md); the gap is recorded before any fixture
-/// loads.
-mod gaps {
-    use loco_orm_conformance::oracle::Dialect;
-    use loco_orm_conformance::prelude::*;
-
-    /// `Cpk::Book` / `Cpk::Order`: a model has one `#[key]` column, these have two.
-    const CPK: &str = "persistence-composite-key";
-    /// `Minivan.group(:speedometer)`: the groups are keyed by records of a model with no key.
-    const GROUP_BY_ASSOCIATION: &str = "group-by-association";
-    /// `scope :clubs, -> { from("clubs") }`: a query reads the table of its model.
-    const FROM_CLAUSE: &str = "calc-from-clause";
-
-    fn gapped(slug: &str) -> bool {
-        rails_skipped() || known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-    }
-
-    macro_rules! gap_rows {
-        ($($slug:ident: $($name:ident),+;)+) => {$($(
-            #[tokio::test]
-            async fn $name() {
-                if gapped($slug) {
-                    return;
-                }
-            }
-        )+)+};
-    }
-
-    gap_rows! {
-        CPK:
-            calculations__test_count_for_a_composite_primary_key_model,
-            calculations__test_group_by_count_for_a_composite_primary_key_model,
-            calculations__test_count_for_a_composite_primary_key_model_with_includes_and_references,
-            calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model,
-            calculations__test_ids_for_a_composite_primary_key,
-            calculations__test_pluck_for_a_composite_primary_key,
-            calculations__test_ids_for_a_composite_primary_key_with_scope,
-            calculations__test_ids_for_a_composite_primary_key_on_loaded_relation;
-        GROUP_BY_ASSOCIATION:
-            calculations__test_should_group_by_association_with_non_numeric_foreign_key;
-        FROM_CLAUSE:
-            calculations__test_should_sum_scoped_field_with_from;
-    }
-}
-
 // ---- the async rows (unit DT, D235) ------------------------------------------------------------
 //
 // `assert_async_equal` first asserts the result is an `ActiveRecord::Promise` (`#0`) and then its
