@@ -136,11 +136,22 @@ async fn associations__eager__test_loading_with_one_association() {
 
 #[tokio::test]
 async fn associations__eager__test_duplicate_middle_objects() {
-    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.where("post_id = 1").includes(post: :author)`.
+    let comments = Comment::filter(Comment::post_id.eq(Id::new(1)))
+        .with(Comment::post.with(Post::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    // `assert_no_queries { comments.each { |c| c.post.author.name } }`: loaded accessors send nothing.
+    let ((), sql) = capture(async {
+        for comment in &comments {
+            comment.post().author().map(|a| a.name.as_str());
+        }
+    })
+    .await;
+    check("L264", &sql.statements.len());
 }
 
 #[tokio::test]
