@@ -112,7 +112,12 @@ async fn inheritance__test_class_with_blank_sti_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `company = Company.first; company = company.dup; company.update!(type: "  ")`
-    let first = MiBlankCompany::query().order_by(MiBlankCompany::id).first(&tx).await.unwrap().unwrap();
+    let first = MiBlankCompany::query()
+        .order_by(MiBlankCompany::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let dup = MiBlankCompany::new()
         .type_("  ")
         .firm_id(first.firm_id)

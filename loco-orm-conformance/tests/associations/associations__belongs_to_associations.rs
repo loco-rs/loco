@@ -565,8 +565,24 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
         capture(async { reply.change().parent_title("debate").update(&tx).await }).await;
     let reply = reply.unwrap();
     check("L799", &(sql.statements.len() + WRAP));
-    check("L804", &(BTopic::find(debate.id, &tx).await.unwrap().updated_at.unwrap() > time.naive_utc()));
-    check("L805", &(BTopic::find(debate2.id, &tx).await.unwrap().updated_at.unwrap() > time.naive_utc()));
+    check(
+        "L804",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L805",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
 
     debate.touch_at(time, &tx).await.unwrap();
     debate2.touch_at(time, &tx).await.unwrap();
@@ -574,13 +590,32 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
 
     // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
     let (moved, sql) = capture(async {
-        reply.assoc(BReply::topic_with_primary_key).set(&debate2, &tx).await
+        reply
+            .assoc(BReply::topic_with_primary_key)
+            .set(&debate2, &tx)
+            .await
     })
     .await;
     moved.unwrap();
     check("L810", &(sql.statements.len() + WRAP));
-    check("L815", &(BTopic::find(debate.id, &tx).await.unwrap().updated_at.unwrap() > time.naive_utc()));
-    check("L816", &(BTopic::find(debate2.id, &tx).await.unwrap().updated_at.unwrap() > time.naive_utc()));
+    check(
+        "L815",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L816",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
 }
 
 #[tokio::test]

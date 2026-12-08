@@ -707,11 +707,20 @@ async fn touch_later__test_touching_through_nested_attributes_with_before_commit
         loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
         _ => 1_796_231_118,
     };
-    let cx = Cx::at(&["owners", "pets"], loco_orm::Timestamp::from_timestamp(run, 0).unwrap_or_default()).await;
+    let cx = Cx::at(
+        &["owners", "pets"],
+        loco_orm::Timestamp::from_timestamp(run, 0).unwrap_or_default(),
+    )
+    .await;
     let tx = cx.tx().await;
     let time = loco_orm::Timestamp::from_timestamp(run - 25 * 86_400, 0).unwrap_or_default();
     // `owner.touch(time: time)`
-    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx).await.unwrap().touch_at(time, &tx).await.unwrap();
+    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx)
+        .await
+        .unwrap()
+        .touch_at(time, &tx)
+        .await
+        .unwrap();
     let stamped = MiOwner::find(owner.owner_id, &tx).await.unwrap();
     let stamped_at = stamped.updated_at.unwrap();
     // `assert_equal time.to_i, owner.reload.updated_at.to_i` (an instant the clock produced: volatile)
@@ -730,7 +739,12 @@ async fn touch_later__test_touching_through_nested_attributes_with_before_commit
     .unwrap();
     let touched = MiOwner::find(owner.owner_id, &tx).await.unwrap();
     // `refute_equal time.to_i, owner.reload.updated_at.to_i`
-    check_instants("L161", Instants::NotEqual, touched.updated_at.unwrap(), stamped_at);
+    check_instants(
+        "L161",
+        Instants::NotEqual,
+        touched.updated_at.unwrap(),
+        stamped_at,
+    );
 }
 
 // ---- locking_test.rb: attr_readonly --------------------------------------------------------

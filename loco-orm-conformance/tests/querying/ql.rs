@@ -11,7 +11,9 @@ use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
-use loco_orm_conformance::oracle::{check_match, check_random_differs, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{
+    check_match, check_random_differs, known_gap, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
@@ -306,11 +308,17 @@ async fn statement_cache__test_statement_cache_values_differ() {
     for _ in 0..3 {
         mi_book(&tx, "my book").await;
     }
-    let first_books = cache.execute((), &tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let first_books = cache
+        .execute((), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     for _ in 0..3 {
         mi_book(&tx, "my book").await;
     }
-    let additional_books = cache.execute((), &tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let additional_books = cache
+        .execute((), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     let ids = |books: &[MiBook]| format!("{:?}", books.iter().map(|b| b.id).collect::<Vec<_>>());
     check_random_differs("L100", &ids(&first_books), &ids(&additional_books));
 }
@@ -324,7 +332,9 @@ async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_pre
     mi_book(&tx, "my book").await;
     mi_book(&tx, "my other book").await;
     let book = MiBook::filter(MiBook::name.eq("my book")).take(&tx).await;
-    let other_book = MiBook::filter(MiBook::name.eq("my other book")).take(&tx).await;
+    let other_book = MiBook::filter(MiBook::name.eq("my other book"))
+        .take(&tx)
+        .await;
     let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().map(|b| b.id));
     check_random_differs("L112", &id(book), &id(other_book));
 }
@@ -371,11 +381,26 @@ async fn bind_parameter__test_statement_cache_with_find() {
     let tx = cx.tx().await;
     let found = Topic::find(Id::<Topic>::new(1), &tx).await;
     check("L63", &found.map(|t| t.id));
-    check_err("L64", &MiSillyReply::find(Id::<MiSillyReply>::new(2), &tx).await);
+    check_err(
+        "L64",
+        &MiSillyReply::find(Id::<MiSillyReply>::new(2), &tx).await,
+    );
     let registry = db.prepared_statements().join("\n");
-    check_match("L67", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#);
-    check_match("L70", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
-    check_match("L73", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
+    check_match(
+        "L67",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
+    );
+    check_match(
+        "L70",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
+    check_match(
+        "L73",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
 }
 
 #[tokio::test]
@@ -386,7 +411,9 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     let db = cx.db();
     db.clear_statement_cache().await;
     let tx = cx.tx().await;
-    let found = Topic::filter(Topic::id.eq(Id::<Topic>::new(1))).take(&tx).await;
+    let found = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
+        .take(&tx)
+        .await;
     check("L79", &found.map(|t| t.unwrap().id));
     // `find_by!`: a miss raises `RecordNotFound`.
     let missed = MiSillyReply::filter(MiSillyReply::id.eq(Id::<MiSillyReply>::new(2)))
@@ -395,9 +422,21 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
         .and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("MiSillyReply")));
     check_err("L80", &missed);
     let registry = db.prepared_statements().join("\n");
-    check_match("L83", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#);
-    check_match("L86", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
-    check_match("L89", &registry, r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#);
+    check_match(
+        "L83",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
+    );
+    check_match(
+        "L86",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
+    check_match(
+        "L89",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
 }
 
 #[tokio::test]

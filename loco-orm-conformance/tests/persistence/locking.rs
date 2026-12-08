@@ -388,8 +388,8 @@ async fn locking__test_lock_does_not_raise_when_the_object_is_not_dirty() {
 
 use loco_orm::raw;
 use loco_orm_conformance::ar::lt::{
-    LtCar, LtCtCar, LtCtWheel, LtCtWheelable, LtCountedPerson, LtDependentPerson, LtLegacyThing, LtReference, LtStringKey, LtWheel,
-    LtWheelWheelable,
+    LtCar, LtCountedPerson, LtCtCar, LtCtWheel, LtCtWheelable, LtDependentPerson, LtLegacyThing,
+    LtReference, LtStringKey, LtWheel, LtWheelWheelable,
 };
 use loco_orm_conformance::fixtures::{references, string_key_objects};
 
@@ -791,7 +791,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L517", &car.lock_version);
 
     // The `assert_operator` rows compare instants Rails read from its clock (volatile in the
-    // trace): the stamps must move past the earlier ones, so they are plain assertions.
+    // trace): `check_instants` holds them to Rails' relation (each stamp is later than the earlier
+    // one) and reverses it under `ORACLE_PERTURB`.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(1));
     let (car, sql) = capture(async {
@@ -807,13 +808,23 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L525", &car.wheels_count);
     check("L526", &car.lock_version);
     check_instants("L527", Instants::Before, updated, car.updated_at);
-    check_instants("L528", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
+    check_instants(
+        "L528",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
 
     // `car.wheels.first.update(size: 42)`: the key does not move, so the touch runs alone.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(2));
     let (car, sql) = capture(async {
-        let wheel = car.assoc(LtCtCar::wheels).load(&tx).await?.into_vec().remove(0);
+        let wheel = car
+            .assoc(LtCtCar::wheels)
+            .load(&tx)
+            .await?
+            .into_vec()
+            .remove(0);
         wheel.change().size(Some(42)).update(&tx).await?;
         car.reload(&tx).await
     })
@@ -823,13 +834,23 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L536", &car.wheels_count);
     check("L537", &car.lock_version);
     check_instants("L538", Instants::Before, updated, car.updated_at);
-    check_instants("L539", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
+    check_instants(
+        "L539",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
 
     // `car.wheels.first.destroy!`: counter, stamps and lock in one `UPDATE`.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(3));
     let (car, sql) = capture(async {
-        let wheel = car.assoc(LtCtCar::wheels).load(&tx).await?.into_vec().remove(0);
+        let wheel = car
+            .assoc(LtCtCar::wheels)
+            .load(&tx)
+            .await?
+            .into_vec()
+            .remove(0);
         wheel.delete(&tx).await?;
         car.reload(&tx).await
     })
@@ -839,7 +860,12 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L547", &car.wheels_count);
     check("L548", &car.lock_version);
     check_instants("L549", Instants::Before, updated, car.updated_at);
-    check_instants("L550", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
+    check_instants(
+        "L550",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
 
     // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves.
     let spare = LtCtWheel::new().create(&tx).await.unwrap();
@@ -853,7 +879,11 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L553", &car.wheels_count);
     check("L554", &car.lock_version);
     // `assert_nothing_raised { car.update(name: "herbie") }`: the lock the car holds is current.
-    car.change().name(Some("herbie".into())).update(&tx).await.unwrap();
+    car.change()
+        .name(Some("herbie".into()))
+        .update(&tx)
+        .await
+        .unwrap();
 }
 
 /// `person.with_lock(isolation: :read_uncommitted) { .. }`: `Db::with_lock` begins the
