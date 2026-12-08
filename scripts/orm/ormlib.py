@@ -75,12 +75,14 @@ def load_reasons(path=REASONS):
     return load_toml(path) if os.path.exists(path) else {}
 
 
-def parse_libtest(path):
-    """{test name (last path segment): 'ok'|'FAILED'|'ignored'} from libtest output."""
+def parse_libtest(path, trybuild_only=False):
+    """{test name (last path segment): 'ok'|'FAILED'|'ignored'} from libtest output
+    (`trybuild_only`: just the compile-fail probe lines)."""
     res = {}
     with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            line = ANSI_RE.sub("", line).rstrip("\n")
+        # libtest's "running for over 60 seconds" notice splits a case's line; rejoin it (as kpi.py does)
+        text = re.sub(r"test \S+ has been running for over \d+ seconds\n", "", ANSI_RE.sub("", f.read()))
+        for line in text.splitlines():
             # trybuild (compile-fail probes, D211): `test tests/ui/<id>.rs [should fail to compile] ... ok`;
             # the row id is the probe's file stem. Only `ok` (error matched its .stderr) is a pass.
             t = TRYBUILD_RE.match(line)
@@ -92,7 +94,7 @@ def parse_libtest(path):
                     if stem.startswith(pre + "_") and not stem.startswith(pre + "__"):
                         res[stem[len(pre) + 1:]] = v
                 continue
-            m = LIBTEST_RE.match(line)
+            m = None if trybuild_only else LIBTEST_RE.match(line)
             if m and " - " not in line:  # doctests look like `path - item (line N)`
                 res[m.group("name").rsplit("::", 1)[-1]] = m.group("res")
     return res
@@ -104,7 +106,7 @@ def load_results(verify_dir, suite=None):
     `suite` (D213 fix) keeps only files of that suite (e.g. "conformance"); the KPI rows are
     conformance ids, and a file of another suite never runs them, so it must not count as a
     run that failed to pass them. Suites may contain '-' (tests-loco-orm-sqlite.txt)."""
-    out = {}
+    out, trybuild = {}, {}
     if not verify_dir or not os.path.isdir(verify_dir):
         return out
     for f in sorted(os.listdir(verify_dir)):
@@ -116,8 +118,18 @@ def load_results(verify_dir, suite=None):
             for i in oracle_skips(os.path.join(verify_dir, "oracle-" + f[len("tests-"):-len(".txt")] + ".jsonl")):
                 if res.get(i) == "ok":
                     res[i] = "skipped"
+            # D258: compile-fail probes are compile-time and dialect-independent, so verify.sh runs
+            # trybuild once per crate, in the suite's plain sqlite run; every other run of the suite
+            # (sqlite-rev, postgres) takes those results. A run that did run them keeps its own.
+            for k, v in trybuild.setdefault(m.group("suite"), _trybuild_of(verify_dir, m.group("suite"))).items():
+                res.setdefault(k, v)
             out.setdefault(m.group("dialect"), []).append(res)
     return out
+
+
+def _trybuild_of(verify_dir, suite):
+    p = os.path.join(verify_dir, f"tests-{suite}-sqlite.txt")
+    return parse_libtest(p, trybuild_only=True) if os.path.exists(p) else {}
 
 
 def oracle_skips(path):

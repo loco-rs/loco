@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 68 green (CK, HY, AU r6). Running: MI r2, VI r1 fixes, EP r1, SC, MS, MU r2, HY r2, KQ (D251), AU (D252).",
+  "step": "Verify 71 green (HY r2, MI r3). KPI 2 4000/4156. Next: verify 72 with AW, VI, SC, EP, MS, KQ (each green on its own verify, accepted in review). Slices: HY D260, MI D262, NQ D264, KQ D251, AW D252, AT D254 (batch 1 FIX), BM D255.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -571,8 +571,8 @@
     "MU": {
       "where": "cloud",
       "decision": "D227",
-      "merged": false,
-      "status": "r2 running (own verify)"
+      "merged": true,
+      "status": "merged c3e46b82 (verify 69)"
     },
     "MG": {
       "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
@@ -635,7 +635,7 @@
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
       "decision": "D242",
       "merged": true,
-      "status": "merged v68 (351a4217); r2 (explain stubs, opaque count, touch recursion test) running"
+      "status": "r2 merged v71; slice D260 guide 143"
     },
     "MS": {
       "where": "cloud session_01GMTETg78G7JmxDz7AgAnrq",
@@ -663,7 +663,7 @@
       "decision": "D250",
       "guide": "138",
       "merged": false,
-      "status": "r2 FIX sent (dump_schema Io, cap 0 registry bound, L162 self-check); then query-log control statements"
+      "status": "r3 merged v71; slice D262 guide 144"
     },
     "KQ": {
       "where": "cloud session_01GMTETgnYbEYLwvusmnR2xF",
@@ -671,11 +671,34 @@
       "guide": "139",
       "merged": false,
       "status": "running: composite-key remainders, query_constraints, unsaved-owner-relation"
+    },
+    "AT": {
+      "branch": "claude/orm-unit-at",
+      "session": "session_01GMTEThEsNWitWbLYn179E2",
+      "decision": "D254",
+      "guide": 141,
+      "protected": "D256",
+      "status": "triaged 582 rows, porting"
+    },
+    "BM": {
+      "branch": "claude/orm-unit-bm",
+      "session": "session_01GMTETjXPLzu8ZBN6xZ46Dy",
+      "decision": "D255",
+      "guide": 142,
+      "protected": "D257",
+      "status": "triaged 543 rows, porting"
+    },
+    "NQ": {
+      "branch": "claude/orm-unit-nq",
+      "session": "session_01GMTETk9yXbtp6GmYyu7UDR",
+      "decision": "D264",
+      "guide": 145,
+      "status": "porting in-memory association reads"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 68,
+  "last_green": 71,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -726,6 +749,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D253",
+  "next_decision": "D266",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

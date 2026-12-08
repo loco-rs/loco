@@ -486,3 +486,59 @@ pub fn created(dialect: Dialect) -> Value {
         Dialect::Postgres => Value::Null,
     }
 }
+
+/// Rails' `test/migrations` fixture tree (`MIGRATIONS_ROOT`), copied into the crate.
+#[must_use]
+pub fn migrations_root() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/migrations")
+}
+
+/// A scratch copy of some of Rails' migration fixture directories, deleted on drop: the
+/// copy tests write into their destination, so each test gets its own tree.
+pub struct FixtureTree {
+    root: std::path::PathBuf,
+}
+
+impl FixtureTree {
+    /// Copy the fixture directories `names` (`"valid"`, `"to_copy"`, ...) into a new directory.
+    #[must_use]
+    pub fn new(names: &[&str]) -> Self {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "loco-orm-migrations-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&root).unwrap_or_else(|e| panic!("scratch dir: {e}"));
+        for name in names {
+            copy_tree(&migrations_root().join(name), &root.join(name));
+        }
+        Self { root }
+    }
+
+    /// `<scratch>/<name>`.
+    #[must_use]
+    pub fn path(&self, name: &str) -> std::path::PathBuf {
+        self.root.join(name)
+    }
+}
+
+impl Drop for FixtureTree {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.root).unwrap_or_default();
+    }
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap_or_else(|e| panic!("mkdir {}: {e}", to.display()));
+    for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("read {}: {e}", from.display())) {
+        let path = entry.unwrap_or_else(|e| panic!("entry: {e}")).path();
+        let target = to.join(path.file_name().unwrap_or_default());
+        if path.is_dir() {
+            copy_tree(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap_or_else(|e| panic!("copy: {e}"));
+        }
+    }
+}

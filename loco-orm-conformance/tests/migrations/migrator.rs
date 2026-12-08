@@ -6,7 +6,7 @@
 //! `Migrator.new(:up, migrations, …, target)` is `up_to(target)`; `:down` to a
 //! target is `down_to(target)`; `current_version` is the highest applied version
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
-use loco_orm::migrate::{Applied, Direction, MigrationState, Migrations, Migrator, Status};
+use loco_orm::migrate::{class_name, Applied, Direction, MigrationState, Migrations, Migrator, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 
@@ -466,114 +466,124 @@ async fn migrator__test_migrator_output_when_running_single_migration() {
 
 // ---- known gaps (D229) -----------------------------------------------------------------
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid"]);
+    let one = tree.path("valid");
+    let dirs = [one.as_path()];
+    let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
+    let list = migrations.list();
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
     }
-    unreachable!("known gap: migration-files-runtime");
+    for i in 0..3 {
+        check(&format!("L96#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L97#{i}"), &list.get(i).map(|m| class_name(&m.1)));
+    }
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_in_subdirectories() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid_with_subdirectories"]);
+    let one = tree.path("valid_with_subdirectories");
+    let dirs = [one.as_path()];
+    let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
+    let list = migrations.list();
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
     }
-    unreachable!("known gap: migration-files-runtime");
+    for i in 0..3 {
+        check(&format!("L105#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L106#{i}"), &list.get(i).map(|m| class_name(&m.1)));
+    }
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_from_two_directories() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let (one, two) = (tree.path("valid_with_timestamps"), tree.path("to_copy_with_timestamps"));
+    let dirs = [one.as_path(), two.as_path()];
+    let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
+    let list = migrations.list();
+    if list.len() != 5 {
+        panic!("expected 5 migrations, found {}", list.len());
     }
-    unreachable!("known gap: migration-files-runtime");
+    for i in 0..5 {
+        check(&format!("L119#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L120#{i}"), &list.get(i).map(|m| class_name(&m.1)));
+    }
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_in_numbered_directory() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["10_urban"]);
+    let migrations = Migrations::from_dir(tree.path("10_urban")).unwrap_or_else(|e| panic!("from_dir: {e}"));
+    let list = migrations.list();
+    check("L126", &list.first().map(|m| m.0));
+    check("L127", &list.first().map(|m| class_name(&m.1)));
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_relative_migrations() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    // `Dir.chdir(MIGRATIONS_ROOT) { MigrationContext.new("valid") }`: the path "valid" read
+    // relative to a base directory.
+    let tree = mig::FixtureTree::new(&["valid"]);
+    let migrations = Migrations::from_dir_in(tree.path(""), "valid").unwrap_or_else(|e| panic!("from_dir_in: {e}"));
+    let found = migrations
+        .list()
+        .into_iter()
+        .find(|m| class_name(&m.1) == "ValidPeopleHaveLastNames");
+    check("L138", &found.is_some());
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
 async fn migrator__test_migrations_status_in_subdirectories() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid_with_subdirectories"]);
+    let migrations = Migrations::from_dir(tree.path("valid_with_subdirectories"))
+        .unwrap_or_else(|e| panic!("from_dir: {e}"));
+    create_version(&m, 2).await;
+    create_version(&m, 10).await;
+    let status = Migrator::new(m.db(), migrations).status().await;
+    check("L205", &status.map(|s| migrations_status(&s)));
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
 async fn migrator__test_migrations_status_with_schema_define_in_subdirectories() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid_with_subdirectories"]);
+    let migrations = Migrations::from_dir(tree.path("valid_with_subdirectories"))
+        .unwrap_or_else(|e| panic!("from_dir: {e}"));
+    let migrator = Migrator::new(m.db(), migrations);
+    // `Schema.define(version: 3)` records every version up to 3 as run; file migrations
+    // do nothing, so running them up to 3 is the same ledger.
+    migrator.up_to(3).await.unwrap_or_else(|e| panic!("up_to: {e}"));
+    let status = migrator.status().await;
+    check("L221", &status.map(|s| migrations_status(&s)));
 }
 
-/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
 #[tokio::test]
 async fn migrator__test_migrations_status_from_two_directories() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dirs = [
+        tree.path("valid_with_timestamps"),
+        tree.path("to_copy_with_timestamps"),
+    ];
+    let dirs: Vec<&std::path::Path> = dirs.iter().map(|p| p.as_path()).collect();
+    let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
+    create_version(&m, 20_100_101_010_101).await;
+    create_version(&m, 20_160_528_010_101).await;
+    let status = Migrator::new(m.db(), migrations).status().await;
+    check("L236", &status.map(|s| migrations_status(&s)));
 }
