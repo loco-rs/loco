@@ -2130,6 +2130,9 @@ impl<R: Relation> Include<R, ()> {
         }
     }
 
+}
+
+impl<R: Relation, N> Include<R, N> {
     /// The soft-delete ask and whether the include carries anything a join cannot honour.
     pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
         (
@@ -2137,9 +2140,7 @@ impl<R: Relation> Include<R, ()> {
             self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty(),
         )
     }
-}
 
-impl<R: Relation, N> Include<R, N> {
     /// Also load a relation of the target rows.
     pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
         Include {
