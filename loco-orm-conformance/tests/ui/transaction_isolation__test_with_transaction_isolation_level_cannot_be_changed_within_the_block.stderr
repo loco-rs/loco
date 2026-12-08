@@ -1,5 +1,5 @@
 error[E0308]: mismatched types
-  --> tests/ui/transactions_transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block.rs:14:20
+  --> tests/ui/transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block.rs:14:20
    |
 14 |             scoped(sp)?;
    |             ------ ^^ expected `&Db`, found `&Savepoint<'_>`
@@ -9,7 +9,7 @@ error[E0308]: mismatched types
    = note: expected reference `&loco_orm::Db`
               found reference `&loco_orm::Savepoint<'_>`
 note: function defined here
-  --> tests/ui/transactions_transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block.rs:7:4
+  --> tests/ui/transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block.rs:7:4
    |
  7 | fn scoped(db: &Db) -> Result<Db> {
    |    ^^^^^^ -------

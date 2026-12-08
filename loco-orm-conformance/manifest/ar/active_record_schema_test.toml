@@ -148,6 +148,7 @@ ruby = "test_timestamps_with_implicit_default_on_change_table_with_bulk"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(change-table)", "g2:was:port", "g2a:was:deferred(change-table-bulk)"]
 
 [[test]]

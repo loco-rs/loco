@@ -131,6 +131,7 @@ ruby = "test_change_column_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -141,6 +142,7 @@ ruby = "test_change_table_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:na(R16)"]
 
 [[test]]
