@@ -6,8 +6,9 @@
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::g2::*;
+use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
 use loco_orm_conformance::ar::assoc::AsRails;
-use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -295,13 +296,50 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_transaction() {
-    // `set_over` answers the held-target assignments (no statement), but the recorded window of
-    // `company.account = nil` holds a `SELECT companies` between the savepoint and the `DELETE`
-    // that no typed writer sends (D252).
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `company = companies(:first_firm)`, `account = Account.find(1)`, `company.account` (loaded);
+    // `company.account = account` over the held target sends nothing (L721).
+    let (held, sql) = capture(async {
+        let company = AwFirm::find(1, &tx).await.unwrap();
+        let account = AwAccount::find(1, &tx).await.unwrap();
+        let held = company.assoc(AwFirm::account).reload(&tx).await.unwrap();
+        company
+            .assoc(AwFirm::account)
+            .set_over(held.as_ref(), &account, &tx)
+            .await
+            .unwrap();
+        (company, held)
+    })
+    .await;
+    check_sql("L721", &sql);
+    let (company, held) = held;
+    // `company.account = nil` destroys the account (its `before_destroy` reads the firm: the
+    // `SELECT companies` of the window), then `= nil` again sends nothing (L724).
+    let ((), sql) = capture(async {
+        company
+            .assoc(AwFirm::account)
+            .clear_over(held.as_ref(), &tx)
+            .await
+            .unwrap();
+        company.assoc(AwFirm::account).clear_over(None, &tx).await.unwrap();
+    })
+    .await;
+    check_sql_tail("L724", &sql);
+    // `account = Account.find(2)`; `company.account = account` with no target held: the
+    // `UPDATE` of the account inside its transaction, `assert_queries_count(3)` (L726).
+    let account = AwAccount::find(2, &tx).await.unwrap();
+    let (_, sql) = capture(async {
+        company
+            .assoc(AwFirm::account)
+            .set_over(None, &account, &tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L726", &(sql.statements.len() + WRAP));
+    // `Firm.new.account = account` (L728) has no counterpart: an unsaved owner has no
+    // relation to write through (SPEC §12 rows 6-8).
 }
 
 #[tokio::test]

@@ -901,6 +901,29 @@ where
         let key = self.key();
         in_tx!(db, run::<R, _>; &key)
     }
+
+    /// [`clear`](Self::clear) for an owner that already holds its target (`firm.account`
+    /// loaded): `held` is that target (`None`: loaded, and there is none). No read of the
+    /// current target is sent; with none held nothing is sent at all (Rails `replace(nil)`
+    /// over a loaded target, D252). Answers whether there was one.
+    pub async fn clear_over<E>(&self, held: Option<&R::Target>, db: &E) -> Result<bool>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let Some(held) = held else {
+            return Ok(false);
+        };
+        async fn run<R, E>(held: &R::Target, db: &E) -> Result<bool>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            remove_children::<R, E>(&one_hop::<R>(), std::slice::from_ref(held), R::DEPENDENT, db).await?;
+            Ok(true)
+        }
+        in_tx!(db, run::<R, _>; held)
+    }
 }
 
 // ---- belongs_to -------------------------------------------------------------------------------

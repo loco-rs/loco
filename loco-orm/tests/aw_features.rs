@@ -124,6 +124,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .await?,
         1
     );
+    // The hook sees rows written earlier in the same, uncommitted transaction.
+    db.transaction(async |tx| {
+        let pending = Captain::new().name("Pending").create(tx).await?;
+        Ship::new().name("pending ship").captain_id(pending.id).create(tx).await?;
+        let refused = pending.clone().delete(tx).await;
+        assert!(
+            matches!(refused, Err(Error::Aborted { .. })),
+            "the hook reads the uncommitted ship: {refused:?}"
+        );
+        assert_eq!(
+            Captain::query().filter(Captain::id.eq(pending.id)).count(tx).await?,
+            1
+        );
+        Ok::<_, Error>(())
+    })
+    .await?;
     // ... and one without goes.
     let lonely = Captain::new().name("Lonely").create(db).await?;
     lonely.clone().delete(db).await?;
