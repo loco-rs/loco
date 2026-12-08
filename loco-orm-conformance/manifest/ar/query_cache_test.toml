@@ -573,7 +573,7 @@ ruby = "test_query_serialized_string"
 class = "QuerySerializedParamTest"
 kind = "def"
 status = "port"
-decision = "D119"
+decision = "D396"
 tags = ["was:na(R13)"]
 
 [[test]]

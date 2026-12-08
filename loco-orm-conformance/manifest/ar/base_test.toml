@@ -1728,7 +1728,7 @@ ruby = "test_when_ignored_attribute_is_loaded,_cast_type_should_be_preferred_ove
 class = "BasicsTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D396"
 
 [[test]]
 id = "base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"

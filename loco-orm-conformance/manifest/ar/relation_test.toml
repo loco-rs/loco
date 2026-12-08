@@ -504,6 +504,7 @@ ruby = "test_update_all_goes_through_normal_type_casting"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 tags = ["t1e:was:port"]
 
 [[test]]

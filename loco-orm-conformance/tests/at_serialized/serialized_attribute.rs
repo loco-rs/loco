@@ -8,7 +8,7 @@
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
 use loco_orm::raw;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::Post;
+use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -850,10 +850,31 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
 
 #[tokio::test]
 async fn serialized_attribute__test_serialize_with_coder() {
-    if gap("custom-coder") {
-        return;
-    }
-    unreachable!("known gap: custom-coder");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.create!(content: MyObject.new("my value"))`, then `Topic.find(id).content`: the two
+    // assertions Rails recorded (`kind_of`, `equal`) are opaque Ruby objects, so the check is the
+    // value itself: the codec's `dump` writes the text and its `load` rebuilds the object.
+    let topic = CoderTopic::new()
+        .content(Coded::<MyCoder>(MyCoderValue("my value".to_owned())))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CoderTopic::find(topic.id, &tx).await.unwrap();
+    let found_kind = found.content.is_some();
+    assert_eq!(
+        found.content.map(|c| c.0),
+        Some(MyCoderValue("my value".to_owned()))
+    );
+    let raw_text: Option<String> = Topic::find(Id::new(*topic.id.get()), &tx)
+        .await
+        .unwrap()
+        .content;
+    assert_eq!(raw_text.as_deref(), Some("my value"));
+    // L314 `assert_kind_of`: Rails records the (anonymous, so nameless) class; the codec's
+    // value type stands for it. L315 `assert_equal` is an opaque Ruby object (skipped by the
+    // oracle); the asserts above compare the value.
+    check("L314", &found_kind.then(|| json!({"__class": Value::Null})));
 }
 
 #[tokio::test]

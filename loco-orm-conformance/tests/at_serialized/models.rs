@@ -296,3 +296,27 @@ pub fn view(mut record: Value, patches: &[(&str, Value)]) -> Value {
 pub fn relation(records: Vec<Value>) -> Value {
     json!({ "__relation": "SerializedAttributeTest::Topic", "records": records })
 }
+
+/// `Class.new { def self.dump(obj) = obj.value; def self.load(text) = new(text) }` used as
+/// `serialize :content, coder: MyCoder` (`serialized_attribute_test.rb:299`): an app-defined
+/// text codec over the column.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MyCoderValue(pub String);
+
+pub struct MyCoder;
+
+impl Codec for MyCoder {
+    type Value = MyCoderValue;
+    fn dump(value: &MyCoderValue) -> Option<String> {
+        Some(value.0.clone())
+    }
+    fn load(text: Option<&str>) -> Result<MyCoderValue, String> {
+        Ok(MyCoderValue(text.unwrap_or_default().to_owned()))
+    }
+}
+
+topic!(
+    /// `Topic.serialize :content, coder: MyCoder`.
+    CoderTopic,
+    Coded<MyCoder>
+);
