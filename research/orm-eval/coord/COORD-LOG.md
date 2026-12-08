@@ -64,3 +64,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 07:48 MS hand-in 41ff05f6 (r3 red on stale ui stderr; fix script staged in D247-r3fix.py).
 07:53 AT hand-in 44a072b (batch-1 green; FIX list on ce59607 uncompiled; macro growth OOMs conformance lib). v73 run 1 SIGKILLed in V3 build (OOM), rerun started.
 07:57 BM hand-in cbb70c1 (no full verify; ormlib IN_SCOPE needs misc/serialization).
+08:00 v73 rerun SIGKILLed again in V3 (conformance lib OOM, deterministic). v73 RED; merges not pushed; coord docs pushed alone. See UNITS.md.

@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 72 green (AW, VI, SC, EP, MS r1 + fix 2dadbdde); verify 73 queue in coord/UNITS.md",
+  "step": "v73 RED (OOM in conformance lib build, not code). Merges not pushed. Next: reduce conformance lib peak memory, redo v73 merges, then v74 queue. See coord/UNITS.md.",
   "units": {
     "J1": {
       "where": "local worktree",
