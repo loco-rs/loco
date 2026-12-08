@@ -1,6 +1,7 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
 use loco_orm_conformance::ar::assoc::f1::Edge;
+use loco_orm_conformance::ar::assoc::nq::NqCar;
 use loco_orm_conformance::ar::assoc::r3::RTopic;
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber};
@@ -811,15 +812,23 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
 
 #[tokio::test]
 async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() {
-    // `car.tires.length` / `car.engines.length` are `assert_no_queries` over loaded data (D178).
-    // The only other record is the preload statements: Rails reads one parent with `car_id = ?`
-    // and `engines` before `tires`; the preload here is `car_id IN (?)` with the later
-    // `.with(..)` first, so its text cannot be compared.
-    if known_gap(OracleDialect::Sqlite, "no-queries-type-guaranteed")
-        || known_gap(OracleDialect::Postgres, "no-queries-type-guaranteed")
-    {
-        return;
-    }
+    // `car = Car.incl_engines.incl_tires.first`, then `car.tires.length` and `car.engines.length`
+    // each under `assert_no_queries`. The recorded values are the statement counts of the two
+    // reads of the loaded collections.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = NqCar::query()
+        .order_by(NqCar::id)
+        .with(NqCar::engines)
+        .with(NqCar::tires)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async { car.tires().len() }).await;
+    check("L57/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { car.engines().len() }).await;
+    check("L58/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]

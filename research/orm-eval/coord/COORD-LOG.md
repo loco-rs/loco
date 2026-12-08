@@ -74,3 +74,16 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 09:10 Measured: v72 base conformance lib alone peaks >13.6 GB, SIGKILLed. -Z time-passes: macro_expand 3.2 GB, coherence +4.1 GB, typeck to 9.5 GB, borrowck to 13 GB; codegen irrelevant. Cause: ~1,480 #[model] structs in one crate. Ruling D268: split the lib into a chain of crates (core + model layers, <=~350 models each), source files stay in place via #[path], facade keeps every public path. Sonnet agent building it. KQ eb69295b review launched.
 09:40 KQ eb69295b FIX: (1) drop the `r.primary_key.is_none()` guard in query_constraints derivation (Rails derives/raises regardless of primary_key; reflection.rb:565-572), restore `primary_key = (blog_id, id)` in the 3 conformance ui probes; (2) derived FK must be `<owner>_id` (Rails derive_foreign_key) or a D251 divergence row; nits: kq_set_has_one probe should build a real Book (extra E0308), garbled `set` doc in write/assoc.rs, belongs_to-side derivation gap row, mark stale r2 GAPS-PP derivation row superseded. v73 uses 8ad22bd9.
 10:00 Status page republished by the new account: https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w (slug 94d8f385-0f53-4413-acca-8ef54faa92e2). Owner allows splitting work over several cloud sessions when token-effective.
+
+## 2026-12-08 11:05 — verify 73 green, units relaunched, verify 74 merging
+Verify 73 GREEN (KPI2 4082/4481 sqlite, 4238/4641 pg), pushed 5ab5de5. All 11 units relaunched as
+Sonnet cloud sessions from 5ab5de5 with briefs in kit/relaunch-briefs.md (session ids in UNITS.md).
+Verify 74: MI 940057d2 merged; NQ be85e5c conflicts being resolved (nq.rs goes into a layer crate's
+assoc_mods.rs); EP d2120faf next.
+
+## 2026-12-08 11:45 — verify 74 green
+Verify 74 GREEN first run (MI 940057d2, NQ be85e5c, EP d2120faf; D269 layers RANK for BM's
+integration/password modules; the EP merge left two §136 blocks in querying.md, deduped keeping EP's).
+KPI2 sqlite 4096/4481, pg 4251/4641 (+14/+13); KPI4 0 of 4562; KPI5 266/266. Pushed fef4684.
+Verify 75 queue in UNITS.md (MS, VI accepted+green; HY, SC, BM, AW pending verify/review).
+After v75: D253 follow-up, add misc/serialization to ormlib IN_SCOPE (protected, own D row).
