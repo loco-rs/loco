@@ -1447,3 +1447,7 @@ See `research/orm-eval/state/decisions/D320.md`: oracle `mask_date_sibling` narr
 ## D321
 
 See `research/orm-eval/state/decisions/D321.md`: `attribute_was_key` / `key_before_last_save` return `Option<V>`, `None` when the store column is unchanged (Rails `color_was` nil, `store.rb:162,184`).
+
+## D322
+
+See `research/orm-eval/state/decisions/D322.md`: `#[db_enum(float)]` with `#[stored(0.5)]` per variant (opt-in form), and the four small enum rows ported (null label, float values, attribute default via the existing `initial`, fixture date by D320).

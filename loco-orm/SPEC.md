@@ -3157,6 +3157,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | shipped |  |
 | `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
 | `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator; no `CHECK` constraint is generated for it yet (D191) |
+| `enum :x, { a: 0.0, b: 0.5 }` (float-backed) | `#[db_enum(float)]` (`#[stored(0.5)]` per variant; `DbFloatEnum`) | shipped | opt-in form; a double column; every variant names one float literal; an unknown stored float is `Error::Decode` (D322) |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |
@@ -3269,6 +3270,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
 | 60 | `store_accessor` generates `color`, `color_changed?`, `color_was`, `color_change`, `saved_change_to_color`, `color_before_last_save` by string key; `filter_attributes` is mutable class state on `Base` and on each model | a typed `Key` const per accessor and six methods taking it; `filter_attributes` is a macro argument per model plus one process-wide default set through a guard (D254) | a key is a field of the typed document, a column is a constant; per-model state is static, so a Rails test that assigns and resets a model's filters uses a second model over the table |
 | 61 | `customer.address = nil` on an aggregate without `allow_nil` and `customer.fullname = "x"` with no `converter:` raise `NoMethodError` at run time; `title?` is a method generated per attribute | `compose_none::<V>()` needs `ComposedNil`, `compose_from` needs `Convert<M, In>`: both are compile errors; `row.predicate(Topic::title)` takes the typed column (D254) | the value object's contract is a trait, and a column is a marker, never a name |
+| 62 | `enum :rating, { low: 0.0, medium: 0.5 }` and `attribute :status, default: 2` are macro calls keyed by names | `#[db_enum(float)]` with `#[stored(0.5)]` per variant, and `#[column(initial = f)]` for the default (D322) | the stored value is declared where the variant is, and a default is a function |
 
 ---
 

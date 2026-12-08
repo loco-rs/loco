@@ -5947,6 +5947,43 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
 
+### Float-backed enums and attribute defaults (D322)
+
+Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }` over a float column is `#[db_enum(float)]`: every
+variant names its stored value with `#[stored(0.5)]` (a float literal, optionally negative; a missing, integer
+or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL; an unknown stored
+float is `Error::Decode`, and a value is found by exact equality as Rails' hash lookup does.
+
+```rust,ignore
+#[db_enum(float)]
+pub enum Rating {
+    #[stored(0.0)] Low,
+    #[stored(0.5)] Medium,
+    #[stored(1.0)] High,
+}
+
+let book = Book::new().rating(Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
+assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `rating_for_database`
+```
+
+An enum default (`enum :status, .., default: :published`) and `attribute :status, default: 2` are the same
+`#[column(initial = f)]` of section 146: `new()` already holds the value.
+
+```rust,ignore
+fn published() -> Status { Status::Published }
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book, i32>,
+    #[column(initial = published)]
+    pub status: Option<Status>,
+}
+assert_eq!(Book::new().get(Book::status), Some(Status::Published));
+```
+
+A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; the oracle prints it as
+the label, and this crate prints `None`.
+
 ## 142. Serialized documents: `serialize :content, type: Hash` (AT, D254)
 
 Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
