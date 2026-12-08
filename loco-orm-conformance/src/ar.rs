@@ -1091,6 +1091,38 @@ impl Callbacks for HookedTopic {
     }
 }
 
+/// `UpdateAllTest::TopicWithCallbacks` (`relation/update_all_test.rb:30`), over `topics`:
+/// `before_update` fills a blank `author_name` with "David"; `after_update` stores the table's
+/// row count in [`UPDATE_CALLBACK_TOPIC_COUNT`] (Rails' `topic_count`).
+#[model(table = "topics", callbacks)]
+pub struct UpdateCallbackTopic {
+    pub id: Id<UpdateCallbackTopic>,
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+}
+crate::ser_model!(UpdateCallbackTopic);
+
+/// What `after_update` last counted, `-1` before any update.
+pub static UPDATE_CALLBACK_TOPIC_COUNT: std::sync::atomic::AtomicI64 =
+    std::sync::atomic::AtomicI64::new(-1);
+
+impl Callbacks for UpdateCallbackTopic {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.get(Self::author_name).is_none_or(|n| n.trim().is_empty()) {
+            changes.set(Self::author_name, "David".to_owned());
+        }
+        Ok(())
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        if matches!(op, Op::Update) {
+            let n = Self::query().count(db).await?;
+            UPDATE_CALLBACK_TOPIC_COUNT.store(n, std::sync::atomic::Ordering::SeqCst);
+        }
+        Ok(())
+    }
+}
+
 /// `topics` with `updated_at` managed, as Rails manages it: every write stamps it.
 #[model(table = "topics")]
 pub struct TouchTopic {

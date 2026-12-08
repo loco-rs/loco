@@ -2030,6 +2030,8 @@ impl<M: Model> Draft<'_, M> {
 impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
+`Query::update_each(db, |c| ..)` (D394) loads the matching rows and updates each through its own `update`, so validations, `before_update` and `after_write` run per row (Rails `relation.update(attrs)`); the first failure stops the run and is returned (Rails `update!`). `Query::update_ids(db, keys, |i, c| ..)` is the ids form (Rails `relation.update(ids, attrs)`): it goes through the model by key, ignoring the receiver's conditions, and a missing key is `NotFound`. `update_all` stays one statement and runs no callbacks.
+
 - Callback chain (D127): `Callbacks::callbacks(chain: &mut Chain<Self>)` registers any number of
   callbacks per point (`before|around|after_save|create|update|destroy`, `before_validation`,
   `validate`, `after_validation`, `after_initialize`, `after_find`, `after_touch`,
