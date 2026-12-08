@@ -1244,9 +1244,10 @@ through the relation carry a copy of the row they were loaded through in that re
 so `comment.post()` after `Post::query().with(Post::comments)` reads from memory, with no
 statement and no lazy load. The slot is filled when the inverse reaches one row (a `belongs_to`
 or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_inversing` is off
-by default). It does not combine with `through` or `as`. The other model's relation is named
+by default). It does not combine with `through`. On an `as =` relation it is declarative (D264 round 3: `has_inverse` true, nothing seeded, `PolymorphicInverse`); a `#[morph_to]` declares none. The other model's relation is named
 explicitly, since a macro cannot see another model's declarations: there is no automatic
 detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
+`Graph::mark_for_destruction()` marks a never-saved record's graph for destruction when attached to another graph (Rails `mark_for_destruction`); `validate_presence_of` / `validate_absence_of` ignore marked targets (D264 round 3).
 A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
