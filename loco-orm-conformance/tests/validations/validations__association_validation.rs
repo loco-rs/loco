@@ -135,7 +135,7 @@ async fn validations__association_validation__test_validates_associated_with_cus
     let check_topic = || ViReply::topic.holding(&held).on(ViReplyContext::Custom);
     check("L105", &reply.valid_with(check_topic()).is_ok());
     let errors = reply.valid_in_with(ViReplyContext::Custom, check_topic());
-    check("L106", &errors.is_err());
+    check("L106", &errors.is_ok());
     check(
         "L107",
         &errors

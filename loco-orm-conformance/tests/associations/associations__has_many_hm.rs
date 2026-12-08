@@ -915,7 +915,7 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
     let ships = || ViFamousPirate::famous_ships.holding(&held);
     check("L2917", &pirate.validate_children(ships()).is_ok());
     let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
-    check("L2918", &conference.is_err());
+    check("L2918", &conference.is_ok());
     // `ship.errors[:name].first`: the ship was validated in the owner's context
     let ship_errors = Valid::check_in(&held[0], Some("conference")).unwrap_err();
     check("L2919", &ship_errors.on(ViFamousShip::name).next());

@@ -1989,7 +1989,12 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
         morph_kind::<P>(stored).and(ids)
     });
     let Some(first) = terms.next() else {
-        return Cond::from_node(Node::Const(false));
+        // `where(author: [])`: Rails writes `1=0`, the `IN ()` form (D249).
+        return Cond::from_node(Node::In {
+            expr: Box::new(Node::Const(false)),
+            list: Vec::new(),
+            negated: false,
+        });
     };
     Cond::from_node(terms.fold(first, |left, right| left.or(right)))
 }

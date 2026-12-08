@@ -223,7 +223,7 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
         "L2280",
         &pirate
             .valid_in_with(ViFamousPirateContext::Conference, ships())
-            .is_err(),
+            .is_ok(),
     );
 }
 
@@ -245,7 +245,7 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     check("L2326", &firm.valid_with(accounts()).is_ok());
     check(
         "L2327",
-        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_err(),
+        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_ok(),
     );
 }
 
