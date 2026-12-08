@@ -1304,7 +1304,7 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
         move |op| undone.__after_rollback(op),
     );
     if let Some(key) = identity {
-        deferred = deferred.of(M::TABLE, key);
+        deferred = deferred.of(std::any::TypeId::of::<M>(), key);
     }
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
         deferred = deferred.before(move |op| shared.__before_commit(op));

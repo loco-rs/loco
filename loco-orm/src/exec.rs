@@ -472,9 +472,9 @@ type Callback = Box<dyn FnOnce(crate::error::Op) -> Result<()> + Send>;
 /// run when the write is taken back. Not an API.
 #[doc(hidden)]
 pub struct Deferred {
-    /// The row the write touched (table and key), when it has a key: writes to one row
+    /// The row the write touched (model class and key), when it has a key: writes to one row
     /// from separate instances run their commit callbacks once, for the last instance.
-    identity: Option<(&'static str, String)>,
+    identity: Option<(std::any::TypeId, String)>,
     op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
@@ -500,8 +500,8 @@ impl Deferred {
     /// Name the row this write touched.
     #[doc(hidden)]
     #[must_use]
-    pub fn of(mut self, table: &'static str, key: String) -> Self {
-        self.identity = Some((table, key));
+    pub fn of(mut self, model: std::any::TypeId, key: String) -> Self {
+        self.identity = Some((model, key));
         self
     }
 

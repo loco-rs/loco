@@ -17,8 +17,45 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
+/// Rails keys a transaction's commit callbacks on class and id: a second model over the same
+/// table is a different record.
+static COMMITTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[model(table = "aw_captains", callbacks)]
+pub struct Skipper {
+    pub id: Id<Skipper>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for Skipper {
+    fn after_commit(&self, _op: Op) {
+        COMMITTED.lock().unwrap().push(format!("skipper {}", self.id));
+    }
+}
+
+/// `has_many :marks, as: :markable, counter_cache: :marks_count` over a child whose
+/// `belongs_to :markable, polymorphic: true, counter_cache: :marks_count` counts the same column.
+#[model(table = "aw_posts")]
+#[has_many(marks: Mark, as = markable, counter_cache = marks_count)]
+pub struct Post {
+    pub id: Id<Post>,
+    #[column(default)]
+    pub marks_count: Option<i32>,
+}
+
+#[model(table = "aw_marks")]
+pub struct Mark {
+    pub id: Id<Mark>,
+    #[morph_to(Post, counter_cache = marks_count)]
+    pub markable: MarkMarkable,
+}
+
 /// `before_destroy { raise unless ship.nil? }`: the hook reads the captain's ship.
 impl Callbacks for Captain {
+    fn after_commit(&self, _op: Op) {
+        COMMITTED.lock().unwrap().push(format!("captain {}", self.id));
+    }
+
     async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(Captain::ship).exists(db).await? {
             return Err(Error::aborted::<Captain>(Op::Delete));
@@ -144,6 +181,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     .await;
     undone?;
     assert_eq!(Captain::query().filter(Captain::name.eq("Pending")).count(db).await?, 0);
+    // Two models over one table: each keeps its own commit callback for the same id.
+    COMMITTED.lock().unwrap().clear();
+    let both = Captain::new().name("Both").create(db).await?;
+    COMMITTED.lock().unwrap().clear();
+    db.transaction(async |tx| {
+        Captain::find(both.id, tx).await?.change().name("one").update(tx).await?;
+        Skipper::find(Id::<Skipper>::new(both.id.get().to_owned()), tx)
+            .await?
+            .change()
+            .name("two")
+            .update(tx)
+            .await?;
+        Ok::<_, Error>(())
+    })
+    .await?;
+    let mut fired = std::mem::take(&mut *COMMITTED.lock().unwrap());
+    fired.sort();
+    assert_eq!(fired.len(), 2, "one commit callback per model, not per row: {fired:?}");
     // ... and one without goes.
     let lonely = Captain::new().name("Lonely").create(db).await?;
     lonely.clone().delete(db).await?;
@@ -154,17 +209,30 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .await?,
         0
     );
+
+    // A has_many counter and the child's polymorphic counter on one column count once.
+    let post = Post::new().create(db).await?;
+    post.assoc(Post::marks).create(Mark::new(), db).await?;
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "has_many create counts once");
+    let direct = Mark::new().markable(&post).create(db).await?;
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(2), "the child's own counter counts once");
+    direct.delete(db).await?;
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "destroy moves it once");
     Ok(())
 }
 
-const SQLITE_DDL: [&str; 2] = [
+const SQLITE_DDL: [&str; 4] = [
     "CREATE TABLE aw_captains (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE aw_ships (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, captain_id INTEGER)",
+    "CREATE TABLE aw_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, marks_count INTEGER DEFAULT 0)",
+    "CREATE TABLE aw_marks (id INTEGER PRIMARY KEY AUTOINCREMENT, markable_type TEXT NOT NULL, markable_id INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 2] = [
+const POSTGRES_DDL: [&str; 4] = [
     "CREATE TABLE aw_captains (id BIGSERIAL PRIMARY KEY, name TEXT)",
     "CREATE TABLE aw_ships (id BIGSERIAL PRIMARY KEY, name TEXT, captain_id BIGINT)",
+    "CREATE TABLE aw_posts (id BIGSERIAL PRIMARY KEY, marks_count INTEGER DEFAULT 0)",
+    "CREATE TABLE aw_marks (id BIGSERIAL PRIMARY KEY, markable_type TEXT NOT NULL, markable_id BIGINT NOT NULL)",
 ];
 
 #[tokio::test]
@@ -181,13 +249,15 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in [
+        "DROP TABLE IF EXISTS aw_marks",
+        "DROP TABLE IF EXISTS aw_posts",
         "DROP TABLE IF EXISTS aw_ships",
         "DROP TABLE IF EXISTS aw_captains",
     ] {
         raw::execute(statement).run(&db).await?;
     }
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE aw_ships", "DROP TABLE aw_captains"] {
+    for statement in ["DROP TABLE aw_marks", "DROP TABLE aw_posts", "DROP TABLE aw_ships", "DROP TABLE aw_captains"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

@@ -5746,11 +5746,12 @@ impl Callbacks for Lesson {
 
 A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
 `destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
-rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` already keeps the same
+rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `morph_to` already keeps the same
 column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
-not wired yet. Inside a transaction, writes to one row from separate instances run their
+not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
 update is one `Create` hearing the final state, and a delete wins over any other op.
+
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 
 **`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.

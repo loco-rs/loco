@@ -3452,13 +3452,36 @@ impl<'a> Generator<'a> {
             .filter_map(|relation| {
                 let column = relation.counter_cache.as_ref()?;
                 let target = &relation.target;
-                Some(quote! {
+                Some(vec![quote! {
                     (
                         <#target as #p::Model>::TABLE,
                         #p::counter_column::<#target, _>(<#target>::#column),
                     )
-                })
+                }])
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                Some(
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let ty = &target.ty;
+                            quote! {
+                                (
+                                    <#ty as #p::Model>::TABLE,
+                                    #p::counter_column::<#ty, _>(<#ty>::#column),
+                                )
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }))
+            .flatten()
             .collect();
         let counted_fn = (!counted_parents.is_empty()).then(|| {
             quote! {
