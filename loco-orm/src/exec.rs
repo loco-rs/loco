@@ -18,28 +18,30 @@ use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
-mod guard;
 mod explain;
+mod guard;
 pub use explain::{
-    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
-    IGNORED_NAMES,
+    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
+    ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;
+mod log;
+pub use log::LOG_TARGET as SQL_LOG_TARGET;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
-pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
-use tx_options::BeginPlan;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
-pub use guard::{NoTouch, Suppressed};
 pub(crate) use guard::AsyncLoad;
+pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
+use tx_options::BeginPlan;
+pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -352,7 +354,10 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
     /// Run a statement that returns at most one row and hand that row back.
     #[doc(hidden)]
-    fn __fetch_first(&self, statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+    fn __fetch_first(
+        &self,
+        statement: Statement,
+    ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move { Ok(self.__fetch(statement).await?.into_iter().next()) }
     }
     /// Run a statement and return the number of affected rows.
@@ -696,6 +701,7 @@ fn plain(sql: String) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -919,7 +925,9 @@ impl Db {
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
             statement_timeout: match dialect {
-                Dialect::Postgres => options.statement_timeout.unwrap_or(Some(Duration::from_secs(30))),
+                Dialect::Postgres => options
+                    .statement_timeout
+                    .unwrap_or(Some(Duration::from_secs(30))),
                 Dialect::Sqlite => None,
             },
             test_before_acquire: options.test_before_acquire,
@@ -979,7 +987,9 @@ impl Db {
     /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
     /// statement sends no `BEGIN`.
     pub fn enable_lazy_transactions(&self) {
-        self.inner.eager_transactions.store(false, Ordering::Relaxed);
+        self.inner
+            .eager_transactions
+            .store(false, Ordering::Relaxed);
     }
 
     /// Whether statements can run on more than one connection at once (Rails
@@ -1023,6 +1033,15 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
+    /// `tracing` debug event on the `loco_orm::sql` target, so the subscriber's level and
+    /// filters decide whether anything is written. Binary binds show `<N bytes of binary
+    /// data>`; query-cache answers start with `CACHE`; schema and explain statements are
+    /// skipped.
+    pub fn log_statements(&self) {
+        self.on_statement(log::log_event);
     }
 
     /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
@@ -1174,7 +1193,11 @@ impl Db {
         }
     }
 
-    pub(crate) async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
+    pub(crate) async fn begin_planned(
+        &self,
+        options: &TxOptions,
+        lazy: bool,
+    ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
@@ -1289,7 +1312,9 @@ impl Db {
             let Err(error) = &outcome else {
                 return outcome;
             };
-            let again = options.retry_policy().is_some_and(|r| attempt < r.attempts_after_first())
+            let again = options
+                .retry_policy()
+                .is_some_and(|r| attempt < r.attempts_after_first())
                 && error
                     .as_db_error()
                     .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
@@ -1315,6 +1340,7 @@ impl Db {
             skip_cache: false,
             asynchronous: false,
             internal: false,
+            label: None,
             sql: "SELECT 1".into(),
             binds: Vec::new(),
         };
@@ -1401,7 +1427,9 @@ impl Executor for Db {
                 };
             }
             self.inner.hooks.report(&statement.reports)?;
-            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
+            self.inner
+                .hooks
+                .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             if traced.is_some() {
                 // A listener is attached: acquire first, so the event carries `lock_wait`.
@@ -1416,13 +1444,18 @@ impl Executor for Db {
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
         }
     }
-    fn __fetch_first(&self, mut statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+    fn __fetch_first(
+        &self,
+        mut statement: Statement,
+    ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
             if self.default_isolation.is_some() {
                 return Ok(self.__fetch(statement).await?.into_iter().next());
             }
             self.inner.hooks.report(&statement.reports)?;
-            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
+            self.inner
+                .hooks
+                .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched_first(traced, self.inner.pool.fetch_first(statement).await)
         }
@@ -1440,7 +1473,9 @@ impl Executor for Db {
                 };
             }
             self.inner.hooks.report(&statement.reports)?;
-            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
+            self.inner
+                .hooks
+                .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
@@ -1485,7 +1520,9 @@ impl Executor for Replica {
         async move {
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
-            inner.hooks.tag(&mut statement, self.db.query_context.as_deref());
+            inner
+                .hooks
+                .tag(&mut statement, self.db.query_context.as_deref());
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
             instrument::fetched(traced, pool.fetch(statement).await)
@@ -1735,6 +1772,7 @@ fn bare(sql: String) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -1745,9 +1783,9 @@ impl TxCore {
         let mut later = lock(&self.later);
         // Rails ORs the attributes of repeated `touch_later`s: a touch that names nothing new is
         // already covered, any other adds its own `UPDATE` (the same stamps, one more column).
-        let covered = later.iter().any(|queued| {
-            queued.key == key && columns.iter().all(|c| queued.columns.contains(c))
-        });
+        let covered = later
+            .iter()
+            .any(|queued| queued.key == key && columns.iter().all(|c| queued.columns.contains(c)));
         if !covered {
             let seq = self.later_seq.fetch_add(1, Ordering::Relaxed);
             later.push(Later {
@@ -1820,7 +1858,9 @@ impl TxCore {
     /// sqlx's and stays bare.
     fn control(&self, sql: String) -> Statement {
         let mut statement = bare(sql);
-        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
+        self.open
+            .hooks
+            .tag(&mut statement, self.open.context.as_deref());
         statement
     }
 
@@ -1836,7 +1876,9 @@ impl TxCore {
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
-        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
+        self.open
+            .hooks
+            .tag(&mut statement, self.open.context.as_deref());
         let traced = self.open.hooks.start(&statement, self.dialect);
         instrument::fetched(traced, tx.fetch(statement).await)
     }
@@ -1848,7 +1890,9 @@ impl TxCore {
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
-        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
+        self.open
+            .hooks
+            .tag(&mut statement, self.open.context.as_deref());
         self.traced_execute(&mut tx, statement).await
     }
 
@@ -1944,10 +1988,7 @@ impl TxCore {
             rollback_only: AtomicBool::new(false),
         };
         let sends = explicit || !self.plan.lazy;
-        let restart = lock(&self.blocks)
-            .stack
-            .last()
-            .is_some_and(|b| b.restart);
+        let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.
             self.send_pending().await?;
@@ -1965,7 +2006,11 @@ impl TxCore {
         // A restart block shares its parent's savepoint: undoing it is undoing the parent.
         while blocks.stack[at].restart {
             if at == 0 {
-                return if tx_pending { Undo::Nothing } else { Undo::Restart };
+                return if tx_pending {
+                    Undo::Nothing
+                } else {
+                    Undo::Restart
+                };
             }
             at -= 1;
         }
@@ -1983,16 +2028,17 @@ impl TxCore {
         self.run_pending(&mut tx).await?;
         match self.undo_plan(name, tx.is_pending()) {
             Undo::Nothing => Ok(()),
-            Undo::To(sp) => {
-                self.traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
-                    .await
-                    .map(|_| ())
-            }
+            Undo::To(sp) => self
+                .traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
+                .await
+                .map(|_| ()),
             Undo::Restart => {
                 // `ROLLBACK` and `BEGIN` again: the transaction had written nothing before
                 // the block, so this is the state it started the block in.
-                self.traced_execute(&mut tx, bare("ROLLBACK".to_owned())).await?;
-                self.traced_execute(&mut tx, bare(self.plan.sql.clone())).await?;
+                self.traced_execute(&mut tx, bare("ROLLBACK".to_owned()))
+                    .await?;
+                self.traced_execute(&mut tx, bare(self.plan.sql.clone()))
+                    .await?;
                 for sql in &self.plan.setup {
                     self.traced_execute(&mut tx, bare(sql.clone())).await?;
                 }
@@ -2019,7 +2065,9 @@ impl TxCore {
         Er: From<Error>,
     {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        let savepoint = self.open_block(format!("loco_sp_{n}"), false, depth).await?;
+        let savepoint = self
+            .open_block(format!("loco_sp_{n}"), false, depth)
+            .await?;
         match f(&savepoint).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
@@ -2282,9 +2330,14 @@ impl Transaction<'_> {
             Ok(()) => deferred
                 .into_iter()
                 .try_for_each(Deferred::committed)
-                .and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
-                    Some(e) => Err(e),
-                    None => Ok(()),
+                .and_then(|()| {
+                    match callback_error
+                        .into_inner()
+                        .unwrap_or_else(|p| p.into_inner())
+                    {
+                        Some(e) => Err(e),
+                        None => Ok(()),
+                    }
                 }),
             Err(error) => {
                 deferred.into_iter().for_each(|d| {
@@ -2325,7 +2378,9 @@ impl Transaction<'_> {
             Err(poisoned) => poisoned.into_inner(),
         };
         // Every `after_rollback` runs; the first error is the error of the rollback.
-        let mut first = callback_error.into_inner().unwrap_or_else(|p| p.into_inner());
+        let mut first = callback_error
+            .into_inner()
+            .unwrap_or_else(|p| p.into_inner());
         for d in deferred {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);

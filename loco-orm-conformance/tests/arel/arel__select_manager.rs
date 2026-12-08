@@ -203,8 +203,13 @@ async fn arel__select_manager__test_exists_can_be_aliased() {
 #[tokio::test]
 async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_query() {
     let cx = Cx::arel().await;
-    let (rows, sql) =
-        capture(User::query().select(User::id).annotate("selecting").all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id)
+            .annotate("selecting")
+            .all(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L1227", &sql);
     // `manager.comment("selecting", "with", "comment")` replaces the list; `annotate` adds and

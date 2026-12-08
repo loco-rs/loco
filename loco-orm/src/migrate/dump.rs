@@ -273,6 +273,7 @@ impl Db {
                 skip_cache: true,
                 asynchronous: false,
                 internal: false,
+                label: None,
                 reports: Vec::new(),
             })
             .await?;

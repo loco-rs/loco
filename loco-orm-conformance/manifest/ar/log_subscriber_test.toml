@@ -31,7 +31,7 @@ area = "misc"
 ruby = "test_basic_query_logging"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -121,7 +121,7 @@ area = "misc"
 ruby = "test_exists_query_logging"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -161,7 +161,7 @@ area = "misc"
 ruby = "test_cached_queries"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -171,7 +171,7 @@ area = "misc"
 ruby = "test_basic_query_doesnt_log_when_level_is_not_debug"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -181,7 +181,7 @@ area = "misc"
 ruby = "test_cached_queries_doesnt_log_when_level_is_not_debug"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -191,7 +191,7 @@ area = "misc"
 ruby = "test_where_in_binds_logging_include_attribute_names"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -201,7 +201,7 @@ area = "misc"
 ruby = "test_binary_data_is_not_logged"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -211,5 +211,5 @@ area = "misc"
 ruby = "test_binary_data_hash"
 class = "LogSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"

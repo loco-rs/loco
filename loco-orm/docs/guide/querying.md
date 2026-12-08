@@ -6243,3 +6243,26 @@ Not built (known gap): array and range type objects. Not ported (R17): in-place 
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
+
+## 152. Statement names, cache events and the SQL log (IN, D398)
+
+Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
+`Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Pluck`, `Book Create`,
+`Book Update`, `Book Destroy`, `Book Update All` or `Book Delete All`; catalog reads are `SCHEMA` and `EXPLAIN` runs
+are `EXPLAIN`; raw SQL has no name. `kind()` is the same fact as a `StatementKind`. A read the query cache answers
+(`Cached::new(&db)`) is reported too, with `cached()` true, zero `elapsed()` and the cached row count.
+
+`Db::log_statements()` writes Rails' log line for each statement to the `tracing` target `loco_orm::sql` at `DEBUG`:
+
+```text
+Developer Load (0.3ms)  SELECT "developers".* FROM "developers" WHERE "developers"."id" IN (?, ?)  [["id", 1], ["id", 2]]
+CACHE Developer Load (0.0ms)  SELECT "developers".* FROM "developers"
+```
+
+Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns are named from the SQL text
+(`"id" = ?`, `IN (?, ?)`, `INSERT (cols) VALUES`, `LIMIT ?`; an unnamed bind prints `nil`), a binary bind prints
+`<16 bytes of binary data>` and never its bytes, and `SCHEMA` / `EXPLAIN` statements write nothing (`log_line()` is
+`None`). `StatementEvent::log_line()`, `loggable_binds()` and `bind_names()` give the pieces without `tracing`.
+
+Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
+loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).

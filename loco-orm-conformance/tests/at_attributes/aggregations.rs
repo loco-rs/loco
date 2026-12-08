@@ -2,9 +2,7 @@
 //! objects below are the ones of `test/models/customer.rb`; `customers(:david).address` is
 //! `Address::compose(&row)`. The fixture lookup is a statement of the recorded window, so these
 //! rows check values.
-use loco_orm::{
-    AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part,
-};
+use loco_orm::{AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
 use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
 use loco_orm_conformance::prelude::*;
 
@@ -481,7 +479,10 @@ async fn aggregations__test_allow_nil_gps_set_to_nil() {
 async fn aggregations__test_allow_nil_set_address_attributes_to_nil() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let change = customer(&tx, ZAPHOD).await.change().compose_none::<Address>();
+    let change = customer(&tx, ZAPHOD)
+        .await
+        .change()
+        .compose_none::<Address>();
     check("L84", &change.attribute(Customer::address_street));
     check("L85", &change.attribute(Customer::address_city));
     check("L86", &change.attribute(Customer::address_country));

@@ -168,13 +168,55 @@ within_pos!(8, 4, [A, B, C, D, E, F, G, H], E);
 within_pos!(8, 5, [A, B, C, D, E, F, G, H], F);
 within_pos!(8, 6, [A, B, C, D, E, F, G, H], G);
 within_pos!(8, 7, [A, B, C, D, E, F, G, H], H);
-within_opt!(8, 1, [A, B, C, D, E, F, G, H], B, (A, Opt<B>, C, D, E, F, G, H));
-within_opt!(8, 2, [A, B, C, D, E, F, G, H], C, (A, B, Opt<C>, D, E, F, G, H));
-within_opt!(8, 3, [A, B, C, D, E, F, G, H], D, (A, B, C, Opt<D>, E, F, G, H));
-within_opt!(8, 4, [A, B, C, D, E, F, G, H], E, (A, B, C, D, Opt<E>, F, G, H));
-within_opt!(8, 5, [A, B, C, D, E, F, G, H], F, (A, B, C, D, E, Opt<F>, G, H));
-within_opt!(8, 6, [A, B, C, D, E, F, G, H], G, (A, B, C, D, E, F, Opt<G>, H));
-within_opt!(8, 7, [A, B, C, D, E, F, G, H], H, (A, B, C, D, E, F, G, Opt<H>));
+within_opt!(
+    8,
+    1,
+    [A, B, C, D, E, F, G, H],
+    B,
+    (A, Opt<B>, C, D, E, F, G, H)
+);
+within_opt!(
+    8,
+    2,
+    [A, B, C, D, E, F, G, H],
+    C,
+    (A, B, Opt<C>, D, E, F, G, H)
+);
+within_opt!(
+    8,
+    3,
+    [A, B, C, D, E, F, G, H],
+    D,
+    (A, B, C, Opt<D>, E, F, G, H)
+);
+within_opt!(
+    8,
+    4,
+    [A, B, C, D, E, F, G, H],
+    E,
+    (A, B, C, D, Opt<E>, F, G, H)
+);
+within_opt!(
+    8,
+    5,
+    [A, B, C, D, E, F, G, H],
+    F,
+    (A, B, C, D, E, Opt<F>, G, H)
+);
+within_opt!(
+    8,
+    6,
+    [A, B, C, D, E, F, G, H],
+    G,
+    (A, B, C, D, E, F, Opt<G>, H)
+);
+within_opt!(
+    8,
+    7,
+    [A, B, C, D, E, F, G, H],
+    H,
+    (A, B, C, D, E, F, G, Opt<H>)
+);
 
 macro_rules! scope_plus {
     ([$($all:ident),+]) => {

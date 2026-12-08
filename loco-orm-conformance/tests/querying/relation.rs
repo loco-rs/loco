@@ -300,7 +300,10 @@ async fn relation__test_no_queries_on_empty_relation_exists() {
     let none: [Id<Post>; 0] = [];
     let (found, sql) =
         capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
-    check("L488", &(sql.statements.len() + usize::from(found.unwrap())));
+    check(
+        "L488",
+        &(sql.statements.len() + usize::from(found.unwrap())),
+    );
 }
 
 /// `Post.all.exists?(id: [])`: no statement.
@@ -310,7 +313,10 @@ async fn relation__test_no_queries_on_empty_condition_exists() {
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
     let (found, sql) = capture(Post::query().filter(Post::id.in_list(none)).exists(&tx)).await;
-    check("L494", &(sql.statements.len() + usize::from(found.unwrap())));
+    check(
+        "L494",
+        &(sql.statements.len() + usize::from(found.unwrap())),
+    );
 }
 
 /// `Post.select(:join).from(Post.select("id as join"))`: the derived table has a column
@@ -320,14 +326,15 @@ async fn relation__test_select_quotes_when_using_from_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The derived table `subquery` carries `join`, a column the posts do not have.
-    let mut selected: Vec<i64> = Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
-        .select(MsJoined::join_id)
-        .all(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(|id| *id.get())
-        .collect();
+    let mut selected: Vec<i64> =
+        Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
+            .select(MsJoined::join_id)
+            .all(&tx)
+            .await
+            .unwrap()
+            .iter()
+            .map(|id| *id.get())
+            .collect();
     selected.sort_unstable();
     check("L314", &selected);
 }
@@ -339,8 +346,12 @@ async fn relation__test_can_unscope_empty_in() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (rows, sql) =
-        capture(Post::filter(Post::id.in_list(none)).unscope(Post::id).all(&tx)).await;
+    let (rows, sql) = capture(
+        Post::filter(Post::id.in_list(none))
+            .unscope(Post::id)
+            .all(&tx),
+    )
+    .await;
     check("L482", &sql.statements.len());
     rows.unwrap_or_else(|e| panic!("load failed: {e}"));
 }

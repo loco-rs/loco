@@ -31,6 +31,12 @@ struct Seen {
     asynchronous: bool,
     elapsed: Duration,
     binds: Vec<loco_orm::types::Value>,
+    /// `payload[:name]` (`Book Load`, `SCHEMA`, ..); `None` when no model owns the statement.
+    name: Option<String>,
+    /// `payload[:cached]`.
+    cached: bool,
+    /// The line the log subscriber writes for this statement; `None` when it ignores it.
+    logged: Option<String>,
 }
 
 type Log = Arc<Mutex<Vec<Seen>>>;
@@ -50,6 +56,9 @@ fn subscribe(db: &Db) -> Log {
                 asynchronous: event.is_async(),
                 elapsed: event.elapsed(),
                 binds: event.binds().to_vec(),
+                name: event.name(),
+                cached: event.cached(),
+                logged: event.log_line(),
             });
     });
     seen
@@ -64,18 +73,82 @@ fn first_of(seen: &[Seen], operation: Operation) -> Option<&Seen> {
     seen.iter().find(|s| s.operation == operation)
 }
 
-/// `payload[:name]` as far as the typed operation tells it: `Book Load`, `Book Create`,
-/// `Book Update`, `Book Destroy`.
+/// `payload[:name]`: the model and verb the statement reported (`Book Load`, `Book Create`).
 fn payload_name<M: Model>(seen: &Seen) -> String {
-    let verb = match seen.operation {
-        Operation::Select => "Load",
-        Operation::Insert => "Create",
-        Operation::Update => "Update",
-        Operation::Delete => "Destroy",
-        Operation::Transaction => "TRANSACTION",
-        Operation::Other => "SCHEMA",
-    };
-    format!("{} {verb}", M::NAME)
+    let _ = std::marker::PhantomData::<M>;
+    seen.name.clone().unwrap_or_default()
+}
+
+/// `ActiveRecord::Base.logger` at `level`: what the `loco_orm::sql` target wrote.
+struct Logger {
+    level: tracing::Level,
+    lines: Arc<Mutex<Vec<(tracing::Level, String)>>>,
+}
+
+struct Message(String);
+
+impl tracing::field::Visit for Message {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl tracing::Subscriber for Logger {
+    fn register_callsite(
+        &self,
+        _: &'static tracing::Metadata<'static>,
+    ) -> tracing::subscriber::Interest {
+        tracing::subscriber::Interest::sometimes()
+    }
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() <= self.level
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        self.lines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((*event.metadata().level(), message.0));
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// `@logger = ActiveSupport::Logger.new; logger.level = level`, with the SQL log on `db`.
+/// The guard keeps the logger installed for this test's thread; `logged(:debug)` is `debugs`.
+fn install_logger(
+    db: &Db,
+    level: tracing::Level,
+) -> (
+    tracing::subscriber::DefaultGuard,
+    Arc<Mutex<Vec<(tracing::Level, String)>>>,
+) {
+    let lines: Arc<Mutex<Vec<(tracing::Level, String)>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Logger {
+        level,
+        lines: Arc::clone(&lines),
+    });
+    db.log_statements();
+    (guard, lines)
+}
+
+/// `@logger.logged(:debug)`.
+fn debugs(lines: &Arc<Mutex<Vec<(tracing::Level, String)>>>) -> Vec<String> {
+    lines
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter(|(level, _)| *level == tracing::Level::DEBUG)
+        .map(|(_, line)| line.clone())
+        .collect()
 }
 
 /// A row-level statement (not a transaction control or schema statement).
@@ -91,7 +164,11 @@ fn is_statement(op: &Operation) -> bool {
 }
 
 async fn make_book(db: &loco_orm::Transaction<'_>, name: &str) -> Book {
-    Book::new().name(name).create(db).await.unwrap_or_else(|e| panic!("instrumentation: {e}"))
+    Book::new()
+        .name(name)
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"))
 }
 
 #[tokio::test]
@@ -100,7 +177,9 @@ async fn instrumentation__test_payload_name_on_load() {
     let tx = cx.tx().await;
     make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    Book::first(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::first(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Select).map(payload_name::<Book>);
     check("L22", &name);
@@ -128,7 +207,11 @@ async fn instrumentation__test_payload_name_on_update() {
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let log = subscribe(cx.db());
-    book.change().format("ebook").update(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    book.change()
+        .format("ebook")
+        .update(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Update).map(payload_name::<Book>);
     check("L38", &name);
@@ -136,16 +219,41 @@ async fn instrumentation__test_payload_name_on_update() {
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_update_all() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Book::query()
+        .all_rows()
+        .change()
+        .format("ebook")
+        .update_all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L45",
+        &first_of(&seen, Operation::Update).map(payload_name::<Book>),
+    );
 }
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_eager_load() {
-    if gap("statement-name") {
-        return;
-    }
+    // `HyBook` is `Book` with `belongs_to :author`; the oracle's name is the Rails class.
+    use loco_orm_conformance::ar::assoc::hy::HyBook;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    HyBook::query()
+        .eager_load(HyBook::author)
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L51",
+        &first_of(&seen, Operation::Select)
+            .map(|s| payload_name::<HyBook>(s).replace("HyBook", "Book")),
+    );
 }
 
 #[tokio::test]
@@ -154,7 +262,9 @@ async fn instrumentation__test_payload_name_on_destroy() {
     let tx = cx.tx().await;
     let book = make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    book.delete(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    book.delete(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Delete).map(payload_name::<Book>);
     check("L60", &name);
@@ -162,30 +272,70 @@ async fn instrumentation__test_payload_name_on_destroy() {
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_delete_all() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Book::query()
+        .all_rows()
+        .delete_all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L67",
+        &first_of(&seen, Operation::Delete).map(payload_name::<Book>),
+    );
 }
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_pluck() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Book::query()
+        .select(Book::name)
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L74",
+        &first_of(&seen, Operation::Select).map(payload_name::<Book>),
+    );
 }
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_count() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Book::query()
+        .count(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L81",
+        &first_of(&seen, Operation::Select).map(payload_name::<Book>),
+    );
 }
 
 #[tokio::test]
 async fn instrumentation__test_payload_name_on_grouped_count() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Book::query()
+        .group_by(Book::status)
+        .select((Book::status, loco_orm::expr::count()))
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    check(
+        "L88",
+        &first_of(&seen, Operation::Select).map(payload_name::<Book>),
+    );
 }
 
 #[tokio::test]
@@ -250,9 +400,26 @@ async fn instrumentation__test_payload_row_count_on_raw_sql() {
 
 #[tokio::test]
 async fn instrumentation__test_payload_row_count_on_cache() {
-    if gap("cached-statement-event") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    make_book(&tx, "row count book").await;
+    let log = subscribe(cx.db());
+    let cache = Cached::new(&tx);
+    Book::first(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::first(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen: Vec<Seen> = drain(&log)
+        .into_iter()
+        .filter(|s| s.operation == Operation::Select)
+        .collect();
+    check("L131", &seen.len());
+    check("L132", &seen.first().and_then(|s| s.cached.then_some(true)));
+    check("L133", &seen.get(1).and_then(|s| s.cached.then_some(true)));
+    check("L134", &seen.first().and_then(|s| s.returned));
+    check("L135", &seen.get(1).and_then(|s| s.returned));
 }
 
 #[tokio::test]
@@ -261,7 +428,10 @@ async fn instrumentation__test_payload_affected_rows() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().name(n));
-    Book::insert_many(rows).run(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::insert_many(rows)
+        .run(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .select(Book::id)
@@ -301,13 +471,21 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    let lesson = HbLesson::new().name("Algebra").create(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let lesson = HbLesson::new()
+        .name("Algebra")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     lesson
         .assoc(HbLesson::students)
         .create(HbStudent::new().name("Jim"), &tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    HbStudent::query().all_rows().delete_all(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    HbStudent::query()
+        .all_rows()
+        .delete_all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
         .into_iter()
         .filter(|s| is_statement(&s.operation))
@@ -344,16 +522,43 @@ async fn instrumentation__test_payload_with_an_open_transaction() {
 
 #[tokio::test]
 async fn structured_event_subscriber__test_schema_statements_are_ignored() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    tx.schema()
+        .tables()
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let schema: Vec<&Seen> = seen
+        .iter()
+        .filter(|s| s.name.as_deref() == Some("SCHEMA"))
+        .collect();
+    // Introspection was reported (`name: "SCHEMA"`), and the subscriber wrote nothing for it.
+    check(
+        "L42",
+        &(!schema.is_empty() && schema.iter().all(|s| s.logged.is_none())),
+    );
 }
 
 #[tokio::test]
 async fn structured_event_subscriber__test_explain_statements_are_ignored() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    DevH1::query()
+        .explain(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let explain: Vec<&Seen> = seen
+        .iter()
+        .filter(|s| s.name.as_deref() == Some("EXPLAIN"))
+        .collect();
+    check(
+        "L50",
+        &(!explain.is_empty() && explain.iter().all(|s| s.logged.is_none())),
+    );
 }
 
 /// `assert_event_reported("active_record.sql", payload: { sql: /SELECT .*?FROM .?developers.?/i })`:
@@ -387,7 +592,10 @@ async fn structured_event_subscriber__test_async_query() {
     let log = subscribe(cx.db());
     // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
     let mut loading = DevH1::query().load_async(&tx);
-    loading.get().await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    loading
+        .get()
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L69",
@@ -399,16 +607,43 @@ async fn structured_event_subscriber__test_async_query() {
 
 #[tokio::test]
 async fn structured_event_subscriber__test_exists_query_logging() {
-    if gap("statement-name") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    DevH1::filter(DevH1::id.eq(Id::new(1)))
+        .exists(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let named = seen.iter().any(|s| {
+        s.name.as_deref() == Some("Developer Exists?")
+            && s.sql.contains("FROM \"developers\"")
+            && s.sql.starts_with("SELECT")
+    });
+    check("L79", &named);
 }
 
 #[tokio::test]
 async fn structured_event_subscriber__test_cached_queries() {
-    if gap("cached-statement-event") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    let cache = Cached::new(&tx);
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let hit = seen.iter().any(|s| {
+        s.name.as_deref() == Some("Developer Load")
+            && s.cached
+            && s.sql.contains("FROM \"developers\"")
+    });
+    check("L88", &hit);
 }
 
 #[tokio::test]
@@ -437,16 +672,54 @@ async fn structured_event_subscriber__test_where_in_binds_logging_include_attrib
 
 #[tokio::test]
 async fn structured_event_subscriber__test_binary_data_is_not_logged() {
-    if gap("log-subscriber") {
-        return;
-    }
+    use loco_orm_conformance::models::Binary;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    Binary::new()
+        .data(b"some binary data".to_vec())
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let insert = first_of(&seen, Operation::Insert);
+    let named = insert.and_then(|s| s.logged.clone());
+    check(
+        "L110",
+        &named.is_some_and(|line| line.contains("[[\"data\", \"<16 bytes of binary data>\"]]")),
+    );
 }
 
 #[tokio::test]
 async fn structured_event_subscriber__test_binary_data_hash() {
-    if gap("log-subscriber") {
-        return;
-    }
+    use loco_orm_conformance::models::Binary;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
+    Binary::new()
+        .data(b"{:a=>1}".to_vec())
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let seen = drain(&log);
+    let insert = first_of(&seen, Operation::Insert);
+    check(
+        "L118",
+        &insert
+            .and_then(|s| s.name.clone())
+            .as_deref()
+            .map(|n| n == "Binary Create"),
+    );
+    let line = insert.and_then(|s| s.logged.clone()).unwrap_or_default();
+    check(
+        "L124",
+        &line
+            .split("[[\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next()),
+    );
+    check_match("L125", &line, r"<(6|7) bytes of binary data>");
 }
 
 // ---- log_subscriber_test.rb ---------------------------------------------------------------------
@@ -467,9 +740,18 @@ async fn log_subscriber__test_sql_statements_are_not_squeezed() {
 
 #[tokio::test]
 async fn log_subscriber__test_basic_query_logging() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    DevH1::query()
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let logged = debugs(&lines);
+    check("L85", &logged.len());
+    let last = logged.last().cloned().unwrap_or_default();
+    check_match("L86", &last, "Developer Load");
+    check_match("L87", &last, r"(?i)SELECT .*?FROM .?developers.?");
 }
 
 #[tokio::test]
@@ -481,49 +763,122 @@ async fn log_subscriber__test_async_query() {
 
 #[tokio::test]
 async fn log_subscriber__test_exists_query_logging() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    DevH1::filter(DevH1::id.eq(Id::new(1)))
+        .exists(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let logged = debugs(&lines);
+    check("L187", &logged.len());
+    let last = logged.last().cloned().unwrap_or_default();
+    check_match("L188", &last, "Developer Exists");
+    check_match("L189", &last, r"(?i)SELECT .*?FROM .?developers.?");
 }
 
 #[tokio::test]
 async fn log_subscriber__test_cached_queries() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    let cache = Cached::new(&tx);
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let logged = debugs(&lines);
+    check("L228", &logged.len());
+    let last = logged.last().cloned().unwrap_or_default();
+    check_match("L229", &last, "CACHE");
+    check_match("L230", &last, r"(?i)SELECT .*?FROM .?developers.?");
 }
 
 #[tokio::test]
 async fn log_subscriber__test_basic_query_doesnt_log_when_level_is_not_debug() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::INFO);
+    DevH1::query()
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check("L237", &debugs(&lines).len());
 }
 
 #[tokio::test]
 async fn log_subscriber__test_cached_queries_doesnt_log_when_level_is_not_debug() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::INFO);
+    let cache = Cached::new(&tx);
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    DevH1::query()
+        .all(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check("L247", &debugs(&lines).len());
 }
 
 #[tokio::test]
 async fn log_subscriber__test_where_in_binds_logging_include_attribute_names() {
-    if gap("log-subscriber") {
-        return;
-    }
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    let ids = [1_i64, 2, 3, 4, 5].map(Id::new);
+    DevH1::query()
+        .filter(DevH1::id.in_list(ids))
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let last = debugs(&lines).last().cloned().unwrap_or_default();
+    check_match(
+        "L254",
+        &last,
+        r#"\["id", 1\], \["id", 2\], \["id", 3\], \["id", 4\], \["id", 5\]"#,
+    );
 }
 
 #[tokio::test]
 async fn log_subscriber__test_binary_data_is_not_logged() {
-    if gap("log-subscriber") {
-        return;
-    }
+    use loco_orm_conformance::models::Binary;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    Binary::new()
+        .data(b"some binary data".to_vec())
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check_match(
+        "L260",
+        &debugs(&lines).join(""),
+        "<16 bytes of binary data>",
+    );
 }
 
 #[tokio::test]
 async fn log_subscriber__test_binary_data_hash() {
-    if gap("log-subscriber") {
-        return;
-    }
+    use loco_orm_conformance::models::Binary;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
+    Binary::new()
+        .data(b"{:a=>1}".to_vec())
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check_match(
+        "L266",
+        &debugs(&lines).join(""),
+        r"<(6|7) bytes of binary data>",
+    );
 }

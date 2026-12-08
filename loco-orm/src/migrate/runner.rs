@@ -205,6 +205,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: crate::ast::SqlText::from(sql.into()),
         binds,
     }
@@ -283,10 +284,7 @@ impl Session {
         let table = quote(&self.table);
         let rows = self
             .fetch(
-                format!(
-                    "SELECT version FROM {table} WHERE version = {}",
-                    self.ph(1)
-                ),
+                format!("SELECT version FROM {table} WHERE version = {}", self.ph(1)),
                 vec![Bind::I64(version)],
             )
             .await?;
@@ -716,10 +714,8 @@ impl<'a> Migrator<'a> {
     /// others (Rails `migrator.down(&filter)`).
     pub async fn down_matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<Applied>> {
         let versions = self.matching(keep)?;
-        self.with_session(async |s| {
-            self.down_in(s, None, i64::MIN, Some(&versions)).await
-        })
-        .await
+        self.with_session(async |s| self.down_in(s, None, i64::MIN, Some(&versions)).await)
+            .await
     }
 
     /// The versions of the migrations `keep` accepts.
@@ -801,7 +797,9 @@ impl<'a> Migrator<'a> {
     /// Revert the last `steps` migrations, then apply them again.
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
-            let mut out = self.down_in(s, Some(steps as usize), i64::MIN, None).await?;
+            let mut out = self
+                .down_in(s, Some(steps as usize), i64::MIN, None)
+                .await?;
             let versions: Vec<i64> = out.iter().map(|a| a.version).collect();
             out.extend(self.up_in(s, i64::MAX, Some(&versions)).await?);
             Ok(out)
@@ -945,11 +943,7 @@ impl<'a> Migrator<'a> {
     /// Store the environment before anything runs (it stays when a migration fails).
     async fn record_environment(&self, s: &Session) -> Result<()> {
         match &self.environment {
-            Some(environment) => {
-                self.metadata
-                    .record_environment(&s.conn, environment)
-                    .await
-            }
+            Some(environment) => self.metadata.record_environment(&s.conn, environment).await,
             None => Ok(()),
         }
     }

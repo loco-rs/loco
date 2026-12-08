@@ -172,7 +172,10 @@ impl<'a, E: Executor> Cached<'a, E> {
         }
     }
 
-    fn report_hit(&self, statement: &Statement) {
+    fn report_hit(&self, statement: &Statement, rows: usize) {
+        if let Some(h) = self.inner.__hooks() {
+            h.cache_hit(statement, rows, self.inner.dialect());
+        }
         let hooks = match self.state.hooks.lock() {
             Ok(hooks) => hooks.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -405,7 +408,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     let key = key_of(&statement);
                     if let Some(rows) = self.lookup(&key) {
                         self.state.hits.fetch_add(1, Ordering::Relaxed);
-                        self.report_hit(&statement);
+                        self.report_hit(&statement, rows.len());
                         return Ok(rows);
                     }
                     self.state.misses.fetch_add(1, Ordering::Relaxed);

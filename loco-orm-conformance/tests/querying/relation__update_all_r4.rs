@@ -3,8 +3,8 @@
 
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -514,10 +514,16 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
     check("L219", &orders().exists(&tx).await);
     let updated = orders()
         .change()
-        .status(joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")))
+        .status(joined::<CrOrder, _>(coalesce(
+            CrOrderAgreement::signature,
+            "orphan",
+        )))
         .update_all(&tx)
         .await;
     check("L220", &updated.map(n));
-    let orphans = CrOrder::query().filter(CrOrder::status.eq("orphan")).count(&tx).await;
+    let orphans = CrOrder::query()
+        .filter(CrOrder::status.eq("orphan"))
+        .count(&tx)
+        .await;
     check("L221", &orphans);
 }

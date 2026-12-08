@@ -13,8 +13,8 @@ use loco_orm_conformance::fixtures::{computers, developers, topics};
 use loco_orm_conformance::models::{
     Author, AutoIdTest, Bird, Category, Colnametest, Company, Default as Defaults, Post, Topic,
 };
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::check_sequence_ids;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -660,7 +660,11 @@ async fn base__test_equality_of_collection_proxy_and_association_relation() {
     // `car = Car.create!; car.bulbs.build; car.save`, then `car.bulbs` and `Bulb.where(car_id:)`.
     // The new bulb's id is the state of the `bulbs` sequence: the other attributes compare.
     let (_car, bulbs_of_car, where_car) = car_with_bulb(&tx).await;
-    check_sequence_ids("L655", &bulbs_of_car.map(|rows| relation("Bulb", &rows)), "ID");
+    check_sequence_ids(
+        "L655",
+        &bulbs_of_car.map(|rows| relation("Bulb", &rows)),
+        "ID",
+    );
     check_sequence_ids("L656", &where_car.map(|rows| relation("Bulb", &rows)), "ID");
 }
 

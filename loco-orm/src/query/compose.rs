@@ -97,7 +97,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS
+            && !M::IGNORED_COLUMNS
+            && ast.columns == super::model_columns::<M>()
+        {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?

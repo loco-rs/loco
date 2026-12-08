@@ -41,7 +41,7 @@ area = "misc"
 ruby = "test_payload_name_on_update_all"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -51,7 +51,7 @@ area = "misc"
 ruby = "test_payload_name_on_eager_load"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "misc"
 ruby = "test_payload_name_on_delete_all"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "misc"
 ruby = "test_payload_name_on_pluck"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -91,7 +91,7 @@ area = "misc"
 ruby = "test_payload_name_on_count"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "misc"
 ruby = "test_payload_name_on_grouped_count"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -141,7 +141,7 @@ area = "misc"
 ruby = "test_payload_row_count_on_cache"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "deferred(cached-statement-event)"
+status = "port"
 decision = "D255"
 
 [[test]]

@@ -581,7 +581,11 @@ fn cpk_gap() -> bool {
 }
 
 /// `Cpk::Book.create!(id: [a, b])`.
-async fn book(tx: &(impl Executor + loco_orm::Primary), key: (i32, i32), title: Option<&str>) -> CpkBook {
+async fn book(
+    tx: &(impl Executor + loco_orm::Primary),
+    key: (i32, i32),
+    title: Option<&str>,
+) -> CpkBook {
     let new = CpkBook::new().author_id(key.0).id(key.1);
     match title {
         Some(title) => new.title(title).create(tx).await.unwrap(),

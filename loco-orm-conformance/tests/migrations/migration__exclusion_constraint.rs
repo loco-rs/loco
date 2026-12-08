@@ -6,8 +6,8 @@
 //! name is `remove_exclusion_constraint_named`. `deferrable: true` does not compile
 //! (`tests/ui`). The schema-scoped row is a gap (`reflect-schema-qualified`).
 use loco_orm::reflect::{DbExclusion, Reflect};
-use loco_orm_conformance::ar::mg::Invoice;
 use loco_orm::Date;
+use loco_orm_conformance::ar::mg::Invoice;
 use loco_orm_conformance::mig::{self, Mig, Sym};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -115,7 +115,8 @@ async fn migration__exclusion_constraint__test_add_exclusion_constraint() {
     }
     let mut m = invoices().await;
     m.apply(|s| {
-        s.add_exclusion_constraint("invoices", OVERLAP).using("gist");
+        s.add_exclusion_constraint("invoices", OVERLAP)
+            .using("gist");
     })
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));
@@ -123,7 +124,8 @@ async fn migration__exclusion_constraint__test_add_exclusion_constraint() {
 }
 
 #[tokio::test]
-async fn migration__exclusion_constraint__test_add_exclusion_constraint_with_multiline_expression() {
+async fn migration__exclusion_constraint__test_add_exclusion_constraint_with_multiline_expression()
+{
     if rails_skipped() {
         return;
     }
@@ -151,7 +153,8 @@ async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrab
     // `deferrable: false` is the default: no call.
     let mut m = invoices().await;
     m.apply(|s| {
-        s.add_exclusion_constraint("invoices", OVERLAP).using("gist");
+        s.add_exclusion_constraint("invoices", OVERLAP)
+            .using("gist");
     })
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));
@@ -159,7 +162,8 @@ async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrab
 }
 
 #[tokio::test]
-async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_immediate() {
+async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_immediate(
+) {
     if rails_skipped() {
         return;
     }
@@ -175,7 +179,8 @@ async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrab
 }
 
 #[tokio::test]
-async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_deferred() {
+async fn migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_deferred(
+) {
     if rails_skipped() {
         return;
     }
@@ -197,7 +202,8 @@ async fn migration__exclusion_constraint__test_added_exclusion_constraint_ensure
     }
     let mut m = invoices().await;
     m.apply(|s| {
-        s.add_exclusion_constraint("invoices", OVERLAP).using("gist");
+        s.add_exclusion_constraint("invoices", OVERLAP)
+            .using("gist");
     })
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));

@@ -7,9 +7,9 @@
 //! operations are `Error::Unsupported` there. The schema-scoped row is a gap
 //! (`reflect-schema-qualified`).
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
 
 #[tokio::test]
 async fn migration__unique_constraint__test_unique_constraints() {
@@ -316,8 +316,8 @@ async fn migration__unique_constraint__test_renamed_unique_constraint() {
 }
 
 #[tokio::test]
-async fn migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint(
-) {
+async fn migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint()
+{
     if rails_skipped() {
         return;
     }
@@ -339,7 +339,13 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
         .db()
         .transaction(async |tx| {
             Section::new().position(1).create(tx).await?;
-            section.clone().change().position(2).update(tx).await.map(|_| ())
+            section
+                .clone()
+                .change()
+                .position(2)
+                .update(tx)
+                .await
+                .map(|_| ())
         })
         .await;
     check_err("L145", &r);

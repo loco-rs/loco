@@ -249,9 +249,16 @@ impl Node {
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
             Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
-            Self::In { expr, list, negated } => Self::In {
+            Self::In {
+                expr,
+                list,
+                negated,
+            } => Self::In {
                 expr: sub(expr)?,
-                list: list.iter().map(|n| n.retable(from, to)).collect::<Option<_>>()?,
+                list: list
+                    .iter()
+                    .map(|n| n.retable(from, to))
+                    .collect::<Option<_>>()?,
                 negated: *negated,
             },
             Self::Between { expr, low, high } => Self::Between {
@@ -259,16 +266,31 @@ impl Node {
                 low: sub(low)?,
                 high: sub(high)?,
             },
-            Self::Like { expr, pattern, negated, case_insensitive, escape } => Self::Like {
+            Self::Like {
+                expr,
+                pattern,
+                negated,
+                case_insensitive,
+                escape,
+            } => Self::Like {
                 expr: sub(expr)?,
                 pattern: sub(pattern)?,
                 negated: *negated,
                 case_insensitive: *case_insensitive,
                 escape: *escape,
             },
-            Self::StartsWith { expr, literal } => Self::StartsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::EndsWith { expr, literal } => Self::EndsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::Contains { expr, literal } => Self::Contains { expr: sub(expr)?, literal: literal.clone() },
+            Self::StartsWith { expr, literal } => Self::StartsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::EndsWith { expr, literal } => Self::EndsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::Contains { expr, literal } => Self::Contains {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
             _ => return None,
         })
     }
@@ -296,7 +318,10 @@ impl Node {
     fn tests_column(&self, table: &str, column: &str) -> bool {
         fn is_col(node: &Node, table: &str, column: &str) -> bool {
             match node {
-                Node::Column { table: t, column: c } => *t == table && *c == column,
+                Node::Column {
+                    table: t,
+                    column: c,
+                } => *t == table && *c == column,
                 Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
                 _ => false,
             }
@@ -458,7 +483,9 @@ impl Node {
     pub fn matches_nothing(&self) -> bool {
         match self {
             Self::Const(false) | Self::NoRows => true,
-            Self::Binary(left, BinOp::And, right) => left.matches_nothing() || right.matches_nothing(),
+            Self::Binary(left, BinOp::And, right) => {
+                left.matches_nothing() || right.matches_nothing()
+            }
             _ => self.truth() == Some(false),
         }
     }
@@ -553,6 +580,10 @@ pub struct CteAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectAst {
     pub table: &'static str,
+    /// The model the select reads for, so its statement is named for it (`Book Load`).
+    pub model: Option<&'static str>,
+    /// The verb the statement is named with (`Load` unless a terminal says otherwise).
+    pub kind: StatementKind,
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
     /// When set (and `from` is not), the rows come from this table (a common table) read under
@@ -677,6 +708,8 @@ impl SelectAst {
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
             table,
+            model: None,
+            kind: StatementKind::Load,
             from: None,
             from_table: None,
             columns,
@@ -740,8 +773,7 @@ impl SelectAst {
     pub fn is_empty_set(&self) -> bool {
         self.none
             || self.limit == Some(0)
-            || (self.set_ops.is_empty()
-                && self.filter.as_ref().is_some_and(Node::matches_nothing))
+            || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
     /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
@@ -810,6 +842,7 @@ impl SelectAst {
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
         outer.skip_cache = self.skip_cache;
+        outer.model = self.model;
         outer.from = Some(Box::new(self));
         outer
     }
@@ -1033,4 +1066,63 @@ pub struct Statement {
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.
     pub internal: bool,
+    /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
+    /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
+    pub label: Option<Label>,
+}
+
+/// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
+/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StatementKind {
+    /// A read of records.
+    Load,
+    /// An association preload (`Eager Load`).
+    EagerLoad,
+    /// `exists?`.
+    Exists,
+    /// `count` and the other aggregates.
+    Count,
+    /// `pluck` and `ids`.
+    Pluck,
+    /// An insert.
+    Create,
+    /// A single-record update.
+    Update,
+    /// A single-record delete.
+    Destroy,
+    /// `update_all`.
+    UpdateAll,
+    /// `delete_all`.
+    DeleteAll,
+    /// Schema introspection (Rails' `SCHEMA` name).
+    Schema,
+    /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
+    Explain,
+}
+
+/// A statement's model and verb: Rails' `payload[:name]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Label {
+    /// The model's `NAME`.
+    pub model: &'static str,
+    /// What the statement does.
+    pub kind: StatementKind,
+}
+
+impl Statement {
+    /// The statement, named for `model` and `kind`.
+    #[must_use]
+    pub fn labelled(mut self, model: &'static str, kind: StatementKind) -> Self {
+        self.label = Some(Label::new(model, kind));
+        self
+    }
+}
+
+impl Label {
+    /// `kind` on `model`.
+    #[must_use]
+    pub const fn new(model: &'static str, kind: StatementKind) -> Self {
+        Self { model, kind }
+    }
 }
