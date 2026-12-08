@@ -19,7 +19,7 @@
 
 use base64::Engine as _;
 use loco_orm::__private::{Bind, Model};
-use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Serialized, SerializedBlob, Time, Timestamp, Uuid};
 use serde_json::{json, Map, Value};
 
 /// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
@@ -180,6 +180,18 @@ impl<M, K: Ser> Ser for Id<M, K> {
 }
 
 impl<T: serde::Serialize> Ser for Json<T> {
+    fn ser(&self) -> Value {
+        serde_json::to_value(&self.0).unwrap_or(Value::Null)
+    }
+}
+
+impl<T: serde::Serialize> Ser for Serialized<T> {
+    fn ser(&self) -> Value {
+        serde_json::to_value(&self.0).unwrap_or(Value::Null)
+    }
+}
+
+impl<T: serde::Serialize> Ser for SerializedBlob<T> {
     fn ser(&self) -> Value {
         serde_json::to_value(&self.0).unwrap_or(Value::Null)
     }

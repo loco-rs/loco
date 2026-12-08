@@ -6,6 +6,7 @@
 //! after an in-place mutation is `change().content(..).update(..)`. Ruby shows symbols and the
 //! class-constrained `NULL` as `{}`; the helpers of `models.rs` render the Rust value that way.
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
+use loco_orm::raw;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
@@ -28,18 +29,6 @@ fn rekey<A, B>(id: &Id<A>) -> Id<B> {
 
 fn mine() -> MyObject {
     MyObject("value1".to_owned(), "value2".to_owned())
-}
-
-/// A topic as Ruby holds it when `Topic.where(..)` finds it: `content` read through its
-/// declaration, `binary_content` an Array document (an earlier test declared it).
-fn found<T: Ser>(topic: &T, content: Value, binary: &Option<Vec<u8>>) -> Value {
-    view(
-        topic.ser(),
-        &[
-            ("content", content),
-            ("binary_content", binary_array(binary)),
-        ],
-    )
 }
 
 #[tokio::test]
@@ -152,15 +141,25 @@ async fn serialized_attribute__test_serialized_json_attribute_returns_unserializ
 async fn serialized_attribute__test_json_read_legacy_null() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // A row holding the JSON text `null` instead of a database NULL.
-    let id = AnyTopic::new()
-        .content(Json(Value::Null))
-        .create(&tx)
+    // Force a row to hold the JSON text `null` instead of a database NULL:
+    // `INSERT INTO topics (content) VALUES('null')`.
+    let (id,) = raw::query::<(i64,)>("INSERT INTO topics (content) VALUES ('null') RETURNING id")
+        .one(&tx)
         .await
-        .unwrap()
-        .id;
-    let t = AnyTopic::find(id, &tx).await.unwrap();
-    check("L139", &t.content.map(|j| j.0));
+        .unwrap();
+    let t = AnyTopic::find(Id::new(id), &tx).await.unwrap();
+    // `assert_nil`: no document at all; a read `Some(Json(Null))` is shown as a marker, not as nil.
+    let content = match t.content {
+        None => Value::Null,
+        Some(Json(Value::Null)) => json!({ "__some_json_null": true }),
+        Some(Json(doc)) => doc,
+    };
+    // Rails reads the legacy `null` as `nil`; SPEC §9.4 keeps the JSON literal distinct from SQL NULL
+    // (`json-null-literal`, research/orm-eval/state/GAPS-PP.md).
+    if gap("json-null-literal") {
+        return;
+    }
+    check("L139", &content);
 }
 
 #[tokio::test]
@@ -252,8 +251,15 @@ async fn serialized_attribute__test_nil_not_serialized_without_class_constraint(
     let saved = AnyTopic::new()
         .content(None::<Json<Value>>)
         .create(&tx)
-        .await;
-    check("L214", &saved.is_ok());
+        .await
+        .unwrap();
+    // `assert Topic.new(content: nil).save`: `save` is true when the row is in the table.
+    let stored = AnyTopic::query()
+        .filter(AnyTopic::id.eq(saved.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L214", &stored);
     let count = AnyTopic::query()
         .filter(AnyTopic::content.is_null())
         .count(&tx)
@@ -267,10 +273,17 @@ async fn serialized_attribute__test_nil_not_serialized_with_class_constraint() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = HashTopic::new()
-        .content(None::<Json<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .create(&tx)
-        .await;
-    check("L220", &saved.is_ok());
+        .await
+        .unwrap();
+    // `assert Topic.new(content: nil).save`: `save` is true when the row is in the table.
+    let stored = HashTopic::query()
+        .filter(HashTopic::id.eq(saved.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L220", &stored);
     let count = HashTopic::query()
         .filter(HashTopic::content.is_null())
         .count(&tx)
@@ -284,9 +297,18 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = MyTopic::new().content(Json(mine())).create(&tx).await;
-    check("L234", &topic.is_ok());
-    let topic = topic.unwrap();
+    let topic = MyTopic::new()
+        .content(Json(mine()))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = MyTopic::query()
+        .filter(MyTopic::id.eq(topic.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L234", &stored);
     // `Topic.serialize(:content, type: Hash)`: the stored Struct is not a Hash.
     let loaded = HashTopic::find(rekey(&topic.id), &tx).await;
     check_err("L236", &loaded);
@@ -297,16 +319,26 @@ async fn serialized_attribute__test_serialized_attribute_with_class_constraint()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("blue"))]);
-    let topic = HashTopic::new().content(Json(settings)).create(&tx).await;
-    check("L243", &topic.is_ok());
-    let topic = topic.unwrap();
+    let topic = HashTopic::new()
+        .content(Serialized(settings))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = HashTopic::query()
+        .filter(HashTopic::id.eq(topic.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L243", &stored);
     let loaded = HashTopic::find(topic.id, &tx).await.unwrap();
     check("L244", &loaded.content);
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    // PostgreSQL: a `Json` value does not compare with the `text` column
+    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
     if known_gap(Dialect::Postgres, "serialized-where-text") {
         return;
     }
@@ -323,61 +355,54 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
         .first(&tx)
         .await
         .unwrap();
-    check(
-        "L251",
-        &topic.map(|t| found(&t, array_or_empty(&t.content), &t.binary_content)),
-    );
+    check("L251", &topic);
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    // PostgreSQL: a `Json` value does not compare with the `text` column
+    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
     if known_gap(Dialect::Postgres, "serialized-where-text") {
         return;
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
-    HashTopic::new()
-        .content(Json(settings.clone()))
+    BinaryArrayHashTopic::new()
+        .content(Serialized(settings.clone()))
         .create(&tx)
         .await
         .unwrap();
-    let topic = HashTopic::query()
-        .filter(HashTopic::content.eq(Json(settings)))
+    let topic = BinaryArrayHashTopic::query()
+        .filter(BinaryArrayHashTopic::content.eq(Serialized(settings)))
         .first(&tx)
         .await
         .unwrap();
-    check(
-        "L258",
-        &topic.map(|t| found(&t, hash_or_empty(&t.content), &t.binary_content)),
-    );
+    check("L258", &topic);
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_array() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    // PostgreSQL: a `Json` value does not compare with the `text` column
+    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
     if known_gap(Dialect::Postgres, "serialized-where-text") {
         return;
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
-    HashTopic::new()
-        .content(Json(settings.clone()))
+    BinaryArrayHashTopic::new()
+        .content(Serialized(settings.clone()))
         .create(&tx)
         .await
         .unwrap();
     let other = hash_of([("herring", json!("red"))]);
-    let topic = HashTopic::query()
-        .filter(HashTopic::content.in_list([Json(settings), Json(other)]))
+    let topic = BinaryArrayHashTopic::query()
+        .filter(BinaryArrayHashTopic::content.in_list([Serialized(settings), Serialized(other)]))
         .first(&tx)
         .await
         .unwrap();
-    check(
-        "L265",
-        &topic.map(|t| found(&t, hash_or_empty(&t.content), &t.binary_content)),
-    );
+    check("L265", &topic);
 }
 
 #[tokio::test]
@@ -398,9 +423,20 @@ async fn serialized_attribute__test_serialized_default_class() {
     );
     let mut content = topic.content.clone().map(|j| j.0).unwrap_or_default();
     content.insert("beer".to_owned(), json!("MadridRb"));
-    let saved = topic.change().content(Json(content)).update(&tx).await;
-    check("L274", &saved.is_ok());
-    let topic = saved.unwrap().reload(&tx).await.unwrap();
+    let saved = topic
+        .change()
+        .content(Json(content))
+        .update(&tx)
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = EmptyHashTopic::query()
+        .filter(EmptyHashTopic::id.eq(saved.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L274", &stored);
+    let topic = saved.reload(&tx).await.unwrap();
     check("L276", &ruby_class(&topic.content.ser()));
     check(
         "L277",
@@ -420,9 +456,19 @@ async fn serialized_attribute__test_serialized_no_default_class_for_object() {
 async fn serialized_attribute__test_serialized_boolean_value_true() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = AnyTopic::new().content(Json(json!(true))).create(&tx).await;
-    check("L287", &topic.is_ok());
-    let topic = topic.unwrap().reload(&tx).await.unwrap();
+    let topic = AnyTopic::new()
+        .content(Json(json!(true)))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = AnyTopic::query()
+        .filter(AnyTopic::id.eq(topic.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L287", &stored);
+    let topic = topic.reload(&tx).await.unwrap();
     check("L289", &topic.content);
 }
 
@@ -433,9 +479,16 @@ async fn serialized_attribute__test_serialized_boolean_value_false() {
     let topic = AnyTopic::new()
         .content(Json(json!(false)))
         .create(&tx)
-        .await;
-    check("L294", &topic.is_ok());
-    let topic = topic.unwrap().reload(&tx).await.unwrap();
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = AnyTopic::query()
+        .filter(AnyTopic::id.eq(topic.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L294", &stored);
+    let topic = topic.reload(&tx).await.unwrap();
     check("L296", &topic.content);
 }
 
@@ -471,7 +524,7 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     let tx = cx.tx().await;
     let content = hash_of([("zomg", json!(true))]);
     let topic = HashTopic::new()
-        .content(Json(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
@@ -538,7 +591,7 @@ async fn serialized_attribute__test_newly_emptied_serialized_hash_is_changed() {
     let tx = cx.tx().await;
     let things = hash_of([("things", json!("stuff"))]);
     let topic = HashTopic::new()
-        .content(Json(things))
+        .content(Serialized(things))
         .create(&tx)
         .await
         .unwrap();
@@ -546,7 +599,7 @@ async fn serialized_attribute__test_newly_emptied_serialized_hash_is_changed() {
     content.remove("things");
     let topic = topic
         .change()
-        .content(Json(content))
+        .content(Serialized(content))
         .update(&tx)
         .await
         .unwrap();
@@ -560,15 +613,17 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
     let tx = cx.tx().await;
     let value: Array = vec![json!("Fée")];
     // `serialize :binary_content, type: Array`: the blob is the Array's document.
-    let blob = serde_json::to_vec(&value).unwrap();
     let model = ArrayTopic::new()
-        .binary_content(blob.clone())
+        .binary_content(SerializedBlob(value.clone()))
         .content(Json(value.clone()))
         .create(&tx)
         .await
         .unwrap();
     let model = model.reload(&tx).await.unwrap();
-    let change = model.clone().change().binary_content(blob);
+    let change = model
+        .clone()
+        .change()
+        .binary_content(SerializedBlob(value.clone()));
     check(
         "L409",
         &!change.will_save_change_to(ArrayTopic::binary_content),
@@ -579,7 +634,8 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column (GAPS-AT-serialized).
+    // PostgreSQL: a `Json` value does not compare with the `text` column
+    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
     if known_gap(Dialect::Postgres, "serialized-where-text") {
         return;
     }
@@ -609,27 +665,24 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let content = hash_of([("foo", json!("bar"))]);
-    let topic = HashTopic::new()
-        .content(Json(content))
+    let topic = BinaryArrayHashTopic::new()
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
     topic
         .change()
-        .content(None::<Json<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .update(&tx)
         .await
         .unwrap();
-    let topics = HashTopic::query()
-        .filter(HashTopic::content.is_null())
-        .order_by(HashTopic::id.asc())
+    let topics = BinaryArrayHashTopic::query()
+        .filter(BinaryArrayHashTopic::content.is_null())
+        .order_by(BinaryArrayHashTopic::id.asc())
         .all(&tx)
         .await
         .unwrap();
-    let records = topics
-        .iter()
-        .map(|t| found(t, hash_or_empty(&t.content), &t.binary_content))
-        .collect();
+    let records = topics.iter().map(Ser::ser).collect();
     check("L468", &relation(records));
 }
 
@@ -663,13 +716,13 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
     let tx = cx.tx().await;
     let content = hash_of([("foo", json!("bar"))]);
     let topic = HashTopic::new()
-        .content(Json(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
     topic
         .change()
-        .content(None::<Json<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .update(&tx)
         .await
         .unwrap();
@@ -679,11 +732,8 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
         .all(&tx)
         .await
         .unwrap();
-    let records = topics
-        .iter()
-        // In this class no test had declared `binary_content` an Array yet: the blob reads NULL.
-        .map(|t| view(t.ser(), &[("content", hash_or_empty(&t.content))]))
-        .collect();
+    // In this class no test had declared `binary_content` an Array yet: the blob reads NULL.
+    let records = topics.iter().map(Ser::ser).collect();
     check("L636", &relation(records));
 }
 
@@ -731,7 +781,7 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
     let tx = cx.tx().await;
     let content = hash_of([("zomg", json!(true))]);
     let topic = HashTopic::new()
-        .content(Json(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
@@ -747,7 +797,7 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
     let tx = cx.tx().await;
     let myobj = hash_of([("somevalue", json!("thevalue"))]);
     let topic = HashTopic::new()
-        .content(Json(myobj))
+        .content(Serialized(myobj))
         .create(&tx)
         .await
         .unwrap();
@@ -768,9 +818,18 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let myobj = hash_of([("somevalue", json!("thevalue"))]);
-    let topic = HashTopic::new().content(Json(myobj)).create(&tx).await;
-    check("L703", &topic.is_ok());
-    let topic = topic.unwrap();
+    let topic = HashTopic::new()
+        .content(Serialized(myobj))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert topic.save`: `save` is true when the row is in the table.
+    let stored = HashTopic::query()
+        .filter(HashTopic::id.eq(topic.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L703", &stored);
     // `Topic.serialize(:content, type: String)`: the stored Hash is not a String.
     let loaded = StringTopic::find(rekey(&topic.id), &tx).await;
     check_err("L705", &loaded);
@@ -783,20 +842,20 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
     let tx = cx.tx().await;
     let ab = hash_of([("a", json!(1)), ("b", json!(2))]);
     let topic = HashTopic::new()
-        .content(Json(ab.clone()))
+        .content(Serialized(ab.clone()))
         .create(&tx)
         .await
         .unwrap();
-    let change = topic.clone().change().content(Json(ab));
+    let change = topic.clone().change().content(Serialized(ab));
     check("L734", &!change.will_save_change_to(HashTopic::content));
     let ba = hash_of([("b", json!(2)), ("a", json!(1))]);
-    let change = topic.clone().change().content(Json(ba));
+    let change = topic.clone().change().content(Serialized(ba));
     check("L737", &!change.will_save_change_to(HashTopic::content));
-    let change = topic.change().content(Json(Hash::new()));
+    let change = topic.change().content(Serialized(Hash::new()));
     check("L740", &change.will_save_change_to(HashTopic::content));
 }
 
-// ---- rows loco-orm cannot pass yet (GAPS-AT-serialized.md) ----------------------------------------
+// ---- rows loco-orm cannot pass yet (research/orm-eval/state/GAPS-PP.md) -----------------------------
 
 #[tokio::test]
 async fn serialized_attribute__test_serialize_with_coder() {

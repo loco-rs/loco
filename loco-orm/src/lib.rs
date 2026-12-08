@@ -53,6 +53,7 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
+pub mod serialized;
 pub use model::{secure_token, SecureToken};
 pub mod types;
 pub mod upsert;
@@ -94,6 +95,7 @@ pub use query::{
 };
 pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part, Writes};
 pub use present::{Attribute, Attributes};
+pub use serialized::{Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
@@ -118,6 +120,7 @@ pub mod prelude {
     pub use crate::validate::Validator;
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::serialized::{Serialized, SerializedBlob};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
