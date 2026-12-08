@@ -31,6 +31,8 @@ pub mod pl;
 
 /// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
 pub mod fc;
+/// Unit MI / D262 (`src/ar/mi.rs`).
+pub mod mi;
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
 /// Unit FC (D198): the `persistence_test` remainder models (`src/ar/fcp.rs`).
