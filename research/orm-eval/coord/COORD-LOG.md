@@ -140,3 +140,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:2x NQ 9b0e891a FIX (small): open gap for destroyed-child skip, SPEC mark_for_destruction -> §5.2.2, PG "untested" text. Waived: D110 edit shared a commit with tests (no rebase rule); told to split from now on.
 14:2x NQ 063bf5a2 ACCEPT (coordinator diff check; gap call kept).
 14:2x HY 1ad7d831 ACCEPT; SC 4899c41b sqlite-green, PG targeted pending; MS own verify running; AT in FIX round.
+- 14:5x SC 4899c41bf PG OK accepted (branch orm-unit-sc2); conflicts query.rs with EP/HY merges, SC asked to merge f83f8fb5+659e6f507 and resolve
