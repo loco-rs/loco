@@ -837,7 +837,7 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
         ))
     };
     // `Comment.from(relation, "grouped_comments").group("type").average("post_count")`
-    let averages = MsGroupedComment::derived(counts())
+    let averages = Query::<MsGroupedComment>::derived(counts())
         .group_by(MsGroupedComment::type_)
         .select((MsGroupedComment::type_, avg(MsGroupedComment::post_count)))
         .all(&tx)

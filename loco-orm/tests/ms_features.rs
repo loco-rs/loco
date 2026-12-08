@@ -60,7 +60,7 @@ pub struct Tally {
 }
 
 fn tally() -> Query<Tally, Tally, ()> {
-    Tally::derived(Comment::query().group_by(Comment::post_id).select((
+    Query::<Tally>::derived(Comment::query().group_by(Comment::post_id).select((
         loco_orm::sql::count().as_(Tally::n),
         Comment::post_id.as_(Tally::post),
     )))

@@ -320,7 +320,7 @@ async fn relation__test_select_quotes_when_using_from_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The derived table `subquery` carries `join`, a column the posts do not have.
-    let mut selected: Vec<i64> = MsJoined::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
+    let mut selected: Vec<i64> = Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
         .select(MsJoined::join_id)
         .all(&tx)
         .await
