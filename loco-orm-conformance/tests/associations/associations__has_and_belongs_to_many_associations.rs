@@ -1545,10 +1545,19 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
 /// `select_testing_posts` has a `select` scope adding `correctness_marker` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `select_testing_posts`: `select("posts.*, 1 as correctness_marker")`; Rails asks whether
+    // the loaded record responds to `correctness_marker`, here: the selected row carries it.
+    let category = MsCategory::find(2, &tx).await.unwrap();
+    let rows = category
+        .related(MsCategory::posts)
+        .select((MsPost::id, val(1_i64).as_("correctness_marker")))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L679", &(!rows.is_empty() && rows.iter().all(|(_, marker)| *marker == 1)));
+    check("L681", &rows.first().is_some_and(|(_, marker)| *marker == 1));
 }
 
 /// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
