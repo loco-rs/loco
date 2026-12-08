@@ -117,3 +117,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 13:18 VI 424c76b5 review ACCEPT (nit: length_validation row decision D221->D276 next batch). Queued for v78 after VI's verify.
 - 13:21 MS e0eeb0ee fixes checked by coordinator: ACCEPT, v78 after MS verify.
 - 13:31 HY 5de113ba review FIX: hard-coded kind constants; SQLite value_of_e mask -> known_gap sqlite-real-decimal-readback + SPEC §12; enumerate_columns ui probe.
+- 13:38 HY adad1aa7 FIX applied; SPEC §12 row 35 collides with BM -> HY renumbers to 36 (BM keeps 35). SC ca08f485 review started.
