@@ -706,8 +706,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
+        M: Model,
     {
-        self.select(projection)
+        let mut selected = self.select(projection);
+        if selected.ast.columns.is_empty() {
+            selected.ast.columns = model_columns::<M>();
+        }
+        selected
     }
 
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
