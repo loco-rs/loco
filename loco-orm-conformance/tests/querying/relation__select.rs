@@ -206,11 +206,14 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
 
 #[tokio::test]
 async fn relation__select__test_enumerate_columns_in_select_statements() {
-    // `Post.enumerate_columns_in_select_statements = true` makes `Post.all.to_sql` list every
-    // column (`SELECT "posts"."id", "posts"."author_id", ..`). A loco-orm query selects
-    // `"posts".*`, and no setting lists the columns.
-    if gap("enumerate-select-columns") {
-        return;
+    // `Post.enumerate_columns_in_select_statements = true; sql = Post.all.to_sql`, then
+    // `assert_includes sql, column_name` for each of `Post.column_names`. A loco-orm query never
+    // writes `"posts".*`: it always lists the model's columns, so the setting is the default.
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let sql = Post::query().to_sql_inline(tx.dialect());
+    for (i, column) in Post::COLUMNS.iter().enumerate() {
+        let pattern = format!("\"posts\"\\.\"{}\"", column.name);
+        loco_orm_conformance::oracle::check_match(&format!("L200#{i}"), &sql, &pattern);
     }
-    unreachable!("known gap: enumerate-select-columns");
 }
