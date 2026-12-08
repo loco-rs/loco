@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type/time_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__time__test_default_year_is_correct"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_default_year_is_correct"
 class = "ActiveRecord::Type::TimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "type__time__test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
@@ -20,4 +21,5 @@ area = "attributes"
 ruby = "test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
 class = "ActiveRecord::Type::TimeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"

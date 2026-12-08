@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/boolean_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "boolean__test_boolean"
@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_boolean"
 class = "BooleanTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "boolean__test_boolean_without_questionmark"
@@ -20,7 +20,8 @@ area = "attributes"
 ruby = "test_boolean_without_questionmark"
 class = "BooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "boolean__test_boolean_cast_from_string"
@@ -29,7 +30,8 @@ area = "attributes"
 ruby = "test_boolean_cast_from_string"
 class = "BooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "boolean__test_find_by_boolean_string"
@@ -38,7 +40,8 @@ area = "attributes"
 ruby = "test_find_by_boolean_string"
 class = "BooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "boolean__test_find_by_falsy_boolean_symbol"
@@ -47,4 +50,5 @@ area = "attributes"
 ruby = "test_find_by_falsy_boolean_symbol"
 class = "BooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"

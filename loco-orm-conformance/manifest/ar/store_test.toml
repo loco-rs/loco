@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/store_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "store__test_reading_store_attributes_through_accessors"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_reading_store_attributes_through_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_store_attributes_through_accessors"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_writing_store_attributes_through_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_reading_store_attributes_with_indifferent_access"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_reading_store_attributes_with_indifferent_access"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_store_attributes_does_not_update_unchanged_value"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_writing_store_attributes_does_not_update_unchanged_value"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_reading_store_attributes_through_accessors_with_prefix"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_reading_store_attributes_through_accessors_with_prefix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_store_attributes_through_accessors_with_prefix"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_writing_store_attributes_through_accessors_with_prefix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_accessing_attributes_not_exposed_by_accessors"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_accessing_attributes_not_exposed_by_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_overriding_a_read_accessor"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_overriding_a_read_accessor"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_overriding_a_read_accessor_using_super"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_overriding_a_read_accessor_using_super"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_will_mark_it_as_changed"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_updating_the_store_will_mark_it_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_populates_the_changed_array_correctly"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_updating_the_store_populates_the_changed_array_correctly"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_won_t_mark_it_as_changed_if_an_attribute_isn_t_changed"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_updating_the_store_won't_mark_it_as_changed_if_an_attribute_isn't_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_will_mark_accessor_as_changed"
@@ -119,7 +131,8 @@ area = "attributes"
 ruby = "test_updating_the_store_will_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_new_record_and_no_accessors_changes"
@@ -128,7 +141,8 @@ area = "attributes"
 ruby = "test_new_record_and_no_accessors_changes"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_whole_store_was_updated"
@@ -137,7 +151,8 @@ area = "attributes"
 ruby = "test_updating_the_store_won't_mark_accessor_as_changed_if_the_whole_store_was_updated"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_and_changing_it_back_won_t_mark_accessor_as_changed"
@@ -146,7 +161,8 @@ area = "attributes"
 ruby = "test_updating_the_store_and_changing_it_back_won't_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_populates_the_accessor_changed_array_correctly"
@@ -155,7 +171,8 @@ area = "attributes"
 ruby = "test_updating_the_store_populates_the_accessor_changed_array_correctly"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_value_isn_t_changed"
@@ -164,7 +181,8 @@ area = "attributes"
 ruby = "test_updating_the_store_won't_mark_accessor_as_changed_if_the_value_isn't_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor"
@@ -173,7 +191,8 @@ area = "attributes"
 ruby = "test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_nullifying_the_store_mark_accessor_as_changed"
@@ -182,7 +201,8 @@ area = "attributes"
 ruby = "test_nullifying_the_store_mark_accessor_as_changed"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_dirty_methods_for_suffixed_accessors"
@@ -191,7 +211,8 @@ area = "attributes"
 ruby = "test_dirty_methods_for_suffixed_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_dirty_methods_for_prefixed_accessors"
@@ -200,7 +221,8 @@ area = "attributes"
 ruby = "test_dirty_methods_for_prefixed_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_saved_changes_tracking_for_accessors"
@@ -209,7 +231,8 @@ area = "attributes"
 ruby = "test_saved_changes_tracking_for_accessors"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_saved_changes_tracking_for_accessors_with_json_column"
@@ -218,7 +241,8 @@ area = "attributes"
 ruby = "test_saved_changes_tracking_for_accessors_with_json_column"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(store-accessor-dirty)"
+decision = "D254"
 
 [[test]]
 id = "store__test_object_initialization_with_not_nullable_column"
@@ -227,7 +251,8 @@ area = "attributes"
 ruby = "test_object_initialization_with_not_nullable_column"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_with_not_nullable_column"
@@ -236,7 +261,8 @@ area = "attributes"
 ruby = "test_writing_with_not_nullable_column"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_overriding_a_write_accessor"
@@ -245,7 +271,8 @@ area = "attributes"
 ruby = "test_overriding_a_write_accessor"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_overriding_a_write_accessor_using_super"
@@ -254,7 +281,8 @@ area = "attributes"
 ruby = "test_overriding_a_write_accessor_using_super"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_preserve_store_attributes_data_in_hashwithindifferentaccess_format_without_any_conversion"
@@ -263,7 +291,8 @@ area = "attributes"
 ruby = "test_preserve_store_attributes_data_in_HashWithIndifferentAccess_format_without_any_conversion"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_serialize_stored_nested_attributes"
@@ -272,7 +301,8 @@ area = "attributes"
 ruby = "test_serialize_stored_nested_attributes"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_store_takes_precedence_when_updating_store_and_accessor"
@@ -281,7 +311,8 @@ area = "attributes"
 ruby = "test_store_takes_precedence_when_updating_store_and_accessor"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_convert_store_attributes_from_hash_to_hashwithindifferentaccess_saving_the_data_and_access_attributes_indifferently"
@@ -290,7 +321,8 @@ area = "attributes"
 ruby = "test_convert_store_attributes_from_Hash_to_HashWithIndifferentAccess_saving_the_data_and_access_attributes_indifferently"
 class = "StoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_convert_store_attributes_from_any_format_other_than_hash_or_hashwithindifferentaccess_losing_the_data"
@@ -299,7 +331,8 @@ area = "attributes"
 ruby = "test_convert_store_attributes_from_any_format_other_than_Hash_or_HashWithIndifferentAccess_losing_the_data"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "store__test_reading_store_attributes_through_accessors_encoded_with_json"
@@ -308,7 +341,8 @@ area = "attributes"
 ruby = "test_reading_store_attributes_through_accessors_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_store_attributes_through_accessors_encoded_with_json"
@@ -317,7 +351,8 @@ area = "attributes"
 ruby = "test_writing_store_attributes_through_accessors_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_json"
@@ -326,7 +361,8 @@ area = "attributes"
 ruby = "test_accessing_attributes_not_exposed_by_accessors_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_updating_the_store_will_mark_it_as_changed_encoded_with_json"
@@ -335,7 +371,8 @@ area = "attributes"
 ruby = "test_updating_the_store_will_mark_it_as_changed_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_object_initialization_with_not_nullable_column_encoded_with_json"
@@ -344,7 +381,8 @@ area = "attributes"
 ruby = "test_object_initialization_with_not_nullable_column_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_writing_with_not_nullable_column_encoded_with_json"
@@ -353,7 +391,8 @@ area = "attributes"
 ruby = "test_writing_with_not_nullable_column_encoded_with_JSON"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_all_stored_attributes_are_returned"
@@ -362,7 +401,8 @@ area = "attributes"
 ruby = "test_all_stored_attributes_are_returned"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "store__test_stored_attributes_are_tracked_per_class"
@@ -371,7 +411,8 @@ area = "attributes"
 ruby = "test_stored_attributes_are_tracked_per_class"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "store__test_stored_attributes_are_tracked_per_subclass"
@@ -380,7 +421,8 @@ area = "attributes"
 ruby = "test_stored_attributes_are_tracked_per_subclass"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "store__test_yaml_coder_initializes_the_store_when_a_nil_value_is_given"
@@ -389,7 +431,8 @@ area = "attributes"
 ruby = "test_YAML_coder_initializes_the_store_when_a_Nil_value_is_given"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_dump_load_and_dump_again_a_model"
@@ -398,7 +441,8 @@ area = "attributes"
 ruby = "test_dump,_load_and_dump_again_a_model"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R9)"
+decision = "D254"
 
 [[test]]
 id = "store__test_read_store_attributes_through_accessors_with_default_suffix"
@@ -407,7 +451,8 @@ area = "attributes"
 ruby = "test_read_store_attributes_through_accessors_with_default_suffix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_write_store_attributes_through_accessors_with_default_suffix"
@@ -416,7 +461,8 @@ area = "attributes"
 ruby = "test_write_store_attributes_through_accessors_with_default_suffix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_read_store_attributes_through_accessors_with_custom_suffix"
@@ -425,7 +471,8 @@ area = "attributes"
 ruby = "test_read_store_attributes_through_accessors_with_custom_suffix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_write_store_attributes_through_accessors_with_custom_suffix"
@@ -434,7 +481,8 @@ area = "attributes"
 ruby = "test_write_store_attributes_through_accessors_with_custom_suffix"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works"
@@ -443,7 +491,8 @@ area = "attributes"
 ruby = "test_read_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_write_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works"
@@ -452,7 +501,8 @@ area = "attributes"
 ruby = "test_write_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "store__test_prefix_suffix_do_not_affect_stored_attributes"
@@ -461,7 +511,8 @@ area = "attributes"
 ruby = "test_prefix/suffix_do_not_affect_stored_attributes"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "store__test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type"
@@ -470,4 +521,6 @@ area = "attributes"
 ruby = "test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type"
 class = "StoreTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:store-column-type"]

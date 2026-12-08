@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__test_registering_a_new_type"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_registering_a_new_type"
 class = "TypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "type__test_looking_up_a_type_for_a_specific_adapter"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_looking_up_a_type_for_a_specific_adapter"
 class = "TypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "type__test_lookup_defaults_to_the_current_adapter"
@@ -29,4 +31,5 @@ area = "attributes"
 ruby = "test_lookup_defaults_to_the_current_adapter"
 class = "TypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"

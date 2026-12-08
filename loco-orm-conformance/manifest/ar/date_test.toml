@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/date_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "date__test_date_with_time_value"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_date_with_time_value"
 class = "DateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date__test_date_with_string_value"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_date_with_string_value"
 class = "DateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date__test_assign_valid_dates"
@@ -29,4 +31,5 @@ area = "attributes"
 ruby = "test_assign_valid_dates"
 class = "DateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"

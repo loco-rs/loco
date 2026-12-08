@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type/integer_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__integer__test_casting_activerecord_models"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_casting_ActiveRecord_models"
 class = "ActiveRecord::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "type__integer__test_values_which_are_out_of_range_can_be_re_assigned"
@@ -20,4 +21,6 @@ area = "attributes"
 ruby = "test_values_which_are_out_of_range_can_be_re-assigned"
 class = "ActiveRecord::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:typed-field-range"]
