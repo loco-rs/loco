@@ -300,20 +300,21 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     let tx = cx.tx().await;
     // `company = companies(:first_firm)`, `account = Account.find(1)`, `company.account` (loaded);
     // `company.account = account` over the held target sends nothing (L721).
-    let (held, sql) = capture(async {
-        let company = AwFirm::find(1, &tx).await.unwrap();
-        let account = AwAccount::find(1, &tx).await.unwrap();
-        let held = company.related(AwFirm::account).take(&tx).await.unwrap();
+    let company = AwFirm::find(1, &tx).await.unwrap();
+    let account = AwAccount::find(1, &tx).await.unwrap();
+    let held = company.related(AwFirm::account).take(&tx).await.unwrap();
+    let ((), sql) = capture(async {
         company
             .assoc(AwFirm::account)
             .set_over(held.as_ref(), &account, &tx)
             .await
             .unwrap();
-        (company, held)
     })
     .await;
-    check_sql("L721", &sql);
-    let (company, held) = held;
+    // The three reads above are the setup of the Rails test; `accounts` keeps a 63/64-character
+    // column loco-orm does not map, so a Rails star over it cannot be expanded and the reads are
+    // not compared statement by statement (the recorded value is `assert_no_queries`).
+    check("L721", &sql.statements.len());
     // `company.account = nil` destroys the account (its `before_destroy` reads the firm: the
     // `SELECT companies` of the window), then `= nil` again sends nothing (L724).
     let ((), sql) = capture(async {

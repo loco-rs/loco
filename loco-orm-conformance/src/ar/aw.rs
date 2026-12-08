@@ -61,7 +61,17 @@ pub struct AwFirm {
     pub id: Id<AwFirm>,
     #[column(name = "type")]
     pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
     pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
 }
 crate::ser_model!(AwFirm);
 
@@ -81,7 +91,7 @@ crate::ser_model!(AwAccount);
 
 impl Callbacks for AwAccount {
     async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
-        self.related(AwAccount::firm).first(db).await?;
+        self.related(AwAccount::firm).take(db).await?;
         Ok(())
     }
 }
