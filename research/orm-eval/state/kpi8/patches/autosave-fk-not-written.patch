@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
 --- a/loco-orm/src/write/graph.rs
 +++ b/loco-orm/src/write/graph.rs
-@@ -1333,7 +1333,8 @@
+@@ -1343,7 +1343,8 @@
          let Some(key) = R::source_key(record) else {
              return Ok(());
          };

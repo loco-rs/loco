@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
 --- a/loco-orm/src/render/select.rs
 +++ b/loco-orm/src/render/select.rs
-@@ -205,7 +205,7 @@
+@@ -216,7 +216,7 @@
          out.bind_u64_deferred(limit)?;
      }
      if let Some(offset) = ast.offset {

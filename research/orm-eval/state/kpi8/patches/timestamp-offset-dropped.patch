@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
 --- a/loco-orm/src/driver/sqlite.rs
 +++ b/loco-orm/src/driver/sqlite.rs
-@@ -283,7 +283,7 @@
+@@ -301,7 +301,7 @@
          None => Ok(None),
          Some(value) => {
              if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&value) {

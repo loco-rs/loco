@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -1478,7 +1478,7 @@
+@@ -1497,7 +1497,7 @@
          returning: &[&'static str],
      ) -> Result<Vec<InsertAst>> {
          let conflict = self.ignore_conflicts;

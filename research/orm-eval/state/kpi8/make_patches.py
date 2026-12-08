@@ -176,8 +176,8 @@ REAIM = {
  "                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));\n                Ok(())",
  "                let _ = (&hop, &saved);\n                Ok(())"),
 "touch-parent-new-only-skipped": (
- "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in new.into_iter().chain(moved) {\n        touch_rows_with::<P, E>",
- "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in moved {\n        touch_rows_with::<P, E>"),
+ "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in new.into_iter().chain(moved) {\n        // Boxed: a `belongs_to",
+ "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in moved {\n        // Boxed: a `belongs_to"),
 "savepoint-error-released": (
  "                savepoint.rollback().await.ok();\n                Err(error)",
  "                savepoint.commit().await.ok();\n                Err(error)"),

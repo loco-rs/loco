@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
 --- a/loco-orm/src/load.rs
 +++ b/loco-orm/src/load.rs
-@@ -2293,7 +2293,9 @@
+@@ -2395,7 +2395,9 @@
              let mut groups: crate::error::fx::FxHashMap<R::Key, Vec<(R::Target, N::Values)>> = Default::default();
              for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                  if let Some(key) = owner {

@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
 --- a/loco-orm/src/render/select.rs
 +++ b/loco-orm/src/render/select.rs
-@@ -187,7 +187,7 @@
+@@ -198,7 +198,7 @@
              out.push(" */");
          }
      }
