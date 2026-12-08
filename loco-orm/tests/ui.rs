@@ -26,7 +26,7 @@ fn ui() {
         "p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1", "w1", "w4", "q", "q2", "r2",
         "a3", "w2a", "a4", "w2b", "w2c", "b7p", "b7w", "b7m", "e3", "d187", "d191", "ab", "ht",
         "rr", "ds", "pl", "sa", "hb", "hc", "va", "au", "cr", "so", "js", "ql", "mg", "ep", "sg", "dy",
-        "dj", "dt", "ck", "vi", "sc", "ms", "kq",
+        "dj", "dt", "ck", "vi", "sc", "ms", "kq", "nq",
     ] {
         cases.compile_fail(format!("tests/ui/{probe}_*.rs"));
     }
