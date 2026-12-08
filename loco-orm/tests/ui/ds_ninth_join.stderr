@@ -9,9 +9,7 @@ error[E0599]: the method `join_on` exists for struct `Query<T1, (T1, T2, T3, T4,
 ...  |
 25 | |         .join_on::<T8, _, _>(T8::k.eq(T7::k))
 26 | |         .join_on::<T9, _, _>(T9::k.eq(T8::k));
-   | |         -^^^^^^^ method cannot be called on `Query<T1, (T1, T2, T3, T4, T5, T6, T7, T8)>` due to unsatisfied trait bounds
-   | |_________|
-   |
+   | |_________-^^^^^^^
    |
    = note: the following trait bounds were not satisfied:
            `(T1, T2, T3, T4, T5, T6, T7, T8): Model`

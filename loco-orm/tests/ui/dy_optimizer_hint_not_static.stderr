@@ -1,13 +1,17 @@
-error[E0597]: `hint` does not live long enough
+error[E0277]: the trait bound `&String: Hints` is not satisfied
  --> tests/ui/dy_optimizer_hint_not_static.rs:5:43
   |
-3 | fn hint_from_a_string(hint: String) {
-  |                       ---- binding `hint` declared here
-4 |     // A hint is part of the statement text, so it is a literal, never a run-time string.
 5 |     let _ = Post::query().optimizer_hints(&hint);
-  |             ------------------------------^^^^^-
-  |             |                             |
-  |             |                             borrowed value does not live long enough
-  |             argument requires that `hint` is borrowed for `'static`
-6 | }
-  | - `hint` dropped here while still borrowed
+  |                           --------------- ^^^^^ the trait `Hints` is not implemented for `&String`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+note: required by a bound in `Query::<M, S, L>::optimizer_hints`
+ --> src/query.rs
+  |
+  |     pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
+  |                               ^^^^^ required by this bound in `Query::<M, S, L>::optimizer_hints`
+help: consider dereferencing here
+  |
+5 |     let _ = Post::query().optimizer_hints(&*hint);
+  |                                            +
