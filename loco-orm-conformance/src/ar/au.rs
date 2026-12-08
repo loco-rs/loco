@@ -626,6 +626,23 @@ pub struct CbPost {
     pub author_id: Option<Id<CbAuthor>>,
     pub title: String,
     pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(CbPost);
 
@@ -719,6 +736,12 @@ crate::ser_model!(CbParrot);
 pub struct CbPirate {
     pub id: Id<CbPirate>,
     pub catchphrase: Option<String>,
+    pub parrot_id: Option<i32>,
+    pub non_validated_parrot_id: Option<i32>,
+    #[timestamp(none)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(CbPirate);
 
@@ -751,7 +774,8 @@ pub struct AuAccount {
     pub firm_name: Option<String>,
     pub credit_limit: Option<i32>,
     pub status: Option<String>,
-    pub aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Option<i32>,
+    // The 64-character `aaaa..` column is not mapped (Postgres cuts the name to 63): an update
+    // writes the mapped columns only.
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
