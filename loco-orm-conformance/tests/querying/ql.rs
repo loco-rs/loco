@@ -186,9 +186,16 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
     // `Query<Topic>` builder here, so the scope is the `annotate` call itself.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (scoped, sql) = capture(Topic::query().annotate("from-scope").all(&tx)).await;
+    let (scoped, sql) = capture(
+        Topic::query()
+            .annotate("from-scope")
+            .order_by(Topic::id.asc())
+            .all(&tx),
+    )
+    .await;
     let scoped = scoped.unwrap_or_else(|e| panic!("scoped: {e}"));
     let plain = Topic::query()
+        .order_by(Topic::id.asc())
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
