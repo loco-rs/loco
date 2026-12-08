@@ -1,0 +1,5 @@
+error: expected `decimal(precision = p, scale = s)`
+ --> tests/ui/vi_transient_unknown_option.rs:7:17
+  |
+7 |     #[transient(float)]
+  |                 ^^^^^

@@ -363,7 +363,7 @@ mod sti {
         let first = Topic::find(Id::new(1), &tx).await.unwrap();
         let parent: Result<Topic> = match first.parent_id {
             Some(id) => Topic::find(id, &tx).await,
-            None => Err(Error::NotFound { model: Topic::NAME }),
+            None => Err(Error::not_found(Topic::NAME)),
         };
         check_err("L1355", &parent);
         let second = Reply::find(Id::new(2), &tx).await.unwrap();

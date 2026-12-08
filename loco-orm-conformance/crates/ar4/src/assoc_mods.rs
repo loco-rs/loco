@@ -1,0 +1,29 @@
+//! `ar::assoc::*` modules of layer 4 (D268). One `#[path]` line per `loco-orm-conformance/src/ar/assoc/<x>.rs`.
+
+pub use loco_orm_conformance_ar3::ar::assoc::*;
+
+/// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
+#[path = "../../../src/ar/assoc/b2.rs"]
+pub mod b2;
+
+#[path = "../../../src/ar/assoc/ck.rs"]
+pub mod ck;
+
+#[path = "../../../src/ar/assoc/e3.rs"]
+pub mod e3;
+
+#[path = "../../../src/ar/assoc/e4.rs"]
+pub mod e4;
+
+/// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
+#[path = "../../../src/ar/assoc/hb.rs"]
+pub mod hb;
+
+#[path = "../../../src/ar/assoc/k1.rs"]
+pub mod k1;
+
+#[path = "../../../src/ar/assoc/q6.rs"]
+pub mod q6;
+
+#[path = "../../../src/ar/assoc/w2.rs"]
+pub mod w2;

@@ -1,0 +1,2078 @@
+{
+  "file": "test/cases/multiparameter_attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_create_with_multiparameter_attributes_setting_date_and_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_create_with_multiparameter_attributes_setting_date_and_time_attribute",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 329,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 13,
+          "value": 13,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 55,
+          "value": 55,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_create_with_multiparameter_attributes_setting_date_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_create_with_multiparameter_attributes_setting_date_attribute",
+      "line": 300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 302,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assigned_attributes_did_not_come_from_user",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assigned_attributes_did_not_come_from_user",
+      "line": 386,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "written_on_came_from_user?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation",
+      "line": 341,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_out_of_order",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_out_of_order",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 354,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_blank_values",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_blank_values",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Address"
+          },
+          "value": {
+            "__opaque": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_large_index",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_large_index",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 376,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [\"The Street\", \"The City\", \"The Country\"] to address (ArgumentError)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 383,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "address",
+          "value": "address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_missing_values",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_assignment_of_aggregation_with_missing_values",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [\"The City\", \"The Country\"] to address (ArgumentError)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "address",
+          "value": "address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2004-06-24",
+          "value": "2004-06-24",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_all_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_all_empty",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day_and_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day_and_month",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_day_and_year",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_day_and_year",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_month",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_year",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_year",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_year_and_month",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_date_with_empty_year_and_month",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 69,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion",
+      "line": 252,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 253,
+          "expected": "2000-01-02T00:24:00.000000Z",
+          "value": "2000-01-02T00:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 253,
+          "expected": "utc?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 253,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_date_if_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_date_if_empty",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_hour_if_blank",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_hour_if_blank",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_hour_if_missing",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_ignore_hour_if_missing",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 137,
+          "expected": "2004-12-12T00:12:02.000000Z",
+          "value": "2004-12-12T00:12:02.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 24] to written_on (Provided hash {4=>16, 5=>24} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_empty_seconds",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_empty_seconds",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_invalid_time_params",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_invalid_time_params",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [2004, 6, 24, 2004, 36, 64] to written_on (argument out of range)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_no_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_no_date",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 24, 0] to written_on (Provided hash {4=>16, 5=>24, 6=>0} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_old_date",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_old_date",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1850-06-24 16:24:00",
+          "value": "1850-06-24 16:24:00",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [16, 12, 2] to written_on (Provided hash {4=>16, 5=>12, 6=>2} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "written_on",
+          "value": "written_on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes",
+      "line": 234,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 235,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "at": 235,
+          "expected": "time_zone",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": "2004-06-24T23:24:00.000000Z",
+          "value": "2004-06-24T23:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 191,
+          "expected": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 208,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 222,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "at": 222,
+          "expected": "time_zone",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_utc",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_on_time_with_utc",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 179,
+          "expected": "2004-06-24T16:24:00.000000Z",
+          "value": "2004-06-24T16:24:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_date_and_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_date_and_time_attribute",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 314,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 13,
+          "value": 13,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 55,
+          "value": 55,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_date_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_date_attribute",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1952,
+          "value": 1952,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_time_attribute",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_time_attribute",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_time_but_not_date_on_date_field",
+      "class": "MultiParameterAttributeTest",
+      "name": "test_multiparameter_attributes_setting_time_but_not_date_on_date_field",
+      "line": 335,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::MultiparameterAssignmentErrors",
+            "message": "1 error(s) on assignment of multiparameter attributes [error on assignment [13, 55] to written_on (Provided hash {4=>13, 5=>55} doesn't contain necessary keys: [1, 2, 3])]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

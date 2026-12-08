@@ -640,7 +640,7 @@ async fn batches__test_in_batches_should_not_use_records_after_yielding_them_in_
                 usize::try_from(b.relation().count(&tx).await?).unwrap_or(0)
             ];
             junk.clear();
-            first.map(|_| ()).ok_or(Error::NotFound { model: "Post" })
+            first.map(|_| ()).ok_or(Error::not_found("Post"))
         })
         .await;
     check("L744", &raised(&r));

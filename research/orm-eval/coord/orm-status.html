@@ -1,356 +1,187 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Loco ORM Status</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loco ORM status</title>
+<meta name="claude:search" content="Status board for building Loco's own Rust ORM against the Rails ActiveRecord test suite. A pixel map shows every in-scope Rails test as one square, coloured by whether it passes, is open, untriaged or not applicable, grouped by area like a contribution graph. Below are the passing-tests trend per verify, the KPIs and the work units in flight.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#ffffff;--ink:#101418;--mute:#5b6670;--rule:#dde2e7;--soft:#f4f6f8;--hi:#ffd84a;--hiInk:#101418;--go:#1f7a4d;--now:#b07800;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101418;--ink:#eef1f4;--mute:#9aa6b1;--rule:#2a323a;--soft:#171d23;--go:#5fd39a;--now:#ffd84a;--bad:#ff8a80}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#101418;--ink:#eef1f4;--mute:#9aa6b1;--rule:#2a323a;--soft:#171d23;--go:#5fd39a;--now:#ffd84a;--bad:#ff8a80}
+/* VOICE work: a status board read by the owner and the next coordinator
+   IDEA a contribution graph: every Rails test is one square that fills in as it passes
+   PICTURE the pixel map, one row band per area, squares grouped by source file
+   COLOUR white ground, near-black ink, one green ramp for progress, grey for untriaged / n/a
+   TYPE Space Grotesk 500/700 + Inter
+   LAYOUT title and four figures on top, map full width, then trend + units side by side; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1110);--ink:light-dark(#0b0b10,#eef1ef);--mute:light-dark(#5d625f,#a3aaa6);--rule:light-dark(#e4e6e5,#262b29);--c-d:light-dark(#0b6338,#5fe0a0);--c-w:light-dark(#2a9a5f,#2f9a62);--c-x:light-dark(#f2b705,#e0a800);--c-o:light-dark(#d9dedb,#2c3330);--c-u:light-dark(#e3e5e4,#2a2e2c);--c-n:light-dark(#b9bdbb,#4a504d);--panel:light-dark(#f4f6f5,#161a18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;margin:0;overflow-x:clip}
-.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-weight:800;font-size:clamp(30px,4.2vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;max-width:22ch}
-h2{font-weight:800;font-size:22px;margin:0 0 14px;line-height:1.2}
-p{margin:0 0 10px;max-width:68ch}
-.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px;align-items:end}
-.lede{color:var(--mute);font-size:17px}
-.key{background:var(--hi);color:var(--hiInk);padding:22px 24px;border-radius:6px}
-.key b{display:block;font-size:clamp(44px,6vw,64px);font-weight:800;line-height:1;letter-spacing:-.02em}
-.key span{font-size:15px;font-weight:500}
-.asof{font-size:14px;color:var(--mute);margin-top:10px}
-.route{margin-top:28px;border-top:1px solid var(--rule);padding-top:20px}
-.stops{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));position:relative}
-.stops::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;background:var(--rule);border-radius:2px}
-.stops::after{content:"";position:absolute;left:0;width:calc(100%*5/9);top:11px;height:4px;background:var(--now);border-radius:2px}
-.stop{position:relative;padding-top:34px;padding-right:8px}
-.stop i{position:absolute;top:4px;left:0;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--rule)}
-.stop.done i{border-color:var(--go);background:var(--go)}
-.stop.now i{border-color:var(--now);background:var(--now);box-shadow:0 0 0 5px color-mix(in srgb,var(--now) 25%,transparent)}
-.stop b{display:block;font-size:15px;font-weight:800}
-.stop span{display:block;font-size:13px;color:var(--mute);line-height:1.35}
-.stop.now span{color:var(--ink)}
-.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px}
-.soft{background:var(--soft)}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.2vw,48px);font-weight:700;max-width:18ch}
+h2{font-size:22px;font-weight:700;margin-bottom:12px}
+.sub{color:var(--mute);margin:10px 0 0;font-size:15px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fg{border-top:3px solid var(--rule);padding-top:8px}
+.fg b{display:block;font:700 clamp(24px,2.6vw,34px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.fg span{font-size:13px;color:var(--mute)}
+.fg.lead{border-color:var(--c-d)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:28px 0 10px;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+@keyframes bl{50%{opacity:.35}}
+.legend i.blink{animation:bl .9s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.legend i.blink{animation:none}}
+.legend em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+#map{position:relative}
+#map canvas{display:block;width:100%}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;display:none;z-index:5;max-width:280px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.fig{position:relative;height:260px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--rule);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:6px 8px 6px 0;vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{white-space:nowrap;font-weight:600}
+.st.ok{color:var(--c-d)}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-weight:700;font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink);padding:6px 8px 6px 0}
-td{border-bottom:1px solid var(--rule);padding:8px 8px 8px 0;vertical-align:top}
-td.n{font-variant-numeric:tabular-nums;color:var(--mute);width:2.2em}
-td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.st{font-size:13px;font-weight:700;white-space:nowrap;padding:2px 9px;border-radius:99px}
-.met{background:color-mix(in srgb,var(--go) 20%,transparent)}
-.not{background:color-mix(in srgb,var(--now) 22%,transparent)}
-.nm{background:var(--soft);color:var(--mute)}
-.fail{background:color-mix(in srgb,var(--bad) 18%,transparent)}
-.bar{height:8px;background:var(--rule);border-radius:4px;overflow:hidden;margin-top:6px;min-width:80px}
-.bar div{height:100%;background:var(--now)}
-.chart svg{width:100%;height:auto;display:block}
-.chart text{font:12px Manrope,system-ui,sans-serif;fill:var(--mute)}
-.legend{display:flex;gap:18px;font-size:14px;color:var(--mute);margin:6px 0 0}
-.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
-.unit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-top:1px solid var(--rule)}
-.unit h3{margin:0;font-size:16px;font-weight:700}
-.unit p{grid-column:1/-1;margin:0;font-size:15px;color:var(--mute)}
-.unit b{color:var(--ink)}
-ol.next{margin:0;padding-left:20px}
-ol.next li{margin-bottom:8px}
-.log{font-size:15px}
-.log div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--rule)}
-.log code{font-size:13px;color:var(--mute)}
-@media(max-width:860px){.top,.cols{grid-template-columns:minmax(0,1fr)}.cols{gap:28px}}
-@media(max-width:700px){.stops{grid-template-columns:minmax(0,1fr)}.stops::before{left:7px;right:auto;top:0;bottom:0;width:4px;height:auto}.stops::after{left:7px;top:0;width:4px;height:56%}.stop{padding:0 0 14px 34px}.stop i{top:2px}}
-</style></head>
+.kpi td:first-child{white-space:nowrap}
+.panel{background:var(--panel)}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
+</style>
+</head>
 <body>
-
-<section class="band">
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>Verify 69 is green, and the finish line now covers three more areas of Rails</h1>
-        <p class="lede">Verify 69 passed every tier on the first run. It carried one unit, MU, which measures how many deliberately injected bugs the tests catch (38 of 38). Passing tests did not move (3,956 SQLite, 4,112 Postgres) because no porting unit was in it. Two changes in this round matter more than the number. First, three areas that were left out of scope, attributes, serialization and miscellaneous (1,125 Rails tests), are now in, so the finish line is farther: about 600 more rows to port. Second, the headline is now a fixed denominator: <b>passing out of all 8,005 in-scope Rails tests</b>, which no longer grows as rows become testable. At verify 69 that is <b>49.4% on SQLite and 51.4% on Postgres</b>. Six units passed review this round and merge into verify 70 as their own verifies go green.</p>
-      </div>
-      <div>
-        <div class="key"><b>~68%</b><span>of the whole project done (estimate: Rails tests passing are 80%, SQL matches Arel on every test, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 8 December 2026, 05:05 UTC. Numbers are from numbered verify 69 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
-      </div>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="title">Rails tests passing on every database</h1>
+      <p class="sub" id="asof"></p>
     </div>
-    <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
+    <div class="figs" id="figs"></div>
   </div>
-</section>
+  <div class="legend" id="legend"></div>
+  <div id="map"></div>
+</div></div>
 
-<section class="band">
-  <div class="wrap cols">
-    <div>
-      <h2>ActiveRecord tests passing, by verify</h2>
-      <p class="lede" style="font-size:15px">KPI 2: Rails behaviour tests ported and passing. Target is ≥98% of about 4,100 per database.</p>
-      <div class="chart" id="chart"></div>
-      <div class="legend"><span><i style="background:var(--now)"></i>SQLite</span><span><i style="background:var(--go)"></i>Postgres</span></div>
-      <h2 style="margin-top:22px">Burn-down to the KPI 2 finish line</h2>
-      <div class="scroll"><table><thead><tr><th>Measure</th><th>SQLite</th><th>Postgres</th></tr></thead><tbody>
-        <tr><td>Open rows now<div style="font-size:14px;color:var(--mute)">In-scope Rails tests not yet passing: 537 / 541 in the original areas, plus about 603 in the three areas added by D253 (attributes 299, serialization and misc 304, from the units' triage). Verify 68: 537 / 541</div></td><td class="n">≈1,140</td><td class="n">≈1,144</td></tr>
-        <tr><td>Finish line<div style="font-size:14px;color:var(--mute)">98% of the ≈5,321 rows that are not ruled out leaves at most 106 open</div></td><td class="n">≤106</td><td class="n">≤106</td></tr>
-        <tr><td>Distance</td><td class="n">≈1,034</td><td class="n">≈1,038</td></tr>
-        <tr><td>Closed per verify<div style="font-size:14px;color:var(--mute)">Over the last 14 verifies (55→69), and over 29 (40→69)</div></td><td class="n">90 · 69</td><td class="n">88 · 68</td></tr>
-        <tr><td><b>Projected finish</b><div style="font-size:14px;color:var(--mute)">At the recent rate, and at the long average. This is KPI 2 only; the maturity rounds come after it.</div></td><td class="n"><b>v81 · v84</b></td><td class="n"><b>v81 · v85</b></td></tr>
-      </tbody></table></div>
-    </div>
-    <div>
-      <h2>Progress by area</h2>
-      <div class="scroll"><table><thead><tr><th>Area</th><th>State</th><th>Progress</th></tr></thead><tbody id="areas"></tbody></table></div>
-    </div>
+<div class="band panel"><div class="wrap two">
+  <div>
+    <h2>Passing tests per verify</h2>
+    <div class="fig" id="trend"></div>
   </div>
-</section>
+  <div>
+    <h2>Units at work</h2>
+    <div class="scroll"><table><thead><tr><th>Unit</th><th>Building</th><th>State</th></tr></thead><tbody id="units"></tbody></table></div>
+  </div>
+</div></div>
 
-<section class="band soft">
-  <div class="wrap cols">
-    <div>
-      <h2>KPIs at verify 69</h2>
-      <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
-    </div>
-    <div>
-      <h2>What happens next</h2>
-      <ol class="next">
-        <li><b>Next batch (verify 70):</b> every unit below marked accepted, merged as soon as its own verify is green: EP (owner-scoped preload), VI (validations, typed nested errors), HY (explain), SC (default-scope includes, 20 rows), MS (merge, partial selects, derived tables), MI (query-log comments on transactions, after a doc fix).</li>
-        <li><b>Working now (11 units):</b>
-          <ul>
-            <li>Accepted, verifying: EP, VI, HY, SC, MS, MI.</li>
-            <li>AW: association writes; next, hooks that write, counter caches, association callbacks.</li>
-            <li>KQ: composite-key remainders and <code>query_constraints</code> (review fixes).</li>
-            <li>AT (new): attributes, 193 rows to port.</li>
-            <li>BM (new): serialization and misc, 160 rows to port, then cache keys and <code>to_param</code>.</li>
-            <li>MS round 2: the three KPI 1 arel rows, which review showed are portable.</li>
-          </ul>
-        </li>
-        <li><b>Verify speed (D258):</b> compile-time probes run once per crate instead of six times, and test builds drop full debug info so they can run in parallel. Measured before/after at verify 70.</li>
-        <li><b>Next wave:</b>
-          <ul>
-            <li>Known gaps that hold most of the remaining open rows, largest first.</li>
-            <li>The speed fix for annotated queries (a trailing comment still forces a re-prepare on SQLite).</li>
-          </ul>
-        </li>
-        <li>A watchdog checks every unit every 20 minutes and wakes any unit that has been quiet for 30.</li>
-      </ol>
-      <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
-    </div>
-  </div>
-</section>
-
-<section class="band">
-  <div class="wrap cols">
-    <div>
-      <h2>Units since verify 18</h2>
-      <div id="units"></div>
-    </div>
-    <div>
-      <h2>Log</h2>
-      <div class="log" id="log"></div>
-    </div>
-  </div>
-</section>
+<div class="band"><div class="wrap">
+  <h2>KPIs</h2>
+  <div class="scroll"><table class="kpi"><tbody id="kpis"></tbody></table></div>
+  <p class="sub">One square is one Rails ActiveRecord test in scope (D253). Done: passes on every database it applies to. Being worked on: in a unit's current round (blinks). Next up: assigned to a unit's next round. Not started: nobody has it yet. Source: <code>coord/kit/pixelmap.py</code> over the last green verify.</p>
+</div></div>
+<div id="tip"></div>
 
 <script>
 {
-  const stops=[
-    ["Phase 0","Recordings, scripts, app specs","done"],
-    ["G1","Spec, core, type proofs, API card","done"],
-    ["W1 + W4","Queries and SQL; migrations","done"],
-    ["G2","SQL matches all Arel tests","now"],
-    ["W2","Saving, updating, deleting","now"],
-    ["W3","Associations and preloading","now"],
-    ["W5","Querying breadth","now"],
-    ["W6 / G4","Loco switches over; Sea-ORM removed","now"],
-    ["G-M, G5","Maturity rounds, then all KPIs"]
-  ];
-  document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+const VERIFY=/*VERIFY*/72/*VERIFY*/;
+const ASOF=/*ASOF*/"8 December 2026, 10:00 UTC. New coordinator. Verify 73 blocked: conformance lib build runs out of memory (13.6 GB, 1,480 models in one crate); splitting it into a chain of crates (D268), then verify 73 (AT, KQ r2, MS r2) and 74 (MI, NQ, EP)."/*ASOF*/;
+const PM=/*PM*/{"areas":[["associations",[["associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w7w9w9w9w9w9w9x9x3x3x7x7x7x3x3x3o-o-o-o-o-o-o-o-o-o-o-o-o-"],["associations/belongs_to_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w9w5w5w6w6wawaw8w8w8w8w8w9x9x8x8x4x9x6xaxaxao-o-o-o-o-o-o-o-o-o-o-o-o-"],["associations/bidirectional_destroy_dependencies","d-d-"],["associations/callbacks","d-d-d-d-d-d-d-d-d-d-d-d-d-wawawawawa"],["associations/cascaded_eager_loading","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w3w3x9"],["associations/deprecation","d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["associations/eager","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w3w3w3x3x4x4x9x3x3x3o-o-o-o-o-o-o-o-o-"],["associations/eager_load_nested_include","x3o-"],["associations/eager_singularization","d-d-d-d-d-d-"],["associations/extension","d-d-d-d-d-x7x4o-"],["associations/has_and_belongs_to_many_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w5w5w5w7w7x7xax3x3x7x7o-o-o-o-o-o-o-o-"],["associations/has_many_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w4w4wawaw9w9wawax5xax7xax2xaxaxax4o-o-o-o-o-o-o-o-o-"],["associations/has_many_through_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w7x5x5xaxaxao-o-o-o-o-o-o-"],["associations/has_many_through_disable_joins_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["associations/has_one_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w9w9w6w6x8x8xaxaxaxaxao-o-o-o-o-o-"],["associations/has_one_through_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w9x4o-"],["associations/has_one_through_disable_joins_associations","d-d-d-d-d-"],["associations/inner_join_association","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["associations/inverse_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w4w4w4w7w7w9w7w7w7o-o-"],["associations/join_model","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w7w5w5x5x8x8x7x7x7o-o-o-"],["associations/left_outer_join_association","d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["associations/nested_error","d-d-d-o-"],["associations/nested_through_associations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w7x7x7x7x7x7x7x9x9o-"],["associations/required","d-d-d-d-d-"],["autosave_association","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-wawaw6x2x2x7x7o-o-o-o-o-o-"],["counter_cache","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w5wao-o-"],["delegated_type","d-d-d-d-d-d-d-d-d-d-d-d-o-"],["habtm_destroy_order","d-d-d-d-"],["nested_attributes","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-"],["reflection","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w8w8w8w8w8o-o-"],["strict_loading","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-"]]],["querying",[["annotate","d-d-"],["batches","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["bind_parameter","d-d-d-d-d-x6x6x6x6x6x6o-"],["calculations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-o-o-"],["column_alias","d-"],["excluding","d-d-d-d-d-d-d-d-d-d-d-d-d-"],["explain","d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["explain_subscriber","d-d-d-d-d-d-d-d-"],["finder","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w3w3x5x5o-o-o-o-"],["null_relation","d-d-d-d-d-d-d-d-d-d-d-d-"],["query_cache","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-"],["query_logs","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["relation","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-"],["relation/and","d-d-d-"],["relation/delete_all","d-d-d-d-d-d-d-d-d-d-d-d-d-"],["relation/field_ordered_values","d-d-d-d-d-d-d-d-d-d-d-d-"],["relation/load_async","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["relation/merging","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w4x5x5o-"],["relation/mutation","d-"],["relation/or","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["relation/order","d-d-d-d-"],["relation/select","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-x4x5x5x5o-o-"],["relation/update_all","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-"],["relation/where","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["relation/where_chain","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-"],["relation/with","d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["relations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-"],["result","d-d-d-d-d-"],["sanitize","d-d-d-"],["scoping/default_scoping","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w6o-o-o-o-o-"],["scoping/named_scoping","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-x4o-o-"],["scoping/relation_scoping","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w5w5"],["statement_cache","d-d-d-d-d-d-x6x6o-"],["unsafe_raw_sql","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"]]],["migrations",[["active_record_schema","d-d-d-d-d-d-d-d-"],["comment","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["invertible_migration","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migration","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-o-o-"],["migration/change_schema","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-"],["migration/change_table","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-"],["migration/check_constraint","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migration/column_attributes","d-d-d-d-d-d-d-d-d-d-d-"],["migration/columns","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["migration/command_recorder","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-x6x6"],["migration/compatibility","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migration/create_join_table","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migration/exclusion_constraint","d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migration/foreign_key","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["migration/index","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-"],["migration/invalid_options","d-d-d-d-d-"],["migration/pending_migrations","d-d-d-d-o-o-"],["migration/references_foreign_key","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["migration/references_index","d-d-d-d-d-d-d-d-d-d-d-"],["migration/references_statements","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["migration/rename_table","d-d-d-d-d-d-"],["migration/unique_constraint","d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["migrator","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["multi_db_migrator","d-d-d-d-d-d-d-"],["schema_dumper","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["schema_loading","o-o-o-o-"],["tasks/database_tasks","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["view","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"]]],["persistence",[["defaults","d-d-d-d-d-d-d-d-d-d-d-d-d-"],["dirty","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-"],["dup","d-"],["inheritance","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w6w6w6w6w6w6w6w6w6o-o-"],["insert_all","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["locking","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-x7o-o-o-"],["normalized_attribute","d-d-d-d-d-"],["persistence","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["persistence/reload_association_cache","o-"],["primary_keys","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"],["readonly","d-d-d-o-o-o-"],["secure_token","d-d-d-d-d-d-o-"],["signed_id","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["timestamp","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w6"],["token_for","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["touch_later","d-d-d-d-d-d-w6x6x6"]]],["arel",[["arel/attributes/attribute","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["arel/attributes/math","d-d-d-d-d-d-d-d-d-d-"],["arel/delete_manager","d-d-d-"],["arel/insert_manager","d-d-d-d-d-d-"],["arel/nodes/count","d-d-"],["arel/nodes/extract","o-o-"],["arel/nodes/filter","d-d-d-"],["arel/nodes/over","d-d-d-o-o-"],["arel/nodes/sum","d-d-"],["arel/select_manager","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-"],["arel/table","d-"],["arel/update_manager","d-d-"],["arel/visitors/postgres","d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-"],["arel/visitors/sqlite","d-d-d-d-o-o-"],["arel/visitors/to_sql","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-o-o-"]]],["transactions",[["transaction_instrumentation","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-"],["transaction_isolation","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["transactions","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-w7xaxaxao-o-"]]],["validations",[["validations","d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["validations/absence_validation","d-d-w7w7"],["validations/association_validation","d-d-d-d-d-d-d-d-d-w7"],["validations/i18n_generate_message_validation","d-d-d-d-d-d-d-d-d-d-d-"],["validations/i18n_validation","d-d-x2x2"],["validations/length_validation","d-d-d-d-x7"],["validations/numericality_validation","d-d-d-d-d-d-d-d-"],["validations/presence_validation","d-d-d-d-w7w7"],["validations/uniqueness_validation","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-"]]],["callbacks",[["callbacks","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-"],["nested_attributes_with_callbacks","d-d-w7w7w7w7w7w7w7w7"],["suppressor","d-d-d-d-d-o-"],["transaction_callbacks","d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-d-o-o-o-o-o-o-o-o-o-"]]],["attributes",[["aggregations","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["attribute_methods","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["attribute_methods/read","w0w0"],["attribute_methods/time_zone_converter","w0w0w0"],["attributes","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["binary","w0w0w0"],["boolean","w0w0w0w0w0"],["date","w0w0w0"],["date_time","w0w0w0w0w0w0w0w0w0w0"],["date_time_precision","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["enum","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["filter_attributes","w0w0w0w0w0w0w0w0w0w0w0w0"],["forbidden_attributes_protection","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["json_attribute","w0"],["multiparameter_attributes","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["numeric_data","w0w0w0w0"],["serialized_attribute","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["store","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["time_precision","w0w0w0w0w0w0w0w0"],["type","w0w0w0"],["type/adapter_specific_registry","w0w0w0w0w0w0w0w0w0w0w0"],["type/date_time","w0w0"],["type/integer","w0w0"],["type/string","w0"],["type/time","w0w0"],["type/type_map","w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0"],["type/unsigned_integer","w0w0w0"],["type_caster/connection","w0"],["types","w0"]]],["misc",[["active_record","w1"],["base","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["cache_key","w1w1w1w1w1w1w1w1w1w1w1w1"],["collection_cache_key","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["core","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["errors","w1"],["i18n","w1w1w1w1w1w1w1"],["inherited","w1w1"],["instrumentation","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["integration","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["log_subscriber","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["mixin","w1w1w1w1"],["modules","w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["quoting","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["reload_models","w1"],["reserved_word","w1w1w1w1w1w1w1w1w1w1w1w1"],["secure_password","w1w1w1w1w1w1w1w1w1w1"],["statement_invalid","w1w1"],["structured_event_subscriber","w1w1w1w1w1w1w1w1w1w1"]]],["serialization",[["coders/json","w1w1w1w1w1"],["coders/yaml_column","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["json_serialization","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["json_shared_test_cases","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"],["marshal_serialization","w1w1w1w1w1w1"],["message_pack","w1w1w1w1w1w1"],["serialization","w1w1w1w1w1w1w1w1w1"],["yaml_serialization","w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1w1"]]]],"na":[["arel \u00b7 arel/attributes",3],["arel \u00b7 arel/attributes/attribute",80],["arel \u00b7 arel/collectors/bind",1],["arel \u00b7 arel/collectors/composite",2],["arel \u00b7 arel/collectors/sql_string",2],["arel \u00b7 arel/collectors/substitute_bind_collector",2],["arel \u00b7 arel/crud",3],["arel \u00b7 arel/delete_manager",2],["arel \u00b7 arel/factory_methods",11],["arel \u00b7 arel/insert_manager",13],["arel \u00b7 arel/nodes",1],["arel \u00b7 arel/nodes/and",3],["arel \u00b7 arel/nodes/as",6],["arel \u00b7 arel/nodes/ascending",7],["arel \u00b7 arel/nodes/bin",5],["arel \u00b7 arel/nodes/binary",2],["arel \u00b7 arel/nodes/bind_param",3],["arel \u00b7 arel/nodes/bound_sql_literal",2],["arel \u00b7 arel/nodes/case",6],["arel \u00b7 arel/nodes/casted",1],["arel \u00b7 arel/nodes/comment",2],["arel \u00b7 arel/nodes/count",2],["arel \u00b7 arel/nodes/cte",4],["arel \u00b7 arel/nodes/delete_statement",3],["arel \u00b7 arel/nodes/descending",7],["arel \u00b7 arel/nodes/distinct",2],["arel \u00b7 arel/nodes/equality",5],["arel \u00b7 arel/nodes/extract",3],["arel \u00b7 arel/nodes/false",2],["arel \u00b7 arel/nodes/fragments",4],["arel \u00b7 arel/nodes/grouping",3],["arel \u00b7 arel/nodes/homogeneous_in",2],["arel \u00b7 arel/nodes/infix_operation",5],["arel \u00b7 arel/nodes/insert_statement",3],["arel \u00b7 arel/nodes/named_function",3],["arel \u00b7 arel/nodes/node",2],["arel \u00b7 arel/nodes/not",3],["arel \u00b7 arel/nodes/or",3],["arel \u00b7 arel/nodes/over",2],["arel \u00b7 arel/nodes/select_core",4],["arel \u00b7 arel/nodes/select_statement",3],["arel \u00b7 arel/nodes/sql_literal",11],["arel \u00b7 arel/nodes/sum",2],["arel \u00b7 arel/nodes/table_alias",3],["arel \u00b7 arel/nodes/true",2],["arel \u00b7 arel/nodes/unary_operation",5],["arel \u00b7 arel/nodes/update_statement",3],["arel \u00b7 arel/nodes/window",6],["arel \u00b7 arel/select_manager",69],["arel \u00b7 arel/table",24],["arel \u00b7 arel/update_manager",14],["arel \u00b7 arel/visitors/dispatch_contamination",2],["arel \u00b7 arel/visitors/dot",20],["arel \u00b7 arel/visitors/mysql",22],["arel \u00b7 arel/visitors/postgres",3],["arel \u00b7 arel/visitors/sqlite",1],["arel \u00b7 arel/visitors/to_sql",75],["associations \u00b7 associations",36],["associations \u00b7 associations/belongs_to_associations",36],["associations \u00b7 associations/bidirectional_destroy_dependencies",1],["associations \u00b7 associations/cascaded_eager_loading",2],["associations \u00b7 associations/deprecation",5],["associations \u00b7 associations/eager",26],["associations \u00b7 associations/eager_load_includes_full_sti_class",8],["associations \u00b7 associations/extension",4],["associations \u00b7 associations/has_and_belongs_to_many_associations",23],["associations \u00b7 associations/has_many_associations",94],["associations \u00b7 associations/has_many_through_associations",31],["associations \u00b7 associations/has_one_associations",26],["associations \u00b7 associations/has_one_through_associations",14],["associations \u00b7 associations/inner_join_association",12],["associations \u00b7 associations/inverse_associations",55],["associations \u00b7 associations/join_model",19],["associations \u00b7 associations/left_outer_join_association",5],["associations \u00b7 associations/required",2],["associations \u00b7 autosave_association",35],["associations \u00b7 counter_cache",2],["associations \u00b7 nested_attributes",37],["associations \u00b7 reflection",19],["associations \u00b7 strict_loading",36],["callbacks \u00b7 transaction_callbacks",9],["migrations \u00b7 active_record_schema",7],["migrations \u00b7 column_definition",3],["migrations \u00b7 migration",9],["migrations \u00b7 migration/change_table",6],["migrations \u00b7 migration/check_constraint",5],["migrations \u00b7 migration/column_positioning",7],["migrations \u00b7 migration/columns",3],["migrations \u00b7 migration/command_recorder",9],["migrations \u00b7 migration/compatibility",44],["migrations \u00b7 migration/foreign_key",1],["migrations \u00b7 migration/index",4],["migrations \u00b7 migration/logger",1],["migrations \u00b7 migration/references_index",1],["migrations \u00b7 migration/schema_definitions",8],["migrations \u00b7 multi_db_migrator",1],["migrations \u00b7 schema_dumper",16],["migrations \u00b7 tasks/database_tasks",49],["persistence \u00b7 clone",4],["persistence \u00b7 custom_locking",1],["persistence \u00b7 defaults",12],["persistence \u00b7 dirty",25],["persistence \u00b7 dup",18],["persistence \u00b7 inheritance",23],["persistence \u00b7 insert_all",28],["persistence \u00b7 locking",11],["persistence \u00b7 normalized_attribute",2],["persistence \u00b7 persistence",36],["persistence \u00b7 primary_keys",13],["persistence \u00b7 readonly",8],["persistence \u00b7 secure_token",2],["persistence \u00b7 signed_id",7],["persistence \u00b7 token_for",3],["persistence \u00b7 touch_later",2],["querying \u00b7 asynchronous_queries",11],["querying \u00b7 batches",12],["querying \u00b7 bind_parameter",5],["querying \u00b7 calculations",51],["querying \u00b7 finder",56],["querying \u00b7 finder_respond_to",9],["querying \u00b7 null_relation",2],["querying \u00b7 query_cache",22],["querying \u00b7 query_logs",3],["querying \u00b7 relation",27],["querying \u00b7 relation/delegation",4],["querying \u00b7 relation/delete_all",2],["querying \u00b7 relation/field_ordered_values",3],["querying \u00b7 relation/load_async",1],["querying \u00b7 relation/mutation",21],["querying \u00b7 relation/predicate_builder",6],["querying \u00b7 relation/select",5],["querying \u00b7 relation/structural_compatibility",4],["querying \u00b7 relation/update_all",3],["querying \u00b7 relation/where",10],["querying \u00b7 relation/where_chain",5],["querying \u00b7 relation/where_clause",22],["querying \u00b7 relation/with",2],["querying \u00b7 relations",136],["querying \u00b7 result",10],["querying \u00b7 sanitize",19],["querying \u00b7 scoping/default_scoping",9],["querying \u00b7 scoping/named_scoping",15],["querying \u00b7 scoping/relation_scoping",19],["querying \u00b7 statement_cache",4],["querying \u00b7 table_metadata",1],["querying \u00b7 unsafe_raw_sql",19],["transactions \u00b7 transaction_instrumentation",4],["transactions \u00b7 transaction_isolation",2],["transactions \u00b7 transactions",44],["validations \u00b7 validations",7],["validations \u00b7 validations/absence_validation",1],["validations \u00b7 validations/numericality_validation",6],["validations \u00b7 validations/presence_validation",2],["validations \u00b7 validations/uniqueness_validation",3]],"units":["AT","BM","VI","EP","SC","MS","MI","NQ","HY","KQ","AW"]}/*PM*/;const MAP=PM.areas;
+const HIST=/*HIST*/[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836],[65,3697,3836],[66,3771,3910],[67,3883,4038],[68,3956,4112],[69,3956,4112],[70,3956,4112],[71,4000,4156],[72,4073,4229]]/*HIST*/;
+const UNITS=/*UNITS*/[["MI","STI, touch, write SQL","Accepted"],["KQ","Composite keys, query_constraints","Accepted r2; r3 fixing"],["MS","Select fragments, derived tables","Accepted r2; r3 fixing"],["EP","Nested eager loading","Needs verify"],["HY","Required belongs_to, result objects","Needs verify"],["NQ","In-memory association reads","Accepted"],["SC","Default scopes","Needs verify"],["VI","Attributes API, time precision","Needs verify"],["AW","Association writes, counters","Merged"],["AT","Attributes area (582 tests)","Fixing"],["BM","Misc + serialization (543 tests)","Needs verify"]]/*UNITS*/;
+const KPIS=/*KPIS*/[["1 Arel SQL","159/162 SQLite, 163/166 Postgres","not met"],["2 ActiveRecord","4,073/4,488 SQLite, 4,229/4,648 Postgres (98% target)","not met"],["3 n/a audit","7/167 disagree (4.2%)","met"],["4 No false passes","0 of 4,570 still pass when broken","met"],["5 Rejected at compile time","260/260","met"],["7 Features and guide","32/33 features, 346/346 guide sections","not met"]]/*KPIS*/;
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836],[65,3697,3836],[66,3771,3910],[67,3883,4038],[68,3956,4112],[69,3956,4112]];
-  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=4000;
-  const x=v=>pl+(v-16)/(70-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 3,956 SQLite and 4,112 Postgres at verify 69">`;
-  for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
-  for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
-  const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
-  g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(69)}" y="${H-8}" text-anchor="middle">8 Dec</text>`;
-  g+=`<text x="${x(69)-4}" y="${y(4112)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">4,112 / 3,956</text></svg>`;
-  document.getElementById("chart").innerHTML=g;
+const NAMES={d:"Done",w:"Being worked on",x:"Next up",o:"Not started",u:"Untriaged",n:"Not applicable"};
+const ORDER="dwxou";
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("en-US");
+const all={d:0,w:0,x:0,o:0,u:0,n:0};
+for(const [,fs] of MAP) for(const [,c] of fs) for(let k=0;k<c.length;k+=2) all[c[k]]++;
+for(const [,n] of PM.na) all.n+=n;
+const total=Object.values(all).reduce((a,b)=>a+b,0);
+const pct=n=>(100*n/total).toFixed(1)+"%";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const areas=[
-    ["Arel (SQL building)","Near done","146/158 SQLite, 153/162 Postgres",93],
-    ["Migrations","Ported","Plus schema dump, db tasks and schema reflection; 454 / 494 pass",92],
-    ["Persistence and transactions","In progress","Dirty tracking, readonly columns, bulk writes on the pool, typed generated columns, counter caches and inheritance (D2, B7-W, B7-M, I2)",82],
-    ["Querying (finders, calculations, relations)","In progress","Finders, calculations, relation state, first_or_create forms, find_many, or, where-chains, merging and scoping (Q3, Q4, Q5, R2, R3), where and update_all with to_sql (R4); finder and relations remainders running (Q6, R5)",80],
-    ["Associations","In progress","Many-to-many writes, one proxy API, autosave and nested attributes (A5), has_many and through (H3) merged; primary_key on relations, touch cascades, belongs_to dependent (E3), one-statement eager_load (E4); has_many and has_many :through remainders running (H4, T4)",55],
-    ["Loco switch-over (W6)","In progress","Seam, two example apps on per-boot databases, typed errors, one catalog reader, seeded examples; generators next",32],
-    ["Own SQL writer (D142)","In progress","All steps S0–S8 merged: every statement is written by our own code, sea-query is deleted, and the comparison tests are pinned snapshots",100],
-    ["Maturity rounds (G-M, G5)","Not started","Test apps, random queries, faults",0]
-  ];
-  document.getElementById("areas").innerHTML=areas.map(a=>`<tr><td><b>${a[0]}</b><div style="font-size:14px;color:var(--mute)">${a[2]}</div></td><td style="white-space:nowrap">${a[1]}</td><td><div class="bar"><div style="width:${a[3]}%"></div></div></td></tr>`).join("");
+document.getElementById("title").textContent=`${fmt(all.d)} of ${fmt(total)} Rails tests pass on every database`;
+document.getElementById("asof").textContent=`Verify ${VERIFY} · ${ASOF}`;
+const figs=[["lead",pct(all.d),"done"],["",fmt(all.w),"being worked on"],["",fmt(all.x),"next up"],["",fmt(all.o+all.u),"not started"]];
+document.getElementById("figs").innerHTML=figs.map(f=>`<div class="fg ${f[0]}"><b>${f[1]}</b><span>${f[2]}</span></div>`).join("");
+document.getElementById("legend").innerHTML="dwxoun".split("").filter(k=>all[k]).map(k=>`<span><i class="${k==="w"?"blink":""}" style="${k==="n"?"background:transparent;box-shadow:inset 0 0 0 1.5px var(--c-n)":"background:var(--c-"+k+")"}"></i>${NAMES[k]} <em>${fmt(all[k])}</em></span>`).join("");
 
-  const kpis=[
-    [1,"SQL matches Arel","SQLite 159/162, Postgres 163/166 (98%): BX brought three FROM-subquery rows into scope as gaps (aliased subquery in FROM and in a JOIN); MS is closing them","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 3,956/4,493 (88.0%), Postgres 4,112/4,653 (88.4%); unchanged since verify 68 (no porting unit in verify 69). Against all 8,005 in-scope rows: 49.4% / 51.4%","not"],
-    [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 4,575 ported tests pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","248/248 rejected, each for its own reason (a lint checks the error, D167)","met"],
-    [7,"Features and guide","Features 32/33 built; guide sections 346/346 mapped (FG, D213)","not"],
-    [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
-    [17,"Speed against raw sqlx","loco-orm time ÷ sqlx time. SQLite: find by key 1.08×, list 1.21×, insert 1.14×, update 1.06×, eager 1.10×. Postgres: 0.97×, 1.12×, 0.95×, 0.91×, 1.02× (Postgres insert back to 0.95×, so verify 67's 1.25× was noise). Clean build of 30 models 12.7s. Run-to-run noise is about ±0.15×; SQLite list moved 0.88× → 1.21×, beyond the noise, and gets a recheck before anyone chases it. No target yet; the annotated-query re-prepare is the next speed item","nm ms"],
-    ["6, 8, 9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
-  ];
-  const lab={met:"Met",not:"Not yet",fail:"Failing",nm:"Later","nm ms":"Measured"};
-  document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
+const mapEl=document.getElementById("map");
+mapEl.innerHTML='<canvas role="img" aria-label="Every in-scope Rails test as one square, grouped by area"></canvas>';
+const cv=mapEl.firstChild,tip=document.getElementById("tip");
+const AREAS=MAP.map(([a,fs])=>{const cells=[];let d=0;for(const [f,c] of fs) for(let k=0;k<c.length;k+=2){const ch=c[k];cells.push([ch,f,c,c[k+1]]);if(ch==="d")d++;}return {name:a[0].toUpperCase()+a.slice(1),cells,label:`${fmt(d)} / ${fmt(cells.length)} done`};});
+{const cells=[];for(const [f,n] of PM.na) for(let k=0;k<n;k++) cells.push(["n",f,null,"-"]);AREAS.push({name:"Not applicable",cells,label:`${fmt(cells.length)}, all areas`});}
+function colors(){const o={},v={ink:"--ink",rule:"--rule",mute:"--mute",bg:"--bg"};for(const k of "dwxoun")v[k]=`--c-${k}`;for(const [k,c] of Object.entries(v)){const p=document.createElement("i");p.style.color=`var(${c})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
+let geo=null,col=null;
+function cell(x,ch,cx,cy,s,a){
+  if(ch==="n"){x.strokeStyle=col.n;x.lineWidth=1.2;x.strokeRect(cx+.6,cy+.6,s-1.2,s-1.2);return;}
+  if(ch==="w"){x.fillStyle=col.bg;x.fillRect(cx,cy,s,s);x.globalAlpha=a;x.fillStyle=col.w;x.fillRect(cx,cy,s,s);x.globalAlpha=1;return;}
+  x.fillStyle=col[ch];x.fillRect(cx,cy,s,s);
+}
+function draw(){
+  col=colors();const dpr=window.devicePixelRatio||1,W=cv.clientWidth,narrow=W<600;
+  const s=narrow?5:7,g=2,step=s+g,lw=narrow?0:150,labH=narrow?34:0,pad=9;
+  const per=Math.max(1,Math.floor((W-lw+g)/step));
+  let y=0;const blocks=[];
+  for(const a of AREAS){const rows=Math.ceil(a.cells.length/per),h=Math.max(rows*step-g,narrow?0:34);blocks.push({a,y,top:y+pad+labH,rows});y+=pad+labH+h+pad;}
+  const H=y;cv.style.height=H+"px";cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const live=[];
+  blocks.forEach((b,i)=>{
+    if(i){x.fillStyle=col.rule;x.fillRect(0,b.y,W,1);}
+    x.fillStyle=col.ink;x.font="600 14px Inter,system-ui,sans-serif";x.fillText(b.a.name,0,b.y+pad+12);
+    x.fillStyle=col.mute;x.font="14px Inter,system-ui,sans-serif";x.fillText(b.a.label,0,b.y+pad+29);
+    b.a.cells.forEach(([ch],k)=>{const cx=lw+(k%per)*step,cy=b.top+Math.floor(k/per)*step;cell(x,ch,cx,cy,s,1);if(ch==="w")live.push([cx,cy]);});
+  });
+  geo={blocks,per,step,lw,s,live,x};
+}
+let t0=performance.now();
+function blink(t){
+  if(geo&&geo.live.length&&!reduce&&!document.hidden){const a=.25+.75*(.5+.5*Math.cos((t-t0)/450));for(const [cx,cy] of geo.live)cell(geo.x,"w",cx,cy,geo.s,a);}
+  requestAnimationFrame(blink);
+}
+requestAnimationFrame(blink);
+cv.addEventListener("mousemove",e=>{if(!geo)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const b=geo.blocks.find(b=>py>=b.top&&py<b.top+b.rows*geo.step);const col=Math.floor((px-geo.lw)/geo.step);
+  const c=b&&px>=geo.lw&&col<geo.per?b.a.cells[Math.floor((py-b.top)/geo.step)*geo.per+col]:null;
+  if(!c){tip.style.display="none";return;}
+  let extra="";if(c[2]){const t={d:0,w:0,x:0,o:0,u:0};for(let k=0;k<c[2].length;k+=2)t[c[2][k]]++;extra=". File: "+ORDER.split("").filter(q=>t[q]).map(q=>t[q]+" "+NAMES[q].toLowerCase()).join(", ");}
+  const who=c[3]!=="-"?` (unit ${esc(PM.units[parseInt(c[3],36)]||"")})`:"";
+  tip.innerHTML=`<b>${esc(b.a.name==="Not applicable"?c[1]:b.a.name+" · "+c[1])}</b><br>${esc(NAMES[c[0]])}${who}${esc(extra)}`;
+  tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+14)+"px";});
+cv.addEventListener("mouseleave",()=>{tip.style.display="none";});
+const ro=new ResizeObserver(draw);ro.observe(mapEl);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 
-  const units=[
-    ["MU — mutation testing","KPI 8: 38 of 38 injected bugs caught, each with the test that catches it.","merged v69"],
-    ["AT — attributes (new)","Attribute casting, defaults, dirty tracking, attribute methods: 582 Rails tests triaged, 193 to port.","working"],
-    ["BM — serialization and misc (new)","JSON serialization, cache keys, to_param, inheritance-free misc: 543 Rails tests triaged, 160 to port.","working"],
-    ["CK — composite keys","Composite keys end to end: through writers over composite hops, key order independent of field order, nullable link columns.","merged v68"],
-    ["HY — manifest hygiene","Every ported row has a test; rows Rails skips on one database are counted on the database where they run; <code>explain</code> stubs.","merged v68"],
-    ["AU — autosave","Autosave graph remainders and association callbacks (round 6).","merged v68"],
-    ["DJ — disable_joins","<code>disable_joins</code> on through relations (one statement per link) and association scopes.","merged v67"],
-    ["M2 — migrations","The migration remainders: key-prefix naming, timestamp bounds, pending checks across databases.","merged v67"],
-    ["BX — batches, explain","Batches in key order with composite cursors, <code>explain</code>, subqueries in FROM.","merged v67"],
-    ["DT — delegated types","Delegated types, <code>load_async</code>, instrumentation events.","merged v67"],
-    ["SG — signed ids","<code>signed_id</code>, <code>find_signed</code> and <code>generates_token_for</code>; 46 ported, 9 ruled out with compile-error probes.","merged v66"],
-    ["DY — dirty tracking","Changes before and after save, <code>saved_changes</code> after <code>touch</code>, and small query features; 27 ported.","merged v66"],
-    ["PF — speed","Statement caching and a leaner row decode for <code>find</code> and lists; SQLite find by key 1.43× → 1.11× raw sqlx (callgrind instructions for list 100: 1.23× → 1.09×).","merged v65"],
-    ["RR — readonly, touch, tokens","Round 5: the last readonly, touch, normalization and secure-token rows.","merged v65"],
-    ["MG — migrations","Conditional DDL, unique and exclusion constraints, table/column/index comments, foreign-key validation, bulk <code>change_table</code>, table-name prefixes, internal metadata, and protected environments (D238 maps the three errors). 147 rows ported.","merged v64"],
-    ["AU — autosave and callbacks","Autosave graph remainders, association callbacks (before/after add and remove) that see draft values.","merged v63"],
-    ["HC — nested habtm","Nested habtm writes, <code>set_ids</code>, typed polymorphic <code>foreign_type</code>, the reflection builds HB left.","merged v63"],
-    ["JS — joins in scopes","Joins inside relation scopes, self-join eager loads with Rails&#39; alias naming.","merged v63"],
-    ["QL — query logs","Query log tags, <code>annotate</code>, a prepared-statement cache, uniqueness validation that uses a covering unique index.","merged v63"],
-    ["RR — readonly, touch, tokens","Readonly records (also through relations), <code>touch_later</code> flushed once at commit on TO&#39;s transaction stack, attribute normalization on every comparison, signed ids, <code>token_for</code>, secure tokens.","merged v62"],
-    ["BN — speed baseline","<code>loco-orm-bench/run.sh</code> measures five operations against raw sqlx, Sea-ORM and Diesel on both databases; KPI 17 now reads it (D232).","merged v62"],
-    ["HB — habtm and reflection","has_and_belongs_to_many, collection proxies, association reflection; the rest went to HC.","merged v61"],
-    ["TO — transaction options","Isolation levels, timeouts, <code>TransactionIsolationError</code> mapped (D225).","merged v61"],
-    ["VA — validation","Model-level and association validation, size checks that skip records marked for destruction.","merged v61"],
-        ["CR — composite keys","Relations over a composite primary key, end to end.","merged v61"],
-    ["SO — soft delete","Soft delete as SPEC §6.7 specifies, through joins and preloads on both databases.","merged v61"],
-    ["SA — silent acceptances","Errors where Rails raises: keyless <code>first</code>/<code>last</code>, through writers over a has_many source, upsert conflict targets checked against the primary key and unique indexes.","14 probes"],
-    ["DS — default scopes","Default scopes over 7- and 8-table joins, <code>regroup</code>, <code>reselect</code>, typed <code>extending</code>; build and create through a relation start from its scope, an explicit value wins.","52 rows"],
-    ["FG — feature map","Rails&#39; 33 ORM features mapped to tests and guide sections; 32 built, every guide section mapped. KPI 7 measured.","features"],
-    ["UP — compile-fail probes","A trybuild probe for every row claimed as a compile error; the four silent acceptances it found go to SA.","189 probes"],
-    ["KA — Arel SQL","The last Arel rows: wall-clock rows compare a pinned instant, a lock SQLite renders as nothing is checked as such. KPI 1 met.","5 rows"],
-    ["PL — preloader","<code>Preloader::on(rows).with(rel)</code> with pools of rows already held, one statement for rows of several models, optional <code>#[morph_to]</code>.","about 25 rows"],
-    ["SD — second database","Rails&#39; second test database (<code>colleges</code>) in the harness, built by the oracle&#39;s own tooling (D208).","harness"],
-    ["HT — has_many through","Through counter cache with <code>dependent</code>, polymorphic source writers, <code>SUM</code>/<code>AVG(DISTINCT)</code>, <code>reorder</code>/<code>unscope</code> in a through chain, <code>DISTINCT</code> from the head only.","24 rows"],
-    ["AS — associations","Preloading rows already held, documented with what it does not yet do; the rest wait on CR and PL.","2 rows"],
-    ["EG — eager loading","A <code>reorder</code> in a relation&#39;s scope replaces the link&#39;s default order; eager-loading remainders.","13 rows"],
-    ["HM — has_many","A relation scope&#39;s <code>unscope</code> of a column or clause acts on the target&#39;s default scope.","17 rows"],
-    ["AB — autosave, belongs_to","Through-relation join deletes (<code>delete</code>, <code>replace</code>, <code>clear</code>) move the counter cache; <code>numericality</code> validation on number types with the rejected value.","11 rows"],
-    ["RT — relations","<code>build</code> and <code>first_or_initialize</code> on a relation, explicit found-or-new, grouped <code>records</code>; <code>find_by</code> without an implicit order.","36 rows"],
-    ["FC — finders, persistence, calculations","<code>raw::WithValues</code> (a model plus typed extra columns), <code>attribute</code> on an unsaved draft, update from a callback; related <code>take</code> without ORDER BY.","66 rows"],
-    ["RQ — excluding, ordering, bulk deletes","<code>excluding</code>, <code>in_order_of</code> (filtered and not), grouped <code>delete_all</code>, composite-key bulk delete and update; refused bulk deletes are typed errors.","45 rows"],
-    ["IJ — joins","Scoped relations under an alias; one join per relation however often it is asked for, inner over left becomes inner; <code>eager_load</code> reuses an earlier join; inner/left join and cascaded eager loading remainders.","34 rows"],
-    ["CD — counters, merging, null relations","<code>#[morph_to(.., counter_cache = col)]</code>, merged <code>from</code>, aggregates over empty sets without a statement; counter_cache, dirty, relation, merging and null_relation remainders.","35 rows"],
-    ["TX — transaction callbacks","Fallible <code>try_before_commit</code>/<code>try_after_commit</code>/<code>try_after_rollback</code>: a failing callback is an error, also in savepoints; <code>BEGIN IMMEDIATE</code> on SQLite.","19 rows"],
-    ["SC — scoping and inverse","Query annotations, <code>HAVING</code> on a plain query, <code>unscope</code> of annotations and grouping; default and relation scoping, inverse associations remainders.","17 rows"],
-    ["NA — has_one through, nested attributes","A through writer reads its link with the link&#39;s scope; a nested child passes the owner presence check before the owner has a key.","18 rows"],
-    ["SW7 — sea-query removed","The old SQL builder, the side-by-side comparison and its fallbacks are deleted; the comparison tests became pinned snapshots over the same seeded statements, with their binds.","merged"],
-    ["R2, Q4, E3 — ports","Relation state (<code>size</code>, <code>many</code>, <code>load</code>), <code>first_or_create</code> forms, <code>find_many</code>, <code>exists</code> as Rails writes it, <code>primary_key:</code> on relations, touch cascades. Each went through one to three review rounds for weak tests.","merged"],
-    ["A5, I2, H3 — ports","Autosave and nested attributes; counter caches (<code>Model::counters</code>) and inheritance; has_many and has_many through, with query annotations on every SELECT as Rails writes them.","merged"],
-    ["SW0–SW6 — own SQL writer","A dual-render harness, then core, expressions, DELETE/UPDATE, SELECT (unions, CTEs, windows, locks), INSERT/upsert and DDL written by our own code, each byte- and bind-identical to sea-query on both databases (seeded differential tests of 20,000+ shapes).","6 of 9 steps"],
-    ["B7-P, B7-W, B7-M, B7-E, B7-S, B7-V — API audit","One association-proxy API (db last), bulk writes on the pool, typed <code>set_some</code> and generated columns, generic transactions and pages, one catalog reader, guide as doctests.","5 merged"],
-    ["C2c — many-to-many writes","One writer for has_and_belongs_to_many links (D146).","merged"],
-    ["Q3, D2 — ports","Finders, relations, update_all, insert_all (66 rows); dirty tracking, persistence and transaction callbacks.","merged"],
-    ["D155 — faster verify","Prebuild, then parallel test processes: a unit check takes about 5 minutes instead of 17. A Forge compiler trial gave no speed-up.","merged"],
-    ["EN — integer enums","<code>#[db_enum(int)]</code>: integer storage with explicit discriminants, typed decode errors, typed filters and plucks, STI type column; oracle prints int enums by name.","13 rows"],
-    ["PK — keys and nested through","A table read twice in a through chain is aliased; unaliasable self-joins are refused, not misrendered; primary_keys and nested_through ports, join SQL compared with Rails.","44 rows"],
-    ["LT — locking and timestamps","Expected lock version on update, <code>#[morph_to(.., touch)]</code>, stamps before <code>before_create</code>, counter caches bump the parent lock both ways.","34 rows"],
-    ["G2 — batches and has_one","Delete cascades that loop back run each hook once and still report a missing row; batches over composite keys order by every key column.","33 rows"],
-    ["CK — composite primary keys","<code>#[model(key = (a, b))]</code>; find, update (old key in WHERE), reload, delete, batches and <code>filter_keys</code> by the full key; relations on composite models refused at compile time.","11 rows"],
-    ["I3 — bulk writes and autosave","<code>insert_all</code>/<code>upsert_all</code> through a has_many relation; <code>record_timestamps = false</code> skips created_at and updated_at; autosave of a parent shared by two relations.","30 rows"],
-    ["A6 — associations","<code>Query::preload</code> onto rows already loaded; associations_test remainder; 28 rows wait on composite-key associations.","15 rows"],
-    ["O1 — nested assertions","The oracle checks values Rails asserts inside <code>assert_no_queries</code> and query-count blocks, keyed by line and assertion kind; a kind mismatch fails loudly.","16 rows"],
-    ["B2 — belongs_to","Rest of Rails' belongs_to tests; a delete with dependents inside a transaction runs in a savepoint. A required belongs_to is a non-optional key type, so misuse is a compile error.","24 rows"],
-    ["W6-A — Loco seam","An <code>orm</code> feature: Loco boots, migrates, serves and tests on loco-orm; Page→Pager, auth extractors, <code>ctx.clock</code> drives timestamps.","merged"],
-    ["W6-B, W6-C — example apps","examples/orm_saas (starter, 31 tests, 15/16 snapshots identical) and examples/orm_blog (29 tests, both databases) with a friction log for the API audit.","merged"],
-    ["X1, S2 — schema","Schema dump as migration source, Rails db tasks, typed <code>db.schema()</code> reflection.","merged"],
-    ["N2, A3, T3 — writes","Nested attributes validated before any write, callbacks on preloaded rows, STI <code>widen</code> as a compile-time check.","merged"],
-    ["L1, Z1, D145","Batches, async load, strict loading; deprecations and scoping; sqlx used efficiently (insert 3×, update 6× faster on SQLite).","merged"],
-    ["W2 — singular writers","reload on has_one/belongs_to proxies, <code>BelongsToOf::build</code>, habtm <code>reattach</code>.","11 rows"],
-    ["T2 — single-table inheritance","Typed STI over a type column; Rails' inheritance tests brought into scope (D125).","merged"],
-    ["Y1 — dirty tracking","Per-attribute changes from <code>update</code>; <code>create_with</code> on queries.","merged"],
-    ["K1 — association scopes","Limits, joins and owner-aware scopes on relations.","27 rows"],
-    ["Q2 — query cache","<code>Cached</code> query cache with explicit scope.","merged"],
-    ["R1 — relation merge","<code>Query::merge</code> of filters, order and loads.","merged"],
-    ["A2 — autosave","<code>Graph</code>: save a record with what it owns in one transaction.","merged"],
-    ["C1 — collection operations","Reading, batching and a loaded collection on has_many proxies.","merged"],
-    ["J1 — join models","Join-model tests ported.","merged"],
-    ["N1 — nested through","All 44 nested_through_associations tests ported, green on both databases.","44 rows"],
-    ["V1 — uniqueness and contexts","<code>#[validate(unique)]</code> with scope, case-insensitive, allow-null; contexts <code>on = create|update|name</code>.","37 rows"],
-    ["P1 — persistence gaps","Upsert stamps, <code>.no_touch()</code>, <code>returning_keys</code>, keys set in before_create, schema-qualified tables.","12 rows"],
-    ["F1, F2, F3 — fixture models","Rails fixture models for cascaded, has_many and eager tests; stubs re-slugged to the exact missing feature.","23 rows"],
-    ["S1 — association scopes","Association scopes, has_and_belongs_to_many, dependent through, nested through joins.","4 rows"],
-    ["T1 — through associations","has_one through 6 and has_many through 13 ported; <code>source_type</code> on has_one through. Nested through not started.","19 rows"],
-    ["E2 — has_many and eager loading","has_many 37, eager 19, cascaded 3 ported. About 200 more wait on missing fixture models.","59 rows"],
-    ["W2e — validations","<code>#[validate(presence, length, range, inclusion, format, custom, …)]</code>, typed errors, <code>skip_validation()</code>; bulk writes check every row.","11 rows"],
-    ["A1 — association options","through with source/source_type, polymorphic, dependent, counter_cache, aliased and nested joins, <code>Select::exists</code>.","features"],
-    ["E1 — belongs_to and has_one","Rails association models and the first association ports.","21 rows"],
-    ["W2b–W2d — persistence","Save, update, delete, upsert, callbacks, transactions, touch; bulk ports.","merged"],
-    ["Q2–Q5 — querying","Arel query gaps closed (Arel 65% → 92%), finders, calculations, association-backed counts.","merged"]
-  ];
-  document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
+const tr=document.getElementById("trend");
+function trend(){
+  const W=tr.clientWidth,H=tr.clientHeight,pl=44,pr=112,pt=12,pb=26;
+  const v0=HIST[0][0],v1=HIST[HIST.length-1][0],max=Math.ceil(Math.max(...HIST.map(h=>Math.max(h[1]||0,h[2]||0)))/1000)*1000;
+  const x=v=>pl+(v-v0)/(v1-v0)*(W-pl-pr),y=v=>pt+(1-v/max)*(H-pt-pb);
+  let g=`<svg role="img" aria-label="Passing Rails tests per verify, SQLite and Postgres">`;
+  for(let t=0;t<=max;t+=1000)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${fmt(t)}</text>`;
+  const ticks=W<520?[v0,v1]:[v0,Math.round((v0+v1)/2),v1];
+  for(const v of ticks)g+=`<text x="${x(v)}" y="${H-6}" text-anchor="middle">v${v}</text>`;
+  const pts=i=>HIST.filter(h=>h[i]!=null).map(h=>x(h[0]).toFixed(1)+","+y(h[i]).toFixed(1)).join(" ");
+  g+=`<polyline fill="none" stroke="var(--c-o)" stroke-width="2" points="${pts(1)}"/><polyline fill="none" stroke="var(--c-d)" stroke-width="2" points="${pts(2)}"/>`;
+  const L=HIST[HIST.length-1];
+  g+=`<text x="${x(v1)+6}" y="${y(L[2])-4}" style="fill:var(--ink)">Postgres ${fmt(L[2])}</text><text x="${x(v1)+6}" y="${y(L[1])+14}" style="fill:var(--ink)">SQLite ${fmt(L[1])}</text></svg>`;
+  tr.innerHTML=g;
+}
+const ro2=new ResizeObserver(trend);ro2.observe(tr);
 
-  const log=[
-    ["verify 69","Green on the first run. MU r2 merged (KPI 8: 38/38 caught). KPI 2 unchanged 3,956 / 4,112. D253: attributes, serialization and misc in scope (1,125 rows); headline is now passing / all 8,005 in-scope rows: 49.4% / 51.4%. Open ≈1,140 / 1,144 with the new areas; projected v81·v84 / v81·v85. Six units accepted for verify 70."],
-    ["verify 68","Green on the first run. CK (D243), HY (D242), AU r6 (D209) merged. KPI 2 3,956 / 4,112 (+73 / +74). KPI 1 still 159/162 (MS). KPI 4: 0 of 4,575 hollow. KPI 5: 248/248. Open rows 537 / 541 (−189 / −106), none parked; projected finish v73·v75 on both. Started KQ (D251) and AU's next slice (D252)."],
-    ["verify 67","Green on the third run (a container restart, then three compile-error probes whose message text shifted after the merges; re-blessed). DJ (D231), M2 (D239, + mapping D245), BX (D236), DT (D235) merged. KPI 2 3,883 / 4,038 (+112 / +128). KPI 1 159/162 (three FROM-subquery gaps now in scope). KPI 4: 0 of 4,489 hollow. KPI 5: 243/243. Open rows 726 / 647 (−136 / −140); projected finish v75·v77 / v73·v76. Accepted for verify 68: CK, HY."],
-    ["verify 66","Green. SG (D241, + InvalidSignature mapping D244) and DY (D240) merged. KPI 2 3,771 / 3,910 (+74 each). KPI 1 159/163. KPI 4: 0 of 4,332 hollow. KPI 5: 237/237. Open rows 862 / 787 (−87 each); projected finish v76·v78 / v74·v77. First run failed on three compile-error probes whose message text shifted; re-blessed. Accepted for verify 67: DJ, M2, BX, DT. Started SC, MS, EP, VI, MI."],
-    ["verify 65","Green. PF (D237) and RR round 5 merged; neither adds tests. KPI 2 unchanged at 3,697 / 3,836. KPI 4: 0 of 4,252 hollow. KPI 5: 228/228. KPI 17: SQLite find by key 1.43× → 1.11×, Postgres 1.25× → 1.11×. Open rows 949 / 874. SG and DY accepted for verify 66; DJ, MU and DY sent back once each before that."],
-    ["verify 64","Green. MG (D229) merged after two rounds, with D238 (three protected-environment errors mapped). KPI 2: 3,697 / 3,836 (85.1% / 87.1%), up 77 and 144; 159 parked migration rows joined the count. KPI 4: 0 of 4,252 hollow. KPI 5: 228/228. Open rows 949 / 874. A shell time limit stopped the first run in the build stage; the rerun passed. PF and RR accepted; DJ, DT, BX sent back; M2, DY and SG started."],
-    ["verify 63","Green. AU (D209), HC (D223), JS (D214) and QL (D230) merged, with D233 (UnknownPrimaryKey mapped) and D234 (layer ranks for query logs and the statement cache). KPI 2: 3,620 / 3,692 (86.5% / 87.2%), up 78 and 79. KPI 4: 0 of 4,085 hollow. KPI 5: 224/224. Open rows 1,046 / 1,023. MU (KPI 8) and MG (migrations) reviewed and sent back for small fixes."],
-    ["verify 62","Green. RR (D219) and BN (D226) merged, with D232 (the KPI script reads the benchmark). KPI 2: 3,542 / 3,613 (85.6% / 86.3%), up 56 each. KPI 4: 0 of 4,036 hollow. KPI 5: 212/212. KPI 17 first recorded at a verify. Open rows 1,131 / 1,109. AU, HC, JS, QL accepted; DT, BX and PF started."],
-    ["verify 61","Green on the second run; the first failed to build because HB read a single key column on CR&#39;s composite-key models, fixed by reading the key list. HB, TO, VA, AU, CR, SO merged. KPI 2: 3,486 / 3,557 (85.8% / 86.5%), up 147 and 167. KPI 4: 0 of 3,960 hollow. KPI 5: 203/203. Burn-down added: 1,208 open rows, about 97 closed per verify. BN accepted; HC and JS sent back for a short round."],
-    ["verify 60","Green. SA (D220) merged. KPI 2: 3,339 / 3,390 (85.0% / 85.5%), up 10 each. KPI 4: 0 of 3,812 hollow. KPI 5: 181/181. HB, TO, VA, AU, CR, RR accepted and merging as one batch; HC building; SO, JS verifying."],
-    ["verify 59","Green. DS (D217) merged. KPI 2: 3,329 / 3,380 (84.8% / 85.2%), up 52 each; 85 more rows now ported. KPI 4: 0 of 3,819 hollow. KPI 5: 167/167. SA and CR accepted; VA, JS, SO, HB, RR, TO, AU in another round."],
-    ["verify 58","Green. FG (D213) and UP (D212) merged with D222 (error mappings for read-only nested through). KPI 2: 3,277 / 3,328 (85.3% / 85.8%), up 199 each. KPI 3 met (7/167). KPI 4: 0 of 3,735 hollow. KPI 5: 165/165. KPI 7: features 32/33, guide 346/346. DS accepted; VA, JS, SO, HB, CR, RR sent back."],
-    ["verify 57","Green. PL (D207), SD (D208) and KA (D210) merged as one batch. KPI 1 met: 158/158, 162/162. KPI 2: 3,078 / 3,129 (79.5% / 80.0%), up 17 each. KPI 4: 0 of 3,696 hollow. KPI 5: 165/165. FG and UP accepted. A reviewer&#39;s checkout in the main tree spoiled one run; reviewers now use their own worktree. New units TO, DS, HB, RR, VA for features 955 parked tests wait on."],
-    ["verify 56","Green. HT (D202) merged after three review rounds. Scoring fix D211: compile-fail probes were never read as passing (colour codes, file names); loco-orm test results were never read for the feature list; KPI 4 now counts only ported tests. KPI 1: 153/158, 160/162. KPI 2: 3,061 / 3,112 (+23 each over 55 re-scored). KPI 4: 0 of 3,696. KPI 5: 162/162. PL, SD and KA accepted; FG, JS and SO started."],
-    ["verify 55","Green. EG (D203) and AS (D204) merged, each verified on its own. KPI 2: 2,984 / 3,035 (76.8% / 77.4%). KPI 4: 0 of 3,707 hollow. KPI 5: 160/160. HT round 2 in review; CR (D206) and PL (D207) started."],
-    ["verify 54","Green. AB (D200) and HM (D201) merged after review rounds; ruling D205 on what a not-applicable row cites. KPI 2: 2,970 / 3,021 (76.4% / 77.0%). KPI 4: 0 of 3,697 hollow. KPI 5: 160/160. EG accepted; HT waiting on HM and EG; AS porting."],
-    ["verify 53","Green. RT (D199) merged after two review rounds; a reviewer objection to <code>find_or_create_by</code> was withdrawn after checking Rails 8.1. KPI 2: 2,943 / 2,994 (75.7% / 76.3%). KPI 4: 0 of 3,696 hollow. KPI 5: 159/159. AB and HM sent back; HT and EG porting."],
-    ["verify 52","Green. FC (D198) merged after two review rounds. KPI 2: 2,909 / 2,958 (74.9% / 75.4%). KPI 4: 0 of 3,664 hollow. KPI 5: 159/159. RT, HM and AB sent back; HT porting."],
-    ["verify 51","Green. RQ (D196) merged after two review rounds. KPI 2: 2,858 / 2,905 (73.6% / 74.0%). KPI 4: 0 of 3,622 hollow. KPI 5: 159/159. FC and RT sent back; AB and HM porting."],
-    ["verify 50","Green. IJ (D195) and CD (D197) merged after two review rounds each; IJ verified alone first, then CD on top. KPI 2: 2,813 / 2,860 (72.4% / 72.8%). KPI 4: 0 of 3,577 hollow. KPI 5: 159/159. RQ accepted; FC sent back; RT and AB porting."],
-    ["verify 49","Green. NA (D194), SC (D193) and TX (D192) merged after one review round each; NA verified alone first, then SC and TX together. Two SC rows cited a decision with no row in the log, and the ratchet caught it; they now cite D193. KPI 2: 2,744 / 2,791 (70.6% / 71.1%). KPI 4: 0 of 3,535 hollow. KPI 5: 159/159. IJ sent back; RQ, CD, FC porting."],
-    ["verify 48","Green. EN (D191) merged after one review round; its branch had committed conflict markers into the gaps list, removed at merge. KPI 2: 2,690 / 2,738 (69.0% / 69.5%). KPI 4: 0 of 3,519 hollow. KPI 5: 159/159. SC and NA sent back; TX and IJ porting."],
-    ["verify 47","Green. PK (D190) merged after two review rounds; new SQL equivalence reason join-alias-name (only the alias identifier differs). KPI 2: 2,677 / 2,726 (68.7% / 69.2%). KPI 4: 0 of 3,519 hollow. KPI 5: 152/152. In flight: EN, TX, SC, NA."],
-    ["verify 46","Green. LT (D189) and G2 (D188) merged after one review round each; the verify now runs with a two-hour limit because it builds one crate at a time. KPI 2: 2,637 / 2,686 (67.7% / 68.2%). KPI 4: 0 of 3,496 hollow. KPI 5: 152/152. PK accepted; EN in review; TX and SC launched."],
-    ["verify 45","Green. CK (composite primary keys, D187) merged after one review round. Two verify runs were killed for memory while compiling the conformance crate; the verify now builds one crate at a time. KPI 2: 2,573 / 2,619 (65.9% / 66.4%). KPI 4: 0 of 3,455 hollow. KPI 5: 152/152. G2, LT, PK in review."],
-    ["verify 44","Green. I3 (insert_all and autosave, D186) and A6 (associations, D185) merged after review. KPI 2: 2,562 / 2,608 (65.6% / 66.1%). KPI 4: 0 of 3,455 hollow. KPI 5: 143/143. CK (composite keys) accepted after one review round. Launched LT (locking, timestamps) and PK (primary keys, nested through)."],
-    ["verify 43","Green. O1 (nested assertion keys, D182) and B2 (belongs_to; dependent deletes in a savepoint, D184) merged after review. KPI 2: 2,518 / 2,564 (64.3% / 64.7%). KPI 4: 0 of 3,439 hollow. KPI 5: 143/143. In flight: I3 (merging), A6, CK (composite keys), G2."],
-    ["verify 42","Green. R5 (relations; subquery FROM) and C3 (calculations; counts over eager loads, check_inner) merged after one review round each. R5 had run cargo fmt across whole crates, so its merge was resolved by hand and units now format only their own files. KPI 2: 2,478 / 2,524 (63.2% / 63.7%). KPI 4: 0 of 3,444 hollow. In flight: O1, B2, A6, I3."],
-    ["verify 41","Green. Q6 (finder), T4 (has_many :through) and H4 (has_many destroy) merged under one verify after review rounds; a ratchet check caught n/a rows citing a decision with no row in the log. KPI 2: 2,407 / 2,453 (61.4% / 61.9%). KPI 4: 0 of 3,356 hollow. KPI 5: 143/143. In flight: R5 (sent back), O1 (nested assertions), C3 (calculations), B2 (belongs_to)."],
-    ["verify 40","Green. P3 (persistence; 7 timestamp rows ported against a pinned clock after review) and R4 (to_sql, grouped and joined update_all; lock_version bump confirmed against Rails 8.1) merged. KPI 2: 2,307 / 2,353 (58.7% / 59.3%). KPI 4: 0 of 3,313 hollow. KPI 5: 143/143. In flight: H4 (sent back), T4, Q6, R5."],
-    ["verify 39","Green. SW8, Q5, R3 and E4 merged after test-strength reviews; E4 went round twice on zero-query checks around in-memory reads, which led to D178. KPI 2: 2,238 / 2,284 (56.9% / 57.5%). KPI 4: 0 of 3,263 hollow. KPI 5: 143/143. In flight: R4, H4, P3 (in review), T4."],
-    ["verify 38","Green. SW7 removed sea-query; R2, Q4 and E3 merged after test-strength reviews. KPI 2: 2,088 / 2,133 (53.1% / 53.7%). KPI 4: 0 of 3,149 hollow. KPI 5: 143/143. A review agent detached the coordinator's checkout for two hours, so three merges sat unpushed and three launches failed; all fixed, nothing lost."],
-    ["verify 37","Green at d6c1281. Since verify 36: SW4, A5, I2, H3 and the probe lint merged on top of batch 7, every unit reviewed and fixed first; H3 went round four times on annotations. KPI 2: 1,963 / 2,008 (49.9% / 50.5%; 576 more tests in scope). KPI 4: 0 of 3,066 hollow. KPI 5: 142/142."],
-    ["6 Dec","Merged C2c, SW0, B7-W, B7-M, B7-E, B7-S, SW2, B7-P, SW6, Q3, D2, SW5, SW3; every unit was read by an Opus reviewer and fixed first. KPI 2: 1,835 / 1,880. KPI 4: 0 of 2,712 hollow. Reviews caught: tests overwritten, compile-fail probes failing for the wrong reason, na used for missing features."],
-    ["6 Dec","Build speed: the unit verify takes about 5 min instead of 17 (parallel test processes). Forge v0.1.0 trial: 3× slower at default settings, equal at full power; not adopted."],
-    ["verify 36","Green. W6-A, X1, T3, N2, S2, A3, W6-B, W6-C merged after Opus review. KPI 2: 1,699 / 1,743 (50.6% / 51.3%). KPI 4: 0 of 2,492 hollow."],
-    ["verify 35","Green. Thirteen units merged since verify 33. KPI 2: 1,223 / 1,238 (43.9%). KPI 4: 0 of 1,904 hollow."],
-    ["verify 34","Failed: hung 3½ h after a known Postgres failure; the harness leaked its test slot (fixed, D132)."],
-    ["5 Dec","Moved to cloud fan-out (D117). Merged C1, A2, R1, Q2, K1, Y1, J1, T2, W2. Launched S2, N2, T3, A3, C2, X1, L1, Z1. KPI 2: 915 / 930 (37%). KPI 4: 0 of 1,530 hollow."],
-    ["verify 33","F2, V1, F3, P1, N1 merged. KPI 2: 787 / 804 (34%). KPI 4: 0 of 1,356 hollow. Ratchet ok."],
-    ["verify 32","F1 and S1 merged. KPI 2: 703 / 718. Ratchet baseline set; oracle lint now checks each unit's own checkout (D106)."],
-    ["verify 31","T1 merged. KPI 2: 692 / 707. KPI 4: 0 of 1,273 hollow."],
-    ["verify 30","E2 merged. KPI 2: 673 SQLite, 688 Postgres. KPI 4: 0 of 1,212 hollow."],
-    ["verify 29","A1 and W2e merged. KPI 2: 614 / 629."],
-    ["verify 28","Failed: Postgres was down after a container restart. Restarted; coordination made cheaper (D94: one-command verify and record, lint deferred)."],
-    ["verify 27","W2d merged. KPI 2: 582 / 599."],
-    ["verify 23–24","Q4 and Q5 merged: finders, calculations. KPI 2: 532 / 549."],
-    ["verify 21–22","W2b, W2c, Q3 merged: persistence and calculations. KPI 2: 464 / 481."],
-    ["verify 19–20","Q2 merged: Arel at 85%, then 92% after the last query gaps. KPI 5: 133/133."],
-    ["verify 18","Schema DSL and migrator merged. KPI 2 at 15–16%."],
-    ["G1","Spec, core and API card done; gate passed."],
-    ["Phase 0","Rails recordings: 31,259 asserted values on SQLite and Postgres."]
-  ];
-  document.getElementById("log").innerHTML=log.map(l=>`<div><code>${l[0]}</code><span>${l[1]}</span></div>`).join("");
+document.getElementById("units").innerHTML=UNITS.map(u=>`<tr><td class="n"><b>${esc(u[0])}</b></td><td>${esc(u[1])}</td><td class="st ${u[2]==="Accepted"||u[2]==="Merged"?"ok":""}">${esc(u[2])}</td></tr>`).join("");
+document.getElementById("kpis").innerHTML=KPIS.map(k=>`<tr><td><b>${esc(k[0])}</b></td><td>${esc(k[1])}</td><td class="st ${k[2]==="met"?"ok":""}">${esc(k[2])}</td></tr>`).join("");
 }
 </script>
-</body></html>
+</body>
+</html>

@@ -2541,16 +2541,6 @@ async fn associations__eager__test_preloading_has_many_association_associated_by
 }
 
 #[tokio::test]
-async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
-) {
-    // Rails L1698: composite-key-through
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
-}
-
-#[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
     let cx = Cx::new(&[]).await;

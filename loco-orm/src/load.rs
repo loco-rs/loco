@@ -214,7 +214,7 @@ impl Cardinality for One {
         (owner.clone(), nested)
     }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
-        items.into_iter().next().ok_or(Error::NotFound { model })
+        items.into_iter().next().ok_or(Error::not_found(model))
     }
 }
 
@@ -675,7 +675,10 @@ pub(crate) fn split_bind(key: Bind) -> Vec<Bind> {
 /// `table.column = bind` for each pair, `AND`ed (Rails' text for a composite key).
 fn eq_sets(table: &'static str, sets: Vec<(&'static str, Bind)>) -> Node {
     sets.into_iter()
-        .map(|(c, b)| Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)))
+        .map(|(c, b)| match b {
+            Bind::Null(_) => Node::IsNull(Box::new(Node::column(table, c))),
+            b => Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)),
+        })
         .reduce(Node::and)
         .unwrap_or(Node::Bind(Bind::Bool(true)))
 }
@@ -719,7 +722,11 @@ pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
                     .iter()
                     .cloned()
                     .zip(split_bind(key))
-                    .map(|(c, b)| c.binary(BinOp::Eq, Node::Bind(b)))
+                    .map(|(c, b)| match b {
+                        // A nullable key component holding NULL is `IS NULL` (D251).
+                        Bind::Null(_) => Node::IsNull(Box::new(c)),
+                        b => c.binary(BinOp::Eq, Node::Bind(b)),
+                    })
                     .reduce(Node::and)
                     .unwrap_or(Node::Bind(Bind::Bool(true)))
             })
@@ -2202,7 +2209,9 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
 }
 
 impl<R: Relation> Include<R, ()> {
-    fn new() -> Self {
+    #[doc(hidden)]
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             nested: (),
             deleted: None,

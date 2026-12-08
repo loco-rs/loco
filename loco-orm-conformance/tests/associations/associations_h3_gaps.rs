@@ -555,30 +555,6 @@ async fn associations__test_preload_with_some_records_already_loaded() {
 }
 
 #[tokio::test]
-async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
     // Rails L899: a row that carries its author is a `book::With<..>`, which `Preloader::on` does not take (`preload-loaded-rows`)
     if gap("preload-loaded-rows") {

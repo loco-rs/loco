@@ -40,9 +40,7 @@ pub struct BrokenAuthor {
 
 impl Callbacks for BrokenAuthor {
     fn before_delete(&self) -> Result<()> {
-        Err(Error::NotFound {
-            model: "BrokenAuthor",
-        })
+        Err(Error::not_found("BrokenAuthor"))
     }
 }
 

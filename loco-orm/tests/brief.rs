@@ -153,7 +153,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let by_pk = User::find(alice.id, db).await?;
     let by_email = User::find_by(User::email.eq("bob@x.test"), db)
         .await?
-        .ok_or(Error::NotFound { model: "User" })?;
+        .ok_or(Error::not_found("User"))?;
     let find = json!({ "by_pk": by_pk.email, "by_email": by_email.email });
 
     // 4. filter
@@ -235,7 +235,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     // 10. delete
     let b1 = Post::find_by(Post::title.eq("B1"), db)
         .await?
-        .ok_or(Error::NotFound { model: "Post" })?;
+        .ok_or(Error::not_found("Post"))?;
     b1.delete(db).await?;
     let delete = Post::count(db).await?;
 

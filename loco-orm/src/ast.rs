@@ -538,6 +538,9 @@ pub struct SelectAst {
     pub table: &'static str,
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
+    /// When set (and `from` is not), the rows come from this table (a common table) read under
+    /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
+    pub from_table: Option<&'static str>,
     pub columns: Vec<Node>,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
@@ -654,6 +657,7 @@ impl SelectAst {
         Self {
             table,
             from: None,
+            from_table: None,
             columns,
             joins: Vec::new(),
             filter: None,

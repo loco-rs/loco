@@ -9,6 +9,8 @@ mod load_async;
 mod loaded;
 pub use loaded::Loaded;
 mod merge;
+mod partial;
+pub use partial::Partial;
 mod readonly;
 pub use readonly::{Readonly, ReadonlyQuery};
 pub(crate) use merge::merge_terms;
@@ -310,6 +312,17 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
+    /// This query with the load list `loads` (the model's `default_load`, D246).
+    #[must_use]
+    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
@@ -462,6 +475,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without any relation to load (Rails `unscope(:includes)` / `unscope(:preload)`),
+    /// the model's `default_load` list included (D246).
+    #[must_use]
+    pub fn without_loads(self) -> Query<M, S, ()> {
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
@@ -1186,8 +1211,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: M::NAME }),
-            1 => rows.pop().ok_or(Error::NotFound { model: M::NAME }),
+            0 => Err(Error::not_found(M::NAME)),
+            1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
     }
@@ -1472,7 +1497,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::NotFound { model: M::NAME })
+            .ok_or(Error::not_found(M::NAME))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
@@ -1499,7 +1524,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let not_found = || Error::NotFound { model: M::NAME };
+        let not_found = || Error::not_found(M::NAME);
         let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
@@ -1627,6 +1652,32 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
         loads: (),
         create_with: Vec::new(),
         _marker: PhantomData,
+    }
+}
+
+/// The rows a relation reaches from an owner that is only values (a create shape, Rails'
+/// `Cpk::Book.new(id: [1, 10]).chapters`): `owner` holds the columns the first link reads, in link
+/// order. A column the draft does not set reaches nothing, as a NULL key does (D251).
+pub(crate) fn related_query_of_values<R: Relation>(
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    let hops = R::hops();
+    let Some(first) = hops.first() else {
+        return Query::<R::Target>::new().none();
+    };
+    let mut parts = Vec::new();
+    for column in first.from_cols() {
+        match owner.iter().find(|(name, _)| *name == column) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
+            _ => return Query::<R::Target>::new().none(),
+        }
+    }
+    let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
+    // link) is read as it is from a record.
+    match <R::Key as SqlType>::from_bind(&bind) {
+        Some(key) => related_query::<R>(&key),
+        None => Query::<R::Target>::new().none(),
     }
 }
 
@@ -2052,8 +2103,8 @@ impl<S, T> Select<S, T> {
         self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: "row" }),
-            1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
+            0 => Err(Error::not_found("row")),
+            1 => rows.pop().ok_or(Error::not_found("row")),
             _ => Err(Error::MultipleRows { model: "row" }),
         }
     }
@@ -2414,7 +2465,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
                 // a transaction is open).
                 match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(Error::NotFound { model: M::NAME }),
+                    None => Err(Error::not_found(M::NAME)),
                 }
             }
             Err(error) => Err(error),

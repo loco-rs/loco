@@ -87,7 +87,7 @@ pub use model::{
 };
 pub use query::{
     exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Cursor, PrimaryKey, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
+    InQuery, Loaded, Loading, Locked, OrNew, Page, Partial, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
 pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};
@@ -96,7 +96,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, Member, NewValues, Owner, ManyRows,
+    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
 };
 
@@ -132,6 +132,7 @@ pub mod prelude {
     };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
+    pub use crate::write::PartialRow as _;
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
@@ -187,7 +188,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
+    pub use crate::validate::{ChildCheck, ContextName, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
@@ -195,7 +196,7 @@ pub mod __private {
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
-        unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
+        unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
         Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Member, NewValues, Owner, Through,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,

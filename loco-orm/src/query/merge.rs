@@ -227,7 +227,9 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
         ast.optimizer_hint(hint);
     }
     for cte in other.ctes {
-        if !ast.ctes.iter().any(|own| own.name == cte.name) {
+        // Rails `merge` keeps both `with` values and leaves a repeated name to the database; the
+        // same definition twice is one (D247).
+        if !ast.ctes.iter().any(|own| *own == cte) {
             ast.ctes.push(cte);
         }
     }
@@ -330,9 +332,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         // one has none. (`merge_joined` is another class: its `from` is never taken.)
         let mut other_ast = other.ast;
         let from = other_ast.from.take();
+        let from_table = other_ast.from_table.take();
         merge_ast(&mut self.ast, other_ast);
         if self.ast.from.is_none() {
             self.ast.from = from;
+        }
+        if self.ast.from_table.is_none() {
+            self.ast.from_table = from_table;
         }
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;

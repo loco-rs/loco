@@ -30,13 +30,30 @@ crate::ser_model!(DtAccount);
 #[delegated_type(thing(Post), over = entryable)]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Comment, Post)]
+    #[morph_to(Message, Comment, Post, no_from)]
     pub entryable: EntryEntryable,
     pub account_id: Id<DtAccount>,
     #[timestamp(updated)]
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(Entry);
+// D268: `no_from` + hand-written `From`: the macro's `From<<T as Keyed>::Key>` is rejected (E0119) when the
+// morph target is a type of another crate of the conformance chain; the key type is spelled out instead.
+impl From<Id<Message>> for EntryEntryable {
+    fn from(id: Id<Message>) -> Self {
+        Self::Message(id)
+    }
+}
+impl From<Id<Comment>> for EntryEntryable {
+    fn from(id: Id<Comment>) -> Self {
+        Self::Comment(id)
+    }
+}
+impl From<Id<Post>> for EntryEntryable {
+    fn from(id: Id<Post>) -> Self {
+        Self::Post(id)
+    }
+}
 
 /// `Message`: `has_one :entry, as: :entryable, touch: true` and `has_many :recipients`.
 #[model(table = "messages")]

@@ -768,24 +768,6 @@ async fn associations__has_many_through_associations__test_tags_has_manu_posts_t
     check("L1700", &sorted);
 }
 
-/// `Cpk::BookWithOrderAgreements`: `has_many :order_agreements` over a composite foreign key.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
-}
-
-/// `Cpk::OrderWithSingularBookChapters`: a `has_one` and `has_many` through over composite keys.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_association_build_through_singular() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
-}
-
 /// `Club.has_many :special_favorites, through: :distinct_memberships` (`-> { distinct }`): the
 /// head's scope only gives a `distinct`; a link before it does not.
 #[tokio::test]
