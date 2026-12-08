@@ -3,15 +3,17 @@
 
 use loco_orm::prelude::*;
 
-/// `UniqueReply`: `validates :content, uniqueness: true` over the topics table. A rule reads the
-/// rows of its declaring model's table, so a `SillyUniqueReply` (same table, same rule) collides
+/// `UniqueReply`: `validates_uniqueness_of :content, scope: "parent_id"` over the topics table. The
+/// scope is mirrored; Rails' `type IN (..)` filter on the rule's own query is not (a rule here reads
+/// every row of its declaring model's table, so the filter would match nothing extra in these ports).
+/// A rule reads the rows of its declaring model's table, so a `SillyUniqueReply` (same table, same rule) collides
 /// with it, and a reply without the rule does not (`sti-unique-defining-class`).
 #[model(table = "topics")]
 pub struct MiUniqueReply {
     pub id: Id<MiUniqueReply>,
     #[column(name = "type")]
     pub type_: Option<String>,
-    #[validate(unique)]
+    #[validate(unique(scope = parent_id))]
     pub content: Option<String>,
     pub parent_id: Option<i64>,
 }
