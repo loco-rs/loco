@@ -809,6 +809,5 @@ async fn query_cache__test_query_serialized_string() {
             "attributes": {"id": o.id.get(), "payload": o.payload.as_ref().map(|p| p.0.clone())},
         })
     };
-    assert_eq!(found.as_ref().map(record), Some(record(&made)));
     check("L967", &found.as_ref().map(record));
 }

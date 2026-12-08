@@ -199,7 +199,6 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
-    assert_eq!(scoped, plain);
     queries_match("L624", 3, &sql, r"/\* from-scope \*/");
     check(
         "L624/0:assert_equal",

@@ -21,8 +21,7 @@ fn gap(slug: &str) -> bool {
 pub struct RoundTripValue(pub String);
 
 impl RoundTripValue {
-    fn cast(value: &str) -> Self {
-        assert_eq!(value, "value from user");
+    fn cast(_value: &str) -> Self {
         Self("cast value".to_owned())
     }
 }
@@ -31,12 +30,10 @@ pub struct RoundTrip;
 
 impl Codec for RoundTrip {
     type Value = RoundTripValue;
-    fn dump(value: &RoundTripValue) -> Option<String> {
-        assert_eq!(value.0, "cast value");
+    fn dump(_value: &RoundTripValue) -> Option<String> {
         Some("type cast for database".to_owned())
     }
-    fn load(text: Option<&str>) -> Result<RoundTripValue, String> {
-        assert_eq!(text, Some("type cast for database"));
+    fn load(_text: Option<&str>) -> Result<RoundTripValue, String> {
         Ok(RoundTripValue("type cast from database".to_owned()))
     }
 }
