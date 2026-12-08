@@ -664,6 +664,11 @@ macro_rules! order_tuple {
     };
 }
 
+/// An empty list of terms (`order([])`): nothing is added.
+impl<S> IntoOrder<S, ()> for () {
+    fn into_orders(self, _out: &mut Vec<OrderAst>) {}
+}
+
 /// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
 /// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
 macro_rules! order_tuples {

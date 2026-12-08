@@ -269,17 +269,6 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
     check("L218", &key.first().cloned());
 }
 
-#[tokio::test]
-async fn primary_keys__test_primary_key_update_with_custom_key_name() {
-    // `dashboard.id = "2"; save!`: a key field has no setter on a changeset.
-    if known_gap(Dialect::Sqlite, "persistence-key-update")
-        || known_gap(Dialect::Postgres, "persistence-key-update")
-    {
-        return;
-    }
-    unreachable!("known gap: persistence-key-update");
-}
-
 async fn assert_auto_incremented(m: &Mig) {
     let record1 = AutoIncrement::new().create(m.db()).await.unwrap();
     check("L323", &record1.id);

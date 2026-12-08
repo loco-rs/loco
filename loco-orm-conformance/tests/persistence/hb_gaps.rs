@@ -1,17 +1,56 @@
-//! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
-//! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
+//! Locking rows of unit HB (D218) and NQ (D264) that read a habtm destroy.
 #![allow(non_snake_case)]
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::h1::select_all;
+use loco_orm_conformance::ar::assoc::nq::{NqTreasure, RichPerson};
+use loco_orm_conformance::prelude::*;
 
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
+/// `RichPerson.create!(first_name: "Jon")` with a treasure through the habtm proxy; destroying the
+/// person removes the join rows (L571).
 #[tokio::test]
 async fn locking__test_removing_has_and_belongs_to_many_associations_upon_destroy() {
-    // Rails L571: relation-unloaded-sql
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // Rails' person is the fourth of the run: its id is in the recorded statements.
+    let person = RichPerson::new()
+        .id(Id::<RichPerson>::new(4))
+        .first_name("Jon")
+        .create(&tx)
+        .await
+        .unwrap();
+    person
+        .assoc(RichPerson::treasures)
+        .create(NqTreasure::new(), &tx)
+        .await
+        .unwrap();
+    // L574 `assert_not_empty p.treasures` records the relation and its SQL.
+    let (rows, sql) = capture(person.related(RichPerson::treasures).all(&tx)).await;
+    check_relation_sql("L574", &sql);
+    if rows.unwrap().is_empty() {
+        panic!("the person has no treasure");
     }
-    unreachable!("known gap: relation-unloaded-sql");
+    person.clone().delete(&tx).await.unwrap();
+    // L576 `assert_empty p.treasures` on the destroyed person.
+    let (rows, sql) = capture(person.related(RichPerson::treasures).all(&tx)).await;
+    check_relation_sql("L576", &sql);
+    if !rows.unwrap().is_empty() {
+        panic!("a destroyed person still has treasures");
+    }
+    let joins = raw::query::<(i64, i64)>(&format!(
+        "SELECT rich_person_id, treasure_id FROM peoples_treasures WHERE rich_person_id = {}",
+        *person.id.get()
+    ))
+    .all(&tx)
+    .await
+    .unwrap();
+    check(
+        "L577",
+        &select_all(
+            &["rich_person_id", "treasure_id"],
+            &joins
+                .iter()
+                .map(|(a, b)| vec![a.to_string(), b.to_string()])
+                .collect::<Vec<_>>(),
+        ),
+    );
 }

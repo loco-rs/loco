@@ -131,6 +131,11 @@ fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilte
     source = comments
 )]
 #[has_many(posts_with_special_categorizations: PostWithSpecialCategorization, foreign_key = author_id)]
+#[has_many(
+    thinking_posts: PlainPost,
+    foreign_key = author_id,
+    scope = |q| q.filter(PlainPost::title.eq("So I was thinking"))
+)]
 #[has_many(categories: ScCategory, through = categorizations, source = category)]
 #[has_many(special_categories: ScCategory, through = special_categorizations, source = category)]
 pub struct ScAuthor {

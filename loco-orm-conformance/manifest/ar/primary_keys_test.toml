@@ -300,7 +300,9 @@ area = "persistence"
 ruby = "test_primary_key_update_with_custom_key_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D278"
+tags = ["spec:12.90"]
 
 [[test]]
 id = "primary_keys__test_create_without_primary_key_no_extra_query"

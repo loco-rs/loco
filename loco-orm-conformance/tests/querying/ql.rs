@@ -8,9 +8,12 @@
 
 use loco_orm::statement_cache::StatementCache;
 use loco_orm_conformance::ar::assoc::t3::Topic;
+use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
-use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{
+    check_match, check_random_differs, known_gap, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
@@ -278,22 +281,62 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
     check("L81", &found);
 }
 
+/// The Rails run's instant for this dialect: `Book` stamps `updated_on` as a date, and the
+/// two recordings were made on different days (SQLite 2026-12-02, PostgreSQL 2026-12-05).
+fn run_day() -> loco_orm::Timestamp {
+    let secs = match OracleDialect::current() {
+        OracleDialect::Postgres => 1_796_486_432,
+        _ => 1_796_231_107,
+    };
+    loco_orm::Timestamp::from_timestamp(secs, 0).unwrap_or_default()
+}
+
+async fn mi_book(db: &Transaction<'_>, name: &str) -> MiBook {
+    MiBook::new()
+        .name(name)
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("create book: {e}"))
+}
+
 #[tokio::test]
 async fn statement_cache__test_statement_cache_values_differ() {
-    // The row records whole `Book` rows, whose `updated_on` date loco does not stamp (one created_at/updated_at pair).
-    if gap("timestamp-second-pair") {
-        return;
+    // `Book` stamps `created_at`, `updated_at` and `updated_on` (`MiBook`: `UPDATED_AT` is a slice).
+    let cx = Cx::at(&[], run_day()).await;
+    let tx = cx.tx().await;
+    let cache = StatementCache::<MiBook, ()>::new(|()| MiBook::filter(MiBook::name.eq("my book")));
+    for _ in 0..3 {
+        mi_book(&tx, "my book").await;
     }
-    unreachable!("known gap: timestamp-second-pair");
+    let first_books = cache
+        .execute((), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    for _ in 0..3 {
+        mi_book(&tx, "my book").await;
+    }
+    let additional_books = cache
+        .execute((), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let ids = |books: &[MiBook]| format!("{:?}", books.iter().map(|b| b.id).collect::<Vec<_>>());
+    check_random_differs("L100", &ids(&first_books), &ids(&additional_books));
 }
 
 #[tokio::test]
 async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_prepared_statements() {
-    // Same: the recorded `Book` carries a stamped `updated_on`.
-    if gap("timestamp-second-pair") {
-        return;
-    }
-    unreachable!("known gap: timestamp-second-pair");
+    // loco-orm always binds (R17): the "unprepared" lookup is the same bound statement, so the
+    // two finders differ only in what they look for, which is what the assertion pins.
+    let cx = Cx::at(&[], run_day()).await;
+    let tx = cx.tx().await;
+    mi_book(&tx, "my book").await;
+    mi_book(&tx, "my other book").await;
+    let book = MiBook::filter(MiBook::name.eq("my book")).take(&tx).await;
+    let other_book = MiBook::filter(MiBook::name.eq("my other book"))
+        .take(&tx)
+        .await;
+    let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().map(|b| b.id));
+    check_random_differs("L112", &id(book), &id(other_book));
 }
 
 // ---- bind_parameter_test.rb: the adapter's prepared-statement registry --------------------
@@ -330,18 +373,70 @@ async fn bind_parameter__test_statement_cache_with_query_cache() {
 
 #[tokio::test]
 async fn bind_parameter__test_statement_cache_with_find() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
+    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
+    // registry holds one statement per class (`MiSillyReply`, unit MI).
+    let cx = Cx::new(&["topics"]).await;
+    let db = cx.db();
+    db.clear_statement_cache().await;
+    let tx = cx.tx().await;
+    let found = Topic::find(Id::<Topic>::new(1), &tx).await;
+    check("L63", &found.map(|t| t.id));
+    check_err(
+        "L64",
+        &MiSillyReply::find(Id::<MiSillyReply>::new(2), &tx).await,
+    );
+    let registry = db.prepared_statements().join("\n");
+    check_match(
+        "L67",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
+    );
+    check_match(
+        "L70",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
+    check_match(
+        "L73",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
 }
 
 #[tokio::test]
 async fn bind_parameter__test_statement_cache_with_find_by() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
+    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
+    // registry holds one statement per class (`MiSillyReply`, unit MI).
+    let cx = Cx::new(&["topics"]).await;
+    let db = cx.db();
+    db.clear_statement_cache().await;
+    let tx = cx.tx().await;
+    let found = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
+        .take(&tx)
+        .await;
+    check("L79", &found.map(|t| t.unwrap().id));
+    // `find_by!`: a miss raises `RecordNotFound`.
+    let missed = MiSillyReply::filter(MiSillyReply::id.eq(Id::<MiSillyReply>::new(2)))
+        .take(&tx)
+        .await
+        .and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("MiSillyReply")));
+    check_err("L80", &missed);
+    let registry = db.prepared_statements().join("\n");
+    check_match(
+        "L83",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
+    );
+    check_match(
+        "L86",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
+    check_match(
+        "L89",
+        &registry,
+        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
+    );
 }
 
 #[tokio::test]

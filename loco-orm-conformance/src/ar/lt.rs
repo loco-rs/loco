@@ -117,6 +117,43 @@ pub struct LtWheel {
 }
 crate::ser_model!(LtWheel);
 
+/// `attribute :wheels_owned_at, :datetime, default: -> { Time.now }` (Rails' `Car` model).
+#[must_use]
+pub fn lt_time_now() -> NaiveDateTime {
+    chrono::Utc::now().naive_utc()
+}
+
+/// `Car` for `test_counter_cache_with_touch_and_lock_version`: the optimistic lock and
+/// `has_many :wheels, as: :wheelable`.
+#[model(table = "cars")]
+#[has_many(wheels: LtCtWheel, as = wheelable)]
+pub struct LtCtCar {
+    pub id: Id<LtCtCar>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(initial = lt_time_now)]
+    pub wheels_owned_at: Option<NaiveDateTime>,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(LtCtCar);
+
+/// `Wheel`: `belongs_to :wheelable, polymorphic: true, counter_cache: true, touch:
+/// :wheels_owned_at` (counter, stamp and lock in one `UPDATE`).
+#[model(table = "wheels")]
+pub struct LtCtWheel {
+    pub id: Id<LtCtWheel>,
+    pub size: Option<i32>,
+    #[morph_to(LtCtCar, counter_cache = wheels_count, touch = wheels_owned_at)]
+    pub wheelable: Option<LtCtWheelable>,
+}
+crate::ser_model!(LtCtWheel);
+
 // ---- timestamp_test ---------------------------------------------------------------------------
 
 /// `developers` with `Developer::TimestampAliases` (`created_at`/`updated_at` are the

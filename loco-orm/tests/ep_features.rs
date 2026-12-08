@@ -114,6 +114,7 @@ async fn sqlite() -> Result<()> {
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
     nested_eager_load(&db).await?;
+    nested_alias_eager_load(&db).await?;
     nested_eager_refusals(&db).await
 }
 
@@ -131,6 +132,7 @@ async fn postgres() -> Result<()> {
     hop_by_hop(&db).await?;
     belongs_to_owner_scope(&db).await?;
     nested_eager_load(&db).await?;
+    nested_alias_eager_load(&db).await?;
     nested_eager_refusals(&db).await?;
     for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
@@ -198,6 +200,73 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "North");
+    Ok(())
+}
+
+/// A tree that reaches one table by two paths reads the second visit under Rails' alias
+/// (`alias_tracker`: `<association>_<parent table>`), and what hangs off it follows the alias:
+/// `items` and the scoped `north_items` both join `ep_items`, each with its own `tags`.
+async fn nested_alias_eager_load(db: &Db) -> Result<()> {
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        if !e.is_transaction_control() {
+            sink.lock().unwrap().push(e.sql().to_owned());
+        }
+    });
+    std::mem::take(&mut *log.lock().unwrap());
+    let shops = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags))
+        .eager_load(Shop::north_items.eager_load(Item::tags))
+        .order_by(Shop::id.asc())
+        .all(db)
+        .await?;
+    let sent = std::mem::take(&mut *log.lock().unwrap());
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].contains("north_items_ep_shops"), "{}", sent[0]);
+    // Rails names the nested link `<plural>_<parent table>`: the parent's table, not its alias.
+    assert!(sent[0].contains("\"ep_tags\" AS \"tags_ep_items\""), "{}", sent[0]);
+    let read: Vec<(&str, Vec<&str>, Vec<&str>)> = shops
+        .iter()
+        .map(|s| {
+            let mut items: Vec<&str> = s.items().iter().map(|i| i.name.as_str()).collect();
+            items.sort_unstable();
+            let mut north_tags: Vec<&str> = s
+                .north_items()
+                .iter()
+                .flat_map(|i| i.tags().iter().map(|t| t.label.as_str()))
+                .collect();
+            north_tags.sort_unstable();
+            (s.name.as_str(), items, north_tags)
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("North", vec!["Coffee", "North Tea"], vec!["tag of North Tea"]),
+            ("South", vec!["North Mug", "South Mug"], vec!["tag of North Mug"]),
+        ]
+    );
+    // The first visit keeps its table's name: its tags are the whole tree's, not the second's.
+    let first: Vec<Vec<&str>> = shops
+        .iter()
+        .map(|s| {
+            let mut tags: Vec<&str> = s
+                .items()
+                .iter()
+                .flat_map(|i| i.tags().iter().map(|t| t.label.as_str()))
+                .collect();
+            tags.sort_unstable();
+            tags
+        })
+        .collect();
+    assert_eq!(
+        first,
+        [
+            vec!["tag of Coffee", "tag of North Tea"],
+            vec!["tag of North Mug", "tag of South Mug"],
+        ]
+    );
     Ok(())
 }
 

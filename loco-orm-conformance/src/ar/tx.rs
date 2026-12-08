@@ -213,3 +213,59 @@ impl Callbacks for TxReply {
         }
     }
 }
+
+thread_local! {
+    static HISTORY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// What `TopicWithTitleHistory`'s commit callbacks recorded (`history`), taken.
+#[must_use]
+pub fn take_history() -> Vec<String> {
+    HISTORY.with(|h| std::mem::take(&mut *h.borrow_mut()))
+}
+
+/// `TransactionCallbacksTest::TopicWithTitleHistory`: `after_create_commit`,
+/// `after_update_commit` and `after_destroy_commit` each record the title.
+#[model(table = "topics", callbacks)]
+pub struct TopicWithTitleHistory {
+    pub id: Id<TopicWithTitleHistory>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TopicWithTitleHistory);
+
+impl Callbacks for TopicWithTitleHistory {
+    fn after_commit(&self, op: Op) {
+        let name = match op {
+            Op::Create => "Created",
+            Op::Update => "Updated",
+            _ => "Destroyed",
+        };
+        let title = self.title.as_deref().map_or("nil".to_owned(), |t| format!("{t:?}"));
+        HISTORY.with(|h| h.borrow_mut().push(format!("{name} (title = {title})")));
+    }
+}

@@ -179,7 +179,7 @@ pub mod __private {
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
         decode_key, owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
-        NoInverse, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
+        NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,
     };
     pub use crate::model::StiWithin;
@@ -203,7 +203,7 @@ pub mod __private {
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
     pub use crate::write::{
-        count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
+        count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, valid_record_in, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,

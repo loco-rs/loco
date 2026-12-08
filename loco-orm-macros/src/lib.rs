@@ -308,6 +308,9 @@ struct ModelArgs {
     constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
+    /// `enumerate_columns_in_select_statements`).
+    enumerate_columns: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
@@ -495,6 +498,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         composite: Vec::new(),
         constraints: Vec::new(),
         callbacks: false,
+        enumerate_columns: false,
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
@@ -522,6 +526,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
+            ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
             ("hooks", Meta::Path(_)) => {
                 return Err(Error::new(
                     meta.span(),
@@ -700,7 +705,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -2615,6 +2620,8 @@ struct Generator<'a> {
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
     callbacks: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
+    enumerate_columns: bool,
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
@@ -2667,6 +2674,7 @@ impl<'a> Generator<'a> {
                 .collect(),
             writable: !args.view,
             callbacks: args.callbacks,
+            enumerate_columns: args.enumerate_columns,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
@@ -3172,6 +3180,37 @@ impl<'a> Generator<'a> {
             .iter()
             .filter(|r| r.touch)
             .map(|relation| {
+                // A relation with `touch` and `counter_cache` (D262): the counter `UPDATE` carries
+                // the stamp, so this touch runs only for a write that moves no counter.
+                let merged = relation.kind == RelationKind::BelongsTo
+                    && relation.counter_cache.is_some()
+                    && relation.foreign_key_rest.is_empty();
+                let fk_of = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let moved = if !merged {
+                    quote!(false)
+                } else if let Some(fty) = relation
+                    .primary_key
+                    .as_ref()
+                    .and_then(|_| self.fields.iter().find(|f| f.ident == fk_of).map(|f| f.ty.clone()))
+                {
+                    quote! {
+                        __old.is_some_and(|old| {
+                            #p::KeyField::<#fty>::key_option(&old.#fk_of) != #p::KeyField::<#fty>::key_option(&self.#fk_of)
+                        })
+                    }
+                } else {
+                    let target = &relation.target;
+                    quote! {
+                        __old.is_some_and(|old| {
+                            #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk_of)
+                                != #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk_of)
+                        })
+                    }
+                };
+                let body = (|| -> Tokens {
                 if relation.kind != RelationKind::BelongsTo {
                     let (module, rname) = (&self.module, &relation.name);
                     return quote! {
@@ -3229,6 +3268,12 @@ impl<'a> Generator<'a> {
                     )
                     .await?;
                 }
+                })();
+                if merged {
+                    quote! { if !(__counted || #moved) { #body } }
+                } else {
+                    body
+                }
             })
             .chain(self.fields.iter().filter_map(|field| {
                 let FieldKind::Morph(morph) = &field.kind else {
@@ -3285,7 +3330,7 @@ impl<'a> Generator<'a> {
                         }
                     }
                 });
-                Some(quote! {
+                let body = quote! {
                     {
                         let __current = #current;
                         let __previous = #previous;
@@ -3298,6 +3343,13 @@ impl<'a> Generator<'a> {
                             _ => {}
                         }
                     }
+                };
+                Some(if morph.counter_cache.is_some() {
+                    quote! {
+                        if !(__counted || __old.is_some_and(|old| old.#ident != self.#ident)) { #body }
+                    }
+                } else {
+                    body
                 })
             }))
             .collect::<Vec<_>>();
@@ -3314,6 +3366,15 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                let touch_cols = if relation.touch {
+                    match &relation.touch_column {
+                        Some(col) => quote! { &[#p::column_name(<#target>::#col)] },
+                        None => quote! { &[] },
+                    }
+                } else {
+                    quote! { &[] }
+                };
+                let merged = relation.touch;
                 if !relation.foreign_key_rest.is_empty() {
                     let new = composite_fk_key(&p, relation, quote!(self));
                     let was = composite_fk_key(&p, relation, quote!(__old));
@@ -3344,17 +3405,24 @@ impl<'a> Generator<'a> {
                             let __column = #p::counter_column::<#target, _>(<#target>::#column);
                             let __key = #p::column_name(<#target>::#pk);
                             let __new = #p::KeyField::<#fty>::key_option(&self.#fk);
+                            let __count_on = |__k: ::core::option::Option<#fty>, __d: i64| async move {
+                                if __merge && #merged {
+                                    #p::count_parent_on_touch::<#target, #fty, _>(__column, __key, __k, __d, #touch_cols, db).await
+                                } else {
+                                    #p::count_parent_on::<#target, #fty, _>(__column, __key, __k, __d, db).await
+                                }
+                            };
                             match (__delta, __old) {
                                 (0, ::core::option::Option::Some(__old)) => {
                                     let __was = #p::KeyField::<#fty>::key_option(&__old.#fk);
                                     if __was != __new {
-                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __was, -1, db).await?;
-                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, 1, db).await?;
+                                        __count_on(__was, -1).await?;
+                                        __count_on(__new, 1).await?;
                                     }
                                 }
                                 (0, ::core::option::Option::None) => {}
                                 (__sign, _) => {
-                                    #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, i64::from(__sign), db).await?;
+                                    __count_on(__new, i64::from(__sign)).await?;
                                 }
                             }
                         }
@@ -3364,17 +3432,24 @@ impl<'a> Generator<'a> {
                     {
                         let __column = #p::counter_column::<#target, _>(<#target>::#column);
                         let __new = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk);
+                        let __count = |__k: ::core::option::Option<<#target as #p::Keyed>::Key>, __d: i64| async move {
+                            if __merge && #merged {
+                                #p::count_parent_touch::<#target, _>(__column, __k, __d, #touch_cols, db).await
+                            } else {
+                                #p::count_parent::<#target, _>(__column, __k, __d, db).await
+                            }
+                        };
                         match (__delta, __old) {
                             (0, ::core::option::Option::Some(__old)) => {
                                 let __was = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&__old.#fk);
                                 if __was != __new {
-                                    #p::count_parent::<#target, _>(__column, __was, -1, db).await?;
-                                    #p::count_parent::<#target, _>(__column, __new, 1, db).await?;
+                                    __count(__was, -1).await?;
+                                    __count(__new, 1).await?;
                                 }
                             }
                             (0, ::core::option::Option::None) => {}
                             (__sign, _) => {
-                                #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
+                                __count(__new, i64::from(__sign)).await?;
                             }
                         }
                     }
@@ -3388,6 +3463,8 @@ impl<'a> Generator<'a> {
                 let column = morph.counter_cache.as_ref()?;
                 let ident = &field.ident;
                 let key_enum = &morph.key_enum;
+                let morph_touch = morph.touch;
+                let touch_columns = &morph.touch_columns;
                 let arms = |delta: Tokens| {
                     morph
                         .targets
@@ -3396,13 +3473,24 @@ impl<'a> Generator<'a> {
                             let (variant, ty) = (&target.variant, &target.ty);
                             quote! {
                                 #key_enum::#variant(__id) => {
-                                    #p::count_parent::<#ty, _>(
-                                        #p::counter_column::<#ty, _>(<#ty>::#column),
-                                        ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
-                                        #delta,
-                                        db,
-                                    )
-                                    .await?;
+                                    if __merge && #morph_touch {
+                                        #p::count_parent_touch::<#ty, _>(
+                                            #p::counter_column::<#ty, _>(<#ty>::#column),
+                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                            #delta,
+                                            &[#(#p::column_name(<#ty>::#touch_columns)),*],
+                                            db,
+                                        )
+                                        .await?;
+                                    } else {
+                                        #p::count_parent::<#ty, _>(
+                                            #p::counter_column::<#ty, _>(<#ty>::#column),
+                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                            #delta,
+                                            db,
+                                        )
+                                        .await?;
+                                    }
                                 }
                             }
                         })
@@ -3513,6 +3601,51 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let counted_parents: Vec<Tokens> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::BelongsTo)
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let target = &relation.target;
+                Some(vec![quote! {
+                    (
+                        <#target as #p::Model>::TABLE,
+                        #p::counter_column::<#target, _>(<#target>::#column),
+                    )
+                }])
+            })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                Some(
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let ty = &target.ty;
+                            quote! {
+                                (
+                                    <#ty as #p::Model>::TABLE,
+                                    #p::counter_column::<#ty, _>(<#ty>::#column),
+                                )
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }))
+            .flatten()
+            .collect();
+        let counted_fn = (!counted_parents.is_empty()).then(|| {
+            quote! {
+                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                    ::std::vec![#(#counted_parents),*]
+                }
+            }
+        });
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
@@ -3520,6 +3653,7 @@ impl<'a> Generator<'a> {
                     &self,
                     __old: ::core::option::Option<&Self>,
                     __delta: i8,
+                    __merge: bool,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -3559,6 +3693,7 @@ impl<'a> Generator<'a> {
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
+                    __counted: bool,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -3953,6 +4088,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let enumerate_columns = self.enumerate_columns;
         let record_ts = !self.no_record_timestamps;
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
@@ -4100,6 +4236,7 @@ impl<'a> Generator<'a> {
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
 
@@ -4117,6 +4254,7 @@ impl<'a> Generator<'a> {
                 #address
                 #touches
                 #counts
+                #counted_fn
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
@@ -4326,6 +4464,15 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Morph(morph) => {
                     items.push(self.morph_marker(field, morph));
+                    // A polymorphic `belongs_to` declares no `inverse_of` (Rails' own
+                    // `has_inverse?` is false for it): the marker answers the reflection.
+                    items.push(quote! {
+                        impl #p::Reflected for #ident {
+                            fn __has_inverse(&self) -> bool {
+                                false
+                            }
+                        }
+                    });
                     let marker = format_ident!("__{}_is_set", ident.unraw());
                     let message = format!(
                         "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
@@ -4911,12 +5058,16 @@ impl<'a> Generator<'a> {
                 (RelationKind::HasMany, _) => "has_many",
                 (RelationKind::Habtm, _) => "has_and_belongs_to_many",
             };
-            let inv = if let Some(inverse) = &relation.inverse_of {
-                if relation.through.is_some() || relation.morph_as.is_some() {
+            let inv = if relation.morph_as.is_some() && relation.through.is_none() {
+                // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
+                // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
+                quote!(#p::PolymorphicInverse)
+            } else if let Some(inverse) = &relation.inverse_of {
+                if relation.through.is_some() {
                     return Err(Error::new(
                         inverse.span(),
-                        "`inverse_of` does not combine with `through` or `as`: a through or \
-                         polymorphic relation has no single row to hand back (D110)",
+                        "`inverse_of` does not combine with `through`: a through relation has \
+                         no single row to hand back (D110)",
                     ));
                 }
                 let Some(target_module) = module_of(target) else {

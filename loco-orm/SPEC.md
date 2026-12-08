@@ -136,6 +136,7 @@ reports drift instead.
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(enumerate_columns)]` | `to_sql_inline` lists every column (`"posts"."id", "posts"."title", ..`) where a full-column read is otherwise written `"posts".*` (Rails `enumerate_columns_in_select_statements`, D260); the statement sent is unchanged | off |
 | `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
@@ -814,7 +815,8 @@ joins any model on any condition whose scope is within the extended scope — th
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
 but only the target enters the scope; join an intermediate model itself to filter on
-it. Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
+it. `join_unscoped(rel)` is the same `INNER` join without the target's `default_scope` (an STI `type IN` and the soft-delete term stay; there is no `left_join_unscoped`, the unscoped join is always `INNER`); `related_unscoped(rel)` and `with(rel.unscoped())` do the same for a read and an include (D262, Rails `Klass.unscoped { Post.joins(:assoc) }`).
+Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
 and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus use and is left out until one appears.
 
 A model joined to itself needs an alias, declared once:
@@ -844,7 +846,7 @@ scopes are `fn recent(q: Query<Post>) -> Query<Post>` applied with `.scope(recen
 There is no registry and no macro. Rails: `scope :published, -> { … }` adds a class
 method at run time; a Rust associated function already is one.
 
-A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::without_loads()` drop it, and a default scope may join through `requery` (D246). Soft delete is built in (§6.7).
+A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::unscope_loads()` drop it, and a default scope may join through `requery` (D246). Soft delete is built in (§6.7).
 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
@@ -1245,7 +1247,7 @@ through the relation carry a copy of the row they were loaded through in that re
 so `comment.post()` after `Post::query().with(Post::comments)` reads from memory, with no
 statement and no lazy load. The slot is filled when the inverse reaches one row (a `belongs_to`
 or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_inversing` is off
-by default). It does not combine with `through` or `as`. The other model's relation is named
+by default). It does not combine with `through`. On an `as =` relation it is declarative (D264 round 3: `has_inverse` true, nothing seeded, `PolymorphicInverse`); a `#[morph_to]` declares none. The other model's relation is named
 explicitly, since a macro cannot see another model's declarations: there is no automatic
 detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
 A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
@@ -1315,7 +1317,11 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
 
+`Graph::mark_for_destruction()` marks a never-saved record's graph for destruction when attached to another graph (Rails `mark_for_destruction`); `validate_presence_of` / `validate_absence_of` ignore marked targets (D264 round 3).
+
 `Graph::belongs_to_both(R1, R2, x)` attaches one new parent to two `belongs_to` of the same model (saved once, its key in both foreign keys); `Graph::belongs_to_morph(field, x)` attaches the parent of a `#[morph_to]` field (saved first, kind and key written) (D186).
+
+- AW round 3 (D252): `Model::__counted_parents()` (the `belongs_to` and `morph_to` counters the child maintains) lets a `has_many` `counter_cache` move the owner's counter on `create`, `delete`, `destroy`, `clear` and `delete_all` (`push` not wired), unless the child already moves that column. `Deferred` carries `(model type, key)` and the op; at commit one entry per record survives (the last write's callbacks, a create stays a create, a delete wins), as Rails keys class and id (§12.16).
 
 ### 5.2.4 Nested attributes (D124)
 
@@ -1325,7 +1331,7 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation, `Graph::detach(rel, shape)` takes back an unsaved attached create shape; `Member::New(values)` carries the columns of a record with no row (`values.get(Column)`) (D209).
 
-`assoc(rel).set_over(held, target, db)` is `set` for a `has_one` owner that already holds its target (Rails `firm.account = account` over a loaded `firm.account`): `held` is the held record (`None`: loaded, and there is none). The same row sends nothing; another row replaces `held` as `dependent` says and is then saved, with no read of the current target (D252). `Callbacks::before_delete_in(&self, db)` is `before_delete` with the delete's executor, so the hook can read associations; `Err` stops the delete (D252).
+`assoc(rel).set_over(held, target, db)` is `set` for a `has_one` owner that already holds its target (Rails `firm.account = account` over a loaded `firm.account`): `held` is the held record (`None`: loaded, and there is none). The same row sends nothing; another row replaces `held` as `dependent` says and is then saved, with no read of the current target (D252). `assoc(rel).clear_over(held, db)` is `= nil` over a held target (`None`: sends nothing, `false`; `Some`: the `dependent` runs on that record, no read of it). `Callbacks::before_delete_in(&self, db)` is `before_delete` with the delete's executor, so the hook can read associations; `Err` stops the delete (D252).
 
 ### 5.2.3 Collection operations (D115)
 
@@ -1581,9 +1587,11 @@ impl<M: Writable> InsertMany<M> {
     pub async fn run<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<u64>;            // rows inserted
     pub async fn returning<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M>>;   // in input order
     pub async fn returning_keys<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn returning_with<P: Projection<M, I>, I, E: Executor + Suits<MultiStatement>>(self, p: P, db: &E) -> Result<Vec<P::Output>>;  // RETURNING upper(name), ... (D278)
 }
 impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
+    pub fn on_conflict_expr<X: IntoExpr<Scope = M>>(self, target: X) -> UpsertOn<M, Pending, R>;  // ON CONFLICT (lower(external_id)): an expression index (D278)
 }
 impl<M: Writable, S, R> UpsertOn<M, S, R> {
     pub fn target_where<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>;  // partial unique index predicate
@@ -1882,6 +1890,8 @@ separate feature (§5.1).
 ### 6.6.1 Queued parent touches (D262)
 
 `belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
+
+A `belongs_to` or `#[morph_to]` with both `touch` and `counter_cache` (`counter-touch-merge`, D262) is one `UPDATE` for the counter, the `updated_at` stamp, the named touch column and the parent's `#[lock_version]` bump (Rails' `update_counters(.., touch:)`): a create, a delete, or an update that moves the reference sends it for each parent it counts, and the touch of that write is not sent again. An update that moves no counter still touches alone. A parent with callbacks to run, or one inside `no_touching`, keeps the touch and the counter as two statements (touch first); a relation with a composite key keeps two statements.
 
 ### 6.7 Soft delete
 
@@ -3271,6 +3281,11 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 60 | `store_accessor` generates `color`, `color_changed?`, `color_was`, `color_change`, `saved_change_to_color`, `color_before_last_save` by string key; `filter_attributes` is mutable class state on `Base` and on each model | a typed `Key` const per accessor and six methods taking it; `filter_attributes` is a macro argument per model plus one process-wide default set through a guard (D254) | a key is a field of the typed document, a column is a constant; per-model state is static, so a Rails test that assigns and resets a model's filters uses a second model over the table |
 | 61 | `customer.address = nil` on an aggregate without `allow_nil` and `customer.fullname = "x"` with no `converter:` raise `NoMethodError` at run time; `title?` is a method generated per attribute | `compose_none::<V>()` needs `ComposedNil`, `compose_from` needs `Convert<M, In>`: both are compile errors; `row.predicate(Topic::title)` takes the typed column (D254) | the value object's contract is a trait, and a column is a marker, never a name |
 | 62 | `enum :rating, { low: 0.0, medium: 0.5 }` and `attribute :status, default: 2` are macro calls keyed by names | `#[db_enum(float)]` with `#[stored(0.5)]` per variant, and `#[column(initial = f)]` for the default (D322) | the stored value is declared where the variant is, and a default is a function |
+| 36 | an unconstrained `decimal` keeps every digit, and a created record holds the assigned `BigDecimal` | on SQLite an unconstrained `decimal` is stored as REAL, so the value read back (and a created record's, which is read back) is the float's shortest form (D260, `sqlite-real-decimal-readback`) | SQLite has no exact decimal type; PostgreSQL's `numeric` keeps every digit |
+| 90 | `record.id = 2; save!` rewrites a primary key, `UPDATE … WHERE id = <id_in_database>` | a changeset has no key setter: a record's key is its identity, so a key never changes through `update`; move a row with `update_all` (D278) | an in-memory record, its loaded relations and every foreign key that points at it would all go stale at once |
+| 91 | a failed `save` leaves the unsaved record with its `changed` list (`pirate.save` → false; `pirate.changed == ["parrot_id"]`) | `create` and `update` consume the shape or changeset and return `Err`; keep what you need with `.clone()` first, and a changeset on a stored row reads `changed()` as before (D278) | there is no half-saved object: a new record is not a row, and a value that was consumed cannot be read afterwards |
+| 92 | a model's schema is read from the database at first use and cached (`schema_cache`, `load_schema!`, `assert_no_queries(include_schema: true)`); a scope may name a table that does not exist yet | the schema is the `#[model]` struct, so there is nothing to load, cache or load lazily; `DatabaseTasks::dump_schema_cache` / `clear_schema_cache` remain for a file a tool may read (D250); a scope is a function evaluated at call time (D278) | follows row 1: the compile-time struct replaces run-time discovery, so no query reads a schema and no cache can be stale |
+| 45 | `touch_later` queues every parent touch for the end of the transaction, whatever callbacks the parent has | a parent with no callbacks queues its touch (`Executor::__later`, D219/D262); a parent with `before_save`/`after_*` hooks or its own `touch` parents is touched at once, inside the write's statements | the touch must run the parent's callbacks and touch its own parents; routing that behind the write's other statements would reorder every verified touch row (D290) |
 
 ---
 
@@ -3420,6 +3435,8 @@ A relation scope's `unscope(column)` / `unscope(Clause::Where)` acts on the targ
 
 A `has_many … through` that names `counter_cache = col` keeps that count of the owner for a `dependent` unlink (HT, D202, guide §105): a `delete` / `destroy` with `dependent = delete` (Rails `dependent: :destroy`) or `dependent = nullify` takes the join rows off `col`; any other unlink (`delete`, `clear`, `replace`) takes the join model's own `belongs_to` / `#[morph_to]` counters down, as Rails' `delete_all` plus `update_counter` does. A through over a polymorphic source (`source_type`) writes the target's type next to its key in the join row (`create`, `push`, `replace`, `delete` find only the join rows of that type); a relation scope that unscopes a column (`-> { unscope(where: :skimmer) }`) takes the target's default-scope conditions on it off the link, and one that unscopes `:order` drops the order of the links before it; `distinct.sum(col)` / `distinct.average(col)` are `SUM(DISTINCT col)` / `AVG(DISTINCT col)`.
 A relation scope that calls `reorder` replaces the order the link already has (the target's default scope) in `related`, `with` and every other reader of the link; `order_by` in a scope still adds a term after it (D203, guide §106).
+
+A nested `eager_load` whose tree reads a table the statement already reads (not the root) joins it under Rails' `alias_tracker` name, `<relation plural name>_<parent table>` and then `_2`, `_3` (EP D248 r6, guide §136): each include reads its columns and match marker from its own alias; typed columns keep naming the first visit; a repeat of the root table stays `Unsupported` (use `eager_load_as`).
 
 `Query::eager_load_as::<A, R, _>(rel)` (D214, guide §114) is `eager_load` of a single-link relation whose target table the query already reads: the target is `LEFT JOIN`ed under the alias type `A` (`A: TableAlias<Model = R::Target>`), its columns and match marker are read from the alias, and `A::col(..)` names it in filters. A relation scope that joins is read by `with`, `related`, `exists`, `join` and `eager_load` (D214): preload and `exists` keep the scope's conditions in `WHERE`; `join` / `eager_load` keep the conditions on the link's table in its `ON` and write the rest in the `ON` of the scope's last join (Rails `JoinAssociation`); a scope join over a table the statement already reads is `Unsupported`; `dependent` / write paths refuse scope joins.
 

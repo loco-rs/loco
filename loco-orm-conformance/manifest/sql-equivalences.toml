@@ -7028,6 +7028,246 @@ rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "s
 loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'
 
 [[equivalent]]
+test = "relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation"
+key = "L371"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = 'SELECT "posts" . * FROM "posts" WHERE ( 1 = 0 ) AND ABS ( "posts" . "tags_count" ) = 0'
+loco = 'SELECT "posts" . "id", "posts" . "author_id", "posts" . "title", "posts" . "body", "posts" . "type", "posts" . "legacy_comments_count", "posts" . "taggings_with_delete_all_count", "posts" . "taggings_with_destroy_count", "posts" . "tags_count", "posts" . "indestructible_tags_count", "posts" . "tags_with_destroy_count", "posts" . "tags_with_nullify_count", "posts" . "deleted_at" FROM "posts" WHERE ABS ( "posts" . "tags_count" ) = ? AND ( 1 = 0 )'
+
+[[equivalent]]
+test = "relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation"
+key = "L371"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = 'SELECT "posts" . * FROM "posts" WHERE ( 1 = 0 ) AND ABS ( "posts" . "tags_count" ) = 0'
+loco = 'SELECT "posts" . "id", "posts" . "author_id", "posts" . "title", "posts" . "body", "posts" . "type", "posts" . "legacy_comments_count", "posts" . "taggings_with_delete_all_count", "posts" . "taggings_with_destroy_count", "posts" . "tags_count", "posts" . "indestructible_tags_count", "posts" . "tags_with_destroy_count", "posts" . "tags_with_nullify_count", "posts" . "deleted_at" FROM "posts" WHERE ABS ( "posts" . "tags_count" ) = $1 AND ( 1 = 0 )'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L590"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L590"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L591"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L591"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L592"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L592"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L593"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L593"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L594"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L594"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L595"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L595"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L596"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L596"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L597"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L597"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L598"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L598"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L599"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L599"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L600"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L600"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L601"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L601"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L602"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
+key = "L602"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "associations__has_one_associations__test_has_one_transaction"
+key = "L724"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "companies".* FROM "companies" WHERE "companies"."id" = ? LIMIT ?'
+loco = 'SELECT "companies"."id", "companies"."type", "companies"."firm_id", "companies"."firm_name", "companies"."name", "companies"."client_of", "companies"."rating", "companies"."account_id", "companies"."description", "companies"."status" FROM "companies" WHERE "companies"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records"
+key = "L2779"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , 0 ) - ? WHERE \"posts\" . \"id\" = ?"
+loco = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , ? ) - ? WHERE \"posts\" . \"id\" = ?"
+
+[[equivalent]]
 test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
 key = "L899"
 dialect = "all"
@@ -7050,6 +7290,86 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal+on-term-order"
 rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
 loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
+
+[[equivalent]]
+test = "autosave_association__test_should_not_resave_destroyed_association"
+key = "L1366"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+unqualified-column"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 19 ORDER BY \"birds\" . ID ASC"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
+
+[[equivalent]]
+test = "autosave_association__test_should_not_resave_destroyed_association"
+key = "L1366"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+unqualified-column"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 20 ORDER BY \"birds\" . ID ASC"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L504"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"tags\" . * FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = 2 AND \"taggings\" . \"taggable_type\" = 'Post'"
+loco = "SELECT \"tags\" . \"id\" , \"tags\" . \"name\" , \"tags\" . \"taggings_count\" FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = ? AND \"taggings\" . \"taggable_type\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L504"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"tags\" . * FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = 2 AND \"taggings\" . \"taggable_type\" = 'Post'"
+loco = "SELECT \"tags\" . \"id\" , \"tags\" . \"name\" , \"tags\" . \"taggings_count\" FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\" . \"id\" = \"taggings\" . \"tag_id\" WHERE \"taggings\" . \"taggable_id\" = ? AND \"taggings\" . \"taggable_type\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L529"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"vertices\" . * FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = 1"
+loco = "SELECT \"vertices\" . \"id\" , \"vertices\" . \"label\" FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = ?"
+
+[[equivalent]]
+test = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
+key = "L529"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"vertices\" . * FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = 1"
+loco = "SELECT \"vertices\" . \"id\" , \"vertices\" . \"label\" FROM \"vertices\" INNER JOIN \"edges\" ON \"vertices\" . \"id\" = \"edges\" . \"sink_id\" WHERE \"edges\" . \"source_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L574"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L576"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L574"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+
+[[equivalent]]
+test = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
+key = "L576"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
+loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
 
 [[equivalent]]
 test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"

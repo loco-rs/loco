@@ -16,6 +16,7 @@ use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
+use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::assoc::q3::Relation;
@@ -572,11 +573,14 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
-    // Rails L287: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L287: a new row built through the association starts from the link's scope. Rails
+    // builds from `Author.new`; an association handle needs a stored owner, and the scope's
+    // default does not depend on it.
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let post = author.assoc(ScAuthor::thinking_posts).build(PlainPost::new());
+    check("L291", &post.get(PlainPost::title));
 }
 
 #[tokio::test]
@@ -753,21 +757,65 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
 ) {
-    // Rails L1457: has-many-counter-live
-    if gap("has-many-counter-live") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-live");
+    // `post.update_columns(taggings_with_delete_all_count: post.tags_count)`, then
+    // `assert_difference "post.reload.taggings_with_delete_all_count", -1 { post.taggings_with_delete_all.delete(first) }`:
+    // the has_many names its own counter (the child's belongs_to moves `tags_count`, not this
+    // column), so the delete moves it by the number of rows taken out.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = post
+        .clone()
+        .change()
+        .taggings_with_delete_all_count(post.tags_count)
+        .update(&tx)
+        .await
+        .unwrap();
+    let first = post
+        .related(CountedTaggedPost::taggings_with_delete_all)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_delete_all_count;
+    post.assoc(CountedTaggedPost::taggings_with_delete_all)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
+    let after = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_delete_all_count;
+    check("L1461", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy(
 ) {
-    // Rails L1466: has-many-counter-live
-    if gap("has-many-counter-live") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-live");
+    // `post.update_columns(taggings_with_destroy_count: post.tags_count)`, then
+    // `assert_difference "post.reload.taggings_with_destroy_count", -1 { post.taggings_with_destroy.delete(first) }`:
+    // the has_many names its own counter (the child's belongs_to moves `tags_count`, not this
+    // column), so the delete moves it by the number of rows taken out.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = post
+        .clone()
+        .change()
+        .taggings_with_destroy_count(post.tags_count)
+        .update(&tx)
+        .await
+        .unwrap();
+    let first = post
+        .related(CountedTaggedPost::taggings_with_destroy)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_destroy_count;
+    post.assoc(CountedTaggedPost::taggings_with_destroy)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
+    let after = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_destroy_count;
+    check("L1470", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
 
 #[tokio::test]
@@ -907,11 +955,25 @@ async fn associations__has_many_associations__test_dont_call_save_callbacks_twic
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
 ) {
-    // Rails L2772: has-many-counter-live
-    if gap("has-many-counter-live") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-live");
+    // `post.taggings_with_delete_all.delete_all` on an unloaded collection: one DELETE and one
+    // counter UPDATE, the members never read (Rails: `assert_queries_count(2)`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let n = post
+        .related(CountedTaggedPost::taggings_with_delete_all)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L2775", &(n > 0));
+    let (out, sql) = capture(async {
+        post.assoc(CountedTaggedPost::taggings_with_delete_all)
+            .delete_all(Dependent::DeleteAll, &tx)
+            .await
+    })
+    .await;
+    out.unwrap();
+    check_sql("L2779", &sql);
 }
 
 #[tokio::test]
@@ -1006,11 +1068,22 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
 #[tokio::test]
 async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
 ) {
-    // Rails L2895: has-many-counter-live
-    if gap("has-many-counter-live") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-live");
+    // `DefaultRejectedTopic.create approved: true`, then `topic.approved_replies.create!` moves
+    // the topic's `replies_count` by one although its default scope hides approved topics.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = HmRejectedTopic::new().approved(true).create(&tx).await.unwrap();
+    let before = HmRejectedTopic::unscoped().find(*topic.id.get(), &tx).await.unwrap().replies_count;
+    let (out, _sql) = capture(async {
+        topic
+            .assoc(HmRejectedTopic::approved_replies)
+            .create(HmApprovedReply::new(), &tx)
+            .await
+    })
+    .await;
+    out.unwrap();
+    let after = HmRejectedTopic::unscoped().find(*topic.id.get(), &tx).await.unwrap().replies_count;
+    check("L2898/1:assert_equal", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
 
 #[tokio::test]

@@ -209,6 +209,166 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
 
 pub use crate::ast::Clause;
 
+/// What [`Query::eager_load`] takes: a relation (with its soft-delete ask), or `()` (an empty
+/// list, Rails `eager_load([])`) that loads nothing.
+#[doc(hidden)]
+pub trait EagerArg<S, L, I> {
+    /// The scope after the join.
+    type Inner;
+    /// The loads after adding this one.
+    type Out;
+    #[doc(hidden)]
+    fn apply(&self, ast: &mut SelectAst);
+    #[doc(hidden)]
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out;
+}
+
+/// Witness: a relation spec.
+#[doc(hidden)]
+pub struct EagerRel<I>(PhantomData<fn() -> I>);
+
+impl<S, L, I, E> EagerArg<S, L, EagerRel<I>> for E
+where
+    E: crate::load::EagerSpec,
+    E::Include: crate::load::Load<<E::Rel as Relation>::Source>,
+    <E::Rel as Relation>::Source: Within<S, I>,
+    S: Scope,
+{
+    type Inner = E::Scope<S>;
+    type Out = (E::Include, L);
+
+    fn apply(&self, ast: &mut SelectAst) {
+        let (deleted, unsupported) = self.__spec();
+        if unsupported {
+            ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        if <E::Rel as Relation>::OWNER_SCOPED {
+            ast.invalid = Some(format!(
+                "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                <E::Rel as Relation>::NAME
+            ));
+        }
+        let _ = deleted;
+    }
+
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
+        let include = self.__into_include();
+        crate::load::Load::eager_joins(&include, ast, None);
+        (include, loads)
+    }
+}
+
+impl<S, L> EagerArg<S, L, ()> for () {
+    type Inner = S;
+    type Out = L;
+
+    fn apply(&self, _ast: &mut SelectAst) {}
+
+    fn loads(self, loads: L, _ast: &mut SelectAst) -> L {
+        loads
+    }
+}
+
+/// What [`Query::optimizer_hints`] and [`Query::annotate`] take: one string, or `()` (an empty list) that adds none.
+pub trait Hints {
+    #[doc(hidden)]
+    fn apply(self, ast: &mut SelectAst);
+    #[doc(hidden)]
+    fn annotate(self, ast: &mut SelectAst);
+}
+
+impl Hints for &'static str {
+    fn apply(self, ast: &mut SelectAst) {
+        ast.optimizer_hint(self);
+    }
+
+    fn annotate(self, ast: &mut SelectAst) {
+        ast.annotate(self);
+    }
+}
+
+impl Hints for () {
+    fn apply(self, _ast: &mut SelectAst) {}
+
+    fn annotate(self, _ast: &mut SelectAst) {}
+}
+
+/// What [`Query::references`] takes: a relation, or `()` (an empty list).
+pub trait References {}
+
+impl References for () {}
+impl<R: Relation> References for R {}
+
+/// What [`Query::join`] and [`Query::left_join`] take: a relation, or `()` (an empty list,
+/// Rails `joins([])`) that joins nothing.
+#[doc(hidden)]
+pub trait JoinArg<S, I> {
+    /// The scope after an inner join.
+    type Inner;
+    /// The scope after a left join.
+    type Outer;
+    #[doc(hidden)]
+    fn apply(self, ast: &mut SelectAst, left: bool);
+}
+
+/// Witness: a relation.
+#[doc(hidden)]
+pub struct JoinRel<I>(PhantomData<fn() -> I>);
+
+impl<S, I, R> JoinArg<S, JoinRel<I>> for R
+where
+    R: Relation,
+    R::Source: Within<S, I>,
+    S: Scope,
+{
+    type Inner = S::Plus<R::Target>;
+    type Outer = S::Plus<Opt<R::Target>>;
+
+    fn apply(self, ast: &mut SelectAst, left: bool) {
+        ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(ast, left, true, None, None, None);
+    }
+}
+
+impl<S> JoinArg<S, ()> for () {
+    type Inner = S;
+    type Outer = S;
+
+    fn apply(self, _ast: &mut SelectAst, _left: bool) {}
+}
+
+/// What [`Query::with`] takes: a preload, or `()` (an empty list) that loads nothing.
+#[doc(hidden)]
+pub trait PreloadArg<M: Model, L, I> {
+    /// The loads after adding this one.
+    type Out;
+    #[doc(hidden)]
+    fn add(self, loads: L) -> Self::Out;
+}
+
+/// Witness: a preload.
+#[doc(hidden)]
+pub struct PreloadOne;
+
+impl<M: Model, L, P: Preload<M>> PreloadArg<M, L, PreloadOne> for P {
+    type Out = (P::Spec, L);
+
+    fn add(self, loads: L) -> (P::Spec, L) {
+        (self.into_load(), loads)
+    }
+}
+
+impl<M: Model, L> PreloadArg<M, L, ()> for () {
+    type Out = L;
+
+    fn add(self, loads: L) -> L {
+        loads
+    }
+}
+
 /// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
 /// tuple of those.
 pub trait Unscope {
@@ -257,6 +417,11 @@ macro_rules! unscope_tuple {
         }
     };
 }
+/// An empty list (`unscope([])`): nothing is removed.
+impl Unscope for () {
+    fn apply(self, _ast: &mut SelectAst) {}
+}
+
 unscope_tuple!(A);
 unscope_tuple!(A, B);
 unscope_tuple!(A, B, C);
@@ -377,6 +542,14 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
+    /// single-table-inheritance subtype and the soft-delete term stay).
+    #[must_use]
+    pub(crate) fn unscoped_default(mut self) -> Self {
+        crate::load::lift_default_scope::<M>(&mut self.ast);
+        self
+    }
+
     /// The query reading soft-deleted rows too (the internal form of `with_deleted`).
     #[must_use]
     pub(crate) fn lifted(mut self) -> Self {
@@ -475,18 +648,6 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
-    /// The query without any relation to load (Rails `unscope(:includes)` / `unscope(:preload)`),
-    /// the model's `default_load` list included (D246).
-    #[must_use]
-    pub fn without_loads(self) -> Query<M, S, ()> {
-        Query {
-            ast: self.ast,
-            loads: (),
-            create_with: self.create_with,
-            _marker: PhantomData,
-        }
-    }
-
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
@@ -527,8 +688,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Repeats are dropped, a merge appends the other query's hints, and the comment
     /// delimiters inside a hint are spaced apart or stripped as `annotate` does.
     #[must_use]
-    pub fn optimizer_hints(mut self, hint: &'static str) -> Self {
-        self.ast.optimizer_hint(hint);
+    pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
+        hint.apply(&mut self.ast);
         self
     }
 
@@ -537,9 +698,31 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// query's notes. `/*` and `*/` inside the note are spaced apart (`/ *`, `* /`), and a
     /// comment's own delimiters are stripped, as Rails does.
     #[must_use]
-    pub fn annotate(mut self, note: &'static str) -> Self {
-        self.ast.annotate(note);
+    pub fn annotate<A: Hints>(mut self, note: A) -> Self {
+        note.annotate(&mut self.ast);
         self
+    }
+
+    /// Name a table the query refers to (Rails `references`). Loading here is explicit
+    /// (`with` preloads, `eager_load` joins), so no table is promoted from a string and
+    /// this changes nothing; `()` is the empty list, as in Rails `references([])`.
+    #[must_use]
+    pub fn references<R: References>(self, _tables: R) -> Self {
+        self
+    }
+
+    /// Replace the select list of a whole-row query (Rails `reselect`); `()` keeps it.
+    #[must_use]
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+        M: Model,
+    {
+        let mut selected = self.select(projection);
+        if selected.ast.columns.is_empty() {
+            selected.ast.columns = model_columns::<M>();
+        }
+        selected
     }
 
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
@@ -574,7 +757,15 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
-        self.ast.and_filter(Node::Const(false));
+        // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
+        // statement and the query still sends nothing (D246).
+        self.ast.none = true;
+        let filter = match self.ast.filter.take() {
+            Some(existing) if existing.matches_nothing() => existing,
+            Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),
+            None => Node::NoRows,
+        };
+        self.ast.filter = Some(filter);
         self
     }
 
@@ -703,26 +894,41 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `INNER JOIN` the target of a relation; its columns join the scope.
-    pub fn join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
+    pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
+    where
+        J: JoinArg<S, I>,
+    {
+        relation.apply(&mut self.ast, false);
+        self.rescope()
+    }
+
+    /// `INNER JOIN` the target of a relation without the target's default scope (Rails
+    /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
+    pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
         R::Source: Within<S, I>,
         S: Scope,
     {
         self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
+        );
         self.rescope()
     }
 
     /// `LEFT JOIN` the target of a relation; its columns are nullable in projections.
-    pub fn left_join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    pub fn left_join<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
     where
-        R: Relation,
-        R::Source: Within<S, I>,
-        S: Scope,
+        J: JoinArg<S, I>,
     {
-        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
+        relation.apply(&mut self.ast, true);
         self.rescope()
     }
 
@@ -816,10 +1022,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Load a relation with the rows: one extra statement, and the result type gains
     /// the accessor.
     // TODO(spec §5.3): `with_count`.
-    pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Spec, L)> {
+    pub fn with<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    where
+        P: PreloadArg<M, L, I>,
+    {
         Query {
             ast: self.ast,
-            loads: (preload.into_load(), self.loads),
+            loads: preload.add(self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1060,34 +1269,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
     /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
     /// is not a join and is an error here (use `with`).
-    pub fn eager_load<E, I>(
-        mut self,
-        spec: E,
-    ) -> Query<M, E::Scope<S>, (E::Include, L)>
+    pub fn eager_load<E, I>(mut self, spec: E) -> Query<M, E::Inner, E::Out>
     where
-        E: crate::load::EagerSpec,
-        E::Include: crate::load::Load<<E::Rel as Relation>::Source>,
-        <E::Rel as Relation>::Source: Within<S, I>,
-        S: Scope,
+        E: EagerArg<S, L, I>,
     {
-        let (_, unsupported) = spec.__spec();
-        if unsupported {
-            self.ast.invalid = Some(
-                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
-                    .to_owned(),
-            );
-        }
-        if <E::Rel as Relation>::OWNER_SCOPED {
-            self.ast.invalid = Some(format!(
-                "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
-                <E::Rel as Relation>::NAME
-            ));
-        }
-        let include = spec.__into_include();
-        crate::load::Load::eager_joins(&include, &mut self.ast);
+        spec.apply(&mut self.ast);
+        let loads = spec.loads(self.loads, &mut self.ast);
         Query {
             ast: self.ast,
-            loads: (include, self.loads),
+            loads,
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1663,10 +1853,17 @@ impl<M: Keyed, S, L> Query<M, S, L> {
 /// The rows a relation reaches from the record with key `key`: the target, joined back
 /// along the links, filtered on the first link's column.
 pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    related_query_over::<R>(key, &R::hops())
+}
+
+/// [`related_query`] over links built once: a default scope is a function, and a read applies it
+/// once, however many parts of the statement look at the links (D246).
+fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
     if R::DISABLE_JOINS {
-        return disabled_related_query::<R>(key);
+        return disabled_related_query::<R>(key, hops);
     }
-    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
@@ -1675,13 +1872,33 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }
-    crate::load::apply_scope_shape(&mut ast, &R::hops());
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
     Query {
         ast,
         loads: (),
         create_with: Vec::new(),
         _marker: PhantomData,
     }
+}
+
+/// Rails reads a relation as the target's default scope, then the owner's key, then the link's
+/// own scope (`target_scope.merge!(association_scope)`): move the default scope's terms of a
+/// one-link relation to the front of the `WHERE` (D246).
+pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
+    let [hop] = hops else { return };
+    let Some(lead) = hop.scope.lead.clone() else {
+        return;
+    };
+    let mut rest = ast.filter.take().map(Node::terms).unwrap_or_default();
+    let mut front = Vec::new();
+    for term in lead.terms() {
+        if let Some(at) = rest.iter().position(|t| *t == term) {
+            front.push(rest.remove(at));
+        }
+    }
+    front.extend(rest);
+    ast.filter = Node::from_terms(front);
 }
 
 /// The rows a relation reaches from an owner that is only values (a create shape, Rails'
@@ -1705,16 +1922,15 @@ pub(crate) fn related_query_of_values<R: Relation>(
     // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
     // link) is read as it is from a record.
     match <R::Key as SqlType>::from_bind(&bind) {
-        Some(key) => related_query::<R>(&key),
+        Some(key) => related_query_over::<R>(&key, &hops),
         None => Query::<R::Target>::new().none(),
     }
 }
 
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
-fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
-    let hops = R::hops();
-    let disabled = crate::load::disabled_joins(&hops, key.to_bind());
+fn disabled_related_query<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
+    let disabled = crate::load::disabled_joins(hops, key.to_bind());
     let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
     if let Some(last) = disabled.links.last() {
         ast.order = last.order.clone();
@@ -1733,11 +1949,12 @@ fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
 /// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
 /// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
 pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
-    let mut query = related_query::<R>(key);
+    let hops = R::hops();
+    let mut query = related_query_over::<R>(key, &hops);
     if query.ast.pending == Some(crate::load::OWNER_ONLY) {
         query.ast.pending = None;
     }
-    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    crate::load::apply_owner_shape(&mut query.ast, &hops);
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
@@ -1838,6 +2055,17 @@ macro_rules! projection_tuple {
             }
         }
     };
+}
+
+/// An empty list of expressions (`group([])`, `reselect([])`): nothing is selected or grouped.
+impl<S> Projection<S, ()> for () {
+    type Output = ();
+
+    fn nodes(self, _out: &mut Vec<Node>) {}
+
+    fn decode(_row: &Row, _index: &mut usize) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// `projection_tuple!` for every arity up to the list's length: each step implements the whole
@@ -1991,7 +2219,9 @@ impl<S, T> Select<S, T> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
-        ast.columns = nodes;
+        if !nodes.is_empty() {
+            ast.columns = nodes;
+        }
         Select {
             ast,
             decode: decode_row::<S, I, P>,

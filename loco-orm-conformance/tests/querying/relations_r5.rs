@@ -859,12 +859,23 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
 
 #[tokio::test]
 async fn relations__test_blank_like_arguments_to_query_methods_dont_raise_errors() {
-    // `Topic.order([])`, `group([])`, `includes([])`, `joins([])` ...: an empty list of terms.
-    // `IntoOrder`, `Unscope`, `Projection` and the relation arguments are implemented for one
-    // term or a tuple of them (loco-orm/src/expr.rs, query.rs), never for an empty list.
-    if known_gap(OracleDialect::Sqlite, "blank-args")
-        || known_gap(OracleDialect::Postgres, "blank-args")
-    {
-        return;
-    }
+    // `Topic.references([])`, `includes([])`, `preload([])`, `group([])`, `reorder([])`,
+    // `order([])`, `eager_load([])`, `reselect([])`, `unscope([])`, `joins([])`,
+    // `left_joins([])`, `optimizer_hints([])`, `annotate([])`: an empty list is `()`, and
+    // each relation is the plain `SELECT "topics".* FROM "topics"`.
+    let cx = Cx::new(FIXTURES).await;
+    let dialect = cx.db().dialect();
+    check_relation_sql("L590", &Sql::of(&Topic::query().references(()), dialect));
+    check_relation_sql("L591", &Sql::of(&Topic::query().with(()), dialect));
+    check_relation_sql("L592", &Sql::of(&Topic::query().with(()), dialect));
+    check_relation_sql("L593", &Sql::of(&Topic::query().group_by(()), dialect));
+    check_relation_sql("L594", &Sql::of(&Topic::query().reorder(()), dialect));
+    check_relation_sql("L595", &Sql::of(&Topic::query().order_by(()), dialect));
+    check_relation_sql("L596", &Sql::of(&Topic::query().eager_load(()), dialect));
+    check_relation_sql("L597", &Sql::of(&Topic::query().reselect(()), dialect));
+    check_relation_sql("L598", &Sql::of(&Topic::query().unscope(()), dialect));
+    check_relation_sql("L599", &Sql::of(&Topic::query().join(()), dialect));
+    check_relation_sql("L600", &Sql::of(&Topic::query().left_join(()), dialect));
+    check_relation_sql("L601", &Sql::of(&Topic::query().optimizer_hints(()), dialect));
+    check_relation_sql("L602", &Sql::of(&Topic::query().annotate(()), dialect));
 }

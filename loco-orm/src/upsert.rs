@@ -169,6 +169,29 @@ impl<M: Writable, R> Upsert<M, R> {
         self
     }
 
+    /// The expression of a unique expression index a conflict is decided by:
+    /// `.on_conflict_expr(lower(Book::external_id))` is
+    /// `ON CONFLICT (lower("external_id"))`, Rails' `unique_by: :index_books_on_lower_external_id`.
+    /// The database matches it to the index; one that matches none is its error. Rows are not
+    /// collapsed by target value, since it is not a column of the row.
+    pub fn on_conflict_expr<X>(self, target: X) -> UpsertOn<M, Pending, R>
+    where
+        X: crate::expr::IntoExpr<Scope = M>,
+    {
+        UpsertOn {
+            rows: self.rows,
+            record: self.record,
+            target: Vec::new(),
+            target_exprs: vec![target.into_node()],
+            target_where: None,
+            copy: Vec::new(),
+            all: false,
+            sets: Vec::new(),
+            filter: None,
+            _marker: PhantomData,
+        }
+    }
+
     /// The columns of the unique index (or primary key) a conflict is decided by:
     /// `.on_conflict(Book::isbn)` or `.on_conflict((Book::author_id, Book::name))`. The
     /// order does not matter.
@@ -178,6 +201,7 @@ impl<M: Writable, R> Upsert<M, R> {
             rows: self.rows,
             record: self.record,
             target: target.__names(),
+            target_exprs: Vec::new(),
             target_where: None,
             copy: Vec::new(),
             all: false,
@@ -194,6 +218,7 @@ pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
     target: Vec<&'static str>,
+    target_exprs: Vec<Node>,
     target_where: Option<Node>,
     copy: Vec<&'static str>,
     all: bool,
@@ -214,6 +239,7 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
             rows: self.rows,
             record: self.record,
             target: self.target,
+            target_exprs: self.target_exprs,
             target_where: self.target_where,
             copy: self.copy,
             all: self.all,
@@ -465,6 +491,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         };
         ConflictAst {
             target: self.target.clone(),
+            target_exprs: self.target_exprs.clone(),
             target_where: self.target_where.clone(),
             action,
         }
@@ -476,7 +503,13 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         limit: usize,
         returning: &[&'static str],
     ) -> crate::error::Result<Vec<InsertAst>> {
-        let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
+        // An expression target cannot be read off a row: the database refuses a row it
+        // would touch twice.
+        let mut rows = if self.target_exprs.is_empty() {
+            Self::deduplicated(self.rows.clone(), &self.target)
+        } else {
+            self.rows.clone()
+        };
         crate::write::check_rows::<M>(&mut rows)?;
         Ok(plan_statements::<M>(
             rows,

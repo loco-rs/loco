@@ -12,7 +12,8 @@ use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
-use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
+use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
+use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
@@ -318,7 +319,7 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: assoc-fixture-models
+    // Rails L74
     if gap("composite-key-polymorphic") {
         return;
     }
@@ -390,7 +391,7 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: assoc-fixture-models
+    // Rails L581
     if gap("morph-second-relation") {
         return;
     }
@@ -542,11 +543,79 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_touch_with_reassigning() {
-    // Rails L789: touch-relation
-    if gap("counter-touch-merge") {
-        return;
-    }
-    unreachable!("known gap: counter-touch-merge");
+    // Rails L789: the counter and the touch are one `UPDATE` per parent (`counter-touch-merge`).
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = BTopic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = BTopic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = BReply::new()
+        .title("blah!")
+        .parent_title("debate2")
+        .type_("Reply")
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = tx.now() - chrono::Duration::days(1);
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
+    let (reply, sql) =
+        capture(async { reply.change().parent_title("debate").update(&tx).await }).await;
+    let reply = reply.unwrap();
+    check("L799", &(sql.statements.len() + WRAP));
+    check(
+        "L804",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L805",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
+    let (moved, sql) = capture(async {
+        reply
+            .assoc(BReply::topic_with_primary_key)
+            .set(&debate2, &tx)
+            .await
+    })
+    .await;
+    moved.unwrap();
+    check("L810", &(sql.statements.len() + WRAP));
+    check(
+        "L815",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L816",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
 }
 
 #[tokio::test]
@@ -602,11 +671,18 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_when_upd
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_counter_cache() {
-    // Rails L986: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    check("L988", &topic.replies_count.unwrap_or(0));
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    let mut topic = topic.reload(&tx).await.unwrap();
+    check("L994", &topic.replies_count);
+    check("L995", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
+    // `topic[:replies_count] = 15`: the in-memory counter, no write.
+    topic.replies_count = Some(15);
+    check("L998", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -631,11 +707,17 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_custom_counter_cache() {
-    // Rails L1042: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    check("L1044", &reply.replies_count.unwrap_or(0));
+    let silly = SillyReply::new().title("gaga").create(&tx).await.unwrap();
+    silly.assoc(SillyReply::reply).set(&reply, &tx).await.unwrap();
+    let mut reply = reply.reload(&tx).await.unwrap();
+    check("L1050", &reply.replies_count);
+    check("L1051", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
+    reply.replies_count = Some(17);
+    check("L1054", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]

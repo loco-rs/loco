@@ -329,6 +329,7 @@ crate::ser_model!(Job);
 #[has_many(chefs: Chef, through = departments, source = chefs)]
 #[has_many(cake_designers: CakeDesigner, through = chefs, source = employable, source_type = CakeDesigner)]
 #[has_many(drink_designers: DrinkDesigner, through = chefs, source = employable, source_type = DrinkDesigner)]
+#[has_many(recipes: Recipe, through = chefs, source = recipes)]
 pub struct Hotel {
     pub id: Id<Hotel>,
 }
@@ -343,8 +344,9 @@ pub struct Department {
 }
 crate::ser_model!(Department);
 
-/// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`.
+/// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`, `has_many :recipes`.
 #[model(table = "chefs")]
+#[has_many(recipes: Recipe, foreign_key = chef_id)]
 pub struct Chef {
     pub id: Id<Chef>,
     #[morph_to(CakeDesigner, DrinkDesigner)]
@@ -358,6 +360,15 @@ pub struct Chef {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Chef);
+
+/// `Recipe` (`recipe.rb`): `belongs_to :chef`, `belongs_to :hotel`.
+#[model(table = "recipes")]
+pub struct Recipe {
+    pub id: Id<Recipe>,
+    pub chef_id: Option<Id<Chef>>,
+    pub hotel_id: Option<Id<Hotel>>,
+}
+crate::ser_model!(Recipe);
 
 /// `CakeDesigner` (`cake_designer.rb`): `has_one :chef, as: :employable`.
 #[model(table = "cake_designers")]

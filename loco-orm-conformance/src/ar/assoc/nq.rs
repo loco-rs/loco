@@ -166,3 +166,92 @@ pub struct NqBook {
     pub name: Option<String>,
 }
 crate::ser_model!(NqBook);
+
+// ---- Author with books (transactions retry row) ------------------------------------------------
+
+/// `Author` with every column Rails records, and `has_many :books`.
+#[model(table = "authors")]
+#[has_many(books: NqOwnedBook, foreign_key = author_id)]
+pub struct NqFullAuthor {
+    pub id: Id<NqFullAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(NqFullAuthor);
+
+/// `Book`: `belongs_to :author`.
+#[model(table = "books")]
+#[belongs_to(author: NqFullAuthor)]
+pub struct NqOwnedBook {
+    pub id: Id<NqOwnedBook>,
+    pub author_id: Option<Id<NqFullAuthor>>,
+}
+crate::ser_model!(NqOwnedBook);
+
+// ---- Human with a face and interests (presence / absence of an association) -----------------------
+
+/// `Boy < Human`: `has_one :face`, `has_many :interests`.
+#[model(table = "humans")]
+#[has_one(face: NqBoyFace, foreign_key = human_id)]
+#[has_many(interests: NqBoyInterest, foreign_key = human_id)]
+pub struct NqBoy {
+    pub id: Id<NqBoy>,
+    pub name: Option<String>,
+}
+crate::ser_model!(NqBoy);
+
+/// `Face`.
+#[model(table = "faces")]
+#[belongs_to(boy: NqBoy, foreign_key = human_id)]
+pub struct NqBoyFace {
+    pub id: Id<NqBoyFace>,
+    pub human_id: Option<Id<NqBoy>>,
+}
+crate::ser_model!(NqBoyFace);
+
+/// `Interest`.
+#[model(table = "interests")]
+#[belongs_to(boy: NqBoy, foreign_key = human_id)]
+pub struct NqBoyInterest {
+    pub id: Id<NqBoyInterest>,
+    pub human_id: Option<Id<NqBoy>>,
+}
+crate::ser_model!(NqBoyInterest);
+
+/// `RichPerson` (`person.rb`): `people` with the optimistic lock and `has_and_belongs_to_many
+/// :treasures, join_table: "peoples_treasures"`.
+#[model(table = "people")]
+#[has_and_belongs_to_many(
+    treasures: NqTreasure,
+    join_table = "peoples_treasures",
+    foreign_key = "rich_person_id",
+    association_foreign_key = "treasure_id"
+)]
+pub struct RichPerson {
+    pub id: Id<RichPerson>,
+    pub first_name: String,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(RichPerson);
+
+/// `Treasure` (`treasure.rb`) as the habtm target of `RichPerson`.
+#[model(table = "treasures")]
+pub struct NqTreasure {
+    pub id: Id<NqTreasure>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+    pub ship_id: Option<i64>,
+}
+crate::ser_model!(NqTreasure);

@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{decode_row, default_order, model_columns, Projection, Query, Select};
+use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
@@ -92,12 +92,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// loco-orm's own rules, which assume `standard_conforming_strings` (no backslash escapes).
     /// Execute `all`, which binds the values.
     ///
-    /// A read of every column of the model is written `"table".*`, as Rails does; any other
-    /// select list is written out.
+    /// A read of every column of the model is written `"table".*`, as Rails does, unless the
+    /// model is `#[model(enumerate_columns)]`; any other select list is written out.
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS && ast.columns == super::model_columns::<M>() {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
@@ -845,4 +845,11 @@ pub trait Convert<M: Model, In>: ComposedWrite<M> {
 pub trait ConvertNil<M: Model, In>: ComposedNil<M> {
     /// The value object `input` stands for, or `None` for nil.
     fn convert(input: In) -> Option<Self>;
+}
+impl<S, M> Grouped<S, M> {
+    /// The SQL of the grouped query read as whole rows (no projection yet), with the values
+    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
+    }
 }

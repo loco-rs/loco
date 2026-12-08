@@ -563,11 +563,31 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_same_table_joins() {
-    // Rails L136: `joins(:favorite_memberships).eager_load(:super_memberships)` reads `memberships` twice; `eager_load` of an aliased target is refused (checked in unit EG)
-    if gap("self-join-alias") {
-        return;
-    }
-    unreachable!("known gap: self-join-alias");
+    // Rails L136: the joined `favorite_memberships` and the eager-loaded `super_memberships` read
+    // `memberships` twice; the eager one is read under Rails' alias (`super_memberships_members`).
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let member = EgMember::query().join(EgMember::favorite_memberships).first(&tx).await.unwrap().unwrap();
+    check("L140", &member);
+    check("L141", &relation("SuperMembership", &Ok(member.related(EgMember::super_memberships).all(&tx).await.unwrap())));
+    let preloaded = EgMember::query()
+        .join(EgMember::favorite_memberships)
+        .with(EgMember::super_memberships)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L144", &*preloaded);
+    check("L145", &relation("SuperMembership", &Ok(preloaded.super_memberships().to_vec())));
+    let eager = EgMember::query()
+        .join(EgMember::favorite_memberships)
+        .eager_load(EgMember::super_memberships)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L148", &*eager);
+    check("L149", &relation("SuperMembership", &Ok(eager.super_memberships().to_vec())));
 }
 
 #[tokio::test]
@@ -2311,11 +2331,63 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
-    // Rails L1382: nested joined includes (GAPS-PP `eager-load-nested-alias`: the tree reads `developers` and `contracts` twice, through `mentor` and directly, and Rails aliases the second visit)
-    if gap("eager-load-nested-alias") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested-alias");
+    use loco_orm_conformance::ar::ep::{EpContract, EpDeveloper, EpMentor, EpProject};
+    let cx = Cx::new(&["developers", "projects"]).await;
+    let tx = cx.tx().await;
+    let mentor = EpMentor::new()
+        .name("Barış Can DAYLIK")
+        .create(&tx)
+        .await
+        .unwrap();
+    let developer = EpDeveloper::new()
+        .name("Mehmet Emin İNAÇ")
+        .mentor_id(mentor.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    EpContract::new()
+        .developer_id(developer.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let project = EpProject::new()
+        .name("VNGRS")
+        .mentor_id(mentor.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    project
+        .assoc(EpProject::developers)
+        .push(&developer, &tx)
+        .await
+        .unwrap();
+    // `Project.references(:mentors).includes(mentor: { developers: :contracts },
+    // developers: :contracts)`: one statement reads `developers` and `contracts` twice; the
+    // second visit (through the habtm) is aliased `developers_projects`, `contracts_developers`.
+    let tree = || {
+        EpProject::query().eager_load(
+            EpProject::mentor
+                .eager_load(EpMentor::developers.eager_load(EpDeveloper::contracts)),
+        )
+        .eager_load(EpProject::developers.eager_load(EpDeveloper::contracts))
+    };
+    // Rails calls `projects.last` twice (the relation stays unloaded): two statements each.
+    let (loaded, sql) = capture(async {
+        let first = tree().last(&tx).await?;
+        let second = tree().last(&tx).await?;
+        Ok::<_, Error>((first, second))
+    })
+    .await;
+    check_sql_tail("L1389", &sql);
+    let (via_mentor, via_habtm) = loaded.unwrap();
+    let via_mentor = via_mentor.unwrap();
+    let via_habtm = via_habtm.unwrap();
+    // `projects.last.mentor.developers.first.contracts`
+    let from_mentor = via_mentor.mentor().unwrap().developers()[0].contracts().to_vec();
+    // `projects.last.developers.last.contracts`
+    let from_habtm = via_habtm.developers().last().unwrap().contracts().to_vec();
+    check("L1389", &relation("Contract", &Ok(from_mentor)));
+    check("L1389#0", &relation("Contract", &Ok(from_habtm)));
 }
 
 #[tokio::test]

@@ -1299,14 +1299,90 @@ mod sti {
     }
 
     /// `SpecialComment.unscoped { Post.joins(:special_comments).find(id) }`: the block takes the
-    /// default scope off the join of another model's association (GAPS-PP `sti-unscoped-block`).
+    /// default scope off a join, a read and a preload of another model's association
+    /// (`join_unscoped`, `related_unscoped`, `Include::unscoped`); the subtype's `type IN (..)`
+    /// stays (D116).
     #[tokio::test]
     async fn scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope(
     ) {
-        if super::gap("sti-unscoped-block") {
-            return;
-        }
-        unreachable!("known gap: sti-unscoped-block");
+        use loco_orm_conformance::ar::assoc::q3::Relation;
+        use loco_orm_conformance::ar::assoc::t3::Post;
+        use loco_orm_conformance::fixtures;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::find(Id::new(fixtures::posts::THINKING), &tx)
+            .await
+            .unwrap();
+        post.related(Post::special_comments)
+            .change()
+            .deleted_at(Some(
+                chrono::NaiveDate::from_ymd_opt(2026, 1, 1)
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap(),
+            ))
+            .update_all(&tx)
+            .await
+            .unwrap();
+        check_err(
+            "L613",
+            &Post::query()
+                .join(Post::special_comments)
+                .find(post.id, &tx)
+                .await,
+        );
+        check(
+            "L614",
+            &Relation(
+                "SpecialComment",
+                post.related(Post::special_comments).all(&tx).await.unwrap(),
+            ),
+        );
+        check(
+            "L617",
+            &Post::query()
+                .join_unscoped(Post::special_comments)
+                .find(post.id, &tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L618",
+            &Relation(
+                "SpecialComment",
+                post.related_unscoped(Post::special_comments)
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
+        );
+        let eager = Post::query()
+            .eager_load(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L619",
+            &Relation("SpecialComment", eager.special_comments().to_vec()),
+        );
+        let included = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L620",
+            &Relation("SpecialComment", included.special_comments().to_vec()),
+        );
+        let preloaded = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L621",
+            &Relation("SpecialComment", preloaded.special_comments().to_vec()),
+        );
     }
 }
 
@@ -1451,19 +1527,6 @@ mod r3 {
     }
 
     #[tokio::test]
-    async fn scoping__default_scoping__test_unscope_merging() {
-        // The values are `merged.where_clause`, an opaque Active Record object (`__opaque`):
-        // nothing to compare. The behaviour (a merged query's `unscope` empties the left side's
-        // conditions) is covered by `loco-orm/tests/r3_features.rs`.
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
-    }
-
-    #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
         // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
         // default scope cannot narrow the select list (`scope-select`).
@@ -1485,18 +1548,6 @@ mod r3 {
             return;
         }
         unreachable!("known gap: scope-select");
-    }
-
-    #[tokio::test]
-    async fn scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated(
-    ) {
-        // The value is the class of `where_clause.ast`, an Arel node (`Arel::Nodes::Equality`).
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
     }
 
     #[tokio::test]

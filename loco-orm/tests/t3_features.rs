@@ -71,6 +71,7 @@ impl loco_orm::StiWithin<Keeper> for Mutt {}
 #[model(table = "t3_keepers")]
 #[has_many(hounds: Hound, foreign_key = keeper_id)]
 #[has_many(beasts: Beast, foreign_key = keeper_id)]
+#[has_many(louds: Loud, foreign_key = keeper_id)]
 pub struct Keeper {
     pub id: Id<Keeper>,
     pub name: String,
@@ -250,10 +251,69 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `Loud.unscoped { Keeper.joins(:louds) }` (Rails, `sti-unscoped-block`): `join_unscoped`,
+/// `related_unscoped` and `Include::unscoped` read the association without the target's
+/// default scope (`name != 'Quiet'`).
+async fn unscoped_association(db: &Db) -> Result<()> {
+    let tx = db.begin().await?;
+    let keeper = Keeper::query().create(Keeper::new().name("K"), &tx).await?;
+    Loud::unscoped()
+        .create(Loud::new().name("Quiet").keeper_id(Some(keeper.id)), &tx)
+        .await?;
+    assert!(Keeper::filter(Keeper::id.eq(keeper.id))
+        .join(Keeper::louds)
+        .first(&tx)
+        .await?
+        .is_none());
+    assert!(Keeper::filter(Keeper::id.eq(keeper.id))
+        .join_unscoped(Keeper::louds)
+        .first(&tx)
+        .await?
+        .is_some());
+    assert!(keeper.related(Keeper::louds).all(&tx).await?.is_empty());
+    assert_eq!(
+        keeper.related_unscoped(Keeper::louds).all(&tx).await?.len(),
+        1
+    );
+    let kept = Keeper::filter(Keeper::id.eq(keeper.id))
+        .with(Keeper::louds)
+        .first(&tx)
+        .await?
+        .unwrap();
+    assert!(kept.louds().is_empty());
+    let kept = Keeper::filter(Keeper::id.eq(keeper.id))
+        .with(Keeper::louds.unscoped())
+        .first(&tx)
+        .await?
+        .unwrap();
+    assert_eq!(kept.louds().len(), 1);
+    let joined = Keeper::filter(Keeper::id.eq(keeper.id))
+        .eager_load(Keeper::louds.unscoped())
+        .first(&tx)
+        .await?
+        .unwrap();
+    assert_eq!(joined.louds().len(), 1);
+    snap(
+        "join_unscoped",
+        |d| {
+            Keeper::query()
+                .join_unscoped(Keeper::louds)
+                .select(Keeper::id)
+                .to_sql(d)
+        },
+        r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id""#,
+        r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id""#,
+    );
+    tx.rollback().await?;
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_sti_associations(db).await?;
-    guide_sti_writes(db).await
+    guide_sti_writes(db).await?;
+    // Last: a Postgres sequence does not roll back, and the writes above assert their ids.
+    unscoped_association(db).await
 }
 
 #[tokio::test]

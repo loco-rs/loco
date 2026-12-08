@@ -97,6 +97,9 @@ pub enum Node {
     },
     Bind(Bind),
     Const(bool),
+    /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
+    /// so a statement printed with `to_sql` still shows the other conditions (D246).
+    NoRows,
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -449,6 +452,17 @@ impl Node {
         }
     }
 
+    /// True when one of the `AND`ed terms is a constant false or [`Node::NoRows`]: the statement
+    /// returns nothing whatever the other terms say.
+    #[must_use]
+    pub fn matches_nothing(&self) -> bool {
+        match self {
+            Self::Const(false) | Self::NoRows => true,
+            Self::Binary(left, BinOp::And, right) => left.matches_nothing() || right.matches_nothing(),
+            _ => self.truth() == Some(false),
+        }
+    }
+
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
@@ -568,6 +582,10 @@ pub struct SelectAst {
     pub pending: Option<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
+    /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
+    /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
+    /// carries it, `or` keeps it only when both sides have it.
+    pub none: bool,
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
@@ -681,6 +699,7 @@ impl SelectAst {
             disabled: None,
             pending: None,
             reordering: false,
+            none: false,
             invalid: None,
             joins_collection: false,
             skip_cache: false,
@@ -719,16 +738,18 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
-        self.limit == Some(0)
+        self.none
+            || self.limit == Some(0)
             || (self.set_ops.is_empty()
-                && self.filter.as_ref().and_then(Node::truth) == Some(false))
+                && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
     /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
     /// operation and no limit of zero: the statement returns exactly one row whatever the
     /// filter (`SELECT COUNT(*) .. WHERE 1=0` is `0`), so an empty set must still be sent.
     pub fn is_aggregate_row(&self) -> bool {
-        self.limit != Some(0)
+        !self.none
+            && self.limit != Some(0)
             && self.group_by.is_empty()
             && self.having.is_none()
             && self.set_ops.is_empty()
@@ -825,6 +846,8 @@ pub struct InsertAst {
     pub rows: Vec<Vec<Bind>>,
     pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
+    /// Expressions after the `returning` columns (`RETURNING "id", UPPER("name")`).
+    pub returning_exprs: Vec<Node>,
 }
 
 /// `ON CONFLICT [(target) [WHERE target_where]] action`.
@@ -833,6 +856,9 @@ pub struct ConflictAst {
     /// The columns of the unique index that decides a conflict; empty is any
     /// constraint (`DO NOTHING` only).
     pub target: Vec<&'static str>,
+    /// Expressions of an expression index, after the `target` columns
+    /// (`ON CONFLICT (lower("external_id"))`).
+    pub target_exprs: Vec<Node>,
     /// The predicate of a partial unique index.
     pub target_where: Option<Node>,
     pub action: ConflictAction,
@@ -844,6 +870,7 @@ impl ConflictAst {
     pub const fn ignore() -> Self {
         Self {
             target: Vec::new(),
+            target_exprs: Vec::new(),
             target_where: None,
             action: ConflictAction::Nothing,
         }

@@ -1,0 +1,90 @@
+error[E0277]: `Shop` is not part of this query (scope `Book`); join it or use a relation condition
+  --> tests/ui/w2a_returning_with_other_model.rs:18:25
+   |
+18 |         .returning_with(upper(Shop::name), db)
+   |          -------------- ^^^^^^^^^^^^^^^^^ this condition or expression reads `Shop`, which the query does not
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `loco_orm::scope::Within<Book, _>` is not implemented for `Shop`
+  --> tests/ui/w2a_returning_with_other_model.rs:11:1
+   |
+11 | pub struct Shop {
+   | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `Expr<Shop, String>` to implement `loco_orm::query::Projection<Book, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `InsertMany::<M>::returning_with`
+  --> src/write.rs
+   |
+   |     pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+   |                  -------------- required by a bound in this associated function
+   |     where
+   |         P: Projection<M, I>,
+   |            ^^^^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::returning_with`
+
+error[E0277]: `Shop` is not part of this query (scope `Book`); join it or use a relation condition
+  --> tests/ui/w2a_returning_with_other_model.rs:17:13
+   |
+17 |       let _ = Book::insert_many([Book::new().name("a")])
+   |  _____________^
+18 | |         .returning_with(upper(Shop::name), db)
+   | |______________________________________________^ this condition or expression reads `Shop`, which the query does not
+   |
+help: the trait `loco_orm::scope::Within<Book, _>` is not implemented for `Shop`
+  --> tests/ui/w2a_returning_with_other_model.rs:11:1
+   |
+11 | pub struct Shop {
+   | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `Expr<Shop, String>` to implement `loco_orm::query::Projection<Book, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `InsertMany::<M>::returning_with`
+  --> src/write.rs
+   |
+   |     pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+   |                  -------------- required by a bound in this associated function
+   |     where
+   |         P: Projection<M, I>,
+   |            ^^^^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::returning_with`
+
+error[E0277]: `Shop` is not part of this query (scope `Book`); join it or use a relation condition
+  --> tests/ui/w2a_returning_with_other_model.rs:19:10
+   |
+19 |         .await;
+   |          ^^^^^ this condition or expression reads `Shop`, which the query does not
+   |
+help: the trait `loco_orm::scope::Within<Book, _>` is not implemented for `Shop`
+  --> tests/ui/w2a_returning_with_other_model.rs:11:1
+   |
+11 | pub struct Shop {
+   | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `Expr<Shop, String>` to implement `loco_orm::query::Projection<Book, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `InsertMany::<M>::returning_with`
+  --> src/write.rs
+   |
+   |     pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+   |                  -------------- required by a bound in this associated function
+   |     where
+   |         P: Projection<M, I>,
+   |            ^^^^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::returning_with`

@@ -109,8 +109,8 @@ fn relation_scope_over_default_scope_sql() {
     snap(
         "default scope on a plain relation",
         |d| board.related(Board::entries).to_sql(d),
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = ? AND "t4_entries"."skimmer" = ?"#,
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = $1 AND "t4_entries"."skimmer" = $2"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" = ? AND "t4_entries"."board_id" = ?"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" = $1 AND "t4_entries"."board_id" = $2"#,
     );
 }
 

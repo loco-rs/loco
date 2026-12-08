@@ -1,6 +1,5 @@
 //! Unit S2 (D120): reflection rows with no loco-orm counterpart, recorded as `known_gap`
 //! (rows in `research/orm-eval/state/GAPS-PP.md`).
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm::raw::{self, Cast, CastType, ResultSet};
 use loco_orm_conformance::prelude::*;
 
@@ -69,15 +68,3 @@ async fn result__test_column_types_handles_nil_types_in_the_column_types_array()
     check("L164", &identity.cast(&Cast::Text("test value".into())));
 }
 
-#[tokio::test]
-async fn scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "lazy-schema-load") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "lazy-schema-load") {
-        return;
-    }
-}

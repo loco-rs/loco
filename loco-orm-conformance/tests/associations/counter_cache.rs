@@ -1148,12 +1148,25 @@ async fn counter_cache__test_inactive_counter_cache() {
     check("L485/10:refute", &none.unwrap());
 }
 
-/// `counter_cache: { active: true }`: `car.tires.size` answered from the column with no statement;
-/// `Collection::size` always asks the database (`counter-cache-size`).
+/// `counter_cache: { active: true }`: `car.tires.size` is answered from the column with no
+/// statement (L502). `empty?`, `any?` and `none?` do not read the counter here: each still asks the
+/// database, so only `size` is compared inside the no-queries block (`counter-cache-predicates`).
 #[tokio::test]
 async fn counter_cache__test_active_counter_cache() {
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(Car::new())
+        .has_many(Car::tires, Tire::new())
+        .has_many(Car::tires, Tire::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let car = Car::find(saved.id, &tx).await.unwrap();
+    check("L499", &car.custom_tires_count);
+    let (size, sql) = capture(async { car.assoc(Car::tires).size(&tx).await }).await;
+    check("L502", &sql.statements.len());
+    check("L502/0:assert_equal", &size.unwrap());
+    let (count, sql) = capture(async { car.related(Car::tires).count(&tx).await }).await;
+    check("L509", &sql.statements.len());
+    check("L509/0:assert_equal", &count.unwrap());
 }

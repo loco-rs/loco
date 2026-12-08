@@ -433,6 +433,7 @@ pub struct Graph<M: Keyed + Writable, K = ()> {
     kids: K,
     skip: bool,
     indexed: bool,
+    marked: bool,
 }
 
 impl<M: Keyed + Writable> Graph<M, ()> {
@@ -444,6 +445,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             kids: (),
             skip: false,
             indexed: false,
+            marked: false,
         }
     }
 
@@ -454,6 +456,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             kids: (),
             skip: false,
             indexed: false,
+            marked: false,
         }
     }
 
@@ -464,6 +467,15 @@ impl<M: Keyed + Writable> Graph<M, ()> {
 }
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// Queue this record for destruction when it is attached to another graph (Rails
+    /// `record.mark_for_destruction` on a record that was never saved, D264): it is not
+    /// validated, does not count for a presence / size rule, and is never written.
+    /// `Destroy(record)` is the same for a stored record.
+    pub const fn mark_for_destruction(mut self) -> Self {
+        self.marked = true;
+        self
+    }
+
     /// Save without the parent's validation (Rails `save(validate: false)`); attached records
     /// are saved without theirs too.
     pub const fn skip_validation(mut self) -> Self {
@@ -613,6 +625,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             kids: (kid, self.kids),
             skip: self.skip,
             indexed: self.indexed,
+            marked: self.marked,
         }
     }
 }
@@ -674,6 +687,29 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// assignment builds). Nothing is read.
     pub fn attached<R: Relation<Source = M>>(&self, _relation: R) -> usize {
         self.kids.__count(R::NAME)
+    }
+
+    /// `validates_presence_of :relation` over what is attached: a record marked for destruction
+    /// does not count (Rails' `PresenceValidator` skips them), so only marked ones is `Blank`
+    /// under the relation (D264).
+    pub fn validate_presence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
+        if self.targets(relation).iter().any(|t| !t.marked_for_destruction()) {
+            return Ok(());
+        }
+        let mut errors = ValidationErrors::default();
+        errors.push_named(R::NAME, ErrorKind::Blank);
+        Err(errors)
+    }
+
+    /// `validates_absence_of :relation` over what is attached: a record marked for destruction
+    /// does not count, one that is not marked files `Present` once however many there are (D264).
+    pub fn validate_absence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
+        if self.targets(relation).iter().all(|t| t.marked_for_destruction()) {
+            return Ok(());
+        }
+        let mut errors = ValidationErrors::default();
+        errors.push_named(R::NAME, ErrorKind::Present);
+        Err(errors)
     }
 
     /// The records attached under `relation`, oldest first, read back before the save (Rails
@@ -839,6 +875,10 @@ where
         }
     }
 
+    fn __marked(&self) -> bool {
+        self.marked
+    }
+
     fn __key(&self) -> Option<Bind> {
         match &self.root {
             Root::Existing(changes) => changes.__record().map(|r| r.key().to_bind()),
@@ -867,6 +907,16 @@ where
         skip: bool,
         db: &E,
     ) -> Result<Option<M>> {
+        if self.marked {
+            // A draft marked for destruction is never written; a stored one is deleted
+            // where the relation destroys (`autosave`).
+            if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_) {
+                if let Some(record) = changes.__record() {
+                    delete_record::<M, E>(record, db).await?;
+                }
+            }
+            return Ok(None);
+        }
         match (&self.root, mode_) {
             (_, MODE_OFF) => return Ok(None),
             // A stored record's changes are saved only by `autosave`.
