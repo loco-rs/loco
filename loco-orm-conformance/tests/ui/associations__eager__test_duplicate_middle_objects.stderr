@@ -1,5 +1,0 @@
-error[E0599]: no method named `author` found for reference `&Post` in the current scope
-  --> tests/ui/associations__eager__test_duplicate_middle_objects.rs:28:22
-   |
-28 |     let _ = c.post().author();
-   |                      ^^^^^^ method not found in `&Post`

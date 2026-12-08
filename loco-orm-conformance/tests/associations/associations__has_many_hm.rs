@@ -1038,3 +1038,12 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
     check("L185#0", &relation("Student", &through_college));
     check("L185#0", &relation("Student", &by_where));
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` records `refute_empty` over the unloaded relation's SQL (GAPS-PP `relation-unloaded-sql`); the counter-cache `empty` read is not ported
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
+}

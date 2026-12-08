@@ -462,3 +462,12 @@ async fn associations__test_preload_keeps_built_has_many_records_with_composite_
     }
     unreachable!("known gap: collection-proxy");
 }
+
+#[tokio::test]
+async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
+    // Rails L899: a row that carries its author is a `book::With<..>`, which `Preloader::on` does not take (`preload-loaded-rows`)
+    if gap("preload-loaded-rows") {
+        return;
+    }
+    unreachable!("known gap: preload-loaded-rows");
+}

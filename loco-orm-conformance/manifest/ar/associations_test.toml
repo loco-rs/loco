@@ -879,9 +879,9 @@ area = "associations"
 ruby = "test_preload_grouped_queries_with_already_loaded_records"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)", "spec:type-guaranteed:loaded-row-is-a-different-type"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
 id = "associations__test_preload_grouped_queries_of_middle_records"

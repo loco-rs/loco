@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
-use loco_orm_conformance::ar::ep::EpAuthor;
+use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
 
@@ -145,4 +145,57 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     check("L1374/1:assert_equal", &sql.statements.len());
     check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
     check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
+    let cx = Cx::new(&["clubs", "memberships"]).await;
+    let tx = cx.tx().await;
+    let club = EpClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
+    EpMembership::new().club_id(club.id).member_id(9001).create(&tx).await.unwrap();
+    EpMembership::new().club_id(club.id).member_id(9002).create(&tx).await.unwrap();
+    // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
+    // membership, and every repeat carries the membership.
+    let preloaded = EpClub::query()
+        .join(EpClub::memberships)
+        .with(EpClub::membership)
+        .filter(EpClub::id.eq(club.id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        Ok::<_, Error>(
+            preloaded
+                .iter()
+                .map(|c| c.membership().expect("every repeat of the club carries its membership").id)
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await;
+    check("L126", &sql.statements.len());
+    check("L126/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_duplicate_middle_objects() {
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `includes: [post: :author]` with `where: "post_id = 1"`: the comments share one post.
+    let comments = EpComment::query()
+        .filter(EpComment::post_id.eq(Id::<EpPost>::new(1)))
+        .with(EpComment::post.with(EpPost::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        Ok::<_, Error>(
+            comments
+                .iter()
+                .map(|c| c.post().author().name.clone())
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await;
+    check("L264", &sql.statements.len());
+    check("L264/1:assert_equal", &sql.statements.len());
 }

@@ -1432,9 +1432,9 @@ area = "associations"
 ruby = "test_calling_empty_with_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R01)", "spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_custom_named_counter_cache"

@@ -2576,6 +2576,19 @@ where
                 rows.extend(self.hop_rows(parents, fetched)?);
             } else if R::OWNER_SCOPED {
                 // An owner-dependent scope reads one statement per owner (Rails reads the same).
+                // A `belongs_to` shares one key between owners whose scopes differ, and a pool
+                // would stand in for a statement the scope changes: both are refused.
+                if R::KIND == "belongs_to" {
+                    return Err(Error::Unsupported {
+                        feature: "preloading a `belongs_to` whose scope reads the owner: read it with `record.related(..)`",
+                        dialect: db.dialect(),
+                    });
+                }
+                if !self.pool.is_empty() {
+                    return Err(Error::Configuration(
+                        "`available` does not combine with a relation scope that reads the owner".into(),
+                    ));
+                }
                 let mut done = crate::error::fx::FxHashSet::default();
                 for (parent, key) in parents.iter().zip(&keys) {
                     let Some(key) = key else { continue };

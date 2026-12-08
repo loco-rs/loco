@@ -10,6 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[model(table = "ep_shops")]
+#[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(own_items: Item, foreign_key = shop_id,
     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
 pub struct Shop {
@@ -80,7 +81,8 @@ async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     guide_owner_scope_preload(&db).await?;
-    statement_count(&db).await
+    statement_count(&db).await?;
+    limited_order(&db).await
 }
 
 #[tokio::test]
@@ -93,9 +95,25 @@ async fn postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_owner_scope_preload(&db).await?;
     statement_count(&db).await?;
+    limited_order(&db).await?;
     for statement in ["DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
+    Ok(())
+}
+
+/// A limit over `eager_load` of a collection windows the parents under the order's joined column
+/// (Rails `limited_ids_for`: `DISTINCT` key and order columns), then reads the parents' rows.
+async fn limited_order(db: &Db) -> Result<()> {
+    let shops = Shop::query()
+        .eager_load(Shop::items)
+        .order_by(Item::name.asc())
+        .limit(1)
+        .all(db)
+        .await?;
+    assert_eq!(shops.len(), 1);
+    assert_eq!(shops[0].name, "North");
+    assert_eq!(shops[0].items().len(), 2);
     Ok(())
 }
 

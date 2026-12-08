@@ -228,9 +228,7 @@ area = "associations"
 ruby = "test_duplicate_middle_objects"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
 
 [[test]]
 id = "associations__eager__test_including_duplicate_objects_from_belongs_to"

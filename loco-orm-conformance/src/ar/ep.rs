@@ -82,3 +82,33 @@ pub struct EpComment {
     pub company: Option<i32>,
 }
 crate::ser_model!(EpComment);
+
+/// `Club` (`clubs`): `has_many :memberships`, `has_one :membership`.
+#[model(table = "clubs")]
+#[has_many(memberships: EpMembership, foreign_key = club_id)]
+#[has_one(membership: EpMembership, foreign_key = club_id)]
+pub struct EpClub {
+    pub id: Id<EpClub>,
+    pub name: Option<String>,
+    pub category_id: Option<i64>,
+}
+crate::ser_model!(EpClub);
+
+/// `Membership` (`memberships`).
+#[model(table = "memberships")]
+#[belongs_to(club: EpClub, foreign_key = club_id)]
+pub struct EpMembership {
+    pub id: Id<EpMembership>,
+    pub joined_on: Option<NaiveDateTime>,
+    pub club_id: Option<Id<EpClub>>,
+    pub member_id: Option<i64>,
+    #[column(default)]
+    pub favorite: Option<bool>,
+    #[column(name = "type")]
+    pub type_: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(EpMembership);

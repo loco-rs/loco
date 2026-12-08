@@ -516,6 +516,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
         self.ast.joins.clear();
+        self.ast.joins_collection = false;
         self.rescope()
     }
 
@@ -835,8 +836,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         if (self.ast.limit.is_some() || self.ast.offset.is_some())
             && (self.loads.eager_many() || self.ast.joins_collection)
         {
-            // A window over joined rows would cut rows, not parents: pick the parents' keys
-            // in a subquery (grouped, in the query's order) and read the joined rows of those.
+            // A window over joined rows would cut rows, not parents (Rails' `limited_ids_for`):
+            // read the distinct parents, with the order's columns beside them, under the window,
+            // then read the joined rows of those parents in the same order.
             let keys: Vec<&str> = M::COLUMNS
                 .iter()
                 .filter(|c| c.primary_key)
@@ -845,14 +847,28 @@ impl<M: Model, S, L> Query<M, S, L> {
             if let [name] = keys[..] {
                 let key = Node::column(M::TABLE, name);
                 let mut inner = self.ast.clone();
-                inner.columns = vec![key.clone()];
-                inner.group_by = vec![key.clone()];
-                inner.distinct = false;
+                let mut columns = model_columns::<M>();
+                columns.extend(inner.order.iter().map(|o| o.expr.clone()));
+                inner.columns = columns;
+                inner.group_by = Vec::new();
+                inner.distinct = true;
+                let statement = crate::render::select(&inner, db.dialect())?;
+                let mut ids: Vec<crate::types::Bind> = Vec::new();
+                for row in db.__fetch(statement).await? {
+                    if let Some((_, bind)) = M::__found(&row, 0)?.__key_bind() {
+                        if !ids.contains(&bind) {
+                            ids.push(bind);
+                        }
+                    }
+                }
+                if ids.is_empty() {
+                    return Ok(Vec::new());
+                }
                 self.ast.limit = None;
                 self.ast.offset = None;
-                self.ast.and_filter(Node::InQuery {
+                self.ast.and_filter(Node::In {
                     expr: Box::new(key),
-                    query: Box::new(inner),
+                    list: ids.into_iter().map(Node::Bind).collect(),
                     negated: false,
                 });
             } else {
