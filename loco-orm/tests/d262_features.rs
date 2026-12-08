@@ -82,3 +82,67 @@ async fn unbounded_decimal_column_declares_numeric() {
         assert!(plan.contains(sql_unbounded) && plan.contains(sql_bounded), "{plan}");
     }
 }
+
+// -- 3. `belongs_to(touch)` inside a savepoint block is queued (touch-later) -----------------
+
+#[model(table = "d262_boards")]
+pub struct Board {
+    pub id: Id<Board>,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+#[model(table = "d262_cards")]
+#[belongs_to(board: Board, foreign_key = board_id, touch)]
+pub struct Card {
+    pub id: Id<Card>,
+    pub board_id: Option<Id<Board>>,
+}
+
+#[tokio::test]
+async fn parent_touches_in_a_block_are_one_update() {
+    use std::sync::{Arc, Mutex};
+    for db in dbs("d262_touch_later").await {
+        let (pk, ts) = match db.dialect() {
+            Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "TEXT"),
+            _ => ("bigserial PRIMARY KEY", "timestamp"),
+        };
+        for ddl in [
+            "DROP TABLE IF EXISTS d262_cards".to_owned(),
+            "DROP TABLE IF EXISTS d262_boards".to_owned(),
+            format!("CREATE TABLE d262_boards (id {pk}, updated_at {ts} NOT NULL)"),
+            format!("CREATE TABLE d262_cards (id {pk}, board_id bigint)"),
+        ] {
+            raw::execute(&ddl).run(&db).await.unwrap();
+        }
+        let board = Board::new().create(&db).await.unwrap();
+        let one = Card::new().board_id(board.id).create(&db).await.unwrap();
+        let two = Card::new().board_id(board.id).create(&db).await.unwrap();
+
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+        let board_updates = || {
+            seen.lock()
+                .unwrap()
+                .iter()
+                .filter(|s| s.starts_with("UPDATE \"d262_boards\""))
+                .count()
+        };
+
+        // Inside a savepoint block both touches wait and one `UPDATE` goes out when it ends.
+        let tx = db.begin().await.unwrap();
+        let sp = tx.begin_savepoint().await.unwrap();
+        one.touch(&sp).await.unwrap();
+        two.touch(&sp).await.unwrap();
+        assert_eq!(board_updates(), 0, "queued, not sent");
+        sp.release().await.unwrap();
+        assert_eq!(board_updates(), 1, "one UPDATE for both touches");
+
+        // Without a block each touch is its own `UPDATE`.
+        one.touch(&tx).await.unwrap();
+        two.touch(&tx).await.unwrap();
+        assert_eq!(board_updates(), 3);
+        tx.commit().await.unwrap();
+    }
+}
