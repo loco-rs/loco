@@ -45,6 +45,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | BE (wave 2, D395) | be | session_01KLubvgi6ua87NN1Hvh6FXm |
 | SR (wave 2, D396) | sr | session_01KLubvhXELXjdPhAQRq72hQ |
 | TG (wave 2, D397) | tg | session_01KLubvfy8GMfVXSn7fS9Npo |
+| IN (wave 2, D398) | in | session_01KLubvgX58vJc7n3G6y2UB4 |
 
 ## Units
 
