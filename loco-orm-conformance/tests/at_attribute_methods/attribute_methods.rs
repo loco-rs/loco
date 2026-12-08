@@ -345,11 +345,10 @@ async fn attribute_methods__test_global_methods_are_overwritten() {
     let cx = Cx::new(FIXTURES).await;
     // `computer.system` of a new `computers` record is its (unset) column, not `Kernel#system`:
     // the column reads as a value only after it is set.
-    let computer = Computer::new().system("x");
     let unset = Computer::new();
     check("L1097", &unset.attribute(Computer::system).is_some());
     check("L1099", &unset.attribute(Computer::system));
-    drop((cx, computer));
+    drop(cx);
 }
 
 #[tokio::test]

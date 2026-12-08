@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
+use loco_orm::Primary;
 use serde::{Deserialize, Serialize};
 
 /// Keys the accessors do not expose (`@john.settings[:icecream] = ..`).
