@@ -490,7 +490,7 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
     .await;
     let (books, posts) = loaded.unwrap();
     let (_, reads) = capture(async { (books[0].author().map(|a| a.id), posts[0].author().map(|a| a.id)) }).await;
-    check("L905/1:assert_equal", &(sql.statements.len() + reads.statements.len()));
+    check("L904/1:assert_equal", &(sql.statements.len() + reads.statements.len()));
 }
 
 #[tokio::test]
