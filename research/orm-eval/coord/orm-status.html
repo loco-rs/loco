@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 64 is green: the migration layer is in, with production-database protection</h1>
-        <p class="lede">Verify 64 passed every tier on 7 December. One unit merged: MG (migrations: conditional DDL, unique and exclusion constraints, comments, bulk <code>change_table</code>, table-name prefixes, internal metadata, and the check that refuses to drop or purge a production database). 3,697 of Rails&#39; ActiveRecord behaviour tests pass on SQLite and 3,836 on Postgres, up 77 and 144; MG also brought 159 parked rows into the count. 228 mistakes are now compile errors, up 4. Open rows fell from 1,046 to 949 on SQLite and from 1,023 to 874 on Postgres. PF (SQLite <code>find</code> from 1.67× to 1.04× raw sqlx) and RR are accepted for verify 65; DJ, DT and BX are in a review round; AU, MU, M2, DY and SG are working.</p>
+        <h1>Verify 65 is green: SQLite lookups by key are faster, and two more units are accepted</h1>
+        <p class="lede">Verify 65 passed every tier on 8 December. Two units merged, and neither adds tests: PF (speed: SQLite find by key went from 1.43× to 1.11× raw sqlx) and RR (small follow-ups to readonly records and tokens). The test counts are unchanged at 3,697 on SQLite and 3,836 on Postgres, and 949 / 874 rows are still open. SG (signed ids and <code>token_for</code>, 55 rows) and DY (dirty tracking, 39 rows) passed review and join verify 66. DJ, MU and DT are fixing review notes. AU, BX, M2, HY and CK are working.</p>
       </div>
       <div>
         <div class="key"><b>~68%</b><span>of the whole project done (estimate: Rails tests passing are 80%, SQL matches Arel on every test, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 23:20 UTC. Numbers are from numbered verify 64 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <p class="asof">As of 8 December 2026, 00:10 UTC. Numbers are from numbered verify 65 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -89,11 +89,11 @@ ol.next li{margin-bottom:8px}
       <div class="legend"><span><i style="background:var(--now)"></i>SQLite</span><span><i style="background:var(--go)"></i>Postgres</span></div>
       <h2 style="margin-top:22px">Burn-down to the KPI 2 finish line</h2>
       <div class="scroll"><table><thead><tr><th>Measure</th><th>SQLite</th><th>Postgres</th></tr></thead><tbody>
-        <tr><td>Open rows now<div style="font-size:14px;color:var(--mute)">In-scope Rails tests not yet passing (645 / 570), plus 304 parked behind an unbuilt feature. Verify 63: 1,046 / 1,023</div></td><td class="n">949</td><td class="n">874</td></tr>
+        <tr><td>Open rows now<div style="font-size:14px;color:var(--mute)">In-scope Rails tests not yet passing (645 / 570), plus 304 parked behind an unbuilt feature. Verify 64: 949 / 874</div></td><td class="n">949</td><td class="n">874</td></tr>
         <tr><td>Finish line<div style="font-size:14px;color:var(--mute)">98% of the 4,718 rows that are not ruled out leaves at most 94 open</div></td><td class="n">≤94</td><td class="n">≤94</td></tr>
         <tr><td>Distance</td><td class="n">855</td><td class="n">780</td></tr>
-        <tr><td>Closed per verify<div style="font-size:14px;color:var(--mute)">Over the last 9 verifies (55→64), and over 24 (40→64)</div></td><td class="n">94 · 65</td><td class="n">100 · 68</td></tr>
-        <tr><td><b>Projected finish</b><div style="font-size:14px;color:var(--mute)">At the recent rate, and at the long average. This is KPI 2 only; the maturity rounds come after it.</div></td><td class="n"><b>v74 · v78</b></td><td class="n"><b>v72 · v76</b></td></tr>
+        <tr><td>Closed per verify<div style="font-size:14px;color:var(--mute)">Over the last 10 verifies (55→65), and over 25 (40→65)</div></td><td class="n">84 · 63</td><td class="n">90 · 65</td></tr>
+        <tr><td><b>Projected finish</b><div style="font-size:14px;color:var(--mute)">At the recent rate, and at the long average. This is KPI 2 only; the maturity rounds come after it.</div></td><td class="n"><b>v76 · v79</b></td><td class="n"><b>v74 · v77</b></td></tr>
       </tbody></table></div>
     </div>
     <div>
@@ -106,26 +106,26 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 64</h2>
+      <h2>KPIs at verify 65</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li><b>Next batch (verify 65):</b> PF (speed: SQLite <code>find</code> 1.67× → 1.04×) and RR (small follow-ups) are accepted; whichever of these pass review join them:
+        <li><b>Next batch (verify 66):</b> SG (signed ids, <code>token_for</code>; 46 ported, 9 ruled out with probes) and DY (dirty tracking and small query features; 27 ported) are accepted. Whichever of these pass review join them:
           <ul>
-            <li>DJ: <code>disable_joins</code> (34/34 ported); fixing limit on count/exists/ids/pluck.</li>
-            <li>DT: delegated types, async loading, instrumentation (37 ported); two test fixes.</li>
-            <li>BX: batches and <code>explain</code>; second round to build custom cursors, the ignored-order setting and subquery joins.</li>
+            <li>DJ: <code>disable_joins</code>; last fix is pluck with a limit.</li>
+            <li>MU: KPI 8 (38 of 38 injected bugs caught); naming the catching test for each.</li>
+            <li>DT: delegated types, async loading, instrumentation.</li>
+            <li>BX: batches and <code>explain</code>, second round.</li>
             <li>AU: association callbacks and autosave, the last 45 parked rows.</li>
-            <li>MU: KPI 8 (38 of 38 injected bugs caught); evidence fixes.</li>
+            <li>M2: the migration remainders (49 rows).</li>
           </ul>
         </li>
-        <li><b>Started this evening:</b>
+        <li><b>Started tonight:</b>
           <ul>
-            <li>M2: the migration remainders (49 rows: rename index, enums, extensions, schemas, virtual tables).</li>
-            <li>DY: dirty tracking and small query features (about 39 rows).</li>
-            <li>SG: signed ids and <code>token_for</code> (55 rows), a full feature with its own message signing.</li>
+            <li>HY: manifest hygiene: ported rows with no test, and the triage of tests Rails itself skips.</li>
+            <li>CK: composite keys end to end (through writers, preload, constraints).</li>
           </ul>
         </li>
         <li><b>Next wave:</b>
@@ -169,16 +169,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390],[61,3486,3557],[62,3542,3613],[63,3620,3692],[64,3697,3836],[65,3697,3836]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=4000;
-  const x=v=>pl+(v-16)/(65-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 3,697 SQLite and 3,836 Postgres at verify 64">`;
+  const x=v=>pl+(v-16)/(66-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 3,697 SQLite and 3,836 Postgres at verify 65">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(64)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
-  g+=`<text x="${x(64)-4}" y="${y(3836)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,836 / 3,697</text></svg>`;
+  g+=`<text x="${x(65)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(65)-4}" y="${y(3836)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,836 / 3,697</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -195,19 +195,21 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 158/158, Postgres 162/162 (100%); KA (D210) closed the last rows","met"],
-    [2,"Behaviour matches ActiveRecord","SQLite 3,697/4,342 (85.1%), Postgres 3,836/4,406 (87.1%); up 77 and 144 since verify 63, and 159 parked migration rows joined the count","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 3,697/4,342 (85.1%), Postgres 3,836/4,406 (87.1%); unchanged since verify 64 (the two merged units added no tests)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
     [4,"No hollow tests","0 of 4,252 ported tests pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","228/228 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [7,"Features and guide","Features 32/33 built; guide sections 346/346 mapped (FG, D213)","not"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
-    [17,"Speed against raw sqlx","loco-orm time ÷ sqlx time. SQLite: find by key 1.43×, list 1.01×, insert 1.06×, update 1.00×, eager 1.04×. Postgres: 1.25×, 1.00×, 1.15×, 1.02×, 1.08×. Clean build of 30 models 11.8s. Run-to-run noise is about ±0.15×. PF&#39;s fix (SQLite find 1.04×) merges in verify 65. No target yet; PF (D237) works on the worst ratios","nm ms"],
+    [17,"Speed against raw sqlx","loco-orm time ÷ sqlx time. SQLite: find by key 1.11× (was 1.43×), list 1.03×, insert 1.15×, update 1.08×, eager 1.13×. Postgres: 1.11× (was 1.25×), 1.16×, 0.97×, 1.08×, 1.06×. Clean build of 30 models 14.7s. Run-to-run noise is about ±0.15×, so only the find-by-key gain is clearly real. No target yet; the annotated-query re-prepare is the next speed item","nm ms"],
     ["6, 8, 9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
   ];
   const lab={met:"Met",not:"Not yet",fail:"Failing",nm:"Later","nm ms":"Measured"};
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["PF — speed","Statement caching and a leaner row decode for <code>find</code> and lists; SQLite find by key 1.43× → 1.11× raw sqlx (callgrind instructions for list 100: 1.23× → 1.09×).","merged v65"],
+    ["RR — readonly, touch, tokens","Round 5: the last readonly, touch, normalization and secure-token rows.","merged v65"],
     ["MG — migrations","Conditional DDL, unique and exclusion constraints, table/column/index comments, foreign-key validation, bulk <code>change_table</code>, table-name prefixes, internal metadata, and protected environments (D238 maps the three errors). 147 rows ported.","merged v64"],
     ["AU — autosave and callbacks","Autosave graph remainders, association callbacks (before/after add and remove) that see draft values.","merged v63"],
     ["HC — nested habtm","Nested habtm writes, <code>set_ids</code>, typed polymorphic <code>foreign_type</code>, the reflection builds HB left.","merged v63"],
@@ -287,6 +289,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 65","Green. PF (D237) and RR round 5 merged; neither adds tests. KPI 2 unchanged at 3,697 / 3,836. KPI 4: 0 of 4,252 hollow. KPI 5: 228/228. KPI 17: SQLite find by key 1.43× → 1.11×, Postgres 1.25× → 1.11×. Open rows 949 / 874. SG and DY accepted for verify 66; DJ, MU and DY sent back once each before that."],
     ["verify 64","Green. MG (D229) merged after two rounds, with D238 (three protected-environment errors mapped). KPI 2: 3,697 / 3,836 (85.1% / 87.1%), up 77 and 144; 159 parked migration rows joined the count. KPI 4: 0 of 4,252 hollow. KPI 5: 228/228. Open rows 949 / 874. A shell time limit stopped the first run in the build stage; the rerun passed. PF and RR accepted; DJ, DT, BX sent back; M2, DY and SG started."],
     ["verify 63","Green. AU (D209), HC (D223), JS (D214) and QL (D230) merged, with D233 (UnknownPrimaryKey mapped) and D234 (layer ranks for query logs and the statement cache). KPI 2: 3,620 / 3,692 (86.5% / 87.2%), up 78 and 79. KPI 4: 0 of 4,085 hollow. KPI 5: 224/224. Open rows 1,046 / 1,023. MU (KPI 8) and MG (migrations) reviewed and sent back for small fixes."],
     ["verify 62","Green. RR (D219) and BN (D226) merged, with D232 (the KPI script reads the benchmark). KPI 2: 3,542 / 3,613 (85.6% / 86.3%), up 56 each. KPI 4: 0 of 4,036 hollow. KPI 5: 212/212. KPI 17 first recorded at a verify. Open rows 1,131 / 1,109. AU, HC, JS, QL accepted; DT, BX and PF started."],
