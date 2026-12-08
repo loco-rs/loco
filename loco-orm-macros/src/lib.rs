@@ -331,6 +331,9 @@ struct ModelArgs {
     sti: Option<StiArgs>,
     /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
     filter: Option<Vec<Expr>>,
+    /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
+    /// (D254, opt-in: any other model keeps the derived `Debug`).
+    filter_debug: bool,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -502,6 +505,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         validators: Vec::new(),
         sti: None,
         filter: None,
+        filter_debug: false,
     };
     if args.is_empty() {
         return Ok(out);
@@ -526,7 +530,10 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
+            ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
             ("filter_attributes", Meta::NameValue(pair)) => {
+                out.filter_debug = true;
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
@@ -2518,7 +2525,16 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
-    let debug = debug_impl(&item, &fields, args.krate.as_ref());
+    let debug = if args.filter_debug {
+        debug_impl(&item, &fields, args.krate.as_ref())
+    } else {
+        quote!()
+    };
+    let derive_debug = if args.filter_debug {
+        quote!()
+    } else {
+        quote!(::core::fmt::Debug,)
+    };
     let generator = Generator::new(
         &item,
         &args,
@@ -2533,7 +2549,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generated = generator.generate()?;
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
-        #[derive(::core::clone::Clone, ::core::cmp::PartialEq)]
+        #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
         #debug
         #generated

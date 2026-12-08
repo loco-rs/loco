@@ -38,3 +38,52 @@ pub struct UnfilteredAccount {
     pub name: Option<String>,
 }
 loco_orm_conformance::ser_model!(UnfilteredAccount);
+
+/// `Admin::Account` with `filter_attributes` on (bare: the process-wide default,
+/// `loco_orm::filter::set_default`). The option is opt-in: a model without it keeps the derived `Debug`.
+#[model(table = "admin_accounts", filter_attributes)]
+pub struct FilteredAccount {
+    pub id: Id<FilteredAccount>,
+    pub name: Option<String>,
+}
+loco_orm_conformance::ser_model!(FilteredAccount);
+
+/// `Admin::User` with `filter_attributes` on.
+#[model(table = "admin_users", filter_attributes)]
+pub struct FilteredUser {
+    pub id: Id<FilteredUser>,
+    pub name: Option<String>,
+    #[column(max_len = 1024)]
+    pub settings: Option<String>,
+    #[column(max_len = 1024)]
+    pub parent: Option<String>,
+    #[column(max_len = 1024)]
+    pub spouse: Option<String>,
+    #[column(max_len = 1024)]
+    pub configs: Option<String>,
+    #[column(max_len = 1024, default)]
+    pub preferences: Option<String>,
+    #[column(max_len = 1024)]
+    pub json_data: Option<String>,
+    #[column(max_len = 1024, default)]
+    pub json_data_empty: Option<String>,
+    pub params: Option<String>,
+    pub account_id: Option<i64>,
+    pub json_options: Option<Json<serde_json::Value>>,
+}
+loco_orm_conformance::ser_model!(FilteredUser);
+
+/// `User` with `filter_attributes` on.
+#[model(table = "users", filter_attributes)]
+pub struct FilteredAuthUser {
+    pub id: Id<FilteredAuthUser>,
+    pub token: Option<String>,
+    pub auth_token: Option<String>,
+    pub password_digest: Option<String>,
+    pub recovery_password_digest: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+loco_orm_conformance::ser_model!(FilteredAuthUser);

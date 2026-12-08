@@ -7,12 +7,9 @@
 //! The marshal row is `na(R09)`.
 use loco_orm::filter::set_default;
 use loco_orm::{AttrFilter, Model};
-use loco_orm_conformance::fixtures::{admin__accounts, admin__users};
+use loco_orm_conformance::fixtures::admin__users;
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::schema::a::{AdminAccount, AdminUser};
-use loco_orm_conformance::schema::u::User;
-
-use crate::models::UnfilteredAccount;
+use crate::models::{FilteredAccount as AdminAccount, FilteredAuthUser as User, FilteredUser as AdminUser, UnfilteredAccount};
 
 /// `fixtures :"admin/users", :"admin/accounts"`.
 const FIXTURES: &[&str] = &["admin/users", "admin/accounts"];
@@ -212,6 +209,3 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle
     check_match("L141", &text, r"auth_token: \[FILTERED\]");
     check_match("L142", &text, r"token: \[FILTERED\]");
 }
-
-// Keep the fixture module referenced for the ids the file's oracle rows name.
-const _: i64 = admin__accounts::SIGNALS37;

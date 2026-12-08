@@ -134,16 +134,6 @@ pub fn set_default(filters: impl IntoIterator<Item = AttrFilter>) -> DefaultFilt
     DefaultFilters { previous }
 }
 
-/// A value shown as the given text, not quoted or wrapped: how a filtered value prints in `Debug`.
-#[doc(hidden)]
-pub struct Raw(pub String);
-
-impl Debug for Raw {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
 /// The filters in force for one model, as its generated `Debug` asks them.
 #[doc(hidden)]
 pub struct Active<M> {
