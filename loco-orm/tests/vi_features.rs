@@ -122,9 +122,9 @@ fn guide_decimal_transient() {
     }
     // The cast alone: scale rounds half away from zero, precision applies to floats.
     let cast = DecimalCast::new(Some(5), None);
-    assert_eq!(cast.cast(123.455_f64), d(12_346, 2));
-    assert_eq!(cast.cast(123.454_f64), d(12_345, 2));
-    assert_eq!(DecimalCast::new(None, Some(2)).cast(1.001_f64), d(100, 2));
+    assert_eq!(cast.cast(123.455_f64), Some(d(12_346, 2)));
+    assert_eq!(cast.cast(123.454_f64), Some(d(12_345, 2)));
+    assert_eq!(DecimalCast::new(None, Some(2)).cast(1.001_f64), Some(d(100, 2)));
     assert_eq!(DecimalCast::new(None, None).cast("not a number"), Some(Decimal::ZERO));
     assert_eq!(DecimalCast::new(None, None).cast(65.6_f64), Some(d(656, 1)));
     // `ActiveModel::Type::Decimal` on these inputs (values from the same casts run in Ruby)

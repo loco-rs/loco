@@ -3,7 +3,7 @@
 
 use loco_orm::Graph;
 use loco_orm_conformance::ar::ab::{Guitar, TuningPeg};
-use loco_orm_conformance::ar::vi::{validation_of, ViGuitar, ViPeg, ViPegParams};
+use loco_orm_conformance::ar::vi::{nil_peg, validation_of, ViGuitar, ViPeg, ViPegParams};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -45,7 +45,7 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
     let saved = Graph::of(&guitar)
         .nested(
             ViGuitar::tuning_pegs,
-            vec![ViPegParams::new().id(peg2.id).pitch(None::<f64>)],
+            vec![nil_peg().id(peg2.id)],
         )
         .save(&tx)
         .await;
@@ -68,7 +68,7 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
     let saved = Graph::of(&guitar)
         .nested(
             ViGuitar::tuning_pegs,
-            vec![ViPegParams::new().pitch(1.0), ViPegParams::new().pitch(None::<f64>)],
+            vec![ViPegParams::new().pitch(1.0), nil_peg()],
         )
         .save(&tx)
         .await;

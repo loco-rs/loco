@@ -233,3 +233,11 @@ pub fn validation_of(error: loco_orm::Error) -> loco_orm::error::ValidationError
         other => panic!("not a validation error: {other}"),
     }
 }
+
+/// `{ pitch: nil }`: the attribute is sent, and it is nil.
+#[must_use]
+pub fn nil_peg() -> ViPegParams {
+    let mut peg = ViPegParams::new();
+    peg.pitch = Some(None);
+    peg
+}
