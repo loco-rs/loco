@@ -383,3 +383,53 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
         assert_eq!(verbs(&seen), ["SELECT hr_dogs"]);
     }
 }
+
+/// Rails `attribute_changed?`: setting the value a column already holds is no change, so it
+/// sends no lookup; a changed type with the same key value is a change on its own.
+#[tokio::test]
+async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_same() {
+    for db in databases("hr_morph_same").await {
+        let cat = Cat::new().create(&db).await.unwrap();
+        let dog = Dog::new().create(&db).await.unwrap();
+        assert_eq!(*cat.id.get(), *dog.id.get());
+        let tag = Tag::new()
+            .label("a")
+            .subject(TagSubject::from(cat.id))
+            .create(&db)
+            .await
+            .unwrap();
+        let seen = listen(&db);
+        // The same type and key again: unchanged, so no lookup and no statement at all.
+        let tag = tag
+            .change()
+            .subject(TagSubject::from(cat.id))
+            .update(&db)
+            .await
+            .unwrap();
+        assert_eq!(verbs(&seen), Vec::<String>::new());
+        // Only the type differs (both tables hold that id): the new table is looked up.
+        let tag = tag
+            .change()
+            .subject(TagSubject::from(dog.id))
+            .update(&db)
+            .await
+            .unwrap();
+        assert_eq!(verbs(&seen), ["SELECT hr_dogs", "UPDATE hr_tags"]);
+        assert_eq!(tag.subject, TagSubject::from(dog.id));
+    }
+}
+
+/// A polymorphic target attached in the same graph is written first, so the lookup of the
+/// required reference finds it.
+#[tokio::test]
+async fn a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_checked() {
+    for db in databases("hr_morph_graph").await {
+        let tag = Graph::create(Tag::new().label("g"))
+            .belongs_to_morph(Tag::subject, Cat::new())
+            .save(&db)
+            .await
+            .unwrap();
+        assert_eq!(Cat::query().count(&db).await.unwrap(), 1);
+        assert_eq!(tag.label.as_deref(), Some("g"));
+    }
+}

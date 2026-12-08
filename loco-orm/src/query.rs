@@ -2701,7 +2701,7 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
     let changed = draft.record().is_none()
-        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
+        || columns.iter().chain(also_changed).any(|c| draft.__changes(c));
     if !changed && !always {
         return Ok(false);
     }
