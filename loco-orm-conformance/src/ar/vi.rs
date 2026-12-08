@@ -340,3 +340,154 @@ pub struct ViFooTz {
     #[column(precision = 4)]
     pub updated_at: Option<Timestamp>,
 }
+
+// ---- the attribute API over `overloaded_types` (`attributes_test`, D266) ---------------------------
+
+use loco_orm::types::{
+    Attr, AttributeInput, AttributeType, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr,
+};
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// The column default 500.0, read through the integer type.
+#[must_use]
+pub fn five_hundred() -> Attr<IntegerAttr<f64>> {
+    Attr(500)
+}
+#[must_use]
+pub fn overloaded_default() -> String {
+    "the overloaded default".to_owned()
+}
+#[must_use]
+pub fn original_default() -> String {
+    "the original default".to_owned()
+}
+#[must_use]
+pub fn one_two_three() -> Attr<IntegerAttr<f64>> {
+    Attr::cast("123").expect("a number")
+}
+#[must_use]
+pub fn decimal_one_two_three() -> Decimal {
+    Decimal::from(123)
+}
+#[must_use]
+pub fn now_time() -> Attr<DateTimeAttr<3, 2, 1>> {
+    Attr(chrono::Utc::now().naive_utc())
+}
+
+/// `OverloadedType`: `attribute :overloaded_float, :integer`, `:overloaded_string_with_limit, :string,
+/// limit: 50`, `:non_existent_decimal, :decimal`, `:string_with_default, :string, default: ..`.
+#[model(table = "overloaded_types")]
+pub struct ViOverloaded {
+    pub id: Id<ViOverloaded>,
+    #[column(initial = five_hundred)]
+    pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+    pub unoverloaded_float: Option<Attr<FloatAttr>>,
+    pub overloaded_string_with_limit: Option<Attr<StringAttr<50>>>,
+    #[column(initial = overloaded_default)]
+    pub string_with_default: Option<String>,
+    #[transient(decimal)]
+    pub non_existent_decimal: Option<Decimal>,
+}
+
+/// `UnoverloadedType`: the same table with its columns as they are; the float casts text as a
+/// float column does.
+#[model(table = "overloaded_types")]
+pub struct ViUnoverloaded {
+    pub id: Id<ViUnoverloaded>,
+    pub overloaded_float: Option<Attr<FloatAttr>>,
+    pub overloaded_string_with_limit: Option<String>,
+    #[column(initial = original_default)]
+    pub string_with_default: Option<String>,
+}
+
+/// `Class.new(UnoverloadedType) { attribute :overloaded_string_with_limit, default: "the overloaded default" }`:
+/// a new default, the column's own type.
+#[model(table = "overloaded_types")]
+pub struct ViWithDefault {
+    pub id: Id<ViWithDefault>,
+    #[column(initial = overloaded_default)]
+    pub overloaded_string_with_limit: Option<String>,
+}
+
+/// `Class.new(OverloadedType) { attribute :overloaded_float, default: "123" }`: the integer type
+/// stays, the default is cast through it.
+#[model(table = "overloaded_types")]
+pub struct ViChildDefault {
+    pub id: Id<ViChildDefault>,
+    #[column(initial = one_two_three)]
+    pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+    #[transient(decimal)]
+    #[column(initial = decimal_one_two_three)]
+    pub non_existent_decimal: Option<Decimal>,
+}
+
+/// `attribute :starts_at, :datetime, precision: 3, limit: 2, scale: 1, default: -> { Time.now.utc }`.
+#[model(table = "overloaded_types")]
+pub struct ViStartsAt {
+    pub id: Id<ViStartsAt>,
+    #[column(initial = now_time)]
+    pub starts_at: Option<Attr<DateTimeAttr<3, 2, 1>>>,
+}
+
+/// A custom type: `cast` always answers `"from user"`, `deserialize` `"from database"`.
+pub struct FromUserAttr;
+
+impl AttributeType for FromUserAttr {
+    type Value = String;
+    type Db = String;
+    const CLASS: &'static str = "String";
+    fn cast(_: AttributeInput) -> Option<String> {
+        Some("from user".to_owned())
+    }
+    fn deserialize(_: String) -> String {
+        "from database".to_owned()
+    }
+    fn serialize(value: &String) -> String {
+        value.clone()
+    }
+}
+
+#[must_use]
+pub fn wibble_default() -> Attr<FromUserAttr> {
+    Attr::cast("default").expect("a value")
+}
+
+/// `attribute :wibble, custom_type.new, default: "default"`.
+#[model(table = "overloaded_types")]
+pub struct ViWibble {
+    pub id: Id<ViWibble>,
+    #[column(initial = wibble_default)]
+    pub inferred_string: Option<Attr<FromUserAttr>>,
+}
+
+macro_rules! counter_model {
+    ($model:ident, $function:ident, $counter:ident) => {
+        static $counter: AtomicI64 = AtomicI64::new(0);
+
+        /// `-> { @@counter += 1 }`.
+        #[must_use]
+        pub fn $function() -> Attr<IntegerAttr<f64>> {
+            Attr($counter.fetch_add(1, Ordering::SeqCst) + 1)
+        }
+
+        /// `attribute :counter, :integer, default: -> { @@counter += 1 }`.
+        #[model(table = "overloaded_types")]
+        pub struct $model {
+            pub id: Id<$model>,
+            #[column(initial = $function)]
+            pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
+        }
+    };
+}
+counter_model!(ViCounterA, next_a, COUNTER_A);
+counter_model!(ViCounterB, next_b, COUNTER_B);
+counter_model!(ViCounterC, next_c, COUNTER_C);
+
+/// `assert_equal <a type object>, ..`: Ruby type objects the oracle records as opaque.
+pub struct OpaqueType(pub &'static str);
+
+impl crate::ser::Ser for OpaqueType {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__opaque": self.0 })
+    }
+}

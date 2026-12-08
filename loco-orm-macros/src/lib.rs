@@ -1299,6 +1299,9 @@ struct FieldInfo {
     secure_token: Option<usize>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
+    /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
+    /// holds `path()` already; a function is called again by every `new()`.
+    initial: Option<syn::Path>,
     /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
     /// on the create shape and the changeset, and read by validators; nothing is stored.
     transient: bool,
@@ -1882,6 +1885,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_initialize = false;
+    let mut initial: Option<syn::Path> = None;
     let mut transient = false;
     let mut decimal_cast = None;
     let mut unmanaged = false;
@@ -1922,6 +1926,15 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         normalize = Some(path.path.clone());
+                    }
+                    ("initial", Meta::NameValue(pair)) => {
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`initial` takes the path of a `fn() -> T`, for example `initial = default_name`",
+                            ));
+                        };
+                        initial = Some(path.path.clone());
                     }
                     ("precision", Meta::NameValue(pair)) => {
                         // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
@@ -2160,6 +2173,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         normalize,
         secure_token,
         secure_initialize,
+        initial,
         transient,
         decimal_cast,
     })
@@ -2880,7 +2894,11 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|f| {
                 let ident = &f.ident;
-                quote! { #ident: ::core::default::Default::default() }
+                match (&f.initial, f.nullable) {
+                    (Some(path), true) => quote! { #ident: ::core::option::Option::Some(#path()) },
+                    (Some(path), false) => quote! { #ident: #path() },
+                    (None, _) => quote! { #ident: ::core::default::Default::default() },
+                }
             })
             .collect();
         let from_named = (!has_morph && self.sti.is_some()).then(|| {
@@ -5631,15 +5649,36 @@ impl<'a> Generator<'a> {
         let initial_tokens: Vec<Tokens> = self
             .fields
             .iter()
-            .filter(|f| f.secure_initialize)
             .filter_map(|f| {
-                let length = f.secure_token?;
                 let column = &f.column;
+                if let Some(path) = &f.initial {
+                    return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
+                }
+                if !f.secure_initialize {
+                    return None;
+                }
+                let length = f.secure_token?;
                 Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
             })
             .collect();
+        let transient_initial: Vec<Tokens> = self
+            .transients
+            .iter()
+            .filter_map(|f| {
+                let path = f.initial.as_ref()?;
+                let column = format!("~{}", f.ident.unraw());
+                Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+            })
+            .collect();
+        let initial_tokens: Vec<Tokens> = initial_tokens.into_iter().chain(transient_initial).collect();
         let create = self.writable.then(|| {
             quote! {
+                /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
+                /// function called again (Rails `column_defaults` with its procs).
+                pub fn column_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    ::std::vec![#(#initial_tokens),*]
+                }
+
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #init
