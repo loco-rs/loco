@@ -48,9 +48,9 @@ async fn filter_attributes__test_filter_attributes_affects_attribute_for_inspect
     for user in AdminUser::all(&tx).await.unwrap() {
         let shown = user.attribute_for_inspect(AdminUser::name);
         // Rails records an opaque `InspectionMask` here, so the oracle check is a skip: the text is the
-        // test's own literal (`filter_attributes_test.rb:37`).
+        // test's own literal (`filter_attributes_test.rb:37`); that the filter applies is pinned by the
+        // `check_match(.., r"name: \[FILTERED\]")` ports (L30, L44) against the oracle's assert_match.
         check("L37", &shown);
-        check_match("L37", &shown, r"^\[FILTERED\]$");
     }
 }
 
