@@ -161,3 +161,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 17:35 Verify 81 V3 FAIL: one conformance ui probe (misc_quoting type_cast_unknown) — rustc's "other types" list gained Serialized<T> from AT r6. Refreshed .stderr (b593ac53b). Lesson: a new pub impl in one unit can drift other units' ui snapshots; only the merged base sees it.
 - 17:47 Verify 82 GREEN (12 min, warm cache), pushed 64aa40f34 + status 96de558ac. AT r7 d3b8b2b2 ACCEPTED (sonnet review); AT merged base as 9deff87b, precheck PASS, full verify running.
 - 18:02 Container restart stopped PostgreSQL; precheck on base caught it (postgres_healthy FAIL) but postgres_fresh_db fell back to orm_test under PASS -> D391 makes that a FAIL. Precheck on base after restart: PASS end to end.
+- 18:37 AT GREEN 9deff87b (r7) staged as 6975e7287 (clean merge, cargo check ok); verify 83 started.
