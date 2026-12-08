@@ -5629,53 +5629,6 @@ came from another scope. Two files with one version or one name are `Error::Conf
 
 
 
-## 146. Precision and the attributes API (VI, D266)
-
-**Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the
-value is truncated to `n` fractional digits when it is assigned, so what the draft holds is what the database
-stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
-rejects more than six digits with Rails' message.
-
-```rust,ignore
-#[model(table = "events")]
-pub struct Event {
-    pub id: Id<Event>,
-    #[column(precision = 3)]
-    pub starts_at: Option<NaiveDateTime>,
-}
-let event = Event::new().starts_at(time_with_nanos(123_456_789));
-assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
-```
-
-**Attributes.** Rails' `attribute :name, :type, default:` has two halves here. The default is
-`#[column(initial = f)]` (`f` is a path to a function returning the value, called again for every `new()`, so a counter
-or a clock works like Rails' proc default; `Model::column_defaults()` lists them). The type is an
-`Attr<T: AttributeType>` field: `IntegerAttr<f64>` casts `"1.9"` to `1`, `FloatAttr` to `1.9`, `StringAttr<LIMIT>` carries
-a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
-is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
-
-```rust,ignore
-#[model(table = "events")]
-pub struct Event {
-    pub id: Id<Event>,
-    #[column(initial = five_hundred)]
-    pub score: Option<Attr<IntegerAttr<f64>>>,
-    pub label: Option<Attr<StringAttr<5>>>,
-}
-assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
-let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
-assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
-```
-
-`Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
-`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
-`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
-`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
-
-Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
-subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
-
-
 ## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
 
 Rails' `query_constraints :clothing_type, :color` names the columns a *row is addressed by* for
@@ -5823,3 +5776,50 @@ let shop = graph.save(db).await?;
 # let _ = shop;
 # Ok(()) }
 ```
+## 146. Precision and the attributes API (VI, D266)
+
+**Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the
+value is truncated to `n` fractional digits when it is assigned, so what the draft holds is what the database
+stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
+rejects more than six digits with Rails' message.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(precision = 3)]
+    pub starts_at: Option<NaiveDateTime>,
+}
+let event = Event::new().starts_at(time_with_nanos(123_456_789));
+assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
+```
+
+**Attributes.** Rails' `attribute :name, :type, default:` has two halves here. The default is
+`#[column(initial = f)]` (`f` is a path to a function returning the value, called again for every `new()`, so a counter
+or a clock works like Rails' proc default; `Model::column_defaults()` lists them). The type is an
+`Attr<T: AttributeType>` field: `IntegerAttr<f64>` casts `"1.9"` to `1`, `FloatAttr` to `1.9`, `StringAttr<LIMIT>` carries
+a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
+is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    #[column(initial = five_hundred)]
+    pub score: Option<Attr<IntegerAttr<f64>>>,
+    pub label: Option<Attr<StringAttr<5>>>,
+}
+assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
+let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
+assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
+```
+
+`Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
+`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
+`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
+`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+
+Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
+subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
+
+
