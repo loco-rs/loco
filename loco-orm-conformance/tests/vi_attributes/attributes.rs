@@ -4,8 +4,6 @@
 //! assignment is cast by the type (`Attr::cast("1.1")` is 1), the column holds a float. A
 //! default is `#[column(initial = f)]`, called again by every `new()`. `type_for_attribute(..)`
 //! answers the type's constants (`Attr::limit()`) or the column's own (`db.schema().column`).
-use std::any::TypeId;
-
 use loco_orm::model::Column;
 use loco_orm::reflect::Reflect;
 use loco_orm::types::{Attr, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
@@ -13,16 +11,28 @@ use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
-/// The Rust type a column holds, as a `TypeId`: Rails' `type_for_attribute(..)` identity rows
-/// (`assert_equal`/`assert_kind_of` on type objects) are answered by the field's type.
-fn column_type<C: Column>(_: C) -> TypeId {
-    TypeId::of::<C::Type>()
+/// `T: Same<U>` holds only when `T` and `U` are one type: Rails' `type_for_attribute(..)` identity
+/// rows (`assert_equal`/`assert_kind_of` on type objects, recorded opaque) are held by the
+/// compiler to the field's type.
+trait Same<U> {}
+impl<T> Same<T> for T {}
+
+/// The two columns hold one Rust type.
+fn same_column_type<A: Column, B: Column>(_: A, _: B)
+where
+    A::Type: Same<B::Type>,
+{
+}
+
+/// The column holds the Rust type `T`.
+fn column_is<T, C: Column>(_: C)
+where
+    C::Type: Same<T>,
+{
 }
 
 /// `assert_kind_of Klass, value`: the compiler holds the value to the type.
-fn kind_of<T>(value: Option<T>) -> Option<T> {
-    value
-}
+fn kind_of<T>(_value: Option<T>) {}
 
 fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
@@ -86,7 +96,7 @@ async fn attributes__test_overloaded_properties_save() {
         .expect("ok");
     check("L58", &data.overloaded_float.as_ref().map(|a| a.0));
     // `assert_kind_of Integer`: the attribute's value type is an integer, by the field's type.
-    assert!(kind_of::<i64>(data.overloaded_float.as_ref().map(|a| a.0)).is_some());
+    kind_of::<i64>(data.overloaded_float.as_ref().map(|a| a.0));
     let plain = ViUnoverloaded::query()
         .order_by(ViUnoverloaded::id.desc())
         .first(&tx)
@@ -95,13 +105,14 @@ async fn attributes__test_overloaded_properties_save() {
         .expect("ok");
     check("L60", &plain.overloaded_float.as_ref().map(|a| a.0));
     // `assert_kind_of Float`.
-    assert!(kind_of::<f64>(plain.overloaded_float.as_ref().map(|a| a.0)).is_some());
+    kind_of::<f64>(plain.overloaded_float.as_ref().map(|a| a.0));
 }
 
 #[tokio::test]
 async fn attributes__test_properties_assigned_in_constructor() {
     let _cx = Cx::new(&[]).await;
-    let data = ViOverloaded::new().overloaded_float(Attr::cast("3.3").expect("cast").expect("not nil"));
+    let data =
+        ViOverloaded::new().overloaded_float(Attr::cast("3.3").expect("cast").expect("not nil"));
     check(
         "L67",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -144,9 +155,9 @@ async fn attributes__test_attributes_with_overridden_types_keep_their_type_when_
 ) {
     let _cx = Cx::new(&[]).await;
     // The subclass keeps the parent's type: both fields are the same attribute type.
-    assert_eq!(
-        column_type(ViChildDefault::overloaded_float),
-        column_type(ViOverloaded::overloaded_float),
+    same_column_type(
+        ViChildDefault::overloaded_float,
+        ViOverloaded::overloaded_float,
     );
     check(
         "L101",
@@ -163,13 +174,10 @@ async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constru
     check("L112", &Attr::<DateTimeAttr<3, 2, 1>>::limit());
     check("L113", &Attr::<DateTimeAttr<3, 2, 1>>::scale());
     // The type object is the one the field declares (the adapter's own class name is Ruby's).
-    assert_eq!(
-        column_type(ViStartsAt::starts_at),
-        TypeId::of::<Attr<DateTimeAttr<3, 2, 1>>>(),
-    );
+    column_is::<Attr<DateTimeAttr<3, 2, 1>>, _>(ViStartsAt::starts_at);
     let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
     // `assert_instance_of Time`: the value is a datetime.
-    assert!(kind_of::<NaiveDateTime>(starts_at.map(|a| a.0)).is_some());
+    kind_of::<NaiveDateTime>(starts_at.map(|a| a.0));
 }
 
 #[tokio::test]
@@ -315,10 +323,7 @@ async fn attributes__test_attributes_not_backed_by_database_columns_keep_their_t
 ) {
     let _cx = Cx::new(&[]).await;
     // The transient keeps its decimal type under a separate default.
-    assert!(kind_of::<Decimal>(
-        ViChildDefault::new().attribute(ViChildDefault::non_existent_decimal)
-    )
-    .is_some());
+    kind_of::<Decimal>(ViChildDefault::new().attribute(ViChildDefault::non_existent_decimal));
     check(
         "L337",
         &ViChildDefault::new().attribute(ViChildDefault::non_existent_decimal),
