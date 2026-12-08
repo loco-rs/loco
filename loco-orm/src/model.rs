@@ -705,6 +705,12 @@ pub trait Keyed: Ordered {
     ) -> impl Future<Output = Result<Self>> + Send {
         let key: Self::Key = key.into();
         async move {
+            if let Some(statement) = find_statement::<Self>(&key, db.dialect())? {
+                return match db.__fetch_first(statement).await? {
+                    Some(row) => Self::__found(&row, 0),
+                    None => Err(Error::NotFound { model: Self::NAME }),
+                };
+            }
             let mut ast = Query::<Self>::new().into_ast();
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
@@ -827,6 +833,66 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
         };
     }
     crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
+}
+
+type FindCache = std::sync::RwLock<
+    crate::error::fx::FxHashMap<(std::any::TypeId, crate::error::Dialect), Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>>,
+>;
+
+/// The statement `find` sends: the SQL text of `SELECT .. WHERE key = ? LIMIT 1` is rendered
+/// once per model type and dialect and reused; only the key binds change. `None` when the
+/// model's query carries anything but constants (a default scope, single-table inheritance),
+/// or the first rendering is not of the expected shape: the caller then renders as usual.
+fn find_statement<M: Keyed>(
+    key: &M::Key,
+    dialect: crate::error::Dialect,
+) -> Result<Option<crate::ast::Statement>> {
+    static CACHE: std::sync::OnceLock<FindCache> = std::sync::OnceLock::new();
+    if M::SCOPED || M::STI {
+        return Ok(None);
+    }
+    let cache = CACHE.get_or_init(Default::default);
+    let slot = (std::any::TypeId::of::<M>(), dialect);
+    let hit = cache
+        .read()
+        .ok()
+        .and_then(|map| map.get(&slot).cloned());
+    let key_binds = match key.to_bind() {
+        Bind::Row(items) => items,
+        bind => vec![bind],
+    };
+    let entry = match hit {
+        Some(Some(entry)) => entry,
+        Some(None) => return Ok(None),
+        None => {
+            let mut ast = Query::<M>::new().into_ast();
+            ast.and_filter(key_filter::<M>(key));
+            ast.limit = Some(1);
+            let statement = crate::render::select(&ast, dialect)?;
+            let n = key_binds.len();
+            let usable = statement.reports.is_empty()
+                && !statement.skip_cache
+                && statement.binds.len() > n
+                && statement.binds[..n] == key_binds[..];
+            let entry = usable.then(|| std::sync::Arc::new((statement.sql.clone(), statement.binds.clone())));
+            if let Ok(mut map) = cache.write() {
+                map.insert(slot, entry);
+            }
+            return Ok(Some(statement));
+        }
+    };
+    let n = key_binds.len();
+    let mut binds = Vec::with_capacity(entry.1.len());
+    binds.extend(key_binds);
+    binds.extend_from_slice(&entry.1[n..]);
+    Ok(Some(crate::ast::Statement {
+        sql: entry.0.clone(),
+        binds,
+        reports: Vec::new(),
+        skip_cache: false,
+        internal: false,
+        asynchronous: false,
+    }))
 }
 
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the

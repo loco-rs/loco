@@ -73,6 +73,12 @@ macro_rules! guard {
             fn __instantiated(&self, model: &'static str, count: usize) {
                 self.inner.__instantiated(model, count);
             }
+            fn __target_verified(&self, key: &str) -> bool {
+                self.inner.__target_verified(key)
+            }
+            fn __verified(&self, key: String) {
+                self.inner.__verified(key);
+            }
             fn __pool(&self) -> Option<&Db> {
                 self.inner.__pool()
             }
@@ -164,6 +170,12 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
     }
     fn __instantiated(&self, model: &'static str, count: usize) {
         self.inner.__instantiated(model, count);
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.inner.__target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.inner.__verified(key);
     }
     fn __pool(&self) -> Option<&Db> {
         self.inner.__pool()

@@ -356,6 +356,17 @@ pub fn fetched<T>(pending: Option<Pending>, result: Result<Vec<T>>) -> Result<Ve
     result
 }
 
+/// [`fetched`] for a read of at most one row.
+pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> Result<Option<T>> {
+    if let Some(p) = pending {
+        p.emit(match &result {
+            Ok(row) => Outcome::Returned(u64::from(row.is_some())),
+            Err(error) => Outcome::Failed(error),
+        });
+    }
+    result
+}
+
 /// Report the outcome of `pending`, if any, and hand `result` back.
 pub fn executed(pending: Option<Pending>, result: Result<u64>) -> Result<u64> {
     if let Some(p) = pending {
