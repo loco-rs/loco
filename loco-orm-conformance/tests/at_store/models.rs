@@ -1,0 +1,245 @@
+//! `Admin::User` (`models/admin/user.rb`): a `store` is a typed JSON document, its accessors are
+//! fields, `prefix:` / `suffix:` are the field names, and the overriding accessors are methods.
+use std::collections::BTreeMap;
+
+use loco_orm::prelude::*;
+use loco_orm::{Key, Primary};
+use serde::{Deserialize, Serialize};
+
+/// Keys the accessors do not expose (`@john.settings[:icecream] = ..`).
+type Extra = BTreeMap<String, String>;
+
+/// `store :settings, accessors: [:color, :homepage]` and `store_accessor :settings, :favorite_food`,
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub favorite_food: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// `store :parent, accessors: [:birthday, :name], prefix: true`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Parent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub birthday: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// `store :spouse, accessors: [:birthday], prefix: :partner` and `store_accessor :spouse, :name`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spouse {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub birthday: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// `store :configs` with `secret_question`, `two_factor_auth` (suffix: true) and `login_retry`
+/// (suffix: :config).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Configs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret_question: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_factor_auth: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_retry: Option<i64>,
+}
+
+/// `serialize :preferences` with `store_accessor :preferences, :remember_login`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Preferences {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remember_login: Option<bool>,
+}
+
+/// `store :json_data, accessors: [:height, :weight]`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JsonData {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// `store :json_data_empty, accessors: [:is_a_good_guy]`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JsonDataEmpty {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_a_good_guy: Option<bool>,
+}
+
+/// `store :params, accessors: [:token]`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Params {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+}
+
+/// `store_accessor :json_options, :enable_friend_requests`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JsonOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enable_friend_requests: Option<bool>,
+}
+
+/// `Admin::User` over `admin_users`.
+#[model(table = "admin_users")]
+pub struct StoreUser {
+    pub id: Id<StoreUser>,
+    pub name: Option<String>,
+    #[column(max_len = 1024)]
+    pub settings: Option<Json<Settings>>,
+    #[column(max_len = 1024)]
+    pub parent: Option<Json<Parent>>,
+    #[column(max_len = 1024)]
+    pub spouse: Option<Json<Spouse>>,
+    #[column(max_len = 1024)]
+    pub configs: Option<Json<Configs>>,
+    #[column(max_len = 1024, default)]
+    pub preferences: Option<Json<Preferences>>,
+    #[column(max_len = 1024)]
+    pub json_data: Option<Json<JsonData>>,
+    #[column(max_len = 1024, default)]
+    pub json_data_empty: Option<Json<JsonDataEmpty>>,
+    pub params: Option<Json<Params>>,
+    pub json_options: Option<Json<JsonOptions>>,
+}
+loco_orm_conformance::ser_model!(StoreUser);
+
+/// The store accessors' dirty methods (`color_changed?`, `color_was`, `color_change`, `saved_change_to_color`,
+/// `color_before_last_save`): a typed key of the document, named as Rails names the accessor.
+impl StoreUser {
+    pub const COLOR: Key<Self, Settings, Option<String>> =
+        Key::new(Self::settings, |s| s.color.clone());
+    pub const HOMEPAGE: Key<Self, Settings, Option<String>> =
+        Key::new(Self::settings, |s| s.homepage.clone());
+    pub const TWO_FACTOR_AUTH_CONFIGS: Key<Self, Configs, Option<bool>> =
+        Key::new(Self::configs, |s| s.two_factor_auth);
+    pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> =
+        Key::new(Self::spouse, |s| s.name.clone());
+    pub const ENABLE_FRIEND_REQUESTS: Key<Self, JsonOptions, Option<bool>> =
+        Key::new(Self::json_options, |s| s.enable_friend_requests);
+}
+
+impl Settings {
+    /// `color = value`: the `color` key of the document.
+    pub fn with_color(mut self, value: &str) -> Self {
+        self.color = Some(value.to_owned());
+        self
+    }
+
+    /// `homepage = value`.
+    pub fn with_homepage(mut self, value: Option<&str>) -> Self {
+        self.homepage = value.map(str::to_owned);
+        self
+    }
+}
+
+impl StoreUser {
+    pub fn settings_doc(&self) -> Settings {
+        self.settings.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn parent_doc(&self) -> Parent {
+        self.parent.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn spouse_doc(&self) -> Spouse {
+        self.spouse.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn configs_doc(&self) -> Configs {
+        self.configs.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn preferences_doc(&self) -> Preferences {
+        self.preferences.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn json_data_doc(&self) -> JsonData {
+        self.json_data.clone().map(|j| j.0).unwrap_or_default()
+    }
+    pub fn json_data_empty_doc(&self) -> JsonDataEmpty {
+        self.json_data_empty
+            .clone()
+            .map(|j| j.0)
+            .unwrap_or_default()
+    }
+    /// `store :params` initializes the store when the column is `NULL`.
+    pub fn params_doc(&self) -> Params {
+        self.params.clone().map(|j| j.0).unwrap_or_default()
+    }
+
+    pub fn color(&self) -> Option<String> {
+        self.settings_doc().color
+    }
+    pub fn homepage(&self) -> Option<String> {
+        self.settings_doc().homepage
+    }
+    pub fn parent_name(&self) -> Option<String> {
+        self.parent_doc().name
+    }
+    pub fn parent_birthday(&self) -> Option<String> {
+        self.parent_doc().birthday
+    }
+    pub fn partner_name(&self) -> Option<String> {
+        self.spouse_doc().name
+    }
+    pub fn partner_birthday(&self) -> Option<String> {
+        self.spouse_doc().birthday
+    }
+    pub fn secret_question(&self) -> Option<String> {
+        self.configs_doc().secret_question
+    }
+    pub fn two_factor_auth_configs(&self) -> Option<bool> {
+        self.configs_doc().two_factor_auth
+    }
+    pub fn login_retry_config(&self) -> Option<i64> {
+        self.configs_doc().login_retry
+    }
+    pub fn remember_login(&self) -> Option<bool> {
+        self.preferences_doc().remember_login
+    }
+    pub fn height(&self) -> Option<String> {
+        self.json_data_doc().height
+    }
+    pub fn weight(&self) -> Option<String> {
+        self.json_data_doc().weight
+    }
+    pub fn is_a_good_guy(&self) -> Option<bool> {
+        self.json_data_empty_doc().is_a_good_guy
+    }
+}
+
+/// The `@john` of `StoreTest#setup`.
+pub async fn john(tx: &impl Primary) -> StoreUser {
+    StoreUser::new()
+        .name("John Doe")
+        .settings(Json(Settings::default().with_color("black")))
+        .parent(Json(Parent {
+            name: Some("Quinn".into()),
+            birthday: None,
+        }))
+        .spouse(Json(Spouse {
+            name: Some("Dallas".into()),
+            birthday: Some("1997-11-1".into()),
+        }))
+        .preferences(Json(Preferences {
+            remember_login: Some(true),
+        }))
+        .json_data(Json(JsonData {
+            height: Some("tall".into()),
+            ..JsonData::default()
+        }))
+        .json_data_empty(Json(JsonDataEmpty {
+            is_a_good_guy: Some(true),
+        }))
+        .create(tx)
+        .await
+        .expect("john")
+}

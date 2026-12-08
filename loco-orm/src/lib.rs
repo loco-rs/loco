@@ -29,10 +29,12 @@ mod render;
 pub mod error;
 pub mod exec;
 pub mod expr;
+pub mod filter;
 pub mod insert_select;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod present;
 pub mod query;
 pub mod query_logs;
 pub mod statement_cache;
@@ -51,6 +53,7 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
+pub mod serialized;
 pub use model::{secure_token, SecureToken};
 pub mod types;
 pub mod upsert;
@@ -90,11 +93,14 @@ pub use query::{
     InQuery, Loaded, Loading, Locked, OrNew, Page, Partial, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
-pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};
+pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part, Writes};
+pub use present::{Attribute, Attributes};
+pub use serialized::{Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
-pub use write::dirty::{AttributeChange, ColumnRef, Saved};
+pub use filter::{AttrFilter, DefaultFilters};
+pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Collection, CounterCache, Counters, Dependent, Attached, Destroy, Graph, InnerError, InsertMany, NestedError, Member, NewValues, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
@@ -108,11 +114,13 @@ pub mod prelude {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Db, Executor, Isolation, Transaction, TxOptions};
     pub use crate::expr::{Cond, Expr};
+    pub use crate::filter::AttrFilter;
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::validate::Validator;
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::serialized::{Serialized, SerializedBlob};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -130,6 +138,7 @@ pub mod prelude {
     pub use crate::model::{
         ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
+    pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
     pub use crate::write::PartialRow as _;
@@ -192,6 +201,7 @@ pub mod __private {
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
+    pub use crate::filter::{Active as ActiveFilters, AttrFilter};
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,

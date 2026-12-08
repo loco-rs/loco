@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_is_defined_if_id_column_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_alias_does_not_accumulate_duplicates_when_table_name_is_reassigned"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_does_not_accumulate_duplicates_when_table_name_is_reassigned"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_alias_is_not_defined_if_id_value_column_exist"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_is_not_defined_if_id_value_column_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_aliasing_id_attribute_allows_reading_the_column_value"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_aliasing_`id`_attribute_allows_reading_the_column_value"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_aliasing_id_attribute_allows_reading_the_column_value_for_a_cpk_model"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_aliasing_`id`_attribute_allows_reading_the_column_value_for_a_CPK_model"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_alias_returns_the_value_in_the_id_column_when_id_column_exists"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_returns_the_value_in_the_id_column,_when_id_column_exists"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_returns_the_value_in_the_id_value_column_when_id_value_column_exists"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_#id_value_returns_the_value_in_the_id_value_column,_when_id_value_column_exists"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_alias_is_not_defined_if_id_column_doesn_t_exist"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_is_not_defined_if_id_column_doesn't_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_value_alias_returns_id_column_only_for_composite_primary_key_models"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_#id_value_alias_returns_id_column_only_for_composite_primary_key_models"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_string"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_date"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_date"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_an_array"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_an_array"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_long_array"
@@ -119,7 +131,8 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_long_array"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_non_primary_key_id_attribute"
@@ -128,7 +141,8 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_non-primary_key_id_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_present"
@@ -137,7 +151,8 @@ area = "attributes"
 ruby = "test_attribute_present"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_present_with_booleans"
@@ -146,7 +161,8 @@ area = "attributes"
 ruby = "test_attribute_present_with_booleans"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_caching_a_nil_primary_key"
@@ -155,7 +171,8 @@ area = "attributes"
 ruby = "test_caching_a_nil_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_keys_on_a_new_instance"
@@ -164,7 +181,8 @@ area = "attributes"
 ruby = "test_attribute_keys_on_a_new_instance"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_boolean_attributes"
@@ -173,7 +191,8 @@ area = "attributes"
 ruby = "test_boolean_attributes"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_set_attributes"
@@ -182,7 +201,8 @@ area = "attributes"
 ruby = "test_set_attributes"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_set_attributes_without_a_hash"
@@ -191,7 +211,8 @@ area = "attributes"
 ruby = "test_set_attributes_without_a_hash"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_integers_as_nil"
@@ -200,7 +221,8 @@ area = "attributes"
 ruby = "test_integers_as_nil"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_set_attributes_with_a_block"
@@ -209,7 +231,8 @@ area = "attributes"
 ruby = "test_set_attributes_with_a_block"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_respond_to"
@@ -218,7 +241,8 @@ area = "attributes"
 ruby = "test_respond_to?"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_respond_to_with_a_custom_primary_key"
@@ -227,7 +251,8 @@ area = "attributes"
 ruby = "test_respond_to?_with_a_custom_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_id_before_type_cast_with_a_custom_primary_key"
@@ -236,7 +261,8 @@ area = "attributes"
 ruby = "test_id_before_type_cast_with_a_custom_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_allocated_objects_can_be_inspected"
@@ -245,7 +271,8 @@ area = "attributes"
 ruby = "test_allocated_objects_can_be_inspected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_array_content"
@@ -254,7 +281,8 @@ area = "attributes"
 ruby = "test_array_content"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attributes_before_type_cast"
@@ -263,7 +291,8 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attributes_before_type_cast_on_a_boolean"
@@ -272,7 +301,9 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast_on_a_boolean"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "attribute_methods__test_read_attributes_before_type_cast_on_a_datetime"
@@ -281,7 +312,8 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast_on_a_datetime"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_for_database"
@@ -290,7 +322,8 @@ area = "attributes"
 ruby = "test_read_attribute_for_database"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_for_database_with_aliased_attribute"
@@ -299,7 +332,8 @@ area = "attributes"
 ruby = "test_read_attribute_for_database_with_aliased_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attributes_for_database"
@@ -308,7 +342,8 @@ area = "attributes"
 ruby = "test_attributes_for_database"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attributes_after_type_cast_on_a_date"
@@ -317,7 +352,9 @@ area = "attributes"
 ruby = "test_read_attributes_after_type_cast_on_a_date"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_hash_content"
@@ -326,7 +363,8 @@ area = "attributes"
 ruby = "test_hash_content"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_update_array_content"
@@ -335,7 +373,8 @@ area = "attributes"
 ruby = "test_update_array_content"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_case_sensitive_attributes_hash"
@@ -344,7 +383,8 @@ area = "attributes"
 ruby = "test_case-sensitive_attributes_hash"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attributes_without_primary_key"
@@ -353,7 +393,8 @@ area = "attributes"
 ruby = "test_attributes_without_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_hashes_are_not_mangled"
@@ -362,7 +403,8 @@ area = "attributes"
 ruby = "test_hashes_are_not_mangled"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_create_through_factory"
@@ -371,7 +413,8 @@ area = "attributes"
 ruby = "test_create_through_factory"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_attribute"
@@ -380,7 +423,8 @@ area = "attributes"
 ruby = "test_write_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_attribute_can_write_aliased_attributes_as_well"
@@ -389,7 +433,8 @@ area = "attributes"
 ruby = "test_write_attribute_can_write_aliased_attributes_as_well"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist"
@@ -398,7 +443,8 @@ area = "attributes"
 ruby = "test_write_attribute_raises_ActiveModel::MissingAttributeError_when_the_attribute_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected"
@@ -407,7 +453,8 @@ area = "attributes"
 ruby = "test_write_attribute_does_not_raise_when_the_attribute_isn't_selected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(partial-select)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_attribute_allows_writing_to_aliased_attributes"
@@ -416,7 +463,8 @@ area = "attributes"
 ruby = "test_write_attribute_allows_writing_to_aliased_attributes"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute"
@@ -425,7 +473,8 @@ area = "attributes"
 ruby = "test_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_can_read_aliased_attributes_as_well"
@@ -434,7 +483,8 @@ area = "attributes"
 ruby = "test_read_attribute_can_read_aliased_attributes_as_well"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_raises_activemodel_missingattributeerror_when_the_attribute_isn_t_selected"
@@ -443,7 +493,8 @@ area = "attributes"
 ruby = "test_read_attribute_raises_ActiveModel::MissingAttributeError_when_the_attribute_isn't_selected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_when_false"
@@ -452,7 +503,8 @@ area = "attributes"
 ruby = "test_read_attribute_when_false"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_when_true"
@@ -461,7 +513,8 @@ area = "attributes"
 ruby = "test_read_attribute_when_true"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_boolean_attributes_writing_and_reading"
@@ -470,7 +523,8 @@ area = "attributes"
 ruby = "test_boolean_attributes_writing_and_reading"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_overridden_write_attribute"
@@ -479,7 +533,8 @@ area = "attributes"
 ruby = "test_overridden_write_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_overridden_read_attribute"
@@ -488,7 +543,8 @@ area = "attributes"
 ruby = "test_overridden_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_overridden_attribute"
@@ -497,7 +553,8 @@ area = "attributes"
 ruby = "test_read_overridden_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_overridden_attribute_with_predicate_respects_override"
@@ -506,7 +563,8 @@ area = "attributes"
 ruby = "test_read_overridden_attribute_with_predicate_respects_override"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_string_attribute_predicate"
@@ -515,7 +573,8 @@ area = "attributes"
 ruby = "test_string_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_number_attribute_predicate"
@@ -524,7 +583,8 @@ area = "attributes"
 ruby = "test_number_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_boolean_attribute_predicate"
@@ -533,7 +593,8 @@ area = "attributes"
 ruby = "test_boolean_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_user_defined_text_attribute_predicate"
@@ -542,7 +603,8 @@ area = "attributes"
 ruby = "test_user-defined_text_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_user_defined_date_attribute_predicate"
@@ -551,7 +613,8 @@ area = "attributes"
 ruby = "test_user-defined_date_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_user_defined_datetime_attribute_predicate"
@@ -560,7 +623,8 @@ area = "attributes"
 ruby = "test_user-defined_datetime_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_user_defined_time_attribute_predicate"
@@ -569,7 +633,8 @@ area = "attributes"
 ruby = "test_user-defined_time_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_user_defined_json_attribute_predicate"
@@ -578,7 +643,8 @@ area = "attributes"
 ruby = "test_user-defined_JSON_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_custom_field_attribute_predicate"
@@ -587,7 +653,8 @@ area = "attributes"
 ruby = "test_custom_field_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_non_attribute_read_and_write"
@@ -596,7 +663,8 @@ area = "attributes"
 ruby = "test_non-attribute_read_and_write"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_undeclared_attribute_method_does_not_affect_respond_to_and_method_missing"
@@ -605,7 +673,8 @@ area = "attributes"
 ruby = "test_undeclared_attribute_method_does_not_affect_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_declared_prefixed_attribute_method_affects_respond_to_and_method_missing"
@@ -614,7 +683,8 @@ area = "attributes"
 ruby = "test_declared_prefixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_declared_suffixed_attribute_method_affects_respond_to_and_method_missing"
@@ -623,7 +693,8 @@ area = "attributes"
 ruby = "test_declared_suffixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_declared_affixed_attribute_method_affects_respond_to_and_method_missing"
@@ -632,7 +703,8 @@ area = "attributes"
 ruby = "test_declared_affixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_should_unserialize_attributes_for_frozen_records"
@@ -641,7 +713,8 @@ area = "attributes"
 ruby = "test_should_unserialize_attributes_for_frozen_records"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_typecast_attribute_from_select_to_false"
@@ -650,7 +723,8 @@ area = "attributes"
 ruby = "test_typecast_attribute_from_select_to_false"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_typecast_attribute_from_select_to_true"
@@ -659,7 +733,8 @@ area = "attributes"
 ruby = "test_typecast_attribute_from_select_to_true"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_raises_activerecord_dangerousattributeerror_when_defining_an_ar_method_or_dangerous_object_method_in_a_model"
@@ -668,7 +743,8 @@ area = "attributes"
 ruby = "test_raises_ActiveRecord::DangerousAttributeError_when_defining_an_AR_method_or_dangerous_Object_method_in_a_model"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_converted_values_are_returned_after_assignment"
@@ -677,7 +753,8 @@ area = "attributes"
 ruby = "test_converted_values_are_returned_after_assignment"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_nil_to_time_attribute"
@@ -686,7 +763,8 @@ area = "attributes"
 ruby = "test_write_nil_to_time_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_write_time_to_date_attribute"
@@ -695,7 +773,8 @@ area = "attributes"
 ruby = "test_write_time_to_date_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_time_attributes_are_retrieved_in_the_current_time_zone"
@@ -704,7 +783,9 @@ area = "attributes"
 ruby = "test_time_attributes_are_retrieved_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_attribute_to_utc"
@@ -713,7 +794,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_to_UTC"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_time_zone_aware_attribute_in_other_time_zone"
@@ -722,7 +805,9 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_in_other_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_time_zone_aware_read_attribute"
@@ -731,7 +816,9 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_time_zone_aware_attribute_with_a_string"
@@ -740,7 +827,9 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_with_a_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_time_zone_aware_attribute_saved"
@@ -749,7 +838,9 @@ area = "attributes"
 ruby = "test_time_zone-aware_attribute_saved"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_attribute_to_a_blank_string_returns_nil"
@@ -758,7 +849,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_to_a_blank_string_returns_nil"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_attribute_interprets_time_zone_unaware_string_in_time_zone"
@@ -767,7 +859,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_interprets_time_zone-unaware_string_in_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_datetime_in_the_current_time_zone"
@@ -776,7 +870,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_datetime_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attribute"
@@ -785,7 +881,8 @@ area = "attributes"
 ruby = "test_YAML_dumping_a_record_with_time_zone-aware_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_time_in_the_current_time_zone"
@@ -794,7 +891,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_time_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_time_with_dst"
@@ -803,7 +902,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_time_with_DST"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_setting_invalid_string_to_a_zone_aware_time_attribute"
@@ -812,7 +913,8 @@ area = "attributes"
 ruby = "test_setting_invalid_string_to_a_zone-aware_time_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_removing_time_zone_aware_types"
@@ -821,7 +923,9 @@ area = "attributes"
 ruby = "test_removing_time_zone-aware_types"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_time_zone_aware_attributes_do_not_recurse_infinitely_on_invalid_values"
@@ -830,7 +934,9 @@ area = "attributes"
 ruby = "test_time_zone-aware_attributes_do_not_recurse_infinitely_on_invalid_values"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_time_zone_aware_custom_attributes"
@@ -839,7 +945,8 @@ area = "attributes"
 ruby = "test_time_zone-aware_custom_attributes"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(custom-attribute-type)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_conversion_for_attributes_should_write_the_value_on_a_class_variable"
@@ -848,7 +955,9 @@ area = "attributes"
 ruby = "test_setting_a_time_zone_conversion_for_attributes_should_write_the_value_on_a_class_variable"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__test_attribute_readers_respect_access_control"
@@ -857,7 +966,8 @@ area = "attributes"
 ruby = "test_attribute_readers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_writers_respect_access_control"
@@ -866,7 +976,8 @@ area = "attributes"
 ruby = "test_attribute_writers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_predicates_respect_access_control"
@@ -875,7 +986,8 @@ area = "attributes"
 ruby = "test_attribute_predicates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_bulk_updates_respect_access_control"
@@ -884,7 +996,8 @@ area = "attributes"
 ruby = "test_bulk_updates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror"
@@ -893,7 +1006,8 @@ area = "attributes"
 ruby = "test_bulk_update_raises_ActiveRecord::UnknownAttributeError"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_method_overrides_in_multi_level_subclasses"
@@ -902,7 +1016,9 @@ area = "attributes"
 ruby = "test_method_overrides_in_multi-level_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_global_methods_are_overwritten"
@@ -911,7 +1027,8 @@ area = "attributes"
 ruby = "test_global_methods_are_overwritten"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_global_methods_are_overwritten_when_subclassing"
@@ -920,7 +1037,9 @@ area = "attributes"
 ruby = "test_global_methods_are_overwritten_when_subclassing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_instance_methods_should_be_defined_on_the_base_class"
@@ -929,7 +1048,8 @@ area = "attributes"
 ruby = "test_instance_methods_should_be_defined_on_the_base_class"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_undefine_attribute_methods_undefines_alias_attribute_methods"
@@ -938,7 +1058,8 @@ area = "attributes"
 ruby = "test_#undefine_attribute_methods_undefines_alias_attribute_methods"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_define_attribute_methods_brings_back_undefined_aliases"
@@ -947,7 +1068,8 @@ area = "attributes"
 ruby = "test_#define_attribute_methods_brings_back_undefined_aliases"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_define_attribute_methods_doesn_t_connect_to_the_database_when_schema_cache_is_present"
@@ -956,7 +1078,9 @@ area = "attributes"
 ruby = "test_#define_attribute_methods_doesn't_connect_to_the_database_when_schema_cache_is_present"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.1"]
 
 [[test]]
 id = "attribute_methods__test_define_attribute_method_works_with_both_symbol_and_string"
@@ -965,7 +1089,8 @@ area = "attributes"
 ruby = "test_define_attribute_method_works_with_both_symbol_and_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_method_missing_define_methods_on_the_fly_in_a_thread_safe_way"
@@ -974,7 +1099,8 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_method_missing_define_methods_on_the_fly_in_a_thread_safe_way_even_when_decorated"
@@ -983,7 +1109,8 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way,_even_when_decorated"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_with_nil_should_not_asplode"
@@ -992,7 +1119,8 @@ area = "attributes"
 ruby = "test_read_attribute_with_nil_should_not_asplode"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_inherited_custom_accessors"
@@ -1001,7 +1129,9 @@ area = "attributes"
 ruby = "test_inherited_custom_accessors"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_inherited_custom_accessors_with_reserved_names"
@@ -1010,7 +1140,9 @@ area = "attributes"
 ruby = "test_inherited_custom_accessors_with_reserved_names"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_on_the_fly_super_invokable_generated_attribute_methods_via_method_missing"
@@ -1019,7 +1151,9 @@ area = "attributes"
 ruby = "test_on_the_fly_super_invokable_generated_attribute_methods_via_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_on_the_fly_super_invokable_generated_attribute_predicates_via_method_missing"
@@ -1028,7 +1162,9 @@ area = "attributes"
 ruby = "test_on-the-fly_super-invokable_generated_attribute_predicates_via_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror"
@@ -1037,7 +1173,8 @@ area = "attributes"
 ruby = "test_calling_super_when_the_parent_does_not_define_method_raises_NoMethodError"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_method"
@@ -1046,7 +1183,8 @@ area = "attributes"
 ruby = "test_attribute_method?"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist"
@@ -1055,7 +1193,9 @@ area = "attributes"
 ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.1"]
 
 [[test]]
 id = "attribute_methods__test_attribute_names_on_a_new_record"
@@ -1064,7 +1204,8 @@ area = "attributes"
 ruby = "test_attribute_names_on_a_new_record"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_names_on_a_queried_record"
@@ -1073,7 +1214,8 @@ area = "attributes"
 ruby = "test_attribute_names_on_a_queried_record"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_attribute_names_with_a_custom_select"
@@ -1082,7 +1224,8 @@ area = "attributes"
 ruby = "test_attribute_names_with_a_custom_select"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(partial-select)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_came_from_user"
@@ -1091,7 +1234,8 @@ area = "attributes"
 ruby = "test_came_from_user?"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_accessed_fields"
@@ -1100,7 +1244,8 @@ area = "attributes"
 ruby = "test_accessed_fields"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_generated_attribute_methods_ancestors_have_correct_module"
@@ -1109,7 +1254,8 @@ area = "attributes"
 ruby = "test_generated_attribute_methods_ancestors_have_correct_module"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_before_type_cast_with_aliased_attribute"
@@ -1118,7 +1264,8 @@ area = "attributes"
 ruby = "test_read_attribute_before_type_cast_with_aliased_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_override_methods_defined_in_parent_models"
@@ -1127,7 +1274,9 @@ area = "attributes"
 ruby = "test_#alias_attribute_override_methods_defined_in_parent_models"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other"
@@ -1136,7 +1285,8 @@ area = "attributes"
 ruby = "test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_does_not_use_the_overridden_original_method"
@@ -1145,7 +1295,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_does_not_use_the_overridden_original_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_from_a_module_does_not_use_the_overridden_original_method"
@@ -1154,7 +1305,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_from_a_module_does_not_use_the_overridden_original_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_uses_the_overridden_alias_method"
@@ -1163,7 +1315,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_uses_the_overridden_alias_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_in_a_parent_class_uses_the_overridden_alias_method"
@@ -1172,7 +1325,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_in_a_parent_class_uses_the_overridden_alias_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_the_same_alias_as_parent_doesn_t_issue_a_deprecation"
@@ -1181,7 +1335,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_the_same_alias_as_parent_doesn't_issue_a_deprecation"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses"
@@ -1190,7 +1345,9 @@ area = "attributes"
 ruby = "test_#alias_attribute_method_on_an_abstract_class_is_available_on_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_in_database_method_issues_raises_an_error"
@@ -1199,7 +1356,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an__in_database_method_issues_raises_an_error"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_enum_method_raises_an_error"
@@ -1208,7 +1366,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_enum_method_raises_an_error"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error"
@@ -1217,7 +1376,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_association_method_raises_an_error"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses"
@@ -1226,7 +1386,9 @@ area = "attributes"
 ruby = "test_#alias_attribute_method_on_a_STI_class_is_available_on_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_a_manually_defined_method_raises_an_error"
@@ -1235,4 +1397,5 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_a_manually_defined_method_raises_an_error"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"

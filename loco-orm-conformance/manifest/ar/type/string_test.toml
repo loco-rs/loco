@@ -11,4 +11,6 @@ area = "attributes"
 ruby = "test_string_mutations_are_detected"
 class = "ActiveRecord::StringTypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]

@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_big_decimal_conditions"
 class = "NumericDataTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "numeric_data__test_numeric_fields"
@@ -20,7 +20,7 @@ area = "attributes"
 ruby = "test_numeric_fields"
 class = "NumericDataTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "numeric_data__test_numeric_fields_with_scale"
@@ -29,7 +29,8 @@ area = "attributes"
 ruby = "test_numeric_fields_with_scale"
 class = "NumericDataTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "numeric_data__test_numeric_fields_with_nan"
@@ -38,4 +39,7 @@ area = "attributes"
 ruby = "test_numeric_fields_with_nan"
 class = "NumericDataTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:decimal-no-nan"]
+dialects = ["postgres"]

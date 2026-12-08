@@ -1,0 +1,211 @@
+//! `filter_attributes_test.rb` (D254): `ActiveRecord::Base.filter_attributes = [..]` is
+//! `loco_orm::filter::set_default([AttrFilter..])` (a process-wide default, so these tests take a lock and
+//! hold the guard that restores it), a model's own list is `#[model(filter_attributes = [..])]`.
+//! `inspect` is `{:?}` and `pretty_print` is `{:#?}`. Rails' text is in Rails' dialect (`name: nil`, a bare
+//! string), loco-orm's is Rust's (`name: None`, a `Some(..)` wrapper), so the ports state what the Rails
+//! regexp means for the Rust text as the pattern; the oracle supplies the polarity and the counts.
+//! The marshal row is `na(R09)`.
+use loco_orm::filter::set_default;
+use loco_orm::{AttrFilter, Model};
+use loco_orm_conformance::fixtures::admin__users;
+use loco_orm_conformance::prelude::*;
+use crate::models::{FilteredAccount as AdminAccount, FilteredAuthUser as User, FilteredUser as AdminUser, UnfilteredAccount};
+
+/// `fixtures :"admin/users", :"admin/accounts"`.
+const FIXTURES: &[&str] = &["admin/users", "admin/accounts"];
+
+/// The default filters are process-wide: one test at a time.
+static DEFAULTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn filtered(text: &str) -> usize {
+    text.matches("[FILTERED]").count()
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    for user in AdminUser::all(&tx).await.unwrap() {
+        let text = format!("{user:?}");
+        check_match("L25", &text, r"name: \[FILTERED\]");
+        check("L26", &filtered(&text));
+    }
+    for account in AdminAccount::all(&tx).await.unwrap() {
+        let text = format!("{account:?}");
+        check_match("L30", &text, r"name: \[FILTERED\]");
+        check("L31", &filtered(&text));
+    }
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_affects_attribute_for_inspect() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    for user in AdminUser::all(&tx).await.unwrap() {
+        let shown = user.attribute_for_inspect(AdminUser::name);
+        // Rails records an opaque `InspectionMask` here, so the oracle check is a skip: the text is the
+        // test's own literal (`filter_attributes_test.rb:37`); that the filter applies is pinned by the
+        // `check_match(.., r"name: \[FILTERED\]")` ports (L30, L44) against the oracle's assert_match.
+        check("L37", &shown);
+    }
+}
+
+#[tokio::test]
+async fn filter_attributes__test_string_filter_attributes_perform_partial_match() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `["n"]` is a partial match on the column name.
+    let _default = set_default([AttrFilter::name_contains("n")]);
+    for account in AdminAccount::all(&tx).await.unwrap() {
+        let text = format!("{account:?}");
+        check_match("L44", &text, r"name: \[FILTERED\]");
+        check("L45", &filtered(&text));
+    }
+}
+
+#[tokio::test]
+async fn filter_attributes__test_regex_filter_attributes_are_accepted() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `[/\An\z/]`: the whole column name.
+    let first = set_default([AttrFilter::name_where(|name| name == "n")]);
+    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let text = format!("{account:?}");
+    check_match("L52", &text, r#"name: Some\("37signals"\)"#);
+    check("L53", &filtered(&text));
+    drop(first);
+
+    // `[/\An/]`: a name that starts with `n`.
+    let _second = set_default([AttrFilter::name_where(|name| name.starts_with('n'))]);
+    let account = account.reload(&tx).await.unwrap();
+    let text = format!("{account:?}");
+    check_match("L57", &text, r"name: \[FILTERED\]");
+    check("L58", &filtered(&text));
+}
+
+#[tokio::test]
+async fn filter_attributes__test_proc_filter_attributes_are_accepted() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `lambda { |key, value| value.reverse! if key == "name" }`: a typed rewrite of the shown text.
+    let _default = set_default([AttrFilter::rewrite::<AdminAccount>(|column, text| {
+        if column.name() == "name" {
+            format!("{:?}", text.trim_matches('"').chars().rev().collect::<String>())
+        } else {
+            text
+        }
+    })]);
+    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_match("L64", &format!("{account:?}"), r#"name: "slangis73""#);
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_could_be_overwritten_by_models() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    for account in AdminAccount::all(&tx).await.unwrap() {
+        let text = format!("{account:?}");
+        check_match("L76", &text, r"name: \[FILTERED\]");
+        check("L77", &filtered(&text));
+    }
+    // `Admin::Account.filter_attributes = []` does not impact other models.
+    for user in AdminUser::all(&tx).await.unwrap() {
+        let text = format!("{user:?}");
+        check_match("L85", &text, r"name: \[FILTERED\]");
+        check("L86", &filtered(&text));
+    }
+    for account in UnfilteredAccount::all(&tx).await.unwrap() {
+        let text = format!("{account:?}");
+        check_match("L90", &text, r"name: \[FILTERED\]");
+        check("L91", &filtered(&text));
+    }
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_should_not_filter_nil_value() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    // `Admin::Account.new`: a row whose name is NULL.
+    let account = AdminAccount::new().create(&tx).await.unwrap();
+    let text = format!("{account:?}");
+    check_match("L101", &text, r"name: None");
+    check_match("L102", &text, r"name: \[FILTERED\]");
+    check("L103", &filtered(&text));
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_should_handle_filtered_value_properly() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("auth")]);
+    let user = User::new()
+        .token("[FILTERED]")
+        .auth_token("[FILTERED]")
+        .create(&tx)
+        .await
+        .unwrap();
+    let text = format!("{user:?}");
+    check_match("L110", &text, r"auth_token: \[FILTERED\]");
+    check_match("L111", &text, r#"token: Some\("\[FILTERED\]"\)"#);
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_on_pretty_print() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    let user = AdminUser::find(admin__users::DAVID, &tx).await.unwrap();
+    let text = format!("{user:#?}");
+    check_match("L121", &text, r"name: \[FILTERED\]");
+    check("L122", &filtered(&text));
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_on_pretty_print_should_not_filter_nil_value() {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("name")]);
+    let user = AdminUser::new().create(&tx).await.unwrap();
+    let text = format!("{user:#?}");
+    check_match("L130", &text, r"name: None");
+    check_match("L131", &text, r"name: \[FILTERED\]");
+    check("L132", &filtered(&text));
+}
+
+#[tokio::test]
+async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly(
+) {
+    let _one = DEFAULTS.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _default = set_default([AttrFilter::name_contains("auth")]);
+    let user = User::new()
+        .token("[FILTERED]")
+        .auth_token("[FILTERED]")
+        .create(&tx)
+        .await
+        .unwrap();
+    let text = format!("{user:#?}");
+    check_match("L141", &text, r"auth_token: \[FILTERED\]");
+    check_match("L142", &text, r"token: \[FILTERED\]");
+}
