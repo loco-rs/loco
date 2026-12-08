@@ -1542,6 +1542,12 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
     unreachable!("known gap: association-deprecation");
 }
 
+/// The computed column of `select_testing_posts`, named as Rails names it.
+#[model(table = "posts", key = none)]
+pub struct Marked {
+    pub correctness_marker: i64,
+}
+
 /// `select_testing_posts` has a `select` scope adding `correctness_marker` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select() {
@@ -1552,7 +1558,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     let category = MsCategory::find(2, &tx).await.unwrap();
     let rows = category
         .related(MsCategory::posts)
-        .select((MsPost::id, val(1_i64).as_("correctness_marker")))
+        .select((MsPost::id, val(1_i64).as_(Marked::correctness_marker)))
         .all(&tx)
         .await
         .unwrap();
