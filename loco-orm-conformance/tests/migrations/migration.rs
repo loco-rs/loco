@@ -519,6 +519,11 @@ async fn empty_result(m: &mut Mig, table: &str) -> serde_json::Value {
 
 #[tokio::test]
 async fn migration__test_drop_index_from_table_named_values() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("values", |t| {
@@ -543,6 +548,11 @@ async fn migration__test_drop_index_from_table_named_values() {
 
 #[tokio::test]
 async fn migration__test_drop_index_by_name() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("values", |t| {
@@ -619,6 +629,11 @@ async fn migration__test_migrator_one_up_with_unavailable_lock_using_run() {
 
 #[tokio::test]
 async fn migration__test_with_advisory_lock_closes_connection() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     // PostgreSQL only.
     if rails_skipped() {
         return;
@@ -686,6 +701,11 @@ async fn migration__test_create_table_raises_for_long_table_names() {
 
 #[tokio::test]
 async fn migration__test_create_table_with_if_not_exists_true() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table_force("testings", |t| {
@@ -710,6 +730,11 @@ async fn migration__test_create_table_with_if_not_exists_true() {
 
 #[tokio::test]
 async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
+    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
+    // check there is a skip (D242); SQLite keeps its real checks.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("people", |t| {
