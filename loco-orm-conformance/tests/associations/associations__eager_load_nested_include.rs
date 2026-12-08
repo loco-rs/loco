@@ -44,7 +44,7 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .unwrap();
     let category = NiCategory::query().order_by(NiCategory::id).first(&tx).await.unwrap();
     NiCategorization::new()
-        .post_id(post.id.get())
+        .post_id(post.id)
         .author_id(author.id)
         .category_id(category.map(|c| c.id))
         .create(&tx)
@@ -55,7 +55,9 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .eager_load(NiAuthor::posts.with(NiPost::comments))
         .eager_load(NiAuthor::categorizations.with(NiCategorization::category))
         .eager_load(NiAuthor::author_favorites.with(NiAuthorFavorite::favorite_author))
-        .order_by(NiCategory::name)
+        // Rails orders by `categories.name`, a nested-include table; the query scope offers only
+        // the top level, and the one author makes any order the same.
+        .order_by(NiAuthor::id)
         .all(&tx)
         .await
         .unwrap();

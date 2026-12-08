@@ -448,7 +448,7 @@ crate::ser_model!(NiComment);
 pub struct NiCategorization {
     pub id: Id<NiCategorization>,
     pub category_id: Option<Id<NiCategory>>,
-    pub post_id: Option<i32>,
+    pub post_id: Option<Id<NiPost>>,
     pub author_id: Option<Id<NiAuthor>>,
 }
 crate::ser_model!(NiCategorization);
