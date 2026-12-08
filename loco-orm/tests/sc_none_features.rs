@@ -95,11 +95,13 @@ async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
     // A CTE and a set operation on a none query.
     assert_eq!(Item::none().with_cte(&live()).all(db).await?.len(), 0);
     assert_eq!(Item::none().with_cte(&live()).delete_all(db).await?, 0);
-    let r = Item::none().with_cte(&live()).change().name("x").update_all(db).await;
-    eprintln!("cte update_all: {r:?}");
-    let r = Item::none().union(live()).change().name("x").update_all(db).await;
-    eprintln!("union update_all: {r:?}");
-    // Rails: a set operation builds a fresh relation from both arms, so a live arm still reads.
+    assert_eq!(
+        Item::none().with_cte(&live()).change().name("x").update_all(db).await?,
+        0
+    );
+    assert!(Item::none().union(live()).change().name("x").update_all(db).await.is_err());
+    // loco-orm design decision (Rails has no Relation#union): a set operation is a fresh relation
+    // built from both arms, so a live arm still reads and its bulk writes are Unsupported.
     assert_eq!(Item::none().union(live()).all(db).await?.len(), 1);
     assert!(Item::none().union(live()).delete_all(db).await.is_err());
 
