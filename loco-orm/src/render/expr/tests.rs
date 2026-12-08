@@ -328,7 +328,7 @@ fn update_sets_and_returning_snapshot() {
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
 const DIGEST_DELETE: u64 = 0xe577_a912_21e4_5e18;
 const DIGEST_UPDATE: u64 = 0x856d_27a9_02e0_657c;
-const DIGEST_INSERT: u64 = 0x0eab_e3bd_3789_e996;
+const DIGEST_INSERT: u64 = 0xc0bc_191d_85d0_b5db;
 const DIGEST_INSERT_SELECT: u64 = 0x47c8_8313_8587_41ce;
 
 // ---- the prec table ----------------------------------------------------------------
@@ -684,6 +684,7 @@ fn conflict(rng: &mut Rng) -> ConflictAst {
     };
     ConflictAst {
         target_where: rng.chance(35).then(|| node(rng, 3)),
+        target_exprs: nodes(rng, 2, 2),
         target,
         action,
     }
@@ -708,6 +709,7 @@ fn insert_ast(rng: &mut Rng) -> InsertAst {
         rows,
         conflict: rng.chance(60).then(|| conflict(rng)),
         returning: (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect(),
+        returning_exprs: nodes(rng, 2, 2),
     }
 }
 
@@ -747,6 +749,7 @@ fn insert_quirks_are_pinned() {
         rows: vec![vec![Bind::Text("a".into())], vec![Bind::Text("b".into())]],
         conflict: Some(ConflictAst::ignore()),
         returning: vec!["id"],
+        returning_exprs: vec![],
     };
     let sql = |ast: &InsertAst, d| dml::insert(ast, d).ok().unwrap().sql;
     // Q1: two spaces when there is no target.
@@ -767,10 +770,47 @@ fn insert_quirks_are_pinned() {
         rows: vec![],
         conflict: None,
         returning: vec![],
+        returning_exprs: vec![],
     };
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         assert_eq!(sql(&defaults, d), r#"INSERT INTO "posts" DEFAULT VALUES"#);
     }
+}
+
+#[test]
+fn insert_expression_lists_are_pinned() {
+    // D278: `RETURNING` expressions after the columns, and an expression conflict target.
+    let col = |n: &'static str| Node::Column {
+        table: "books",
+        column: n,
+    };
+    let lower = Node::Func(Func::Lower, vec![col("external_id")]);
+    let upper = Node::Func(Func::Upper, vec![col("name")]);
+    let mut ast = InsertAst {
+        table: "books",
+        columns: vec!["external_id"],
+        rows: vec![vec![Bind::Text("a".into())]],
+        conflict: Some(ConflictAst::ignore()),
+        returning: vec!["id"],
+        returning_exprs: vec![upper.clone()],
+    };
+    ast.conflict.as_mut().unwrap().target_exprs = vec![lower];
+    let sql = |ast: &InsertAst, d| dml::insert(ast, d).ok().unwrap().sql;
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let out = sql(&ast, d);
+        assert!(
+            out.contains(r#"ON CONFLICT (LOWER("books"."external_id")) DO NOTHING"#),
+            "{out}"
+        );
+        assert!(
+            out.ends_with(r#"RETURNING "id", UPPER("books"."name")"#),
+            "{out}"
+        );
+    }
+    // Expressions alone (no column list) still open `RETURNING`.
+    ast.returning = vec![];
+    let out = sql(&ast, Dialect::Postgres);
+    assert!(out.ends_with(r#"RETURNING UPPER("books"."name")"#), "{out}");
 }
 
 fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
@@ -833,6 +873,7 @@ fn insert_subqueries_render() {
         rows: vec![vec![Bind::Text("a".into())]],
         conflict: Some(ConflictAst {
             target: vec!["title"],
+            target_exprs: vec![],
             target_where: None,
             action: ConflictAction::Update {
                 sets: vec![("n", Node::Scalar(Box::new(sub)))],
@@ -840,6 +881,7 @@ fn insert_subqueries_render() {
             },
         }),
         returning: vec![],
+        returning_exprs: vec![],
     };
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         // S3 ported the subquery arms: the new writer renders it and agrees with the public entry.

@@ -1583,9 +1583,11 @@ impl<M: Writable> InsertMany<M> {
     pub async fn run<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<u64>;            // rows inserted
     pub async fn returning<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M>>;   // in input order
     pub async fn returning_keys<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn returning_with<P: Projection<M, I>, I, E: Executor + Suits<MultiStatement>>(self, p: P, db: &E) -> Result<Vec<P::Output>>;  // RETURNING upper(name), ... (D278)
 }
 impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
+    pub fn on_conflict_expr<X: IntoExpr<Scope = M>>(self, target: X) -> UpsertOn<M, Pending, R>;  // ON CONFLICT (lower(external_id)): an expression index (D278)
 }
 impl<M: Writable, S, R> UpsertOn<M, S, R> {
     pub fn target_where<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>;  // partial unique index predicate
@@ -3268,6 +3270,9 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 33 | `signed_id` / `generates_token_for` write Rails' Marshal/JSON message, base64 inside base64, `--` and a SHA1 or SHA256 hex digest, readable by any Rails app with the secret | a Loco envelope: base64url of `{"_rails":{"message","exp","pur"}}`, `--`, hex HMAC-SHA256, constant-time compare (D241) | a token is read only by the pool that wrote it; behaviour (round trip, refusal by reason, expiry, purpose, rotation) is what is shared, the bytes are not |
 | 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
 | 36 | an unconstrained `decimal` keeps every digit, and a created record holds the assigned `BigDecimal` | on SQLite an unconstrained `decimal` is stored as REAL, so the value read back (and a created record's, which is read back) is the float's shortest form (D260, `sqlite-real-decimal-readback`) | SQLite has no exact decimal type; PostgreSQL's `numeric` keeps every digit |
+| 90 | `record.id = 2; save!` rewrites a primary key, `UPDATE … WHERE id = <id_in_database>` | a changeset has no key setter: a record's key is its identity, so a key never changes through `update`; move a row with `update_all` (D278) | an in-memory record, its loaded relations and every foreign key that points at it would all go stale at once |
+| 91 | a failed `save` leaves the unsaved record with its `changed` list (`pirate.save` → false; `pirate.changed == ["parrot_id"]`) | `create` and `update` consume the shape or changeset and return `Err`; keep what you need with `.clone()` first, and a changeset on a stored row reads `changed()` as before (D278) | there is no half-saved object: a new record is not a row, and a value that was consumed cannot be read afterwards |
+| 92 | a model's schema is read from the database at first use and cached (`schema_cache`, `load_schema!`, `assert_no_queries(include_schema: true)`); a scope may name a table that does not exist yet | the schema is the `#[model]` struct, so there is nothing to load, cache or load lazily; `DatabaseTasks::dump_schema_cache` / `clear_schema_cache` remain for a file a tool may read (D250); a scope is a function evaluated at call time (D278) | follows row 1: the compile-time struct replaces run-time discovery, so no query reads a schema and no cache can be stale |
 
 ---
 

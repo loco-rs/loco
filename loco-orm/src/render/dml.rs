@@ -135,9 +135,15 @@ pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
 /// target sea-query wrote `ON CONFLICT ` and then ` DO NOTHING`, two spaces.
 fn on_conflict<D: SqlDialect, S: Sink>(conflict: &ConflictAst, out: &mut S) -> Out<()> {
     out.push(" ON CONFLICT ");
-    if !conflict.target.is_empty() {
+    if !conflict.target.is_empty() || !conflict.target_exprs.is_empty() {
         out.push_char('(');
         out.idents(&conflict.target);
+        for (at, node) in conflict.target_exprs.iter().enumerate() {
+            if at > 0 || !conflict.target.is_empty() {
+                out.push(", ");
+            }
+            expr::<D, S>(node, out)?;
+        }
         out.push_char(')');
     }
     if let Some(predicate) = &conflict.target_where {
@@ -199,6 +205,14 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
         on_conflict::<D, S>(conflict, out)?;
     }
     returning(out, &ast.returning);
+    for (at, node) in ast.returning_exprs.iter().enumerate() {
+        out.push(if at == 0 && ast.returning.is_empty() {
+            " RETURNING "
+        } else {
+            ", "
+        });
+        expr::<D, S>(node, out)?;
+    }
     Ok(())
 }
 

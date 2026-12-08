@@ -2148,6 +2148,7 @@ pub(super) async fn habtm_link<E: Executor>(
         rows: targets.into_iter().map(|t| vec![owner.clone(), t]).collect(),
         conflict: None,
         returning: Vec::new(),
+        returning_exprs: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?).await?;
     Ok(())
