@@ -6022,7 +6022,8 @@ impl<'a> Generator<'a> {
                 pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
                     let mut names: ::std::vec::Vec<&'static str> =
                         <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
-                    names.extend([#(#transient_names),*]);
+                    let extra: &[&'static str] = &[#(#transient_names),*];
+                    names.extend_from_slice(extra);
                     names
                 }
 
