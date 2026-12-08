@@ -113,3 +113,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 13:08 Watchdog: v76 at V4. EP idle since 12:06 (merged base 6a3ec1ab, never resumed), nudged. SC/BM idle, awaiting their verify reports.
 - 13:12 VI verify green on 2a67c976 (KPI4 0/4602). Told to renumber D275->D276, D277 na(R09) accepted; new slice D278 persistence known gaps.
 - 13:14 Verify 76 GREEN, pushed (b7f0c1331), status page v 1796735510-13d7. Merged HY 9809c41a; verify 77 started.
+- 13:16 MS d96bc54a review FIX: missing D273 DECISIONS row; keyword negative test vacuous (fold has no keyword exclusion); qualify_columns arm lowercases quoted mixed-case Ident. Sent.
