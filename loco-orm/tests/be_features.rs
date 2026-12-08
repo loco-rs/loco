@@ -70,7 +70,28 @@ impl Callbacks for Note {
     }
 }
 
-const SQLITE_DDL: [&str; 5] = [
+#[model(table = "be_stamps", callbacks)]
+pub struct Stamp {
+    pub id: Id<Stamp>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for Stamp {
+    // Rails `before_commit { update(title: ..) }`: a write inside the committing transaction.
+    async fn before_commit_in(&self, op: Op, tx: &loco_orm::Transaction<'_>) -> Result<()> {
+        if op == Op::Create {
+            self.clone()
+                .change()
+                .title("before".to_owned())
+                .update(tx)
+                .await?;
+        }
+        Ok(())
+    }
+}
+
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE be_stamps (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)",
     "CREATE TABLE be_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT NOT NULL)",
     "CREATE TABLE be_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
     "CREATE TABLE be_widgets_x (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
@@ -78,7 +99,9 @@ const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE be_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, bolts INTEGER DEFAULT 7)",
 ];
 
-const POSTGRES_DDL: [&str; 10] = [
+const POSTGRES_DDL: [&str; 12] = [
+    "DROP TABLE IF EXISTS be_stamps",
+    "CREATE TABLE be_stamps (id bigserial PRIMARY KEY, title text)",
     "DROP TABLE IF EXISTS be_logs",
     "DROP TABLE IF EXISTS be_notes",
     "CREATE TABLE be_logs (id bigserial PRIMARY KEY, note text NOT NULL)",
@@ -134,6 +157,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(refused.is_err());
     assert_eq!(Log::query().count(&tx).await?, 1);
     tx.rollback().await?;
+
+    // `before_commit_in` writes inside the committing transaction: the row is stored with the
+    // hook's value when the transaction commits.
+    let stamp = db
+        .transaction::<_, _, loco_orm::Error>(async |tx| Stamp::new().create(tx).await)
+        .await?;
+    assert_eq!(
+        Stamp::find(stamp.id, db).await?.title.as_deref(),
+        Some("before")
+    );
     Ok(())
 }
 
