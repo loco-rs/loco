@@ -215,6 +215,7 @@ ruby = "test_insert_record_populates_primary_key"
 class = "UpdateableViewTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "view__test_update_record_to_fail_view_conditions"
@@ -224,3 +225,4 @@ ruby = "test_update_record_to_fail_view_conditions"
 class = "UpdateableViewTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

@@ -446,6 +446,7 @@ ruby = "test_eager_find_with_lock"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "locking__test_lock_does_not_raise_when_the_object_is_not_dirty"

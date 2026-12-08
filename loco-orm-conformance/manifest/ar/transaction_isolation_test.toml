@@ -276,6 +276,6 @@ area = "transactions"
 ruby = "test_invalid_isolation_level_raises_TransactionIsolationError"
 class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 dialects = ["postgres"]
 tags = ["d212:was:compile-fail", "to:was:compile-fail"]

@@ -3256,8 +3256,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_many_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -3266,8 +3267,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key"

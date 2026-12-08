@@ -23,5 +23,6 @@ mod validations__length_validation;
 mod validations__numericality_validation;
 /// `validations/presence_validation_test.rb`: 8 manifest rows, 2 `port`.
 mod validations__presence_validation;
+mod validations_au_gaps;
 /// `validations/uniqueness_validation_test.rb`: 55 manifest rows, 30 `port`.
 mod validations__uniqueness_validation;
