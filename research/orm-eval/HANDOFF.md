@@ -65,7 +65,7 @@ scratchpad. Steps:
 | User guide | `loco-orm/docs/guide/querying.md` (next section: 51) |
 | Unit brief template + common rules | `coord/unit-common.md`, `coord/batch-common.md`, examples `coord/unit-*.md` |
 | Merge conflict resolver | `coord/merge_resolve.py` |
-| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw belongs to the first coordinator account; a new account publishes its own) |
+| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w, slug 94d8f385-0f53-4413-acca-8ef54faa92e2, second coordinator account; a new account publishes its own) |
 | Rails oracle | `$ORM_EXT/rails-8.1.4.1` (default `/home/user/orm-ext`, cloned by bootstrap) |
 
 ## State at handoff
