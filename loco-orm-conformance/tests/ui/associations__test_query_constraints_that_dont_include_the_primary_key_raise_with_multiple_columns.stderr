@@ -1,0 +1,5 @@
+error: The query constraints on the `BlogPost` model do not include the primary key, so the foreign key of `comments` cannot be derived; write `foreign_key = (..)`
+ --> tests/ui/associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns.rs:7:12
+  |
+7 | #[has_many(comments: Comment)]
+  |            ^^^^^^^^

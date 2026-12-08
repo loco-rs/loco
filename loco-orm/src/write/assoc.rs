@@ -40,6 +40,24 @@ pub trait PartialRow<M: Model>: Sized {
         use crate::load::Cardinality;
         R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
     }
+
+    /// Assign a `belongs_to` target to the shape (Rails `Cpk::Book.new(order: order)`): the shape's
+    /// foreign key columns take the target's key, as `assoc(rel).set` writes them to a stored row. A
+    /// column the shape already holds is replaced. The answer is a [`Built`] shape, which can be
+    /// created, read with [`related`](Self::related) or inserted in bulk.
+    fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>
+    where
+        R: Relation<Source = M>,
+        R::Card: crate::load::SingleCard,
+        R::Target: Keyed,
+    {
+        let mut values = self.__partial();
+        for (column, bind) in linked_sets::<R>(&one_hop::<R>(), target) {
+            values.retain(|(name, _)| *name != column);
+            values.push((column, bind));
+        }
+        Built::new(values)
+    }
 }
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.

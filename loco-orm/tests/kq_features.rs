@@ -46,14 +46,23 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 5] = [
+const SQLITE_DDL: [&str; 8] = [
+    "CREATE TABLE kq_writers (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE kq_articles (id INTEGER PRIMARY KEY AUTOINCREMENT, writer_id INTEGER NOT NULL)",
+    "CREATE TABLE kq_remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL)",
     "CREATE TABLE kq_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE kq_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, body TEXT)",
     "CREATE TABLE kq_clothing (id INTEGER PRIMARY KEY AUTOINCREMENT, clothing_type TEXT NOT NULL, color TEXT NOT NULL, size TEXT, description TEXT)",
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
 ];
-const POSTGRES_DDL: [&str; 10] = [
+const POSTGRES_DDL: [&str; 16] = [
+    "DROP TABLE IF EXISTS kq_writers",
+    "DROP TABLE IF EXISTS kq_articles",
+    "DROP TABLE IF EXISTS kq_remarks",
+    "CREATE TABLE kq_writers (id bigserial PRIMARY KEY)",
+    "CREATE TABLE kq_articles (id bigserial PRIMARY KEY, writer_id bigint NOT NULL)",
+    "CREATE TABLE kq_remarks (id bigserial PRIMARY KEY, article_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS kq_authors",
     "DROP TABLE IF EXISTS kq_notes",
     "CREATE TABLE kq_authors (id bigserial PRIMARY KEY, name text)",
@@ -225,6 +234,27 @@ pub struct Note {
     pub body: Option<String>,
 }
 
+/// A `disable_joins` through, read from a draft: one statement per link, no join.
+#[model(table = "kq_writers")]
+#[has_many(articles: Article, foreign_key = writer_id)]
+#[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
+pub struct Writer {
+    pub id: Id<Writer>,
+}
+
+#[model(table = "kq_articles")]
+#[has_many(remarks: Remark, foreign_key = article_id)]
+pub struct Article {
+    pub id: Id<Article>,
+    pub writer_id: Id<Writer>,
+}
+
+#[model(table = "kq_remarks")]
+pub struct Remark {
+    pub id: Id<Remark>,
+    pub article_id: Id<Article>,
+}
+
 /// A nullable key component: the key is `(Option<i32>, i64)`, a NULL component is `IS NULL` in
 /// `find`, `reload`, `update`, `delete` and a key list, and a row with one is read back.
 async fn guide_nullable_key(db: &Db) -> Result<()> {
@@ -291,6 +321,22 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A draft reads a `disable_joins` relation as a record does.
+async fn guide_draft_disable_joins(db: &Db) -> Result<()> {
+    let writer = Writer::new().create(db).await?;
+    let article = Article::new().writer_id(writer.id).create(db).await?;
+    let remark = Remark::new().article_id(article.id).create(db).await?;
+    let held = Writer::new()
+        .id(writer.id)
+        .related(Writer::remarks)
+        .all(db)
+        .await?;
+    assert_eq!(held, [remark]);
+    let none = Writer::new().related(Writer::remarks).all(db).await?;
+    assert_eq!(none, Vec::<Remark>::new());
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -299,6 +345,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_nullable_constraint(db).await?;
     guide_nullable_key(db).await?;
     guide_draft_reads(db).await?;
+    guide_draft_disable_joins(db).await?;
     Ok(())
 }
 
@@ -320,6 +367,9 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_comments").run(&db).await?;
     raw::execute("DROP TABLE kq_posts").run(&db).await?;
     raw::execute("DROP TABLE kq_authors").run(&db).await?;
+    raw::execute("DROP TABLE kq_writers").run(&db).await?;
+    raw::execute("DROP TABLE kq_articles").run(&db).await?;
+    raw::execute("DROP TABLE kq_remarks").run(&db).await?;
     raw::execute("DROP TABLE kq_notes").run(&db).await?;
     Ok(())
 }
