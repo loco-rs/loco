@@ -3351,7 +3351,7 @@ test = "scoping__named_scoping__test_has_many_through_associations_have_access_t
 key = "L162"
 dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
-rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( comments.body LIKE '%e%' )"
 loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
 
 [[equivalent]]
@@ -3415,7 +3415,7 @@ test = "scoping__named_scoping__test_has_many_through_associations_have_access_t
 key = "L162"
 dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
-rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( comments.body LIKE '%e%' )"
 loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
 
 [[equivalent]]
