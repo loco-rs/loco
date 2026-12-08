@@ -19,6 +19,35 @@ use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
 use crate::render::reflect::{statement, Reflect};
 
+/// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
+/// column has by default (nothing written), none at all (Rails `precision: nil`,
+/// written `.precision(None)`), or an explicit count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Frac {
+    Default,
+    Unset,
+    Digits(u32),
+}
+
+impl Frac {
+    /// From the digits a type spelling carries: `None` is a bare type name.
+    fn of(digits: Option<u32>) -> Self {
+        match digits {
+            None => Self::Unset,
+            Some(6) => Self::Default,
+            Some(n) => Self::Digits(n),
+        }
+    }
+
+    fn tail(self) -> Option<String> {
+        match self {
+            Self::Default => None,
+            Self::Unset => Some(".precision(None)".to_owned()),
+            Self::Digits(n) => Some(format!(".precision({n})")),
+        }
+    }
+}
+
 /// A column's type as the dump names it.
 #[derive(Clone, Debug, PartialEq)]
 enum DumpType {
@@ -38,9 +67,9 @@ enum DumpType {
     /// `time`, with its fractional digits.
     Time(Option<u32>),
     /// With time zone.
-    Timestamp(Option<u32>),
+    Timestamp(Frac),
     /// Without time zone.
-    DateTime(Option<u32>),
+    DateTime(Frac),
     Uuid,
     Json,
     /// A PostgreSQL enum type.
@@ -310,11 +339,11 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "uuid" => DumpType::Uuid,
         "json" | "jsonb" => DumpType::Json,
         t if t.starts_with("timestamp") => {
-            let digits = digits.or(Some(6)).filter(|d| *d != 6);
+            let frac = Frac::of(digits);
             if zone {
-                DumpType::Timestamp(digits)
+                DumpType::Timestamp(frac)
             } else {
-                DumpType::DateTime(digits)
+                DumpType::DateTime(frac)
             }
         }
         t if t.starts_with("time") => DumpType::Time(digits),
@@ -437,8 +466,8 @@ fn sqlite_type(text: &str) -> DumpType {
         "blob" | "binary" | "varbinary" => DumpType::Binary,
         "date" => DumpType::Date,
         "time" => DumpType::Time(first),
-        "datetime" => DumpType::DateTime(first.filter(|d| *d != 6)),
-        "timestamp" => DumpType::Timestamp(first.filter(|d| *d != 6)),
+        "datetime" => DumpType::DateTime(Frac::of(first)),
+        "timestamp" => DumpType::Timestamp(Frac::of(first)),
         "uuid" => DumpType::Uuid,
         "json" | "jsonb" => DumpType::Json,
         _ => DumpType::Other(text.trim().to_owned()),
@@ -556,14 +585,14 @@ impl DumpColumn {
                 format!("t.time({n})")
             }
             DumpType::Timestamp(p) => {
-                if let Some(p) = p {
-                    tail.push_str(&format!(".precision({p})"));
+                if let Some(t) = p.tail() {
+                    tail.push_str(&t);
                 }
                 format!("t.timestamp({n})")
             }
             DumpType::DateTime(p) => {
-                if let Some(p) = p {
-                    tail.push_str(&format!(".precision({p})"));
+                if let Some(t) = p.tail() {
+                    tail.push_str(&t);
                 }
                 format!("t.datetime({n})")
             }
@@ -817,7 +846,12 @@ impl SchemaDump {
         }
         out.push_str("    });\n");
         // A check added `NOT VALID` is written after the table (Rails `validate: false`).
-        for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| !c.validated) {
+        for (i, check) in table
+            .checks
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.validated)
+        {
             let _ = writeln!(
                 out,
                 "    s.add_check_not_valid({}, {}, {});",
