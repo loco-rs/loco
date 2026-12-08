@@ -34,6 +34,7 @@ pub fn reflection(info: Option<RelationInfo>) -> serde_json::Value {
 #[has_one(face: Face, foreign_key = human_id, inverse_of = human)]
 #[has_many(interests: Interest, foreign_key = human_id, inverse_of = human)]
 #[has_one(mixed_case_monkey: MixedCaseMonkey, foreign_key = human_id, inverse_of = human)]
+#[has_one(polymorphic_face_without_inverse: Face, as = poly_human_without_inverse)]
 pub struct Human {
     pub id: Id<Human>,
     pub name: Option<String>,
@@ -47,6 +48,10 @@ pub struct Face {
     pub id: Id<Face>,
     pub description: Option<String>,
     pub human_id: Option<Id<Human>>,
+    /// `belongs_to :poly_human_without_inverse, polymorphic: true`, the `as:` side of
+    /// `Human#polymorphic_face_without_inverse`.
+    #[morph_to(Human)]
+    pub poly_human_without_inverse: Option<FacePolyHumanWithoutInverse>,
 }
 crate::ser_model!(Face);
 
@@ -157,6 +162,7 @@ crate::ser_model!(Room);
 #[model(table = "clubs")]
 #[has_one(sponsor: Sponsor, foreign_key = club_id)]
 #[has_many(memberships: Membership, foreign_key = club_id)]
+#[has_many(members: IMember, through = memberships, source = member)]
 pub struct Club {
     pub id: Id<Club>,
     pub name: Option<String>,
@@ -175,8 +181,18 @@ crate::ser_model!(Sponsor);
 /// `memberships` (`membership.rb`), the key and the club.
 #[model(table = "memberships")]
 #[belongs_to(club: Club)]
+#[belongs_to(member: IMember)]
 pub struct Membership {
     pub id: Id<Membership>,
     pub club_id: Option<Id<Club>>,
+    pub member_id: Option<Id<IMember>>,
 }
 crate::ser_model!(Membership);
+
+/// `members` (`member.rb`), only as the target of `Club#members`.
+#[model(table = "members")]
+pub struct IMember {
+    pub id: Id<IMember>,
+    pub name: Option<String>,
+}
+crate::ser_model!(IMember);

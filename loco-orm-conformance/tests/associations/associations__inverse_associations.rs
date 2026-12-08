@@ -18,6 +18,7 @@ use loco_orm_conformance::ar::assoc::i1::{
     Sponsor, User,
 };
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
+use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
@@ -157,20 +158,17 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
 #[tokio::test]
 async fn associations__inverse_associations__test_polymorphic_and_has_many_through_relationships_should_not_have_inverses(
 ) {
-    // `Sponsor#sponsorable` is a polymorphic belongs_to: no inverse is declared on one.
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-polymorphic");
+    let _cx = Cx::new(&[]).await;
+    // `Sponsor#sponsorable` is a polymorphic belongs_to, `Club#members` a has_many :through.
+    check("L218/0:assert", &!has_inverse(T1Sponsor::sponsorable));
+    check("L222/0:assert", &!has_inverse(Club::members));
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_polymorphic_has_one_should_find_inverse_automatically(
 ) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-polymorphic");
+    let _cx = Cx::new(&[]).await;
+    check("L228", &has_inverse(Human::polymorphic_face_without_inverse));
 }
 
 #[tokio::test]
