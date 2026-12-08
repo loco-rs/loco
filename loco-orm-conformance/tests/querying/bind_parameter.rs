@@ -49,31 +49,14 @@ fn listen(cx: &Cx) -> Seen {
 
 #[tokio::test]
 async fn bind_parameter__test_binds_are_logged() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let seen = listen(&cx);
-    let marker = match cx.dialect() {
-        Dialect::Sqlite => "?",
-        Dialect::Postgres => "$1",
-    };
-    let sql = format!("select id from topics where id = {marker}");
-    let _ = loco_orm::raw::query::<(i64,)>(&sql)
-        .bind(1_i64)
-        .all(&tx)
-        .await
-        .unwrap();
-    let binds: Vec<Opaque> = seen
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|(s, _)| *s == sql)
-        .map(|(_, b)| {
-            b.iter()
-                .map(|_| Opaque("ActiveRecord::Relation::QueryAttribute"))
-                .collect()
-        })
-        .unwrap_or_default();
-    check("L145", &binds);
+    // Rails ran this test, but the recorded value is a list of Ruby `QueryAttribute` objects, opaque: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
@@ -100,4 +83,32 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
     let (rows, sql) = capture(authors.all(&tx)).await;
     check_sql("L231", &sql);
     rows.unwrap();
+}
+
+// ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
+
+/// A gap on both dialects.
+fn hy_gap(slug: &str) -> bool {
+    Dialect::ALL.iter().any(|d| known_gap(*d, slug))
+}
+
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds() {
+    // `Topic.where(id: (1 .. bind_params_length).to_a << 2**63)`: past `bind_params_length` Rails
+    // writes the values into the statement instead of binding them. loco-orm always binds, so a
+    // list of more than 32766 (SQLite) or 65535 (PostgreSQL) values is refused by the database
+    // (`too many SQL variables`).
+    if hy_gap("in-list-bind-limit") {
+        return;
+    }
+    unreachable!("known gap: in-list-bind-limit");
+}
+
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds_with_query_cache() {
+    // The same list read through `enable_query_cache!`.
+    if hy_gap("in-list-bind-limit") {
+        return;
+    }
+    unreachable!("known gap: in-list-bind-limit");
 }

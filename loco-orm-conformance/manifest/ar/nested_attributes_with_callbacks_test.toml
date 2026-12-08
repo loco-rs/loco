@@ -11,9 +11,9 @@ area = "callbacks"
 ruby = "test_:before_add_called_for_new_bird_when_not_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_loaded"
@@ -22,9 +22,9 @@ area = "callbacks"
 ruby = "test_:before_add_called_for_new_bird_when_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_not_loaded"
@@ -33,9 +33,9 @@ area = "callbacks"
 ruby = "test_:before_add_not_called_for_identical_assignment_when_not_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_loaded"
@@ -44,9 +44,9 @@ area = "callbacks"
 ruby = "test_:before_add_not_called_for_identical_assignment_when_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_before_add_not_called_for_destroy_assignment_when_not_loaded"
@@ -55,9 +55,9 @@ area = "callbacks"
 ruby = "test_:before_add_not_called_for_destroy_assignment_when_not_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_before_add_not_called_for_deletion_assignment_when_loaded"
@@ -66,9 +66,9 @@ area = "callbacks"
 ruby = "test_:before_add_not_called_for_deletion_assignment_when_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded"
@@ -77,9 +77,9 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_not_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded"
@@ -88,9 +88,9 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_loaded"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target"
@@ -99,9 +99,9 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
@@ -110,6 +110,6 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]

@@ -12,6 +12,7 @@ ruby = "test_unique_constraints"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -23,6 +24,7 @@ ruby = "test_unique_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 

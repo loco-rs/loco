@@ -247,7 +247,7 @@ ruby = "test_query_constraints_over_three_without_defining_explicit_foreign_key_
 class = "AssociationsTest"
 kind = "def"
 status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+tags = ["gap:query-constraints"]
 
 [[test]]
 id = "associations__test_model_with_composite_query_constraints_has_many_association_sql"
@@ -351,7 +351,7 @@ ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_a_si
 class = "AssociationsTest"
 kind = "def"
 status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+tags = ["gap:query-constraints"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
@@ -361,7 +361,7 @@ ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_mult
 class = "AssociationsTest"
 kind = "def"
 status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+tags = ["gap:query-constraints"]
 
 [[test]]
 id = "associations__test_assign_belongs_to_cpk_model_by_id_attribute"

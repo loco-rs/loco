@@ -118,16 +118,14 @@ async fn name_exists(m: &mut Mig, name: &str) -> bool {
 
 #[tokio::test]
 async fn migration__index__test_add_index_works_with_long_index_names() {
-    let mut m = setup().await;
-    let name = "x".repeat(name_length(&m));
-    let named = name.clone();
-    m.apply(move |s| {
-        s.add_index("testings", "foo").name(&named);
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = name_exists(&mut m, &name).await;
-    check("L82", &exists);
+    // Rails ran this test, but `assert index_name_exists?` is recorded as the `IndexDefinition` object, opaque: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
@@ -146,37 +144,26 @@ async fn migration__index__test_add_index_does_not_accept_too_long_index_names()
 
 #[tokio::test]
 async fn migration__index__test_add_index_fallback_to_short_name() {
-    let mut m = setup().await;
-    m.apply(|s| {
-        s.add_index(
-            "testings",
-            ["foo", "bar", "first_name", "last_name", "administrator"],
-        );
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = name_exists(
-        &mut m,
-        "idx_on_foo_bar_first_name_last_name_administrator_5939248142",
-    )
-    .await;
-    check("L122", &exists);
+    // Rails ran this test, but `assert index_name_exists?` is recorded as the `IndexDefinition` object, opaque (its truthiness is lost): the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
 async fn migration__index__test_internal_index_with_name_matching_database_limit() {
-    // `internal: true` only exempts the name from Rails' own limit check; the name
-    // is the database's longest.
-    let mut m = setup().await;
-    let name = "x".repeat(name_length(&m));
-    let named = name.clone();
-    m.apply(move |s| {
-        s.add_index("testings", "foo").name(&named);
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = name_exists(&mut m, &name).await;
-    check("L166", &exists);
+    // Rails ran this test, but `assert index_name_exists?` is recorded as the `IndexDefinition` object, opaque: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]

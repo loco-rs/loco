@@ -191,19 +191,20 @@ impl<'a, S> Owner<'a, S> {
     }
 }
 
-type Callback<R> = Option<
-    fn(Owner<'_, <R as Relation>::Source>, Member<'_, <R as Relation>::Target>) -> Result<()>,
->;
+type Callback<R> = &'static [fn(
+    Owner<'_, <R as Relation>::Source>,
+    Member<'_, <R as Relation>::Target>,
+) -> Result<()>];
 
 fn fire<R: Relation>(
     slot: Callback<R>,
     owner: Owner<'_, R::Source>,
     member: Member<'_, R::Target>,
 ) -> Result<()> {
-    match slot {
-        Some(callback) => callback(owner, member),
-        None => Ok(()),
+    for callback in slot {
+        callback(owner, member)?;
     }
+    Ok(())
 }
 
 /// The four association callbacks of a collection (D209).
@@ -1313,7 +1314,7 @@ where
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
         fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
         fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
         Ok(())
     }
 
@@ -1637,7 +1638,7 @@ where
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
         fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
         fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
         Ok(())
     }
 
@@ -1777,7 +1778,7 @@ where
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
         fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
         fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
         Ok(())
     }
 
