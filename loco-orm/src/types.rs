@@ -567,6 +567,17 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn from_int(value: i32) -> Option<Self>;
 }
 
+/// An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
+/// `#[stored(0.5)]`, as in Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }`.
+pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored float of every variant, in declaration order.
+    const VALUES: &'static [f64];
+    /// The stored float of this variant.
+    fn as_float(&self) -> f64;
+    /// The variant for a stored float; `None` when no variant has exactly it.
+    fn from_float(value: f64) -> Option<Self>;
+}
+
 /// Whether an expression can be NULL.
 #[doc(hidden)]
 pub trait Nullability: Send + Sync + 'static {

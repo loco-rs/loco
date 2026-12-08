@@ -145,8 +145,11 @@ async fn guide_store_key_changes() {
         assert_eq!(change.attribute_change_key(Member::HOMEPAGE), None);
         assert_eq!(
             change.attribute_was_key(Member::COLOR),
-            Some("black".to_owned())
+            Some(Some("black".to_owned()))
         );
+        // The column changed, so a key left alone reads the previous document's value; a change that
+        // leaves the column alone reads `None` (Rails `nil`).
+        assert_eq!(change.attribute_was_key(Member::HOMEPAGE), Some(None));
 
         // Changing it back: neither the column nor the key is changed.
         let back = change.settings(doc(Some("black")));
@@ -179,6 +182,8 @@ async fn a_new_record_has_no_key_changes_until_the_document_is_set() {
     assert_eq!(new.attribute_change_key(Member::COLOR), None);
     let new = new.settings(doc(Some("red")));
     assert!(new.will_save_change_to_key(Member::COLOR));
+    // The column is now set, from NULL: the previous document is the empty one.
+    assert_eq!(new.attribute_was_key(Member::COLOR), Some(None));
     assert_eq!(
         new.attribute_change_key(Member::COLOR),
         Some((None, Some("red".to_owned())))
@@ -220,13 +225,15 @@ async fn guide_store_saved_key_changes() {
         assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
         assert_eq!(
             saved.key_before_last_save(Member::COLOR),
-            Some("black".to_owned())
+            Some(Some("black".to_owned()))
         );
-        // A key the write left alone still holds its value.
+        // The column changed, so a key the write left alone reads its previous value.
         assert_eq!(
             saved.key_before_last_save(Member::HOMEPAGE),
-            Some("http://www.example.com".to_owned())
+            Some(Some("http://www.example.com".to_owned()))
         );
+        // The other store was not written: Rails returns nil for `partner_name_before_last_save`.
+        assert_eq!(saved.key_before_last_save(Member::PARTNER_NAME), None);
         // After the write the record is clean.
         let john = saved.into_record();
         assert_eq!(
@@ -382,4 +389,29 @@ fn a_value_that_spells_the_mask_is_not_a_masked_value() {
     let shown = format!("{login:?}");
     assert!(shown.contains("auth_token: [FILTERED]"), "{shown}");
     assert!(shown.contains("name: Some(\"[FILTERED]\")"), "{shown}");
+}
+
+/// Rails `color_was` / `color_before_last_save` are `nil` when the store column is unchanged (D321).
+#[tokio::test]
+async fn key_was_is_none_when_the_store_column_is_unchanged() {
+    for db in databases("at_key_was_none").await {
+        let john = john(&db).await;
+        // Changing another column leaves `settings` alone.
+        let change = john.change().name("Jane");
+        assert_eq!(change.attribute_was_key(Member::COLOR), None);
+        let saved = change.update_saved(&db).await.unwrap();
+        assert_eq!(saved.key_before_last_save(Member::COLOR), None);
+        // Changing the document reads the previous one.
+        let saved = saved
+            .into_record()
+            .change()
+            .settings(doc(Some("red")))
+            .update_saved(&db)
+            .await
+            .unwrap();
+        assert_eq!(
+            saved.key_before_last_save(Member::COLOR),
+            Some(Some("black".to_owned()))
+        );
+    }
 }

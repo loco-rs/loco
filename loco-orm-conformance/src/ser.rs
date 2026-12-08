@@ -332,6 +332,11 @@ pub fn record<M: Model>(m: &M) -> Value {
         let value = stored
             .and_then(|n| crate::int_enums::enum_name(M::TABLE, col.name, n))
             .map_or_else(|| bind(&b), |name| Value::String(name.to_owned()));
+        // `enum :last_read, { forgotten: nil }`: NULL is printed as its label.
+        let value = match (&value, crate::int_enums::null_label(M::TABLE, col.name)) {
+            (Value::Null, Some(label)) => Value::String(label.to_owned()),
+            _ => value,
+        };
         attrs.insert(col.name.to_owned(), value);
     }
     json!({ "__record": M::NAME, "attributes": attrs })

@@ -5872,6 +5872,7 @@ column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push`
 not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
 update is one `Create` hearing the final state, and a delete wins over any other op.
+
 ## 141. Attribute predicates and `composed_of` assignment (AT, D254)
 
 **Attribute predicates.** Rails' `title?` and `attribute_present?(:title)` are two methods on a record, a create
@@ -6004,7 +6005,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 |---|---|
 | `color_changed?` | `change.will_save_change_to_key(Member::COLOR)` |
 | `color_change` | `change.attribute_change_key(Member::COLOR)`: `Some((was, now))` or `None` |
-| `color_was` | `change.attribute_was_key(Member::COLOR)` |
+| `color_was` | `change.attribute_was_key(Member::COLOR)`: `None` when the store column is unchanged, as in Rails |
 | `saved_change_to_color?` | `saved.saved_change_to_key(Member::COLOR)` |
 | `saved_change_to_color` | `saved.saved_key_change(Member::COLOR)` |
 | `color_before_last_save` | `saved.key_before_last_save(Member::COLOR)` |
@@ -6023,13 +6024,13 @@ assert_eq!(
 A key is changed when the column is and the accessor reads a different value from the stored and the new
 document: replacing the whole document with one that reads the same color changes the column and not the key, and
 assigning the stored value back changes neither. A NULL document reads as `T::default()` (Rails' empty store), so
-`Member::new()` has `attribute_was_key(COLOR) == None` and nullifying the store is `(Some("black"), None)`.
+`Member::new()` has `attribute_was_key(COLOR) == None` (the column is unchanged) and nullifying the store is `(Some("black"), None)`.
 
 ```rust,ignore
 let saved = john.change().settings(Json(red)).update_saved(&db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
 assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
-assert_eq!(saved.key_before_last_save(Member::COLOR), Some("black".to_owned()));
+assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned())));
 ```
 
 **`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
@@ -6070,6 +6071,43 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 `tests/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
+
+### Float-backed enums and attribute defaults (D322)
+
+Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }` over a float column is `#[db_enum(float)]`: every
+variant names its stored value with `#[stored(0.5)]` (a float literal, optionally negative; a missing, integer
+or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL; an unknown stored
+float is `Error::Decode`, and a value is found by exact equality as Rails' hash lookup does.
+
+```rust,ignore
+#[db_enum(float)]
+pub enum Rating {
+    #[stored(0.0)] Low,
+    #[stored(0.5)] Medium,
+    #[stored(1.0)] High,
+}
+
+let book = Book::new().rating(Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
+assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `rating_for_database`
+```
+
+An enum default (`enum :status, .., default: :published`) and `attribute :status, default: 2` are the same
+`#[column(initial = f)]` of section 146: `new()` already holds the value.
+
+```rust,ignore
+fn published() -> Status { Status::Published }
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book, i32>,
+    #[column(initial = published)]
+    pub status: Option<Status>,
+}
+assert_eq!(Book::new().get(Book::status), Some(Status::Published));
+```
+
+A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; the oracle prints it as
+the label, and this crate prints `None`.
 
 ## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
 

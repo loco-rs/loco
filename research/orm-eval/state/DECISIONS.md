@@ -1438,6 +1438,13 @@ See `research/orm-eval/state/decisions/D277.md`.
 
 See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted narrowly; `tokens()` folds a bare lower-case non-reserved alias/qualifier; `subselect-column-alias` rejected in favour of `Expr::as_`; arel `join-subquery-alias` (L663) closed.
 
+## D321
+
+See `research/orm-eval/state/decisions/D321.md`: `attribute_was_key` / `key_before_last_save` return `Option<V>`, `None` when the store column is unchanged (Rails `color_was` nil, `store.rb:162,184`).
+
+## D322
+
+See `research/orm-eval/state/decisions/D322.md`: `#[db_enum(float)]` with `#[stored(0.5)]` per variant (opt-in form), and the four small enum rows ported (null label, float values, attribute default via the existing `initial`, fixture date by D320).
 ## D278
 
 See `research/orm-eval/state/decisions/D278.md`.

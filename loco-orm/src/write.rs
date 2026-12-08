@@ -2091,13 +2091,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         key.of_changes(&self.changes())
     }
 
-    /// The key's value in the stored document (Rails `color_was`); the default document's for a query.
+    /// The key's value in the stored document (Rails `color_was`); `None` when the changeset does not
+    /// change the column (Rails returns `nil` there too).
     #[must_use]
-    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> V {
-        match &self.target {
-            Target::Record(record) => key.of_record(record),
-            Target::Query(_) => key.of_default(),
-        }
+    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+        key.was_of_changes(&self.changes())
     }
 
     /// The value the record holds now, before this changeset (Rails `attribute_was`,

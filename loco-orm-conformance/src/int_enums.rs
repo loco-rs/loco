@@ -106,6 +106,19 @@ const NAMES: &[(&str, &str, &[(i64, &str)])] = &[
     ("companies", "status", &[(0, "active"), (1, "suspended")]),
 ];
 
+/// `enum :col, { label: nil }`: the label Rails prints for a NULL column (`book.rb`:
+/// `last_read` has `forgotten: nil`).
+const NULL_LABELS: &[(&str, &str, &str)] = &[("books", "last_read", "forgotten")];
+
+/// The label Rails prints for a NULL in `table.column`, when that enum has a label for NULL.
+#[must_use]
+pub fn null_label(table: &str, column: &str) -> Option<&'static str> {
+    NULL_LABELS
+        .iter()
+        .find(|(t, c, _)| *t == table && *c == column)
+        .map(|(_, _, label)| *label)
+}
+
 /// The Rails name of the integer stored in `table.column`, when that column is an enum.
 #[must_use]
 pub fn enum_name(table: &str, column: &str, stored: i64) -> Option<&'static str> {
