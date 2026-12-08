@@ -1302,8 +1302,26 @@ mod sti {
 /// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__join_model__test_create_through_has_many_with_piggyback() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `category.authors_with_select.create(name: "Ernie")`: the author, then the join row.
+    let category = Category::find(3, &tx).await.unwrap();
+    let ernie = Author::new().name("Ernie").create(&tx).await.unwrap();
+    Categorization::new()
+        .category_id(category.id)
+        .author_id(ernie.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // Reading it back through the select that carries `categorizations.post_id`.
+    let ids = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(category.id))
+        .select((Author::id, Categorization::post_id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let found = ids.iter().find(|(id, _)| *id == ernie.id);
+    same(found.is_some(), true);
+    check("L241", &ernie.ser());
 }
