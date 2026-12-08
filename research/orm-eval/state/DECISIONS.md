@@ -1446,3 +1446,6 @@ See `research/orm-eval/state/decisions/D350.md`: KQ (D251 round 6c): the conform
 ## D320
 
 See `research/orm-eval/state/decisions/D320.md`: oracle `mask_date_sibling` narrowly masks a `<name>_on` date equal to the day of its volatile `<name>_at` sibling.
+## D390
+
+See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/precheck.sh`, a fast pre-check every unit runs before its full verify; catches base-merge compile breaks, reversed-select order dependence, stale equivalences and a stale PostgreSQL in minutes (Postgres steps run on a freshly recreated orm_precheck database, never orm_test) instead of a 35-min verify cycle.
