@@ -382,10 +382,11 @@
       "guide": 88
     },
     "CK": {
-      "status": "merged",
-      "session": "session_01GMTETgmJg3ssJ957yZwMF2",
-      "decision": "D187",
-      "guide": 89
+      "where": "cloud session_01GMTEThUNEXHLoQ1xSz8tvq",
+      "decision": "D243",
+      "guide": "133",
+      "merged": false,
+      "status": "running (composite-key gap slugs, ~66 rows)"
     },
     "G2": {
       "status": "merged",
@@ -531,7 +532,7 @@
       "session": "session_01GMTETj9bfmw5nPZcDN1xh7",
       "decision": "D219",
       "guide": 119,
-      "status": "running",
+      "status": "merged v65",
       "merged": true
     },
     "VA": {
@@ -599,7 +600,8 @@
     "PF": {
       "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
       "decision": "D237",
-      "merged": false
+      "merged": true,
+      "status": "merged v65"
     },
     "M2": {
       "where": "cloud session_01GMTETgdnjmyccDumYgCnFV",
@@ -613,19 +615,25 @@
       "decision": "D240",
       "guide": "131",
       "merged": false,
-      "status": "running (dirty tracking + small query features, ~39 rows)"
+      "status": "accepted f0344e0 (r1 fixes); queued for verify 66; DT owns overlap rows (reload_association_cache needs probe/SPEC at DT review)"
     },
     "SG": {
       "where": "cloud session_01GMTETfnGwUkPn9TnBRJyf7",
       "decision": "D241",
       "guide": "132",
       "merged": false,
-      "status": "running (signed ids + token_for, 55 rows, message verifier with hmac/sha2)"
+      "status": "accepted b98560fa (r1 fixes: one spelling for hex/base64url); queued for verify 66; mapping InvalidSignature at merge"
+    },
+    "HY": {
+      "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
+      "decision": "D242",
+      "merged": false,
+      "status": "running (56/60 port rows with no test fn; 107/23 rails_skipped all-skip rows -> dialects triage)"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 64,
+  "last_green": 65,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -676,6 +684,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D242",
+  "next_decision": "D244",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
