@@ -64,6 +64,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The list ended in `none`: the key's columns are not appended.
     #[doc(hidden)]
     const IMPLICIT_ORDER_ONLY: bool = false;
+
+    /// `#[model(enumerate_columns)]`: `to_sql` writes every column, not `"table".*` (Rails
+    /// `enumerate_columns_in_select_statements`).
+    #[doc(hidden)]
+    const ENUMERATE_COLUMNS: bool = false;
     /// The columns of a composite key in key order, when that is not the struct's field order
     /// (empty otherwise): the implicit order follows it (D243).
     #[doc(hidden)]
@@ -601,7 +606,7 @@ impl<'a, M: Model> Draft<'a, M> {
                     let stored = M::COLUMNS.iter().position(|c| c.name == name).and_then(|at| {
                         self.record.and_then(|r| r.__binds().into_iter().nth(at))
                     });
-                    stored.as_ref() != Some(bind)
+                    !stored.as_ref().is_some_and(|s| crate::write::same_bind(s, bind))
                 }
                 Some(_) => true,
             },

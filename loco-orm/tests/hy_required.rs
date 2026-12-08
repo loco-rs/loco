@@ -87,6 +87,14 @@ pub struct Tag {
     pub subject: TagSubject,
 }
 
+/// `#[morph_to(.., required = false)]` turns the rule off again: no lookup, no error.
+#[model(table = "hr_opt_tags")]
+pub struct OptTag {
+    pub id: Id<OptTag>,
+    #[morph_to(Cat, Dog, required = false)]
+    pub subject: OptTagSubject,
+}
+
 fn ddl(dialect: Dialect) -> Vec<&'static str> {
     match dialect {
         Dialect::Sqlite => vec![
@@ -97,6 +105,7 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
             "CREATE TABLE hr_cats (id INTEGER PRIMARY KEY AUTOINCREMENT)",
             "CREATE TABLE hr_dogs (id INTEGER PRIMARY KEY AUTOINCREMENT)",
             "CREATE TABLE hr_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
+            "CREATE TABLE hr_opt_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
         ],
         Dialect::Postgres => vec![
             "CREATE TABLE hr_parents (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -106,6 +115,7 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
             "CREATE TABLE hr_cats (id bigserial PRIMARY KEY)",
             "CREATE TABLE hr_dogs (id bigserial PRIMARY KEY)",
             "CREATE TABLE hr_tags (id bigserial PRIMARY KEY, label text, subject_type text NOT NULL, subject_id bigint NOT NULL)",
+            "CREATE TABLE hr_opt_tags (id bigserial PRIMARY KEY, subject_type text NOT NULL, subject_id bigint NOT NULL)",
         ],
         _ => vec![],
     }
@@ -135,7 +145,7 @@ fn verbs(seen: &Mutex<Vec<String>>) -> Vec<String> {
         .into_iter()
         .filter_map(|sql| {
             let verb = sql.split_whitespace().next()?.to_owned();
-            let table = ["hr_parents", "hr_ships", "hr_orders", "hr_lines", "hr_cats", "hr_dogs", "hr_tags"]
+            let table = ["hr_parents", "hr_ships", "hr_orders", "hr_lines", "hr_cats", "hr_dogs", "hr_opt_tags", "hr_tags"]
                 .into_iter()
                 .find(|t| sql.contains(t))?;
             matches!(verb.as_str(), "SELECT" | "INSERT" | "UPDATE")
@@ -195,6 +205,14 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
         // An unrelated change sends no parent lookup.
         let ship = ship.change().name("Leviathan").update(&db).await.unwrap();
         assert_eq!(verbs(&seen), ["UPDATE hr_ships"]);
+        // Setting the key to the value it already holds is no change: no lookup, no statement.
+        let ship = ship
+            .change()
+            .parent_id(Some(david.id))
+            .update(&db)
+            .await
+            .unwrap();
+        assert_eq!(verbs(&seen), Vec::<String>::new());
         // A key change looks the new parent up.
         let ship = ship
             .change()
@@ -431,5 +449,19 @@ async fn a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_
             .unwrap();
         assert_eq!(Cat::query().count(&db).await.unwrap(), 1);
         assert_eq!(tag.label.as_deref(), Some("g"));
+    }
+}
+
+#[tokio::test]
+async fn morph_to_required_false_checks_nothing() {
+    for db in databases("hr_morph_off").await {
+        let seen = listen(&db);
+        let tag = OptTag::new()
+            .subject(OptTagSubject::from(Id::<Cat>::new(404)))
+            .create(&db)
+            .await
+            .unwrap();
+        assert_eq!(verbs(&seen), ["INSERT hr_opt_tags"]);
+        assert_eq!(tag.subject, OptTagSubject::from(Id::<Cat>::new(404)));
     }
 }
