@@ -2,7 +2,10 @@
 //! objects below are the ones of `test/models/customer.rb`; `customers(:david).address` is
 //! `Address::compose(&row)`. The fixture lookup is a statement of the recorded window, so these
 //! rows check values.
-use loco_orm::{aggregate_of, AggregateInfo, Composed};
+use loco_orm::{
+    AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
 use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
 use loco_orm_conformance::prelude::*;
 
@@ -319,4 +322,266 @@ async fn aggregations__test_composed_of_aggregation_redefinition_reflections_sho
         return;
     }
     unreachable!("known gap: oracle-opaque-value");
+}
+
+// ---- assignment through the aggregate (`composed_of` writers; D256, composed-assign) --------
+
+impl ComposedWrite<Customer> for NilAddress {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![match self.street.clone() {
+            Some(street) => Part::new(Customer::address_street, street),
+            None => Part::null(Customer::address_street),
+        }]
+    }
+}
+
+impl ComposedWrite<Customer> for Fullname {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![Part::new(Customer::name, self.to_s())]
+    }
+}
+
+/// `converter: Proc.new { |value| Fullname.parse(value) }` over a string.
+impl Convert<Customer, &str> for Fullname {
+    fn convert(input: &str) -> Self {
+        let (first, last) = input.split_once(' ').unwrap_or((input, ""));
+        Self {
+            first: first.to_owned(),
+            last: last.to_owned(),
+        }
+    }
+}
+
+/// The same converter over the Ruby hash `{ first:, last: }`.
+struct NameParts {
+    first: &'static str,
+    last: &'static str,
+}
+
+impl Convert<Customer, NameParts> for Fullname {
+    fn convert(input: NameParts) -> Self {
+        Self {
+            first: input.first.to_owned(),
+            last: input.last.to_owned(),
+        }
+    }
+}
+
+impl ComposedWrite<Customer> for HashAddress {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![
+            Part::new(Customer::address_street, self.street.clone()),
+            Part::new(Customer::address_city, self.city.clone()),
+            Part::new(Customer::address_country, self.country.clone()),
+        ]
+    }
+}
+
+/// `composed_of :non_blank_gps_location, class_name: "GpsLocation", allow_nil: true,
+/// mapping: %w(gps_location gps_location), converter: ..` (a blank string is nil).
+struct NonBlankGps {
+    gps_location: String,
+}
+
+/// `Customer.gps_conversion_was_run`.
+static GPS_CONVERSION_WAS_RUN: AtomicBool = AtomicBool::new(false);
+
+impl Composed<Customer> for NonBlankGps {
+    fn matches(&self) -> Cond<Customer> {
+        Customer::gps_location.eq(self.gps_location.clone())
+    }
+    fn blank() -> Cond<Customer> {
+        Customer::gps_location.is_null()
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        row.gps_location
+            .clone()
+            .map(|gps_location| Self { gps_location })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("non_blank_gps_location")
+            .map(Customer::gps_location, "gps_location")
+            .allow_nil()
+    }
+}
+
+impl ComposedWrite<Customer> for NonBlankGps {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        vec![Part::new(Customer::gps_location, self.gps_location.clone())]
+    }
+}
+
+impl ComposedNil<Customer> for NonBlankGps {
+    fn nil() -> Vec<Part<Customer>> {
+        vec![Part::null(Customer::gps_location)]
+    }
+}
+
+impl ConvertNil<Customer, &str> for NonBlankGps {
+    fn convert(input: &str) -> Option<Self> {
+        GPS_CONVERSION_WAS_RUN.store(true, Ordering::SeqCst);
+        (!input.is_empty()).then(|| Self {
+            gps_location: input.to_owned(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn aggregations__test_change_single_value_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = customer(&tx, DAVID).await;
+    david
+        .change()
+        .compose(&Money { amount: 100 })
+        .update(&tx)
+        .await
+        .expect("save");
+    let balance = Money::compose(&customer(&tx, DAVID).await).expect("balance");
+    check("L25", &balance.amount);
+}
+
+#[tokio::test]
+async fn aggregations__test_inferred_mapping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = customer(&tx, DAVID).await;
+    let gps = GpsLocation::compose(&david).expect("gps");
+    check("L36", &latitude(&gps));
+    check("L37", &longitude(&gps));
+    let change = david.change().compose(&GpsLocation {
+        gps_location: "39x-110".to_owned(),
+    });
+    let assigned = change.composed::<GpsLocation>().expect("assigned");
+    check("L41", &latitude(&assigned));
+    check("L42", &longitude(&assigned));
+    change.update(&tx).await.expect("save");
+    let gps = GpsLocation::compose(&customer(&tx, DAVID).await).expect("gps");
+    check("L48", &latitude(&gps));
+    check("L49", &longitude(&gps));
+}
+
+#[tokio::test]
+async fn aggregations__test_allow_nil_gps_set_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    customer(&tx, DAVID)
+        .await
+        .change()
+        .compose_none::<GpsLocation>()
+        .update(&tx)
+        .await
+        .expect("save");
+    check("L79", &GpsLocation::compose(&customer(&tx, DAVID).await));
+}
+
+#[tokio::test]
+async fn aggregations__test_allow_nil_set_address_attributes_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let change = customer(&tx, ZAPHOD).await.change().compose_none::<Address>();
+    check("L84", &change.attribute(Customer::address_street));
+    check("L85", &change.attribute(Customer::address_city));
+    check("L86", &change.attribute(Customer::address_country));
+}
+
+#[tokio::test]
+async fn aggregations__test_allow_nil_address_set_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    customer(&tx, ZAPHOD)
+        .await
+        .change()
+        .compose_none::<Address>()
+        .update(&tx)
+        .await
+        .expect("save");
+    check("L93", &Address::compose(&customer(&tx, ZAPHOD).await));
+}
+
+#[tokio::test]
+async fn aggregations__test_nil_assignment_results_in_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let change = customer(&tx, DAVID).await.change().compose(&GpsLocation {
+        gps_location: "39x111".to_owned(),
+    });
+    check("L110", &change.composed::<GpsLocation>().is_some());
+    let change = change.compose_none::<GpsLocation>();
+    check("L112", &change.composed::<GpsLocation>());
+}
+
+#[tokio::test]
+async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_nil_is_true() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    customer(&tx, DAVID)
+        .await
+        .change()
+        .compose_from_nil::<NonBlankGps, _>("")
+        .update(&tx)
+        .await
+        .expect("save");
+    check(
+        "L119",
+        &NonBlankGps::compose(&customer(&tx, DAVID).await).map(|g| g.gps_location),
+    );
+}
+
+#[tokio::test]
+async fn aggregations__test_do_not_run_the_converter_when_nil_was_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    GPS_CONVERSION_WAS_RUN.store(false, Ordering::SeqCst);
+    let _ = customer(&tx, DAVID)
+        .await
+        .change()
+        .compose_none::<NonBlankGps>();
+    check("L132", &GPS_CONVERSION_WAS_RUN.load(Ordering::SeqCst).then_some(true));
+}
+
+#[tokio::test]
+async fn aggregations__test_custom_converter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let change = customer(&tx, BARNEY)
+        .await
+        .change()
+        .compose_from::<Fullname, _>("Barnoit Gumbleau");
+    let fullname = change.composed::<Fullname>().expect("fullname");
+    check("L142", &fullname.to_s());
+    check("L143", &fullname);
+}
+
+#[tokio::test]
+async fn aggregations__test_assigning_hash_to_custom_converter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let change = customer(&tx, BARNEY)
+        .await
+        .change()
+        .compose_from::<Fullname, _>(NameParts {
+            first: "Barney",
+            last: "Stinson",
+        });
+    check("L148", &change.attribute(Customer::name));
+}
+
+#[tokio::test]
+async fn aggregations__test_value_object_with_hash_mapping_assignment_changes_model_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let barney = customer(&tx, BARNEY).await;
+    let address = HashAddress {
+        street: "Lively Street".to_owned(),
+        city: barney.address_city.clone().expect("city"),
+        country: barney.address_country.clone().expect("country"),
+    };
+    barney
+        .change()
+        .compose(&address)
+        .update(&tx)
+        .await
+        .expect("save");
+    check("L167", &customer(&tx, BARNEY).await.address_street);
 }

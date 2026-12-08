@@ -7,8 +7,6 @@
 mod binary;
 mod boolean;
 mod date_time;
-mod date_time_precision;
 mod numeric_data;
-mod time_precision;
 mod type__date_time;
 mod types;

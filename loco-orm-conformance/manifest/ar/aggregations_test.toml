@@ -31,7 +31,7 @@ area = "attributes"
 ruby = "test_change_single_value_object"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -51,7 +51,7 @@ area = "attributes"
 ruby = "test_inferred_mapping"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "attributes"
 ruby = "test_allow_nil_gps_set_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -111,7 +111,7 @@ area = "attributes"
 ruby = "test_allow_nil_set_address_attributes_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -121,7 +121,7 @@ area = "attributes"
 ruby = "test_allow_nil_address_set_to_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -152,7 +152,7 @@ area = "attributes"
 ruby = "test_nil_assignment_results_in_nil"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -162,7 +162,7 @@ area = "attributes"
 ruby = "test_nil_return_from_converter_is_respected_when_allow_nil_is_true"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -183,7 +183,7 @@ area = "attributes"
 ruby = "test_do_not_run_the_converter_when_nil_was_set"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -203,7 +203,7 @@ area = "attributes"
 ruby = "test_custom_converter"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -213,7 +213,7 @@ area = "attributes"
 ruby = "test_assigning_hash_to_custom_converter"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -243,7 +243,7 @@ area = "attributes"
 ruby = "test_value_object_with_hash_mapping_assignment_changes_model_attributes"
 class = "AggregationsTest"
 kind = "def"
-status = "deferred(composed-assign)"
+status = "port"
 decision = "D254"
 
 [[test]]
