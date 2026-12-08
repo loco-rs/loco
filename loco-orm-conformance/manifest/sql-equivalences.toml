@@ -3,7 +3,7 @@
 # captured statement passes only through an entry here, and only when its
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
-# reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
+# reason is one of: derived-alias-names (D247), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
 # star-vs-columns, not-equal-spelling, result-type-cast (the last three: D74).
 # `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
 # order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a
@@ -6940,6 +6940,39 @@ reason = "star-vs-columns"
 rails = 'SELECT /*+ OMGHINT */ "posts".* FROM "posts"'
 loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts"'
 
+# D247 `derived-alias-names`: Arel writes `SELECT name FROM (SELECT * FROM zomg) foo` with bare literal
+# names; loco-orm quotes them, lists the star's columns and qualifies the outer column by the alias.
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
+key = "L71"
+dialect = "sqlite"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT name FROM (SELECT * FROM zomg) AS foo'
+loco = 'SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo"'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
+key = "L71"
+dialect = "postgres"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT name FROM (SELECT * FROM zomg) foo'
+loco = 'SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo"'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "sqlite"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT lol FROM (SELECT * FROM "users") AS omg'
+loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "postgres"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
+loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
 [[equivalent]]
 test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
 key = "L222"
@@ -7003,3 +7036,25 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , 0 ) - ? WHERE \"posts\" . \"id\" = ?"
 loco = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , ? ) - ? WHERE \"posts\" . \"id\" = ?"
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
+key = "L899"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "articles".* FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = 1'
+loco = 'SELECT "articles"."id" FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
+key = "L908"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "tags".* FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = 1'
+loco = 'SELECT "tags"."id", "tags"."name", "tags"."taggings_count" FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
+key = "L655"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
+loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'

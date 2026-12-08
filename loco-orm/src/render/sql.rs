@@ -33,6 +33,11 @@ pub(crate) trait Sink {
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
         self.bind_u64(n)
     }
+    /// Write the integer and text values of an `IN` list as literals (a statement that
+    /// would bind more variables than the driver accepts).
+    fn inline_lists(&self) -> bool {
+        false
+    }
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
@@ -41,6 +46,8 @@ pub(crate) struct SqlBuf<D: SqlDialect> {
     binds: Vec<Bind>,
     /// The first out-of-range `LIMIT`/`OFFSET` ([`Sink::bind_u64_deferred`]).
     deferred: Option<Error>,
+    /// `IN` lists are written as literals ([`Sink::inline_lists`]).
+    inline: bool,
     _d: PhantomData<D>,
 }
 
@@ -57,6 +64,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             sql: String::with_capacity(sql),
             binds: Vec::with_capacity(binds),
             deferred: None,
+            inline: false,
             _d: PhantomData,
         }
     }
@@ -71,6 +79,18 @@ impl<D: SqlDialect> SqlBuf<D> {
             asynchronous: false,
             internal: false,
         }
+    }
+
+    /// A buffer that writes `IN` lists as literals.
+    pub fn inlining() -> Self {
+        let mut buf = Self::default();
+        buf.inline = true;
+        buf
+    }
+
+    /// How many binds the statement has so far.
+    pub fn bind_count(&self) -> usize {
+        self.binds.len()
     }
 
     /// The deferred error, if a `LIMIT`/`OFFSET` was out of range.
@@ -90,6 +110,9 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 impl<D: SqlDialect> Sink for SqlBuf<D> {
     const WRITES_SQL: bool = true;
+    fn inline_lists(&self) -> bool {
+        self.inline
+    }
     fn push(&mut self, s: &str) {
         self.sql.push_str(s);
     }

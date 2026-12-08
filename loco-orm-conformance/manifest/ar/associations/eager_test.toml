@@ -878,6 +878,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_has_and_belongs_to_many_should_not_instantiate_same_records_multiple_times"
 src = "associations/eager_test.rb:765"
@@ -888,6 +889,7 @@ kind = "def"
 status = "na(R17)"
 decision = "D205"
 tags = ["hb:was:deferred(habtm)", "spec:type-guaranteed:record-identity"]
+
 [[test]]
 id = "associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers"
 src = "associations/eager_test.rb:778"
@@ -916,6 +918,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_with_inheritance"
 src = "associations/eager_test.rb:825"
@@ -1141,6 +1144,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_has_one"
 src = "associations/eager_test.rb:1060"
@@ -1229,6 +1233,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_has_many_and_habtm"
 src = "associations/eager_test.rb:1133"
@@ -1239,6 +1244,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_count_with_include"
 src = "associations/eager_test.rb:1143"
@@ -1507,6 +1513,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_load_multiple_associations_with_references"
 src = "associations/eager_test.rb:1382"
@@ -1728,6 +1735,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(association-extensions)"]
+
 [[test]]
 id = "associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported"
 src = "associations/eager_test.rb:1555"
@@ -1738,6 +1746,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(association-extensions)"]
+
 [[test]]
 id = "associations__eager__test_preloading_readonly_association"
 src = "associations/eager_test.rb:1563"

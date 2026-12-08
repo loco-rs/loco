@@ -17,6 +17,7 @@ use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamo
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
+use loco_orm_conformance::ar::assoc::nq::NqPost;
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
@@ -589,6 +590,42 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
     unreachable!("known gap: create-with");
 }
 
+#[tokio::test]
+async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
+) {
+    // Rails L519: `Car.create(name: "honda")`, `bulbs = Car.first.bulbs; bulbs.to_a`, then `first` ..
+    // `last` on the loaded collection each under `assert_no_queries`: here a loaded accessor is a
+    // slice, and the recorded value is the statement count of each read.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    HmCar::new().name("honda").create(&tx).await.unwrap();
+    let car = HmCar::query()
+        .order_by(HmCar::id)
+        .with(HmCar::bulbs)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let bulbs = car.bulbs();
+    let (_, sql) = capture(async { bulbs.first().map(|b| b.id) }).await;
+    check("L524/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(1).map(|b| b.id) }).await;
+    check("L528/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(2).map(|b| b.id) }).await;
+    check("L532/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(3).map(|b| b.id) }).await;
+    check("L536/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(4).map(|b| b.id) }).await;
+    check("L540/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(41).map(|b| b.id) }).await;
+    check("L544/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(2).map(|b| b.id) }).await;
+    check("L548/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(1).map(|b| b.id) }).await;
+    check("L552/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
+    check("L556/1:assert_equal", &sql.statements.len());
+}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
@@ -613,8 +650,10 @@ async fn associations__has_many_associations__test_find_scoped_grouped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = MsFirm::find(1, &tx).await.unwrap();
-    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. `size` asks the
-    // database (one count of the groups), `length` loads them.
+    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. Rails `size` on a
+    // grouped relation loads the target (the trace shows the grouped SELECT, not a COUNT), so both
+    // are the number of groups; here `size` is `Select::count` over the grouped select (a COUNT of
+    // the groups) and `length` loads them.
     let by_firm = || {
         firm.related(MsFirm::clients)
             .group_by(MsClient::firm_id)
@@ -711,6 +750,7 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
     }
     unreachable!("known gap: has-many-delete-many");
 }
+
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
 ) {
@@ -773,6 +813,18 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
         .unwrap();
     let after = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_destroy_count;
     check("L1470", &(after.unwrap_or(0) - before.unwrap_or(0)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` on the unloaded
+    // association: with a counter cache, `empty?` is the owner's counter, no statement.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let (size, sql) = capture(post.assoc(NqPost::comments).size(&tx)).await;
+    check("L1477/1:assert", &(size.unwrap() > 0));
+    check("L1477/5:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -848,6 +900,27 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     unreachable!("known gap: callback-chain");
 }
 
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
+    // Rails L2147: `company.clients.reload`, then `client_ids` twice under `assert_no_queries`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = HmFirm::find(1, &tx).await.unwrap();
+    let company = HmFirm::query()
+        .filter(HmFirm::id.eq(company.id))
+        .with(HmFirm::clients)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async {
+        let first: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        let second: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        (first, second)
+    })
+    .await;
+    check("L2150/1:assert_equal", &sql.statements.len());
+}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
@@ -1177,11 +1250,3 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
     check("L185#0", &relation("Student", &by_where));
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` records `refute_empty` over the unloaded relation's SQL (GAPS-PP `relation-unloaded-sql`); the counter-cache `empty` read is not ported
-    if gap("relation-unloaded-sql") {
-        return;
-    }
-    unreachable!("known gap: relation-unloaded-sql");
-}

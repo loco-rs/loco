@@ -154,9 +154,12 @@ reports drift instead.
 | `record.signed_id(db)`, `signed_id_with(db, Signing)`, `Model::find_signed(token, db)`, `find_signed_or_fail`, `find_signed_with`, the same on a `Query`; `generate_token_for::<P, _>(db)`, `Model::find_by_token_for::<P, _>(token, db)`, `find_by_token_for_or_fail` and the `Query` forms; `purpose!`, `token_for!`, `MessageVerifier`, `MessageVerifiers` | Rails `signed_id` and `generates_token_for` (D241): HMAC-SHA256 over a JSON envelope with its purpose and expiry (row 33), the secret passed to the pool (`ConnectOptions::message_verifiers`, `Db::set_message_verifiers`; never read from the environment), expiry on the pool's clock, purpose = model name + a purpose type, rotation with `on_rotation`, per-model verifiers. A token's data (`token_for!`'s `data = |r| -> T { .. }`) is embedded and re-checked, so changing it ends the token. A keyless model, a builder (new record) and an undeclared purpose do not compile; rejections are `Error::InvalidSignature(reason)`; a pool with no verifiers is `Error::Configuration` |
 | `#[transient]` | Rails `attr_accessor` / `attribute :x` on a model (D219): a field that is not a column. `COLUMNS`, SQL and decode leave it out (`Default` on decode); the create shape and the changeset have a setter, `#[validate(..)]` rules on it run, nothing is stored and the row a write returns holds the default |
 | `#[transient(decimal(precision = p, scale = s))]` | Rails `attribute :n, :decimal, precision:, scale:` (D249): the setter takes a float, text or `Decimal` (`validate::DecimalInput`) and stores `validate::DecimalCast::cast` of it (a float through its shortest text, scale half away from zero, precision on floats; junk text is 0). `range(.., digits = n)` compares value and bounds rounded to `n` significant digits (Rails numericality compares at `Float::DIG`). A strict bound is `custom = f`; `error.base` and the strict kinds `greater_than` / `less_than` are not error kinds |
+| `#[column(precision = n)]` | Rails `precision: n` on a `datetime`/`time` column (D266): the value is truncated to `n` (≤ 6, a compile error beyond) fractional digits on assignment, via `normalize` and `types::Precision` |
+| `#[column(initial = f)]`, `Model::column_defaults()` | Rails `attribute :x, default: -> { .. }` (D266): `f` is a path to a `fn() -> T`, called for every `new()` (also on `#[transient]`); `column_defaults()` lists them |
+| `Attr<T: AttributeType>` (`IntegerAttr`, `FloatAttr`, `StringAttr<L>`, `DateTimeAttr<P, L, S>`) | Rails `attribute :x, :integer` over a column (D266): the field type does the user-input cast (`Attr::cast`) and carries the options Rails forwards to the type (`limit`, `precision`, `scale`) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
-| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
+| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
@@ -181,7 +184,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `bool` | boolean | `boolean` | `boolean` (0/1) |
 | `i16` / `i32` / `i64` | integer | `smallint` / `integer` / `bigint` | `integer` + range `CHECK` (§9.6) |
 | `f32` / `f64` | float | `real` / `double precision` | `real` |
-| `Decimal` | decimal(p, s) | `numeric(p,s)` | `decimal(p,s)` (NUMERIC affinity, §9.2) |
+| `Decimal` | decimal(p, s), or decimal with no precision | `numeric(p,s)`, or `numeric` | `decimal(p,s)`, or `decimal` (NUMERIC affinity, §9.2) |
 | `String` | string, text, char(n) | `varchar(n)`, `text`, `char(n)` | `varchar(n)`, `text`, `char(n)` (TEXT affinity) |
 | `Vec<u8>` | binary | `bytea` | `blob` |
 | `Date` | date | `date` | `date` as `YYYY-MM-DD` text |
@@ -875,7 +878,7 @@ impl<M: Model, S, G> Grouped<M, S, G> {
 }
 ```
 
-A projection is one expression or a tuple of up to 16; its output is the tuple of
+A projection is one expression or a tuple of up to 16 (D247: 9 to 16 built; std's `Debug`, `PartialEq` and `Clone` stop at 12-tuples, so the rows of a 13 to 16 entry projection cannot be `assert_eq!`'d or `{:?}`'d as a whole); its output is the tuple of
 their Rust types, `Option<T>` where the expression is nullable or comes from a
 left-joined model:
 
@@ -1870,6 +1873,10 @@ timestamp columns, all to the same clock reading; a column that is not `Timestam
 `NaiveDateTime` is a compile error. Nothing else is written, no validations and no hooks
 run, and a `#[lock_version]` is checked and bumped. The relation `touch` attribute is a
 separate feature (§5.1).
+
+### 6.6.1 Queued parent touches (D262)
+
+`belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
 
 ### 6.7 Soft delete
 
@@ -3094,6 +3101,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |
+| `reflect_on_all_associations`, `reflection.validate?`, `options[:autosave]` | `Model::relation_infos()`, `RelationInfo::{validates, autosave}` | shipped (D260) | every relation declared on the model, in declaration order; `validates` is the declaration's `validate`, else on for `autosave` and for a collection |
+| `belongs_to :x, required: true` (and `belongs_to_required_validates_foreign_key`) | `#[belongs_to(x: X, foreign_key = x_id, required)]`, `required = always` | shipped (D260) | a query rule of the validation phase: "X must exist" (`ErrorKind::Required`, under the relation's name). A `NULL` key (or one `NULL` component of a composite key) fails with no statement; a key that is new or changed is looked up by one `SELECT` of the parent (through the relation's `scope`); an unchanged key of a stored record is not, unless `always`. A parent attached in the same `Graph` is saved first, so it exists when the child is checked. `validate_with(db)` runs it; `skip_validation` does not. A polymorphic `#[morph_to(A, B, required)]` (`required = always` likewise) checks the target in the table the type column names: it is looked up when the type or the key is new or changed, and a type that names no target is "must exist" with no statement (D260) |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
@@ -3407,6 +3416,8 @@ A relation scope that calls `reorder` replaces the order the link already has (t
 
 What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `first_n`, `last_n`, `nth`, `nth_last` and `Model::first` / `last` need `M: Ordered` (a key or an `implicit_order`), so `Edge.all.first` on a `key = none` model does not compile and `first_in_order(order, db)` / `last_in_order` name the order; the writers of a `through` (`push`, `create`, `replace`, `delete`, `clear`, `set`, ..) need `R::Via: ThroughSource` (a `belongs_to` source, a polymorphic `source_type` or a nested through, which answers `Error::Unsupported`), so a `has_many` / `has_one` source has none; an upsert is `Copying` (`update(cols)`, `update_only:`) or `Setting` (`set`, `on_duplicate:`), never both; a `has_one` / `has_many` `foreign_key` (and the default `<owner>_id`) is the target's typed column constant, so a column the target lacks does not compile; a relation named like a model verb (`becomes`, `unscoped`, `touch`, `assoc`, ..) is refused by the macro. an upsert's `on_conflict` target must be the primary key or a unique index or constraint (read once per pool): otherwise `Error::Configuration("No unique index found for ..")` before any statement.
 
+`Graph::targets(relation)` (NQ, D264, guide §145) reads the records attached under a relation of a graph being built, oldest first, before the save: each is an `Attached` draft (`is_new`, `marked_for_destruction`, typed `get(column)`), never a model value (D93 refined). Nothing is read from the database.
+
 ### 10.12 Migration files on disk (D250)
 
 `Migrations::from_dir(dir)` / `from_dirs(&[dir, ..])` list `<version>_<name>[.<scope>].rb|rs` files (subdirectories too, merged by version; a repeated version or name is `Error::Configuration`). The migrations they make do nothing when run. `copy_migrations(dest, &[(scope, dir)], CopyOptions)` is `ActiveRecord::Migration.copy`: numbered after the destination's last version (`.at(now)`, `.sequential()`), `<version>_<name>.<scope>.<ext>`, a provenance comment after magic comments, names already present left out (`on_skip`, `on_copy`).
@@ -3424,3 +3435,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 `DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version: 1`, then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
 
 - AW round 3 (D252): `Model::__counted_parents()` (belongs_to counters the child maintains) lets a `has_many` `counter_cache` move the owner's counter on `create`, `delete`, `destroy`, `clear` and `delete_all` (`push` not wired). `Deferred` carries `(table, key)` and the op; at commit one entry per row survives (last write's callbacks, a create stays a create, a delete wins).
+### 10.15 `remove_column` and indexes (D263)
+
+`remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
+
+### 4.9.1 Statements past the driver's variable limit (D262)
+
+A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.

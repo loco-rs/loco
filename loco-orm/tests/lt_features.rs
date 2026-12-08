@@ -107,7 +107,7 @@ const POSTGRES_DDL: [&str; 12] = [
 async fn guide_lt_page(db: &Db) -> Result<()> {
     let clock = "2026-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
     let before = "2000-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
-    db.transaction(async |tx| {
+    let car_id = db.transaction(async |tx| {
         // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
         let car = Car::new().name("honda").create(tx).await?;
         let stale = car
@@ -139,40 +139,56 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             .unwrap_err();
         assert_eq!(wide.label(), "stale");
 
-        // `belongs_to :wheelable, polymorphic: true, touch: true`. Each touch starts from a
-        // stamp the clock did not write, so a stamp equal to the clock is the touch's.
-        let past = "2000-01-01 00:00:00";
-        let reset = async |tx: &Transaction<'_>| -> Result<()> {
-            raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'")).run(tx).await?;
-            raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'")).run(tx).await?;
-            Ok(())
-        };
-        let toy = Toy::new().create(tx).await?;
-        reset(tx).await?;
-        assert_eq!(Car::find(written.id, tx).await?.updated_at, before);
-        let wheel = Wheel::new()
-            .wheelable(WheelWheelable::from(written.id))
-            .create(tx)
-            .await?;
-        assert_eq!(Car::find(written.id, tx).await?.updated_at, clock);
-        assert_eq!(Toy::find(toy.id, tx).await?.updated_at, before);
+        Ok::<_, Error>(written.id)
+    })
+    .await?;
 
-        // Moving to another class touches the old target and the new one.
-        reset(tx).await?;
-        let wheel = wheel
-            .change()
-            .wheelable(WheelWheelable::from(toy.id))
-            .update(tx)
-            .await?;
-        assert_eq!(Car::find(written.id, tx).await?.updated_at, clock);
-        assert_eq!(Toy::find(toy.id, tx).await?.updated_at, clock);
+    // `belongs_to :wheelable, polymorphic: true, touch: true`. Rails queues the touch with
+    // `touch_later` and sends it before the commit (D262), so each scenario is its own
+    // transaction and the stamps are read once it has committed. Each touch starts from a
+    // stamp the clock did not write, so a stamp equal to the clock is the touch's.
+    let past = "2000-01-01 00:00:00";
+    let reset = async || -> Result<()> {
+        raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'")).run(db).await?;
+        raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'")).run(db).await?;
+        Ok(())
+    };
+    let toy = db.transaction(async |tx| Toy::new().create(tx).await).await?;
+    reset().await?;
+    assert_eq!(Car::find(car_id, db).await?.updated_at, before);
+    let wheel = db
+        .transaction(async |tx| {
+            Wheel::new()
+                .wheelable(WheelWheelable::from(car_id))
+                .create(tx)
+                .await
+        })
+        .await?;
+    assert_eq!(Car::find(car_id, db).await?.updated_at, clock);
+    assert_eq!(Toy::find(toy.id, db).await?.updated_at, before);
 
-        // A delete touches its target too (Rails touches on destroy).
-        reset(tx).await?;
-        wheel.delete(tx).await?;
-        assert_eq!(Toy::find(toy.id, tx).await?.updated_at, clock);
-        assert_eq!(Car::find(written.id, tx).await?.updated_at, before);
+    // Moving to another class touches the old target and the new one.
+    reset().await?;
+    let wheel = db
+        .transaction(async |tx| {
+            wheel
+                .clone()
+                .change()
+                .wheelable(WheelWheelable::from(toy.id))
+                .update(tx)
+                .await
+        })
+        .await?;
+    assert_eq!(Car::find(car_id, db).await?.updated_at, clock);
+    assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
 
+    // A delete touches its target too (Rails touches on destroy).
+    reset().await?;
+    db.transaction(async |tx| wheel.clone().delete(tx).await).await?;
+    assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
+    assert_eq!(Car::find(car_id, db).await?.updated_at, before);
+
+    db.transaction(async |tx| {
         // A counter cache moves the parent's lock version up and down.
         let shelf = Shelf::new().create(tx).await?;
         let item = Item::new().shelf_id(shelf.id).create(tx).await?;

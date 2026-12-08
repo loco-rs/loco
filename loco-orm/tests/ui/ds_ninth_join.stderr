@@ -1,17 +1,75 @@
-error[E0599]: the method `join_on` exists for struct `Query<T1, (T1, T2, T3, T4, T5, T6, T7, T8)>`, but its trait bounds were not satisfied
-  --> tests/ui/ds_ninth_join.rs:26:10
+error[E0277]: `T9` is not part of this query (scope `loco_orm::scope::ScopeFull`); join it or use a relation condition
+  --> tests/ui/ds_ninth_join.rs:26:24
    |
-18 |       let _ = T1::query()
-   |  _____________-
-19 | |         .join_on::<T2, _, _>(T2::k.eq(T1::k))
-20 | |         .join_on::<T3, _, _>(T3::k.eq(T2::k))
-21 | |         .join_on::<T4, _, _>(T4::k.eq(T3::k))
-...  |
-25 | |         .join_on::<T8, _, _>(T8::k.eq(T7::k))
-26 | |         .join_on::<T9, _, _>(T9::k.eq(T8::k));
-   | |         -^^^^^^^ method cannot be called on `Query<T1, (T1, T2, T3, T4, T5, T6, T7, T8)>` due to unsatisfied trait bounds
-   | |_________|
+26 |         .join_on::<T9, _, _>(T9::k.eq(T8::k));
+   |          -------       ^ this condition or expression reads `T9`, which the query does not
+   |          |
+   |          required by a bound introduced by this call
    |
+help: the trait `loco_orm::scope::Within<loco_orm::scope::ScopeFull, _>` is not implemented for `T9`
+  --> tests/ui/ds_ninth_join.rs:6:9
    |
-   = note: the following trait bounds were not satisfied:
-           `(T1, T2, T3, T4, T5, T6, T7, T8): Model`
+ 6 | /         pub struct $name {
+ 7 | |             pub id: Id<$name>,
+ 8 | |             pub k: i32,
+ 9 | |         }
+   | |_________^
+...
+13 |   table!(T1 = "t1", T2 = "t2", T3 = "t3", T4 = "t4", T5 = "t5", T6 = "t6", T7 = "t7", T8 = "t8", T9 = "t9");
+   |   --------------------------------------------------------------------------------------------------------- in this macro invocation
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `(T9, T8)` to implement `loco_orm::scope::Within<loco_orm::scope::ScopeFull, loco_orm::scope::Both<_, _>>`
+note: required by a bound in `Query::<M, S, L>::join_on`
+  --> src/query.rs
+   |
+   |     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
+   |            ------- required by a bound in this associated function
+...
+   |         T: Within<S::Plus<N>, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::join_on`
+   = note: this error originates in the macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `T8` is not part of this query (scope `loco_orm::scope::ScopeFull`); join it or use a relation condition
+  --> tests/ui/ds_ninth_join.rs:26:24
+   |
+26 |         .join_on::<T9, _, _>(T9::k.eq(T8::k));
+   |          -------       ^ this condition or expression reads `T8`, which the query does not
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `loco_orm::scope::Within<loco_orm::scope::ScopeFull, _>` is not implemented for `T8`
+  --> tests/ui/ds_ninth_join.rs:6:9
+   |
+ 6 | /         pub struct $name {
+ 7 | |             pub id: Id<$name>,
+ 8 | |             pub k: i32,
+ 9 | |         }
+   | |_________^
+...
+13 |   table!(T1 = "t1", T2 = "t2", T3 = "t3", T4 = "t4", T5 = "t5", T6 = "t6", T7 = "t7", T8 = "t8", T9 = "t9");
+   |   --------------------------------------------------------------------------------------------------------- in this macro invocation
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `(T9, T8)` to implement `loco_orm::scope::Within<loco_orm::scope::ScopeFull, loco_orm::scope::Both<_, _>>`
+note: required by a bound in `Query::<M, S, L>::join_on`
+  --> src/query.rs
+   |
+   |     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
+   |            ------- required by a bound in this associated function
+...
+   |         T: Within<S::Plus<N>, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::join_on`
+   = note: this error originates in the macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)

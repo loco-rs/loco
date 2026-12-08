@@ -14,6 +14,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in_the_join_table"
 src = "habtm_destroy_order_test.rb:21"
@@ -24,6 +25,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact"
 src = "habtm_destroy_order_test.rb:31"
@@ -34,6 +36,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact"
 src = "habtm_destroy_order_test.rb:50"

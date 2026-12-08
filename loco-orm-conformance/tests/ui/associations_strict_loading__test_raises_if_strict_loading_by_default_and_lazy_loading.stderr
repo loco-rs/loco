@@ -5,11 +5,14 @@ error[E0277]: relation `developer::audit_logs` is not loaded; add `.with(Develop
    |                 ^^^^^^^^^^ `audit_logs` was not asked for with `.with(..)`
    |
    = help: the trait `__has_audit_logs<loco_orm::load::There<_>>` is not implemented for `(Include<developer::ship>, ())`
-help: the trait `__has_audit_logs<loco_orm::load::Here>` is implemented for `(Include<developer::audit_logs, N>, T)`
+help: the following other types implement trait `__has_audit_logs<I>`
   --> tests/ui/associations_strict_loading__test_raises_if_strict_loading_by_default_and_lazy_loading.rs:6:1
    |
  6 | #[model(table = "developers")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `(Include<developer::audit_logs, N>, T)`
+   | `(loco_orm::load::JoinedNested<Include<developer::audit_logs, N>>, T)`
 note: required by a bound in `LoadedDeveloper::<L>::audit_logs`
   --> tests/ui/associations_strict_loading__test_raises_if_strict_loading_by_default_and_lazy_loading.rs:6:1
    |

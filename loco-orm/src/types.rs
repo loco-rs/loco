@@ -684,3 +684,369 @@ pub fn named_nullable<T: SqlType>(
         },
     }
 }
+
+/// A time value that can keep fewer fractional digits (`#[column(precision = n)]`, D266).
+pub trait Precision: Sized {
+    /// The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'
+    /// `apply_seconds_precision` does.
+    #[must_use]
+    fn truncated(self, digits: u32) -> Self;
+}
+
+fn keep_digits(nanos: u32, digits: u32) -> u32 {
+    let unit = 10u32.pow(9 - digits.min(9));
+    // A leap-second representation (nanos >= 1e9) stays inside the same second.
+    (nanos / unit) * unit
+}
+
+impl Precision for NaiveDateTime {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+impl Precision for Timestamp {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+impl Precision for Time {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+/// What `#[column(precision = N)]` runs on a NOT NULL column.
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to<const N: u32, T: Precision>(value: T) -> T {
+    value.truncated(N)
+}
+
+/// What `#[column(precision = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
+    Some(value.truncated(N))
+}
+
+// ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
+// column stores (D266, Rails `attribute :name, Type, default:`) ----
+
+/// What an assignment hands to an attribute's type before it is cast (Rails passes any object).
+#[derive(Clone, Debug, PartialEq)]
+pub enum AttributeInput {
+    /// `nil`.
+    Nil,
+    /// `true` / `false`.
+    Bool(bool),
+    /// An integer.
+    Int(i64),
+    /// A float.
+    Float(f64),
+    /// A string.
+    Text(String),
+    /// A decimal.
+    Decimal(Decimal),
+    /// A date and time.
+    Time(NaiveDateTime),
+    /// A date.
+    Date(Date),
+    /// A JSON document.
+    Json(serde_json::Value),
+    /// Bytes.
+    Bytes(Vec<u8>),
+}
+
+macro_rules! attribute_input_from {
+    ($($t:ty => $variant:ident ($conv:expr)),* $(,)?) => {$(
+        impl From<$t> for AttributeInput {
+            fn from(v: $t) -> Self {
+                Self::$variant($conv(v))
+            }
+        }
+    )*};
+}
+attribute_input_from!(
+    bool => Bool(|v| v),
+    i64 => Int(|v| v),
+    i32 => Int(i64::from),
+    f64 => Float(|v| v),
+    &str => Text(str::to_owned),
+    String => Text(|v| v),
+    Decimal => Decimal(|v| v),
+    NaiveDateTime => Time(|v| v),
+    Date => Date(|v| v),
+    serde_json::Value => Json(|v| v),
+    Vec<u8> => Bytes(|v| v),
+);
+impl<T: Into<AttributeInput>> From<Option<T>> for AttributeInput {
+    fn from(v: Option<T>) -> Self {
+        v.map_or(Self::Nil, Into::into)
+    }
+}
+
+/// The type of an attribute: how an assigned value is cast, how the column's value becomes the
+/// model's and back (`ActiveModel::Type::Value#cast`, `deserialize`, `serialize`).
+pub trait AttributeType: 'static {
+    /// What the model holds.
+    type Value: Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static;
+    /// What the column stores.
+    type Db: SqlType;
+    /// `limit`.
+    const LIMIT: Option<usize> = None;
+    /// `precision`.
+    const PRECISION: Option<u32> = None;
+    /// `scale`.
+    const SCALE: Option<u32> = None;
+    /// The value an assignment makes (`None` is nil); an error for what the type refuses
+    /// (Rails raises, e.g. `FloatDomainError` for an integer cast of `NaN`).
+    fn cast(input: AttributeInput) -> Result<Option<Self::Value>>;
+    /// The model's value for what the column holds.
+    fn deserialize(db: Self::Db) -> Self::Value;
+    /// What the column stores for the model's value.
+    fn serialize(value: &Self::Value) -> Self::Db;
+}
+
+/// A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`
+/// is Rails' `attribute :overloaded_float, :integer` over a float column.
+pub struct Attr<T: AttributeType>(pub T::Value);
+
+impl<T: AttributeType> Attr<T> {
+    /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
+    #[must_use]
+    pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
+        Ok(T::cast(input.into())?.map(Self))
+    }
+
+    /// The type's `limit`, `precision` and `scale`.
+    #[must_use]
+    pub const fn limit() -> Option<usize> {
+        T::LIMIT
+    }
+
+    /// The type's `precision`.
+    #[must_use]
+    pub const fn precision() -> Option<u32> {
+        T::PRECISION
+    }
+
+    /// The type's `scale`.
+    #[must_use]
+    pub const fn scale() -> Option<u32> {
+        T::SCALE
+    }
+}
+
+impl<T: AttributeType> Clone for Attr<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+impl<T: AttributeType> std::fmt::Debug for Attr<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl<T: AttributeType> PartialEq for Attr<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<T: AttributeType> SqlType for Attr<T> {
+    const LOGICAL: LogicalType = <T::Db as SqlType>::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        T::serialize(&self.0).to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(<T::Db as SqlType>::decode(row, index)?.map(|db| Self(T::deserialize(db))))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        <T::Db as SqlType>::from_bind(bind).map(|db| Self(T::deserialize(db)))
+    }
+}
+
+/// Ruby's `String#to_i`: a leading integer, `0` when there is none.
+fn leading_int(text: &str) -> i64 {
+    let t = text.trim_start();
+    let end = t
+        .char_indices()
+        .take_while(|(i, c)| c.is_ascii_digit() || (*i == 0 && matches!(c, '+' | '-')))
+        .last()
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    t[..end].parse().unwrap_or(0)
+}
+
+/// Ruby's `String#to_f`: a leading number, `0.0` when there is none.
+fn leading_float(text: &str) -> f64 {
+    let t = text.trim_start();
+    (1..=t.len())
+        .rev()
+        .filter(|i| t.is_char_boundary(*i))
+        .find_map(|i| t[..i].parse::<f64>().ok())
+        .unwrap_or(0.0)
+}
+
+/// Ruby's `Float#to_s`: `1.0`, `1.5`, `1.0e+16`, `1.0e-05`, `NaN`, `Infinity`.
+fn ruby_float_text(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".to_owned();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    let abs = f.abs();
+    if abs != 0.0 && !(1e-4..1e16).contains(&abs) {
+        let text = format!("{f:e}");
+        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+        let mantissa = if mantissa.contains('.') { mantissa.to_owned() } else { format!("{mantissa}.0") };
+        let exponent: i32 = exponent.parse().unwrap_or(0);
+        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+    }
+    let text = f.to_string();
+    if text.contains('.') { text } else { format!("{text}.0") }
+}
+
+/// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
+fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
+    let t = text.trim();
+    ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
+        .iter()
+        .find_map(|f| {
+            NaiveDateTime::parse_from_str(t, f)
+                .ok()
+                .or_else(|| Date::parse_from_str(t, f).ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
+        })
+}
+
+/// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..).
+pub struct IntegerAttr<Db>(std::marker::PhantomData<Db>);
+
+macro_rules! integer_attr {
+    ($($db:ty => ($from:expr, $to:expr)),* $(,)?) => {$(
+        impl AttributeType for IntegerAttr<$db> {
+            type Value = i64;
+            type Db = $db;
+            fn cast(input: AttributeInput) -> Result<Option<i64>> {
+                Ok(match input {
+                    AttributeInput::Bool(b) => Some(i64::from(b)),
+                    AttributeInput::Int(n) => Some(n),
+                    AttributeInput::Float(f) if f.is_finite() => Some(f.trunc() as i64),
+                    // Rails: `FloatDomainError` ("NaN", "Infinity", "-Infinity").
+                    AttributeInput::Float(f) => {
+                        return Err(Error::ValueOutOfRange {
+                            column: None,
+                            message: ruby_float_text(f),
+                        })
+                    }
+                    AttributeInput::Text(t) if t.trim().is_empty() => None,
+                    AttributeInput::Text(t) => Some(leading_int(&t)),
+                    AttributeInput::Decimal(d) => d.trunc().to_string().parse().ok(),
+                    AttributeInput::Nil
+                    | AttributeInput::Time(_)
+                    | AttributeInput::Date(_)
+                    | AttributeInput::Json(_)
+                    | AttributeInput::Bytes(_) => None,
+                })
+            }
+            fn deserialize(db: $db) -> i64 {
+                ($from)(db)
+            }
+            fn serialize(value: &i64) -> $db {
+                ($to)(*value)
+            }
+        }
+    )*};
+}
+integer_attr!(f64 => (|f: f64| f.trunc() as i64, |n: i64| n as f64), i64 => (|n| n, |n| n));
+
+/// `attribute :x, :float` over a `double` column.
+pub struct FloatAttr;
+
+impl AttributeType for FloatAttr {
+    type Value = f64;
+    type Db = f64;
+    fn cast(input: AttributeInput) -> Result<Option<f64>> {
+        Ok(match input {
+            AttributeInput::Nil
+            | AttributeInput::Time(_)
+            | AttributeInput::Date(_)
+            | AttributeInput::Json(_)
+            | AttributeInput::Bytes(_) => None,
+            AttributeInput::Bool(b) => Some(f64::from(u8::from(b))),
+            AttributeInput::Int(n) => Some(n as f64),
+            AttributeInput::Float(f) => Some(f),
+            AttributeInput::Text(t) if t.trim().is_empty() => None,
+            AttributeInput::Text(t) => Some(leading_float(&t)),
+            AttributeInput::Decimal(d) => d.to_string().parse().ok(),
+        })
+    }
+    fn deserialize(db: f64) -> f64 {
+        db
+    }
+    fn serialize(value: &f64) -> f64 {
+        *value
+    }
+}
+
+/// `attribute :x, :string, limit: LIMIT`.
+pub struct StringAttr<const LIMIT: usize>;
+
+impl<const LIMIT: usize> AttributeType for StringAttr<LIMIT> {
+    type Value = String;
+    type Db = String;
+    const LIMIT: Option<usize> = Some(LIMIT);
+    fn cast(input: AttributeInput) -> Result<Option<String>> {
+        Ok(match input {
+            AttributeInput::Nil => None,
+            AttributeInput::Bool(b) => Some(b.to_string()),
+            AttributeInput::Int(n) => Some(n.to_string()),
+            AttributeInput::Float(f) => Some(ruby_float_text(f)),
+            AttributeInput::Text(t) => Some(t),
+            AttributeInput::Decimal(d) => Some(d.to_string()),
+            AttributeInput::Time(t) => Some(t.to_string()),
+            AttributeInput::Date(d) => Some(d.to_string()),
+            AttributeInput::Json(j) => Some(j.to_string()),
+            AttributeInput::Bytes(b) => Some(String::from_utf8_lossy(&b).into_owned()),
+        })
+    }
+    fn deserialize(db: String) -> String {
+        db
+    }
+    fn serialize(value: &String) -> String {
+        value.clone()
+    }
+}
+
+/// `attribute :x, :datetime, precision: P, limit: L, scale: S`.
+pub struct DateTimeAttr<const P: u32, const L: usize = 0, const S: u32 = 0>;
+
+impl<const P: u32, const L: usize, const S: u32> AttributeType for DateTimeAttr<P, L, S> {
+    type Value = NaiveDateTime;
+    type Db = NaiveDateTime;
+    const LIMIT: Option<usize> = if L == 0 { None } else { Some(L) };
+    const PRECISION: Option<u32> = Some(P);
+    const SCALE: Option<u32> = if S == 0 { None } else { Some(S) };
+    fn cast(input: AttributeInput) -> Result<Option<NaiveDateTime>> {
+        Ok(match input {
+            AttributeInput::Time(t) => Some(t.truncated(P)),
+            AttributeInput::Date(d) => d.and_hms_opt(0, 0, 0),
+            AttributeInput::Text(t) => parse_datetime(&t).map(|t| t.truncated(P)),
+            _ => None,
+        })
+    }
+    fn deserialize(db: NaiveDateTime) -> NaiveDateTime {
+        db
+    }
+    fn serialize(value: &NaiveDateTime) -> NaiveDateTime {
+        *value
+    }
+}

@@ -1,7 +1,7 @@
 //! Unit EP (D248): finder rows over eager loads under a limit.
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::ar::ep::{EpComment, EpPost, EpPostsComments};
+use loco_orm_conformance::ar::ep::{EpComment, EpPost, EpPostsComments, EpRating};
 use loco_orm_conformance::prelude::*;
 
 const POSTS: &[&str] = &["posts", "authors", "author_addresses", "comments"];
@@ -35,3 +35,21 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_h
     let limited = relation.limit(11).all(&tx).await.unwrap();
     check("L1902", &limited.len());
 }
+
+#[tokio::test]
+async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key() {
+    let cx = Cx::new(&["authors", "posts", "comments", "ratings"]).await;
+    let tx = cx.tx().await;
+    // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`
+    let found = EpPost::query()
+        .eager_load(EpPost::comments.eager_load(EpComment::ratings))
+        .order_by(EpPost::id)
+        .order_by(EpRating::id)
+        .order_by(EpComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1853", &*found);
+}
+

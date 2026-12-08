@@ -22,8 +22,16 @@ pub mod hb;
 #[path = "../../../src/ar/assoc/k1.rs"]
 pub mod k1;
 
+/// Unit NQ (D264): association reads Rails guarantees in memory (`src/ar/assoc/nq.rs`).
+#[path = "../../../src/ar/assoc/nq.rs"]
+pub mod nq;
+
 #[path = "../../../src/ar/assoc/q6.rs"]
 pub mod q6;
 
 #[path = "../../../src/ar/assoc/w2.rs"]
 pub mod w2;
+
+/// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
+#[path = "../../../src/ar/assoc/hy.rs"]
+pub mod hy;

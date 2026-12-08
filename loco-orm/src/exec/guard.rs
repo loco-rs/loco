@@ -64,6 +64,9 @@ macro_rules! guard {
             fn __in_transaction(&self) -> bool {
                 self.inner.__in_transaction()
             }
+            fn __in_block(&self) -> bool {
+                self.inner.__in_block()
+            }
             fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
                 self.inner.__savepoint()
             }
@@ -164,6 +167,9 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
     }
     fn __in_transaction(&self) -> bool {
         self.inner.__in_transaction()
+    }
+    fn __in_block(&self) -> bool {
+        self.inner.__in_block()
     }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         self.inner.__savepoint()

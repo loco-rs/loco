@@ -20,7 +20,15 @@ pub trait Within<S, I> {
 /// A scope that can grow by a join.
 pub trait Scope {
     /// The scope with `N` appended.
-    type Plus<N>;
+    type Plus<N>: Scope;
+}
+
+/// The scope of a query that reads more than eight tables (EP, D248; eight is the typed limit of
+/// D217): nothing is `Within` it, so a column of a further table does not compile.
+pub struct ScopeFull;
+
+impl Scope for ScopeFull {
+    type Plus<N> = ScopeFull;
 }
 
 /// A left-joined table: its columns are nullable in projections.
@@ -182,6 +190,11 @@ scope_plus!([A, B, C, D]);
 scope_plus!([A, B, C, D, E]);
 scope_plus!([A, B, C, D, E, F]);
 scope_plus!([A, B, C, D, E, F, G]);
+
+// Eight tables is the largest typed scope (D217): one more table is `ScopeFull`.
+impl<A, B, C, D, E, F, G, H> Scope for (A, B, C, D, E, F, G, H) {
+    type Plus<N> = ScopeFull;
+}
 
 // -- Scope keys (D71.1) ------------------------------------------------------
 //

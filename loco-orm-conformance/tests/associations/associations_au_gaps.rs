@@ -340,51 +340,6 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 }
 
 #[tokio::test]
-async fn reflection__test_reflect_on_all_autosave_associations() {
-    // reflection_test.rb:265: `Pirate.reflect_on_all_autosave_associations` compared with a filter of `reflect_on_all_associations`: the relation list is not enumerable at runtime here.
-    if gap("reflection-runtime-options") {
-        return;
-    }
-    unreachable!("known gap: reflection-runtime-options");
-}
-
-#[tokio::test]
-async fn reflection__test_default_association_validation() {
-    // reflection_test.rb:495: `ActiveRecord::Reflection.create(kind, name, nil, {options}, Firm)` builds a reflection from a runtime option hash and asks `validate?`; relations are types whose `AUTOSAVE` / `VALIDATE` are consts, so there is no runtime reflection to build (`Graph` applies the same rule: `validates::<R>()`).
-    if gap("reflection-runtime-options") {
-        return;
-    }
-    unreachable!("known gap: reflection-runtime-options");
-}
-
-#[tokio::test]
-async fn reflection__test_always_validate_association_if_explicit() {
-    // reflection_test.rb:502: `ActiveRecord::Reflection.create(kind, name, nil, {options}, Firm)` builds a reflection from a runtime option hash and asks `validate?`; relations are types whose `AUTOSAVE` / `VALIDATE` are consts, so there is no runtime reflection to build (`Graph` applies the same rule: `validates::<R>()`).
-    if gap("reflection-runtime-options") {
-        return;
-    }
-    unreachable!("known gap: reflection-runtime-options");
-}
-
-#[tokio::test]
-async fn reflection__test_validate_association_if_autosave() {
-    // reflection_test.rb:508: `ActiveRecord::Reflection.create(kind, name, nil, {options}, Firm)` builds a reflection from a runtime option hash and asks `validate?`; relations are types whose `AUTOSAVE` / `VALIDATE` are consts, so there is no runtime reflection to build (`Graph` applies the same rule: `validates::<R>()`).
-    if gap("reflection-runtime-options") {
-        return;
-    }
-    unreachable!("known gap: reflection-runtime-options");
-}
-
-#[tokio::test]
-async fn reflection__test_never_validate_association_if_explicit() {
-    // reflection_test.rb:514: `ActiveRecord::Reflection.create(kind, name, nil, {options}, Firm)` builds a reflection from a runtime option hash and asks `validate?`; relations are types whose `AUTOSAVE` / `VALIDATE` are consts, so there is no runtime reflection to build (`Graph` applies the same rule: `validates::<R>()`).
-    if gap("reflection-runtime-options") {
-        return;
-    }
-    unreachable!("known gap: reflection-runtime-options");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_assigning_an_association_doesn_t_result_in_duplicate_objects(
 ) {
     // `post.comments = [post.comments.build(body:)]; post.save!`: the built comment is attached to
