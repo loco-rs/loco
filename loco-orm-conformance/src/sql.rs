@@ -203,9 +203,18 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 i += 1;
             }
             let text: String = c[st..i].iter().collect();
-            let alias = out.last() == Some(&Tok::Word("AS".into()))
-                && casts.last() != Some(&true)
-                && !text.chars().any(char::is_uppercase);
+            let lower = !text.chars().any(char::is_uppercase);
+            // A bare lower-case name PostgreSQL folds to itself is the quoted one (D273): the
+            // alias after `AS`, the alias of a subselect before its `ON`, a qualifier before `.`.
+            let rest: String = c[i..].iter().take(4).collect();
+            let before_on = out.last() == Some(&Tok::Op(")".into()))
+                && rest.trim_start().len() >= 3
+                && rest.trim_start()[..2].eq_ignore_ascii_case("on")
+                && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
+            let alias = lower
+                && ((out.last() == Some(&Tok::Word("AS".into())) && casts.last() != Some(&true))
+                    || before_on
+                    || c.get(i) == Some(&'.'));
             out.push(if alias {
                 Tok::Ident(text)
             } else {
@@ -342,6 +351,7 @@ pub fn reason_holds(
     let mut join_alias = false;
     let mut term_order = false;
     let mut derived_names = false;
+    let mut empty_projection = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -358,11 +368,18 @@ pub fn reason_holds(
             "join-alias-name" => join_alias = true,
             "on-term-order" => term_order = true,
             "derived-alias-names" => derived_names = true,
+            "empty-projection" => empty_projection = true,
             _ => return None,
         }
     }
     let mut rails = rails.to_vec();
     let mut loco = loco.to_vec();
+    if empty_projection {
+        match drop_listed_columns(&rails, &loco) {
+            Some(l) => loco = l,
+            None => return Some(false),
+        }
+    }
     if derived_names {
         match fold_derived_names(&rails, schema) {
             Some(r) => rails = r,
@@ -870,6 +887,38 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
     Some((out, n))
 }
 
+/// `empty-projection` (D273): Arel's `SELECT FROM "t" ..` (a select manager with no projection,
+/// which states no columns) against loco-orm's `SELECT "t"."a", .. FROM "t" ..`. Holds only where
+/// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
+/// table Rails reads from; the loco list is then dropped and the rest must be identical.
+fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
+    if !(rails.first().is_some_and(|t| word(t, "SELECT"))
+        && rails.get(1).is_some_and(|t| word(t, "FROM")))
+        || !loco.first().is_some_and(|t| word(t, "SELECT"))
+    {
+        return None;
+    }
+    let source = match rails.get(2) {
+        Some(Tok::Ident(t)) => t,
+        _ => return None,
+    };
+    let from = loco.iter().position(|t| word(t, "FROM"))?;
+    let list = &loco[1..from];
+    if list.is_empty() {
+        return None;
+    }
+    // `"t"."a" , "t"."b"`: every entry a column of the source.
+    for entry in list.split(|t| op(t, ",")) {
+        match entry {
+            [Tok::Ident(t), Tok::Op(dot), Tok::Ident(_)] if dot == "." && t == source => {}
+            _ => return None,
+        }
+    }
+    let mut out = vec![loco[0].clone()];
+    out.extend_from_slice(&loco[from..]);
+    Some(out)
+}
+
 /// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
 /// zomg) foo` bare; loco-orm quotes every name and qualifies the outer column by the derived
 /// table's alias (`SELECT "foo"."name" FROM (SELECT .. FROM "zomg") AS "foo"`). It holds only for
@@ -960,8 +1009,13 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
     let mut k = 0;
     let mut bare = 0;
     while k < toks.len() {
-        if let (Tok::Word(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
-            (&toks[k], toks.get(k + 1), toks.get(k + 2))
+        // The qualifier is a bare word, or the bare lower-case one `tokens()` already folded.
+        let qualifier = match &toks[k] {
+            Tok::Word(t) | Tok::Ident(t) => Some(t),
+            _ => None,
+        };
+        if let (Some(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
+            (qualifier, toks.get(k + 1), toks.get(k + 2))
         {
             if dot == "." {
                 let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
@@ -1421,6 +1475,40 @@ mod tests {
     }
 
     #[test]
+    fn a_bare_lower_case_qualifier_is_the_quoted_one() {
+        assert_eq!(tokens("counts.\"user_id\" = 1"), tokens("\"counts\".\"user_id\" = 1"));
+        assert_eq!(tokens("JOIN (SELECT 1) counts ON x"), tokens("JOIN (SELECT 1) \"counts\" ON x"));
+        // PostgreSQL folds `Counts` to `counts`, which is not `"Counts"`.
+        assert_ne!(tokens("Counts.\"user_id\""), tokens("\"Counts\".\"user_id\""));
+        assert_ne!(tokens("COUNTS.\"user_id\""), tokens("\"counts\".\"user_id\""));
+        assert_ne!(tokens("JOIN (SELECT 1) Counts ON x"), tokens("JOIN (SELECT 1) \"Counts\" ON x"));
+        // A lower-case word that qualifies nothing stays a keyword-like word.
+        assert_eq!(tokens("a = limit"), vec![
+            Tok::Word("A".into()), Tok::Op("=".into()), Tok::Word("LIMIT".into())
+        ]);
+    }
+
+    #[test]
+    fn empty_projection_drops_only_a_plain_list_of_the_source() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds("empty-projection", &tokens(r), &tokens(l), &[], false, s)
+        };
+        let r = "SELECT FROM \"users\" WHERE \"users\".\"id\" = 1";
+        let l = "SELECT \"users\".\"id\", \"users\".\"name\" FROM \"users\" WHERE \"users\".\"id\" = 1";
+        assert_eq!(holds(r, l), Some(true));
+        // The rest must be identical.
+        assert_eq!(holds(r, &l.replace("= 1", "= 2")), Some(false));
+        // A Rails statement with a list is never rewritten by it.
+        assert_eq!(holds(&r.replace("SELECT FROM", "SELECT \"users\".\"id\" FROM"), l), Some(false));
+        // The list names columns of the source only, and plain columns only.
+        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "\"posts\".\"name\"")), Some(false));
+        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "COUNT(*)")), Some(false));
+        // An empty list on both sides rewrites nothing.
+        assert_eq!(holds(r, r), Some(false));
+    }
+
+    #[test]
     fn a_bare_lower_case_alias_is_the_quoted_one() {
         assert_eq!(
             tokens("COUNT(\"u\".\"id\") AS foo"),
@@ -1662,7 +1750,7 @@ mod tests {
             ]
         );
         assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
-        assert_eq!(names("comments"), ["id", "parent_id", "author_id"]);
+        assert_eq!(names("comments"), ["id", "parent_id", "author_id", "user_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);
         let class = |t: &str, c: &str| {

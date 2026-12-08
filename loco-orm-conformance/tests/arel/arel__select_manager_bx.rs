@@ -6,12 +6,7 @@
 
 use loco_orm::model;
 use loco_orm_conformance::arel::User;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// `zomg(name)`: `SELECT * FROM zomg` of the test.
 #[model(table = "zomg", key = none)]
@@ -91,17 +86,15 @@ pub struct Counts {
 
 #[tokio::test]
 async fn arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name() {
-    // Built (`join_derived`); the compared text needs the reasons `empty-projection`,
-    // `unquoted-alias-reference` and `subselect-column-alias` (asked of the coordinator, GAPS-PP).
-    if gap("join-subquery-alias") {
-        return;
-    }
     let cx = Cx::arel().await;
     // `users INNER JOIN (SELECT comments.user_id, COUNT(comments.user_id) FROM comments
     //  GROUP BY comments.user_id) counts ON counts.user_id = 10`
     let counts = UserComment::query()
         .group_by(UserComment::user_id)
-        .select((UserComment::user_id, count_of(UserComment::user_id)));
+        .select((
+            UserComment::user_id.as_(Counts::user_id),
+            count_of(UserComment::user_id).as_(Counts::total),
+        ));
     let q = User::query()
         .join_derived::<Counts, _, _, _>(counts, Counts::user_id.eq(10_i64))
         .select(User::id);

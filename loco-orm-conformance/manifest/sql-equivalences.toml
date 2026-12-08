@@ -3,7 +3,7 @@
 # captured statement passes only through an entry here, and only when its
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
-# reason is one of: derived-alias-names (D247), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
+# reason is one of: derived-alias-names (D247), empty-projection (D273: Arel `SELECT FROM` states no columns; loco lists columns of the source), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
 # star-vs-columns, not-equal-spelling, result-type-cast (the last three: D74).
 # `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
 # order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a
@@ -1620,7 +1620,7 @@ key = "L328"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > 100) SELECT * FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
-loco = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > ?) SELECT "comments"."id", "comments"."parent_id", "comments"."author_id" FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
+loco = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > ?) SELECT "comments"."id", "comments"."parent_id", "comments"."author_id", "comments"."user_id" FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
 
 [[equivalent]]
 test = "arel__select_manager__test_with_should_support_with_recursive"
@@ -7050,3 +7050,19 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal+on-term-order"
 rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
 loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
+key = "L663"
+dialect = "sqlite"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS user_id, COUNT("comments"."user_id") AS count FROM "comments" GROUP BY "comments"."user_id") AS counts ON counts."user_id" = 10'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN (SELECT "comments"."user_id" AS "user_id", COUNT("comments"."user_id") AS "count" FROM "comments" GROUP BY "comments"."user_id") AS "counts" ON "counts"."user_id" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
+key = "L663"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS user_id, COUNT("comments"."user_id") AS count FROM "comments" GROUP BY "comments"."user_id") counts ON counts."user_id" = 10'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN (SELECT "comments"."user_id" AS "user_id", COUNT("comments"."user_id") AS "count" FROM "comments" GROUP BY "comments"."user_id") AS "counts" ON "counts"."user_id" = ?'
