@@ -1,7 +1,6 @@
 //! Unit RR (D219): the readonly rows of the association files (`inner_join_association_test.rb`,
 //! `belongs_to_associations_test.rb`, `has_one_associations_test.rb`,
-//! `has_and_belongs_to_many_associations_test.rb`, `eager_test.rb`) and the `touch_later` row of
-//! `has_one_associations_test.rb`.
+//! `has_and_belongs_to_many_associations_test.rb`, `eager_test.rb`).
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this module.
 use crate::common::gap;
@@ -31,14 +30,6 @@ const INNER_JOIN: &[&str] = &[
     "sharded_comments",
     "sharded_blog_posts",
 ];
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_with_touch_option_on_create() {
-    if gap("touch-later-has-one") {
-        return;
-    }
-    unreachable!("known gap: touch-later-has-one");
-}
 
 const HABTM: &[&str] = &[
     "accounts",

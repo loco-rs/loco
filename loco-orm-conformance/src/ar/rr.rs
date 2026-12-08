@@ -287,7 +287,9 @@ pub struct RrNotification {
 /// `UserWithNotification < User`: `after_create -> { Notification.create! message: "A new user has
 /// been created." }`. The hook writes through the executor of the save (D395), so a
 /// `Notification.suppress` guard around the save reaches it; Rails' suppressed `create!` is a quiet
-/// no-op, so the hook takes `Error::Suppressed` as done.
+/// no-op, so the hook takes `Error::Suppressed` as done. Rails runs this in `after_create`; the hook
+/// here runs before the insert (`before_write_in` is the hook that gets a write executor), which the
+/// row's counts cannot tell apart.
 #[model(table = "users", callbacks)]
 pub struct RrUserWithNotification {
     pub id: Id<RrUserWithNotification>,
