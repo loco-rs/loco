@@ -3,11 +3,11 @@
 
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
-use std::sync::atomic::Ordering;
+use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &[
     "authors",
@@ -534,11 +534,17 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
     check("L219", &orders().exists(&tx).await);
     let updated = orders()
         .change()
-        .status(joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")))
+        .status(joined::<CrOrder, _>(coalesce(
+            CrOrderAgreement::signature,
+            "orphan",
+        )))
         .update_all(&tx)
         .await;
     check("L220", &updated.map(n));
-    let orphans = CrOrder::query().filter(CrOrder::status.eq("orphan")).count(&tx).await;
+    let orphans = CrOrder::query()
+        .filter(CrOrder::status.eq("orphan"))
+        .count(&tx)
+        .await;
     check("L221", &orphans);
 }
 
@@ -550,8 +556,16 @@ async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCa
 async fn relation__update_all__test_update_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let t1 = UpdateCallbackTopic::new().title("arel").create(&tx).await.unwrap();
-    let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
         .update_each(&tx, |c| c.title("adequaterecord"))
@@ -568,8 +582,16 @@ async fn relation__update_all__test_update_on_relation() {
 async fn relation__update_all__test_update_with_ids_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let t1 = UpdateCallbackTopic::new().title("arel").create(&tx).await.unwrap();
-    let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
     // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
     UpdateCallbackTopic::query()
         .none()
@@ -587,9 +609,21 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
 async fn relation__update_all__test_update_bang_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let t1 = UpdateCallbackTopic::new().title("arel").create(&tx).await.unwrap();
-    let t2 = UpdateCallbackTopic::new().title("activerecord").create(&tx).await.unwrap();
-    let t3 = UpdateCallbackTopic::new().title("ar").create(&tx).await.unwrap();
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t3 = UpdateCallbackTopic::new()
+        .title("ar")
+        .create(&tx)
+        .await
+        .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
         .update_each(&tx, |c| c.title("adequaterecord"))
