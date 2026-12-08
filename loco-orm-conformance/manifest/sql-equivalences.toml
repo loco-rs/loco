@@ -5994,3 +5994,35 @@ dialect = "postgres"
 reason = "star-vs-columns+redundant-parentheses"
 rails = "SELECT \"comments\" . * FROM \"comments\" WHERE 1 = 0"
 loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE ( 1 = 0 )"
+
+[[equivalent]]
+test = "finder__test_find_one_message_with_custom_primary_key"
+key = "L1918"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_one_message_with_custom_primary_key"
+key = "L1918"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_some_message_with_custom_primary_key"
+key = "L1928"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "finder__test_find_some_message_with_custom_primary_key"
+key = "L1928"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
