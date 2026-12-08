@@ -162,3 +162,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 17:47 Verify 82 GREEN (12 min, warm cache), pushed 64aa40f34 + status 96de558ac. AT r7 d3b8b2b2 ACCEPTED (sonnet review); AT merged base as 9deff87b, precheck PASS, full verify running.
 - 18:02 Container restart stopped PostgreSQL; precheck on base caught it (postgres_healthy FAIL) but postgres_fresh_db fell back to orm_test under PASS -> D391 makes that a FAIL. Precheck on base after restart: PASS end to end.
 - 18:37 AT GREEN 9deff87b (r7) staged as 6975e7287 (clean merge, cargo check ok); verify 83 started.
+- 19:22 Verify 83 GREEN (pushed 4cf6cc85b, status page published). Wave 1 done. Wave 2 launched from 4cf6cc85b: AG AH QR BE SR TG (Sonnet, briefs kit/wave2-briefs.md + COMMON-TAIL). Pending base fix: rustfmt diff in loco-orm/src/ast.rs (V0 report-only), rides with the next verify.

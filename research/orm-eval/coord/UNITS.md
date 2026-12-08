@@ -39,6 +39,12 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | SC | sc2 | session_01KLubvfa2D9GZTGncoT29YD |
 | HY | hy | session_01KLubvh2PzLeL9PrV5fXt9u |
 | VI | vi | session_01KLubvfLdK5NvhsMqpbCRNK |
+| AG (wave 2, D392) | ag | session_01KLubviAQEfD8YkpPgxSam5 |
+| AH (wave 2, D393) | ah | session_01KLubveae8smBkPPZFGwnQV |
+| QR (wave 2, D394) | qr | session_01KLubvj6sBT9ySys7t81QNJ |
+| BE (wave 2, D395) | be | session_01KLubvgi6ua87NN1Hvh6FXm |
+| SR (wave 2, D396) | sr | session_01KLubvhXELXjdPhAQRq72hQ |
+| TG (wave 2, D397) | tg | session_01KLubvfy8GMfVXSn7fS9Npo |
 
 ## Units
 
