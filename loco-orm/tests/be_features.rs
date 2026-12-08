@@ -1,0 +1,162 @@
+//! Unit BE (D395): table names shaped at the macro (`table_prefix`, `table_suffix`, `singular`:
+//! Rails `table_name_prefix`, `table_name_suffix`, `pluralize_table_names = false`) and a draft
+//! built from a stored record (`Model::new_from`, Rails `dup`) or cloned (Rails `clone` of a new
+//! record). SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
+//! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §150.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::Dialect;
+use loco_orm::Model;
+
+#[model(table_prefix = "be_", table_suffix = "_x")]
+pub struct Widget {
+    pub id: Id<Widget>,
+    pub name: String,
+}
+
+#[model(singular, table_prefix = "be_")]
+pub struct Gadget {
+    pub id: Id<Gadget>,
+    pub name: String,
+}
+
+fn bolts() -> i32 {
+    7
+}
+
+#[model(table = "be_parts")]
+pub struct Part {
+    pub id: Id<Part>,
+    pub name: String,
+    #[column(default, initial = bolts)]
+    pub bolts: Option<i32>,
+}
+
+#[model(table = "be_logs")]
+pub struct Log {
+    pub id: Id<Log>,
+    pub note: String,
+}
+
+#[model(table = "be_notes", callbacks)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub body: String,
+}
+
+impl Callbacks for Note {
+    // Rails `before_save { Log.create!(..); throw :abort }`: the hook writes, then stops the save.
+    async fn before_write_in<E: loco_orm::Primary>(
+        draft: &mut Draft<'_, Self>,
+        op: Op,
+        db: &E,
+    ) -> Result<()> {
+        Log::new().note("hook").create(db).await?;
+        if op == Op::Update {
+            return Err(Error::aborted::<Self>(op));
+        }
+        let _ = draft;
+        Ok(())
+    }
+}
+
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE be_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT NOT NULL)",
+    "CREATE TABLE be_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
+    "CREATE TABLE be_widgets_x (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE be_gadget (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE be_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, bolts INTEGER DEFAULT 7)",
+];
+
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS be_logs",
+    "DROP TABLE IF EXISTS be_notes",
+    "CREATE TABLE be_logs (id bigserial PRIMARY KEY, note text NOT NULL)",
+    "CREATE TABLE be_notes (id bigserial PRIMARY KEY, body text NOT NULL)",
+    "DROP TABLE IF EXISTS be_widgets_x",
+    "DROP TABLE IF EXISTS be_gadget",
+    "DROP TABLE IF EXISTS be_parts",
+    "CREATE TABLE be_widgets_x (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE be_gadget (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE be_parts (id bigserial PRIMARY KEY, name text NOT NULL, bolts integer DEFAULT 7)",
+];
+
+#[test]
+fn table_names_follow_the_macro_settings() {
+    assert_eq!(<Widget as Model>::TABLE, "be_widgets_x");
+    assert_eq!(<Gadget as Model>::TABLE, "be_gadget");
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = Widget::query().select(Widget::id).to_sql(d).unwrap();
+        assert_eq!(sql, r#"SELECT "be_widgets_x"."id" FROM "be_widgets_x""#);
+        let sql = Gadget::query().select(Gadget::id).to_sql(d).unwrap();
+        assert_eq!(sql, r#"SELECT "be_gadget"."id" FROM "be_gadget""#);
+    }
+}
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    // A name-only table round trip, so the derived names are real tables.
+    let widget = Widget::new().name("w").create(db).await?;
+    assert_eq!(Widget::find(widget.id, db).await?.name, "w");
+    let gadget = Gadget::new().name("g").create(db).await?;
+    assert_eq!(Gadget::find(gadget.id, db).await?.name, "g");
+
+    // `new_from` copies every column but the key; a column equal to its initial value is not a change.
+    let part = Part::new().name("a").bolts(9).create(db).await?;
+    let copy = Part::new_from(&part);
+    assert!(copy.will_save_change_to(Part::name));
+    assert!(copy.will_save_change_to(Part::bolts));
+    let saved = copy.clone().create(db).await?;
+    assert_ne!(saved.id, part.id);
+    assert_eq!(Part::find(saved.id, db).await?.bolts, Some(9));
+    let fresh = Part::new().name("b");
+    assert!(!fresh.will_save_change_to(Part::bolts));
+    assert!(fresh.clone().will_save_change_to(Part::name));
+
+    // `before_write_in` gets a primary executor: a create keeps the hook's row; an update the
+    // hook aborts inside a transaction takes it back (savepoint).
+    let note = Note::new().body("n").create(db).await?;
+    assert_eq!(Log::query().count(db).await?, 1);
+    let tx = db.begin().await?;
+    let refused = note.change().body("m".to_owned()).update(&tx).await;
+    assert!(refused.is_err());
+    assert_eq!(Log::query().count(&tx).await?, 1);
+    tx.rollback().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    every_check(&db, &SQLITE_DDL).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("be_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    every_check(&db, &POSTGRES_DDL).await?;
+    for statement in [
+        "DROP TABLE be_widgets_x",
+        "DROP TABLE be_gadget",
+        "DROP TABLE be_parts",
+    ] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
+}

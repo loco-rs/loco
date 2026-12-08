@@ -1167,6 +1167,105 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     check("L1918", &taken);
 }
 
+// ---- clone / dup: a new record that starts from another record ------------------------------------
+// `developer.clone` of a new record is the draft again (`Draft::clone`), `developer.dup` of a stored
+// one is `BmDeveloper::new_from(&record)`; `salary` defaults to 70000, so a copy holding the default
+// is not dirty in it.
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_with_defaults() {
+    let _cx = Cx::new(FIXTURES).await;
+    let developer = BmDeveloper::new();
+    check("L1049", &!developer.will_save_change_to(BmDeveloper::name));
+    check(
+        "L1050",
+        &!developer.will_save_change_to(BmDeveloper::salary),
+    );
+    let cloned = developer.clone();
+    check("L1053", &!cloned.will_save_change_to(BmDeveloper::name));
+    check("L1054", &!cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
+    let _cx = Cx::new(FIXTURES).await;
+    let developer = BmDeveloper::new().name("Bjorn").salary(100_000);
+    check("L1059", &developer.will_save_change_to(BmDeveloper::name));
+    check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
+    let cloned = developer.clone();
+    check("L1063", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1064", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes() {
+    let _cx = Cx::new(FIXTURES).await;
+    let developer = BmDeveloper::new().name("Bjorn");
+    check("L1069", &developer.will_save_change_to(BmDeveloper::name));
+    check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
+    let cloned = developer.clone();
+    check("L1073", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1074", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = BmDeveloper::new()
+        .name("Bjorn")
+        .salary(100_000)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
+    check(
+        "L1079",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::name),
+    );
+    check(
+        "L1080",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::salary),
+    );
+    let cloned = BmDeveloper::new_from(&developer);
+    check("L1083", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1084", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = BmDeveloper::new()
+        .name("Bjorn")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check(
+        "L1089",
+        &developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::name),
+    );
+    check(
+        "L1090",
+        &!developer
+            .clone()
+            .change()
+            .will_save_change_to(BmDeveloper::salary),
+    );
+    let cloned = BmDeveloper::new_from(&developer);
+    check("L1093", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1094", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
 // ---- rows loco-orm cannot express ---------------------------------------------------------------
 
 macro_rules! known_gaps {
@@ -1180,21 +1279,94 @@ macro_rules! known_gaps {
     )+};
 }
 
+// ---- table-name settings (D395) -----------------------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::bm_a as tn;
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L425", &<tn::tn_singular::Category as Model>::TABLE);
+    check("L426", &<tn::tn_singular::Smarts as Model>::TABLE);
+    check("L427", &<tn::tn_singular::CreditCard as Model>::TABLE);
+    check(
+        "L428",
+        &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE,
+    );
+    check(
+        "L429",
+        &<tn::tn_singular::CreditCardPinNumberCvvCode as Model>::TABLE,
+    );
+    // A single-table subclass reads its parent's table name: `SubPinNumber < PinNumber` and
+    // `Brand < Category` name the tables the singular parents derive.
+    check(
+        "L430",
+        &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE,
+    );
+    check("L431", &<tn::tn_singular::Category as Model>::TABLE);
+    check("L432", &<tn::tn_singular::MasterCreditCard as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_table_name_guesses_with_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L441", &<tn::tn_prefix::Category as Model>::TABLE);
+    check("L444", &<tn::tn_prefix_suffix::Category as Model>::TABLE);
+    check("L447", &<tn::tn_suffix::Category as Model>::TABLE);
+    check("L450", &<Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses_with_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L462", &<tn::tn_singular_prefix::Category as Model>::TABLE);
+    check(
+        "L465",
+        &<tn::tn_singular_prefix_suffix::Category as Model>::TABLE,
+    );
+    check("L468", &<tn::tn_singular_suffix::Category as Model>::TABLE);
+    check("L471", &<tn::tn_singular::Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_table_name_guesses_with_inherited_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check(
+        "L485",
+        &<tn::tn_credit_card_prefix::CreditCard as Model>::TABLE,
+    );
+    check("L486", &<Category as Model>::TABLE);
+    check(
+        "L490",
+        &<tn::tn_credit_card_prefix_suffix::CreditCard as Model>::TABLE,
+    );
+    check("L491", &<Category as Model>::TABLE);
+    check(
+        "L495",
+        &<tn::tn_credit_card_suffix::CreditCard as Model>::TABLE,
+    );
+    check("L496", &<Category as Model>::TABLE);
+    check("L500", &<CreditCard as Model>::TABLE);
+    check("L501", &<Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses_for_individual_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L511", &<tn::tn_singular::Post as Model>::TABLE);
+    check("L512", &<Category as Model>::TABLE);
+}
+
 known_gaps! {
-    base__test_singular_table_name_guesses => "table-name-config",
-    base__test_table_name_guesses_with_prefixes_and_suffixes => "table-name-config",
-    base__test_singular_table_name_guesses_with_prefixes_and_suffixes => "table-name-config",
-    base__test_table_name_guesses_with_inherited_prefixes_and_suffixes => "table-name-config",
-    base__test_singular_table_name_guesses_for_individual_table => "table-name-config",
     base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
     base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
     base__test_attribute_names => "virtual-attribute-names",
     base__test_equality => "serialized-attribute",
     base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type => "custom-attribute-type",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
-    base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
-    base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
-    base__test_clone_of_new_object_with_defaults => "draft-from-record",
-    base__test_clone_of_new_object_marks_attributes_as_dirty => "draft-from-record",
-    base__test_dup_of_saved_object_marks_attributes_as_dirty => "draft-from-record",
 }

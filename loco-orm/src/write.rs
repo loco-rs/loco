@@ -29,7 +29,7 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{Deferred, Executor, MultiStatement, Suits};
+use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::query::Projection;
@@ -699,6 +699,7 @@ where
         // reads them (`self.born_at = created_at`).
         prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
+        M::__before_write_in(&mut Draft::creating(&mut given), Op::Create, &AsPrimary::over(db)).await?;
     }
     if !skip {
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
@@ -1100,6 +1101,9 @@ pub enum Dependent {
     Nullify,
     /// `Error::ForeignKeyViolation` when a row depends on the record.
     Restrict,
+    /// `Error::Validation` with a `base` error naming the dependents (Rails
+    /// `restrict_with_error`); the delete does not happen.
+    RestrictWithError,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -1148,6 +1152,20 @@ where
                         <R::Target as Model>::NAME
                     ),
                 }));
+            }
+            Ok(())
+        }
+        Dependent::RestrictWithError => {
+            if query.exists(db).await? {
+                let record = crate::error::humanize(R::NAME).to_lowercase();
+                let message = if R::KIND == "has_one" {
+                    format!("Cannot delete record because a dependent {record} exists")
+                } else {
+                    format!("Cannot delete record because dependent {record} exist")
+                };
+                let mut errors = crate::error::ValidationErrors::new();
+                errors.add_base("base", message);
+                return Err(Error::Validation(errors));
             }
             Ok(())
         }
@@ -1259,7 +1277,7 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    if how == Dependent::Restrict {
+    if matches!(how, Dependent::Restrict | Dependent::RestrictWithError) {
         return run_dependent::<R, E>(how, source, db).await;
     }
     let through = T::hops();
@@ -2023,6 +2041,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 pool.transaction(async |tx| self.update_in(tx).await)
                     .await?
             }
+            // A hooked update inside an open transaction runs in a savepoint, so a
+            // `before_write_in` that wrote a row and then aborted takes that row back
+            // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
+            None if M::HOOKED => match db.__savepoint().await? {
+                Some(savepoint) => {
+                    let outcome = self.update_in(&savepoint).await;
+                    if outcome.is_ok() {
+                        savepoint.commit().await?;
+                    } else {
+                        savepoint.rollback().await.ok();
+                    }
+                    outcome?
+                }
+                None => self.update_in(db).await?,
+            },
             None => self.update_in(db).await?,
         };
         Ok(Saved::new(record, changes))
@@ -2291,6 +2324,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
+            M::__before_write_in(&mut Draft::updating(&record, &mut sets), Op::Update, &AsPrimary::over(db)).await?;
         }
         if !skip_validation {
             validation_phase::<M, E>(
@@ -2756,7 +2790,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
-        record.__before_delete_in(db).await?;
+        record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record)?;
         }
