@@ -2210,6 +2210,9 @@ pub struct Include<R: Relation, N = ()> {
     alias: Option<&'static str>,
     /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
     pool: Vec<R::Target>,
+    /// The relation's links, built on first use: a default scope is a function, and one preload
+    /// applies it once, however many steps look at the links (D246).
+    hops: std::sync::OnceLock<Vec<Hop>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2223,6 +2226,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             joined: self.joined,
             alias: self.alias,
             pool: self.pool.clone(),
+            hops: self.hops.clone(),
             _relation: PhantomData,
         }
     }
@@ -2240,6 +2244,7 @@ impl<R: Relation> Include<R, ()> {
             joined: false,
             alias: None,
             pool: Vec::new(),
+            hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -2282,6 +2287,7 @@ impl<R: Relation, N> Include<R, N> {
             joined: self.joined,
             alias: self.alias,
             pool: self.pool,
+            hops: self.hops,
             _relation: PhantomData,
         }
     }
@@ -2294,6 +2300,11 @@ impl<R: Relation, N> Include<R, N> {
         )
     }
 
+    /// The relation's links, built once per include (see the field).
+    fn hops(&self) -> Vec<Hop> {
+        self.hops.get_or_init(R::hops).clone()
+    }
+
     /// Also load a relation of the target rows.
     pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
         Include {
@@ -2304,6 +2315,7 @@ impl<R: Relation, N> Include<R, N> {
             joined: self.joined,
             alias: self.alias,
             pool: self.pool,
+            hops: self.hops,
             _relation: PhantomData,
         }
     }
@@ -2399,7 +2411,7 @@ where
         let filter = self.filter.clone();
         let order = self.order.clone();
         let deleted = self.deleted;
-        let hops = R::hops();
+        let hops = self.hops();
         plan.add(
             self.select(&[]),
             to_read.iter().map(SqlType::to_bind).collect(),
@@ -2581,13 +2593,13 @@ where
 {
     /// The statement of this include for `chunk`'s keys.
     fn select(&self, chunk: &[Bind]) -> SelectAst {
-        select_of::<R>(R::hops(), self.filter.as_ref(), &self.order, self.deleted, chunk)
+        select_of::<R>(self.hops(), self.filter.as_ref(), &self.order, self.deleted, chunk)
     }
 
     /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
     /// links with no filter, order or composite key of its own.
     fn hop_mode(&self) -> bool {
-        let hops = R::hops();
+        let hops = self.hops();
         hops.len() > 1
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
@@ -2630,7 +2642,7 @@ where
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
-        let mut hops = R::hops();
+        let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
             let mut seen = std::collections::HashSet::new();
@@ -2698,7 +2710,7 @@ where
         parents: &[R::Source],
         fetched: &Fetched,
     ) -> Result<Vec<(R::Target, Option<R::Key>)>> {
-        let mut hops = R::hops();
+        let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
         let owner_keys: Vec<(R::Key, Bind)> = {
@@ -2763,7 +2775,7 @@ where
         if self.pool.is_empty() || self.filter.is_some() || !self.order.is_empty() {
             return false;
         }
-        let hops = R::hops();
+        let hops = self.hops();
         let [hop] = hops.as_slice() else {
             return false;
         };
@@ -2793,7 +2805,7 @@ where
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
-            let hops = R::hops();
+            let hops = self.hops();
             let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
                 hop.to_cols()
                     .into_iter()
@@ -2918,7 +2930,7 @@ where
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-                let key_width = R::hops().first().map_or(1, |hop| hop.to_cols().len());
+                let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
                 for chunk in unique.chunks(chunk_of(key_width)) {
                     let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
                     let ast = self.select(&binds);
