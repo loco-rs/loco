@@ -425,10 +425,20 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
 }
 #[tokio::test]
 async fn associations__join_model__test_has_many_with_piggyback() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
+    // A through relation's scope holds only the target, so the join is spelled out from `Author`.
+    let rows = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(Id::new(3)))
+        .select((Author::id, Categorization::post_id))
+        .order_by(Author::id)
+        .limit(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L235", &rows.first().and_then(|(_, post)| post.map(|id| id.to_string())));
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -1292,8 +1302,28 @@ mod sti {
 /// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__join_model__test_create_through_has_many_with_piggyback() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails: `category.authors_with_select.create(name: "Ernie")`. That through-create write path is
+    // NOT exercised here: the author and the join row are created by hand (GAPS-PP `partial-select`
+    // MS r6 note); what is ported is the read-back through the select with `categorizations.post_id`.
+    let category = Category::find(3, &tx).await.unwrap();
+    let ernie = Author::new().name("Ernie").create(&tx).await.unwrap();
+    Categorization::new()
+        .category_id(category.id)
+        .author_id(ernie.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // Reading it back through the select that carries `categorizations.post_id`.
+    let ids = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(category.id))
+        .select((Author::id, Categorization::post_id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let found = ids.iter().find(|(id, _)| *id == ernie.id);
+    same(found.map(|(id, _)| *id), Some(ernie.id));
+    check("L241", &found.is_some());
 }
