@@ -78,8 +78,20 @@ fn payload_name<M: Model>(seen: &Seen) -> String {
     format!("{} {verb}", M::NAME)
 }
 
+/// A row-level statement (not a transaction control or schema statement).
+fn is_statement(op: &Operation) -> bool {
+    match op {
+        Operation::Insert => true,
+        Operation::Update => true,
+        Operation::Delete => true,
+        Operation::Select => true,
+        Operation::Transaction => false,
+        Operation::Other => false,
+    }
+}
+
 async fn make_book(db: &loco_orm::Transaction<'_>, name: &str) -> Book {
-    Book::new().name(name).create(db).await.unwrap()
+    Book::new().name(name).create(db).await.unwrap_or_else(|e| panic!("instrumentation: {e}"))
 }
 
 #[tokio::test]
@@ -88,7 +100,7 @@ async fn instrumentation__test_payload_name_on_load() {
     let tx = cx.tx().await;
     make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    Book::first(&tx).await.unwrap();
+    Book::first(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Select).map(payload_name::<Book>);
     check("L22", &name);
@@ -114,9 +126,9 @@ async fn instrumentation__test_payload_name_on_update() {
         .format("paperback")
         .create(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let log = subscribe(cx.db());
-    book.change().format("ebook").update(&tx).await.unwrap();
+    book.change().format("ebook").update(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Update).map(payload_name::<Book>);
     check("L38", &name);
@@ -142,7 +154,7 @@ async fn instrumentation__test_payload_name_on_destroy() {
     let tx = cx.tx().await;
     let book = make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    book.delete(&tx).await.unwrap();
+    book.delete(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Delete).map(payload_name::<Book>);
     check("L60", &name);
@@ -188,7 +200,7 @@ async fn instrumentation__test_payload_row_count_on_select_all() {
         .filter(Book::name.eq("row count book 1"))
         .all(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L97",
@@ -209,7 +221,7 @@ async fn instrumentation__test_payload_row_count_on_pluck() {
         .select(Book::name)
         .all(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L106",
@@ -228,7 +240,7 @@ async fn instrumentation__test_payload_row_count_on_raw_sql() {
     loco_orm::raw::query::<(i64,)>("SELECT id FROM books WHERE name='row count book 3'")
         .all(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L116",
@@ -249,26 +261,26 @@ async fn instrumentation__test_payload_affected_rows() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().name(n));
-    Book::insert_many(rows).run(&tx).await.unwrap();
+    Book::insert_many(rows).run(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .select(Book::id)
         .all(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .change()
         .status(Some(2))
         .update_all(&tx)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     for _ in 0..2 {
         Book::query()
             .filter(Book::name.in_list(["Three", "Four"]))
             .delete_all(&tx)
             .await
-            .unwrap();
+            .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     }
     let seen: Vec<Seen> = drain(&log)
         .into_iter()
@@ -289,21 +301,16 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    let lesson = HbLesson::new().name("Algebra").create(&tx).await.unwrap();
+    let lesson = HbLesson::new().name("Algebra").create(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     lesson
         .assoc(HbLesson::students)
         .create(HbStudent::new().name("Jim"), &tx)
         .await
-        .unwrap();
-    HbStudent::query().all_rows().delete_all(&tx).await.unwrap();
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    HbStudent::query().all_rows().delete_all(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
         .into_iter()
-        .filter(|s| {
-            matches!(
-                s.operation,
-                Operation::Insert | Operation::Update | Operation::Delete | Operation::Select
-            )
-        })
+        .filter(|s| is_statement(&s.operation))
         .collect();
     let counts: Vec<Option<u64>> = seen.iter().map(|s| s.affected.or(s.returned)).collect();
     check("L203", &counts.len());
@@ -380,7 +387,7 @@ async fn structured_event_subscriber__test_async_query() {
     let log = subscribe(cx.db());
     // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
     let mut loading = DevH1::query().load_async(&tx);
-    loading.get().await.unwrap();
+    loading.get().await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L69",
