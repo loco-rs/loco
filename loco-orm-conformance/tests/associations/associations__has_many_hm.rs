@@ -586,15 +586,6 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
     unreachable!("known gap: create-with");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
-) {
-    // Rails L519: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
@@ -707,14 +698,6 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
-#[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error
     if gap("restrict-with-error") {
@@ -796,14 +779,6 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     unreachable!("known gap: callback-chain");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
-    // Rails L2147: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
@@ -1106,4 +1081,13 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
     // Rails L185: `assert_equal college.students, Student.where(active: true, college_id: ..)`
     check("L185#0", &relation("Student", &through_college));
     check("L185#0", &relation("Student", &by_where));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` records `refute_empty` over the unloaded relation's SQL (GAPS-PP `relation-unloaded-sql`); the counter-cache `empty` read is not ported
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
 }

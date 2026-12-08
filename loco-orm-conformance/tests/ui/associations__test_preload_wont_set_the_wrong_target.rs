@@ -1,0 +1,29 @@
+// associations_test.rb:1477 `Preloader.new(records: [post], associations: :author, available_records: [[some_other_record]])`
+// hands a `Category` that has the author's id to an author preload and expects it not to become the post's author. The pool is
+// typed by the relation: `Post::author.available(..)` takes `Author` rows, so a row of another model cannot be passed.
+
+use loco_orm::prelude::*;
+
+#[model(table = "authors")]
+pub struct Author {
+    pub id: Id<Author>,
+}
+
+#[model(table = "categories")]
+pub struct Category {
+    pub id: Id<Category>,
+}
+
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<Author>,
+}
+
+async fn probe(db: &Db, post: Post, other: Category) -> Result<()> {
+    Preloader::on(vec![post]).with(Post::author.available([other])).run(db).await?;
+    Ok(())
+}
+
+fn main() {}

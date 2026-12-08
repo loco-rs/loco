@@ -156,38 +156,6 @@ async fn associations__nested_through_associations__test_joins_and_includes_from
 }
 
 #[tokio::test]
-async fn associations__eager__test_preloading_of_instance_dependent_associations_is_supported() {
-    if gap("owner-scope-preload") {
-        return;
-    }
-    unreachable!("known gap: owner-scope-preload");
-}
-
-#[tokio::test]
-async fn associations__eager__test_eager_loading_of_instance_dependent_associations_is_not_supported() {
-    if gap("owner-scope-preload") {
-        return;
-    }
-    unreachable!("known gap: owner-scope-preload");
-}
-
-#[tokio::test]
-async fn associations__eager__test_preloading_of_optional_instance_dependent_associations_is_supported() {
-    if gap("owner-scope-preload") {
-        return;
-    }
-    unreachable!("known gap: owner-scope-preload");
-}
-
-#[tokio::test]
-async fn associations__eager__test_eager_loading_of_optional_instance_dependent_associations_is_not_supported() {
-    if gap("owner-scope-preload") {
-        return;
-    }
-    unreachable!("known gap: owner-scope-preload");
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_build_and_create_should_not_happen_within_scope() {
     if gap("scope-after-initialize") {
         return;

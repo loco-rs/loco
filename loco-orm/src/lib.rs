@@ -167,7 +167,7 @@ pub mod __private {
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
-        owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        decode_key, owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
         NoInverse, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,

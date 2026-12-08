@@ -4226,6 +4226,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
@@ -4293,6 +4294,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: #first_to,
@@ -4342,6 +4344,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #to_col,
@@ -4398,6 +4401,7 @@ impl<'a> Generator<'a> {
                                 ::std::vec![
                                     #p::Hop {
                                         from_table: <#model as #p::Model>::TABLE,
+                                        key: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         to_col: #self_col,
@@ -4407,6 +4411,7 @@ impl<'a> Generator<'a> {
                                     },
                                     #p::Hop {
                                         from_table: #join,
+                                        key: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
@@ -4484,6 +4489,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
@@ -4561,6 +4567,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -4680,11 +4687,18 @@ impl<'a> Generator<'a> {
                     const SIZE_MAX: ::core::option::Option<usize> = #size_max;
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        #hops
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        for __hop in &mut __hops {
+                            if __hop.key.is_none() {
+                                __hop.key = ::core::option::Option::Some(#p::decode_key::<Self::Key>);
+                            }
+                        }
+                        __hops
                     }
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #owner_scoped_const
                     #owner_scope
                     #nested
                 }
