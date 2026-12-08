@@ -1443,3 +1443,7 @@ See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted nar
 ## D320
 
 See `research/orm-eval/state/decisions/D320.md`: oracle `mask_date_sibling` narrowly masks a `<name>_on` date equal to the day of its volatile `<name>_at` sibling.
+
+## D321
+
+See `research/orm-eval/state/decisions/D321.md`: `attribute_was_key` / `key_before_last_save` return `Option<V>`, `None` when the store column is unchanged (Rails `color_was` nil, `store.rb:162,184`).
