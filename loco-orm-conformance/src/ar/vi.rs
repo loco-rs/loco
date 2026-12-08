@@ -1,0 +1,266 @@
+//! Unit VI (D249): models of the validation and error-message remainders.
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+use loco_orm::validate::Validator;
+
+fn d(unscaled: i64, scale: u32) -> Decimal {
+    Decimal::new(unscaled, scale)
+}
+fn big() -> Decimal {
+    // `1_000_000_000.123454`
+    d(1_000_000_000_123_454, 6)
+}
+fn sixty_five_six() -> Decimal {
+    d(656, 1)
+}
+fn p5_target() -> Decimal {
+    d(12345, 2)
+}
+fn max_99_99() -> Decimal {
+    d(9999, 2)
+}
+fn greater_than_one(v: &Decimal) -> std::result::Result<(), String> {
+    if *v > Decimal::ONE {
+        Ok(())
+    } else {
+        Err("must be greater than 1".into())
+    }
+}
+
+/// `attribute :virtual_decimal_number, :decimal`, `equal_to: 1_000_000_000.123454`.
+#[model(table = "numeric_data")]
+pub struct ViVirtual {
+    pub id: Id<ViVirtual>,
+    #[transient(decimal)]
+    #[validate(range(min = big(), max = big(), digits = 15))]
+    pub virtual_decimal_number: Decimal,
+}
+
+/// `attribute :virtual_decimal_number, :decimal`, `equal_to: BigDecimal("65.6")`.
+#[model(table = "numeric_data")]
+pub struct ViNoPrecision {
+    pub id: Id<ViNoPrecision>,
+    #[transient(decimal)]
+    #[validate(range(min = sixty_five_six(), max = sixty_five_six(), digits = 15))]
+    pub virtual_decimal_number: Decimal,
+}
+
+/// `attribute :virtual_decimal_number, :decimal, precision: 5`, `equal_to: 123.45`.
+#[model(table = "numeric_data")]
+pub struct ViPrecision5 {
+    pub id: Id<ViPrecision5>,
+    #[transient(decimal(precision = 5))]
+    #[validate(range(min = p5_target(), max = p5_target(), digits = 5))]
+    pub virtual_decimal_number: Decimal,
+}
+
+/// `attribute :virtual_decimal_number, :decimal, scale: 2`, `greater_than: 1`.
+#[model(table = "numeric_data")]
+pub struct ViScale2 {
+    pub id: Id<ViScale2>,
+    #[transient(decimal(scale = 2))]
+    #[validate(custom = greater_than_one)]
+    pub virtual_decimal_number: Decimal,
+}
+
+/// `attribute :virtual_decimal_number, :decimal, precision: 4, scale: 2`, `less_than_or_equal_to: 99.99`.
+#[model(table = "numeric_data")]
+pub struct ViPrecision4Scale2 {
+    pub id: Id<ViPrecision4Scale2>,
+    #[transient(decimal(precision = 4, scale = 2))]
+    #[validate(range(max = max_99_99(), digits = 4))]
+    pub virtual_decimal_number: Decimal,
+}
+
+/// `Class.new(Toy) { def self.name = "MercedesCar" }` with `primary_key = :name`.
+#[model(table = "toys")]
+pub struct MercedesCar {
+    #[column(default)]
+    pub toy_id: i64,
+    #[key]
+    pub name: String,
+    pub pet_id: Option<i32>,
+    #[column(name = "integer")]
+    pub integer_: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+/// `Reply` over `topics` with `belongs_to :topic` (the target `validates_associated :topic, on:
+/// :custom` checks); the `custom` context is the one the owner is validated in.
+#[model(table = "topics")]
+#[belongs_to(topic: crate::ar::va::VaTopicCustom, foreign_key = parent_id)]
+pub struct ViReply {
+    pub id: Id<ViReply>,
+    #[validate(presence, on = custom)]
+    pub title: Option<String>,
+    pub content: Option<String>,
+    pub parent_id: Option<Id<crate::ar::va::VaTopicCustom>>,
+}
+
+/// `Reply` over `topics` with `belongs_to :topic` (`validates_associated :topic, on: :create`).
+#[model(table = "topics")]
+#[belongs_to(topic: crate::ar::va::VaTopicCreate, foreign_key = parent_id)]
+pub struct ViCreateReply {
+    pub id: Id<ViCreateReply>,
+    pub title: Option<String>,
+    pub content: Option<String>,
+    pub parent_id: Option<Id<crate::ar::va::VaTopicCreate>>,
+}
+
+/// `Class.new { def valid?(context = nil) = true }`: an object that is no record of the model but
+/// answers `valid?` (`validates_associated` holds anything that does).
+pub struct AlwaysValidReply;
+
+impl loco_orm::validate::Valid for AlwaysValidReply {
+    type Model = crate::ar::va::VaReply;
+    fn check(&self) -> std::result::Result<(), loco_orm::error::ValidationErrors> {
+        Ok(())
+    }
+}
+
+/// `FamousShip`: `validates_presence_of :name, on: :conference`.
+#[model(table = "ships")]
+pub struct ViFamousShip {
+    pub id: Id<ViFamousShip>,
+    #[validate(presence, on = conference)]
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<ViFamousPirate>>,
+}
+
+/// `FamousPirate`: `has_many :famous_ships`, `validates_presence_of :catchphrase, on: :conference`.
+#[model(table = "pirates")]
+#[has_many(famous_ships: ViFamousShip, foreign_key = pirate_id)]
+pub struct ViFamousPirate {
+    pub id: Id<ViFamousPirate>,
+    #[validate(presence, on = conference)]
+    pub catchphrase: Option<String>,
+}
+
+fn good_credit(v: &Validator<ViAccount>) {
+    if v.get(ViAccount::credit_limit).is_none_or(|limit| limit <= 10_000) {
+        v.error(ViAccount::credit_limit, "too low");
+    }
+}
+
+/// `Account`: `validate :ensure_good_credit, on: :bank_loan`.
+#[model(table = "accounts", validate(with = good_credit, on = bank_loan))]
+pub struct ViAccount {
+    pub id: Id<ViAccount>,
+    pub firm_id: Option<i64>,
+    pub credit_limit: Option<i32>,
+}
+
+/// `Firm`: `has_one :account, validate: true`.
+#[model(table = "companies")]
+#[has_one(account: ViAccount, foreign_key = firm_id, validate)]
+pub struct ViFirm {
+    pub id: Id<ViFirm>,
+    #[validate(presence, on = bank_loan)]
+    pub name: Option<String>,
+}
+
+fn should_be_favorite(v: &Validator<ViReference>) {
+    if v.get(ViReference::favorite) != Some(true) {
+        v.base("should be favorite");
+    }
+}
+
+/// `Reference`: `validate :should_be_favorite` (an error on `:base`).
+#[model(table = "references", validate = should_be_favorite)]
+pub struct ViReference {
+    pub id: Id<ViReference>,
+    pub person_id: Option<i32>,
+    pub job_id: Option<i32>,
+    pub favorite: Option<bool>,
+}
+
+/// `Person`: `has_many :references, autosave: true, index_errors: true`.
+#[model(table = "people")]
+#[has_many(references: ViReference, foreign_key = person_id, autosave)]
+pub struct ViPerson {
+    pub id: Id<ViPerson>,
+    pub first_name: String,
+}
+
+/// `error.inner_error` is an `ActiveModel::Error`, which the oracle records as an opaque value
+/// (the check is that the nested error carries one).
+impl crate::ser::Ser for loco_orm::InnerError<'_> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__opaque": "ActiveModel::Error" })
+    }
+}
+
+// ---- nested errors from nested attributes (`nested_error_test`) ---------------------------------
+
+/// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
+pub fn odd_pitch(peg: &ViPegParams) -> bool {
+    peg.pitch
+        .flatten()
+        .is_some_and(|pitch| pitch.fract() == 0.0 && (pitch as i64) % 2 != 0)
+}
+
+/// `Guitar`: `has_many :tuning_pegs, index_errors: :nested_attributes_order`,
+/// `accepts_nested_attributes_for :tuning_pegs, reject_if: ..`.
+#[model(table = "guitars")]
+#[has_many(tuning_pegs: ViPeg, foreign_key = guitar_id, autosave, nested(reject_if = odd_pitch, index_errors))]
+pub struct ViGuitar {
+    pub id: Id<ViGuitar>,
+    pub color: Option<String>,
+}
+crate::ser_model!(ViGuitar);
+
+/// `TuningPeg`: `validates_numericality_of :pitch`.
+#[model(table = "tuning_pegs", params)]
+pub struct ViPeg {
+    pub id: Id<ViPeg>,
+    pub guitar_id: Option<Id<ViGuitar>>,
+    #[validate(numericality)]
+    pub pitch: Option<f64>,
+}
+
+/// The validation errors of a failed write.
+///
+/// # Panics
+/// When the error is something else.
+#[must_use]
+pub fn validation_of(error: loco_orm::Error) -> loco_orm::error::ValidationErrors {
+    match error {
+        loco_orm::Error::Validation(errors) => errors,
+        other => panic!("not a validation error: {other}"),
+    }
+}
+
+/// `{ pitch: nil }`: the attribute is sent, and it is nil.
+#[must_use]
+pub fn nil_peg() -> ViPegParams {
+    let mut peg = ViPegParams::new();
+    peg.pitch = Some(None);
+    peg
+}
+
+// ---- an autosaved habtm (`test_should_default_invalid_error_from_i18n`) --------------------------
+
+/// `Pirate`: `has_and_belongs_to_many :autosaved_parrots, autosave: true`,
+/// `validates_presence_of :catchphrase`.
+#[model(table = "pirates")]
+#[has_and_belongs_to_many(autosaved_parrots: ViParrot, join_table = "parrots_pirates", autosave)]
+pub struct ViPirate {
+    pub id: Id<ViPirate>,
+    #[validate(presence)]
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(ViPirate);
+
+/// `Parrot`: `validates_presence_of :name`.
+#[model(table = "parrots")]
+#[has_and_belongs_to_many(pirates: ViPirate, join_table = "parrots_pirates")]
+pub struct ViParrot {
+    pub id: Id<ViParrot>,
+    #[validate(presence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(ViParrot);

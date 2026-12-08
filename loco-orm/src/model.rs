@@ -727,7 +727,7 @@ pub trait Keyed: Ordered {
             if let Some(statement) = find_statement::<Self>(&key, db.dialect())? {
                 return match db.__fetch_first(statement).await? {
                     Some(row) => Self::__found(&row, 0),
-                    None => Err(Error::NotFound { model: Self::NAME }),
+                    None => Err(key_not_found::<Self>(&[&key], 0)),
                 };
             }
             let mut ast = Query::<Self>::new().into_ast();
@@ -737,7 +737,7 @@ pub trait Keyed: Ordered {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 
@@ -770,7 +770,11 @@ pub trait Keyed: Ordered {
             for key in &keys {
                 match by_key.get(key) {
                     Some(row) => out.push(row.clone()),
-                    None => return Err(Error::NotFound { model: Self::NAME }),
+                    None => {
+                        // Rails' `ids.uniq`: each id is named and counted once.
+                        let asked: Vec<&Self::Key> = unique.iter().collect();
+                        return Err(key_not_found::<Self>(&asked, by_key.len()));
+                    }
                 }
             }
             Ok(out)
@@ -793,6 +797,29 @@ pub trait Keyed: Ordered {
         } else {
             None
         }
+    }
+}
+
+/// `RecordNotFound` of `find`: the key column and the ids asked for as Rails writes them.
+fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
+    fn inspect(bind: &Bind) -> String {
+        match bind {
+            Bind::Text(t) => format!("{t:?}"),
+            Bind::I16(n) => n.to_string(),
+            Bind::I32(n) => n.to_string(),
+            Bind::I64(n) => n.to_string(),
+            Bind::Uuid(u) => format!("\"{u}\""),
+            Bind::Row(items) => format!("[{}]", items.iter().map(inspect).collect::<Vec<_>>().join(", ")),
+            other => format!("{other:?}"),
+        }
+    }
+    Error::NotFound {
+        model: M::NAME,
+        lookup: Some(Box::new(crate::error::KeyLookup {
+            columns: M::KEY_COLUMNS.to_vec(),
+            ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
+            found,
+        })),
     }
 }
 
@@ -1017,7 +1044,7 @@ impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
 
 impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
-        self?.ok_or(Error::NotFound { model: M::MODEL })
+        self?.ok_or(Error::not_found(M::MODEL))
     }
 }
 
@@ -1059,6 +1086,25 @@ pub trait Record: Keyed {
     {
         let mut errors = self.valid().err().unwrap_or_default();
         errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
+    /// `valid?(:name)` with `validates_associated .., on: :name`, D249).
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_in_with(
+        &self,
+        context: impl crate::validate::ValidationContext,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mask = crate::validate::ValidationContext::mask(context);
+        let mut errors = crate::write::valid_record_in(self, mask).err().unwrap_or_default();
+        errors.children_in(children, Some(crate::validate::ValidationContext::context_name(context)));
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
@@ -1226,7 +1272,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 
@@ -1243,7 +1289,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::NotFound { model: Self::NAME })
+                .ok_or(Error::not_found(Self::NAME))
         }
     }
 

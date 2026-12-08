@@ -1302,6 +1302,16 @@ struct FieldInfo {
     /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
     /// on the create shape and the changeset, and read by validators; nothing is stored.
     transient: bool,
+    /// `#[transient(decimal(precision = p, scale = s))]` (D249): assignment casts a float, text
+    /// or decimal as Rails' `attribute :n, :decimal` does.
+    decimal_cast: Option<(Option<u32>, Option<u32>)>,
+}
+
+fn opt_u32(v: Option<u32>) -> Tokens {
+    match v {
+        Some(n) => quote!(::core::option::Option::Some(#n)),
+        None => quote!(::core::option::Option::None),
+    }
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
@@ -1592,6 +1602,7 @@ fn parse_validate(
             ("range", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None)];
                 let mut message = None;
+                let mut digits: Option<Expr> = None;
                 let pairs =
                     list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
@@ -1609,17 +1620,23 @@ fn parse_validate(
                     } else if pair.path.is_ident("message") {
                         message = Some(string_value(value)?);
                         continue;
+                    } else if pair.path.is_ident("digits") {
+                        digits = Some(value.clone());
+                        continue;
                     } else {
                         return Err(Error::new(
                             pair.span(),
-                            "expected `min`, `max` or `message`",
+                            "expected `min`, `max`, `digits` or `message`",
                         ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
                 let add = add_with(&col, &add, message);
-                quote! { let __r = #p::validate::range(__v, #min, #max); #add }
+                match digits {
+                    Some(d) => quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add },
+                    None => quote! { let __r = #p::validate::range(__v, #min, #max); #add },
+                }
             }
             ("email" | "url" | "uuid", Meta::Path(_) | Meta::List(_)) => {
                 if !text {
@@ -1865,6 +1882,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut secure_token: Option<usize> = None;
     let mut secure_initialize = false;
     let mut transient = false;
+    let mut decimal_cast = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -1943,6 +1961,31 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             }
         } else if attr.path().is_ident("transient") {
             transient = true;
+            if matches!(attr.meta, Meta::List(_)) {
+                attr.parse_nested_meta(|m| {
+                    if !m.path.is_ident("decimal") {
+                        return Err(m.error("expected `decimal(precision = p, scale = s)`"));
+                    }
+                    let (mut precision, mut scale) = (None, None);
+                    if !m.input.peek(syn::token::Paren) {
+                        decimal_cast = Some((None, None));
+                        return Ok(());
+                    }
+                    m.parse_nested_meta(|d| {
+                        let lit: syn::LitInt = d.value()?.parse()?;
+                        if d.path.is_ident("precision") {
+                            precision = Some(lit.base10_parse::<u32>()?);
+                        } else if d.path.is_ident("scale") {
+                            scale = Some(lit.base10_parse::<u32>()?);
+                        } else {
+                            return Err(d.error("expected `precision` or `scale`"));
+                        }
+                        Ok(())
+                    })?;
+                    decimal_cast = Some((precision, scale));
+                    Ok(())
+                })?;
+            }
         } else if attr.path().is_ident("key") {
             key_attr = true;
         } else if attr.path().is_ident("morph_to") {
@@ -2087,6 +2130,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         secure_token,
         secure_initialize,
         transient,
+        decimal_cast,
     })
 }
 
@@ -2478,6 +2522,8 @@ impl<'a> Generator<'a> {
         let vis = self.vis;
         let name = self.context_enum_name();
         let named = self.named_contexts();
+        let snakes: Vec<String> = named.iter().map(|n| snake_case(&n.to_string())).collect();
+        let indexes: Vec<u32> = (2..).take(named.len()).collect();
         let krate = &self.krate;
         let p = quote!(#krate::__private);
         Some(quote! {
@@ -2495,6 +2541,27 @@ impl<'a> Generator<'a> {
             impl #p::ValidationContext for #name {
                 fn mask(self) -> u64 {
                     1u64 << (self as u32)
+                }
+                fn context_name(self) -> #p::ContextName {
+                    #p::ContextName::__new(match self {
+                        Self::Create => "create",
+                        Self::Update => "update",
+                        #(Self::#named => #snakes,)*
+                    })
+                }
+            }
+
+            impl #name {
+                /// The bit of the context called `name` in this model's numbering (0 when the
+                /// model has no rule in that context).
+                #[doc(hidden)]
+                pub fn __mask_of(name: #p::ContextName) -> u64 {
+                    match name.__as_str() {
+                        "create" => 1,
+                        "update" => 2,
+                        #(#snakes => 1u64 << #indexes,)*
+                        _ => 0,
+                    }
                 }
             }
         })
@@ -4990,9 +5057,7 @@ impl<'a> Generator<'a> {
                         #record_enum::#variant(::core::clone::Clone::clone(__row))
                     }
                     ::core::option::Option::None => {
-                        return ::core::result::Result::Err(#p::Error::NotFound {
-                            model: <#ty as #p::Model>::NAME,
-                        });
+                        return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                     }
                 }
             }
@@ -5995,6 +6060,21 @@ impl<'a> Generator<'a> {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = format!("~{}", field.ident.unraw());
+            if let Some((precision, scale)) = field.decimal_cast {
+                let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                optional.push(quote! {
+                    /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
+                    pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                        let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                            ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        };
+                        self.values.push((#column, bind));
+                        self
+                    }
+                });
+                continue;
+            }
             optional.push(quote! {
                 /// `#[transient]`: read by the validations, never stored.
                 pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
@@ -6050,12 +6130,78 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let (record_check_in, shape_check_in) = if self.has_rules() {
+            (
+                quote! {
+                    let mask = context.map_or(0, #ctx_enum::__mask_of);
+                    #p::valid_record_in(self, mask)
+                },
+                quote! {
+                    let mut values = Self::__generated(self.values.clone());
+                    if let ::core::option::Option::Some(name) = context {
+                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
+                    }
+                    #p::validate_new::<#model>(&values)
+                },
+            )
+        } else {
+            (
+                quote! { let _ = context; #krate::Record::valid(self) },
+                quote! { let _ = context; self.check() },
+            )
+        };
+        let (record_check_in, shape_check_in) = if self.has_rules() {
+            (
+                quote! {
+                    let mask = context.map_or(0, #ctx_enum::__mask_of);
+                    #p::valid_record_in(self, mask)
+                },
+                quote! {
+                    let mut values = Self::__generated(self.values.clone());
+                    if let ::core::option::Option::Some(name) = context {
+                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
+                    }
+                    #p::validate_new::<#model>(&values)
+                },
+            )
+        } else {
+            (
+                quote! { let _ = context; #krate::Record::valid(self) },
+                quote! { let _ = context; self.check() },
+            )
+        };
+        let validate_children_in = self.has_rules().then(|| {
+            quote! {
+                /// [`validate_children`](Self::validate_children) in a named context (Rails
+                /// `valid?(:name)` with `validates_associated`): the record's rules of the
+                /// context, and the children checked in it too.
+                pub fn validate_children_in(
+                    &self,
+                    context: #ctx_enum,
+                    children: impl #p::ChildCheck,
+                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    let name = #p::ValidationContext::context_name(context);
+                    let context = ::core::option::Option::Some(name);
+                    let mut errors = ::core::result::Result::err({ #shape_check_in })
+                        .unwrap_or_default();
+                    errors.children_in(children, ::core::option::Option::Some(name));
+                    if errors.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(errors)
+                    }
+                }
+            }
+        });
         let record_valid = self.has_key().then(|| {
             quote! {
                 impl #p::Valid for #model {
                     type Model = #model;
-                    fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #krate::Record::valid(self)
+                    }
+                    fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                        #record_check_in
                     }
                 }
             }
@@ -6175,6 +6321,8 @@ impl<'a> Generator<'a> {
 
                 #validate_with_new
 
+                #validate_children_in
+
                 /// `validate` and the children this record would be saved with, checked against
                 /// their relations' `validate` and `size(..)` (`valid?` with
                 /// `validates_associated` / `validates_size_of`).
@@ -6216,8 +6364,11 @@ impl<'a> Generator<'a> {
                 #(#bounds,)*
             {
                 type Model = #model;
-                fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
+                }
+                fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #shape_check_in
                 }
             }
 
@@ -6446,6 +6597,20 @@ impl<'a> Generator<'a> {
             for field in self.transients {
                 let ident = &field.ident;
                 let ty = &field.ty;
+                if let Some((precision, scale)) = field.decimal_cast {
+                    let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                    setters.push(quote! {
+                        /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
+                        pub fn #ident(self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
+                            let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
+                                ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
+                                ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                            };
+                            Self(self.0.__set_bind::<#module::#ident>(bind))
+                        }
+                    });
+                    continue;
+                }
                 setters.push(quote! {
                     /// `#[transient]`: read by the validations, never stored.
                     pub fn #ident(self, value: impl ::core::convert::Into<#ty>) -> Self {
