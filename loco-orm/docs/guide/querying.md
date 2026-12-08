@@ -5710,6 +5710,11 @@ Assigning the held record sends nothing. Any other record replaces the held one 
 record is written. `set` is the same assignment for an owner that holds nothing: it reads the
 current target first.
 
+`clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
+`dependent` runs on that one record (`delete` here destroys it, so its `before_delete_in` runs inside
+the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
+answer is `false`. `before_delete_in` only reads (`E: Executor`): a write there does not compile.
+
 **A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
 with the executor the delete runs on, so a hook can look at the record's associations (Rails
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
