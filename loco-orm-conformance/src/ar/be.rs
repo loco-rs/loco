@@ -73,7 +73,10 @@ impl Callbacks for BeCommitTopic {
 
     async fn after_commit_in(&self, op: Op, db: &Db) -> Result<()> {
         if op == Op::Create {
-            self.clone().change().update(db).await?;
+            // Boxed: the update runs this hook again, and an async fn cannot contain itself.
+            let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
+                Box::pin(self.clone().change().update(db));
+            write.await?;
         }
         Ok(())
     }
@@ -93,7 +96,9 @@ impl Callbacks for BeValidTopic {
     async fn after_commit_in(&self, op: Op, db: &Db) -> Result<()> {
         if op == Op::Create {
             // Rails' `update` answers `false` when validation fails; it does not raise.
-            match self.clone().change().title(None).update(db).await {
+            let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
+                Box::pin(self.clone().change().title(None).update(db));
+            match write.await {
                 Err(Error::Validation(_)) | Ok(_) => {}
                 Err(e) => return Err(e),
             }
