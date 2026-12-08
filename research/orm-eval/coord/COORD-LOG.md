@@ -68,3 +68,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 08:01 EP hand-in d2120faf (stale ui stderr fixed; needs one full verify for v74).
 08:07 KQ hand-in eb69295b (r3 green; unreviewed).
 08:10 SC hand-in f32da115 (needs full verify).
+08:18 HY hand-in 7cac02e6 (unverified: conformance build OOMs on v72 base too).
