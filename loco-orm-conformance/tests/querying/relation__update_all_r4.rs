@@ -498,6 +498,24 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     unreachable!("known gap: update-all-order-no-limit");
 }
 
+/// `Cpk::Order.joins(:order_agreements).where(order_agreements: {signature: ..}).update_all(status:
+/// "shipped")`: the update joins back to the table by every key column.
+#[tokio::test]
+async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // The statement text is not compared: loco-orm's `update_all` also stamps `updated_at` and
+    // groups the key ties in parentheses (Rails' asserted value is the count, one row).
+    let updated = CrOrder::query()
+        .join(CrOrder::order_agreements)
+        .filter(CrOrderAgreement::signature.eq("def321"))
+        .change()
+        .status("shipped")
+        .update_all(&tx)
+        .await;
+    check("L479", &updated.map(n));
+}
+
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.
 #[tokio::test]
 async fn relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table(

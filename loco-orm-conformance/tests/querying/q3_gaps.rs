@@ -50,15 +50,6 @@ async fn relation__update_all__test_update_bang_on_relation() {
 }
 
 #[tokio::test]
-async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
-    if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 // `Cpk::Book.find_or_initialize_by(order: order2)`: a `belongs_to :order` over the composite
 // foreign key `(shop_id, order_id)`; a relation here has one key column (GAPS-PP `composite-key-writer`).
 async fn relations__test_find_or_initialize_by_with_cpk_association() {
