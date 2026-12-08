@@ -132,3 +132,5 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 14:16 SC 848c457e = ACCEPT (nits: assert the CTE/union update_all results; the D246 union wording is not Rails parity). Waiting for SC's GREEN.
 14:07 HY GREEN adad1aa7 + doc renumber 659e6f50 queued for merge after v78
 14:09 BM 44ad7384 ACCEPT-with-remerge (base was v76; merge v77 eb2d9db5e, D255 text nits), then verify+GREEN
+14:1x Reviews queued: MI 63fd81ad, KQ 3927a2ab, VI 0f1704bc (VI SPEC rows 35-37 collide -> 90-94).
+14:1x KQ 3927a2ab FIX: none of the 719257ed six items done (cascade bound+probe, NULL old key, poly extra, guards, order, PG run); SPEC rows 35/36 -> 75-79.
