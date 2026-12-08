@@ -3475,3 +3475,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.
+
+### 4.9.2 Drafts from a record and table-name settings (D395)
+
+`Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written.

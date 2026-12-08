@@ -15,6 +15,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::Model;
 use loco_orm::Dialect;
 
 #[model(table_prefix = "be_", table_suffix = "_x")]

@@ -1418,6 +1418,7 @@ See `research/orm-eval/state/decisions/D237.md`.
 | D270 | Scope (coordinator, carries out D253): `attributes`, `serialization` and `misc` join IN_SCOPE in scripts/orm/ormlib.py, so kpi.py, manifest.py and the lints count them. `manifest.py generate` (counts.toml, shard scope) runs after this, in its own commit. | D253 moved the areas in scope and their traces/manifests landed; IN_SCOPE was the last place still listing seven areas. Simulated on verify 74: KPI 1/4/5 and the KPI 2 pass counts unchanged, rows 6753 -> 7296, triaged 92.2% -> 85.3% (the newly counted rows are untriaged), no lint newly fails. |
 | D275 | Manifest areas (coordinator): `inheritance_test` matches the `persistence` rule in scripts/orm/manifest.py RULES. | D125 put inheritance_test.rb in `persistence`, but RULES had no prefix for it, so `manifest.py generate` (run for D270) rewrote its 75 rows to `misc`. The area is a source field and must come from RULES. |
 | D272 | Layering (coordinator, for AT): `present` (presence/blank predicates), `filter` (filter_attributes) and `serialized` (serialize coders) are API-layer modules, rank 6 in scripts/orm/layers.py beside `model`. | Model-level features like D269's; nothing below exec imports them. |
+| D395 | Unit BE: `Model::new_from(&record)`, `Clone` for the create shape, `Model::__initial()` in new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`. | Closes `draft-from-record` and `table-name-config` rows of base_test; Rails sets the table settings on a class at run time, loco-orm fixes them per model at the macro. |
 
 ## D264
 
@@ -1465,3 +1466,7 @@ See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/prec
 ## D391
 
 Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it cannot recreate `orm_precheck` and would fall back to the shared `orm_test` (previously a warning under PASS; seen at 18:09 after a container restart stopped PostgreSQL). `ORM_PRECHECK_ALLOW_SHARED_DB=1` accepts the fallback deliberately. Reason: precheck exists to rule out stale-database false failures (D390), so silently testing against the shared database defeats it.
+
+## D395
+
+See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and a `Clone` create shape (Rails `dup` / `clone`), initial-aware new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`.

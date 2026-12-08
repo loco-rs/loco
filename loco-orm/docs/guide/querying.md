@@ -6242,4 +6242,26 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
+## 150. Drafts from a record and table-name settings (D395)
+
+`Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
+create. The create shape is `Clone`, as a new Rails record is. A column equal to its
+`#[column(initial = f)]` value is not a change, so `will_save_change_to` answers as Rails does for a column
+default.
+
+```rust,ignore
+let copy = Developer::new_from(&developer).name("Bjorn");
+let saved = copy.create(db).await?;
+```
+
+Rails' `table_name_prefix`, `table_name_suffix` and `pluralize_table_names = false` are written on the model:
+
+```rust,ignore
+#[model(table_prefix = "test_", table_suffix = "_x")]   // test_categories_x
+pub struct Category { pub id: Id<Category> }
+#[model(singular)]                                      // category
+pub struct Category2 { pub id: Id<Category2> }
+```
+
+There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
 
