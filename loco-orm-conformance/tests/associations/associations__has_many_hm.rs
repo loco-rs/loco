@@ -832,11 +832,33 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
 
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
-    // Rails L1994: restrict-with-error
-    if gap("restrict-with-error") {
-        return;
-    }
-    unreachable!("known gap: restrict-with-error");
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorMany as Firm;
+    use loco_orm_conformance::ar::assoc::f2::RestrictedChild;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    firm.assoc(Firm::companies)
+        .create(RestrictedChild::new().name("child"), &tx)
+        .await
+        .unwrap();
+    check("L1998/0:assert", &firm.related(Firm::companies).exists(&tx).await.unwrap());
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = destroyed.as_ref().err().and_then(Error::validation).unwrap();
+    check("L2002/0:assert", &!errors.full_messages().is_empty());
+    check("L2004", &errors.full_messages().first());
+    check(
+        "L2005",
+        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+    );
+    check(
+        "L2006",
+        &firm
+            .related(Firm::companies)
+            .filter(RestrictedChild::name.eq("child"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]

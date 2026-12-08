@@ -75,6 +75,7 @@ scratchpad. Steps:
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 20:30 Coordinator backlog (protected oracle/, own commit plus D row): re-record 16 SQLite + 8 PG recorder-only rows (oracle-opaque-value, from D397), and record the physical insertion order of the developers_projects fixture so the AH rows strict_loading L647/L655 (slug oracle-fixture-physical-order) can close.
 - 02:05: NA is accepted and merged locally (83f8ddb8). Its verify is task bmn3flpq0 (scratchpad v-na.txt).
   - SC is accepted at 259b408. Its oracle masking is narrowed to `_at`/`_on` attributes on flagged rows with a non-null string, plus unit tests; the full tally was unchanged apart from SC's 17 rows.
   - Merge SC after NA is pushed. Its guide §95 must be re-sorted.
@@ -346,3 +347,4 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 17:47 Verify 82 GREEN: KQ ad524bc1, AT a97645fc, BM fca3c498, MS b2b171c6, coord-procfix D390 (merge 269be4f7f, brace fix 0eb557a26, ui stderr refresh b593ac53b). Verify 81 failed V1 (union-merge dropped a brace in model.rs) then V3 (one conformance ui probe: rustc 'other types' list gained Serialized<T>). KPI1 met (sqlite 162/162, pg 166/166); KPI2 sqlite 4619/4979, pg 4770/5142; KPI4 0 of 5030; KPI5 291/291. Next: AT r7 d3b8b2b2 (accepted) merges base, precheck, one verify.
 - 19:22 Verify 83 GREEN: AT r7 9deff87b (merge 6975e7287), precheck shared-DB fallback now fails (D391), wave 2 briefs (kit/wave2-briefs.md). KPI1 met (sqlite 162/162, pg 166/166); KPI2 sqlite 4625/4985, pg 4776/5148; KPI4 0 of 5036; KPI5 294/294. V0 fmt reports a diff in loco-orm/src/ast.rs (report-only). Next: launch wave 2 (AG AH QR BE SR TG) from this base; fmt fix rides with the next verify.
 - 20:13 Verify 84 GREEN: wave 2 launched (AG AH QR BE SR TG), TG triage merged (D397: 6 rows n/a, 6 gap stubs removed), unit IN (D398) launched, rustfmt ast.rs. KPI1 met (sqlite 162/162, pg 166/166); KPI2 sqlite 4625/4982, pg 4776/5145; KPI4 0 of 5033; KPI5 294/294. Next: review and merge wave 2 units as they report GREEN.
+- 21:50 Verify 85 GREEN: BE batch (D395) and AG restrict_with_error (D392) merged. First run died at V3 on a full disk (target/debug/incremental 26G); reran with CARGO_INCREMENTAL=0 -- use that for every base verify. KPI1 met; KPI2 sqlite 4640/4987, pg 4791/5150; KPI4 0 of 5038; KPI5 297/297. Next: merge QR e9bafb5 and the other GREEN units into verify 86.

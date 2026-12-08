@@ -279,7 +279,7 @@ ruby = "test_restrict_with_error"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D392"
 tags = ["t1e:was:port", "hb:was:deferred(restrict-with-error)"]
 
 [[test]]

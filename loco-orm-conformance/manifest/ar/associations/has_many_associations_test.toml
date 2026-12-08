@@ -1910,7 +1910,7 @@ ruby = "test_restrict_with_error"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D392"
 tags = ["spec-gap:12.9", "h3:was:deferred(restrict-with-error)"]
 
 [[test]]
