@@ -29,7 +29,10 @@ async fn store__test_writing_store_attributes_through_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = john.settings_doc().with_color("red").with_homepage(Some("37signals.com"));
+    let doc = john
+        .settings_doc()
+        .with_color("red")
+        .with_homepage(Some("37signals.com"));
     let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L30", &john.color());
@@ -100,7 +103,10 @@ async fn store__test_overriding_a_read_accessor() {
     let tx = cx.tx().await;
     let john = john(&tx).await;
     let doc = john.settings_doc();
-    let doc = Settings { phone_number: Some("1234567890".into()), ..doc };
+    let doc = Settings {
+        phone_number: Some("1234567890".into()),
+        ..doc
+    };
     let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L73", &john.phone_number());
@@ -111,7 +117,10 @@ async fn store__test_overriding_a_read_accessor_using_super() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Settings { color: None, ..john.settings_doc() };
+    let doc = Settings {
+        color: None,
+        ..john.settings_doc()
+    };
     let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L79", &john.color());
@@ -134,7 +143,9 @@ async fn store__test_updating_the_store_populates_the_changed_array_correctly() 
     let john = john(&tx).await;
     let doc = john.settings_doc().with_color("red");
     let change = john.change().settings(Json(doc));
-    let (was, now) = change.attribute_change(StoreUser::settings).expect("settings change");
+    let (was, now) = change
+        .attribute_change(StoreUser::settings)
+        .expect("settings change");
     check("L89", &was.and_then(|j| j.0.color));
     check("L90", &now.and_then(|j| j.0.color));
 }
@@ -163,8 +174,15 @@ async fn store__test_writing_with_not_nullable_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Preferences { remember_login: Some(false) };
-    let john = john.change().preferences(Json(doc)).update(&tx).await.unwrap();
+    let doc = Preferences {
+        remember_login: Some(false),
+    };
+    let john = john
+        .change()
+        .preferences(Json(doc))
+        .update(&tx)
+        .await
+        .unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L211", &john.remember_login());
 }
@@ -174,7 +192,9 @@ async fn store__test_overriding_a_write_accessor() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = john.settings_doc().with_phone_number(Some("(123) 456-7890"));
+    let doc = john
+        .settings_doc()
+        .with_phone_number(Some("(123) 456-7890"));
     let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L217", &john.settings_doc().phone_number);
@@ -210,7 +230,12 @@ async fn store__test_writing_store_attributes_through_accessors_encoded_with_jso
         weight: Some("heavy".into()),
         ..john.json_data_doc()
     };
-    let john = john.change().json_data(Json(doc)).update(&tx).await.unwrap();
+    let john = john
+        .change()
+        .json_data(Json(doc))
+        .update(&tx)
+        .await
+        .unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L287", &john.height());
     check("L288", &john.weight());
@@ -224,9 +249,16 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_
     let mut doc = john.json_data_doc();
     doc.extra.insert("somestuff".into(), "somecoolstuff".into());
     let id = john.id;
-    john.change().json_data(Json(doc)).update(&tx).await.unwrap();
+    john.change()
+        .json_data(Json(doc))
+        .update(&tx)
+        .await
+        .unwrap();
     let john = StoreUser::find(id, &tx).await.unwrap();
-    check("L295", &john.json_data_doc().extra.get("somestuff").cloned());
+    check(
+        "L295",
+        &john.json_data_doc().extra.get("somestuff").cloned(),
+    );
 }
 
 #[tokio::test]
@@ -234,7 +266,10 @@ async fn store__test_updating_the_store_will_mark_it_as_changed_encoded_with_jso
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = JsonData { height: Some("short".into()), ..john.json_data_doc() };
+    let doc = JsonData {
+        height: Some("short".into()),
+        ..john.json_data_doc()
+    };
     let change = john.change().json_data(Json(doc));
     check("L300", &change.will_save_change_to(StoreUser::json_data));
 }
@@ -252,8 +287,15 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = JsonDataEmpty { is_a_good_guy: Some(false) };
-    let john = john.change().json_data_empty(Json(doc)).update(&tx).await.unwrap();
+    let doc = JsonDataEmpty {
+        is_a_good_guy: Some(false),
+    };
+    let john = john
+        .change()
+        .json_data_empty(Json(doc))
+        .update(&tx)
+        .await
+        .unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L309", &john.is_a_good_guy());
 }
@@ -271,7 +313,10 @@ async fn store__test_read_store_attributes_through_accessors_with_default_suffix
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Configs { two_factor_auth: Some(true), ..john.configs_doc() };
+    let doc = Configs {
+        two_factor_auth: Some(true),
+        ..john.configs_doc()
+    };
     let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L361", &john.two_factor_auth_configs());
@@ -282,7 +327,10 @@ async fn store__test_write_store_attributes_through_accessors_with_default_suffi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Configs { two_factor_auth: Some(false), ..john.configs_doc() };
+    let doc = Configs {
+        two_factor_auth: Some(false),
+        ..john.configs_doc()
+    };
     let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L366", &john.configs_doc().two_factor_auth);
@@ -293,7 +341,10 @@ async fn store__test_read_store_attributes_through_accessors_with_custom_suffix(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Configs { login_retry: Some(3), ..john.configs_doc() };
+    let doc = Configs {
+        login_retry: Some(3),
+        ..john.configs_doc()
+    };
     let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L371", &john.login_retry_config());
@@ -304,14 +355,18 @@ async fn store__test_write_store_attributes_through_accessors_with_custom_suffix
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let doc = Configs { login_retry: Some(5), ..john.configs_doc() };
+    let doc = Configs {
+        login_retry: Some(5),
+        ..john.configs_doc()
+    };
     let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L376", &john.configs_doc().login_retry);
 }
 
 #[tokio::test]
-async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works() {
+async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
@@ -325,7 +380,8 @@ async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other
 }
 
 #[tokio::test]
-async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works() {
+async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_other_pre_suffixed_accessors_still_works(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
@@ -355,7 +411,8 @@ async fn store__test_new_record_and_no_accessors_changes() {
 }
 
 #[tokio::test]
-async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_whole_store_was_updated() {
+async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_whole_store_was_updated(
+) {
     if gap("store-accessor-dirty") {
         return;
     }
@@ -379,7 +436,8 @@ async fn store__test_updating_the_store_populates_the_accessor_changed_array_cor
 }
 
 #[tokio::test]
-async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_value_isn_t_changed() {
+async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_value_isn_t_changed()
+{
     if gap("store-accessor-dirty") {
         return;
     }

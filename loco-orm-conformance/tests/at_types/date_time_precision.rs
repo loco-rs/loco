@@ -109,8 +109,16 @@ async fn date_time_precision__test_schema_dump_with_default_precision_is_not_dum
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let out = dump_foos(&m).await;
-    check_match("L235", &out, r#"t\.(?:datetime|timestamp)\("created_at"\);"#);
-    check_match("L236", &out, r#"t\.(?:datetime|timestamp)\("updated_at"\);"#);
+    check_match(
+        "L235",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("created_at"\);"#,
+    );
+    check_match(
+        "L236",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("updated_at"\);"#,
+    );
 }
 
 #[tokio::test]
@@ -128,8 +136,16 @@ async fn date_time_precision__test_datetime_precision_with_zero_should_be_dumped
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let out = dump_foos(&m).await;
-    check_match("L254", &out, r#"t\.(?:datetime|timestamp)\("created_at"\)\.precision\(0\);"#);
-    check_match("L255", &out, r#"t\.(?:datetime|timestamp)\("updated_at"\)\.precision\(0\);"#);
+    check_match(
+        "L254",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("created_at"\)\.precision\(0\);"#,
+    );
+    check_match(
+        "L255",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("updated_at"\)\.precision\(0\);"#,
+    );
 }
 
 // ---- known gaps ---------------------------------------------------------------------------

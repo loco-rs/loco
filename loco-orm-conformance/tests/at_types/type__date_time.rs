@@ -14,7 +14,9 @@ async fn type__date_time__test_datetime_seconds_precision_applied_to_timestamp()
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let reloaded = Task::find(p.id, &tx).await.unwrap_or_else(|e| panic!("find: {e}"));
+    let reloaded = Task::find(p.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
     let (Some(created), Some(stored)) = (p.starting, reloaded.starting) else {
         panic!("starting is unset");
     };

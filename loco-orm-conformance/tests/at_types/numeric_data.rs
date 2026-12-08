@@ -19,7 +19,11 @@ impl Ser for Kind {
 /// The Ruby class of a numeric column value: a decimal with no fractional digits is an
 /// Integer (`attribute :world_population, :big_integer`), any other is a BigDecimal.
 fn kind_of(d: Decimal) -> Kind {
-    Kind(if d.scale() == 0 { "Integer" } else { "BigDecimal" })
+    Kind(if d.scale() == 0 {
+        "Integer"
+    } else {
+        "BigDecimal"
+    })
 }
 
 #[tokio::test]
@@ -55,8 +59,7 @@ async fn numeric_data__test_numeric_fields() {
         .await;
     check("L25", &saved.is_ok());
     let m1 = NumericData::find_by(
-        NumericData::bank_balance
-            .eq(Decimal::new(158_643, 2))
+        NumericData::bank_balance.eq(Decimal::new(158_643, 2))
             & NumericData::big_bank_balance.eq(Decimal::new(100_023_400_056_795, 2)),
         &tx,
     )

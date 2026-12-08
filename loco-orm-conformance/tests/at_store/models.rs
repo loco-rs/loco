@@ -113,7 +113,11 @@ loco_orm_conformance::ser_model!(StoreUser);
 impl Settings {
     /// `def color=(value)`: a colour outside the list is `"blue"`, then `super` stores it.
     pub fn with_color(mut self, value: &str) -> Self {
-        let value = if ["black", "red", "green", "blue"].contains(&value) { value } else { "blue" };
+        let value = if ["black", "red", "green", "blue"].contains(&value) {
+            value
+        } else {
+            "blue"
+        };
         self.color = Some(value.to_owned());
         self
     }
@@ -153,7 +157,10 @@ impl StoreUser {
         self.json_data.clone().map(|j| j.0).unwrap_or_default()
     }
     pub fn json_data_empty_doc(&self) -> JsonDataEmpty {
-        self.json_data_empty.clone().map(|j| j.0).unwrap_or_default()
+        self.json_data_empty
+            .clone()
+            .map(|j| j.0)
+            .unwrap_or_default()
     }
     /// `store :params` initializes the store when the column is `NULL`.
     pub fn params_doc(&self) -> Params {
@@ -162,7 +169,9 @@ impl StoreUser {
 
     /// `def color; super || "red"; end`.
     pub fn color(&self) -> String {
-        self.settings_doc().color.unwrap_or_else(|| "red".to_owned())
+        self.settings_doc()
+            .color
+            .unwrap_or_else(|| "red".to_owned())
     }
     pub fn homepage(&self) -> Option<String> {
         self.settings_doc().homepage
@@ -214,14 +223,24 @@ pub async fn john(tx: &impl Primary) -> StoreUser {
     StoreUser::new()
         .name("John Doe")
         .settings(Json(Settings::default().with_color("black")))
-        .parent(Json(Parent { name: Some("Quinn".into()), birthday: None }))
+        .parent(Json(Parent {
+            name: Some("Quinn".into()),
+            birthday: None,
+        }))
         .spouse(Json(Spouse {
             name: Some("Dallas".into()),
             birthday: Some("1997-11-1".into()),
         }))
-        .preferences(Json(Preferences { remember_login: Some(true) }))
-        .json_data(Json(JsonData { height: Some("tall".into()), ..JsonData::default() }))
-        .json_data_empty(Json(JsonDataEmpty { is_a_good_guy: Some(true) }))
+        .preferences(Json(Preferences {
+            remember_login: Some(true),
+        }))
+        .json_data(Json(JsonData {
+            height: Some("tall".into()),
+            ..JsonData::default()
+        }))
+        .json_data_empty(Json(JsonDataEmpty {
+            is_a_good_guy: Some(true),
+        }))
         .create(tx)
         .await
         .expect("john")

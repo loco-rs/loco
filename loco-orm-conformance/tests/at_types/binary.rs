@@ -14,7 +14,9 @@ async fn binary__test_mixed_encoding() {
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let binary = Binary::find(binary.id, &tx).await.unwrap_or_else(|e| panic!("find: {e}"));
+    let binary = Binary::find(binary.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
     check("L16", &binary.data);
     check("L20", &binary.name);
 }
@@ -45,7 +47,9 @@ async fn binary__test_load_save() {
             .unwrap_or_else(|e| panic!("create: {e}"));
         check(&format!("L32#{n}"), &bin.data);
         check(&format!("L35#{n}"), &bin.data);
-        let reloaded = Binary::find(bin.id, &tx).await.unwrap_or_else(|e| panic!("find: {e}"));
+        let reloaded = Binary::find(bin.id, &tx)
+            .await
+            .unwrap_or_else(|e| panic!("find: {e}"));
         check(&format!("L37#{n}"), &reloaded.data);
     }
 }

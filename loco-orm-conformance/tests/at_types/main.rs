@@ -4,11 +4,11 @@
 //! manifest row, named exactly after its id. See PORTING.md.
 #![allow(non_snake_case)]
 
-mod date_time_precision;
-mod time_precision;
-mod date_time;
-mod boolean;
-mod types;
-mod type__date_time;
 mod binary;
+mod boolean;
+mod date_time;
+mod date_time_precision;
 mod numeric_data;
+mod time_precision;
+mod type__date_time;
+mod types;

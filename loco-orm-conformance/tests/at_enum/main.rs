@@ -4,4 +4,3 @@
 mod enum_test;
 mod gaps;
 mod models;
-mod scratch;
