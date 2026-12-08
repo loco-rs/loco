@@ -5050,7 +5050,7 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
 `MissingAttributeError`. `select_partial` is that read, typed: the rows are `Partial<M>`.
 
-```rust
+```rust,ignore
 let rows = post.related(Post::comments)
     .order_by(Comment::id.asc())
     .select_partial((Comment::id, Comment::body))      // columns of Comment only, up to 8
@@ -5072,7 +5072,7 @@ the query's columns and conditions still name `posts.col`. `merge` carries it, a
 different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
 twice is kept once.
 
-```rust
+```rust,ignore
 let ids = Post::filter(Post::tags_count.gt(1))
     .merge(Post::query().from_cte(&tagged))
     .select(Post::title).all(&db).await?;
