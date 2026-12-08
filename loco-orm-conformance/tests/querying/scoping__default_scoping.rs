@@ -1451,19 +1451,6 @@ mod r3 {
     }
 
     #[tokio::test]
-    async fn scoping__default_scoping__test_unscope_merging() {
-        // The values are `merged.where_clause`, an opaque Active Record object (`__opaque`):
-        // nothing to compare. The behaviour (a merged query's `unscope` empties the left side's
-        // conditions) is covered by `loco-orm/tests/r3_features.rs`.
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
-    }
-
-    #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
         // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
         // default scope cannot narrow the select list (`scope-select`).
@@ -1485,18 +1472,6 @@ mod r3 {
             return;
         }
         unreachable!("known gap: scope-select");
-    }
-
-    #[tokio::test]
-    async fn scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated(
-    ) {
-        // The value is the class of `where_clause.ast`, an Arel node (`Arel::Nodes::Equality`).
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
     }
 
     #[tokio::test]
