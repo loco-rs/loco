@@ -16,12 +16,24 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::model::{Keyed, Record, Writable};
 use crate::query::{fetch_models, Query};
-use crate::types::{SqlType, Timestamp};
+use crate::model::Column;
+use crate::types::{CompositeKey, SqlType, Timestamp};
+use std::marker::PhantomData;
 use crate::write::{Changes, ManyRows};
 
 /// The message Rails raises when a query with an order is batched and the order would be
 /// ignored.
-const ORDER_IGNORED: &str = "Scoped order is ignored, it's forced to be batch order.";
+const ORDER_IGNORED: &str = "Scoped order is ignored, use :cursor with :order to configure custom order.";
+
+/// A batch walk drops the query's own order: fail when asked to (`error_on_ignore`), else
+/// log a warning (Rails `act_on_ignored_order`).
+pub(crate) fn act_on_ignored_order(error_on_ignore: bool) -> Result<()> {
+    if error_on_ignore {
+        return Err(Error::Configuration(ORDER_IGNORED.to_owned()));
+    }
+    tracing::warn!(target: "loco_orm::batches", "{ORDER_IGNORED}");
+    Ok(())
+}
 
 /// Which way the key is walked (Rails' `order: :asc | :desc`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,6 +52,16 @@ pub struct Batch<M: Keyed> {
     relation: Query<M>,
     rows: Option<Vec<M>>,
     len: u64,
+}
+
+impl<M: Keyed> std::fmt::Debug for Batch<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Batch")
+            .field("model", &M::NAME)
+            .field("len", &self.len)
+            .field("loaded", &self.rows.is_some())
+            .finish()
+    }
 }
 
 impl<M: Keyed> Batch<M> {
@@ -87,17 +109,91 @@ impl<M: Keyed> Batch<M> {
     }
 }
 
-/// A walk over a query in key order, `of` rows at a time. Built by [`Query::in_batches`].
+/// The column or columns a batch walk is ordered and bounded by (Rails' `cursor:`): the
+/// model's key by default ([`PrimaryKey`]), or a typed column (`Post::id`), or a tuple of two to
+/// four columns (`(Post::author_id, Post::id)`) whose values `start` / `finish` then take as a
+/// tuple. A cursor other than the key must be unique: it covers the primary key or a full
+/// (non-partial) unique index, or the walk fails with `Error::Configuration`.
+pub trait Cursor<M: Keyed>: Sized {
+    /// The value of the cursor: one column's type, or the tuple of the columns' types.
+    type Key: SqlType + std::fmt::Debug;
+    /// Whether this is the model's own key.
+    const PRIMARY: bool = false;
+    /// The cursor's column names, in cursor order.
+    #[doc(hidden)]
+    fn columns() -> Vec<&'static str>;
+    /// The cursor value of a loaded row, when the cursor is the key.
+    #[doc(hidden)]
+    fn of_row(_row: &M) -> Option<Self::Key> {
+        None
+    }
+}
+
+/// The default cursor: the model's primary key.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PrimaryKey;
+
+impl<M: Keyed> Cursor<M> for PrimaryKey {
+    type Key = M::Key;
+    const PRIMARY: bool = true;
+    fn columns() -> Vec<&'static str> {
+        M::KEY_COLUMNS.to_vec()
+    }
+    fn of_row(row: &M) -> Option<M::Key> {
+        Some(row.key())
+    }
+}
+
+impl<M: Keyed, C: Column<Model = M>> Cursor<M> for C
+where
+    C::Type: std::fmt::Debug,
+{
+    type Key = C::Type;
+    fn columns() -> Vec<&'static str> {
+        vec![C::NAME]
+    }
+}
+
+macro_rules! tuple_cursor {
+    ($(($($c:ident),+)),+) => {$(
+        impl<M: Keyed, $($c: Column<Model = M>),+> Cursor<M> for ($($c,)+)
+        where
+            $($c::Type: std::fmt::Debug,)+
+        {
+            type Key = CompositeKey<($($c::Type,)+)>;
+            fn columns() -> Vec<&'static str> {
+                vec![$($c::NAME),+]
+            }
+        }
+    )+};
+}
+tuple_cursor!((A, B), (A, B, C), (A, B, C, D));
+
+/// A walk over a query in cursor order, `of` rows at a time. Built by [`Query::in_batches`].
 #[must_use]
-pub struct InBatches<M: Keyed, S, L> {
+pub struct InBatches<M: Keyed, S, L, C: Cursor<M> = PrimaryKey> {
     query: Query<M, S, L>,
     of: u64,
-    start: Option<M::Key>,
-    finish: Option<M::Key>,
+    start: Option<C::Key>,
+    finish: Option<C::Key>,
+    cursor: PhantomData<C>,
     load: bool,
     use_ranges: Option<bool>,
-    order: BatchOrder,
-    error_on_ignore: bool,
+    /// One direction for every key column, or one per column (Rails `order: [:asc, :desc]`).
+    orders: Vec<BatchOrder>,
+    /// `None`: the `Db`'s `error_on_ignored_order` default.
+    error_on_ignore: Option<bool>,
+}
+
+/// Which bound of the key a cursor condition states.
+#[derive(Clone, Copy)]
+enum Bound {
+    /// Past a key already handed over: `>` (descending `<`).
+    After,
+    /// From a key, inclusive: `>=` (descending `<=`), Rails' `start:`.
+    From,
+    /// Up to a key, inclusive: `<=` (descending `>=`), Rails' `finish:` and a range's end.
+    Through,
 }
 
 impl<M: Keyed, S, L> Query<M, S, L> {
@@ -114,25 +210,26 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             finish: None,
             load: false,
             use_ranges: None,
-            order: BatchOrder::Asc,
-            error_on_ignore: false,
+            orders: vec![BatchOrder::Asc],
+            error_on_ignore: None,
+            cursor: PhantomData,
         }
     }
 }
 
-impl<M: Keyed, S, L> InBatches<M, S, L> {
+impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
     /// The batch size (`batch_size`).
     pub const fn batch_size(&self) -> u64 {
         self.of
     }
 
     /// The first key walked, inclusive (`start:`).
-    pub fn start_at(&self) -> Option<&M::Key> {
+    pub fn start_at(&self) -> Option<&C::Key> {
         self.start.as_ref()
     }
 
     /// The last key walked, inclusive (`finish:`).
-    pub fn finish_at(&self) -> Option<&M::Key> {
+    pub fn finish_at(&self) -> Option<&C::Key> {
         self.finish.as_ref()
     }
 
@@ -145,13 +242,13 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 
     /// Start at this key, inclusive (`start:`).
-    pub fn start(mut self, key: impl Into<M::Key>) -> Self {
+    pub fn start(mut self, key: impl Into<C::Key>) -> Self {
         self.start = Some(key.into());
         self
     }
 
     /// End at this key, inclusive (`finish:`).
-    pub fn finish(mut self, key: impl Into<M::Key>) -> Self {
+    pub fn finish(mut self, key: impl Into<C::Key>) -> Self {
         self.finish = Some(key.into());
         self
     }
@@ -170,30 +267,96 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         self
     }
 
-    /// Walk the key in this direction (`order:`).
-    pub const fn order(mut self, order: BatchOrder) -> Self {
-        self.order = order;
+    /// Walk every key column in this direction (`order: :desc`).
+    pub fn order(mut self, order: BatchOrder) -> Self {
+        self.orders = vec![order];
+        self
+    }
+
+    /// Walk each key column of a composite key in its own direction
+    /// (`order: [:asc, :desc]`): one direction per key column, or the walk fails with
+    /// `Error::Configuration` (Rails: ":order must be :asc or :desc or an array consisting
+    /// of :asc or :desc").
+    pub fn orders(mut self, orders: impl IntoIterator<Item = BatchOrder>) -> Self {
+        self.orders = orders.into_iter().collect();
         self
     }
 
     /// Fail with `Error::Configuration` ("Scoped order is ignored") when the query has an
     /// order of its own, instead of dropping it (`error_on_ignore: true`).
     pub const fn error_on_ignore(mut self, error: bool) -> Self {
-        self.error_on_ignore = error;
+        self.error_on_ignore = Some(error);
         self
     }
 
-    fn key_node() -> Node {
-        crate::model::key_node::<M>()
+    /// Walk by these columns instead of the key (`cursor: [:author_id, :id]`): one typed column
+    /// or a tuple of two to four, whose values `start` and `finish` then take. The columns must
+    /// include the primary key or cover a unique, non-partial index, or the walk fails with
+    /// `Error::Configuration` (":cursor must include a primary key or other unique column(s)").
+    /// Bounds set before the call are dropped, being values of another cursor.
+    pub fn cursor<C2: Cursor<M>>(self, _columns: C2) -> InBatches<M, S, L, C2> {
+        InBatches {
+            query: self.query,
+            of: self.of,
+            start: None,
+            finish: None,
+            cursor: PhantomData,
+            load: self.load,
+            use_ranges: self.use_ranges,
+            orders: self.orders,
+            error_on_ignore: self.error_on_ignore,
+        }
     }
 
-    /// `key <op> value` where the operator follows the walk direction.
-    fn cursor(&self, op_asc: BinOp, op_desc: BinOp, key: &M::Key) -> Node {
-        let op = match self.order {
-            BatchOrder::Asc => op_asc,
-            BatchOrder::Desc => op_desc,
+    /// The direction of each key column, one per column.
+    fn directions(&self) -> Result<Vec<BatchOrder>> {
+        match self.orders.as_slice() {
+            [one] => Ok(vec![*one; C::columns().len()]),
+            many if many.len() == C::columns().len() => Ok(many.to_vec()),
+            _ => Err(Error::Configuration(
+                ":order must be :asc or :desc or an array consisting of :asc or :desc, one per key column"
+                    .to_owned(),
+            )),
+        }
+    }
+
+    /// The condition on the key at `bound`, Rails' `batch_condition`: for one column
+    /// `key <op> ?`; for a composite key the chain `a > ? OR a = ? AND b >= ?`, strict on every
+    /// column but the last, each column compared in its own direction.
+    fn bound_node(&self, bound: Bound, key: &C::Key, directions: &[BatchOrder]) -> Node {
+        let binds = match key.to_bind() {
+            crate::types::Bind::Row(items) => items,
+            one => vec![one],
         };
-        Self::key_node().binary(op, Node::Bind(key.to_bind()))
+        let mut columns: Vec<(Node, crate::types::Bind, BinOp, BinOp)> = C::columns()
+            .iter()
+            .zip(binds)
+            .zip(directions)
+            .map(|((column, bind), order)| {
+                let desc = *order == BatchOrder::Desc;
+                let (strict, inclusive) = match (bound, desc) {
+                    (Bound::After, false) => (BinOp::Gt, BinOp::Gt),
+                    (Bound::After, true) => (BinOp::Lt, BinOp::Lt),
+                    (Bound::From, false) => (BinOp::Gt, BinOp::Ge),
+                    (Bound::From, true) => (BinOp::Lt, BinOp::Le),
+                    (Bound::Through, false) => (BinOp::Lt, BinOp::Le),
+                    (Bound::Through, true) => (BinOp::Gt, BinOp::Ge),
+                };
+                (Node::column(M::TABLE, column), bind, strict, inclusive)
+            })
+            .collect();
+        let (column, bind, _, inclusive) = match columns.pop() {
+            Some(last) => last,
+            None => return Node::Bind(crate::types::Bind::Bool(true)),
+        };
+        let mut node = column.binary(inclusive, Node::Bind(bind));
+        while let Some((column, bind, strict, _)) = columns.pop() {
+            node = column
+                .clone()
+                .binary(strict, Node::Bind(bind.clone()))
+                .or(column.binary(BinOp::Eq, Node::Bind(bind)).and(node));
+        }
+        node
     }
 
     /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
@@ -202,15 +365,22 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         db: &E,
         mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
     ) -> Result<u64> {
-        if self.error_on_ignore && !self.query.ast.order.is_empty() {
-            return Err(Error::Configuration(ORDER_IGNORED.to_owned()));
+        if !self.query.ast.order.is_empty() {
+            let default = db.__hooks().is_some_and(|h| h.error_on_ignored_order());
+            act_on_ignored_order(self.error_on_ignore.unwrap_or(default))?;
+        }
+        let directions = self.directions()?;
+        if !C::PRIMARY {
+            check_cursor::<M, E>(&C::columns(), db).await?;
         }
         let original = self.query.ast.clone();
         let empty_scope = original == Query::<M>::new().into_ast();
-        let ranges = match self.use_ranges {
-            Some(ranges) => ranges,
-            None => empty_scope,
-        };
+        // A cursor other than the key has no `key IN (..)` form: its batches are ranges.
+        let ranges = !C::PRIMARY
+            || match self.use_ranges {
+                Some(ranges) => ranges,
+                None => empty_scope,
+            };
         let mut remaining = original.limit;
         if remaining == Some(0) {
             return Ok(0);
@@ -225,48 +395,72 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         relation.offset = None;
         relation.limit = Some(batch_limit);
         // Every key column in turn: SQLite has no row value in `ORDER BY`.
-        relation.order = M::KEY_COLUMNS
+        relation.order = C::columns()
             .iter()
-            .map(|column| OrderAst {
+            .zip(&directions)
+            .map(|(column, order)| OrderAst {
                 expr: Node::column(M::TABLE, column),
-                desc: self.order == BatchOrder::Desc,
+                desc: *order == BatchOrder::Desc,
                 nulls: None,
             })
             .collect();
         relation.skip_cache = true;
         if let Some(start) = &self.start {
-            relation.and_filter(self.cursor(BinOp::Ge, BinOp::Le, start));
+            relation.and_filter(self.bound_node(Bound::From, start, &directions));
         }
         if let Some(finish) = &self.finish {
-            relation.and_filter(self.cursor(BinOp::Le, BinOp::Ge, finish));
+            relation.and_filter(self.bound_node(Bound::Through, finish, &directions));
         }
         let mut current = relation.clone();
         let mut batches = 0;
         loop {
             let size;
-            let last: Option<M::Key>;
+            let last: Option<C::Key>;
             let yielded: Batch<M>;
             if self.load {
                 let rows = fetch_models::<M, E>(current.clone(), db).await?;
-                let keys: Vec<M::Key> = rows.iter().map(Keyed::key).collect();
-                size = keys.len() as u64;
-                last = keys.last().cloned();
-                yielded = Batch {
-                    relation: self.in_relation(&original, &keys),
-                    rows: Some(rows),
-                    len: size,
-                };
+                size = rows.len() as u64;
+                let keys: Option<Vec<C::Key>> = rows.iter().map(C::of_row).collect();
+                match keys {
+                    Some(keys) => {
+                        last = keys.last().cloned();
+                        yielded = Batch {
+                            relation: self.in_relation(&original, &keys),
+                            rows: Some(rows),
+                            len: size,
+                        };
+                    }
+                    None => {
+                        // A cursor other than the key: its last value is one more read.
+                        let mut peek = current.clone();
+                        peek.limit = Some(1);
+                        peek.offset = Some(size.saturating_sub(1));
+                        last = if size == 0 {
+                            None
+                        } else {
+                            pluck_cursor::<M, C, E>(peek, db).await?.pop()
+                        };
+                        yielded = Batch {
+                            relation: last.as_ref().map_or_else(
+                                || self.in_relation(&original, &[]),
+                                |last| self.range_relation(&current, last, &directions),
+                            ),
+                            rows: Some(rows),
+                            len: size,
+                        };
+                    }
+                }
             } else if ranges {
                 // The last key of the batch: `LIMIT 1 OFFSET size-1`.
                 let want = remaining.map_or(batch_limit, |r| r.min(batch_limit));
                 let mut peek = current.clone();
                 peek.limit = Some(1);
                 peek.offset = Some(want - 1);
-                let mut found = pluck_keys::<M, E>(peek, db).await?.pop();
+                let mut found = pluck_cursor::<M, C, E>(peek, db).await?.pop();
                 let mut got = want;
                 if found.is_none() {
                     // At most one more, shorter, batch: read it whole.
-                    let keys = pluck_keys::<M, E>(current.clone(), db).await?;
+                    let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
                     got = keys.len() as u64;
                     found = keys.last().cloned();
                 }
@@ -275,13 +469,13 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
                 yielded = Batch {
                     relation: last.as_ref().map_or_else(
                         || self.in_relation(&original, &[]),
-                        |last| self.range_relation(&current, last),
+                        |last| self.range_relation(&current, last, &directions),
                     ),
                     rows: None,
                     len: size,
                 };
             } else {
-                let keys = pluck_keys::<M, E>(current.clone(), db).await?;
+                let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
                 size = keys.len() as u64;
                 last = keys.last().cloned();
                 yielded = Batch {
@@ -311,16 +505,21 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
             }
             let Some(last) = last else { break };
             current = relation.clone();
-            current.and_filter(self.cursor(BinOp::Gt, BinOp::Lt, &last));
+            current.and_filter(self.bound_node(Bound::After, &last, &directions));
         }
         Ok(batches)
     }
 
     /// `key > previous AND key <= last` (descending: `<` and `>=`), over the query's own
     /// conditions, with no order and no limit.
-    fn range_relation(&self, current: &SelectAst, last: &M::Key) -> Query<M> {
+    fn range_relation(
+        &self,
+        current: &SelectAst,
+        last: &C::Key,
+        directions: &[BatchOrder],
+    ) -> Query<M> {
         let mut ast = current.clone();
-        ast.and_filter(self.cursor(BinOp::Le, BinOp::Ge, last));
+        ast.and_filter(self.bound_node(Bound::Through, last, directions));
         ast.order.clear();
         ast.limit = None;
         ast.offset = None;
@@ -329,26 +528,50 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 
     /// `key IN (keys)` in place of the query's own conditions on the key (Rails `rewhere`).
-    fn in_relation(&self, original: &SelectAst, keys: &[M::Key]) -> Query<M> {
+    fn in_relation(&self, original: &SelectAst, keys: &[C::Key]) -> Query<M> {
         let mut ast = original.clone();
         if let Some(filter) = ast.filter.take() {
             let mut kept = Some(filter);
-            for column in M::KEY_COLUMNS {
+            for column in C::columns() {
                 kept = kept.and_then(|f| f.without_conditions_on(M::TABLE, column));
             }
             ast.filter = kept;
         }
         // One key reads `key = ?`, as Rails writes a one-element `IN`.
         // (A composite key reads `(a = ? AND b = ?) OR ..`: SQLite has no row-value `IN` list.)
-        ast.and_filter(match keys {
-            [only] => crate::model::key_filter::<M>(only),
-            _ => crate::model::keys_filter::<M>(keys.iter()),
-        });
+        ast.and_filter(Self::cursor_filter(keys));
         ast.order.clear();
         ast.limit = None;
         ast.offset = None;
         ast.skip_cache = false;
         Query::from_ast(ast)
+    }
+
+    /// The rows with one of these cursor values: `col = ?`, `col IN (..)`, or for several
+    /// columns `(a = ? AND b = ?) OR (..)`.
+    fn cursor_filter(keys: &[C::Key]) -> Node {
+        let columns = C::columns();
+        let equal = |key: &C::Key| -> Node {
+            let binds = match key.to_bind() {
+                crate::types::Bind::Row(items) => items,
+                one => vec![one],
+            };
+            columns
+                .iter()
+                .zip(binds)
+                .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+                .reduce(|all, next| all.binary(BinOp::And, next))
+                .unwrap_or(Node::Bind(crate::types::Bind::Bool(true)))
+        };
+        match (columns.as_slice(), keys) {
+            ([_], [only]) => equal(only),
+            ([column], many) => Node::In {
+                expr: Box::new(Node::column(M::TABLE, column)),
+                list: many.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                negated: false,
+            },
+            _ => crate::load::balanced_or(keys.iter().map(equal).collect()),
+        }
     }
 
     /// Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`).
@@ -415,7 +638,7 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 }
 
-impl<M: Keyed + Writable, S, L> InBatches<M, S, L> {
+impl<M: Keyed + Writable, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
     /// One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`).
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
     where
@@ -493,27 +716,48 @@ impl<M: Keyed + Writable, S, L> InBatches<M, S, L> {
     }
 }
 
-/// The keys of the rows `ast` selects, in its order.
-async fn pluck_keys<M: Keyed, E: Executor>(mut ast: SelectAst, db: &E) -> Result<Vec<M::Key>> {
+/// The cursor values of the rows `ast` selects, in its order.
+async fn pluck_cursor<M: Keyed, C: Cursor<M>, E: Executor>(
+    mut ast: SelectAst,
+    db: &E,
+) -> Result<Vec<C::Key>> {
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    ast.columns = crate::model::key_select_columns::<M>();
+    let columns = C::columns();
+    ast.columns = columns.iter().map(|c| Node::column(M::TABLE, c)).collect();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
-        match <M::Key as SqlType>::decode(row, 0) {
+        match <C::Key as SqlType>::decode(row, 0) {
             Ok(Some(key)) => out.push(key),
             Ok(None) => {
-                return Err(
-                    Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMNS[0])
-                );
+                return Err(Error::decode(0, "NULL cursor value").in_column(M::NAME, columns[0]));
             }
-            Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
+            Err(e) => return Err(e.in_column(M::NAME, columns[0])),
         }
     }
     Ok(out)
+}
+
+/// Rails' `ensure_valid_options_for_batching!`: a cursor other than the key must hold the
+/// primary key or cover a full unique index, or the walk is not repeatable.
+async fn check_cursor<M: Keyed, E: Executor>(columns: &[&'static str], db: &E) -> Result<()> {
+    if M::KEY_COLUMNS.iter().all(|key| columns.contains(key)) {
+        return Ok(());
+    }
+    let indexes = crate::write::unique_index_columns::<M, E>(db).await?;
+    let covered = indexes
+        .iter()
+        .any(|index| !index.is_empty() && index.iter().all(|c| columns.contains(&c.as_str())));
+    if covered {
+        Ok(())
+    } else {
+        Err(Error::Configuration(
+            ":cursor must include a primary key or other unique column(s)".to_owned(),
+        ))
+    }
 }
 
 /// In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no
@@ -553,4 +797,135 @@ where
         out.push(it.by_ref().take(of).collect());
     }
     out
+}
+
+/// Order two key components (Rails sorts a loaded relation by the cursor columns).
+fn component_cmp(a: &crate::types::Bind, b: &crate::types::Bind) -> std::cmp::Ordering {
+    use crate::types::Bind as B;
+    match (a, b) {
+        (B::Bool(a), B::Bool(b)) => a.cmp(b),
+        (B::I16(a), B::I16(b)) => a.cmp(b),
+        (B::I32(a), B::I32(b)) => a.cmp(b),
+        (B::I64(a), B::I64(b)) => a.cmp(b),
+        (B::F32(a), B::F32(b)) => a.total_cmp(b),
+        (B::F64(a), B::F64(b)) => a.total_cmp(b),
+        (B::Text(a), B::Text(b)) => a.cmp(b),
+        (B::Timestamp(a), B::Timestamp(b)) => a.cmp(b),
+        (B::NaiveDateTime(a), B::NaiveDateTime(b)) => a.cmp(b),
+        (B::Date(a), B::Date(b)) => a.cmp(b),
+        (B::Time(a), B::Time(b)) => a.cmp(b),
+        (B::Uuid(a), B::Uuid(b)) => a.cmp(b),
+        (B::Decimal(a), B::Decimal(b)) => a.cmp(b),
+        _ => std::cmp::Ordering::Equal,
+    }
+}
+
+/// [`loaded_batches`] for a composite key walked with a direction per key column
+/// (`order: [:desc, :asc]`): rows are sorted column by column, each in its own direction,
+/// filtered to `start..=finish` (inclusive, in walk order), and cut into slices of `of`.
+/// `orders` is one direction for every column or one per key column.
+pub fn loaded_batches_by<M: Keyed>(
+    mut rows: Vec<M>,
+    of: u64,
+    start: Option<&M::Key>,
+    finish: Option<&M::Key>,
+    orders: &[BatchOrder],
+) -> Vec<Vec<M>> {
+    use std::cmp::Ordering;
+    let parts = |key: &M::Key| match key.to_bind() {
+        crate::types::Bind::Row(items) => items,
+        one => vec![one],
+    };
+    let direction = |i: usize| match orders {
+        [one] => *one,
+        many => many.get(i).copied().unwrap_or_default(),
+    };
+    // The walk-order comparison of two keys.
+    let walk = |a: &M::Key, b: &M::Key| {
+        let (a, b) = (parts(a), parts(b));
+        for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+            let ord = component_cmp(x, y);
+            let ord = if direction(i) == BatchOrder::Desc { ord.reverse() } else { ord };
+            if ord != Ordering::Equal {
+                return ord;
+            }
+        }
+        Ordering::Equal
+    };
+    rows.retain(|r| {
+        let key = r.key();
+        start.is_none_or(|s| walk(&key, s) != Ordering::Less)
+            && finish.is_none_or(|f| walk(&key, f) != Ordering::Greater)
+    });
+    rows.sort_by(|a, b| walk(&a.key(), &b.key()));
+    let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
+    let mut out = Vec::new();
+    let mut it = rows.into_iter().peekable();
+    while it.peek().is_some() {
+        out.push(it.by_ref().take(of).collect());
+    }
+    out
+}
+
+/// A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is
+/// taken, so no statement can be sent. Built by [`Loaded::in_batches`]; `None` there when the
+/// relation is not loaded (it then walks the database with [`Query::in_batches`]).
+#[must_use]
+pub struct LoadedBatches<'a, M: Keyed> {
+    rows: &'a [M],
+    of: u64,
+    start: Option<M::Key>,
+    finish: Option<M::Key>,
+    orders: Vec<BatchOrder>,
+}
+
+impl<M: Keyed + Clone> LoadedBatches<'_, M> {
+    /// Start at this key, inclusive (`start:`), in walk order.
+    pub fn start(mut self, key: impl Into<M::Key>) -> Self {
+        self.start = Some(key.into());
+        self
+    }
+
+    /// End at this key, inclusive (`finish:`), in walk order.
+    pub fn finish(mut self, key: impl Into<M::Key>) -> Self {
+        self.finish = Some(key.into());
+        self
+    }
+
+    /// Walk every key column in this direction (`order:`).
+    pub fn order(mut self, order: BatchOrder) -> Self {
+        self.orders = vec![order];
+        self
+    }
+
+    /// One direction per key column (`order: [:desc, :asc]`).
+    pub fn orders(mut self, orders: impl IntoIterator<Item = BatchOrder>) -> Self {
+        self.orders = orders.into_iter().collect();
+        self
+    }
+
+    /// The batches, each a slice of at most `of` rows.
+    pub fn all(self) -> Vec<Vec<M>> {
+        loaded_batches_by(
+            self.rows.to_vec(),
+            self.of,
+            self.start.as_ref(),
+            self.finish.as_ref(),
+            &self.orders,
+        )
+    }
+}
+
+impl<T: Keyed> crate::query::Loaded<T> {
+    /// Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded
+    /// relation). `None` when the rows are not loaded.
+    pub fn in_batches(&self, of: u64) -> Option<LoadedBatches<'_, T>> {
+        self.is_loaded().then(|| LoadedBatches {
+            rows: self.records(),
+            of,
+            start: None,
+            finish: None,
+            orders: vec![BatchOrder::Asc],
+        })
+    }
 }

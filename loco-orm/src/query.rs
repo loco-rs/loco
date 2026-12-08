@@ -4,6 +4,7 @@
 mod alias;
 mod batches;
 mod compose;
+pub(crate) mod disabled;
 mod load_async;
 mod loaded;
 pub use loaded::Loaded;
@@ -16,7 +17,9 @@ pub(crate) use merge::merge_terms;
 mod scoping;
 pub use scoping::Scoped;
 
-pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
+pub use batches::{
+    loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches, PrimaryKey,
+};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
@@ -102,7 +105,11 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
 }
 
 /// Run a select whose columns are the model's and decode the rows.
-pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
+pub(crate) async fn fetch_models<M: Model, E: Executor>(
+    mut ast: SelectAst,
+    db: &E,
+) -> Result<Vec<M>> {
+    let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
@@ -112,12 +119,17 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
-    Ok(out)
+    db.__instantiated(M::NAME, rows.len());
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
 }
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(0);
     }
@@ -150,6 +162,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     keep_columns: bool,
     db: &E,
 ) -> Result<bool> {
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(false);
     }
@@ -774,6 +787,63 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The database's plan for this query (Rails `relation.explain`): `EXPLAIN for: <sql>
+    /// [[bind, value], ..]` and a newline, then the plan the database gives for the statement
+    /// the query sends. SQLite answers `EXPLAIN QUERY PLAN` (`id|parent|notused|detail` per
+    /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
+    /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
+    pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        let statement = crate::render::select(&self.ast, db.dialect())?;
+        let mut binds = Vec::with_capacity(statement.binds.len());
+        for (i, bind) in statement.binds.iter().enumerate() {
+            let value = bind.to_value().ok_or(Error::Unsupported {
+                feature: "explain over a bound array or row value",
+                dialect: db.dialect(),
+            })?;
+            binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
+        }
+        let sql = statement.sql.to_string();
+        let prefix = match db.dialect() {
+            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
+            crate::exec::Dialect::Postgres => "EXPLAIN ",
+        };
+        let rows = db
+            .__fetch(crate::ast::Statement {
+                sql: format!("{prefix}{sql}").into(),
+                binds: statement.binds,
+                reports: Vec::new(),
+                skip_cache: true,
+                internal: false,
+                asynchronous: false,
+            })
+            .await?;
+        let mut plan = String::new();
+        match db.dialect() {
+            crate::exec::Dialect::Sqlite => {
+                for row in &rows {
+                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
+                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
+                    plan.push_str(&format!(
+                        "{}|{}|{}|{}\n",
+                        int(0)?.unwrap_or_default(),
+                        int(1)?.unwrap_or_default(),
+                        int(2)?.unwrap_or_default(),
+                        detail.unwrap_or_default()
+                    ));
+                }
+            }
+            _ => {
+                let mut lines = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                    lines.push(line.unwrap_or_default());
+                }
+                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
+            }
+        }
+        Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {
@@ -864,6 +934,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.columns = columns;
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
+        db.__instantiated(M::NAME, rows.len());
         let mut parents: Vec<M> = Vec::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut keys: Vec<crate::types::Bind> = Vec::new();
@@ -1095,6 +1166,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
         if self.loads.eager_many() {
             ast.distinct = true;
         }
@@ -1268,9 +1340,11 @@ impl<M: Writable, S, L> Query<M, S, L> {
 
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
-    /// (Rails `find_in_batches`): every batch is its own `SELECT .. WHERE key > last ORDER BY
-    /// key LIMIT size`, so the query's own order is ignored (Rails warns and does the same).
-    /// A limit on the query bounds the total. Answers how many batches ran.
+    /// (Rails `find_in_batches`, which is `in_batches(load: true)`): every batch is its own
+    /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
+    /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
+    /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
+    /// limit on the query bounds the total. Answers how many batches ran.
     pub async fn find_in_batches<E>(
         self,
         size: u64,
@@ -1280,48 +1354,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     where
         E: Executor,
     {
-        let size = size.max(1);
-        let mut remaining = self.ast.limit;
-        let mut base = self.ast;
-        base.limit = None;
-        base.order.clear();
-        // The walk's own statements are never served from, or kept in, the query cache.
-        base.skip_cache = true;
-        let mut after: Option<M::Key> = None;
-        let mut batches = 0;
-        loop {
-            let take = remaining.map_or(size, |r| r.min(size));
-            if take == 0 {
-                break;
-            }
-            let mut ast = base.clone();
-            if let Some(last) = &after {
-                ast.and_filter(
-                    crate::model::key_node::<M>().binary(BinOp::Gt, Node::Bind(last.to_bind())),
-                );
-            }
-            for column in crate::model::key_select_columns::<M>() {
-                ast.order.push(OrderAst {
-                    expr: column,
-                    desc: false,
-                    nulls: None,
-                });
-            }
-            ast.limit = Some(take);
-            let rows = fetch_models::<M, E>(ast, db).await?;
-            let Some(last) = rows.last() else { break };
-            after = Some(last.key());
-            let got = rows.len() as u64;
-            each(rows).await?;
-            batches += 1;
-            if let Some(r) = &mut remaining {
-                *r -= got;
-            }
-            if got < take {
-                break;
-            }
-        }
-        Ok(batches)
+        self.in_batches(size)
+            .load(true)
+            .each(db, async |batch| each(batch.all(db).await?).await)
+            .await
     }
 
     /// [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`).
@@ -1497,6 +1533,18 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        if ast.disabled.is_some() {
+            // A `disable_joins` chain keeps the order of its ids: read the rows, in memory order.
+            let rows = fetch_models::<M, E>(ast, db).await?;
+            return rows
+                .iter()
+                .map(|row| {
+                    row.__key_bind()
+                        .and_then(|(_, bind)| <M::Key as SqlType>::from_bind(&bind))
+                        .ok_or_else(|| Error::decode(0, "NULL primary key"))
+                })
+                .collect();
+        }
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1528,6 +1576,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
 /// The rows a relation reaches from the record with key `key`: the target, joined back
 /// along the links, filtered on the first link's column.
 pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return disabled_related_query::<R>(key);
+    }
     let (chain, first) = crate::load::chain_select::<R>(Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
@@ -1538,6 +1589,26 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
         ast.and_filter(scopes);
     }
     crate::load::apply_scope_shape(&mut ast, &R::hops());
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+}
+
+/// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
+/// last produce when the query runs (`query/disabled.rs`).
+fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    let hops = R::hops();
+    let disabled = crate::load::disabled_joins(&hops, key.to_bind());
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
+    if let Some(last) = disabled.links.last() {
+        ast.order = last.order.clone();
+        ast.distinct = last.distinct;
+    }
+    ast.pending = hops.iter().find_map(|hop| hop.scope.pending);
+    ast.disabled = Some(Box::new(disabled));
     Query {
         ast,
         loads: (),
@@ -1837,7 +1908,8 @@ impl<S, T> Select<S, T> {
     }
 
     /// The rows.
-    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
         if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
@@ -1890,7 +1962,8 @@ impl<S, T> Select<S, T> {
     /// How many of the rows this select returns have a value in its first column
     /// (Rails `limit(4).count(:firm_id)`): the select is counted as it is, limit and
     /// order included, and NULLs are not counted.
-    pub async fn count_values<E: Executor>(self, db: &E) -> Result<i64> {
+    pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         if self.ast.is_empty_set() {
             return Ok(0);
         }

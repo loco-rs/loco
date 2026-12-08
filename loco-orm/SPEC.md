@@ -1069,7 +1069,21 @@ batch. Builder: `start`, `finish`, `order(BatchOrder::Desc)`, `load(bool)`, `use
 unconstrained query batches by range (`SELECT key .. LIMIT 1 OFFSET of-1` finds each end), a
 constrained one by `IN`, as Rails does. Rows already in memory (a Rails `loaded?` relation) are
 sliced with `loaded_batches(rows, of, start, finish, order)`, no statement. The cursor is the
-model's key; a multi-column cursor and composite keys are not provided.
+model's key, one column or a composite key (D236): `orders([Asc, Desc])` gives each key column
+its own direction (`order(o)` is one for all; any other count is `Error::Configuration`), and
+`start` / `finish` / the next-batch bound are Rails' chain `a > ? OR a = ? AND b < ?`, strict on all
+but the last column and each in its column's direction. A walk over a query that has an order logs a
+`tracing` warning (target `loco_orm::batches`), or fails with `error_on_ignore(true)`;
+`loaded_batches_by(rows, of, start, finish, &[Asc, Desc])` slices loaded rows by a direction per
+column. An invalid direction cannot be written (`BatchOrder` is an enum, §12 type-guaranteed:
+batch-order). `cursor(Post::title)` / `cursor((Post::author_id, Post::id))` (D236) walks by typed unique columns
+instead of the key; `start` / `finish` then take the column's value or the tuple of values (the
+arity is the type, so Rails' ":finish must contain one value per cursor column" cannot be written).
+The columns must include the primary key or cover a full unique index read from the schema
+(partial and expression indexes do not count), else `Error::Configuration` with Rails' message.
+`Db::set_error_on_ignored_order(true)` is `ActiveRecord.error_on_ignored_order`: an ordered
+query then fails instead of warning, and a walk's own `error_on_ignore(..)` wins. `find_in_batches`
+is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
@@ -1184,6 +1198,7 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(courses: Course, join_table = "courses_students")]` as `#[has_and_belongs_to_many(..)]` | the join table, named by a string; columns `<this model>_id` and `<target>_id` | many |
 | `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101); `limit`, `offset` and joins read one owner (D121) | as the relation |
 | `#[has_many(mine: Post, scope_with = |q, owner| ..)]` | a scope that reads the owner record (D121); read through `record.related` | as the relation |
+| `#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]` | `through` read one statement per link, no `JOIN` (D231); the links before the last are read when a terminal method runs, the last is the query's own `WHERE key IN (ids)`; an ordered link before an unordered last one orders and limits in memory (Rails `disable_joins: true`); `with(..)` reads one statement per link for every owner; a flag on a plain relation is a compile error | as the relation |
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 
@@ -1456,6 +1471,14 @@ set is `Error::Decode`.
   is gone is `Error::NotFound` unless the preload is written
   `Comment::commentable.optional()`, whose accessor returns `Option<&CommentableRecord>`.
 - Optional reference (D207, guide §109): `#[morph_to(Post, Page)] pub commentable: Option<Commentable>` makes both columns nullable together. A row with both NULL reads `None`; a kind without a key or a key without a kind is `Error::Decode`. `new()` and `change()` take the key enum, a model key, `Some(..)` or `None` (`.commentable(None)` clears both columns); `Comment::commentable.none()` / `.some()` are `id IS NULL` / `id IS NOT NULL` (Rails `where(commentable: nil)` tests the key column only) and `any_of([None, Some(..)])` ORs the kinds with `id IS NULL` (Rails `where(commentable: [nil, a])`). `.with(Comment::commentable)` loads `Option<CommentableRecord>`: NULL, and a target row that is gone, are `None` (the `.optional()` of a required field is not needed). A touch or counter cache skips a `None` side. A polymorphic `has_many`'s `delete` / `clear` with no `dependent` (and `dependent = nullify`) now clears the type column together with the key. `#[has_many(.., as = commentable, dependent = nullify)]` and a has_many's `delete` clear both columns, and require the target's field to be optional (a compile error otherwise).
+- Delegated types (DT, D235, guide §128): `#[delegated_type(entryable(Message, Comment))]` on the model, over the
+  `#[morph_to]` field of that name (`over = field` for another), is Rails' `delegated_type`. The columns are the
+  morph field's; the types must be among its targets (a compile error otherwise). Generated: `<Key>Class` (a
+  fieldless enum: `name()`, `singular()`, `is_<singular>()`, `from_stored`, `build()`), `<Key>Built`,
+  and on the model `<role>_types()`, `<role>_class()`, `<role>_name()`, `build_<role>(class)`, and per type
+  `<plural>()` (the scope), `is_<singular>()`, `<singular>_id()`, `<singular>(db)` (one explicit load) and
+  `Model::DELEGATED: &[DelegatedInfo]`. `#[morph_to(A = "stored", touch = col)]` names the target column that moves
+  with `updated_at` on the old and new target. `#[morph_to(.., no_from)]` skips the `From<Key>` per target, for targets that share a key type (two `Uuid` keys): build the key enum from its variants.
 - Inverse: `#[has_many(comments: Comment, as = commentable)]` on `Post` and on `Page`.
 - Through a polymorphic join: `#[has_many(posts: Post, through = taggings, source =
   taggable, source_type = Post)]`.
@@ -2306,6 +2329,14 @@ renders without running, and its pair equals what the hook sees for the same que
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
 
+**Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
+(`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
+`is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
+-> Option<Duration>` (time spent taking a pooled connection, measured when a hook listens, `None` on a held
+connection). `Db::on_instantiation(Fn(&InstantiationEvent))` is `instantiation.active_record`: `model()`
+and `record_count()` per result set (an eager-load JOIN counts every joined row). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
+like the `no_touching` guards): nothing is ambient.
+
 **Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
 reports `Started { id, kind }` when a transaction or savepoint materializes (its first statement) and
 `Finished { id, kind, outcome: Commit | Rollback | Restart | Incomplete }` when it ends, before its
@@ -2966,6 +2997,24 @@ The inverse of a conditional call does only what the call did (a skipped `add_co
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
 compile-time list, §10.1), a model-level table name affix, schema-qualified table names.
 
+### 10.12 Index and enum renames, extensions, schemas, virtual tables and the rest of the DDL (D239)
+
+| Rails | loco-orm |
+|---|---|
+| `rename_index(t, from, to)`, `t.rename_index` | `rename_index(t, from, to)`: `ALTER INDEX` on PostgreSQL, drop and create on SQLite, so the columns and `WHERE` stay; the inverse swaps the names; an index the table lacks is `Error::Configuration` |
+| `rename_enum(a, to: b)`, `rename_enum_value(e, from:, to:)` (PostgreSQL) | `rename_enum(a, b)`, `rename_enum_value(e, from, to)` (both values required: Rails' two "without from / to" errors do not compile); invert by swapping |
+| `enable_extension`, `disable_extension(.., force: :cascade)`, `create_schema`, `drop_schema` (PostgreSQL) | `enable_extension`, `disable_extension`, `disable_extension_cascade`, `create_schema`, `drop_schema`; `Unsupported` on SQLite; the dump writes `s.enable_extension(..)` |
+| `create_virtual_table(t, :fts5, [..])`, `drop_virtual_table` (SQLite) | `create_virtual_table(t, module, values)`; `drop_virtual_table_with(t, module, values)` is its inverse, a bare `drop_virtual_table(t)` has none |
+| `t.check_constraint(.., validate: false)`, `t.validate_check_constraint`, `t.validate_constraint` | `t.check_not_valid(name, sql)`, `t.validate_check(name)`, `t.validate_constraint(name)` |
+| `add_index(.., include: [..])` (PostgreSQL) | `.include(cols)` on the index builder; `DbIndex::include`; SQLite `Unsupported` |
+| `add_reference(.., type: :string, limit: 2)` | `.key(\|c\| ..)` on the reference builder (as on `morph`) |
+| `create_table(t, as: "SELECT ..")` / `as: relation` | `create_table_as(t, sql)` / `create_table_as_query(t, &query)` |
+| `create_table(t, force: :cascade)` | `create_table_force_cascade(t, \|t\| ..)` (PostgreSQL `CASCADE`; SQLite drops the table alone) |
+| `t.xml` (PostgreSQL) | `t.xml(name)`; SQLite `Unsupported` |
+| `primary_key_prefix_type = :table_name` | `Schema::primary_key_prefix(PrimaryKeyPrefix::TableName)` names the key `t.id()` makes (`testingid`, `testing_id`); the ledger's key stays `version`; a model's key is its declared field (§12.32) |
+| `InvalidMigrationTimestampError`, `timestamped_migrations`, `validate_migration_timestamps` | `Migrator` refuses a version at or past tomorrow's `YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp`; `timestamped_migrations(false)` and `validate_migration_timestamps(false)` turn it off |
+| `migrator.up(&filter)`, `migrator.down(&filter)` | `Migrator::up_matching(\|version, name\| ..)`, `down_matching(..)` |
+
 ## 11. The verb table
 
 Closed list. A public method not in this table is a bug in the implementation or in
@@ -3031,7 +3080,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
-| `explain` | `.explain(&db)` | planned (deferred: explain) |  |
+| `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
@@ -3109,7 +3158,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `dependent:` | `dependent = delete \| nullify \| restrict` | shipped | or database `ON DELETE` |
 | `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | shipped | checked at compile time |
 | STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
-| `delegated_type` | not provided | not provided — an enum column plus `match` |  |
+| `delegated_type :entryable, types: [..]` | `#[delegated_type(entryable(Message, Comment))]` over a `#[morph_to]` field (§5.5, D235) | shipped | the types are the morph field's closed enum; `entryable_class` is a typed `<Key>Class`, `messages` / `is_message` / `message_id` / `message(db)` are generated per type |
 | association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
 
 ### 11.5 What else the types offer
@@ -3127,7 +3176,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | collection reads and writes of an association | HabtmOf, HasManyOf, ThroughManyOf: `collection`, `load` | shipped | |
 | `InsertMany` methods | InsertMany: `on_conflict_ignore` | shipped | |
 | `InsertMany, UpsertOn` methods | InsertMany, UpsertOn: `returning` | shipped | |
-| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `up_to`, `verbose` | shipped | |
+| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_matching`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `timestamped_migrations`, `up_matching`, `up_to`, `validate_migration_timestamps`, `verbose` | shipped | |
 | `Page` methods | Page: `map` | shipped | |
 | `union`, `except`, `joins("AS")`, `with`, `maximum`, `average`, `reorder`, `reverse_order`, `lock` | Query: `all_rows`, `average`, `correlate`, `except`, `for_key_share`, `for_no_key_update`, `intersect`, `join_alias`, `join_alias_from`, `join_as`, `left_join_alias`, `left_join_alias_from`, `left_join_as`, `maximum`, `minimum`, `nth_last`, `recursive_cte`, `recursive_cte_distinct`, `reorder`, `reverse_order`, `scope_for_create`, `skip_query_cache`, `skips_query_cache`, `to_sql_with_binds`, `union`, `union_all`, `unscope_joins`, `unscope_loads`, `widen`, `with_cte`, `without_create_with` | shipped | |
 | `Savepoint` methods | Savepoint: `release`, `rollback_to` | shipped | |
@@ -3190,6 +3239,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 31 | `Model.suppress { .. }`: `save` returns `true` and persists nothing | `db.suppress::<M>()` is an executor; a `create` or `update` through it answers `Err(Error::Suppressed { model })` (D219) | a typed write returns the row it persisted, and cannot claim a row it never wrote; the caller (or a hook) that wants Rails' silent no-op matches the error |
 | 32 | Ruby class inheritance and class attributes: `Class.new(User)`, `class_attribute :signed_id_verifier`, `assert_same` on the object a subclass inherits | none. A model is one struct; a setting that is per model is a value on the pool (`MessageVerifiers::for_model::<M>`), a token definition belongs to the model it is declared for, and STI children are one model (row 27) (D241) | a subclass that inherits and overrides a class-level setting is run-time dispatch over class objects; Loco has no class objects, so it has neither the inheritance nor the object identity to assert |
 | 33 | `signed_id` / `generates_token_for` write Rails' Marshal/JSON message, base64 inside base64, `--` and a SHA1 or SHA256 hex digest, readable by any Rails app with the secret | a Loco envelope: base64url of `{"_rails":{"message","exp","pur"}}`, `--`, hex HMAC-SHA256, constant-time compare (D241) | a token is read only by the pool that wrote it; behaviour (round trip, refusal by reason, expiry, purpose, rotation) is what is shared, the bytes are not |
+| 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
 
 ---
 

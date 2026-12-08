@@ -1,0 +1,15 @@
+error[E0061]: this method takes 3 arguments but 2 arguments were supplied
+  --> tests/ui/mig_migration__command_recorder__test_invert_drop_virtual_table_without_values.rs:11:7
+   |
+11 |     s.drop_virtual_table_with("searchables", "fts5");
+   |       ^^^^^^^^^^^^^^^^^^^^^^^----------------------- argument #3 is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn drop_virtual_table_with<I>(&mut self, name: &str, module: &str, values: I)
+   |            ^^^^^^^^^^^^^^^^^^^^^^^
+help: provide the argument
+   |
+11 |     s.drop_virtual_table_with("searchables", "fts5", /* values */);
+   |                                                    ++++++++++++++

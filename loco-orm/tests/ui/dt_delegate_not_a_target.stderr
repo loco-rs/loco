@@ -1,0 +1,5 @@
+error: `Other` is not a target of `#[morph_to]` on `entryable`: a delegated type reads a closed set the morph field declares
+  --> tests/ui/dt_delegate_not_a_target.rs:15:37
+   |
+15 | #[delegated_type(entryable(Message, Other))]
+   |                                     ^^^^^

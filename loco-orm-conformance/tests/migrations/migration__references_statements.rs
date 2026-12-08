@@ -174,6 +174,50 @@ async fn migration__references_statements__test_create_reference_id_index_even_i
 }
 
 #[tokio::test]
+async fn migration__references_statements__test_does_not_share_options_with_reference_type_column() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.change_table(TABLE, |t| {
+            t.morph("taggable").null().key(|c| {
+                c.small_integer();
+            });
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("morph: {e}"));
+    // `column_exists?(table, :taggable_id, :integer, limit: 2)`: a two-byte integer.
+    let id = m.catalog().column(TABLE, "taggable_id").await;
+    let two_bytes = id.is_some_and(|c| c.sql_type.to_lowercase().contains("smallint"));
+    check("L70", &two_bytes);
+    let kind = m.catalog().column(TABLE, "taggable_type").await;
+    let string = kind.as_ref().is_some_and(|c| {
+        let t = c.sql_type.to_lowercase();
+        t.contains("char") || t.contains("text")
+    });
+    check("L71", &string);
+    // `assert_not column_exists?(.., :string, limit: 2)`: the type column has no limit.
+    let limited = kind.is_some_and(|c| c.sql_type.contains("(2)"));
+    check("L72", &limited);
+}
+
+#[tokio::test]
+async fn migration__references_statements__test_creates_reference_id_with_specified_type() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_reference(TABLE, "user_id", "users")
+            .null()
+            .foreign_key(false)
+            .key(|c| {
+                c.string();
+            });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference: {e}"));
+    let exists = string_column(&mut m, "user_id").await;
+    check("L87", &exists);
+}
+
+#[tokio::test]
 async fn migration__references_statements__test_creates_polymorphic_index() {
     let mut m = setup().await;
     add_polymorphic(&mut m, "taggable").await;
