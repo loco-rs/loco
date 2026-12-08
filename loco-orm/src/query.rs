@@ -710,7 +710,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
     {
         self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
+        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None, None, None);
         self.rescope()
     }
 
@@ -722,7 +722,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
     {
         self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
+        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None, None, None);
         self.rescope()
     }
 
@@ -1084,7 +1084,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             ));
         }
         let include = spec.__into_include();
-        crate::load::Load::eager_joins(&include, &mut self.ast);
+        crate::load::Load::eager_joins(&include, &mut self.ast, None);
         Query {
             ast: self.ast,
             loads: (include, self.loads),
