@@ -1,0 +1,52 @@
+- DT accepted 8958aa14 (r1). Merge for v67; DT wins the DY overlap rows (reload_association_cache known_gap).
+- CK accepted c1f9fc7c (r1). Merge for v68.
+- HY accepted 351a4217 (v68). HY r2 follow-up: explain stubs after v67, opaque count, touch recursion comment+test.
+- AU r6 accepted 5a633cfd (v68).
+- KQ unit launched 03:46 (session_01GMTETgnYbEYLwvusmnR2xF, D251, guide §139, branch claude/orm-unit-kq, base ee80623f): composite-key remainders + query_constraints. next_decision -> D252.
+- AU reassigned 04:03 to D252 (guide §140, aw_features.rs): unsaved-owner-relation, association-callbacks rest, loaded-read-silent, has-many-counter-live, counter-cache-size, after-commit-dedupe, callback-writes/chain, hook-reads-association, association-write-statement-count. next_decision -> D253.
+- MU r2 accepted 82722da1, merged locally c3e46b82 for v69 (KPI 8: 38/38 caught, stage loco-orm). MU unit done.
+- 04:35 D253 (owner prompt): attributes/serialization/misc (1,125 rows) into scope; headline metric = passing / all in-scope rows (fixed total). D253 row is in DECISIONS.md working tree (uncommitted; commit after verify 69). Units AT (D254, guide 141, protected D256, session_01GMTEThEsNWitWbLYn179E2, claude/orm-unit-at) and BM (D255, guide 142, protected D257, session_01GMTETjXPLzu8ZBN6xZ46Dy, claude/orm-unit-bm) launched from 7a1a4f82. next_decision -> D258.
+- Verify 69 started 04:27 with MU only (c3e46b82); policy now: merge every accepted unit, don't wait for pairs.
+- 04:45 owner asked to find verify/process choke points. Plan D258 (verify.sh protected): ui once per crate first (fail fast), [profile.test] debug=line-tables-only + raise CARGO_BUILD_JOBS (measure), resume skips passed tiers. Units: --only iteration + one full verify per round; review on push; integration verify -> dedicated verifier session. Baseline v68: build 13m29s conf + 6m02s loco-orm (JOBS=1); ui conf 411/501/~400/92 s, loco-orm ui 171/241 s; total ~53 min.
+04:47 reviews: EP r3 ACCEPT (0153910), VI r2 ACCEPT (9316098), HY r2 ACCEPT (1b2c0c1), SC ACCEPT (f9aa234c, must merge base 68 + verify), MI r3 code ACCEPT doc must-fix (bcc6c8b), MS r1 merge-on-green + r2 must-fix (arel 3 rows portable via arel_schema + sql.rs reason; habtm 2; GAPS count). Merge each on its own green verify into verify 70.
+BM triage: port 160 cf 9 deferred 135 na 239 (543). AT triage: 582 rows port 193 cf 18 na 246 deferred 125; ruled multiparameter -> na(R03).
+TODO after v69: mappings.toml protected commit (D259): ArgumentError, RuntimeError, NoMethodError, FrozenError, TypeConflictError, ActiveModel::{RangeError,ForbiddenAttributesError,MissingAttributeError,UnknownAttributeError}, ActiveRecord::{UnknownAttributeError,DangerousAttributeError,SerializationTypeMismatch,ConfigurationError}, MultiparameterAssignmentErrors. D258 verify speed patch in $S/d258 (row $S/d258-row.txt).
++ "LessonError" = "Error::Aborted" (AW habtm_destroy_order L13/L56)
+05:00 D258 4a5d23f3, D259 5a36cac9 (local). Verify 70 started (speed measurement only). Units merge into v71. AW 5d9578ca merge-on-green; AW must-fix test_has_one_transaction gap reason.
+05:10 HY 1b2c0c1 GREEN (KPI2 3967/4123) -> merge v71. HY new slice D260 guide 143 (assoc-target-memory etc ~68 rows). next_decision D261. VI new tip 1285c3f (stderr re-record), verifying. SC f6eba2d5 verifying; SC must fix double default-scope evaluation.
+05:12 AT mapping: "ActiveRecord::SerializationTypeMismatch" = "Error::Decode" -> D261 (rows serialized_attribute type_mismatch L236/L705, unexpected_serialized_type L351/L681). Commit after v70. next_decision D262.
+05:12 MI 26b9b0e READY (bcc6c8b full green + scoped green on doc fix) -> v71.
+05:14 MI new slice D262 guide 144 (STI 14, touch 10, sqlite/write 15, instr/qcache 7). next_decision D263.
+05:20 pushed 74ed2ef4 (v70 + D261). v71 started on 9d15daee: HY 1b2c0c1 + MI 26b9b0e. Pending greens: EP 39cfbb8, VI 1285c3f, SC f6eba2d5, MS 7004d202, AW 5d9578ca -> v72.
+05:17 EP e9516b3 green; final 68b19da4 verifying (-> v72 on green).
+05:21 MS 7004d202 GREEN -> v72.
+05:23 HY reported slow (1/9 no-queries). HY keeps result-object, reflection-runtime-options, belongs-to-required-fk. NEW unit NQ session_01GMTETk9yXbtp6GmYyu7UDR D264 guide 145 claude/orm-unit-nq from 74ed2ef4: no-queries 8, assoc-target-memory 20, inverse-of-polymorphic 5, relation-unloaded-sql 8, association-scope(-link) 7, collection-proxy 3. next_decision D265. MI owns D263 (remove_column index divergence).
+05:25 VI 1285c3f GREEN -> v72.
+05:31 KQ r2 3db1499 GREEN, review running.
+05:34 KQ 8ad22bd9 ACCEPT (merge on its green).
+05:41 MI D262 r2 9c973223 pushed (fixes 1-6), verifying. Review r2 delta when green.
+05:47 HY 0867b4da (result-object columns, reflection infos) verifying. Ruled: HY builds required belongs_to existence check (opt-in). NQ told to run own full verify on 971e7e9 + build inverse-of-polymorphic, target-memory design (D93 conflict: ruling pending on design).
+05:53 AW 5d9578ca GREEN -> v72.
+05:54 SC f6eba2d5 GREEN -> v72.
+06:00 MS r2 9501789b ACCEPT (merge on green instead of 7004d202).
+06:01 BM: serialization batch done (WIP), 3 more agents porting. Authorized D265 traces for json_shared via adapter json_test files. next_decision D266.
+06:05 AT 0bf46a3 FIX (store helper rows R09, NULL folding/serialized default, trivial types row, enum fixture-date mask, is_ok, etc.).
+06:04 EP 68b19da4 GREEN -> v72.
+06:15 v71 recorded+pushed 8f846274 (KPI2 4000/4156). v72 started on 675c6379: AW 5d9578ca, VI 1285c3f, SC f6eba2d5, EP 68b19da4, MS 7004d202. Next queue (v73): KQ 8ad22bd9 (await green), MS r2 9501789b, MI D262 r2 9c973223 (review), HY 0867b4da (review), AT (FIX), NQ, BM.
+06:18 KQ 8ad22bd9 GREEN -> v73.
+06:21 v72 run1 failed V1 (VI NotFound.lookup vs MI query_logs test). Fix 2dadbdde, v72 rerun started.
+06:35 reviewers launched: MI 26b9b0e..3e36748a (D262 r2+WIP), HY 1b2c0c1..e6fb2d75. VI re-tasked D266 guide 146: AT's deferred rows in attributes_test/filter_attributes/aggregations/date_time_precision/time_precision (attribute API, filter_attributes, composed_of, precision). AT told. SC re-tasked next round (double scope + not-started rows). next_decision D267.
+Scope note: in-scope open by area (v71): associations 280, migrations 173, querying 106, arel 66, persistence 45, transactions 32, validations 24, callbacks 18 + attributes 582 / misc 436 / serialization 107 (AT/BM). Out of scope: adapters 1780, encryption 219, fixtures 196.
+06:40 HY review FIX: R17->R09 for 5 result_test rows, D260 row, design adds (graph parent, standalone validate, polymorphic type, scope, composite-nil row). Sent.
+06:42 MI r2 ACCEPT substance, fmt must-fix + touch union/destroy/compound lock nits; merge on green into v73.
+06:50 EP 178a5fe2 FIX: build single-statement nested JoinDependency eager_load; restore nested includes in cascaded rows; order-limit reason not honest.
+06:52 VI cherry-picks AT 1eb399f4 (D256 traces, additive). v73: cherry-pick/merge 1eb399f4 into base FIRST (ratchet check).
+06:55 MS r2 9501789b GREEN -> v73.
+06:57 split corrected: AT keeps filter_attributes+aggregations (built on ce5d3351); VI = precision 10 + attributes API 25.
+07:00 NQ 3b61a5f FIX (L77 tautology, targets bound, build save_ref, targets completeness).
+07:02 MI 4946fa4f all fixes; verifying -> v73 on green (no re-review needed beyond quick diff).
+07:05 EP fe9cc13d rework pushed (single-statement nested eager_load), review running, EP verifying.
+07:10 MS r3 a0cdb3f1 FIX: projection 16 not SPEC-edit-down; check_sql empty guard. r2 9501789b still -> v73.
+07:13 EP fe9cc13d FIX (8-table scope regression, nested spec validation, stale stub). Next: nested aliasing.
+07:16 NQ be85e5c fixes (verifying). BM 52cc733 partial, review running.
+07:25 BM 52cc733 FIX (quoting na dodge, slugs, flip 78 rows, bcrypt, split recorder commit D267). next_decision D268.

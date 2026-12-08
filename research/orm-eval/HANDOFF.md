@@ -2,6 +2,47 @@
 
 You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this file.
 
+## Takeover (start here if you are a new coordinator, possibly on another Claude account)
+
+Everything needed lives on branch `claude/zen-cerf-rrf4oa`. Nothing important is only in a
+scratchpad. Steps:
+
+1. Open a Claude Code session on `loco-rs/loco` at `claude/zen-cerf-rrf4oa`, then run `/orm-resume`.
+   That runs bootstrap (toolchain, PostgreSQL, Rails oracle) and the reading list.
+2. Read **`coord/UNITS.md`** (live board: every unit's branch, tip SHA, accepted/FIX state,
+   next task, and the merge queue for the next numbered verify) and the tail of
+   **`coord/COORD-LOG.md`** (time-stamped rulings since the last verify).
+3. Last green numbered verify = `state/STATE.json` `last_green`. If `COORD-LOG.md` shows a
+   later verify was running and its result is not recorded, re-run it: check out the branch,
+   merge the queue rows in `UNITS.md` with `coord/kit/mergeone.sh <SHA>` one at a time, then
+   `rm -rf target/unit-verify.running target/unit-verify; ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_BUILD_JOBS=1 scripts/orm/verify.sh unit --through V4`
+   (about 30-60 min; if PostgreSQL tests all fail at setup with plpgsql.so, `pg_ctlcluster 16 main restart`).
+4. What does NOT carry over to a new account:
+   - the unit sessions (you cannot message them),
+   - the status-page artifact,
+   - the scheduled watchdog.
+
+   Handle each as follows:
+   - **Units:** relaunch them as your own Sonnet cloud sessions (create_session, model sonnet,
+     source = this repo, revision = a full SHA, outcome branch `claude/orm-unit-<x>`, the same
+     branch it had). Tell each one to `git fetch origin claude/orm-unit-<x>` and continue from its
+     tip with the "next" column of `UNITS.md` and any FIX list there. The brief template is
+     `coord/kit/brief-example-nq.md`.
+   - **Status page:** publish `coord/orm-status.html` as a new artifact of your own (patch
+     pattern: `coord/kit/page-patch-example.py`).
+   - **Watchdog:** re-arm a check-in every hour.
+5. Reviews: a background Sonnet agent with `coord/kit/review-common.md` as the preamble, a worktree
+   at the unit SHA, and the diff since the unit's last merged SHA. Verdict ACCEPT/FIX. Relay FIX lists to the unit.
+6. Record step after a green numbered verify N:
+   1. `cp -r target/unit-verify research/orm-eval/state/verify/N`, then `rm .../N/KPI.md`.
+   2. STATE.json `last_green=N`.
+   3. A dated line at the end of this file.
+   4. Commit "Orm-Verify: N green".
+   5. `python3 scripts/orm/kpi.py --verify research/orm-eval/state/verify/N --date <date>`, then commit.
+   6. Push.
+   7. Update `coord/UNITS.md`.
+7. Keep `coord/UNITS.md` and `coord/COORD-LOG.md` current and pushed. That is what makes the next takeover seamless.
+
 ## Goals (unchanged; owner-set)
 - Build Loco's own ORM (`loco-orm`, `loco-orm-macros`) to the targets in `KPIS.md`, plan in `PLAN.md`.
 - Layering: sea-query only in `loco-orm/src/render/`; sqlx only in `driver/`. No sea-orm, no migration crate (`python3 scripts/orm/layers.py`).
@@ -21,7 +62,7 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 | User guide | `loco-orm/docs/guide/querying.md` (next section: 51) |
 | Unit brief template + common rules | `coord/unit-common.md`, `coord/batch-common.md`, examples `coord/unit-*.md` |
 | Merge conflict resolver | `coord/merge_resolve.py` |
-| Status page source | `coord/orm-status.html` (owner artifact: https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx — republish as your own artifact; owner shares it) |
+| Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw belongs to the first coordinator account; a new account publishes its own) |
 | Rails oracle | `$ORM_EXT/rails-8.1.4.1` (default `/home/user/orm-ext`, cloned by bootstrap) |
 
 ## State at handoff
