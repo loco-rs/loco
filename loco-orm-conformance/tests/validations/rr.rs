@@ -82,6 +82,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
+    let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
     let subject = ViVirtual::new().virtual_decimal_number(1_000_000_000.123_454_5_f64);
     check("L61", &subject.validate().is_ok());
@@ -89,6 +90,7 @@ async fn validations__numericality_validation__test_virtual_attribute() {
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_and_scale() {
+    let _cx = Cx::new(&[]).await;
     for raw in [
         DecimalInput::from("99.994"),
         DecimalInput::from(99.994_f64),
@@ -121,6 +123,7 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_down() {
+    let _cx = Cx::new(&[]).await;
     let subject = ViPrecision5::new().virtual_decimal_number(123.454_f64);
     check("L103", &subject.validate().is_ok());
 }
@@ -128,24 +131,28 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even(
 ) {
+    let _cx = Cx::new(&[]).await;
     let subject = ViPrecision5::new().virtual_decimal_number(123.455_f64);
     check("L116", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_up() {
+    let _cx = Cx::new(&[]).await;
     let subject = ViPrecision5::new().virtual_decimal_number(123.456_f64);
     check("L127", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_scale() {
+    let _cx = Cx::new(&[]).await;
     let subject = ViScale2::new().virtual_decimal_number(1.001_f64);
     check("L138", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_without_precision() {
+    let _cx = Cx::new(&[]).await;
     let subject = ViNoPrecision::new().virtual_decimal_number(65.6_f64);
     check("L92", &subject.validate().is_ok());
 }
