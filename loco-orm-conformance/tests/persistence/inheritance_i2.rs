@@ -108,11 +108,25 @@ async fn inheritance__test_inheritance_without_mapping() {
 
 #[tokio::test]
 async fn inheritance__test_class_with_blank_sti_name() {
-    if gap("sti-blank-discriminator") {
-        return;
-    }
+    use loco_orm_conformance::ar::mi::MiBlankCompany;
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `company = Company.first; company = company.dup; company.update!(type: "  ")`
+    let first = MiBlankCompany::query()
+        .order_by(MiBlankCompany::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let dup = MiBlankCompany::new()
+        .type_("  ")
+        .firm_id(first.firm_id)
+        .name(first.name.clone())
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = MiBlankCompany::find(dup.id, &tx).await.unwrap();
+    check("L51", &found.type_);
 }
 
 #[tokio::test]

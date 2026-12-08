@@ -1299,14 +1299,90 @@ mod sti {
     }
 
     /// `SpecialComment.unscoped { Post.joins(:special_comments).find(id) }`: the block takes the
-    /// default scope off the join of another model's association (GAPS-PP `sti-unscoped-block`).
+    /// default scope off a join, a read and a preload of another model's association
+    /// (`join_unscoped`, `related_unscoped`, `Include::unscoped`); the subtype's `type IN (..)`
+    /// stays (D116).
     #[tokio::test]
     async fn scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope(
     ) {
-        if super::gap("sti-unscoped-block") {
-            return;
-        }
-        unreachable!("known gap: sti-unscoped-block");
+        use loco_orm_conformance::ar::assoc::q3::Relation;
+        use loco_orm_conformance::ar::assoc::t3::Post;
+        use loco_orm_conformance::fixtures;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::find(Id::new(fixtures::posts::THINKING), &tx)
+            .await
+            .unwrap();
+        post.related(Post::special_comments)
+            .change()
+            .deleted_at(Some(
+                chrono::NaiveDate::from_ymd_opt(2026, 1, 1)
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap(),
+            ))
+            .update_all(&tx)
+            .await
+            .unwrap();
+        check_err(
+            "L613",
+            &Post::query()
+                .join(Post::special_comments)
+                .find(post.id, &tx)
+                .await,
+        );
+        check(
+            "L614",
+            &Relation(
+                "SpecialComment",
+                post.related(Post::special_comments).all(&tx).await.unwrap(),
+            ),
+        );
+        check(
+            "L617",
+            &Post::query()
+                .join_unscoped(Post::special_comments)
+                .find(post.id, &tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L618",
+            &Relation(
+                "SpecialComment",
+                post.related_unscoped(Post::special_comments)
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
+        );
+        let eager = Post::query()
+            .eager_load(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L619",
+            &Relation("SpecialComment", eager.special_comments().to_vec()),
+        );
+        let included = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L620",
+            &Relation("SpecialComment", included.special_comments().to_vec()),
+        );
+        let preloaded = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L621",
+            &Relation("SpecialComment", preloaded.special_comments().to_vec()),
+        );
     }
 }
 

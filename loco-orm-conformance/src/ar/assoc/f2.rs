@@ -1,5 +1,4 @@
-//! Unit F2: the fixture models of `has_many_associations_test.rb` that earlier units left as
-//! `assoc-fixture-models` stubs. Each model is its own struct over a fixture table, with the
+//! Unit F2: the fixture models of `has_many_associations_test.rb`. Each model is its own struct over a fixture table, with the
 //! associations of the Rails class restricted to what a port reads. Rulings (D104):
 //! - A relation's owner and its foreign keys share one id type, so every class whose
 //!   `dependent:` option a port exercises (`DependentFirm`,

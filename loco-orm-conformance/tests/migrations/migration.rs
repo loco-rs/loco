@@ -2274,6 +2274,135 @@ async fn migration__test_changing_column_null_with_default() {
     check("L1474", &age.map(|c| c.null));
 }
 
+/// `BigNumber`: the table `GiveMeBigNumbers` makes. `value_of_e` declares no precision or
+/// scale (an unbounded `numeric`, D262); the scale-0 columns are integers in Rails and
+/// `Decimal`s here, cast to integers where Rails reads them (`integer`).
+#[model(table = "big_numbers")]
+pub struct BigNumber {
+    pub id: Id<BigNumber>,
+    #[column(decimal(10, 2))]
+    pub bank_balance: Option<loco_orm::Decimal>,
+    #[column(decimal(15, 2))]
+    pub big_bank_balance: Option<loco_orm::Decimal>,
+    #[column(decimal(20, 0))]
+    pub world_population: Option<loco_orm::Decimal>,
+    #[column(decimal(2, 0))]
+    pub my_house_population: Option<loco_orm::Decimal>,
+    pub value_of_e: Option<loco_orm::Decimal>,
+}
+
+/// A scale-0 `decimal` read as Rails reads it: an `Integer`.
+fn integer(d: Option<loco_orm::Decimal>) -> Option<i64> {
+    d.and_then(|d| d.to_string().parse().ok())
+}
+
+/// The class Rails reads a `decimal` column's value as, derived from the column the database
+/// reports back: scale 0 is an `Integer`, anything else (or no scale) a `BigDecimal`.
+fn decimal_class(column: Option<&DbColumn>) -> serde_json::Value {
+    let scale0 = column.and_then(|c| c.scale) == Some(0);
+    serde_json::json!({ "__class": if scale0 { "Integer" } else { "BigDecimal" } })
+}
+
+/// `BigNumber`'s attributes as the oracle serialises the record: scale-0 decimals as integers.
+fn big_number_record(b: &BigNumber) -> serde_json::Value {
+    serde_json::json!({
+        "__record": "BigNumber",
+        "attributes": {
+            "id": b.id.ser(),
+            "bank_balance": b.bank_balance.ser(),
+            "big_bank_balance": b.big_bank_balance.ser(),
+            "world_population": integer(b.world_population).ser(),
+            "my_house_population": integer(b.my_house_population).ser(),
+            "value_of_e": b.value_of_e.ser(),
+        }
+    })
+}
+
+#[tokio::test]
+async fn migration__test_add_table_with_decimals() {
+    let mut m = Mig::new().await;
+    check("L487", &!m.catalog().table_exists("big_numbers").await);
+    m.apply(|s| {
+        s.create_table("big_numbers", |t| {
+            t.id();
+            t.decimal("bank_balance", 10, 2).null();
+            t.decimal("big_bank_balance", 15, 2).null();
+            t.decimal("world_population", 20, 0).null();
+            t.decimal("my_house_population", 2, 0).null();
+            t.decimal_unbounded("value_of_e").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("GiveMeBigNumbers.up: {e}"));
+    check("L489", &m.catalog().table_exists("big_numbers").await);
+
+    let decimal = |text: &str| -> loco_orm::Decimal {
+        text.parse().unwrap_or_else(|e| panic!("decimal {text}: {e}"))
+    };
+    let e = decimal("2.7182818284590452353602875");
+    let created = BigNumber::new()
+        .bank_balance(Some(decimal("1586.43")))
+        .big_bank_balance(Some(decimal("1000234000567.95")))
+        .world_population(Some(decimal("4611686018427387904")))
+        .my_house_population(Some(decimal("3")))
+        .value_of_e(Some(e))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
+    // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
+    // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
+    // is gapped (`sqlite-real-decimal-readback`): every other check runs first, and the
+    // whole-record and value checks that carry it come after the gap.
+
+    let b = BigNumber::query()
+        .order_by(BigNumber::id.asc())
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
+        .unwrap_or_else(|| panic!("BigNumber.first: none"));
+    check("L503", &b.bank_balance);
+    check("L504", &b.big_bank_balance);
+    check("L505", &integer(b.world_population));
+    check("L506", &integer(b.my_house_population));
+
+    let cols = m
+        .db()
+        .schema()
+        .columns("big_numbers")
+        .await
+        .unwrap_or_else(|e| panic!("columns: {e}"));
+    let col = |name: &str| cols.iter().find(|c| c.name == name);
+    check("L509", &decimal_class(col("world_population")));
+    check("L510", &integer(b.world_population));
+    check("L511", &decimal_class(col("my_house_population")));
+    check("L512", &integer(b.my_house_population));
+    check("L513", &decimal_class(col("bank_balance")));
+    check("L514", &b.bank_balance);
+    check("L515", &decimal_class(col("big_bank_balance")));
+    check("L516", &b.big_bank_balance);
+    // `value_of_e`'s kind is the column's; its value is PostgreSQL's alone (see above).
+    let e_class = decimal_class(col("value_of_e"));
+    check(if m.dialect() == Dialect::Sqlite { "L531" } else { "L527" }, &e_class);
+
+    // `GiveMeBigNumbers.down`, then the model has no table.
+    m.apply(|s| s.drop_table("big_numbers"))
+        .await
+        .unwrap_or_else(|e| panic!("GiveMeBigNumbers.down: {e}"));
+    let gone = BigNumber::query()
+        .order_by(BigNumber::id.asc())
+        .first(m.db())
+        .await;
+    check_err("L540", &gone);
+
+    if loco_orm_conformance::oracle::known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
+        return;
+    }
+    check("L492", &big_number_record(&created));
+    check("L501", &big_number_record(&b));
+    check("L507", &b.value_of_e);
+    check("L528", &b.value_of_e);
+}
+
 /// `Time.utc(..)`.
 fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> chrono::DateTime<chrono::Utc> {
     use chrono::TimeZone;

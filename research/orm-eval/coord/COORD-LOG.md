@@ -140,3 +140,15 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:2x NQ 9b0e891a FIX (small): open gap for destroyed-child skip, SPEC mark_for_destruction -> §5.2.2, PG "untested" text. Waived: D110 edit shared a commit with tests (no rebase rule); told to split from now on.
 14:2x NQ 063bf5a2 ACCEPT (coordinator diff check; gap call kept).
 14:2x HY 1ad7d831 ACCEPT; SC 4899c41b sqlite-green, PG targeted pending; MS own verify running; AT in FIX round.
+- 14:5x SC 4899c41bf PG OK accepted (branch orm-unit-sc2); conflicts query.rs with EP/HY merges, SC asked to merge f83f8fb5+659e6f507 and resolve
+- 14:5x KQ 2ebae6a1 FIX(1): guide_has_one_through_many survives removing HopScope::first (mutations A/B); rest ACCEPT-quality (Owns bound, guards mutation-checked, PG, 75/76)
+- 14:56 KQ 66b24557 ACCEPT (coordinator; mutations A/B now fail on sqlite+pg; hollow preload=None documented as Rails preloader behaviour). Full verify next.
+- 15:07 MI GREEN 20be8da9a merged (084d3aef6). Verify 79 started (EP f83f8fb5, HY 659e6f507, MI 20be8da9a).
+- 15:07 EP 3df44b54 ACCEPT w/ nits (GAPS-PP slug/count/wording); full verify next.
+- 15:1x VI 516970d0 ACCEPT w/ nits; verify 79 failed V1 at 15:08: E0061 semantic merge conflict (MI join_unscoped calls push_forward_joins with 4 args; EP added from/target_alias). Coordinator fix: pass None, None.
+- 15:15 HY GREEN 5107e142 merged; verify 79 restarted (EP, HY x2, MI + join_unscoped arg fix 14976abb4).
+- 15:18 SC b939f45a (merged EP/HY) still conflicts with base (HopScope unscopable vs lead; GAPS-PP): resolved in scratch worktree be4cb259b (both fields kept), for verify 80.
+- 15:19 HY d2efdf67 ACCEPT (coordinator; sqlite decimal narrowed to L492 write-path, gapped). HY stands down after GREEN (queue empty).
+- 15:2x AT be1c8883 FIX(1): opt-in filter_attributes broke at_features_b guide tests (Plain no longer redacts); nits b-d
+- 15:29 MI b5ddcf7af ACCEPT (stand down after GREEN). AT e237b878 ACCEPT; full verify next. SC merge be4cb259b compiles; held for v80.
+- 15:35 EP r7 ACCEPT (35f44439 + b0071908 staged in mt for v80); EP stood down.

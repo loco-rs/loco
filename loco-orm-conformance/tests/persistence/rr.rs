@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
+use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
 use loco_orm_conformance::ar::rr::{
     after_touch_called, ReadonlyP, RrHappyOwner, RrHappyPet, RrHookedDeveloper, RrInitUser,
     RrInvoice, RrNormalizedAircraft, RrReadonlyNameShip, RrTopic, RrUnstampedDeveloper, RrUser,
@@ -699,10 +700,51 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
 #[tokio::test]
 async fn touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records()
 {
-    if gap("before-committed-all-records") {
-        return;
-    }
-    unreachable!("known gap: before-committed-all-records");
+    // `ActiveRecord.before_committed_on_all_records = true`: the nested pet's `touch: true` reaches
+    // the owner. loco-orm's graph update runs the pet's own update, so the owner is always touched
+    // (the `without_` row, where Rails touches a second copy, is `before-committed-all-records`).
+    let run = match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
+        _ => 1_796_231_118,
+    };
+    let cx = Cx::at(
+        &["owners", "pets"],
+        loco_orm::Timestamp::from_timestamp(run, 0).unwrap_or_default(),
+    )
+    .await;
+    let tx = cx.tx().await;
+    let time = loco_orm::Timestamp::from_timestamp(run - 25 * 86_400, 0).unwrap_or_default();
+    // `owner.touch(time: time)`
+    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx)
+        .await
+        .unwrap()
+        .touch_at(time, &tx)
+        .await
+        .unwrap();
+    let stamped = MiOwner::find(owner.owner_id, &tx).await.unwrap();
+    let stamped_at = stamped.updated_at.unwrap();
+    // `assert_equal time.to_i, owner.reload.updated_at.to_i` (an instant the clock produced: volatile)
+    check_instants("L157", Instants::Equal, stamped_at, time.naive_utc());
+    // `owner.update pets_attributes: { "0" => { id: "1", name: "Alfred" } }`
+    let pet = MiPet::find(Id::<MiPet>::new(1), &tx).await.unwrap();
+    // `owner.update` is its own transaction (a savepoint under the harness's), and the touch the
+    // pet queued goes out when it ends well (Rails `before_committed!`)
+    tx.transaction(async |sp| {
+        Graph::of(&owner)
+            .has_many(MiOwner::pets, Graph::update(pet.change().name("Alfred")))
+            .save(sp)
+            .await
+    })
+    .await
+    .unwrap();
+    let touched = MiOwner::find(owner.owner_id, &tx).await.unwrap();
+    // `refute_equal time.to_i, owner.reload.updated_at.to_i`
+    check_instants(
+        "L161",
+        Instants::NotEqual,
+        touched.updated_at.unwrap(),
+        stamped_at,
+    );
 }
 
 // ---- locking_test.rb: attr_readonly --------------------------------------------------------

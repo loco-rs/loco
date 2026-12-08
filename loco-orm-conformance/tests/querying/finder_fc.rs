@@ -380,11 +380,11 @@ async fn finder__test_exists_with_eager_load() {
 #[tokio::test]
 async fn finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct(
 ) {
-    // `includes(authors: :author_address)..limit(2)` and then `includes(author: :author_address, authors: :author_address)`: the second statement reads `author_addresses` through two paths of one tree, under the alias `author_addresses_authors`; a nested `eager_load` refuses a table it already reads (GAPS-PP `eager-load-nested-alias`).
-    if gap("eager-load-nested-alias") {
+    // `includes(authors: :author_address)..limit(2)` and then `includes(author: :author_address, authors: :author_address)`: the second statement reads `author_addresses` through two paths of one tree, under the alias `author_addresses_authors` (built, D248 r6), and filters and orders on that alias by name; a typed column names the first visit only, so the second visit is not addressable (GAPS-PP `eager-load-alias-column`).
+    if gap("eager-load-alias-column") {
         return;
     }
-    unreachable!("known gap: eager-load-nested-alias");
+    unreachable!("known gap: eager-load-alias-column");
 }
 
 #[tokio::test]

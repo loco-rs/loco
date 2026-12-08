@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
+use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
 use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -318,7 +319,7 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: assoc-fixture-models
+    // Rails L74
     if gap("composite-key-polymorphic") {
         return;
     }
@@ -390,7 +391,7 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: assoc-fixture-models
+    // Rails L581
     if gap("morph-second-relation") {
         return;
     }
@@ -542,11 +543,79 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_touch_with_reassigning() {
-    // Rails L789: touch-relation
-    if gap("counter-touch-merge") {
-        return;
-    }
-    unreachable!("known gap: counter-touch-merge");
+    // Rails L789: the counter and the touch are one `UPDATE` per parent (`counter-touch-merge`).
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = BTopic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = BTopic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = BReply::new()
+        .title("blah!")
+        .parent_title("debate2")
+        .type_("Reply")
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = tx.now() - chrono::Duration::days(1);
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
+    let (reply, sql) =
+        capture(async { reply.change().parent_title("debate").update(&tx).await }).await;
+    let reply = reply.unwrap();
+    check("L799", &(sql.statements.len() + WRAP));
+    check(
+        "L804",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L805",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
+    let (moved, sql) = capture(async {
+        reply
+            .assoc(BReply::topic_with_primary_key)
+            .set(&debate2, &tx)
+            .await
+    })
+    .await;
+    moved.unwrap();
+    check("L810", &(sql.statements.len() + WRAP));
+    check(
+        "L815",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L816",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
 }
 
 #[tokio::test]

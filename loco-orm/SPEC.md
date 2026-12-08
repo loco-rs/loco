@@ -136,6 +136,7 @@ reports drift instead.
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(enumerate_columns)]` | `to_sql_inline` lists every column (`"posts"."id", "posts"."title", ..`) where a full-column read is otherwise written `"posts".*` (Rails `enumerate_columns_in_select_statements`, D260); the statement sent is unchanged | off |
 | `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
@@ -814,7 +815,8 @@ joins any model on any condition whose scope is within the extended scope — th
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
 but only the target enters the scope; join an intermediate model itself to filter on
-it. Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
+it. `join_unscoped(rel)` is the same `INNER` join without the target's `default_scope` (an STI `type IN` and the soft-delete term stay; there is no `left_join_unscoped`, the unscoped join is always `INNER`); `related_unscoped(rel)` and `with(rel.unscoped())` do the same for a read and an include (D262, Rails `Klass.unscoped { Post.joins(:assoc) }`).
+Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
 and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus use and is left out until one appears.
 
 A model joined to itself needs an alias, declared once:
@@ -1878,6 +1880,8 @@ separate feature (§5.1).
 ### 6.6.1 Queued parent touches (D262)
 
 `belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
+
+A `belongs_to` or `#[morph_to]` with both `touch` and `counter_cache` (`counter-touch-merge`, D262) is one `UPDATE` for the counter, the `updated_at` stamp, the named touch column and the parent's `#[lock_version]` bump (Rails' `update_counters(.., touch:)`): a create, a delete, or an update that moves the reference sends it for each parent it counts, and the touch of that write is not sent again. An update that moves no counter still touches alone. A parent with callbacks to run, or one inside `no_touching`, keeps the touch and the counter as two statements (touch first); a relation with a composite key keeps two statements.
 
 ### 6.7 Soft delete
 
@@ -3263,6 +3267,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 32 | Ruby class inheritance and class attributes: `Class.new(User)`, `class_attribute :signed_id_verifier`, `assert_same` on the object a subclass inherits | none. A model is one struct; a setting that is per model is a value on the pool (`MessageVerifiers::for_model::<M>`), a token definition belongs to the model it is declared for, and STI children are one model (row 27) (D241) | a subclass that inherits and overrides a class-level setting is run-time dispatch over class objects; Loco has no class objects, so it has neither the inheritance nor the object identity to assert |
 | 33 | `signed_id` / `generates_token_for` write Rails' Marshal/JSON message, base64 inside base64, `--` and a SHA1 or SHA256 hex digest, readable by any Rails app with the secret | a Loco envelope: base64url of `{"_rails":{"message","exp","pur"}}`, `--`, hex HMAC-SHA256, constant-time compare (D241) | a token is read only by the pool that wrote it; behaviour (round trip, refusal by reason, expiry, purpose, rotation) is what is shared, the bytes are not |
 | 34 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
+| 36 | an unconstrained `decimal` keeps every digit, and a created record holds the assigned `BigDecimal` | on SQLite an unconstrained `decimal` is stored as REAL, so the value read back (and a created record's, which is read back) is the float's shortest form (D260, `sqlite-real-decimal-readback`) | SQLite has no exact decimal type; PostgreSQL's `numeric` keeps every digit |
 
 ---
 
@@ -3412,6 +3417,8 @@ A relation scope's `unscope(column)` / `unscope(Clause::Where)` acts on the targ
 
 A `has_many … through` that names `counter_cache = col` keeps that count of the owner for a `dependent` unlink (HT, D202, guide §105): a `delete` / `destroy` with `dependent = delete` (Rails `dependent: :destroy`) or `dependent = nullify` takes the join rows off `col`; any other unlink (`delete`, `clear`, `replace`) takes the join model's own `belongs_to` / `#[morph_to]` counters down, as Rails' `delete_all` plus `update_counter` does. A through over a polymorphic source (`source_type`) writes the target's type next to its key in the join row (`create`, `push`, `replace`, `delete` find only the join rows of that type); a relation scope that unscopes a column (`-> { unscope(where: :skimmer) }`) takes the target's default-scope conditions on it off the link, and one that unscopes `:order` drops the order of the links before it; `distinct.sum(col)` / `distinct.average(col)` are `SUM(DISTINCT col)` / `AVG(DISTINCT col)`.
 A relation scope that calls `reorder` replaces the order the link already has (the target's default scope) in `related`, `with` and every other reader of the link; `order_by` in a scope still adds a term after it (D203, guide §106).
+
+A nested `eager_load` whose tree reads a table the statement already reads (not the root) joins it under Rails' `alias_tracker` name, `<relation plural name>_<parent table>` and then `_2`, `_3` (EP D248 r6, guide §136): each include reads its columns and match marker from its own alias; typed columns keep naming the first visit; a repeat of the root table stays `Unsupported` (use `eager_load_as`).
 
 `Query::eager_load_as::<A, R, _>(rel)` (D214, guide §114) is `eager_load` of a single-link relation whose target table the query already reads: the target is `LEFT JOIN`ed under the alias type `A` (`A: TableAlias<Model = R::Target>`), its columns and match marker are read from the alias, and `A::col(..)` names it in filters. A relation scope that joins is read by `with`, `related`, `exists`, `join` and `eager_load` (D214): preload and `exists` keep the scope's conditions in `WHERE`; `join` / `eager_load` keep the conditions on the link's table in its `ON` and write the rest in the `ON` of the scope's last join (Rails `JoinAssociation`); a scope join over a table the statement already reads is `Unsupported`; `dependent` / write paths refuse scope joins.
 

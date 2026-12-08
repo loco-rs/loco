@@ -151,3 +151,97 @@ pub struct EpRating {
     pub value: Option<i32>,
 }
 crate::ser_model!(EpRating);
+
+// ---- `test_eager_load_multiple_associations_with_references` (L1382): a tree that reads
+// `developers` and `contracts` twice, through `mentor` and directly through the habtm ----------
+
+/// `Mentor` (`mentors`): `has_many :developers`.
+#[model(table = "mentors")]
+#[has_many(developers: EpDeveloper, foreign_key = mentor_id)]
+pub struct EpMentor {
+    pub id: Id<EpMentor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(EpMentor);
+
+/// `Developer` (`developers`): `belongs_to :mentor`, `has_many :contracts`.
+#[model(table = "developers")]
+#[belongs_to(mentor: EpMentor, foreign_key = mentor_id)]
+#[has_many(contracts: EpContract, foreign_key = developer_id)]
+pub struct EpDeveloper {
+    pub id: Id<EpDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<Id<EpMentor>>,
+    #[timestamp(none)]
+    pub legacy_created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub legacy_created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(EpDeveloper);
+
+/// `Project` (`projects`): `belongs_to :mentor`, `has_and_belongs_to_many :developers`.
+#[model(table = "projects")]
+#[belongs_to(mentor: EpMentor, foreign_key = mentor_id)]
+#[has_and_belongs_to_many(developers: EpDeveloper, join_table = "developers_projects",
+    foreign_key = "project_id", association_foreign_key = "developer_id")]
+pub struct EpProject {
+    pub id: Id<EpProject>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<Id<EpMentor>>,
+}
+crate::ser_model!(EpProject);
+
+/// `Contract` (`contracts`): `belongs_to :developer`, `attribute :metadata, :json` and
+/// `before_save :update_metadata` (`{ code:, company_id:, developer_id: }`). The column holds
+/// the JSON text; `Ser` reads it back as the object Rails' attribute is.
+#[model(table = "contracts", callbacks)]
+#[belongs_to(developer: EpDeveloper, foreign_key = developer_id)]
+pub struct EpContract {
+    pub id: Id<EpContract>,
+    pub developer_id: Option<Id<EpDeveloper>>,
+    pub company_id: Option<i64>,
+    pub metadata: Option<String>,
+    #[column(name = "count")]
+    pub count_: Option<i32>,
+}
+
+impl crate::ser::Ser for EpContract {
+    fn ser(&self) -> ::serde_json::Value {
+        let mut v = crate::ser::record(self);
+        if let Some(text) = &self.metadata {
+            v["attributes"]["metadata"] =
+                ::serde_json::from_str(text).unwrap_or(::serde_json::Value::Null);
+        }
+        v
+    }
+}
+
+impl Callbacks for EpContract {
+    fn callbacks(chain: &mut loco_orm::write::callbacks::Chain<Self>) {
+        chain.before_save(|draft| {
+            let company = draft.get(Self::company_id);
+            let developer = draft.get(Self::developer_id).map(|id| *id.get());
+            let code = company.map(|id| format!("{id:08x}"));
+            draft.set(
+                Self::metadata,
+                serde_json::json!({
+                    "code": code,
+                    "company_id": company,
+                    "developer_id": developer,
+                })
+                .to_string(),
+            );
+            Ok(())
+        });
+    }
+}

@@ -5563,10 +5563,15 @@ joined statement. Links with a polymorphic type, a composite key or a scope that
 Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
 condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
 (`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
-twice is refused (use `eager_load_as` for one self-join).
+twice is read under an alias, as Rails' `alias_tracker` names it: `<relation>_<parent table>`, then `_2`, `_3`
+(`Shop::query().eager_load(Shop::items.eager_load(Item::tags)).eager_load(Shop::north_items.eager_load(Item::tags))`
+reads `items` a second time as `"north_items_shops"` and the `tags` under it as `"tags_items"`; each branch is
+read from its own join).
+A typed column names the first visit; a filter on the second visit is not addressable (use `eager_load_as` for a
+self-join of the root).
 
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
 
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 
@@ -5748,7 +5753,16 @@ impl Callbacks for Lesson {
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
+### Joining without the target's default scope
 
+```rust,ignore
+// Rails: SpecialComment.unscoped { Post.joins(:special_comments) }
+let posts = Post::query().join_unscoped(Post::special_comments).all(db).await?;
+let comments = post.related_unscoped(Post::special_comments).all(db).await?;
+let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
+```
+
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 
@@ -5760,7 +5774,9 @@ impl Callbacks for Lesson {
 
 **Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
 
-`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
+**Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[morph_to(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
 ## 145. Reading a graph before it is saved
 
