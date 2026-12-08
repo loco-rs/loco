@@ -452,13 +452,55 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     assert_eq!(read, Some(newest_first.clone()));
     assert_ne!(read, Some(first.clone()));
     assert_eq!(bare.related(Writer::first_remark).first(db).await?, None);
+    // Two more writers with two articles each. The first one's remarks are inserted newest article
+    // first (key order agrees with `newest_article`), the second one's oldest article first (key order
+    // disagrees), so neither a plain key-ordered read nor a read of every article's remarks answers both.
+    let fwd = Writer::new().create(db).await?;
+    let fwd_old = Article::new().writer_id(fwd.id).create(db).await?;
+    let fwd_new = Article::new().writer_id(fwd.id).create(db).await?;
+    let rev = Writer::new().create(db).await?;
+    let rev_old = Article::new().writer_id(rev.id).create(db).await?;
+    let rev_new = Article::new().writer_id(rev.id).create(db).await?;
+    let fwd_first = Remark::new().article_id(fwd_new.id).create(db).await?;
+    Remark::new().article_id(fwd_new.id).create(db).await?;
+    Remark::new().article_id(fwd_old.id).create(db).await?;
+    Remark::new().article_id(rev_old.id).create(db).await?;
+    Remark::new().article_id(rev_old.id).create(db).await?;
+    let rev_first = Remark::new().article_id(rev_new.id).create(db).await?;
+    Remark::new().article_id(rev_new.id).create(db).await?;
+    // The newest article has no remark at all: a preload goes link by link (Rails' preloader), so the
+    // older article's remarks are not an answer (a single read joins every article and does reach them).
+    let hollow = Writer::new().create(db).await?;
+    let hollow_old = Article::new().writer_id(hollow.id).create(db).await?;
+    Article::new().writer_id(hollow.id).create(db).await?;
+    Remark::new().article_id(hollow_old.id).create(db).await?;
+    assert_eq!(
+        fwd.related(Writer::first_remark).first(db).await?,
+        Some(fwd_first.clone())
+    );
+    assert_eq!(
+        rev.related(Writer::first_remark).first(db).await?,
+        Some(rev_first.clone())
+    );
     let loaded = Writer::query()
         .with(Writer::first_remark)
-        .preload(vec![writer.clone(), bare.clone()], db)
+        .preload(
+            vec![
+                writer.clone(),
+                bare.clone(),
+                fwd.clone(),
+                rev.clone(),
+                hollow.clone(),
+            ],
+            db,
+        )
         .await?;
-    assert_eq!(loaded.len(), 2);
+    assert_eq!(loaded.len(), 5);
     assert_eq!(loaded[0].first_remark(), Some(&newest_first));
     assert_eq!(loaded[1].first_remark(), None);
+    assert_eq!(loaded[2].first_remark(), Some(&fwd_first));
+    assert_eq!(loaded[3].first_remark(), Some(&rev_first));
+    assert_eq!(loaded[4].first_remark(), None);
     Ok(())
 }
 
