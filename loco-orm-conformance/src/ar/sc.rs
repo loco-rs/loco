@@ -277,3 +277,106 @@ pub struct DefaultIncludeComment {
     pub company: Option<i32>,
 }
 crate::ser_model!(DefaultIncludeComment);
+
+/// `DeveloperWithIncludes`: `has_many :audit_logs`, `default_scope { includes(:audit_logs) }`.
+#[model(table = "developers", default_load = [audit_logs])]
+#[has_many(audit_logs: ScAuditLog, foreign_key = developer_id)]
+pub struct DeveloperWithIncludes {
+    pub id: Id<DeveloperWithIncludes>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+}
+crate::ser_model!(DeveloperWithIncludes);
+
+/// `AuditLog`.
+#[model(table = "audit_logs")]
+pub struct ScAuditLog {
+    pub id: Id<ScAuditLog>,
+    pub message: String,
+    pub developer_id: Id<DeveloperWithIncludes>,
+}
+crate::ser_model!(ScAuditLog);
+
+// ---- a default scope that orders by a referenced table (D246) ---------------------------------
+
+/// The class names stored in the `comments.type` of the references models.
+#[db_enum]
+pub enum ReferencesCommentKind {
+    #[stored("Comment")]
+    Comment,
+    #[stored("CommentWithDefaultScopeReferencesAssociation")]
+    CommentWithDefaultScopeReferencesAssociation,
+}
+
+/// `Developer` as the target of `belongs_to :developer`.
+#[model(table = "developers")]
+pub struct ReferencedDeveloper {
+    pub id: Id<ReferencedDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ReferencedDeveloper);
+
+fn references_developer(
+    q: Query<CommentWithDefaultScopeReferencesAssociation>,
+) -> Query<CommentWithDefaultScopeReferencesAssociation> {
+    // `includes(:developer).order("developers.name").references(:developer)`: the reference makes
+    // the include a join, so the order reads the joined table.
+    requery(
+        q.left_join(CommentWithDefaultScopeReferencesAssociation::developer)
+            .order_by(ReferencedDeveloper::name.asc()),
+    )
+}
+
+/// `CommentWithDefaultScopeReferencesAssociation < Comment`.
+#[model(
+    table = "comments",
+    default_scope = references_developer,
+    sti(column = type_, kinds = [ReferencesCommentKind::CommentWithDefaultScopeReferencesAssociation])
+)]
+#[belongs_to(developer: ReferencedDeveloper, foreign_key = developer_id)]
+pub struct CommentWithDefaultScopeReferencesAssociation {
+    pub id: Id<CommentWithDefaultScopeReferencesAssociation>,
+    pub post_id: Id<PostWithCommentWithDefaultScopeReferencesAssociation>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: ReferencesCommentKind,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<Id<ReferencedDeveloper>>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+impl crate::ser::Ser for CommentWithDefaultScopeReferencesAssociation {
+    fn ser(&self) -> serde_json::Value {
+        crate::ar::assoc::t3::as_class(self)
+    }
+}
+
+/// `PostWithCommentWithDefaultScopeReferencesAssociation`: the comments and the first comment.
+#[model(table = "posts")]
+#[has_many(
+    comment_with_default_scope_references_associations: CommentWithDefaultScopeReferencesAssociation,
+    foreign_key = post_id
+)]
+#[has_one(first_comment: CommentWithDefaultScopeReferencesAssociation, foreign_key = post_id)]
+pub struct PostWithCommentWithDefaultScopeReferencesAssociation {
+    pub id: Id<PostWithCommentWithDefaultScopeReferencesAssociation>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithCommentWithDefaultScopeReferencesAssociation);

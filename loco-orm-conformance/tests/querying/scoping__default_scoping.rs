@@ -12,7 +12,11 @@ use loco_orm_conformance::ar::assoc::d1::{
     MixedScopes, NilableFirm, PoorJamis, ViaNamedScope,
 };
 use loco_orm_conformance::ar::assoc::t3::{Comment as StiComment, Post as StiPost};
-use loco_orm_conformance::ar::sc::{ScComment, SpecialPostWithDefaultScope, ThreadsafeDeveloper};
+use loco_orm_conformance::ar::sc::{
+    CommentWithDefaultScopeReferencesAssociation as RefComment, DeveloperWithIncludes,
+    PostWithCommentWithDefaultScopeReferencesAssociation as RefPost, ScAuditLog, ScComment,
+    SpecialPostWithDefaultScope, ThreadsafeDeveloper,
+};
 use loco_orm_conformance::models::{Developer, Mentor};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -990,35 +994,101 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
 /// a default scope cannot add a join or preload (`scope-includes-filter`).
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_include_with_count() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let developer = DeveloperWithIncludes::new().create(&tx).await.unwrap();
+    developer
+        .assoc(DeveloperWithIncludes::audit_logs)
+        .create(ScAuditLog::new().message("foo"), &tx)
+        .await
+        .unwrap();
+    let count = DeveloperWithIncludes::query()
+        .join(DeveloperWithIncludes::audit_logs)
+        .filter(ScAuditLog::message.eq("foo"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L649", &count);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_through_collection_association(
 ) {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let comments = post
+        .related(RefPost::comment_with_default_scope_references_associations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L655", &comments[0]);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_through_association() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let first = post.related(RefPost::first_comment).first(&tx).await.unwrap();
+    check("L661", &first);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_with_find_by() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let found = RefComment::query()
+        .find_by(RefComment::id.eq(comment.id), &tx)
+        .await
+        .unwrap();
+    check("L667", &found);
 }
 
 /// `Thread.new { assert_includes DeveloperOrderedBySalary.all.to_sql, "salary DESC" }`: a default
