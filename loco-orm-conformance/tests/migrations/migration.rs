@@ -2396,7 +2396,7 @@ async fn migration__test_add_table_with_decimals() {
 
     check("L501", &big_number_record(&b));
     check("L507", &b.value_of_e);
-    check("L528", &b.value_of_e);
+    check(if m.dialect() == Dialect::Sqlite { "L532" } else { "L528" }, &b.value_of_e);
     // L492 is `created`, the object Rails built in memory: it keeps the assigned `BigDecimal`
     // (`2.7182818284590452353602875`), where loco-orm builds the created record from the
     // `INSERT .. RETURNING` row, which SQLite's NUMERIC affinity already stored as a REAL.
