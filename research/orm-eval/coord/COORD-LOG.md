@@ -131,3 +131,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 14:12 AT a9caee8c review = FIX: 41 duplicate test fns with VI; stale and contradictory GAPS-PP rows; json-null-literal is a port with an early gap return; the 4 built features have no oracle ports; mask_date_sibling has no D row.
 - 14:16 SC 848c457e = ACCEPT (nits: assert the CTE/union update_all results; the D246 union wording is not Rails parity). Waiting for SC's GREEN.
 14:07 HY GREEN adad1aa7 + doc renumber 659e6f50 queued for merge after v78
+14:09 BM 44ad7384 ACCEPT-with-remerge (base was v76; merge v77 eb2d9db5e, D255 text nits), then verify+GREEN
