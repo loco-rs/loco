@@ -1632,7 +1632,7 @@ pub struct Changes<M, T> {
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
     /// Child links to rewrite when the owner's key changes (`cascade`).
-    cascades: Vec<(&'static str, Vec<&'static str>, Vec<&'static str>)>,
+    cascades: Vec<crate::load::Hop>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -2028,12 +2028,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// owner's `UPDATE`, in the same transaction, `UPDATE child SET fk = <new key> WHERE
     /// fk = <old key>` (Rails autosaves the loaded `has_one` child with the key it now
     /// reads, `test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record`).
-    /// Nothing runs unless a column of the relation's link changed.
+    /// Nothing runs unless a column of the relation's link changed, and nothing when the old key
+    /// is NULL (it would match every orphan). A polymorphic link also matches the type column and a
+    /// scoped link its scope. A `belongs_to` or a `through` relation does not compile (only a direct `has_one` / `has_many` is `Owns`).
     #[must_use]
-    pub fn cascade<R: crate::load::Relation<Source = M>>(mut self, _relation: R) -> Self {
-        let hop = assoc::one_hop::<R>();
-        self.cascades
-            .push((hop.to_table, hop.from_cols(), hop.to_cols()));
+    pub fn cascade<R: crate::load::Relation<Source = M> + assoc::Owns>(
+        mut self,
+        _relation: R,
+    ) -> Self {
+        self.cascades.push(assoc::one_hop::<R>());
         self
     }
 
@@ -2170,8 +2173,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
-        for (table, from, to) in &cascades {
-            assoc::cascade_key::<M, E>(&record, &stored, table, from, to, db).await?;
+        for hop in &cascades {
+            assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(

@@ -279,11 +279,10 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 pub(super) async fn cascade_key<M: Model, E: Executor>(
     before: &M,
     after: &M,
-    table: &'static str,
-    from: &[&'static str],
-    to: &[&'static str],
+    hop: &Hop,
     db: &E,
 ) -> Result<()> {
+    let (table, from, to) = (hop.to_table, hop.from_cols(), hop.to_cols());
     let value = |row: &M, column: &str| {
         M::COLUMNS
             .iter()
@@ -293,17 +292,17 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     let mut sets = Vec::new();
     let mut filter: Option<Node> = None;
     let mut moved = false;
-    for (f, t) in from.iter().zip(to) {
+    for (f, t) in from.iter().zip(&to) {
         let (Some(old), Some(new)) = (value(before, f), value(after, f)) else {
             continue;
         };
+        if matches!(old, Bind::Null(_)) {
+            // A NULL old key links no child: `fk IS NULL` would rewrite every orphan.
+            return Ok(());
+        }
         moved |= old != new;
         sets.push((*t, Node::Bind(new)));
-        let condition = if matches!(old, Bind::Null(_)) {
-            Node::IsNull(Box::new(Node::column(table, t)))
-        } else {
-            Node::column(table, t).binary(BinOp::Eq, Node::Bind(old))
-        };
+        let condition = Node::column(table, t).binary(BinOp::Eq, Node::Bind(old));
         filter = Some(match filter {
             Some(previous) => previous.and(condition),
             None => condition,
@@ -311,6 +310,15 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     }
     if !moved {
         return Ok(());
+    }
+    if let Some((extra_table, column, stored)) = hop.extra
+        && extra_table == table
+    {
+        let kind = Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())));
+        filter = filter.map(|f| f.and(kind));
+    }
+    if let Some(scope) = hop.scope.filter.clone() {
+        filter = filter.map(|f| f.and(scope));
     }
     let ast = crate::ast::UpdateAst {
         table,

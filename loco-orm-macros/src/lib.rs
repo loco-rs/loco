@@ -7357,7 +7357,7 @@ impl<'a> Generator<'a> {
                     /// Carry a key change into the rows of a `has_one` / `has_many` in the same
                     /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
                     #[must_use]
-                    pub fn cascade<R: #p::Relation<Source = #model>>(self, relation: R) -> Self {
+                    pub fn cascade<R: #p::Relation<Source = #model> + #p::Owns>(self, relation: R) -> Self {
                         Self(self.0.cascade(relation))
                     }
 

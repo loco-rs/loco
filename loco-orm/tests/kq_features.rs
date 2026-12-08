@@ -46,7 +46,7 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 14] = [
+const SQLITE_DDL: [&str; 18] = [
     "CREATE TABLE kq_folders (folder_no INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL)",
     "CREATE TABLE kq_folder_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, folder_id INTEGER NOT NULL)",
     "CREATE TABLE kq_threads (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL)",
@@ -61,8 +61,12 @@ const SQLITE_DDL: [&str; 14] = [
     "CREATE TABLE kq_clothing (id INTEGER PRIMARY KEY AUTOINCREMENT, clothing_type TEXT NOT NULL, color TEXT NOT NULL, size TEXT, description TEXT)",
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
+    "CREATE TABLE kq_bins (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT)",
+    "CREATE TABLE kq_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, bin_code TEXT, kind TEXT NOT NULL)",
+    "CREATE TABLE kq_pallets (id INTEGER PRIMARY KEY AUTOINCREMENT)",
+    "CREATE TABLE kq_marks (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_type TEXT NOT NULL, owner_id INTEGER NOT NULL)",
 ];
-const POSTGRES_DDL: [&str; 28] = [
+const POSTGRES_DDL: [&str; 36] = [
     "DROP TABLE IF EXISTS kq_folders",
     "DROP TABLE IF EXISTS kq_folder_items",
     "CREATE TABLE kq_folders (folder_no bigserial PRIMARY KEY, shop_id integer NOT NULL)",
@@ -91,6 +95,14 @@ const POSTGRES_DDL: [&str; 28] = [
     "CREATE TABLE kq_clothing (id bigserial PRIMARY KEY, clothing_type text NOT NULL, color text NOT NULL, size text, description text)",
     "CREATE TABLE kq_comments (id bigserial PRIMARY KEY, blog_id integer, body text)",
     "CREATE TABLE kq_posts (id bigserial PRIMARY KEY, blog_id integer, body text)",
+    "DROP TABLE IF EXISTS kq_bins",
+    "DROP TABLE IF EXISTS kq_parts",
+    "DROP TABLE IF EXISTS kq_pallets",
+    "DROP TABLE IF EXISTS kq_marks",
+    "CREATE TABLE kq_bins (id bigserial PRIMARY KEY, code text)",
+    "CREATE TABLE kq_parts (id bigserial PRIMARY KEY, bin_code text, kind text NOT NULL)",
+    "CREATE TABLE kq_pallets (id bigserial PRIMARY KEY)",
+    "CREATE TABLE kq_marks (id bigserial PRIMARY KEY, owner_type text NOT NULL, owner_id bigint NOT NULL)",
 ];
 
 /// The statements the block sent, in order.
@@ -256,7 +268,7 @@ pub struct Note {
 #[model(table = "kq_writers")]
 #[has_many(articles: Article, foreign_key = writer_id)]
 #[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
-#[has_one(newest_article: Article, foreign_key = writer_id)]
+#[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order_by(Article::id.desc()))]
 #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
 pub struct Writer {
     pub id: Id<Writer>,
@@ -307,6 +319,38 @@ pub struct FolderItem {
     pub id: Id<FolderItem>,
     pub shop_id: i32,
     pub folder_id: i64,
+}
+
+/// Guard rows of `Changes::cascade`: an owner whose link is its nullable `code`, children that are
+/// plain, scoped (`kind = 'keep'`) and polymorphic (`Mark` belongs to a `Bin` or a `Pallet`).
+#[model(table = "kq_bins")]
+#[has_many(parts: Part, foreign_key = bin_code, primary_key = code)]
+#[has_many(kept_parts: Part, foreign_key = bin_code, primary_key = code,
+    scope = |q| q.filter(Part::kind.eq("keep")))]
+#[has_many(marks: Mark, as = owner)]
+pub struct Bin {
+    pub id: Id<Bin>,
+    pub code: Option<String>,
+}
+
+#[model(table = "kq_parts")]
+pub struct Part {
+    pub id: Id<Part>,
+    pub bin_code: Option<String>,
+    pub kind: String,
+}
+
+#[model(table = "kq_pallets")]
+#[has_many(marks: Mark, as = owner)]
+pub struct Pallet {
+    pub id: Id<Pallet>,
+}
+
+#[model(table = "kq_marks")]
+pub struct Mark {
+    pub id: Id<Mark>,
+    #[morph_to(Bin, Pallet)]
+    pub owner: Owner,
 }
 
 /// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
@@ -399,15 +443,21 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     let article = Article::new().writer_id(writer.id).create(db).await?;
     let first = Remark::new().article_id(article.id).create(db).await?;
     Remark::new().article_id(article.id).create(db).await?;
+    // A second article of the same writer: `newest_article` is one row and its remark is the
+    // first of that article, so a plain read of every remark would answer another row.
+    let newer = Article::new().writer_id(writer.id).create(db).await?;
+    let newest_first = Remark::new().article_id(newer.id).create(db).await?;
+    Remark::new().article_id(newer.id).create(db).await?;
     let read = writer.related(Writer::first_remark).first(db).await?;
-    assert_eq!(read, Some(first.clone()));
+    assert_eq!(read, Some(newest_first.clone()));
+    assert_ne!(read, Some(first.clone()));
     assert_eq!(bare.related(Writer::first_remark).first(db).await?, None);
     let loaded = Writer::query()
         .with(Writer::first_remark)
         .preload(vec![writer.clone(), bare.clone()], db)
         .await?;
     assert_eq!(loaded.len(), 2);
-    assert_eq!(loaded[0].first_remark(), Some(&first));
+    assert_eq!(loaded[0].first_remark(), Some(&newest_first));
     assert_eq!(loaded[1].first_remark(), None);
     Ok(())
 }
@@ -543,6 +593,54 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// The guards of `cascade`: a NULL old key matches no row (zero statements), a polymorphic link
+/// keeps the other type's rows, a scoped link keeps the rows its scope excludes.
+async fn guide_cascade_guards(db: &Db) -> Result<()> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let hook = Arc::clone(&log);
+    db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
+    // NULL old key: the orphan (bin_code IS NULL) is not carried to the new code.
+    let nameless = Bin::new().create(db).await?;
+    let orphan = Part::new().kind("keep").create(db).await?;
+    let (coded, sql) = sent(
+        &log,
+        nameless.change().code("A").cascade(Bin::parts).update(db),
+    )
+    .await?;
+    assert_eq!(sql.len(), 1, "{sql:?}");
+    assert_eq!(coded.code, Some("A".to_owned()));
+    assert_eq!(Part::find(orphan.id, db).await?.bin_code, None);
+    // Scoped link: only the `keep` child follows the code.
+    let kept = Part::new().bin_code("A").kind("keep").create(db).await?;
+    let dropped = Part::new().bin_code("A").kind("drop").create(db).await?;
+    let (moved, _) = sent(
+        &log,
+        coded.change().code("B").cascade(Bin::kept_parts).update(db),
+    )
+    .await?;
+    assert_eq!(moved.code, Some("B".to_owned()));
+    assert_eq!(Part::find(kept.id, db).await?.bin_code, Some("B".to_owned()));
+    assert_eq!(Part::find(dropped.id, db).await?.bin_code, Some("A".to_owned()));
+    // Polymorphic link: a pallet's mark with the same id stays.
+    let bin = Bin::new().code("P").create(db).await?;
+    let pallet = Pallet::new()
+        .id(Id::new(*bin.id.get()))
+        .create(db)
+        .await?;
+    assert_eq!(bin.id.get(), pallet.id.get());
+    let own = Mark::new().owner(Owner::from(bin.id)).create(db).await?;
+    let foreign = Mark::new().owner(Owner::from(pallet.id)).create(db).await?;
+    let (rekeyed, _) = sent(
+        &log,
+        bin.change().rekey(Id::new(40)).cascade(Bin::marks).update(db),
+    )
+    .await?;
+    assert_eq!(*rekeyed.id.get(), 40);
+    assert_eq!(Mark::find(own.id, db).await?.owner, Owner::from(rekeyed.id));
+    assert_eq!(Mark::find(foreign.id, db).await?.owner, Owner::from(pallet.id));
+    Ok(())
+}
+
 /// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
 async fn guide_draft_set(db: &Db) -> Result<()> {
     let post = Post2::new().blog_id(4).id(9).create(db).await?;
@@ -570,6 +668,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_derived_fk_named_key(db).await?;
     guide_draft_set(db).await?;
     guide_cascade_key_change(db).await?;
+    guide_cascade_guards(db).await?;
     Ok(())
 }
 
@@ -600,5 +699,8 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_notes").run(&db).await?;
     raw::execute("DROP TABLE kq_folders").run(&db).await?;
     raw::execute("DROP TABLE kq_folder_items").run(&db).await?;
+    for t in ["kq_bins", "kq_parts", "kq_pallets", "kq_marks"] {
+        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+    }
     Ok(())
 }

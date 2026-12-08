@@ -5712,7 +5712,11 @@ column of the link moved.
 order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
 ```
 
-Covered by `guide_cascade_key_change` in `tests/kq_features.rs`.
+Only a direct `has_one` / `has_many` can be named (a `belongs_to` or a `through` has no rows to
+rewrite and does not compile). A NULL old key sends nothing, a polymorphic link (`as = ..`) also
+matches its type column, and a scoped link its scope.
+
+Covered by `guide_cascade_key_change` and `guide_cascade_guards` in `tests/kq_features.rs`.
 
 ### A `has_one` through a `has_many`
 
