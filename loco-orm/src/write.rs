@@ -2396,7 +2396,8 @@ pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
 
 impl<M: Writable> Changes<M, ManyRows> {
     /// `SET key = <expr>` on every row the query names (Rails `update_all("id = id + 1")`):
-    /// `Author::query().order_by(Author::id.desc()).change().rekey_with(Author::id + 1)`.
+    /// The expression is built from the key column and an `Id` of the same model (a typed `Id`
+    /// column has no `+`; see D394 `id-column-arithmetic`).
     /// A single-column key only.
     ///
     /// # Panics
