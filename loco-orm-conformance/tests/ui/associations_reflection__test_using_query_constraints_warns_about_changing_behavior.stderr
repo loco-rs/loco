@@ -1,0 +1,11 @@
+error: Setting `query_constraints:` option on `has_many :clients` is not allowed. To get the same behavior, use the `foreign_key` option instead.
+  --> tests/ui/associations_reflection__test_using_query_constraints_warns_about_changing_behavior.rs:17:29
+   |
+17 | #[has_many(clients: Client, query_constraints = (firm_id, firm_name))]
+   |                             ^^^^^^^^^^^^^^^^^
+
+error: Setting `query_constraints:` option on `has_one :account` is not allowed. To get the same behavior, use the `foreign_key` option instead.
+  --> tests/ui/associations_reflection__test_using_query_constraints_warns_about_changing_behavior.rs:30:29
+   |
+30 | #[has_one(account: Account, query_constraints = (firm_id, firm_name))]
+   |                             ^^^^^^^^^^^^^^^^^

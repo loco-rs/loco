@@ -77,7 +77,8 @@ area = "associations"
 ruby = "test_eager_loading_wont_mutate_owner_record"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1483,8 +1484,8 @@ area = "associations"
 ruby = "test_tracking_change_from_persisted_record_to_new_record"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1516,8 +1517,8 @@ area = "associations"
 ruby = "test_tracking_change_from_nil_to_new_record"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1527,8 +1528,8 @@ area = "associations"
 ruby = "test_tracking_polymorphic_changes"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1538,8 +1539,8 @@ area = "associations"
 ruby = "test_tracking_change_for_composite_foreign_key_from_one_persisted_record_to_another"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1549,8 +1550,8 @@ area = "associations"
 ruby = "test_runs_parent_presence_check_if_parent_changed_or_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1560,8 +1561,8 @@ area = "associations"
 ruby = "test_skips_parent_presence_check_if_parent_has_not_changed"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1571,8 +1572,8 @@ area = "associations"
 ruby = "test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1593,8 +1594,8 @@ area = "associations"
 ruby = "test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]

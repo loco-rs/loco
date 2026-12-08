@@ -1,0 +1,17 @@
+error[E0277]: the trait bound `Matey: Keyed` is not satisfied
+  --> tests/ui/sg_keyless_token.rs:11:1
+   |
+11 | token_for!(pub Parley for Matey = "parley");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `Matey`
+  --> tests/ui/sg_keyless_token.rs:6:1
+   |
+ 6 | pub struct Matey {
+   | ^^^^^^^^^^^^^^^^
+note: required by a bound in `TokenFor`
+  --> src/model/signed.rs
+   |
+   | pub trait TokenFor<M: Keyed>: 'static {
+   |                       ^^^^^ required by this bound in `TokenFor`
+   = note: this error originates in the macro `token_for` (in Nightly builds, run with -Z macro-backtrace for more info)

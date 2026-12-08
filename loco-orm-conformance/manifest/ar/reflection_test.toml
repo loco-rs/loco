@@ -740,8 +740,8 @@ area = "associations"
 ruby = "test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(query-constraints)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -751,8 +751,8 @@ area = "associations"
 ruby = "test_using_query_constraints_warns_about_changing_behavior"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(query-constraints)"
-decision = "D61"
+status = "compile-fail"
+decision = "D240"
 tags = ["was:na(R10)"]
 
 [[test]]

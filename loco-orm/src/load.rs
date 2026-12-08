@@ -1438,6 +1438,22 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 pub type Reached<R, N> =
     <<<R as Relation>::Inv as Inverse<R>>::Set<N> as LoadSet<<R as Relation>::Target>>::Output;
 
+/// The columns that make up a relation's foreign key, in key order (Rails `reflection.foreign_key`
+/// of a link over a composite key answers the array `["blog_id", "blog_post_id"]`): the
+/// owner's columns for a `belongs_to`, the target's for a `has_many` / `has_one`. One column
+/// for an ordinary link.
+#[must_use]
+pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<&'static str> {
+    let Some(hop) = R::hops().into_iter().next() else {
+        return Vec::new();
+    };
+    if R::KIND == "belongs_to" {
+        hop.from_cols()
+    } else {
+        hop.to_cols()
+    }
+}
+
 /// A relation as the introspection functions describe it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RelationInfo {
