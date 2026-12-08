@@ -22,11 +22,31 @@ pub const MAX_PASSWORD_BYTES: usize = 72;
 /// tampered row cannot stall a login.
 pub const MAX_VERIFY_COST: u32 = 16;
 
+thread_local! {
+    /// bcrypt computations made on this thread (see [`digest_work`]).
+    static DIGEST_WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The number of bcrypt computations (digest or verify) this thread has made. A test hook for
+/// the equal-work property of `authenticate_by`: the work done for a record that is not found
+/// equals the work done for one that is, so the time does not tell them apart. Read it before
+/// and after the call; a single-threaded test runtime keeps the whole call on this thread.
+#[doc(hidden)]
+#[must_use]
+pub fn digest_work() -> u64 {
+    DIGEST_WORK.with(std::cell::Cell::get)
+}
+
+fn count_digest() {
+    DIGEST_WORK.with(|w| w.set(w.get() + 1));
+}
+
 /// The digest of `plain` (bcrypt, `$2b$<cost>$..`), or `TooLong` past 72 bytes.
 fn hash_plain(plain: &str, cost: u32) -> Option<String> {
     if plain.len() > MAX_PASSWORD_BYTES {
         return None;
     }
+    count_digest();
     bcrypt::hash(plain, cost).ok()
 }
 
@@ -42,6 +62,7 @@ pub fn verify(stored: &str, plain: &str) -> bool {
     };
     match cost {
         Some(cost) if cost <= MAX_VERIFY_COST && plain.len() <= MAX_PASSWORD_BYTES => {
+            count_digest();
             bcrypt::verify(plain, stored).unwrap_or(false)
         }
         _ => false,
@@ -175,6 +196,7 @@ impl<M: Keyed, S> Query<M, S, ()> {
         let Some(record) = found else {
             for (_, cost, secret) in &passwords.checks {
                 if let Some(secret) = secret {
+                    count_digest();
                     let _unused = bcrypt::hash(
                         secret
                             .get(..MAX_PASSWORD_BYTES.min(secret.len()))
@@ -186,13 +208,35 @@ impl<M: Keyed, S> Query<M, S, ()> {
             return Ok(None);
         };
         let binds = record.__binds();
-        let all = passwords
-            .checks
-            .iter()
-            .all(|(at, _, secret)| match (binds.get(*at), secret) {
+        // Rails counts `authenticate` over every password (no short-circuit), so the
+        // time does not reveal which password was wrong.
+        let all = all_checked(&passwords.checks, |(at, _, secret)| {
+            match (binds.get(*at), secret) {
                 (Some(Bind::Text(stored)), Some(secret)) => verify(stored, secret),
                 _ => false,
-            });
+            }
+        });
         Ok(all.then_some(record))
+    }
+}
+
+/// True when every item passes; runs `check` on all of them (never short-circuits).
+fn all_checked<T>(items: &[T], mut check: impl FnMut(&T) -> bool) -> bool {
+    items.iter().fold(true, |acc, item| check(item) & acc)
+}
+
+#[cfg(test)]
+mod all_checked_tests {
+    use super::all_checked;
+
+    #[test]
+    fn checks_every_item_even_after_a_failure() {
+        let mut seen = Vec::new();
+        let ok = all_checked(&[false, true, true], |v| {
+            seen.push(*v);
+            *v
+        });
+        assert!(!ok);
+        assert_eq!(seen, vec![false, true, true]);
     }
 }

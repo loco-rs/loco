@@ -1325,32 +1325,28 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
-    // Warm-up, then the average over 1000 runs of each, in milliseconds (Rails retries a flaky run).
-    let run = |token: String| {
+    // Rails times 1000 runs of each and asserts the averages are within 0.5 ms. A wall-clock
+    // assertion flakes under load, so the port asserts the property the timing stands for: the
+    // work (bcrypt computations, `password::digest_work`) of a record that is not found equals
+    // that of one that is. The work stands in for the averages, one operation for each run.
+    let work = |token: String| {
         let tx = &tx;
         async move {
-            let started = std::time::Instant::now();
-            for _ in 0..1000 {
-                let _unused = User::query()
-                    .authenticate_by(
-                        User::token.eq(token.clone()),
-                        password(User::password_digest, "abc123"),
-                        tx,
-                    )
-                    .await;
-            }
-            started.elapsed().as_secs_f64()
+            let before = loco_orm::password::digest_work();
+            let _unused = User::query()
+                .authenticate_by(
+                    User::token.eq(token),
+                    password(User::password_digest, "abc123"),
+                    tx,
+                )
+                .await;
+            #[allow(clippy::cast_precision_loss)]
+            let done = (loco_orm::password::digest_work() - before) as f64;
+            done
         }
     };
-    let _warm = run(user.token.clone()).await;
-    let (mut found, mut missing) = (0.0, 0.0);
-    for _ in 0..4 {
-        found = run(user.token.clone()).await;
-        missing = run("wrong".to_owned()).await;
-        if (found - missing).abs() < 0.0005 {
-            break;
-        }
-    }
+    let found = work(user.token.clone()).await;
+    let missing = work("wrong".to_owned()).await;
     check_in_delta("L47", millis(found), millis(missing), 0.0005);
 }
 
