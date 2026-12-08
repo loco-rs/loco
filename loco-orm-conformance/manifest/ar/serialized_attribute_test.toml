@@ -442,7 +442,7 @@ area = "attributes"
 ruby = "test_values_cast_from_nil_are_persisted_as_nil"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "deferred(serialized-default-null)"
+status = "port"
 decision = "D254"
 
 [[test]]

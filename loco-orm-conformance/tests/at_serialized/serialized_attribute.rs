@@ -858,8 +858,36 @@ async fn serialized_attribute__test_serialize_with_coder() {
 
 #[tokio::test]
 async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() {
-    if gap("serialized-default-null") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.create!(content: {})` and `Topic.create!(content: nil)`: both are stored as NULL.
+    // The SQLite run of Rails shows `binary_content` as `[]` (an earlier test of that run had
+    // declared `serialize :binary_content, type: Array` on the shared `Topic`), the PostgreSQL run
+    // as `nil`; the same two topic models stand for the two runs.
+    macro_rules! scenario {
+        ($topic:ident) => {{
+            $topic::new()
+                .content(Serialized(Hash::new()))
+                .create(&tx)
+                .await
+                .unwrap();
+            $topic::new()
+                .content(None::<Serialized<Hash>>)
+                .create(&tx)
+                .await
+                .unwrap();
+            let topics = $topic::query()
+                .filter($topic::content.is_null())
+                .order_by($topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap();
+            topics.iter().map(Ser::ser).collect::<Vec<Value>>()
+        }};
     }
-    unreachable!("known gap: serialized-default-null");
+    let topics = match Dialect::current() {
+        Dialect::Sqlite => scenario!(BinaryArrayHashTopic),
+        _ => scenario!(HashTopic),
+    };
+    check("L443", &topics);
 }

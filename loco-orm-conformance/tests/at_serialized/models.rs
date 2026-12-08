@@ -166,7 +166,6 @@ topic!(
 loco_orm_conformance::ser_model!(
     AnyTopic,
     MyTopic,
-    HashTopic,
     AbstractSubTopic,
     EmptyHashTopic,
     DefaultedTopic,
@@ -190,7 +189,33 @@ macro_rules! ser_array_blob {
         }
     )+};
 }
-ser_array_blob!(ArrayTopic, BinaryArrayHashTopic);
+ser_array_blob!(ArrayTopic);
+
+/// A topic whose `content` is a class-constrained `serialize`: the empty document is written as
+/// NULL (so the record's binds show `null`) and reads back as the empty value, which is what Ruby
+/// shows.
+macro_rules! ser_serialized_content {
+    ($($t:ty),+) => {$(
+        impl loco_orm_conformance::ser::Ser for $t {
+            fn ser(&self) -> Value {
+                let mut record = loco_orm_conformance::ser::record(self);
+                record["attributes"]["content"] = loco_orm_conformance::ser::Ser::ser(&self.content);
+                record["attributes"]["binary_content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.binary_content);
+                record
+            }
+        }
+    )+};
+}
+ser_serialized_content!(BinaryArrayHashTopic);
+
+impl loco_orm_conformance::ser::Ser for HashTopic {
+    fn ser(&self) -> Value {
+        let mut record = loco_orm_conformance::ser::record(self);
+        record["attributes"]["content"] = loco_orm_conformance::ser::Ser::ser(&self.content);
+        record
+    }
+}
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
 #[model(table = "topics")]
