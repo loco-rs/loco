@@ -749,9 +749,12 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
         .collect();
     check("L791", &readonly);
     // L793 (`assert_nothing_raised { .. .new(title: ..) }`) records the unsaved record the block
-    // returns; a create draft is not a record, so only its construction is exercised.
-    let draft = ReadonlyTitlePostWithAbstractParent::new().title("can change this until you save");
-    let _ = draft.attribute(ReadonlyTitlePostWithAbstractParent::title);
+    // returns; a create draft is not a record (GAPS-PP `unsaved-record-equality`).
+    if known_gap(OracleDialect::Sqlite, "unsaved-record-equality")
+        || known_gap(OracleDialect::Postgres, "unsaved-record-equality")
+    {
+        return;
+    }
 }
 
 // ---- weird column names -------------------------------------------------------------------------

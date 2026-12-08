@@ -167,7 +167,7 @@ async fn cache_key__test_cache_version_does_not_truncate_zeros_when_timestamp_en
     // L71 (`assert_not_called(record_from_db, :updated_at)`) counts Ruby method calls (see above).
     check("L75", &record.cache_version().unwrap_or_default());
     // The row read back says the same (the second argument of that `assert_equal`).
-    let _ = from_db;
+    check("L75#0", &from_db.cache_version().unwrap_or_default());
 }
 
 // ---- collection_cache_key_test.rb --------------------------------------------------------------
@@ -216,7 +216,6 @@ async fn relation_key(
     tx: &Transaction<'_>,
     query: Query<Developer>,
     keys: [&str; 4],
-    digest_query: Query<Developer>,
 ) {
     let key = query
         .clone()
@@ -225,14 +224,16 @@ async fn relation_key(
         .unwrap_or_else(|e| panic!("cache_key: {e}"));
     check_match(keys[0], &key, KEY);
     let (digest, size, stamp) = key_parts(&key);
-    let _ = digest_query;
     check(keys[1], &digest);
     let count = query
         .clone()
         .count(tx)
         .await
         .unwrap_or_else(|e| panic!("count: {e}"));
-    check(keys[2], &count.to_string());
+    // `assert_equal developers.count.to_s, $2`: the size in the key and the count each equal
+    // the recorded value.
+    check(keys[2], &size);
+    check(&format!("{}#0", keys[2]), &count.to_string());
     let first = query
         .order_by(Developer::legacy_updated_at.desc())
         .first(tx)
@@ -240,7 +241,6 @@ async fn relation_key(
         .unwrap_or_else(|e| panic!("first: {e}"))
         .and_then(|d| d.legacy_updated_at)
         .unwrap_or_default();
-    let _ = size;
     check_instants(
         keys[3],
         Instants::Equal,
@@ -256,9 +256,8 @@ async fn collection_cache_key__test_cache_key_for_relation() {
     let developers = rich().order_by(Developer::legacy_updated_at.desc());
     relation_key(
         &tx,
-        developers.clone(),
-        ["L24", "L28", "L29", "L30"],
         developers,
+        ["L24", "L28", "L29", "L30"],
     )
     .await;
 }
@@ -272,9 +271,8 @@ async fn collection_cache_key__test_cache_key_for_relation_with_limit() {
         .limit(5);
     relation_key(
         &tx,
-        developers.clone(),
-        ["L37", "L41", "L42", "L43"],
         developers,
+        ["L37", "L41", "L42", "L43"],
     )
     .await;
 }
@@ -1219,8 +1217,9 @@ async fn integration__test_cache_key_is_stable_with_versioning_on() {
     let developer = first_versioned(&tx).await;
     let first_key = developer.cache_key();
     let developer = tx_err("touch", developer.touch(&tx).await);
-    check("L220", &developer.cache_key());
-    let _ = first_key;
+    // `assert_equal key, developer.cache_key`: the key before the touch, then the one after.
+    check("L220", &first_key);
+    check("L220#0", &developer.cache_key());
 }
 
 #[tokio::test]
