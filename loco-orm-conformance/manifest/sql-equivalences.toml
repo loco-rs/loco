@@ -7036,6 +7036,8 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , 0 ) - ? WHERE \"posts\" . \"id\" = ?"
 loco = "UPDATE \"posts\" SET \"taggings_with_delete_all_count\" = COALESCE ( \"posts\" . \"taggings_with_delete_all_count\" , ? ) - ? WHERE \"posts\" . \"id\" = ?"
+
+[[equivalent]]
 test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
 key = "L899"
 dialect = "all"
