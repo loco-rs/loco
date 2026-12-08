@@ -2004,6 +2004,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 pool.transaction(async |tx| self.update_in(tx).await)
                     .await?
             }
+            // A hooked update inside an open transaction runs in a savepoint, so a
+            // `before_write_in` that wrote a row and then aborted takes that row back
+            // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
+            None if M::HOOKED => match db.__savepoint().await? {
+                Some(savepoint) => {
+                    let outcome = self.update_in(&savepoint).await;
+                    if outcome.is_ok() {
+                        savepoint.commit().await?;
+                    } else {
+                        savepoint.rollback().await.ok();
+                    }
+                    outcome?
+                }
+                None => self.update_in(db).await?,
+            },
             None => self.update_in(db).await?,
         };
         Ok(Saved::new(record, changes))
