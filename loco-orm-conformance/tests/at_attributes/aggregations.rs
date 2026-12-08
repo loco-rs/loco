@@ -1,0 +1,307 @@
+//! `aggregations_test.rb`. `composed_of` is `impl Composed<Customer> for Value` (D162): the value
+//! objects below are the ones of `test/models/customer.rb`; `customers(:david).address` is
+//! `Address::compose(&row)`. The fixture lookup is a statement of the recorded window, so these
+//! rows check values.
+use loco_orm::{aggregate_of, AggregateInfo, Composed};
+use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["customers"];
+const DAVID: i64 = 1;
+const ZAPHOD: i64 = 2;
+const BARNEY: i64 = 3;
+
+async fn customer(tx: &Transaction<'_>, id: i64) -> Customer {
+    Customer::find(Id::new(id), tx).await.expect("customer")
+}
+
+/// `Money#exchange_to`: `EXCHANGE_RATES = { "USD_TO_DKK" => 6 }` (`customer.rb`).
+fn exchange_to(money: &Money, currency: &str) -> i32 {
+    match currency {
+        "DKK" => money.amount * 6,
+        _ => money.amount,
+    }
+}
+
+/// `Address#close_to?`: the same city and country (`customer.rb`).
+fn close_to(a: &Address, b: &Address) -> bool {
+    a.city == b.city && a.country == b.country
+}
+
+/// `GpsLocation#latitude` / `#longitude`: the two halves of `"35.5x-105.9"`.
+fn latitude(g: &GpsLocation) -> String {
+    g.gps_location
+        .split('x')
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+fn longitude(g: &GpsLocation) -> String {
+    g.gps_location
+        .split('x')
+        .nth(1)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// `Address` with `allow_nil: true`: nil only when every mapped column is nil (the shared
+/// `Address` keeps each part non-nil), so a part may be nil on its own.
+struct NilAddress {
+    street: Option<String>,
+}
+
+impl Composed<Customer> for NilAddress {
+    fn matches(&self) -> Cond<Customer> {
+        Customer::address_street.eq(self.street.clone())
+    }
+    fn blank() -> Cond<Customer> {
+        Customer::address_street.is_null()
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        if row.address_street.is_none()
+            && row.address_city.is_none()
+            && row.address_country.is_none()
+        {
+            return None;
+        }
+        Some(Self {
+            street: row.address_street.clone(),
+        })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("address").allow_nil()
+    }
+}
+
+impl Ser for NilAddress {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": "Address" })
+    }
+}
+
+/// `Fullname` (`customer.rb`): `composed_of :fullname, mapping: %w(name to_s), constructor: Fullname.parse`.
+struct Fullname {
+    first: String,
+    last: String,
+}
+
+impl Fullname {
+    fn to_s(&self) -> String {
+        format!("{} {}", self.first, self.last.to_uppercase())
+    }
+}
+
+impl Composed<Customer> for Fullname {
+    fn matches(&self) -> Cond<Customer> {
+        Customer::name.eq(format!("{} {}", self.first, self.last))
+    }
+    fn blank() -> Cond<Customer> {
+        Customer::name.is_null()
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        let name = row.name.clone()?;
+        let mut parts = name.split(' ');
+        Some(Self {
+            first: parts.next().unwrap_or_default().to_owned(),
+            last: parts.next().unwrap_or_default().to_owned(),
+        })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("fullname").map(Customer::name, "to_s")
+    }
+}
+
+impl Ser for Fullname {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": "Fullname" })
+    }
+}
+
+/// `composed_of :address_hash_mapping, class_name: "Address", mapping: { address_street: :street, .. }`.
+struct HashAddress {
+    street: String,
+    city: String,
+    country: String,
+}
+
+impl Composed<Customer> for HashAddress {
+    fn matches(&self) -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.eq(self.street.clone()),
+            Customer::address_city.eq(self.city.clone()),
+            Customer::address_country.eq(self.country.clone()),
+        ])
+    }
+    fn blank() -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.is_null(),
+            Customer::address_city.is_null(),
+            Customer::address_country.is_null(),
+        ])
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        Some(Self {
+            street: row.address_street.clone()?,
+            city: row.address_city.clone()?,
+            country: row.address_country.clone()?,
+        })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("address_hash_mapping")
+            .map(Customer::address_street, "street")
+            .map(Customer::address_city, "city")
+            .map(Customer::address_country, "country")
+    }
+}
+
+#[tokio::test]
+async fn aggregations__test_find_single_value_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let balance = Money::compose(&customer(&tx, DAVID).await).expect("balance");
+    check("L10", &balance.amount);
+    check("L11", &balance);
+    check("L12", &exchange_to(&balance, "DKK"));
+}
+
+#[tokio::test]
+async fn aggregations__test_find_multiple_value_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = customer(&tx, DAVID).await;
+    let address = Address::compose(&david).expect("address");
+    check("L16", &address.street);
+    let different = Address {
+        street: "Different Street".into(),
+        city: david.address_city.clone().expect("city"),
+        country: david.address_country.clone().expect("country"),
+    };
+    check("L17", &close_to(&address, &different));
+}
+
+#[tokio::test]
+async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = customer(&tx, DAVID).await;
+    let gps = GpsLocation::compose(&david).expect("gps");
+    check("L53", &latitude(&gps));
+    check("L54", &longitude(&gps));
+    Customer::query()
+        .all_rows()
+        .change()
+        .gps_location(Some("24x113".to_owned()))
+        .update_all(&tx)
+        .await
+        .expect("update_all");
+    let david = david.reload(&tx).await.expect("reload");
+    check("L58", &david.gps_location);
+    check("L60", &GpsLocation::compose(&david));
+}
+
+#[tokio::test]
+async fn aggregations__test_gps_equality() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let a = GpsLocation {
+        gps_location: "39x110".into(),
+    };
+    let b = GpsLocation {
+        gps_location: "39x110".into(),
+    };
+    // Rails records the two (equal) value objects as opaque; the equality is what is asked.
+    check("L64", &(a == b));
+}
+
+#[tokio::test]
+async fn aggregations__test_gps_inequality() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let a = GpsLocation {
+        gps_location: "39x110".into(),
+    };
+    let b = GpsLocation {
+        gps_location: "39x111".into(),
+    };
+    check("L68", &(a != b));
+}
+
+#[tokio::test]
+async fn aggregations__test_allow_nil_gps_is_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L72", &GpsLocation::compose(&customer(&tx, ZAPHOD).await));
+}
+
+#[tokio::test]
+async fn aggregations__test_allow_nil_address_loaded_when_only_some_attributes_are_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let zaphod = customer(&tx, ZAPHOD).await;
+    zaphod
+        .clone()
+        .change()
+        .address_street(None)
+        .update(&tx)
+        .await
+        .expect("update");
+    let zaphod = zaphod.reload(&tx).await.expect("reload");
+    let address = NilAddress::compose(&zaphod);
+    check("L104", &address);
+    check("L105", &address.and_then(|a| a.street));
+}
+
+#[tokio::test]
+async fn aggregations__test_custom_constructor() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let fullname = Fullname::compose(&customer(&tx, BARNEY).await).expect("fullname");
+    check("L136", &fullname.to_s());
+    check("L137", &fullname);
+}
+
+#[tokio::test]
+async fn aggregations__test_hash_mapping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let address = HashAddress::compose(&customer(&tx, BARNEY).await).expect("address");
+    check("L157", &address.street);
+    check("L158", &address.city);
+    check("L159", &address.country);
+}
+
+/// `OverridingAggregationsTest`: `DifferentPerson`'s `composed_of :composed_of` names another
+/// class and mapping than `Person`'s; the reflection is not inherited.
+struct PersonValue;
+struct DifferentName;
+
+macro_rules! reflected {
+    ($t:ty, $col:ident, $attr:literal) => {
+        impl Composed<Customer> for $t {
+            fn matches(&self) -> Cond<Customer> {
+                Customer::$col.eq(None::<String>)
+            }
+            fn blank() -> Cond<Customer> {
+                Customer::$col.is_null()
+            }
+            fn compose(_: &Customer) -> Option<Self> {
+                None
+            }
+            fn aggregate() -> AggregateInfo {
+                AggregateInfo::new::<Customer, Self>("composed_of").map(Customer::$col, $attr)
+            }
+        }
+    };
+}
+reflected!(PersonValue, address_street, "first_name");
+reflected!(DifferentName, address_city, "first_name");
+
+#[tokio::test]
+async fn aggregations__test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let person = aggregate_of::<Customer, PersonValue>();
+    let different = aggregate_of::<Customer, DifferentName>();
+    check("L183", &(person != different));
+}
