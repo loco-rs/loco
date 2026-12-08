@@ -1209,8 +1209,8 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
-    check("L1079", &!developer.change().will_save_change_to(BmDeveloper::name));
-    check("L1080", &!developer.change().will_save_change_to(BmDeveloper::salary));
+    check("L1079", &!developer.clone().change().will_save_change_to(BmDeveloper::name));
+    check("L1080", &!developer.clone().change().will_save_change_to(BmDeveloper::salary));
     let cloned = BmDeveloper::new_from(&developer);
     check("L1083", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1084", &cloned.will_save_change_to(BmDeveloper::salary));
@@ -1225,8 +1225,8 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L1089", &developer.change().will_save_change_to(BmDeveloper::name));
-    check("L1090", &!developer.change().will_save_change_to(BmDeveloper::salary));
+    check("L1089", &developer.clone().change().will_save_change_to(BmDeveloper::name));
+    check("L1090", &!developer.clone().change().will_save_change_to(BmDeveloper::salary));
     let cloned = BmDeveloper::new_from(&developer);
     check("L1093", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1094", &cloned.will_save_change_to(BmDeveloper::salary));
