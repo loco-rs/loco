@@ -275,7 +275,7 @@ ruby = "test_update_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_with_ids_on_relation"
@@ -285,7 +285,7 @@ ruby = "test_update_with_ids_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_on_relation_passing_active_record_object_is_not_permitted"
@@ -304,7 +304,7 @@ ruby = "test_update_bang_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_cares_about_optimistic_locking"
@@ -361,8 +361,7 @@ ruby = "test_update_all_composite_model_with_join_subquery"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
-tags = ["t1e:was:port"]
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_ignores_order_without_limit_from_association"

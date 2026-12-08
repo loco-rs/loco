@@ -1480,6 +1480,9 @@ See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and
 ## D392
 
 See `research/orm-eval/state/decisions/D392.md` (AG): `dependent = restrict_with_error` on `has_many` / `has_one`, answering `Err(Error::Validation)` with Rails' base message; the two `test_restrict_with_error` oracle rows are ported.
+## D394
+
+See `research/orm-eval/state/decisions/D394.md`: unit QR, `Query::update_each` (guide §149) closes the three relation-update-callbacks rows; composite-key where_chain and update_all join rows ported; remaining merge/select rows re-checked and kept gapped.
 ## D397
 
 Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.

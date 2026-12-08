@@ -212,6 +212,16 @@ mod extended {
 // ---- the relation-valued and enum rows (unit R3, D173) -----------------------------------------
 mod r3 {
     use loco_orm_conformance::ar::assoc::r3::{Children, RAuthor, RBook, RComment};
+    use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
+
+    loco_orm::alias!(
+        /// Rails' `books`: the join table name `where.associated(:books)` aliases the join to.
+        CpkBooks = CrBook as "books"
+    );
+    loco_orm::alias!(
+        /// Rails' `author`: `where.missing(:author)` aliases the join to the association name.
+        CpkAuthor = CrAuthor as "author"
+    );
     use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
@@ -478,22 +488,45 @@ mod r3 {
         check("L196", &first);
     }
 
+    /// `Cpk::Author.where.associated(:books)`: an inner join and "not every key column NULL".
     #[tokio::test]
     async fn relation__where_chain__test_associated_with_composite_primary_key() {
-        if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-            || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-        {
-            return;
-        }
+        let cx = Cx::new(&[]).await;
+        let tx = cx.tx().await;
+        // `Cpk::Author.create!(..)`, `Cpk::Book.create!(id: [author.id, 2])`, then the read; Rails
+        // records all three statements.
+        let author = CrAuthor::new().create(&tx).await.unwrap();
+        CrBook::new().author_id(author.id).id(2).create(&tx).await.unwrap();
+        let (any, sql) = capture(
+            CrAuthor::query()
+                .join_alias::<CpkBooks, _, _>(CrAuthor::books)
+                .filter(!loco_orm::Cond::all_of([
+                    CpkBooks::col(CrBook::author_id).is_null(),
+                    CpkBooks::col(CrBook::id).is_null(),
+                ]))
+                .exists(&tx),
+        )
+        .await;
+        check("L121", &any);
+        check_sql_tail("L121", &sql);
     }
 
+    /// `Cpk::Book.where.missing(:author)`: a left join and the author key `IS NULL`.
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_composite_primary_key() {
-        if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-            || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-        {
-            return;
-        }
+        let cx = Cx::new(&[]).await;
+        let tx = cx.tx().await;
+        // `Cpk::Book.create!(id: [1, 2])`: author 1 does not exist; Rails records both statements.
+        CrBook::new().author_id(Id::new(1)).id(2).create(&tx).await.unwrap();
+        let (any, sql) = capture(
+            CrBook::query()
+                .left_join_alias::<CpkAuthor, _, _>(CrBook::author)
+                .filter(CpkAuthor::col(CrAuthor::id).is_null())
+                .exists(&tx),
+        )
+        .await;
+        check("L202", &any);
+        check_sql_tail("L202", &sql);
     }
 }
 

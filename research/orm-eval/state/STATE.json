@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 85 green (BE batch D395 before-hook/table-name/draft-from-record, AG D392 restrict_with_error merged); next: merge GREEN units QR e9bafb5, BE bcbdbb9, AG cf22a71, AH 759b359, SR, IN into verify 86; coordinator re-records 24 recorder-only oracle-opaque-value rows",
+ "step": "86 verify 86 green (QR D394 update_each/update_ids batch merged); next: merge GREEN units BE bcbdbb9, AG 75a5ed3, AH 759b359, SR, IN, QR into verify 87",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 85,
+ "last_green": 86,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
