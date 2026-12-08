@@ -6,11 +6,13 @@ error[E0277]: the trait bound `Sort<User>: loco_orm::expr::IntoOrder<Post, _>` i
   |                           |
   |                           required by a bound introduced by this call
   |
-help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is implemented for `Sort<T>`
+help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is conditionally implemented for `Sort<T>`
  --> src/expr.rs
   |
   | impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |               |
+  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
 note: required by a bound in `Query::<M, S, L>::order_by`
  --> src/query.rs
   |
