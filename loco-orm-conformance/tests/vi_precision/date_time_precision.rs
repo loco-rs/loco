@@ -1,6 +1,6 @@
 //! `date_time_precision_test.rb`.
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
-use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6};
+use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6, ViFooTz};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::prelude::*;
 
@@ -103,4 +103,50 @@ async fn date_time_precision__test_invalid_datetime_precision_raises_error() {
         })
         .await;
     check_err("L86", &created);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_formatting_datetime_according_to_precision_using_timestamptz() {
+    // `if current_adapter?(:PostgreSQLAdapter)`: no other dialect has a `timestamptz`
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("foos", |t| {
+            t.id();
+            t.timestamp("created_at").precision(0);
+            t.timestamp("updated_at").precision(4);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    let date = NaiveDate::from_ymd_opt(2014, 8, 17)
+        .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
+        .expect("a valid time")
+        .and_utc();
+    ViFooTz::new().created_at(date).updated_at(date).create(m.db()).await.unwrap();
+    let found = ViFooTz::filter(ViFooTz::created_at.eq(date)).first(m.db()).await.unwrap();
+    let stamp = |t: Option<chrono::DateTime<chrono::Utc>>| {
+        t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
+    };
+    let foo = found.unwrap();
+    check(
+        "L142",
+        &serde_json::json!({
+            "__record": "DateTimePrecisionTest::Foo",
+            "attributes": { "id": foo.id.get(), "created_at": stamp(foo.created_at), "updated_at": stamp(foo.updated_at) },
+        }),
+    );
+    check(
+        "L143",
+        &ViFooTz::filter(ViFooTz::updated_at.eq(date)).count(m.db()).await.unwrap(),
+    );
+    let (created, updated) = (foo.created_at.unwrap(), foo.updated_at.unwrap());
+    check("L144", &created.timestamp());
+    let to_s = |t: chrono::DateTime<chrono::Utc>| t.format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    check("L145", &to_s(created));
+    check("L146", &to_s(updated));
+    check("L147", &(created.nanosecond() / 1000));
+    check("L148", &(updated.nanosecond() / 1000));
 }

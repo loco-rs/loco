@@ -328,3 +328,15 @@ pub struct ViTimeNoPrecision {
     #[column(precision = 6)]
     pub finish: Option<chrono::NaiveTime>,
 }
+
+/// `with_postgresql_datetime_type(:timestamptz)`: the columns are `timestamptz`, read as UTC instants.
+#[model(table = "foos")]
+pub struct ViFooTz {
+    pub id: Id<ViFooTz>,
+    #[timestamp(none)]
+    #[column(precision = 0)]
+    pub created_at: Option<Timestamp>,
+    #[timestamp(none)]
+    #[column(precision = 4)]
+    pub updated_at: Option<Timestamp>,
+}
