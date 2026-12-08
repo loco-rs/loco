@@ -6,4 +6,5 @@
 mod attribute_methods;
 mod gaps;
 mod models;
+mod predicates;
 mod time_zone_converter;

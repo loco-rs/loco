@@ -151,7 +151,7 @@ area = "attributes"
 ruby = "test_attribute_present"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -161,7 +161,7 @@ area = "attributes"
 ruby = "test_attribute_present_with_booleans"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -573,7 +573,7 @@ area = "attributes"
 ruby = "test_string_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -583,7 +583,7 @@ area = "attributes"
 ruby = "test_number_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -603,7 +603,7 @@ area = "attributes"
 ruby = "test_user-defined_text_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -613,7 +613,7 @@ area = "attributes"
 ruby = "test_user-defined_date_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -623,7 +623,7 @@ area = "attributes"
 ruby = "test_user-defined_datetime_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -633,7 +633,7 @@ area = "attributes"
 ruby = "test_user-defined_time_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -643,7 +643,7 @@ area = "attributes"
 ruby = "test_user-defined_JSON_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -653,7 +653,7 @@ area = "attributes"
 ruby = "test_custom_field_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -723,7 +723,7 @@ area = "attributes"
 ruby = "test_typecast_attribute_from_select_to_false"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -733,7 +733,7 @@ area = "attributes"
 ruby = "test_typecast_attribute_from_select_to_true"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(attribute-predicates)"
+status = "port"
 decision = "D254"
 
 [[test]]
