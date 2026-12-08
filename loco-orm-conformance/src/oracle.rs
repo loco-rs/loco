@@ -479,7 +479,7 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let arel = row.area == "arel";
     let rel = trace_rel(row, dialect);
     let file = if arel {
-        let rel = rel.strip_prefix("arel/").unwrap_or(rel);
+        let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
     } else {
         root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))

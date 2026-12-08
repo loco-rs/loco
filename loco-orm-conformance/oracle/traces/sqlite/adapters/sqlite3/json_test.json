@@ -11,7 +11,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 218,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": true,
@@ -65,7 +65,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 213,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": 1.234,
@@ -119,7 +119,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 208,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
@@ -173,7 +173,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 50,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -211,8 +211,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 51,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "string": "foo",
@@ -234,8 +234,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 53,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "string": "foo",
@@ -290,7 +290,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 39,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -326,9 +326,10 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 289,
+          "occurrence": 0,
           "kind": "assert_match",
+          "at": 40,
           "expected": {
             "__regexp": "\\Ajson\\b"
           },
@@ -360,7 +361,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 157,
           "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
@@ -396,8 +397,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 160,
+          "occurrence": 0,
           "kind": "assert_predicate",
           "expected": "changed?",
           "value": true,
@@ -417,8 +418,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 161,
+          "occurrence": 0,
           "kind": "assert_predicate",
           "expected": "payload_changed?",
           "value": true,
@@ -438,8 +439,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 3,
+          "line": 164,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
           "value": true,
@@ -477,8 +478,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 4,
+          "line": 167,
+          "occurrence": 0,
           "kind": "assert_predicate",
           "expected": "payload_changed?",
           "value": true,
@@ -498,8 +499,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 5,
+          "line": 172,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "one": "two",
@@ -544,8 +545,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 6,
+          "line": 173,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
           "value": true,
@@ -580,7 +581,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 178,
           "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
@@ -616,8 +617,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 185,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
           "value": true,
@@ -663,8 +664,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 192,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
           "value": true,
@@ -722,7 +723,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 200,
           "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
@@ -763,7 +764,7 @@
               "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES (?) RETURNING \"id\"",
               "name": "JSONSharedTestCases::JsonDataType Create",
               "binds": [
-                "\"2026-12-08T06:01:05.500Z\""
+                "\"2026-12-08T06:39:39.190Z\""
               ]
             },
             {
@@ -782,8 +783,8 @@
           "statements_volatile": true
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 203,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "changed?",
           "value": true,
@@ -818,7 +819,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 26,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -850,9 +851,10 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 289,
+          "occurrence": 0,
           "kind": "assert_match",
+          "at": 27,
           "expected": {
             "__regexp": "\\Ajson\\b"
           },
@@ -873,8 +875,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 30,
+          "occurrence": 0,
           "kind": "refute_predicate",
           "expected": "binary?",
           "value": true,
@@ -1032,7 +1034,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 140,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
@@ -1060,8 +1062,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 143,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
           "value": "320×480",
@@ -1212,7 +1214,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 254,
           "occurrence": 0,
           "kind": "assert_instance_of",
           "expected": {
@@ -1247,7 +1249,7 @@
             },
             {
               "sql": "INSERT INTO \"json_data_type\" (\"settings\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f6c9abbcef8> Create",
+              "name": "#<Class:0x00007f53de53afa0> Create",
               "binds": [
                 "{\"one\":\"two\"}"
               ]
@@ -1267,8 +1269,8 @@
           "statements_volatile": true
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 255,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "one": "two"
@@ -1288,8 +1290,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 260,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "three": "four"
@@ -1311,7 +1313,7 @@
             },
             {
               "sql": "UPDATE \"json_data_type\" SET \"settings\" = ? WHERE \"json_data_type\".\"id\" = ?",
-              "name": "#<Class:0x00007f6c9abbcef8> Update",
+              "name": "#<Class:0x00007f53de53afa0> Update",
               "binds": [
                 "{\"three\":\"four\"}",
                 1
@@ -1344,7 +1346,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 234,
           "occurrence": 0,
           "kind": "assert_raises",
           "expected": {
@@ -1392,7 +1394,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 225,
           "occurrence": 0,
           "kind": "assert_raises",
           "expected": {
@@ -1440,7 +1442,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 91,
           "occurrence": 0,
           "kind": "assert_nil",
           "value": null,
@@ -1489,10 +1491,10 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 279,
           "occurrence": 0,
           "kind": "assert",
-          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f6c9add7468\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil>\n",
+          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f53de34a830\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil>\n",
           "passed": true,
           "statements": [
             {
@@ -1537,7 +1539,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 73,
           "occurrence": 0,
           "kind": "assert",
           "value": true,
@@ -1596,7 +1598,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 120,
           "occurrence": 0,
           "kind": "assert",
           "value": true,
@@ -1655,7 +1657,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 45,
           "occurrence": 0,
           "kind": "assert_match",
           "expected": {
@@ -1704,7 +1706,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 79,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -1758,7 +1760,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 113,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
@@ -1818,7 +1820,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 85,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -1884,7 +1886,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 97,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -1969,7 +1971,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 103,
           "occurrence": 0,
           "kind": "assert_nil",
           "value": null,
@@ -2018,8 +2020,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 107,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__record": "JSONSharedTestCases::JsonDataType",
@@ -2100,7 +2102,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 61,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
@@ -2132,8 +2134,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 62,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "a_key": "a_value"
@@ -2153,8 +2155,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 64,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
           },
@@ -2172,8 +2174,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 3,
+          "line": 65,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "key": null
@@ -2193,8 +2195,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 4,
+          "line": 66,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "c": "}",
@@ -2227,7 +2229,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 125,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
@@ -2255,8 +2257,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 129,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
           "value": "320×480",
@@ -2293,8 +2295,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 2,
+          "line": 135,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "640×1136",
           "value": "640×1136",
@@ -2343,7 +2345,7 @@
       "outcome": "pass",
       "assertions": [
         {
-          "line": null,
+          "line": 148,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
@@ -2371,8 +2373,8 @@
           ]
         },
         {
-          "line": null,
-          "occurrence": 1,
+          "line": 152,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "320×480",
           "value": "320×480",
