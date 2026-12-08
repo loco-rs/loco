@@ -146,3 +146,6 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 15:07 MI GREEN 20be8da9a merged (084d3aef6). Verify 79 started (EP f83f8fb5, HY 659e6f507, MI 20be8da9a).
 - 15:07 EP 3df44b54 ACCEPT w/ nits (GAPS-PP slug/count/wording); full verify next.
 - 15:1x VI 516970d0 ACCEPT w/ nits; verify 79 failed V1 at 15:08: E0061 semantic merge conflict (MI join_unscoped calls push_forward_joins with 4 args; EP added from/target_alias). Coordinator fix: pass None, None.
+- 15:15 HY GREEN 5107e142 merged; verify 79 restarted (EP, HY x2, MI + join_unscoped arg fix 14976abb4).
+- 15:18 SC b939f45a (merged EP/HY) still conflicts with base (HopScope unscopable vs lead; GAPS-PP): resolved in scratch worktree be4cb259b (both fields kept), for verify 80.
+- 15:19 HY d2efdf67 ACCEPT (coordinator; sqlite decimal narrowed to L492 write-path, gapped). HY stands down after GREEN (queue empty).
