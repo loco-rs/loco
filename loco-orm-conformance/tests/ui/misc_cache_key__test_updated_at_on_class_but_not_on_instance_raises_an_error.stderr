@@ -1,0 +1,20 @@
+error[E0277]: the trait bound `Option<loco_orm::Id<CacheMeWithVersion>>: CacheKey` is not satisfied
+  --> tests/ui/misc_cache_key__test_updated_at_on_class_but_not_on_instance_raises_an_error.rs:22:20
+   |
+22 |     needs_a_record(&row);
+   |     -------------- ^^^^ the trait `Keyed` is not implemented for `Option<loco_orm::Id<CacheMeWithVersion>>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+help: the trait `Keyed` is implemented for `CacheMeWithVersion`
+  --> tests/ui/misc_cache_key__test_updated_at_on_class_but_not_on_instance_raises_an_error.rs:8:1
+   |
+ 8 | #[model(table = "cache_me_with_versions", cache_versioning)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Option<loco_orm::Id<CacheMeWithVersion>>` to implement `CacheKey`
+note: required by a bound in `needs_a_record`
+  --> tests/ui/misc_cache_key__test_updated_at_on_class_but_not_on_instance_raises_an_error.rs:15:22
+   |
+15 | fn needs_a_record<M: CacheKey>(_row: &M) {}
+   |                      ^^^^^^^^ required by this bound in `needs_a_record`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -6980,6 +6980,14 @@ rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
 loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
 
 [[equivalent]]
+test = "base__test_distinct_delegates_to_scoped"
+key = "L1658"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT DISTINCT "birds".* FROM "birds"'
+loco = 'SELECT DISTINCT "birds"."id", "birds"."name", "birds"."color", "birds"."pirate_id" FROM "birds"'
+
+[[equivalent]]
 test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
 key = "L222"
 dialect = "all"

@@ -80,6 +80,9 @@ module Oracle
       t = current
       return [nil, nil] unless t
       abs = File.expand_path(test_file(t), AR_ROOT)
+      # A test of a shared module (json_shared_test_cases.rb, D265) is defined in another file.
+      defined_in = (t.method(t.name).source_location&.first rescue nil)
+      abs = File.expand_path(defined_in) if defined_in && defined_in.start_with?(AR_ROOT)
       mine = locations.select { |l| l.absolute_path == abs }
       return [nil, nil] if mine.empty?
       [mine.first.lineno, mine.last.lineno]

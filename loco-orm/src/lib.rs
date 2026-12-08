@@ -31,6 +31,8 @@ pub mod exec;
 pub mod expr;
 pub mod filter;
 pub mod insert_select;
+pub mod integration;
+pub mod password;
 pub mod load;
 pub mod migrate;
 pub mod model;
@@ -55,6 +57,8 @@ pub mod guide {
 pub mod scope;
 pub mod serialized;
 pub use model::{secure_token, SecureToken};
+pub use integration::{parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam};
+pub use password::{password, Passwords, SecurePassword};
 pub mod types;
 pub mod upsert;
 pub mod messages;
@@ -141,6 +145,8 @@ pub mod prelude {
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
+    pub use crate::integration::{CacheKey as _, ToParam as _};
+    pub use crate::password::{password, SecurePassword as _};
     pub use crate::write::PartialRow as _;
 }
 
@@ -159,6 +165,8 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::model::{secure_token, SecureToken};
+    pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
+    pub use crate::password::SecurePassword;
     pub use crate::write::Assignable;
     pub use crate::load::Frozen;
     pub use crate::query::Readonly;

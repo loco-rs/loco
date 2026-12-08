@@ -5434,6 +5434,70 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
 
+## 142. Cache keys, `to_param` and secure passwords (BM, D255)
+
+A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model(..)]`, so each is fixed per
+model (there is no class-level setting to flip in a test; a second model over the same table has the other
+setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
+
+```rust,ignore
+#[model(table = "notes")]                                   // "notes/1-20260108123456123456"
+pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+
+#[model(table = "notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
+pub struct VersionedNote { /* the same fields */ }
+
+note.cache_key();                  // "notes/1-20260108123456123456"
+versioned.cache_key();             // "bm/notes/1": stable
+versioned.cache_version();         // Some("20260108123456")
+versioned.cache_key_with_version() // "bm/notes/1-20260108123456"
+```
+
+A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
+table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
+sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
+from them:
+
+```rust,ignore
+Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
+let rows = Note::query().load_keyed(db).await?;
+rows.cache_key();                                      // no statement
+```
+
+`to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
+characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
+
+```rust,ignore
+#[model(table = "firms", to_param = name)]
+pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
+
+firm.to_param();                                      // "4-flamboyant-software"
+Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
+```
+
+`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
+`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
+empty password answers `None` without a statement; a call with no conditions or no password does not compile:
+
+```rust,ignore
+#[model(table = "users")]
+pub struct User {
+    pub id: Id<User>,
+    pub token: String,
+    #[column(secure_password(cost = 4))] pub password_digest: Option<String>,
+    #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
+}
+
+let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
+User::password_digest.authenticate(&user, "abc123");            // Some(&user)
+User::query()
+    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
+    .await?;                                                     // Some(user)
+```
+
+`tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
+
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the

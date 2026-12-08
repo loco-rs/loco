@@ -11,7 +11,9 @@ area = "serialization"
 ruby = "test_include_root_in_json_is_false_by_default"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-root-in-json"]
 
 [[test]]
 id = "serialization__test_serialize_should_be_reversible"
@@ -20,7 +22,8 @@ area = "serialization"
 ruby = "test_serialize_should_be_reversible"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_serialize_should_allow_attribute_only_filtering"
@@ -29,7 +32,8 @@ area = "serialization"
 ruby = "test_serialize_should_allow_attribute_only_filtering"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_serialize_should_allow_attribute_except_filtering"
@@ -38,7 +42,8 @@ area = "serialization"
 ruby = "test_serialize_should_allow_attribute_except_filtering"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(serializable-hash)"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_include_root_in_json_allows_inheritance"
@@ -47,7 +52,9 @@ area = "serialization"
 ruby = "test_include_root_in_json_allows_inheritance"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "serialization__test_read_attribute_for_serialization_with_format_without_method_missing"
@@ -56,7 +63,8 @@ area = "serialization"
 ruby = "test_read_attribute_for_serialization_with_format_without_method_missing"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_read_attribute_for_serialization_with_format_after_init"
@@ -65,7 +73,8 @@ area = "serialization"
 ruby = "test_read_attribute_for_serialization_with_format_after_init"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_read_attribute_for_serialization_with_format_after_find"
@@ -74,7 +83,8 @@ area = "serialization"
 ruby = "test_read_attribute_for_serialization_with_format_after_find"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "serialization__test_find_records_by_serialized_attributes_through_join"
@@ -83,4 +93,5 @@ area = "serialization"
 ruby = "test_find_records_by_serialized_attributes_through_join"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"

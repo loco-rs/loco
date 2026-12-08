@@ -439,10 +439,25 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
 
 /// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
 /// no test on its line.
+/// The trace path (without `.json`) of a row's Rails file on `dialect`. The shared module
+/// `json_shared_test_cases.rb` has no tests of its own: Rails runs them inside the adapters'
+/// `json_test.rb` classes (D265), whose traces serve its rows.
+fn trace_rel(row: &Row, dialect: Dialect) -> String {
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    if rel == "json_shared_test_cases" {
+        return match dialect {
+            Dialect::Sqlite => "adapters/sqlite3/json_test",
+            Dialect::Postgres => "adapters/postgresql/json_test",
+        }
+        .to_owned();
+    }
+    rel.to_owned()
+}
+
 /// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
 fn trace_exists(id: &str, dialect: Dialect) -> bool {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     root()
         .join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
         .exists()
@@ -450,7 +465,7 @@ fn trace_exists(id: &str, dialect: Dialect) -> bool {
 
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
     if !file.exists() {
         return None;
@@ -479,9 +494,9 @@ fn write_report(line: &Value) {
 fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = if arel {
-        let rel = rel.strip_prefix("arel/").unwrap_or(rel);
+        let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
     } else {
         root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
@@ -763,13 +778,18 @@ fn expected_of(a: &Value) -> Expected {
 }
 
 /// The recorder flags the volatile timestamps of a relation's first few rows
-/// (`.records[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the
-/// later rows is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`:
-/// only `.records[n].attributes.<attr>` with `attr` a timestamp column (`*_at`, `*_on`), and only
-/// the cells that hold a string.
+/// (`.records[0].attributes.legacy_created_at` .. `[4]`), or of an array of records
+/// (`[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the later rows
+/// is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`: only
+/// `.records[n].attributes.<attr>` or `[n].attributes.<attr>` with `attr` a timestamp column
+/// (`*_at`, `*_on`), and only the cells that hold a string.
 fn mask_later_rows(v: &mut Value, path: &str) {
-    let Some(rest) = path.strip_prefix(".records[") else {
-        return;
+    let (rest, relation) = match path.strip_prefix(".records[") {
+        Some(rest) => (rest, true),
+        None => match path.strip_prefix('[') {
+            Some(rest) => (rest, false),
+            None => return,
+        },
     };
     let Some((_, after)) = rest.split_once("].attributes.") else {
         return;
@@ -780,7 +800,8 @@ fn mask_later_rows(v: &mut Value, path: &str) {
     {
         return;
     }
-    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+    let rows = if relation { v.get_mut("records") } else { Some(v) };
+    let Some(rows) = rows.and_then(Value::as_array_mut) else {
         return;
     };
     for row in rows {
@@ -1075,6 +1096,22 @@ fn sorted_array(v: &Value) -> Value {
 }
 
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
+    verify_masked(key, actual, what, unordered, None);
+}
+
+/// Replace `attr` of every record of a relation (`records[*].attributes.<attr>`) by the mask.
+fn mask_record_attr(v: &mut Value, attr: &str) {
+    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(attr)) {
+            *cell = json!({ "__masked": true });
+        }
+    }
+}
+
+fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Option<&str>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1094,11 +1131,15 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     } else {
         expected
     };
-    let (expected, actual) = if unordered {
+    let (mut expected, mut actual) = if unordered {
         (sorted_array(&expected), sorted_array(actual))
     } else {
         (expected, actual.clone())
     };
+    if let Some(attr) = ids {
+        mask_record_attr(&mut expected, attr);
+        mask_record_attr(&mut actual, attr);
+    }
     let actual = &actual;
     match compare(&expected, actual, "") {
         Ok(()) => st.tally.checks += 1,
@@ -1269,6 +1310,55 @@ pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
     }
 }
 
+/// Rails' `assert_equal Date.today.to_fs(:db), ..` (D271). Rails' `Date.today` depends on the
+/// day of the recording and is not marked volatile, so the trace holds that day and `check`
+/// would pass only on it; the recorded value is therefore not compared. The recorded row must
+/// still be an `assert_equal` of equal `YYYY-MM-DD` texts (a non-date value fails), the
+/// port's text must be in that format, and it must equal `today`, the date of the harness
+/// clock (`cx.db().now()`, which a `travel` moves). Perturbed, the expected day moves by one.
+///
+/// # Panics
+/// When the recorded assertion is not an `assert_equal` of a date text, or `text` is not
+/// `today` in that format.
+#[track_caller]
+pub fn check_today(key: &str, text: &str, today: chrono::NaiveDate) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal"),
+        "oracle: `{}`: {key} is a {} in Rails, not an assert_equal",
+        st.id,
+        rec["kind"]
+    );
+    let day = |v: &Value| {
+        v.as_str()
+            .and_then(|t| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
+    };
+    assert!(
+        day(&rec["expected"]).is_some() && rec["expected"] == rec["value"],
+        "oracle: `{}`: {key} did not record a matching YYYY-MM-DD pair: {} / {}",
+        st.id,
+        rec["expected"],
+        rec["value"]
+    );
+    let today = if perturb_on() {
+        today + chrono::Duration::days(1)
+    } else {
+        today
+    };
+    let got = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok();
+    if got == Some(today) && text.len() == 10 {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: date mismatch in `{id}` at {key}: expected {today}, got {text:?}");
+    }
+}
+
 /// Rails' `assert_not_nil` on a random value (a secure token, D219). Rails records it as
 /// volatile, so `check` would skip it; here the port's own value must be present, the recorded
 /// row must be a `refute_nil`, and perturbed the requirement flips.
@@ -1390,6 +1480,18 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
 #[track_caller]
 pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
+}
+
+/// Like [`check`] for a relation of records created by the test itself, whose `id_attr` value
+/// is the state of a database sequence (Rails records the id the sequence had reached, which
+/// depends on the tests that ran before, and does not flag it volatile). Every other attribute
+/// compares; the id is masked on both sides.
+///
+/// # Panics
+/// On a mismatch, with both values and the first differing path.
+#[track_caller]
+pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) {
+    verify_masked(key, &value.ser(), "value", false, Some(id_attr));
 }
 
 /// Like [`check`] for a collection the database returns in no particular order (the
