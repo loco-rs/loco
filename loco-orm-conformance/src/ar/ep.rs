@@ -55,6 +55,7 @@ crate::ser_model!(EpPost);
 /// `Comment` (`comments`).
 #[model(table = "comments")]
 #[belongs_to(post: EpPost)]
+#[has_many(ratings: EpRating, foreign_key = comment_id)]
 pub struct EpComment {
     pub id: Id<EpComment>,
     pub post_id: Id<EpPost>,
@@ -140,3 +141,13 @@ pub struct EpCategory {
     pub categorizations_count: Option<i32>,
 }
 crate::ser_model!(EpCategory);
+
+/// `Rating` (`ratings`).
+#[model(table = "ratings")]
+#[belongs_to(comment: EpComment)]
+pub struct EpRating {
+    pub id: Id<EpRating>,
+    pub comment_id: Option<Id<EpComment>>,
+    pub value: Option<i32>,
+}
+crate::ser_model!(EpRating);

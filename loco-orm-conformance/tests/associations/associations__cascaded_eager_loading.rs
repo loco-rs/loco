@@ -610,11 +610,10 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(:categorizations).includes(categorizations: :author)` where `categorizations.id is not
-    // null`: the second include repeats the first, so one JOIN reads the categorizations; the
-    // author level is a preload and cannot change a count.
+    // null`: both includes name the categorizations, one join tree reads them with their authors.
     let categories = || {
         ij_cat::Category::query()
-            .eager_load(ij_cat::Category::categorizations)
+            .eager_load(ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author))
             .filter(ij_cat::Categorization::id.is_not_null())
     };
     check("L59/0:assert_equal", &categories().count(&tx).await.unwrap());
@@ -626,11 +625,14 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(categorizations: :author).includes(categorizations: :post)` where `posts.id is not
-    // null`: the categorizations are joined once and the posts are joined to them.
+    // null`: the categorizations are joined once, with their author and their post.
     let categories = || {
         ij_cat::Category::query()
-            .eager_load(ij_cat::Category::categorizations)
-            .join(ij_cat::Categorization::post)
+            .eager_load(
+                ij_cat::Category::categorizations
+                    .eager_load(ij_cat::Categorization::author)
+                    .eager_load(ij_cat::Categorization::post),
+            )
             .filter(ij_cat::Post::id.is_not_null())
     };
     check("L67/0:assert_equal", &categories().count(&tx).await.unwrap());

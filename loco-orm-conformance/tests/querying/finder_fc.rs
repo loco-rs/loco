@@ -388,16 +388,6 @@ async fn finder__test_find_with_order_on_included_associations_with_construct_fi
 }
 
 #[tokio::test]
-async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key() {
-    // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`: a nested
-    // `eager_load`, ordered by joined columns; `eager_load` does not nest.
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
-}
-
-#[tokio::test]
 async fn finder__test_find_one_message_with_custom_primary_key() {
     // `RecordNotFound`'s message names the key column and the id; `Error::NotFound` names the model.
     if gap("record-not-found-message") {

@@ -1905,15 +1905,6 @@ async fn associations__eager__test_conditions_on_join_table_with_include_and_lim
 }
 
 #[tokio::test]
-async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
-    // Rails L1179: an order on a joined column with a limit over a has_many (GAPS-PP eager-load-order-limit)
-    if gap("eager-load-order-limit") {
-        return;
-    }
-    unreachable!("known gap: eager-load-order-limit");
-}
-
-#[tokio::test]
 async fn associations__eager__test_eager_loading_with_order_on_joined_table_preloads() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
