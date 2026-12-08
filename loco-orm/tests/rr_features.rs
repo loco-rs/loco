@@ -344,6 +344,20 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     assert_eq!(held.reload(&tx).await?.updated_at, then);
     tx.commit().await?;
     assert_ne!(held.reload(db).await?.updated_at, then);
+    // Under a harness's fixture transaction the outermost user block is a savepoint, and its release
+    // is the commit Rails' `touch_later` waits for: a depth-1 `Savepoint::commit` sends the queued
+    // `UPDATE`, a release one level deeper sends nothing.
+    let fixed = stored.touch_at(then, db).await?;
+    let tx = db.begin().await?;
+    tx.__fixture();
+    let outer = tx.begin_savepoint().await?;
+    let inner = outer.begin_savepoint().await?;
+    fixed.touch_later(&inner).await?;
+    inner.commit().await?;
+    assert_eq!(fixed.reload(&outer).await?.updated_at, then);
+    outer.commit().await?;
+    assert_ne!(fixed.reload(&tx).await?.updated_at, then);
+    tx.rollback().await?;
     // `#[transient]`: validated, never stored.
     assert_eq!(<Pet as loco_orm::Model>::COLUMNS.len(), 2);
     let pet = Pet::new()
