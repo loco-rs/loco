@@ -3,7 +3,7 @@
 # captured statement passes only through an entry here, and only when its
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
-# reason is one of: derived-alias-names (D247), empty-projection (D273: Arel `SELECT FROM` states no columns; loco lists columns of the source), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
+# reason is one of: derived-alias-names (D247), empty-projection (D273: Rails `SELECT FROM <quoted source>` with no list vs a loco list of plain `"source"."col"` columns of that same source, everything else token-identical), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
 # star-vs-columns, not-equal-spelling, result-type-cast (the last three: D74).
 # `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
 # order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a

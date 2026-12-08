@@ -212,6 +212,7 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 && rest.trim_start()[..2].eq_ignore_ascii_case("on")
                 && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
             let alias = lower
+                && !RESERVED.contains(&text.to_uppercase().as_str())
                 && ((out.last() == Some(&Tok::Word("AS".into())) && casts.last() != Some(&true))
                     || before_on
                     || c.get(i) == Some(&'.'));
@@ -238,6 +239,15 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
     }
     out
 }
+
+/// Words PostgreSQL never reads as a bare name: they are not folded to a quoted identifier (D273).
+const RESERVED: &[&str] = &[
+    "ALL", "AND", "ANY", "AS", "ASC", "BETWEEN", "BY", "CASE", "CAST", "CROSS", "DESC", "DISTINCT",
+    "ELSE", "END", "EXCEPT", "EXISTS", "FALSE", "FETCH", "FOR", "FROM", "FULL", "GROUP", "HAVING",
+    "IN", "INNER", "INTERSECT", "IS", "JOIN", "LEFT", "LIKE", "LIMIT", "NATURAL", "NOT", "NULL",
+    "OFFSET", "ON", "OR", "ORDER", "OUTER", "RIGHT", "SELECT", "THEN", "TRUE", "UNION", "USING",
+    "WHEN", "WHERE", "WINDOW", "WITH",
+];
 
 /// The normalised form, for messages.
 #[must_use]
@@ -1011,7 +1021,8 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
     while k < toks.len() {
         // The qualifier is a bare word, or the bare lower-case one `tokens()` already folded.
         let qualifier = match &toks[k] {
-            Tok::Word(t) | Tok::Ident(t) => Some(t),
+            Tok::Word(t) => Some(t),
+            Tok::Ident(t) if !t.chars().any(char::is_uppercase) => Some(t),
             _ => None,
         };
         if let (Some(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
@@ -1482,10 +1493,22 @@ mod tests {
         assert_ne!(tokens("Counts.\"user_id\""), tokens("\"Counts\".\"user_id\""));
         assert_ne!(tokens("COUNTS.\"user_id\""), tokens("\"counts\".\"user_id\""));
         assert_ne!(tokens("JOIN (SELECT 1) Counts ON x"), tokens("JOIN (SELECT 1) \"Counts\" ON x"));
-        // A lower-case word that qualifies nothing stays a keyword-like word.
-        assert_eq!(tokens("a = limit"), vec![
-            Tok::Word("A".into()), Tok::Op("=".into()), Tok::Word("LIMIT".into())
-        ]);
+        // A reserved word is never folded, in a fold position: `AS limit` is not `AS "limit"`.
+        assert_ne!(tokens("SELECT 1 AS limit"), tokens("SELECT 1 AS \"limit\""));
+        assert_ne!(tokens("JOIN (SELECT 1) order ON x"), tokens("JOIN (SELECT 1) \"order\" ON x"));
+        assert_ne!(tokens("limit.\"id\""), tokens("\"limit\".\"id\""));
+    }
+
+    #[test]
+    fn unqualified_column_keeps_a_quoted_mixed_case_qualifier() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds("unqualified-column", &tokens(r), &tokens(l), &[], false, s)
+        };
+        let l = "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"name\" DESC";
+        assert_eq!(holds(&l.replace("\"users\".\"name\"", "users.name"), l), Some(true));
+        // `"Users".name` is a different table than `users`: not folded.
+        assert_eq!(holds(&l.replace("\"users\".\"name\"", "\"Users\".name"), l), Some(false));
     }
 
     #[test]
