@@ -130,6 +130,7 @@ fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilte
     through = posts_with_default_include,
     source = comments
 )]
+#[has_many(posts_with_special_categorizations: PostWithSpecialCategorization, foreign_key = author_id)]
 #[has_many(categories: ScCategory, through = categorizations, source = category)]
 #[has_many(special_categories: ScCategory, through = special_categorizations, source = category)]
 pub struct ScAuthor {
@@ -380,3 +381,72 @@ pub struct PostWithCommentWithDefaultScopeReferencesAssociation {
     pub body: String,
 }
 crate::ser_model!(PostWithCommentWithDefaultScopeReferencesAssociation);
+
+// ---- a default scope that joins and filters the joined table (D246) --------------------------
+
+fn special_categorization_scope(
+    q: Query<PostWithSpecialCategorization>,
+) -> Query<PostWithSpecialCategorization> {
+    // `where(type: "PostWithSpecialCategorization").joins(:categorizations).where(categorizations: { special: true })`
+    requery(
+        q.filter(PostWithSpecialCategorization::type_.eq("PostWithSpecialCategorization"))
+            .join(PostWithSpecialCategorization::categorizations)
+            .filter(PostCategorization::special.eq(true)),
+    )
+}
+
+/// `PostWithSpecialCategorization < Post`: `has_many :categorizations`, a default scope that joins them.
+#[model(table = "posts", default_scope = special_categorization_scope)]
+#[has_many(categorizations: PostCategorization, foreign_key = post_id)]
+pub struct PostWithSpecialCategorization {
+    pub id: Id<PostWithSpecialCategorization>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+impl crate::ser::Ser for PostWithSpecialCategorization {
+    fn ser(&self) -> serde_json::Value {
+        crate::ar::assoc::t3::as_class(self)
+    }
+}
+
+/// `Post` read with no class of its own (it is retyped through `type`).
+#[model(table = "posts")]
+pub struct PlainPost {
+    pub id: Id<PlainPost>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(PlainPost);
+
+/// `Categorization` read by its `post_id` and its `category_id`.
+#[model(table = "categorizations")]
+pub struct PostCategorization {
+    pub id: Id<PostCategorization>,
+    pub category_id: Option<i32>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<Id<PostWithSpecialCategorization>>,
+    pub author_id: Option<i32>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(PostCategorization);

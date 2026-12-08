@@ -15,6 +15,8 @@ use loco_orm_conformance::ar::au::{
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
@@ -874,13 +876,47 @@ async fn associations__has_many_associations__test_extend_option_affects_per_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_record_with_complex_joins() {
-    // Rails L2821: `PostWithSpecialCategorization`'s `default_scope` joins `categorizations` and
-    // filters on `special`, and the test assigns `[]` through it: a default scope's join cannot
-    // be declared (D214, GAPS-PP `scope-includes-filter`).
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    // Rails L2821: a default scope that joins `categorizations` and filters on `special`, and the
+    // test assigns `[]` through it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let post = PlainPost::filter(PlainPost::author_id.eq(david.id))
+        .order_by(PlainPost::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post_key = i32::try_from(*post.id.get()).unwrap();
+    post.change()
+        .type_(Some("PostWithSpecialCategorization".to_owned()))
+        .update(&tx)
+        .await
+        .unwrap();
+    let categorization = PostCategorization::filter(PostCategorization::category_id.eq(post_key))
+        .order_by(PostCategorization::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    categorization.change().special(Some(true)).update(&tx).await.unwrap();
+    let before = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2832", &Relation("PostWithSpecialCategorization", before));
+    david
+        .assoc(ScAuthor::posts_with_special_categorizations)
+        .replace(&[], &tx)
+        .await
+        .unwrap();
+    let after = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2834", &Relation("PostWithSpecialCategorization", after));
 }
 
 #[tokio::test]
