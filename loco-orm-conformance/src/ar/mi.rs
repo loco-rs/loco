@@ -128,3 +128,32 @@ pub struct MiBook {
     pub updated_on: Option<Date>,
 }
 crate::ser_model!(MiBook);
+
+/// `Owner` (`owner.rb`): `has_many :pets, -> { order "pets.name desc" }` with
+/// `accepts_nested_attributes_for :pets` (which implies `autosave`; the port reaches the pet through `Graph::update`), `updated_at` managed (`touch_later_test`).
+#[model(table = "owners")]
+#[has_many(pets: MiPet, foreign_key = owner_id, scope = |q| q.order_by(MiPet::name.desc()), autosave)]
+pub struct MiOwner {
+    #[key]
+    pub owner_id: Id<MiOwner>,
+    pub name: Option<String>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub happy_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(MiOwner);
+
+/// `Pet` (`pet.rb`): `belongs_to :owner, touch: true`.
+#[model(table = "pets")]
+#[belongs_to(owner: MiOwner, foreign_key = owner_id, touch)]
+pub struct MiPet {
+    #[key]
+    pub pet_id: Id<MiPet>,
+    pub name: Option<String>,
+    pub owner_id: Option<Id<MiOwner>>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(MiPet);
