@@ -1,5 +1,14 @@
-error: only `#[db_enum(text)]`, `#[db_enum(int)]` (and `crate = path`) are supported yet
- --> tests/ui/attributes_enum__test_instance_methods_is_invalid_in_the_new_api.rs:7:16
-  |
-7 | #[db_enum(int, _instance_methods = false)]
-  |                ^^^^^^^^^^^^^^^^^
+error[E0599]: no method named `proposed` found for enum `BStatus` in the current scope
+  --> tests/ui/attributes_enum__test_instance_methods_is_invalid_in_the_new_api.rs:14:31
+   |
+ 7 | pub enum BStatus {
+   | ---------------- method `proposed` not found for this enum
+...
+14 |     let _ = BStatus::Proposed.proposed();
+   |                               ^^^^^^^^ method not found in `BStatus`
+   |
+help: there is a variant with a similar name
+   |
+14 -     let _ = BStatus::Proposed.proposed();
+14 +     let _ = BStatus::Proposed.Proposed();
+   |

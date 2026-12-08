@@ -1,22 +1,8 @@
-error[E0277]: column `book::status` is `BStatus`; it cannot be compared with `&str`
-  --> tests/ui/attributes_enum__test_assign_non_existing_value_raises_an_error.rs:21:26
+error[E0599]: no variant, associated function, or constant named `Unknown` found for enum `BStatus` in the current scope
+  --> tests/ui/attributes_enum__test_assign_non_existing_value_raises_an_error.rs:21:56
    |
-21 |     let _ = |book: Book| book.change().status("unknown");
-   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BStatus` or an expression of that type
-   |
-   = help: the trait `loco_orm::expr::Operand<book::status, BStatus>` is not implemented for `&str`
-help: the trait `loco_orm::expr::Operand<X, String>` is implemented for `&str`
-  --> $WORKSPACE/loco-orm/src/expr.rs
-   |
-   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
-   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 8 | pub enum BStatus {
+   | ---------------- variant, associated function, or constant `Unknown` not found for this enum
 ...
-   | / values! {
-   | |     bool => [bool];
-   | |     i16 => [i16];
-   | |     i32 => [i32];
-...  |
-   | |     serde_json::Value => [serde_json::Value];
-   | | }
-   | |_- in this macro invocation
-   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)
+21 |     let _ = |book: Book| book.change().status(BStatus::Unknown);
+   |                                                        ^^^^^^^ variant, associated function, or constant not found in `BStatus`

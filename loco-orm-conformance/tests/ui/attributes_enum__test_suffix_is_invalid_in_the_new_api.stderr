@@ -1,5 +1,8 @@
-error: only `#[db_enum(text)]`, `#[db_enum(int)]` (and `crate = path`) are supported yet
- --> tests/ui/attributes_enum__test_suffix_is_invalid_in_the_new_api.rs:7:16
-  |
-7 | #[db_enum(int, _suffix = true)]
-  |                ^^^^^^^
+error[E0599]: no variant, associated function, or constant named `proposed_status` found for enum `BStatus` in the current scope
+  --> tests/ui/attributes_enum__test_suffix_is_invalid_in_the_new_api.rs:14:22
+   |
+ 7 | pub enum BStatus {
+   | ---------------- variant, associated function, or constant `proposed_status` not found for this enum
+...
+14 |     let _ = BStatus::proposed_status;
+   |                      ^^^^^^^^^^^^^^^ variant, associated function, or constant not found in `BStatus`
