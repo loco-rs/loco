@@ -1,20 +1,37 @@
-//! `arel/select_manager_test.rb`, unit BX (D236): the rows that read from a subselect under an
-//! arbitrary alias or over a literal table name. A typed query reads one model's table, and
-//! `from_query` aliases the derived table as that table (`from-alias-literal`,
-//! `join-subquery-alias`).
+//! `arel/select_manager_test.rb`, unit BX (D236) and MS (D247): the rows that read from a subselect
+//! under an alias. `can make a subselect` is `Query::<Foo>::derived(Zomg::query().select(..))`
+//! (D247), compared through the `derived-alias-names` reason; the other two rows stay gapped
+//! (`from-alias-literal`, `join-subquery-alias`, see GAPS-PP).
 
+use loco_orm::model;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
 
 fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+/// `zomg(name)`: `SELECT * FROM zomg` of the test.
+#[model(table = "zomg", key = none)]
+pub struct Zomg {
+    pub name: Option<String>,
+}
+
+/// The derived table `foo` of `manager.as(Arel.sql("foo"))`: one column, `name`.
+#[model(table = "foo")]
+pub struct Foo {
+    #[key]
+    pub name: Option<String>,
+}
+
 #[tokio::test]
 async fn arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect() {
-    if gap("from-alias-literal") {
-        return;
-    }
-    unreachable!("known gap: from-alias-literal");
+    let cx = Cx::arel().await;
+    // `SELECT name FROM (SELECT * FROM zomg) foo`
+    let q = Query::<Foo>::derived(Zomg::query().select(Zomg::name)).select(Foo::name);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L71", &sql);
 }
 
 #[tokio::test]

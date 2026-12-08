@@ -617,8 +617,10 @@ async fn associations__has_many_associations__test_find_scoped_grouped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = MsFirm::find(1, &tx).await.unwrap();
-    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. `size` asks the
-    // database (one count of the groups), `length` loads them.
+    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. Rails `size` on a
+    // grouped relation loads the target (the trace shows the grouped SELECT, not a COUNT), so both
+    // are the number of groups; here `size` is `Select::count` over the grouped select (a COUNT of
+    // the groups) and `length` loads them.
     let by_firm = || {
         firm.related(MsFirm::clients)
             .group_by(MsClient::firm_id)

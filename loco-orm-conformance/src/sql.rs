@@ -341,6 +341,7 @@ pub fn reason_holds(
     let mut outer = false;
     let mut join_alias = false;
     let mut term_order = false;
+    let mut derived_names = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -356,11 +357,18 @@ pub fn reason_holds(
             "outer-join-spelling" => outer = true,
             "join-alias-name" => join_alias = true,
             "on-term-order" => term_order = true,
+            "derived-alias-names" => derived_names = true,
             _ => return None,
         }
     }
     let mut rails = rails.to_vec();
     let mut loco = loco.to_vec();
+    if derived_names {
+        match fold_derived_names(&rails, schema) {
+            Some(r) => rails = r,
+            None => return Some(false),
+        }
+    }
     if cast {
         match strip_result_casts(&loco, schema) {
             (l, n) if n > 0 => loco = l,
@@ -860,6 +868,71 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
         }
     }
     Some((out, n))
+}
+
+/// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
+/// zomg) foo` bare; loco-orm quotes every name and qualifies the outer column by the derived
+/// table's alias (`SELECT "foo"."name" FROM (SELECT .. FROM "zomg") AS "foo"`). It holds only for
+/// that one shape: a select list of bare names over `( SELECT .. FROM <bare table> ) [AS] <bare
+/// alias>`, where the table is a schema table and every outer name is one of its columns (the
+/// derived table carries them). The bare table and alias become quoted lower-case identifiers and
+/// each outer name `alias.name`; returns `None` for any other shape or a name the table lacks, so
+/// the reason cannot excuse a different column.
+fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
+    if !toks.first().is_some_and(|t| word(t, "SELECT")) {
+        return None;
+    }
+    let from = toks.iter().position(|t| word(t, "FROM"))?;
+    if !toks.get(from + 1).is_some_and(|t| op(t, "(")) {
+        return None;
+    }
+    // The inner select: `( SELECT .. FROM <table> )`, no deeper nesting.
+    let close = toks.iter().skip(from + 2).position(|t| op(t, ")")).map(|k| k + from + 2)?;
+    let inner = &toks[from + 2..close];
+    if inner.iter().any(|t| op(t, "(")) || !inner.first().is_some_and(|t| word(t, "SELECT")) {
+        return None;
+    }
+    let inner_from = inner.iter().position(|t| word(t, "FROM"))?;
+    let [Tok::Word(table)] = &inner[inner_from + 1..] else {
+        return None;
+    };
+    let table = table.to_ascii_lowercase();
+    let columns = schema.columns(&table)?;
+    // `[AS] alias` and nothing after.
+    let mut rest = &toks[close + 1..];
+    if rest.first().is_some_and(|t| word(t, "AS")) {
+        rest = &rest[1..];
+    }
+    let [Tok::Word(alias)] = rest else {
+        return None;
+    };
+    let alias = alias.to_ascii_lowercase();
+    // The outer list: bare names separated by commas, each a column of the inner table.
+    let mut out = vec![Tok::Word("SELECT".into())];
+    let list = &toks[1..from];
+    if list.is_empty() {
+        return None;
+    }
+    for (k, t) in list.iter().enumerate() {
+        match t {
+            Tok::Word(name) if k % 2 == 0 => {
+                let (column, _) = columns.iter().find(|(c, _)| c.eq_ignore_ascii_case(name))?;
+                out.extend([Tok::Ident(alias.clone()), Tok::Op(".".into()), Tok::Ident(column.clone())]);
+            }
+            Tok::Op(c) if k % 2 == 1 && c == "," => out.push(t.clone()),
+            _ => return None,
+        }
+    }
+    out.push(Tok::Word("FROM".into()));
+    out.push(Tok::Op("(".into()));
+    out.extend_from_slice(&inner[..=inner_from]);
+    out.push(Tok::Ident(table));
+    out.push(Tok::Op(")".into()));
+    if toks[close + 1..].first().is_some_and(|t| word(t, "AS")) {
+        out.push(Tok::Word("AS".into()));
+    }
+    out.push(Tok::Ident(alias));
+    Some(out)
 }
 
 /// `unqualified-column` (D79): a bare column name in a select list of Rails'
@@ -1588,6 +1661,35 @@ mod tests {
         assert_eq!(class("products", "price"), Some(TypeClass::Other));
         let ar = Schema::active_record();
         assert!(ar.columns("accounts").is_some_and(|c| c[0].0 == "id"));
+    }
+
+    #[test]
+    fn derived_alias_names_fold_one_shape() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds(
+                "derived-alias-names+star-vs-columns+explicit-as",
+                &tokens(r),
+                &tokens(l),
+                &[],
+                is_fragment(&tokens(r)),
+                s,
+            )
+        };
+        let l = r#"SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo""#;
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", l), Some(true));
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) AS foo", l), Some(true));
+        // Another alias, another table, a column the table lacks, a join, a WHERE: no.
+        let other_alias = l.replace("\"foo\"", "\"bar\"");
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", &other_alias), Some(false));
+        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", l), Some(false));
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM missing) foo", l), Some(false));
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM zomg) foo WHERE name = 1", l),
+            Some(false)
+        );
+        // Nothing bare to fold: the reason does not hold.
+        assert_eq!(holds(l, l), Some(false));
     }
 
     #[test]

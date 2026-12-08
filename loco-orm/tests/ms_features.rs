@@ -227,9 +227,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_cte_as_table(db).await?;
     // A loaded relation answers `pluck` / `pick` from its rows, and sends nothing.
     let loaded = Post::query().order_by(Post::id.asc()).limit(2).load(db).await?;
-    assert_eq!(loaded.pluck(Post::title), vec!["one".to_owned(), "two".to_owned()]);
-    assert_eq!(loaded.pluck(Post::note), vec![None, Some("n".to_owned())]);
-    assert_eq!(loaded.pick(Post::tags_count), Some(0));
+    assert_eq!(loaded.pluck(Post::title)?, vec!["one".to_owned(), "two".to_owned()]);
+    assert_eq!(loaded.pluck(Post::note)?, vec![None, Some("n".to_owned())]);
+    assert_eq!(loaded.pick(Post::tags_count)?, Some(0));
     // `Comment.from(counts)` reading columns only the derived table has.
     let top = tally().order_by(Tally::n.desc()).select(Tally::n).all(db).await?;
     assert_eq!(top, vec![2, 1]);
