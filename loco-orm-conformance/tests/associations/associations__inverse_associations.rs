@@ -14,7 +14,7 @@
 use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
-    reflection, Bulb, Car, Club, Comment, Face, Human, Interest, MixedCaseMonkey, Post, Room,
+    reflection, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human, Interest, MixedCaseMonkey, Post, Room,
     Sponsor, User,
 };
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
@@ -462,26 +462,64 @@ async fn associations__inverse_associations__test_inverse_should_be_set_on_compo
 #[tokio::test]
 async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2(
 ) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-polymorphic");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let faces = Face::query()
+        .filter(Face::description.eq("confused"))
+        .with(Face::polymorphic_human)
+        .all(&tx)
+        .await
+        .unwrap();
+    // The parent is reached through the face's polymorphic reference; the face is then read
+    // back through `human.polymorphic_face` (a statement here, none in Rails, which shares the
+    // object: the aliasing is `na(R17)`). The later changes assert that they are one object.
+    let Some(FacePolymorphicHumanRecord::Human(owner)) = faces[0].polymorphic_human() else {
+        panic!("the confused face has a human");
+    };
+    let human = Human::query()
+        .filter(Human::id.eq(owner.id))
+        .with(Human::polymorphic_face)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L932", &human.polymorphic_face().as_ref().unwrap().description);
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_eager_loaded_child_instance_should_be_shared_with_parent_on_find_2(
 ) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-polymorphic");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let faces = Face::query()
+        .filter(Face::description.eq("confused"))
+        .with(Face::polymorphic_human)
+        .all(&tx)
+        .await
+        .unwrap();
+    // The parent is reached through the face's polymorphic reference; the face is then read
+    // back through `human.polymorphic_face` (a statement here, none in Rails, which shares the
+    // object: the aliasing is `na(R17)`). The later changes assert that they are one object.
+    let Some(FacePolymorphicHumanRecord::Human(owner)) = faces[0].polymorphic_human() else {
+        panic!("the confused face has a human");
+    };
+    let human = Human::query()
+        .filter(Human::id.eq(owner.id))
+        .with(Human::polymorphic_face)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L942", &human.polymorphic_face().as_ref().unwrap().description);
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_trying_to_access_inverses_that_dont_exist_shouldnt_raise_an_error(
 ) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-polymorphic");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Face#puzzled_polymorphic_human` names an inverse nothing declares: reading it is fine.
+    // `assert_nothing_raised { Face.first.puzzled_polymorphic_human }`: the read succeeds.
+    let face = Face::query().first(&tx).await.unwrap().unwrap();
+    check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
 }
