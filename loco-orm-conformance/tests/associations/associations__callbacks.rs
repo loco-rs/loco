@@ -1,9 +1,9 @@
 //! `associations/callbacks_test.rb` (unit AU, D209): the add and remove callbacks of a collection.
 //! Each owner's log (`post_log`, `developers_log`, `log`) is the process-wide `take_cb_log`.
 #![allow(non_snake_case)]
+use crate::common::relation;
 use loco_orm_conformance::ar::au::*;
 use loco_orm_conformance::prelude::*;
-use crate::common::relation;
 
 /// `fixtures :posts, :authors, :author_addresses, :projects, :developers`.
 const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "projects", "developers"];
@@ -297,7 +297,7 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
         .expect("save");
     let log = take_cb_log();
     check("L191", &log);
-    check("L192", &true);
+    check("L192", &(*saved.id.get() > 0));
     check(
         "L193",
         &saved.related(CbProject::developers_with_callbacks).count(&tx).await.expect("size"),
