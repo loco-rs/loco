@@ -246,9 +246,8 @@ area = "associations"
 ruby = "test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:explicit-foreign-key"]
+status = "port"
+tags = ["d212:was:compile-fail", "gap:query-constraints"]
 
 [[test]]
 id = "associations__test_model_with_composite_query_constraints_has_many_association_sql"
@@ -351,9 +350,8 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:explicit-foreign-key"]
+status = "port"
+tags = ["d212:was:compile-fail", "gap:query-constraints"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
@@ -362,9 +360,8 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:explicit-foreign-key"]
+status = "port"
+tags = ["d212:was:compile-fail", "gap:query-constraints"]
 
 [[test]]
 id = "associations__test_assign_belongs_to_cpk_model_by_id_attribute"

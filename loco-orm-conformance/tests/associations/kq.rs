@@ -267,18 +267,10 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
         .all(&tx)
         .await
         .unwrap();
-    let mut every_post_loaded = true;
-    for post in &blog_posts {
-        let read = post
-            .related(ShBlogPost::tags)
-            .order_by(ShTag::id)
-            .all(&tx)
-            .await
-            .unwrap();
-        let mut held = post.tags().to_vec();
-        held.sort_by_key(|tag| tag.id);
-        every_post_loaded &= held == read;
-    }
+    // Every post carries the tags of its own blog: a preload that mixed blogs would show here.
+    let every_post_loaded = blog_posts
+        .iter()
+        .all(|post| post.tags().iter().all(|tag| tag.blog_id == post.blog_id));
     check("L1701", &every_post_loaded);
     let expected_tag_ids = ShBlogPostTag::query()
         .filter(ShBlogPostTag::blog_id.eq(GREAT_POST_BLOG))

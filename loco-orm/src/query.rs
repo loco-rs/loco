@@ -1615,24 +1615,12 @@ pub(crate) fn related_query_of_values<R: Relation>(
             _ => return Query::<R::Target>::new().none(),
         }
     }
-    let key = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
-    if R::DISABLE_JOINS {
-        return Query::<R::Target>::new().none();
-    }
-    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
-    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
-    ast.joins = chain.joins;
-    ast.pending = chain.pending;
-    ast.and_filter(crate::load::eq_key(first, key));
-    if let Some(scopes) = chain.filter {
-        ast.and_filter(scopes);
-    }
-    crate::load::apply_scope_shape(&mut ast, &R::hops());
-    Query {
-        ast,
-        loads: (),
-        create_with: Vec::new(),
-        _marker: PhantomData,
+    let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
+    // link) is read as it is from a record.
+    match <R::Key as SqlType>::from_bind(&bind) {
+        Some(key) => related_query::<R>(&key),
+        None => Query::<R::Target>::new().none(),
     }
 }
 

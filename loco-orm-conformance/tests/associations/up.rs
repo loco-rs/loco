@@ -97,3 +97,35 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
     check_err("L530", &groucho.assoc(Member::nested_member_type).set(&founding, &tx).await);
 }
 
+#[tokio::test]
+async fn associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises() {
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}
+
+
+#[tokio::test]
+async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column() {
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}
+
+
+#[tokio::test]
+async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns() {
+    // Rails derives the foreign key from the owner's `query_constraints` and raises when it cannot;
+    // here the foreign key is always written and no derivation exists (GAPS-PP, KQ D251).
+    if gap("query-constraints") {
+        return;
+    }
+    unreachable!("known gap: query-constraints");
+}
+
