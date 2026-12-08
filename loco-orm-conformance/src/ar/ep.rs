@@ -127,3 +127,16 @@ pub struct EpPostesque {
     pub author_id: Option<String>,
 }
 crate::ser_model!(EpPostesque);
+
+/// `Category` (`categories`): `has_and_belongs_to_many :posts`.
+#[model(table = "categories")]
+#[has_and_belongs_to_many(posts: EpPost, join_table = "categories_posts")]
+pub struct EpCategory {
+    pub id: Id<EpCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(EpCategory);

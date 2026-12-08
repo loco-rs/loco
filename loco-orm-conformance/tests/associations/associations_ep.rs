@@ -223,7 +223,9 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
 
 #[tokio::test]
 async fn associations__eager__test_including_duplicate_objects_from_has_many() {
-    use loco_orm_conformance::ar::assoc::hb::{Category as HbCategory, Comment as HbComment, Post as HbPost};
+    use loco_orm_conformance::ar::ep::EpCategory as HbCategory;
+    use loco_orm_conformance::ar::ep::EpComment as HbComment;
+    use loco_orm_conformance::ar::ep::EpPost as HbPost;
     let cx = Cx::new(&["authors", "posts", "comments", "categories", "categories_posts"]).await;
     let tx = cx.tx().await;
     let car_post = HbPost::new().title("foo").body("I like cars!").create(&tx).await.unwrap();
