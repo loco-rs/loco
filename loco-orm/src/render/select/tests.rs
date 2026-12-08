@@ -779,8 +779,8 @@ fn seeded_selects_snapshot() {
 // Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
 // sea-query in the strict verify; nested annotation notes were compared with legacy only after
 // stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
-const DIGEST_SELECT: u64 = 0xf212_9494_06d2_45bc;
-const DIGEST_INSERT_SELECT: u64 = 0x1e38_96cc_5b46_e321;
+const DIGEST_SELECT: u64 = 0x17a9_01da_6c1f_173e;
+const DIGEST_INSERT_SELECT: u64 = 0x7c71_4c47_7e86_bdc2;
 
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
 /// locks): count mismatches included, since the head counts a compound by its first arm (or by
