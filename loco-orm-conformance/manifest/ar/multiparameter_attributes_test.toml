@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/multiparameter_attributes_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_year"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_year"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_month"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_month"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_day"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day_and_year"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_day_and_year"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day_and_month"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_day_and_month"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_year_and_month"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_empty_year_and_month"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_date_with_all_empty"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_date_with_all_empty"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_no_date"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_no_date"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_invalid_time_params"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_invalid_time_params"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_old_date"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_old_date"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts"
@@ -119,7 +131,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts"
@@ -128,7 +141,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_hour_if_missing"
@@ -137,7 +151,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_will_ignore_hour_if_missing"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_hour_if_blank"
@@ -146,7 +161,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_will_ignore_hour_if_blank"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_date_if_empty"
@@ -155,7 +171,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_will_ignore_date_if_empty"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty"
@@ -164,7 +181,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_utc"
@@ -173,7 +191,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_utc"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes"
@@ -182,7 +201,9 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
+tags = ["also:time-zone-aware"]
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params"
@@ -191,7 +212,9 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
+tags = ["also:time-zone-aware"]
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false"
@@ -200,7 +223,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes"
@@ -209,7 +233,9 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
+tags = ["also:time-zone-aware"]
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion"
@@ -218,7 +244,9 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
+tags = ["also:time-zone-aware"]
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_setting_time_attribute"
@@ -227,7 +255,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_setting_time_attribute"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_on_time_with_empty_seconds"
@@ -236,7 +265,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_on_time_with_empty_seconds"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_setting_date_attribute"
@@ -245,7 +275,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_setting_date_attribute"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_create_with_multiparameter_attributes_setting_date_attribute"
@@ -254,7 +285,8 @@ area = "attributes"
 ruby = "test_create_with_multiparameter_attributes_setting_date_attribute"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_setting_date_and_time_attribute"
@@ -263,7 +295,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_setting_date_and_time_attribute"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_create_with_multiparameter_attributes_setting_date_and_time_attribute"
@@ -272,7 +305,8 @@ area = "attributes"
 ruby = "test_create_with_multiparameter_attributes_setting_date_and_time_attribute"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_attributes_setting_time_but_not_date_on_date_field"
@@ -281,7 +315,8 @@ area = "attributes"
 ruby = "test_multiparameter_attributes_setting_time_but_not_date_on_date_field"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assignment_of_aggregation"
@@ -290,7 +325,8 @@ area = "attributes"
 ruby = "test_multiparameter_assignment_of_aggregation"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assignment_of_aggregation_out_of_order"
@@ -299,7 +335,8 @@ area = "attributes"
 ruby = "test_multiparameter_assignment_of_aggregation_out_of_order"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_missing_values"
@@ -308,7 +345,8 @@ area = "attributes"
 ruby = "test_multiparameter_assignment_of_aggregation_with_missing_values"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_blank_values"
@@ -317,7 +355,8 @@ area = "attributes"
 ruby = "test_multiparameter_assignment_of_aggregation_with_blank_values"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_large_index"
@@ -326,7 +365,8 @@ area = "attributes"
 ruby = "test_multiparameter_assignment_of_aggregation_with_large_index"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"
 
 [[test]]
 id = "multiparameter_attributes__test_multiparameter_assigned_attributes_did_not_come_from_user"
@@ -335,4 +375,5 @@ area = "attributes"
 ruby = "test_multiparameter_assigned_attributes_did_not_come_from_user"
 class = "MultiParameterAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(multiparameter-attributes)"
+decision = "D254"

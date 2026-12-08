@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/attributes_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "attributes__test_overloading_types"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_overloading_types"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_overloading_boolean_types"
@@ -20,7 +21,9 @@ area = "attributes"
 ruby = "test_overloading_boolean_types"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"
+tags = ["mysql-only"]
 
 [[test]]
 id = "attributes__test_overloaded_properties_save"
@@ -29,7 +32,8 @@ area = "attributes"
 ruby = "test_overloaded_properties_save"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_properties_assigned_in_constructor"
@@ -38,7 +42,8 @@ area = "attributes"
 ruby = "test_properties_assigned_in_constructor"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_type_for_attribute_supports_attribute_aliases"
@@ -47,7 +52,8 @@ area = "attributes"
 ruby = "test_.type_for_attribute_supports_attribute_aliases"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_overloaded_properties_with_limit"
@@ -56,7 +62,8 @@ area = "attributes"
 ruby = "test_overloaded_properties_with_limit"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_overloaded_default_but_keeping_its_own_type"
@@ -65,7 +72,8 @@ area = "attributes"
 ruby = "test_overloaded_default_but_keeping_its_own_type"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_with_overridden_types_keep_their_type_when_a_default_value_is_configured_separately"
@@ -74,7 +82,8 @@ area = "attributes"
 ruby = "test_attributes_with_overridden_types_keep_their_type_when_a_default_value_is_configured_separately"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_extra_options_are_forwarded_to_the_type_caster_constructor"
@@ -83,7 +92,8 @@ area = "attributes"
 ruby = "test_extra_options_are_forwarded_to_the_type_caster_constructor"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_time_zone_aware_attribute"
@@ -92,7 +102,8 @@ area = "attributes"
 ruby = "test_time_zone_aware_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(time-zone-aware)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_nonexistent_attribute"
@@ -101,7 +112,9 @@ area = "attributes"
 ruby = "test_nonexistent_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
+tags = ["also:compile-fail-unknown-attribute"]
 
 [[test]]
 id = "attributes__test_model_with_nonexistent_attribute_with_default_value_can_be_saved"
@@ -110,7 +123,8 @@ area = "attributes"
 ruby = "test_model_with_nonexistent_attribute_with_default_value_can_be_saved"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_changing_defaults"
@@ -119,7 +133,8 @@ area = "attributes"
 ruby = "test_changing_defaults"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_defaults_are_not_touched_on_the_columns"
@@ -128,7 +143,8 @@ area = "attributes"
 ruby = "test_defaults_are_not_touched_on_the_columns"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_children_inherit_custom_properties"
@@ -137,7 +153,8 @@ area = "attributes"
 ruby = "test_children_inherit_custom_properties"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_children_can_override_parents"
@@ -146,7 +163,8 @@ area = "attributes"
 ruby = "test_children_can_override_parents"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_overloading_properties_does_not_attribute_method_order"
@@ -155,7 +173,8 @@ area = "attributes"
 ruby = "test_overloading_properties_does_not_attribute_method_order"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_caches_are_cleared"
@@ -164,7 +183,9 @@ area = "attributes"
 ruby = "test_caches_are_cleared"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:static-attributes"]
 
 [[test]]
 id = "attributes__test_the_given_default_value_is_cast_from_user"
@@ -173,7 +194,8 @@ area = "attributes"
 ruby = "test_the_given_default_value_is_cast_from_user"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_procs_for_default_values"
@@ -182,7 +204,8 @@ area = "attributes"
 ruby = "test_procs_for_default_values"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_procs_for_default_values_are_evaluated_even_after_column_defaults_is_called"
@@ -191,7 +214,8 @@ area = "attributes"
 ruby = "test_procs_for_default_values_are_evaluated_even_after_column_defaults_is_called"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_procs_are_memoized_before_type_casting"
@@ -200,7 +224,8 @@ area = "attributes"
 ruby = "test_procs_are_memoized_before_type_casting"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_user_provided_defaults_are_persisted_even_if_unchanged"
@@ -209,7 +234,9 @@ area = "attributes"
 ruby = "test_user_provided_defaults_are_persisted_even_if_unchanged"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
+tags = ["generate-default"]
 
 [[test]]
 id = "attributes__test_array_types_can_be_specified"
@@ -218,7 +245,9 @@ area = "attributes"
 ruby = "test_array_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+dialects = ["postgres"]
+decision = "D254"
 
 [[test]]
 id = "attributes__test_range_types_can_be_specified"
@@ -227,7 +256,9 @@ area = "attributes"
 ruby = "test_range_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+dialects = ["postgres"]
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_added_after_subclasses_load_are_inherited"
@@ -236,7 +267,9 @@ area = "attributes"
 ruby = "test_attributes_added_after_subclasses_load_are_inherited"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:static-attributes"]
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_are_not_dirty_when_unchanged"
@@ -245,7 +278,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_are_not_dirty_when_unchanged"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(virtual-attributes)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_are_always_initialized"
@@ -254,7 +288,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_are_always_initialized"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(virtual-attributes)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_return_the_default_on_models_loaded_from_database"
@@ -263,7 +298,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_return_the_default_on_models_loaded_from_database"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(virtual-attributes)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately"
@@ -272,7 +308,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(attribute-api)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty"
@@ -281,7 +318,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(virtual-attributes)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_appear_in_inspect"
@@ -290,7 +328,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_appear_in_inspect"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_do_not_require_a_type"
@@ -299,7 +338,8 @@ area = "attributes"
 ruby = "test_attributes_do_not_require_a_type"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_attributes_do_not_require_a_connection_is_established"
@@ -308,7 +348,8 @@ area = "attributes"
 ruby = "test_attributes_do_not_require_a_connection_is_established"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_unknown_type_error_is_raised"
@@ -317,7 +358,9 @@ area = "attributes"
 ruby = "test_unknown_type_error_is_raised"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:attribute-type"]
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_changes_schema_inference_for_string_columns"
@@ -326,7 +369,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_changes_schema_inference_for_string_columns"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_retains_limit_information"
@@ -335,7 +379,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_retains_limit_information"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_does_not_affect_attribute_foo_string"
@@ -344,7 +389,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_does_not_affect_`attribute_:foo,_:string`"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attributes__test_serialize_boolean_for_both_string_types"
@@ -353,4 +399,5 @@ area = "attributes"
 ruby = "test_serialize_boolean_for_both_string_types"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
