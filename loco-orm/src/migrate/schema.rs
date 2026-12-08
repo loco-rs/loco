@@ -1170,11 +1170,23 @@ impl TimestampsBuilder {
         self
     }
 
-    /// `created_at`, then `updated_at`.
-    pub(super) fn columns(&self, table: &str, errors: &mut Vec<String>) -> [ColumnDef; 2] {
+    /// An index on each of the two columns (Rails `t.timestamps index: true`), named
+    /// `index_<table>_on_created_at` and `index_<table>_on_updated_at`.
+    pub const fn index(&mut self) -> &mut Self {
+        self.created.index();
+        self.updated.index();
+        self
+    }
+
+    /// `created_at`, then `updated_at`, each with the index the builder asked for.
+    pub(super) fn columns(
+        &self,
+        table: &str,
+        errors: &mut Vec<String>,
+    ) -> [(ColumnDef, Option<IndexDef>); 2] {
         [
-            self.created.finish(table, errors).0,
-            self.updated.finish(table, errors).0,
+            self.created.finish(table, errors),
+            self.updated.finish(table, errors),
         ]
     }
 }
@@ -1690,8 +1702,10 @@ impl TableBuilder {
                     validate: true,
                 }),
                 TableItem::Timestamps(i) => {
-                    def.columns
-                        .extend(self.timestamps[*i].columns(&self.name, errors));
+                    for (column, index) in self.timestamps[*i].columns(&self.name, errors) {
+                        def.columns.push(column);
+                        indexes.extend(index);
+                    }
                 }
                 TableItem::Morph(i) => {
                     let (kind, id, index) = self.morphs[*i].finish(errors);
@@ -1750,9 +1764,10 @@ impl TableBuilder {
         for item in &self.items {
             let op = match item {
                 TableItem::Timestamps(i) => {
-                    let [created, updated] = self.timestamps[*i].columns(table, errors);
-                    ops.push(add_column_op(table, created, None, false));
-                    add_column_op(table, updated, None, false)
+                    let [(created, created_index), (updated, updated_index)] =
+                        self.timestamps[*i].columns(table, errors);
+                    ops.push(add_column_op(table, created, created_index, false));
+                    add_column_op(table, updated, updated_index, false)
                 }
                 TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
                     let (kind, id, index) = self.morphs[*i].finish(errors);
