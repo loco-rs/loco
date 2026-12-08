@@ -57,3 +57,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 07:58 Status page rebuilt (pixel map hero, generated via kit/build_status.py + status-data.json); published 1796713866-9f8a.
 08:00 SC 83587b5d r2 (double scope fixed); ruled build none-to-sql + blank-args. EP r5 431dcdba addresses all 3 FIX items; accept on its green (then nested aliasing).
 08:35 VI 5dfe3959 FIX (tautological type checks, in-place-mutation na R17, build attribute-names, cast parity, AT-owned rows). 
+08:40 MI 940057d2 GREEN + accepted -> v74 queue (with EP 431dcdba on green).
