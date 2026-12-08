@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 75 green (MS d8eb287a, VI f4526748); next: D270 IN_SCOPE, verify 76 (MI b7d11214, VI bd81b353, HY)",
+  "step": "verify 76 green; building verify 77 queue",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 75,
+  "last_green": 76,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
