@@ -69,3 +69,4 @@ Scope note: in-scope open by area (v71): associations 280, migrations 173, query
 08:07 KQ hand-in eb69295b (r3 green; unreviewed).
 08:10 SC hand-in f32da115 (needs full verify).
 08:18 HY hand-in 7cac02e6 (unverified: conformance build OOMs on v72 base too).
+08:38 VI hand-in d7cba4b7. All 11 units handed in and stopped. Blocker for everyone: conformance lib build OOM (~13.8 GB).
