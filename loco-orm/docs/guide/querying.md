@@ -5433,6 +5433,7 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
+
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the

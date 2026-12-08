@@ -61,8 +61,8 @@ ruby = "test_add_column_with_array"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_array_column"
@@ -72,8 +72,8 @@ ruby = "test_create_table_with_array_column"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_bigint"
@@ -207,8 +207,8 @@ ruby = "test_add_column_with_postgresql_datetime_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_datetime_in_timestamptz_mode"
@@ -218,8 +218,8 @@ ruby = "test_add_column_with_datetime_in_timestamptz_mode"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_change_column_with_timestamp_type"

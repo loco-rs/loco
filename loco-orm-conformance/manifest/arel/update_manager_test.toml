@@ -22,8 +22,8 @@ ruby = "test_handles limit properly"
 class = "Arel::UpdateManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
 decision = "D83"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_having_sets_having"

@@ -52,7 +52,7 @@ area = "attributes"
 ruby = "test_.type_for_attribute_supports_attribute_aliases"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "attributes__test_overloaded_properties_with_limit"
@@ -123,7 +123,7 @@ area = "attributes"
 ruby = "test_model_with_nonexistent_attribute_with_default_value_can_be_saved"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "attributes__test_changing_defaults"
@@ -235,7 +235,7 @@ area = "attributes"
 ruby = "test_user_provided_defaults_are_persisted_even_if_unchanged"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "attributes__test_array_types_can_be_specified"
@@ -245,8 +245,8 @@ ruby = "test_array_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "attributes__test_range_types_can_be_specified"
@@ -256,8 +256,8 @@ ruby = "test_range_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "attributes__test_attributes_added_after_subclasses_load_are_inherited"

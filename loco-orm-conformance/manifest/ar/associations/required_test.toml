@@ -50,6 +50,7 @@ kind = "test"
 status = "na(R17)"
 decision = "D205"
 tags = ["hb:was:deferred(required-has-one)", "spec:12.7"]
+
 [[test]]
 id = "associations__required__test_required_has_one_associations_have_a_correct_error_message"
 src = "associations/required_test.rb:99"
@@ -60,6 +61,7 @@ kind = "test"
 status = "na(R17)"
 decision = "D205"
 tags = ["hb:was:deferred(required-has-one)", "spec:12.7"]
+
 [[test]]
 id = "associations__required__test_required_belongs_to_associations_have_a_correct_error_message"
 src = "associations/required_test.rb:109"

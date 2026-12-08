@@ -404,3 +404,26 @@ async fn attributes__test_range_types_can_be_specified() {
     }
     unreachable!("known gap: attribute-type-objects");
 }
+
+#[tokio::test]
+async fn attributes__test_model_with_nonexistent_attribute_with_default_value_can_be_saved() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let model = ViExtraTransient::new().create(&tx).await.expect("saved");
+    // `assert model.save`: the save went through, so the row is there.
+    let stored = ViExtraTransient::query()
+        .filter(ViExtraTransient::id.eq(model.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L153", &stored);
+}
+
+#[tokio::test]
+async fn attributes__test_user_provided_defaults_are_persisted_even_if_unchanged() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let model = ViOverloaded::new().create(&tx).await.expect("created");
+    let reloaded = model.reload(&tx).await.expect("reload");
+    check("L260", &reloaded.string_with_default);
+}

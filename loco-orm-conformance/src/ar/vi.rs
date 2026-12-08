@@ -418,6 +418,20 @@ pub struct ViChildDefault {
     pub non_existent_decimal: Option<Decimal>,
 }
 
+/// Like `Class.new(OverloadedType) { attribute :non_existent_string_with_default, :string, default:
+/// "nonexistent" }`: a virtual attribute with a default beside the real columns, which must not
+/// reach the INSERT. The virtual attribute is a decimal here (`#[transient]` has no string form);
+/// the Rails test's point, a defaulted attribute with no column, is the same.
+#[model(table = "overloaded_types")]
+pub struct ViExtraTransient {
+    pub id: Id<ViExtraTransient>,
+    #[column(initial = overloaded_default)]
+    pub string_with_default: Option<String>,
+    #[transient(decimal)]
+    #[column(initial = decimal_one_two_three)]
+    pub non_existent_decimal: Option<Decimal>,
+}
+
 /// `attribute :starts_at, :datetime, precision: 3, limit: 2, scale: 1, default: -> { Time.now.utc }`.
 #[model(table = "overloaded_types")]
 pub struct ViStartsAt {
