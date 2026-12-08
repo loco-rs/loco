@@ -132,6 +132,7 @@ impl<'a, T> NewValues<'a, T> {
 #[derive(Debug)]
 pub struct Attached<'a, T> {
     shape: Option<&'a [(&'static str, Bind)]>,
+    key: Option<&'a Bind>,
     marked: bool,
     _row: PhantomData<fn() -> T>,
 }
@@ -140,7 +141,16 @@ impl<'a, T> Attached<'a, T> {
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
     pub const fn is_new(&self) -> bool {
-        self.shape.is_some()
+        self.shape.is_some() && self.key.is_none()
+    }
+
+    /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
+    /// when the target is not a nested entry. Such a target is a stored record the entry
+    /// assigns to: [`get`](Self::get) reads the values it assigns (Rails
+    /// `birds_attributes=` over a loaded or unloaded target, D392).
+    #[must_use]
+    pub fn key_text(&self) -> Option<String> {
+        self.key.map(super::nested::bind_text)
     }
 
     /// Whether the record is queued for destruction (Rails `marked_for_destruction?`).
@@ -161,14 +171,16 @@ impl<'a, T> Attached<'a, T> {
 #[doc(hidden)]
 #[derive(Debug, Clone, Copy)]
 pub struct RawTarget<'a> {
-    shape: Option<&'a [(&'static str, Bind)]>,
-    marked: bool,
+    pub(super) shape: Option<&'a [(&'static str, Bind)]>,
+    pub(super) key: Option<&'a Bind>,
+    pub(super) marked: bool,
 }
 
 impl<'a> RawTarget<'a> {
     fn of<T: Keyed + Writable>(pending: &'a impl Pending<T>) -> Self {
         Self {
             shape: pending.__shape(),
+            key: None,
             marked: pending.__marked(),
         }
     }
@@ -712,6 +724,13 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         Err(errors)
     }
 
+    /// Whether the target of `relation` is loaded (Rails `association.loaded?`): never, a graph
+    /// holds the drafts it was given and reads nothing until it is saved (D392).
+    #[must_use]
+    pub const fn loaded<R: Relation<Source = M>>(&self, _relation: R) -> bool {
+        false
+    }
+
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
     /// value (D93, D264). Nothing is read from the database.
@@ -721,6 +740,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         raw.into_iter()
             .map(|t| Attached {
                 shape: t.shape,
+                key: t.key,
                 marked: t.marked,
                 _row: PhantomData,
             })
@@ -1955,6 +1975,7 @@ where
             // The join record the assignment builds, as `attached` counts it.
             out.push(RawTarget {
                 shape: Some(&self.join),
+                key: None,
                 marked: false,
             });
         }
@@ -2098,6 +2119,7 @@ where
             for _ in self.ids.iter().flatten() {
                 out.push(RawTarget {
                     shape: None,
+                    key: None,
                     marked: false,
                 });
             }

@@ -260,11 +260,17 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
     Ok(())
 }
 
-/// `Pirate`: `birds_with_add` (nested, `allow_destroy`), `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
+/// `Pirate`: `birds_with_add` and `birds_with_add_load` (nested, `allow_destroy`; the Rails callback of the second also loads the target, which a callback cannot do here), `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
 /// `accepts_nested_attributes_for` (so autosave).
 #[model(table = "pirates")]
 #[has_many(
     birds_with_add: AuBird,
+    foreign_key = pirate_id,
+    nested(allow_destroy),
+    before_add = bird_added_log
+)]
+#[has_many(
+    birds_with_add_load: AuBird,
     foreign_key = pirate_id,
     nested(allow_destroy),
     before_add = bird_added_log
