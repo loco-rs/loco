@@ -282,3 +282,5 @@ Lesson (6 Dec): cloud units often finish without messaging back, and the coordin
 Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/...` branch; merge `claude/zen-cerf-rrf4oa` in at start if it moved. Commit + push before every stop.
 
 - 23:48 DY 758dc8d reported (39 rows, V0-V4 pass); review running. Merge note: DY overlaps DT on reflection query-constraints x2, reload-association-cache, association-validation parent_is_new_record, eager-load-join x4. Prefer DT's manifest rows; drop the DY duplicate fns (tests/associations/dy.rs `reflection__*`, eager-load-join copies) for whichever merges second.
+
+- 00:10 Verify 65 GREEN (PF + RR r5). KPI 2 unchanged 3697/3836; open 949/874; rate 84·63 / 90·65 → v76·v79 / v74·v77. KPI 17 SQLite b1 1.43→1.11, PG b1 1.25→1.11; build 14.7s. Verify dir verify/65, page patched ($S/p65.py). Accepted for verify 66: SG b98560fa (+ mapping InvalidSignature under own D row), DY f0344e0 (DT overlap rows: DT wins). Sent back: DJ r2 (pluck window, NULL doc), MU r2 (first_failing_test names, TIMEOUT fallback, mu_features asserts), DY r1 (done). Waiting: DT r1, BX r1, AU r5, M2, HY, CK.
