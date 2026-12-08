@@ -1239,6 +1239,55 @@ pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
     }
 }
 
+/// Rails' `assert_equal Date.today.to_fs(:db), ..` (D271). Rails' `Date.today` depends on the
+/// day of the recording and is not marked volatile, so the trace holds that day and `check`
+/// would pass only on it; the recorded value is therefore not compared. The recorded row must
+/// still be an `assert_equal` of equal `YYYY-MM-DD` texts (a non-date value fails), the
+/// port's text must be in that format, and it must equal `today`, the date of the harness
+/// clock (`cx.db().now()`, which a `travel` moves). Perturbed, the expected day moves by one.
+///
+/// # Panics
+/// When the recorded assertion is not an `assert_equal` of a date text, or `text` is not
+/// `today` in that format.
+#[track_caller]
+pub fn check_today(key: &str, text: &str, today: chrono::NaiveDate) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal"),
+        "oracle: `{}`: {key} is a {} in Rails, not an assert_equal",
+        st.id,
+        rec["kind"]
+    );
+    let day = |v: &Value| {
+        v.as_str()
+            .and_then(|t| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
+    };
+    assert!(
+        day(&rec["expected"]).is_some() && rec["expected"] == rec["value"],
+        "oracle: `{}`: {key} did not record a matching YYYY-MM-DD pair: {} / {}",
+        st.id,
+        rec["expected"],
+        rec["value"]
+    );
+    let today = if perturb_on() {
+        today + chrono::Duration::days(1)
+    } else {
+        today
+    };
+    let got = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok();
+    if got == Some(today) && text.len() == 10 {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: date mismatch in `{id}` at {key}: expected {today}, got {text:?}");
+    }
+}
+
 /// Rails' `assert_not_nil` on a random value (a secure token, D219). Rails records it as
 /// volatile, so `check` would skip it; here the port's own value must be present, the recorded
 /// row must be a `refute_nil`, and perturbed the requirement flips.
