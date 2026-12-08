@@ -137,3 +137,20 @@ pub struct KqNonCpkBook {
     pub shop_id: Option<i32>,
 }
 crate::ser_model!(KqNonCpkBook);
+
+/// `Cpk::BookWithOrderAgreements`: `belongs_to :order` over `[:shop_id, :order_id]`, and the order's
+/// agreements through it (`has_many :order_agreements, through: :order`; `has_one :order_agreement,
+/// through: :order, source: :order_agreements`).
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = (shop_id, order_id))]
+#[has_many(order_agreements: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
+#[has_one(order_agreement: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]
+pub struct KqBookWithOrderAgreements {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqBookWithOrderAgreements);

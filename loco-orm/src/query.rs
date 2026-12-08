@@ -1598,6 +1598,44 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     }
 }
 
+/// The rows a relation reaches from an owner that is only values (a create shape, Rails'
+/// `Cpk::Book.new(id: [1, 10]).chapters`): `owner` holds the columns the first link reads, in link
+/// order. A column the draft does not set reaches nothing, as a NULL key does (D251).
+pub(crate) fn related_query_of_values<R: Relation>(
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    let hops = R::hops();
+    let Some(first) = hops.first() else {
+        return Query::<R::Target>::new().none();
+    };
+    let mut parts = Vec::new();
+    for column in first.from_cols() {
+        match owner.iter().find(|(name, _)| *name == column) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
+            _ => return Query::<R::Target>::new().none(),
+        }
+    }
+    let key = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    if R::DISABLE_JOINS {
+        return Query::<R::Target>::new().none();
+    }
+    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
+    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+    ast.joins = chain.joins;
+    ast.pending = chain.pending;
+    ast.and_filter(crate::load::eq_key(first, key));
+    if let Some(scopes) = chain.filter {
+        ast.and_filter(scopes);
+    }
+    crate::load::apply_scope_shape(&mut ast, &R::hops());
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+}
+
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
 fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {

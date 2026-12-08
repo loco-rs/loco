@@ -23,10 +23,23 @@ use crate::types::{Bind, LogicalType, SqlType};
 /// Every create shape, finished or not: the columns it sets so far. An association writer
 /// completes the shape with the owner's key, so a shape that lacks only that column is
 /// accepted; any other missing column is the database's `NotNullViolation`.
-pub trait PartialRow<M: Model> {
+pub trait PartialRow<M: Model>: Sized {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
     fn __partial(self) -> Vec<(&'static str, Bind)>;
+
+    /// The rows a relation reaches from this shape's values, before any save (Rails reads an
+    /// unsaved record's association by the key it was given: `Cpk::Book.new(id: [1, 10]).chapters`).
+    /// The columns the relation's first link reads must be set; one that is not reaches nothing.
+    /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
+    /// database holds for the values.
+    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    where
+        R: Relation<Source = M>,
+    {
+        use crate::load::Cardinality;
+        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
+    }
 }
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.

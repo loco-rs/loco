@@ -46,12 +46,18 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE kq_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE kq_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, body TEXT)",
     "CREATE TABLE kq_clothing (id INTEGER PRIMARY KEY AUTOINCREMENT, clothing_type TEXT NOT NULL, color TEXT NOT NULL, size TEXT, description TEXT)",
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
 ];
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS kq_authors",
+    "DROP TABLE IF EXISTS kq_notes",
+    "CREATE TABLE kq_authors (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE kq_notes (id bigserial PRIMARY KEY, author_id bigint NOT NULL, body text)",
     "DROP TABLE IF EXISTS kq_clothing",
     "DROP TABLE IF EXISTS kq_comments",
     "DROP TABLE IF EXISTS kq_posts",
@@ -202,6 +208,23 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A relation read from a create shape (Rails `Cpk::Book.new(id: [1, 10]).chapters`): the values the
+/// shape holds name the rows; a column the shape does not set reaches nothing.
+#[model(table = "kq_authors")]
+#[has_many(notes: Note, foreign_key = author_id)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: Option<String>,
+}
+
+#[model(table = "kq_notes")]
+#[belongs_to(author: Author)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub author_id: Id<Author>,
+    pub body: Option<String>,
+}
+
 /// A nullable key component: the key is `(Option<i32>, i64)`, a NULL component is `IS NULL` in
 /// `find`, `reload`, `update`, `delete` and a key list, and a row with one is read back.
 async fn guide_nullable_key(db: &Db) -> Result<()> {
@@ -239,6 +262,35 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `Author::new().id(..).related(Author::notes)` reads the notes of the author with that id without
+/// saving anything; without the id it reaches nothing, and a note's draft reads its author by the
+/// foreign key it holds.
+async fn guide_draft_reads(db: &Db) -> Result<()> {
+    let author = Author::new().name("Ada").create(db).await?;
+    let note = Note::new()
+        .author_id(author.id)
+        .body("hello")
+        .create(db)
+        .await?;
+    let by_key = Author::new()
+        .id(author.id)
+        .related(Author::notes)
+        .all(db)
+        .await?;
+    assert_eq!(by_key, [note.clone()]);
+    let none = Author::new().related(Author::notes).all(db).await?;
+    assert_eq!(none, Vec::<Note>::new());
+    let wrote = Author::query().count(db).await?;
+    assert_eq!(wrote, 1);
+    let owner = Note::new()
+        .author_id(author.id)
+        .related(Note::author)
+        .first(db)
+        .await?;
+    assert_eq!(owner, Some(author));
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -246,6 +298,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_query_constraints(db, dialect).await?;
     guide_nullable_constraint(db).await?;
     guide_nullable_key(db).await?;
+    guide_draft_reads(db).await?;
     Ok(())
 }
 
@@ -266,5 +319,7 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_clothing").run(&db).await?;
     raw::execute("DROP TABLE kq_comments").run(&db).await?;
     raw::execute("DROP TABLE kq_posts").run(&db).await?;
+    raw::execute("DROP TABLE kq_authors").run(&db).await?;
+    raw::execute("DROP TABLE kq_notes").run(&db).await?;
     Ok(())
 }

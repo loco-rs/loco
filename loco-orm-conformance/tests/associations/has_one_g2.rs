@@ -224,24 +224,6 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
-) {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
-) {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name(
 ) {
     use loco_orm_conformance::ar::hc;

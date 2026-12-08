@@ -8,14 +8,6 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
-#[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises() {
     if gap("morph-nested-preload") {
         return;

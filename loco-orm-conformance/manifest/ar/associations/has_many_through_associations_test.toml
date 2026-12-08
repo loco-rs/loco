@@ -1748,7 +1748,7 @@ ruby = "test_loading_cpk_association_with_unpersisted_owner"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-tags = ["was:na(R01)", "t1e:was:port", "d212:was:compile-fail", "gap:unsaved-owner-relation"]
+tags = ["was:na(R01)", "t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_cpk_stale_target"

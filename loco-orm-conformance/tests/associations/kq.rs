@@ -5,10 +5,12 @@
 //! `id`: `KqComment` declares exactly that, so a comment off its post (`blog_id` NULL) is still the
 //! row `blog_id IS NULL AND id = ?`. `Cpk::Order` is keyed `[:shop_id, :id]` and Rails creates it
 //! with a NULL `shop_id`: `KqOrder`'s first key component is `Option<i32>`.
-use loco_orm_conformance::ar::cr::{ShBlogPost, ShBlogPostTag, ShTag};
+use loco_orm_conformance::ar::cr::{
+    CrBook, CrChapter, CrOrder, CrOrderAgreement, ShBlogPost, ShBlogPostTag, ShTag,
+};
 use loco_orm_conformance::ar::kq::{
-    KqBlogPostWithRevision, KqBook, KqComment, KqNonCpkBook, KqNonCpkOrder, KqNullifyingOrder,
-    KqOrder,
+    KqBlogPostWithRevision, KqBook, KqBookWithOrderAgreements, KqComment, KqNonCpkBook,
+    KqNonCpkOrder, KqNullifyingOrder, KqOrder,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -136,4 +138,137 @@ async fn associations__belongs_to_associations__test_belongs_to_with_explicit_co
         .await
         .unwrap();
     check("L387", &found);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.create!(id: [1, 10], title: ..)` and its chapter
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(10)
+        .title("Some book")
+        .create(&tx)
+        .await
+        .unwrap();
+    book.assoc(CrBook::chapters)
+        .create(CrChapter::new().id(100).title("Some chapter"), &tx)
+        .await
+        .unwrap();
+    // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
+    let held = CrBook::new()
+        .author_id(Id::new(1))
+        .id(10)
+        .related(CrBook::chapters)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2046", &held);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.create!(id: [1, 10])`, `order.create_book!(id: [1, 100], title: "Some book")`
+    let order = CrOrder::new().shop_id(1).id(10).create(&tx).await.unwrap();
+    order
+        .assoc(CrOrder::book)
+        .create(
+            CrBook::new()
+                .author_id(Id::new(1))
+                .id(100)
+                .title("Some book"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    // `Cpk::Order.new(id: [1, 10]).book`
+    let found = CrOrder::new()
+        .shop_id(1)
+        .id(10)
+        .related(CrOrder::book)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L193", &found);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(10).create(&tx).await.unwrap();
+    order
+        .assoc(CrOrder::book)
+        .create(
+            CrBook::new()
+                .author_id(Id::new(1))
+                .id(100)
+                .title("Some book"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    // `Cpk::Order.new(shop_id: 1).book`: no `id`, so no row.
+    let found = CrOrder::new()
+        .shop_id(1)
+        .related(CrOrder::book)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L204", &found);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`: the draft holds the order's key.
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .shop_id(Some(order.shop_id))
+        .order_id(Some(order.id));
+    CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L467", &found);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner(
+) {
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .shop_id(Some(order.shop_id))
+        .order_id(Some(order.id));
+    CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let held = book
+        .related(KqBookWithOrderAgreements::order_agreements)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1708", &held);
 }
