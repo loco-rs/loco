@@ -889,6 +889,7 @@ impl Db {
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
+        hooks.set_prepared_capacity(options.statement_cache_capacity);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1269,6 +1270,24 @@ impl Db {
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
+    }
+
+    /// The statements this pool has sent, least recently used first (Rails'
+    /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
+    /// query-log comment included; the registry holds at most `statement_cache_capacity`.
+    #[must_use]
+    pub fn prepared_statements(&self) -> Vec<String> {
+        self.inner.hooks.prepared()
+    }
+
+    /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
+    /// in the driver's cache of each idle connection.
+    pub async fn clear_statement_cache(&self) {
+        self.inner.hooks.clear_prepared();
+        self.inner.pool.clear_statements().await;
+        if let Some(replica) = &self.inner.replica {
+            replica.clear_statements().await;
+        }
     }
 
     /// Pool counters.
@@ -1740,6 +1759,15 @@ impl TxCore {
         }
     }
 
+    /// A transaction-control statement of ours (`SAVEPOINT`, `ROLLBACK TO`, `BEGIN`), with the
+    /// query-log comment when logs are on. The driver's own `COMMIT` / `ROLLBACK` text is
+    /// sqlx's and stays bare.
+    fn control(&self, sql: String) -> Statement {
+        let mut statement = bare(sql);
+        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
+        statement
+    }
+
     async fn traced_execute(&self, tx: &mut driver::Tx, statement: Statement) -> Result<u64> {
         let traced = self.open.hooks.start(&statement, self.dialect);
         instrument::executed(traced, tx.execute(statement).await)
@@ -1795,11 +1823,10 @@ impl TxCore {
     /// every open block that needs one, outermost first.
     async fn materialize(&self, tx: &mut driver::Tx) -> Result<()> {
         if tx.is_pending() {
-            let traced = self
-                .open
-                .hooks
-                .start_control(&self.plan.sql, self.dialect);
-            instrument::opened(traced, tx.materialize(self.plan.sql.clone()).await)?;
+            // The `BEGIN` carries the query-log comment, as Rails comments it (D250).
+            let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
+            let traced = self.open.hooks.start_control(&begin, self.dialect);
+            instrument::opened(traced, tx.materialize(begin).await)?;
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -1814,7 +1841,7 @@ impl TxCore {
             let Some(name) = next else {
                 return Ok(());
             };
-            self.traced_execute(tx, bare(format!("SAVEPOINT {name}")))
+            self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))
                 .await?;
             if let Some(block) = lock(&self.blocks).stack.iter_mut().find(|b| b.name == name) {
                 block.sent = true;
@@ -1901,7 +1928,7 @@ impl TxCore {
         match self.undo_plan(name, tx.is_pending()) {
             Undo::Nothing => Ok(()),
             Undo::To(sp) => {
-                self.traced_execute(&mut tx, bare(format!("ROLLBACK TO SAVEPOINT {sp}")))
+                self.traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
                     .await
                     .map(|_| ())
             }

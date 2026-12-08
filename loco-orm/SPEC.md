@@ -2387,8 +2387,10 @@ the ambient connection (R07) and have no counterpart.
   `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
   and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
   and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
-  transaction, connection or replica from it keeps it. No thread-local state. The driver's own `BEGIN` /
-  `COMMIT` / `SAVEPOINT` are not commented (gap `query-log-control-statements`).
+  transaction, connection or replica from it keeps it. No thread-local state. `BEGIN`, `SAVEPOINT`,
+  `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment (D250); `COMMIT` and `ROLLBACK` are
+  sqlx's own text and stay bare. That is a divergence, not a design choice (Rails tags them too): the
+  remaining part of gap `query-log-control-statements` (UPSTREAM U3).
 - **annotate** is written at the end of a select's clauses, before `ORDER BY`, and at the end of
   `update_all` / `delete_all`; Rails' sanitiser strips a note's own delimiters and spaces apart `*/` and
   `/*` (`escape_comment` is the one implementation).
@@ -3073,6 +3075,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
+| `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
@@ -3385,3 +3388,19 @@ A relation scope that calls `reorder` replaces the order the link already has (t
 `Query::eager_load_as::<A, R, _>(rel)` (D214, guide §114) is `eager_load` of a single-link relation whose target table the query already reads: the target is `LEFT JOIN`ed under the alias type `A` (`A: TableAlias<Model = R::Target>`), its columns and match marker are read from the alias, and `A::col(..)` names it in filters. A relation scope that joins is read by `with`, `related`, `exists`, `join` and `eager_load` (D214): preload and `exists` keep the scope's conditions in `WHERE`; `join` / `eager_load` keep the conditions on the link's table in its `ON` and write the rest in the `ON` of the scope's last join (Rails `JoinAssociation`); a scope join over a table the statement already reads is `Unsupported`; `dependent` / write paths refuse scope joins.
 
 What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `first_n`, `last_n`, `nth`, `nth_last` and `Model::first` / `last` need `M: Ordered` (a key or an `implicit_order`), so `Edge.all.first` on a `key = none` model does not compile and `first_in_order(order, db)` / `last_in_order` name the order; the writers of a `through` (`push`, `create`, `replace`, `delete`, `clear`, `set`, ..) need `R::Via: ThroughSource` (a `belongs_to` source, a polymorphic `source_type` or a nested through, which answers `Error::Unsupported`), so a `has_many` / `has_one` source has none; an upsert is `Copying` (`update(cols)`, `update_only:`) or `Setting` (`set`, `on_duplicate:`), never both; a `has_one` / `has_many` `foreign_key` (and the default `<owner>_id`) is the target's typed column constant, so a column the target lacks does not compile; a relation named like a model verb (`becomes`, `unscoped`, `touch`, `assoc`, ..) is refused by the macro. an upsert's `on_conflict` target must be the primary key or a unique index or constraint (read once per pool): otherwise `Error::Configuration("No unique index found for ..")` before any statement.
+
+### 10.12 Migration files on disk (D250)
+
+`Migrations::from_dir(dir)` / `from_dirs(&[dir, ..])` list `<version>_<name>[.<scope>].rb|rs` files (subdirectories too, merged by version; a repeated version or name is `Error::Configuration`). The migrations they make do nothing when run. `copy_migrations(dest, &[(scope, dir)], CopyOptions)` is `ActiveRecord::Migration.copy`: numbered after the destination's last version (`.at(now)`, `.sequential()`), `<version>_<name>.<scope>.<ext>`, a provenance comment after magic comments, names already present left out (`on_skip`, `on_copy`).
+
+### 10.13 Prepared-statement registry (D250)
+
+`Db::prepared_statements() -> Vec<String>` (LRU order, bounded by `statement_cache_capacity`) and `Db::clear_statement_cache()` (registry and driver cache of each idle connection). Recorded where the query-log comment is written, so the key is the SQL as sent.
+
+### 4.12.1 The result object (D250; follows §4.12)
+
+`raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+
+### 10.14 The schema cache file (D250)
+
+`DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version: 1`, then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).

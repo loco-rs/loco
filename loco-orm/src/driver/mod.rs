@@ -271,6 +271,34 @@ impl Pool {
         }
     }
 
+    /// Empty the statement cache of every idle connection (Rails `clear_cache!`); a
+    /// connection in use keeps its statements until it is next cleared.
+    pub(crate) async fn clear_statements(&self) {
+        use sqlx::Connection as _;
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut held = Vec::new();
+                while let Some(conn) = pool.try_acquire() {
+                    held.push(conn);
+                }
+                for conn in &mut held {
+                    conn.clear_cached_statements().await.ok();
+                }
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let mut held = Vec::new();
+                while let Some(conn) = pool.try_acquire() {
+                    held.push(conn);
+                }
+                for conn in &mut held {
+                    conn.clear_cached_statements().await.ok();
+                }
+            }
+        }
+    }
+
     /// `(size, idle)`.
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
@@ -697,6 +725,18 @@ impl Row {
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The column names, in order.
+    #[doc(hidden)]
+    pub fn column_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+        }
     }
 }
 
