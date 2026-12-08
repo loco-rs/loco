@@ -402,7 +402,8 @@ fn row_locks_are_pinned() {
         r#"SELECT "posts"."id" FROM "posts" FOR KEY SHARE SKIP LOCKED"#,
         r#"SELECT "posts"."id" FROM "posts""#,
     );
-    // Unsupported: distinct / grouped / derived on PostgreSQL only; a compound on both.
+    // Unsupported: distinct / grouped / derived on PostgreSQL only; a compound on PostgreSQL
+    // (SQLite writes no lock, as Rails does).
     let mut distinct = locked(posts(), LockWait::Wait);
     distinct.distinct = true;
     assert!(matches!(
@@ -412,12 +413,11 @@ fn row_locks_are_pinned() {
     assert!(ours(&distinct, Dialect::Sqlite).is_ok());
     let mut compound = locked(posts(), LockWait::Wait);
     compound.set_ops.push((SetOp::Union, posts()));
-    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-        assert!(matches!(
-            ours(&compound, dialect),
-            Err(Error::Unsupported { .. })
-        ));
-    }
+    assert!(matches!(
+        ours(&compound, Dialect::Postgres),
+        Err(Error::Unsupported { .. })
+    ));
+    assert!(ours(&compound, Dialect::Sqlite).is_ok());
     // A lock inside a union arm is written inside the arm.
     let mut arm = posts();
     arm.set_ops
