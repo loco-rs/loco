@@ -5467,6 +5467,19 @@ longer than two or leaves out the key ("more than 2 attributes", "does not inclu
 key"). Here the foreign key is written, `foreign_key = (blog_id, blog_post_id)`, and its arity and
 component types are compile-time checks (`tests/ui/cr_arity.rs`, `kq_nullable_component_fk.rs`).
 
+A relation can also be read from a create shape, before anything is saved (Rails reads an unsaved
+record's association by the key it was given, `Cpk::Book.new(id: [1, 10]).chapters`). The shape
+holds the columns the relation's first link reads; a column it does not set reaches nothing:
+
+```rust,ignore
+let held = Book::new().author_id(1).id(10).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
+let none = Book::new().author_id(1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
+let owner = Note::new().author_id(7).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+```
+
+It reads and never writes: the shape is not a stored row (SPEC §12.7).
+
 `tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
-`guide_nullable_constraint`, `guide_nullable_key`); the rejected spellings are `tests/ui/kq_*.rs`.
+`guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
+`tests/ui/kq_*.rs`.
 

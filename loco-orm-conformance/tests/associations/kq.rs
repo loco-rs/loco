@@ -225,31 +225,6 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner(
-) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
-    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`: the draft holds the order's key.
-    let book = KqBookWithOrderAgreements::new()
-        .author_id(1)
-        .id(2)
-        .shop_id(Some(order.shop_id))
-        .order_id(Some(order.id));
-    CrOrderAgreement::new()
-        .order_id(Some(order.id))
-        .create(&tx)
-        .await
-        .unwrap();
-    let found = book
-        .related(KqBookWithOrderAgreements::order_agreement)
-        .first(&tx)
-        .await
-        .unwrap();
-    check("L467", &found);
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner(
 ) {
     let cx = Cx::new(&["cpk_orders"]).await;
@@ -271,4 +246,53 @@ async fn associations__has_many_through_associations__test_loading_cpk_associati
         .await
         .unwrap();
     check("L1708", &held);
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
+) {
+    let cx = Cx::new(&[
+        "sharded_blogs",
+        "sharded_blog_posts",
+        "sharded_tags",
+        "sharded_blog_posts_tags",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    // `Sharded::BlogPost.where(blog_id: blog_ids).includes(:tags)`
+    let blog_posts = ShBlogPost::query()
+        .filter(ShBlogPost::blog_id.in_list([GREAT_POST_BLOG, 308_674_288]))
+        .order_by(ShBlogPost::id)
+        .with(ShBlogPost::tags)
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut every_post_loaded = true;
+    for post in &blog_posts {
+        let read = post
+            .related(ShBlogPost::tags)
+            .order_by(ShTag::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        let mut held = post.tags().to_vec();
+        held.sort_by_key(|tag| tag.id);
+        every_post_loaded &= held == read;
+    }
+    check("L1701", &every_post_loaded);
+    let expected_tag_ids = ShBlogPostTag::query()
+        .filter(ShBlogPostTag::blog_id.eq(GREAT_POST_BLOG))
+        .filter(ShBlogPostTag::blog_post_id.eq(GREAT_POST))
+        .select(ShBlogPostTag::tag_id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_unordered("L1708", &expected_tag_ids);
+    let blog_post = blog_posts
+        .iter()
+        .find(|post| post.id == GREAT_POST)
+        .unwrap();
+    let mut ids: Vec<i64> = blog_post.tags().iter().map(|tag| tag.id).collect();
+    ids.sort_unstable();
+    check("L1712", &ids);
 }

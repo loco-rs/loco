@@ -673,7 +673,11 @@ pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
                     .iter()
                     .cloned()
                     .zip(split_bind(key))
-                    .map(|(c, b)| c.binary(BinOp::Eq, Node::Bind(b)))
+                    .map(|(c, b)| match b {
+                        // A nullable key component holding NULL is `IS NULL` (D251).
+                        Bind::Null(_) => Node::IsNull(Box::new(c)),
+                        b => c.binary(BinOp::Eq, Node::Bind(b)),
+                    })
                     .reduce(Node::and)
                     .unwrap_or(Node::Bind(Bind::Bool(true)))
             })
