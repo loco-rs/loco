@@ -1,6 +1,6 @@
 {
- "verify": 77,
- "asof": "8 December 2026, 14:02 UTC. Verify 77 green. New process: each unit's work is reviewed before its full verify, units have their own decision-number blocks, and a pre-submit checklist applies. Verify 78 next: VI and MS. Fix rounds running: EP, AW, BM, SC, KQ, NQ, VI. AT under review.",
+ "verify": 78,
+ "asof": "8 December 2026, 14:35 UTC. Verify 78 green; KPI 1 (Arel SQL) now met on both databases. Reviews now run before each unit's full verify. Accepted and running their own verify: EP, BM, MI, AW, NQ, HY. Fix rounds: KQ (key-change cascade safety), VI (probes, renumber), AT. SC: Postgres check before verify 79.",
  "hist": [
   [
    16,
@@ -291,74 +291,79 @@
    77,
    4144,
    4300
+  ],
+  [
+   78,
+   4146,
+   4302
   ]
  ],
  "units": [
   [
    "MI",
    "STI, touch, write SQL",
-   "Fix round"
+   "Accepted; own verify"
   ],
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Fix round (key-change cascade safety)"
+   "Fix round (cascade safety, 6 items)"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Accepted; in verify 78"
+   "Merged (v78)"
   ],
   [
    "EP",
    "Nested eager loading",
-   "Fix round (alias names)"
+   "Accepted; own verify"
   ],
   [
    "HY",
    "Required belongs_to, result objects",
-   "Merged (v77); next round"
+   "Accepted; own verify"
   ],
   [
    "NQ",
    "In-memory association reads",
-   "Fix round"
+   "Accepted; own verify"
   ],
   [
    "SC",
    "Default scopes",
-   "Fix round (tests)"
+   "Accepted; Postgres check"
   ],
   [
    "VI",
    "Attributes API, insert/upsert",
-   "Accepted; in verify 78. Next batch fixing"
+   "Merged (v78); next batch fix round"
   ],
   [
    "AW",
    "Association writes, counters",
-   "Fix round (callback dedupe)"
+   "Accepted; own verify"
   ],
   [
    "AT",
    "Attributes area (582 tests)",
-   "Under review"
+   "Fix round (ports, gaps)"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Fix round (2 small)"
+   "Accepted; re-merge + own verify"
   ]
  ],
  "kpis": [
   [
    "1 Arel SQL",
-   "161/162 SQLite, 165/166 Postgres",
-   "not met"
+   "162/162 SQLite, 166/166 Postgres",
+   "met"
   ],
   [
    "2 ActiveRecord",
-   "4,144/4,517 SQLite, 4,300/4,682 Postgres (98% target)",
+   "4,146/4,516 SQLite, 4,302/4,679 Postgres (98% target)",
    "not met"
   ],
   [
@@ -368,12 +373,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,603 still pass when broken",
+   "0 of 4,600 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "267/267",
+   "269/269",
    "met"
   ],
   [
