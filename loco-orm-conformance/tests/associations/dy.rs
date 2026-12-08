@@ -121,8 +121,3 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
     );
 }
 
-// Rails' `belongs_to required: true` re-reads the parent when the foreign key changed or is nil
-// and skips the `SELECT` when it did not (`belongs_to_required_validates_foreign_key`).
-// loco-orm's required `belongs_to` is a `NOT NULL` key and sends no existence `SELECT`
-// (`belongs-to-required-fk`, `GAPS-PP.md`).
-
