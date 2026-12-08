@@ -1000,9 +1000,9 @@ area = "associations"
 ruby = "test_async_load_has_one"
 class = "AsyncHasOneAssociationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R01)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "associations__has_one_associations__test_association"

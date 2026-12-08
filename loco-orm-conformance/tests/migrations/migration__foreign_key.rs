@@ -1020,6 +1020,50 @@ async fn migration__foreign_key__test_schema_dumping_2() {
 use loco_orm_conformance::ar::assoc::s2::{foreign_key_exists, FkWant};
 
 #[tokio::test]
+async fn migration__foreign_key__test_foreign_key_to_table_in_quoted_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    for sql in [
+        r#"DROP SCHEMA IF EXISTS "Aerospace" CASCADE"#,
+        r#"CREATE SCHEMA "Aerospace""#,
+        r#"CREATE TABLE "Aerospace".boosters (id serial primary key)"#,
+    ] {
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    m.apply(|s| {
+        s.add_column("astronauts", "booster_id", |c| {
+            c.integer().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    m.execute(
+        "ALTER TABLE astronauts ADD CONSTRAINT fk_booster FOREIGN KEY (booster_id) \
+         REFERENCES \"Aerospace\".boosters(id)",
+    )
+    .await
+    .unwrap_or_else(|e| panic!("add constraint: {e}"));
+    let keys = m
+        .db()
+        .schema()
+        .foreign_keys("astronauts")
+        .await
+        .unwrap_or_else(|e| panic!("foreign_keys: {e}"));
+    let to_table = keys
+        .iter()
+        .find(|k| k.name.as_deref() == Some("fk_booster"))
+        .map(|k| k.to_table.clone());
+    check("L675", &to_table);
+    m.execute(r#"DROP SCHEMA IF EXISTS "Aerospace" CASCADE"#)
+        .await
+        .unwrap_or_else(|e| panic!("drop schema: {e}"));
+}
+
+#[tokio::test]
 async fn migration__foreign_key__test_foreign_key_exists() {
     let mut m = setup().await;
     m.apply(|s| {

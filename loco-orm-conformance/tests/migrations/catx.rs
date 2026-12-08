@@ -331,3 +331,73 @@ pub async fn foreign_key_columns(m: &mut Mig, table: &str) -> Vec<Vec<String>> {
         .collect(),
     }
 }
+
+/// `connection.indexes(table).find { |i| i.name == name }.where`: the partial index's
+/// predicate; `None` when the index is not there or has none.
+///
+/// # Panics
+/// When the catalog query fails.
+pub async fn index_where(m: &mut Mig, table: &str, name: &str) -> Option<String> {
+    match m.catalog() {
+        Catalog::Sqlite(c) => {
+            let sql: Option<String> = sqlx::query_scalar(
+                "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?",
+            )
+            .bind(table)
+            .bind(name)
+            .fetch_optional(c)
+            .await
+            .unwrap_or_else(|e| panic!("catx: index_where: {e}"));
+            sql.and_then(|sql| sql.split_once(" WHERE ").map(|(_, w)| w.to_owned()))
+        }
+        Catalog::Postgres(c) => sqlx::query_scalar(
+            "SELECT pg_get_expr(i.indpred, i.indrelid) FROM pg_index i \
+             JOIN pg_class t ON t.oid = i.indrelid \
+             JOIN pg_class x ON x.oid = i.indexrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             WHERE n.nspname = current_schema() AND t.relname = $1 AND x.relname = $2",
+        )
+        .bind(table)
+        .bind(name)
+        .fetch_optional(c)
+        .await
+        .unwrap_or_else(|e| panic!("catx: index_where: {e}"))
+        .flatten(),
+    }
+}
+
+/// `connection.extension_available?(name)` (PostgreSQL; `false` elsewhere).
+///
+/// # Panics
+/// When the catalog query fails.
+pub async fn extension_available(m: &mut Mig, name: &str) -> bool {
+    match m.catalog() {
+        Catalog::Sqlite(_) => false,
+        Catalog::Postgres(c) => sqlx::query_scalar::<_, bool>(
+            "SELECT true FROM pg_available_extensions WHERE name = $1",
+        )
+        .bind(name)
+        .fetch_optional(c)
+        .await
+        .unwrap_or_else(|e| panic!("catx: extension_available: {e}"))
+        .unwrap_or(false),
+    }
+}
+
+/// `connection.extension_enabled?(name)` (PostgreSQL; `false` elsewhere).
+///
+/// # Panics
+/// When the catalog query fails.
+pub async fn extension_enabled(m: &mut Mig, name: &str) -> bool {
+    match m.catalog() {
+        Catalog::Sqlite(_) => false,
+        Catalog::Postgres(c) => sqlx::query_scalar::<_, bool>(
+            "SELECT installed_version IS NOT NULL FROM pg_available_extensions WHERE name = $1",
+        )
+        .bind(name)
+        .fetch_optional(c)
+        .await
+        .unwrap_or_else(|e| panic!("catx: extension_enabled: {e}"))
+        .unwrap_or(false),
+    }
+}

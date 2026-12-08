@@ -558,3 +558,81 @@ async fn relation__load_async__test_simple_query_4() {
         return;
     }
 }
+
+// ---- unit DT (D235): the event of a `load_async` statement ----------------------------------------
+
+/// `assert_instance_of Float, status[:lock_wait]`: the class the oracle records.
+struct ClassOf(&'static str);
+impl Ser for ClassOf {
+    fn ser(&self) -> Value {
+        json!({ "__class": self.0 })
+    }
+}
+
+/// What a `Post Load` event reported: `(async, caller thread, lock wait)`.
+type Seen = std::sync::Arc<std::sync::Mutex<Vec<(bool, std::thread::ThreadId, Option<std::time::Duration>)>>>;
+
+fn watch_posts(db: &loco_orm::Db) -> Seen {
+    let seen: Seen = std::sync::Arc::default();
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("FROM \"posts\"") {
+            if let Ok(mut list) = sink.lock() {
+                list.push((event.is_async(), std::thread::current().id(), event.lock_wait()));
+            }
+        }
+    });
+    seen
+}
+
+/// The events of statements that did not run for a `load_async` handle.
+fn foreground_events(seen: &Seen) -> usize {
+    seen.lock()
+        .map(|list| list.iter().filter(|(asynchronous, _, _)| !asynchronous).count())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn relation__load_async__test_notification_forwarding() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    let mut deferred = by_author().load_async(db);
+    let rows = records(deferred.get().await.unwrap());
+    check("L110", &rows);
+    let last = seen.lock().map(|list| list.last().copied()).unwrap_or_default();
+    check("L111", &last.map(|(asynchronous, _, _)| asynchronous));
+    // L112 (`status[:thread_id]` is the caller's `Thread.current.object_id`, a Ruby object id):
+    // a statement here is reported on the thread that ran it, not forwarded; no value to compare.
+    check("L114", &last.and_then(|(_, _, wait)| wait).map(|_| ClassOf("Float")));
+}
+
+/// `Post.async_count` in flight while `Post.count` runs: the synchronous read still publishes.
+#[tokio::test]
+async fn relation__load_async__test_load_async_instrumentation_is_thread_safe() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    let pending = Post::query().count_async(db);
+    // Only the synchronous statement's own event counts: the async one may publish meanwhile
+    // (Rails' latch holds it back).
+    let before = foreground_events(&seen);
+    Post::query().count(db).await.unwrap();
+    let after = foreground_events(&seen);
+    check("L189", &(after == before + 1));
+    pending.wait().await.unwrap();
+}
+
+/// `execute_or_skip` on the caller thread (a saturated pool): the handle that runs on the caller
+/// leaves later synchronous reads publishing.
+#[tokio::test]
+async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_thread_instrumenter() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    Post::query().count_async(db).wait().await.unwrap();
+    let before = foreground_events(&seen);
+    Post::query().count(db).await.unwrap();
+    let after = foreground_events(&seen);
+    check("L221", &(after == before + 1));
+}

@@ -1180,6 +1180,15 @@ where
     }
     let mut own = ValidationErrors::new();
     child.__validate(&mut own);
+    // The owner gives a has_many / has_one child its foreign key when it saves it, so the
+    // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
+    if R::KIND != "belongs_to" && !R::THROUGH {
+        if let Some(hop) = R::hops().first() {
+            for column in hop.to_cols() {
+                own.forgive(column, &ErrorKind::Blank);
+            }
+        }
+    }
     if own.is_empty() {
         return;
     }

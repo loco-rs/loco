@@ -604,14 +604,12 @@ pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
     }
 }
 
-/// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
-/// among the validated column and its scope. The table's indexes are read once per pool
-/// through schema reflection (an internal read, left out of the statement hooks).
-async fn covered_by_unique_index<M: Model, E: Executor>(
+/// The column lists of the table's unique, non-partial, non-expression indexes, read once per
+/// pool through schema reflection (an internal read, left out of the statement hooks).
+pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
     db: &E,
-    spec: &crate::validate::UniqueSpec<'_>,
-) -> Result<bool> {
-    let indexes = match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
+) -> Result<std::sync::Arc<Vec<Vec<String>>>> {
+    Ok(match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
         Some(indexes) => indexes,
         None => {
             // Only the shapes that can make a check unnecessary are kept: unique, with no
@@ -629,7 +627,17 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
             }
             read
         }
-    };
+    })
+}
+
+/// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
+/// among the validated column and its scope. The table's indexes are read once per pool
+/// through schema reflection (an internal read, left out of the statement hooks).
+async fn covered_by_unique_index<M: Model, E: Executor>(
+    db: &E,
+    spec: &crate::validate::UniqueSpec<'_>,
+) -> Result<bool> {
+    let indexes = unique_index_columns::<M, E>(db).await?;
     let attributes: Vec<&str> = std::iter::once(spec.column)
         .chain(spec.scope.iter().copied())
         .collect();

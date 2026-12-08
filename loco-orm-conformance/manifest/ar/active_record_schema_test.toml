@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_has_primary_key"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 

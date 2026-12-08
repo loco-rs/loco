@@ -461,6 +461,7 @@ impl DatabaseTasks {
                         sql: "SELECT current_database()::text".into(),
                         binds: vec![],
                         skip_cache: true,
+                        asynchronous: false,
                         internal: false,
                         reports: Vec::new(),
                     })
@@ -475,6 +476,7 @@ impl DatabaseTasks {
                         sql: "PRAGMA database_list".into(),
                         binds: vec![],
                         skip_cache: true,
+                        asynchronous: false,
                         internal: false,
                         reports: Vec::new(),
                     })
@@ -512,6 +514,7 @@ impl DatabaseTasks {
             sql: sql.into(),
             binds: vec![],
             skip_cache: true,
+            asynchronous: false,
             internal: false,
             reports: Vec::new(),
         };
@@ -654,6 +657,7 @@ impl DatabaseTasks {
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
+                asynchronous: false,
                 internal: false,
                 reports: Vec::new(),
             })

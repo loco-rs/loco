@@ -1,0 +1,15 @@
+error[E0061]: this method takes 3 arguments but 1 argument was supplied
+  --> tests/ui/mig_migration__command_recorder__test_invert_rename_enum_value_without_to.rs:10:7
+   |
+10 |     s.rename_enum_value("dog_breed");
+   |       ^^^^^^^^^^^^^^^^^------------- two arguments of type `&str` and `&str` are missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn rename_enum_value(&mut self, name: &str, from: &str, to: &str) {
+   |            ^^^^^^^^^^^^^^^^^
+help: provide the arguments
+   |
+10 |     s.rename_enum_value("dog_breed", /* &str */, /* &str */);
+   |                                    ++++++++++++++++++++++++

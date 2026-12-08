@@ -1142,6 +1142,55 @@ fn intern(name: String) -> &'static str {
     leaked
 }
 
+/// The links of `hops` as a `disable_joins` read (DJ, D231): each link's table, the columns it is
+/// found by and the columns the next link reads, with the type tests and the scope of its own.
+pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJoins {
+    let last = hops.len().saturating_sub(1);
+    let mut links = Vec::with_capacity(hops.len());
+    for (at, hop) in hops.iter().enumerate() {
+        let mut filter: Option<Node> = None;
+        let mut and = |node: Node| {
+            filter = Some(match filter.take() {
+                Some(f) => f.and(node),
+                None => node,
+            });
+        };
+        // A polymorphic link tests the type column of the table it holds: the reached table
+        // here, the table it starts from in the statement of the link before.
+        if let Some(extra) = hop.extra {
+            if extra.0 == hop.to_table {
+                and(extra_node(extra));
+            }
+        }
+        if let Some(next) = hops.get(at + 1) {
+            if let Some(extra) = next.extra {
+                if extra.0 != next.to_table {
+                    and(extra_node(extra));
+                }
+            }
+        }
+        if let Some(scope) = &hop.scope.filter {
+            and(scope.clone());
+        }
+        links.push(crate::ast::DisabledLink {
+            table: hop.to_table,
+            key_cols: hop.to_cols(),
+            next_cols: hops.get(at + 1).map(Hop::from_cols).unwrap_or_default(),
+            filter,
+            order: hop.scope.order.clone(),
+            distinct: hop.scope.distinct,
+        });
+    }
+    let memory_order = last >= 1
+        && !hops[last - 1].scope.order.is_empty()
+        && hops[last].scope.order.is_empty();
+    crate::ast::DisabledJoins {
+        links,
+        owner,
+        memory_order,
+    }
+}
+
 /// `SELECT <columns> FROM <target> JOIN <the links back to the first table>`, where
 /// the filter holds the polymorphic type tests. The second value is the first link's
 /// column, which the caller correlates with the source.
@@ -1288,6 +1337,9 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// Declared with `through = ..` (HB, D218).
     #[doc(hidden)]
     const THROUGH: bool = false;
+    /// Declared with `disable_joins` (DJ, D231): read one statement per link, no join.
+    #[doc(hidden)]
+    const DISABLE_JOINS: bool = false;
     /// The column of the target the link finds it by (Rails `association_primary_key`): the
     /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
     #[doc(hidden)]
@@ -1574,6 +1626,31 @@ impl RelationInfo {
     #[must_use]
     pub fn describe<R: Relation>(_relation: R) -> Self {
         Self::of::<R>()
+    }
+
+    /// Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key`
+    /// for a relation over several columns, `foreign_key: [:blog_id, :blog_post_id]`, D235):
+    /// one for an ordinary link, the components of a composite one. Empty for a `through`,
+    /// which has one link per hop.
+    #[must_use]
+    pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<RelColumn> {
+        if R::THROUGH {
+            return Vec::new();
+        }
+        let Some(hop) = R::hops().into_iter().next() else {
+            return Vec::new();
+        };
+        if R::KIND == "belongs_to" {
+            hop.from_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.from_table, column))
+                .collect()
+        } else {
+            hop.to_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.to_table, column))
+                .collect()
+        }
     }
 }
 
@@ -2088,7 +2165,7 @@ where
     }
 
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
-        if self.joined {
+        if self.joined || R::DISABLE_JOINS {
             return;
         }
         let (_, to_read) = self.split_pool(parents);
@@ -2264,7 +2341,20 @@ where
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
                 .collect();
-            if let Some(fetched) = fetched {
+            if R::DISABLE_JOINS {
+                // `disable_joins` (D231): one statement per link over every owner's key.
+                let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();
+                rows.extend(
+                    crate::query::disabled::preload_rows::<R, E>(
+                        &binds,
+                        self.filter.as_ref(),
+                        &self.order,
+                        self.deleted,
+                        db,
+                    )
+                    .await?,
+                );
+            } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
                 let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
