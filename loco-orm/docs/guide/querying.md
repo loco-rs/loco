@@ -5744,7 +5744,7 @@ let comments = post.related_unscoped(Post::special_comments).all(db).await?;
 let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
 ```
 
-The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 

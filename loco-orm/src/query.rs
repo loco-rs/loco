@@ -724,7 +724,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `INNER JOIN` the target of a relation without the target's default scope (Rails
     /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
-    /// single-table-inheritance `type IN (..)`, not the `default_scope`.
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
     pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
