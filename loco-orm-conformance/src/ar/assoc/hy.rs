@@ -291,3 +291,66 @@ pub struct HyNode {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(HyNode);
+
+// ---- `reflection_test.rb`: the option rules of a reflection ------------------------------------
+
+/// Models named as Rails names them, so a described relation reads `active_record: "Pirate"`.
+pub mod refl {
+    use loco_orm::prelude::*;
+    use loco_orm::Model;
+
+    use crate::ar::assoc::a2::{Bird, Parrot, Ship};
+
+    /// `Pirate` (`pirate.rb`): the relations `reflect_on_all_autosave_associations` reads. The
+    /// autosave ones are those `accepts_nested_attributes_for` makes; the rest carry no option.
+    #[model(table = "pirates")]
+    #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
+    #[belongs_to(non_validated_parrot: Parrot, foreign_key = parrot_id)]
+    #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave, validate)]
+    #[has_and_belongs_to_many(non_validated_parrots: Parrot, join_table = "parrots_pirates")]
+    #[has_and_belongs_to_many(parrots_with_method_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_and_belongs_to_many(parrots_with_proc_callbacks: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_and_belongs_to_many(autosaved_parrots: Parrot, join_table = "parrots_pirates", autosave)]
+    #[has_one(ship: Ship, foreign_key = pirate_id, autosave)]
+    #[has_one(update_only_ship: Ship, foreign_key = pirate_id, autosave)]
+    #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
+    #[has_many(birds: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_method_callbacks: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_proc_callbacks: Bird, foreign_key = pirate_id, autosave)]
+    #[has_many(birds_with_reject_all_blank: Bird, foreign_key = pirate_id, autosave)]
+    pub struct Pirate {
+        pub id: Id<Pirate>,
+        pub parrot_id: Option<Id<Parrot>>,
+    }
+    crate::ser_model!(Pirate);
+
+    /// `Client`: the target of `Firm`'s relations (table `companies`).
+    #[model(table = "companies")]
+    pub struct Client {
+        pub id: Id<Client>,
+        pub firm_id: Option<Id<Firm>>,
+    }
+    crate::ser_model!(Client);
+
+    /// `Firm`: one relation of each kind per option set `ActiveRecord::Reflection.create(kind,
+    /// name, nil, options, Firm)` is given: none, `validate: true`, `autosave: true`, and
+    /// `autosave: true, validate: false`.
+    #[model(table = "companies")]
+    #[has_many(clients: Client, foreign_key = firm_id)]
+    #[has_many(clients_validate: Client, foreign_key = firm_id, validate)]
+    #[has_many(clients_autosave: Client, foreign_key = firm_id, autosave)]
+    #[has_many(clients_never: Client, foreign_key = firm_id, autosave, validate = false)]
+    #[has_one(client: Client, foreign_key = firm_id)]
+    #[has_one(client_validate: Client, foreign_key = firm_id, validate)]
+    #[has_one(client_autosave: Client, foreign_key = firm_id, autosave)]
+    #[has_one(client_never: Client, foreign_key = firm_id, autosave, validate = false)]
+    #[belongs_to(owner: Client, foreign_key = client_of)]
+    #[belongs_to(owner_validate: Client, foreign_key = client_of, validate)]
+    #[belongs_to(owner_autosave: Client, foreign_key = client_of, autosave)]
+    #[belongs_to(owner_never: Client, foreign_key = client_of, autosave, validate = false)]
+    pub struct Firm {
+        pub id: Id<Firm>,
+        pub client_of: Option<Id<Client>>,
+    }
+    crate::ser_model!(Firm);
+}

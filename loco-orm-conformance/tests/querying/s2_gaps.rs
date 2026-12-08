@@ -5,80 +5,13 @@ use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn column_alias__test_column_alias() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn result__test_cast_values_returns_rows_after_type_casting() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn result__test_cast_values_uses_identity_type_for_unknown_types() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn result__test_cast_values_returns_single_dimensional_array_if_single_column() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn result__test_cast_values_can_receive_types_to_use_instead() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn result__test_column_types_handles_nil_types_in_the_column_types_array() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "result-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "result-object") {
-        return;
-    }
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Topic.lease_connection.select_all("SELECT id AS pk FROM topics").columns`.
+    let columns = loco_orm::raw::query::<(i64,)>("SELECT id AS pk FROM topics")
+        .columns(&tx)
+        .await;
+    check("L11", &columns);
 }
 
 #[tokio::test]

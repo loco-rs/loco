@@ -622,6 +622,18 @@ impl Row {
         }
     }
 
+    /// The names of the row's columns, in order (`ActiveRecord::Result#columns`).
+    #[must_use]
+    pub fn column_names(&self) -> Vec<String> {
+        use sqlx::{Column, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+        }
+    }
+
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>) -> Self {
         Self(Repr::Shared(inner))

@@ -211,6 +211,22 @@ impl<T: FromRow> RawQuery<T> {
         rows.iter().map(T::__from_raw).collect()
     }
 
+    /// The names of the result's columns, in order (Rails' `select_all(..).columns`). A statement
+    /// that returns no row has no row to read them from: the list is empty.
+    pub async fn columns<E: Executor>(self, db: &E) -> Result<Vec<String>> {
+        let rows = db
+            .__fetch(Statement {
+                reports: Vec::new(),
+                skip_cache: false,
+                asynchronous: false,
+                internal: false,
+                sql: self.sql.into(),
+                binds: self.binds,
+            })
+            .await?;
+        Ok(rows.first().map(crate::driver::Row::column_names).unwrap_or_default())
+    }
+
     /// The first row the statement returns. The text is sent as written: no `LIMIT`
     /// is added.
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>> {

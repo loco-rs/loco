@@ -5520,6 +5520,10 @@ impl<'a> Generator<'a> {
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
         });
+        let relation_infos = self.relations.iter().map(|r| {
+            let name = &r.name;
+            quote! { #krate::RelationInfo::describe(Self::#name) }
+        });
         let state = self
             .required()
             .iter()
@@ -5821,6 +5825,12 @@ impl<'a> Generator<'a> {
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
+
+                /// Every relation declared on this model, described (Rails'
+                /// `reflect_on_all_associations`), in declaration order.
+                pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
+                    ::std::vec![#(#relation_infos),*]
+                }
 
                 #create
             }

@@ -251,3 +251,81 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     let (_, sql) = capture(author.related(DtAuthor::best_hardbacks).all(&tx)).await;
     check_relation_sql("L415", &sql);
 }
+
+// ---- unit HY (D260): the option rules of a reflection ---------------------------------------------
+
+use loco_orm_conformance::ar::assoc::hy::refl::{Firm, Pirate};
+
+/// `reflection.validate?` of a described relation.
+fn validates(info: &RelationInfo) -> bool {
+    info.validates
+}
+
+/// A list of reflections as the recorder writes one (`{"__reflection": kind, "name", "active_record"}`).
+struct Described(Vec<RelationInfo>);
+
+impl loco_orm_conformance::ser::Ser for Described {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.0
+                .iter()
+                .map(|r| {
+                    serde_json::json!({"__reflection": r.kind, "name": r.name, "active_record": "Pirate"})
+                })
+                .collect(),
+        )
+    }
+}
+
+#[tokio::test]
+async fn reflection__test_default_association_validation() {
+    let _cx = Cx::new(&[]).await;
+    // `Reflection.create(:has_many, :clients, nil, {}, Firm)`: a collection validates; a single
+    // association does not.
+    check("L496", &validates(&RelationInfo::describe(Firm::clients)));
+    check("L498", &!validates(&RelationInfo::describe(Firm::client)));
+    check("L499", &!validates(&RelationInfo::describe(Firm::owner)));
+}
+
+#[tokio::test]
+async fn reflection__test_always_validate_association_if_explicit() {
+    let _cx = Cx::new(&[]).await;
+    // `{ validate: true }`.
+    check("L503", &validates(&RelationInfo::describe(Firm::client_validate)));
+    check("L504", &validates(&RelationInfo::describe(Firm::owner_validate)));
+    check("L505", &validates(&RelationInfo::describe(Firm::clients_validate)));
+}
+
+#[tokio::test]
+async fn reflection__test_validate_association_if_autosave() {
+    let _cx = Cx::new(&[]).await;
+    // `{ autosave: true }`.
+    check("L509", &validates(&RelationInfo::describe(Firm::client_autosave)));
+    check("L510", &validates(&RelationInfo::describe(Firm::owner_autosave)));
+    check("L511", &validates(&RelationInfo::describe(Firm::clients_autosave)));
+}
+
+#[tokio::test]
+async fn reflection__test_never_validate_association_if_explicit() {
+    let _cx = Cx::new(&[]).await;
+    // `{ autosave: true, validate: false }`.
+    check("L515", &!validates(&RelationInfo::describe(Firm::client_never)));
+    check("L516", &!validates(&RelationInfo::describe(Firm::owner_never)));
+    check("L517", &!validates(&RelationInfo::describe(Firm::clients_never)));
+}
+
+#[tokio::test]
+async fn reflection__test_reflect_on_all_autosave_associations() {
+    let _cx = Cx::new(&[]).await;
+    let all = Pirate::relation_infos();
+    let received: Vec<RelationInfo> = all
+        .iter()
+        .filter(|r| r.autosave == Some(true))
+        .cloned()
+        .collect();
+    // `assert_not_empty received`, `assert_not_equal reflect_on_all_associations.length,
+    // received.length` (the recorded value is the autosave count), `assert_equal expected, received`.
+    check("L269", &Described(received.clone()));
+    check("L270", &received.len());
+    check("L271", &Described(received));
+}
