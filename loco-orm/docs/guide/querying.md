@@ -5374,6 +5374,43 @@ reproduced: a Loco token is only read by Loco.
 
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
+## 133. Composite keys end to end: key order and `through` writers (CK, D243)
+
+A composite key is the tuple of its columns' types, and the key's order is the one `key = (..)` names, not
+the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
+columns start with `id`):
+
+```rust,ignore
+#[model(table = "carts", key = (shop_id, id))]
+pub struct Cart { pub id: i64, pub shop_id: i64, pub title: Option<String> }
+
+Cart::query().first(db).await?;      // ORDER BY shop_id ASC, id ASC LIMIT ?
+Cart::find((2, 1), db).await?;       // WHERE shop_id = ? AND id = ? LIMIT ?
+```
+
+A `has_many … through` whose hops are composite writes the join row from both links. A column both links name
+(a sharded join table's `blog_id`) is set once:
+
+```rust,ignore
+#[model(table = "posts", key = (blog_id, id))]
+#[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
+#[has_many(tags: Tag, through = post_tags, source = tag)]
+pub struct Post { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
+post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
+post.assoc(Post::tags).replace(&[rust], db).await?;
+post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
+post.assoc(Post::tags).clear(db).await?;
+```
+
+A `through` with `dependent = nullify` over a composite link, and `set` (re-pointing the one join row of a
+singular through), are `Error::Unsupported`: they would name one column of a link that has several. Misuse a
+type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+`foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
+whole rows where one column is expected (`where(id: subquery)` on a composite model).
+`tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
+
 
 ## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
 
@@ -5432,3 +5469,4 @@ component types are compile-time checks (`tests/ui/cr_arity.rs`, `kq_nullable_co
 
 `tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
 `guide_nullable_constraint`, `guide_nullable_key`); the rejected spellings are `tests/ui/kq_*.rs`.
+

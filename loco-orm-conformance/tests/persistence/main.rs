@@ -11,7 +11,6 @@ mod dy;
 mod p3b;
 mod rr;
 mod sg;
-mod kq;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}
@@ -51,9 +50,10 @@ mod secure_token {}
 mod signed_id {}
 /// `timestamp_test.rb`: 44 manifest rows, 23 `port`.
 mod timestamp;
+mod au_gaps;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.
-mod touch_later {}
+mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;

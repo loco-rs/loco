@@ -2894,7 +2894,7 @@ impl<'a> Generator<'a> {
                 impl #p::Keyed for #model {
                     type Key = #p::CompositeKey<(#(#tys,)*)>;
                     const KEY_COLUMN: &'static str = ::core::panic!(
-                        "a composite-key model has no single key column: relations, batch walks and sequence resets over it are not built yet (D187)"
+                        "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)"
                     );
                     const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
                     fn key(&self) -> Self::Key {
@@ -2903,6 +2903,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let composite_columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
         let ordered = (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
             .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
@@ -3758,6 +3759,7 @@ impl<'a> Generator<'a> {
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
 
                 type Write = #write_kind;
@@ -4584,10 +4586,16 @@ impl<'a> Generator<'a> {
                 .iter()
                 .map(|(which, f)| {
                     let which = Ident::new(which, f.span());
+                    // `before_add = f` or `before_add = (f, g)`: run in this order.
+                    let list: Vec<&Expr> = match f {
+                        Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                        single => vec![single],
+                    };
                     quote! {
-                        const #which: ::core::option::Option<
-                            fn(#p::Owner<'_, #model>, #p::Member<'_, #target>) -> #p::Result<()>,
-                        > = ::core::option::Option::Some(#f);
+                        const #which: &'static [fn(
+                            #p::Owner<'_, #model>,
+                            #p::Member<'_, #target>,
+                        ) -> #p::Result<()>] = &[#(#list),*];
                     }
                 })
                 .collect();

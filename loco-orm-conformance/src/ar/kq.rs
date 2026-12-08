@@ -137,36 +137,3 @@ pub struct KqNonCpkBook {
     pub shop_id: Option<i32>,
 }
 crate::ser_model!(KqNonCpkBook);
-
-/// `Cart`: `self.primary_key = [:shop_id, :id]` (Rails' order) over a table whose columns run `id,
-/// shop_id`: the key is named in Rails' order, not in the struct's.
-#[model(table = "carts", key = (shop_id, id))]
-pub struct KqCart {
-    pub id: i64,
-    pub shop_id: i64,
-    pub title: Option<String>,
-}
-crate::ser_model!(KqCart);
-
-/// `Cpk::Tag`: `has_many :order_tags` (by the tag's `id`) and `has_many :orders, through:
-/// :order_tags`: the orders are keyed `(shop_id, id)`, the join names them by `id` alone.
-#[model(table = "cpk_tags")]
-#[has_many(order_tags: KqOrderTag, foreign_key = tag_id)]
-#[has_many(orders: crate::ar::cr::CrOrder, through = order_tags, source = order)]
-pub struct KqCpkTag {
-    pub id: Id<KqCpkTag>,
-    pub name: String,
-}
-crate::ser_model!(KqCpkTag);
-
-/// `Cpk::OrderTag`: keyed by `(order_id, tag_id)`; `belongs_to :order` by the order's `id` alone.
-#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
-#[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = order_id, primary_key = id)]
-#[belongs_to(tag: KqCpkTag, foreign_key = tag_id)]
-pub struct KqOrderTag {
-    pub order_id: i32,
-    pub tag_id: Id<KqCpkTag>,
-    pub attached_by: Option<String>,
-    pub attached_reason: Option<String>,
-}
-crate::ser_model!(KqOrderTag);

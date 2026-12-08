@@ -46,69 +46,18 @@ pub struct Post {
     pub body: Option<String>,
 }
 
-/// Rails `Cart`: `self.primary_key = [:shop_id, :id]` over a table whose columns run `id, shop_id`:
-/// the key names its fields in the order Rails does, not in the order the struct declares them.
-#[model(table = "kq_carts", key = (shop_id, id))]
-pub struct Cart {
-    pub id: i64,
-    pub shop_id: i64,
-    pub title: Option<String>,
-}
-
-/// `Sharded::BlogPost` / `BlogPostTag` / `Tag`: a `has_many :tags, through: :blog_post_tags` whose
-/// two links each name two columns, and share `blog_id`.
-#[model(table = "kq_tposts", key = (blog_id, id))]
-#[has_many(joins: TJoin, foreign_key = (blog_id, post_id))]
-#[has_many(tags: TTag, through = joins, source = tag)]
-pub struct TPost {
-    pub blog_id: i32,
-    #[column(default)]
-    pub id: i64,
-    pub title: Option<String>,
-}
-
-#[model(table = "kq_ttags", key = (blog_id, id))]
-pub struct TTag {
-    pub blog_id: i32,
-    #[column(default)]
-    pub id: i64,
-    pub name: Option<String>,
-}
-
-#[model(table = "kq_tjoins", key = (blog_id, id))]
-#[belongs_to(tag: TTag, foreign_key = (blog_id, tag_id))]
-pub struct TJoin {
-    pub blog_id: i32,
-    #[column(default)]
-    pub id: i64,
-    pub post_id: Option<i64>,
-    pub tag_id: Option<i64>,
-}
-
-const SQLITE_DDL: [&str; 7] = [
+const SQLITE_DDL: [&str; 3] = [
     "CREATE TABLE kq_clothing (id INTEGER PRIMARY KEY AUTOINCREMENT, clothing_type TEXT NOT NULL, color TEXT NOT NULL, size TEXT, description TEXT)",
     "CREATE TABLE kq_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
     "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER, body TEXT)",
-    "CREATE TABLE kq_carts (id INTEGER NOT NULL, shop_id INTEGER NOT NULL, title TEXT, PRIMARY KEY (shop_id, id))",
-    "CREATE TABLE kq_tposts (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, title TEXT)",
-    "CREATE TABLE kq_ttags (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, name TEXT)",
-    "CREATE TABLE kq_tjoins (id INTEGER PRIMARY KEY AUTOINCREMENT, blog_id INTEGER NOT NULL, post_id INTEGER, tag_id INTEGER)",
 ];
-const POSTGRES_DDL: [&str; 14] = [
+const POSTGRES_DDL: [&str; 6] = [
     "DROP TABLE IF EXISTS kq_clothing",
     "DROP TABLE IF EXISTS kq_comments",
     "DROP TABLE IF EXISTS kq_posts",
-    "DROP TABLE IF EXISTS kq_carts",
-    "DROP TABLE IF EXISTS kq_tposts",
-    "DROP TABLE IF EXISTS kq_ttags",
-    "DROP TABLE IF EXISTS kq_tjoins",
     "CREATE TABLE kq_clothing (id bigserial PRIMARY KEY, clothing_type text NOT NULL, color text NOT NULL, size text, description text)",
     "CREATE TABLE kq_comments (id bigserial PRIMARY KEY, blog_id integer, body text)",
     "CREATE TABLE kq_posts (id bigserial PRIMARY KEY, blog_id integer, body text)",
-    "CREATE TABLE kq_carts (id bigint NOT NULL, shop_id bigint NOT NULL, title text, PRIMARY KEY (shop_id, id))",
-    "CREATE TABLE kq_tposts (id bigserial PRIMARY KEY, blog_id integer NOT NULL, title text)",
-    "CREATE TABLE kq_ttags (id bigserial PRIMARY KEY, blog_id integer NOT NULL, name text)",
-    "CREATE TABLE kq_tjoins (id bigserial PRIMARY KEY, blog_id integer NOT NULL, post_id bigint, tag_id bigint)",
 ];
 
 /// The statements the block sent, in order.
@@ -290,67 +239,6 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// The key names its fields in the order Rails does: `first` orders by `shop_id, id`, a key is
-/// `(shop_id, id)`, and an upsert names the same conflict target.
-async fn guide_key_order(db: &Db) -> Result<()> {
-    Cart::new().id(1).shop_id(2).title("b").create(db).await?;
-    Cart::new().id(2).shop_id(1).title("a").create(db).await?;
-    Cart::new().id(1).shop_id(1).title("c").create(db).await?;
-    let first = Cart::query().first(db).await?.unwrap();
-    assert_eq!(first.key().0, (1, 1));
-    let last = Cart::query().last(db).await?.unwrap();
-    assert_eq!(last.key().0, (2, 1));
-    let found = Cart::find((2, 1), db).await?;
-    assert_eq!((found.shop_id, found.id), (2, 1));
-    Cart::upsert(Cart::new().id(1).shop_id(2).title("b2"))
-        .on_conflict((Cart::shop_id, Cart::id))
-        .update_all_columns()
-        .run(db)
-        .await?;
-    assert_eq!(Cart::find((2, 1), db).await?.title.as_deref(), Some("b2"));
-    assert_eq!(Cart::query().count(db).await?, 3);
-    Ok(())
-}
-
-/// A `through` over two composite links writes the join row with both: the owner's key, then the
-/// target's (the shared `blog_id` once), and unlinks by both.
-async fn guide_composite_through(db: &Db) -> Result<()> {
-    let post = TPost::new().blog_id(7).title("Post").create(db).await?;
-    let rails = TTag::new().blog_id(7).name("rails").create(db).await?;
-    let rust = TTag::new().blog_id(7).name("rust").create(db).await?;
-    // `post.tags << tag`
-    let join = post.assoc(TPost::tags).push(&rails, db).await?;
-    assert_eq!(
-        (join.blog_id, join.post_id, join.tag_id),
-        (7, Some(post.id), Some(rails.id))
-    );
-    assert_eq!(post.related(TPost::tags).all(db).await?, [rails.clone()]);
-    // `post.tags = [rails, rust]` adds the missing link; `[rust]` drops the other.
-    post.assoc(TPost::tags)
-        .replace(&[rails.clone(), rust.clone()], db)
-        .await?;
-    let both = post.related(TPost::tags).order_by(TTag::id).all(db).await?;
-    assert_eq!(both, [rails.clone(), rust.clone()]);
-    post.assoc(TPost::tags).replace(&[rust.clone()], db).await?;
-    assert_eq!(post.related(TPost::tags).all(db).await?, [rust.clone()]);
-    // `post.tags.create(..)` inserts the tag, then the join row.
-    let made = post
-        .assoc(TPost::tags)
-        .create(TTag::new().blog_id(7).name("sql"), db)
-        .await?;
-    assert_eq!(TJoin::query().count(db).await?, 2);
-    // `post.tags.delete(tag)` then `post.tags = []`; the tags stay.
-    assert_eq!(post.assoc(TPost::tags).delete(&made, db).await?, 1);
-    post.assoc(TPost::tags).replace(&[], db).await?;
-    assert_eq!(post.related(TPost::tags).all(db).await?, Vec::<TTag>::new());
-    assert_eq!(TJoin::query().count(db).await?, 0);
-    assert_eq!(TTag::query().count(db).await?, 3);
-    // `post.tags.clear`
-    post.assoc(TPost::tags).push(&rails, db).await?;
-    assert_eq!(post.assoc(TPost::tags).clear(db).await?, 1);
-    Ok(())
-}
-
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -358,8 +246,6 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     guide_query_constraints(db, dialect).await?;
     guide_nullable_constraint(db).await?;
     guide_nullable_key(db).await?;
-    guide_key_order(db).await?;
-    guide_composite_through(db).await?;
     Ok(())
 }
 
@@ -380,9 +266,5 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_clothing").run(&db).await?;
     raw::execute("DROP TABLE kq_comments").run(&db).await?;
     raw::execute("DROP TABLE kq_posts").run(&db).await?;
-    raw::execute("DROP TABLE kq_carts").run(&db).await?;
-    raw::execute("DROP TABLE kq_tposts").run(&db).await?;
-    raw::execute("DROP TABLE kq_ttags").run(&db).await?;
-    raw::execute("DROP TABLE kq_tjoins").run(&db).await?;
     Ok(())
 }

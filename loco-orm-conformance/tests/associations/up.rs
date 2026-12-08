@@ -1,4 +1,4 @@
-//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap (KQ D251 keeps the one below, a read on an unsaved owner).
+//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap.
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::oracle::{known_gap, Dialect};
@@ -104,3 +104,4 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
     let founding = MemberType::find(1, &tx).await.unwrap();
     check_err("L530", &groucho.assoc(Member::nested_member_type).set(&founding, &tx).await);
 }
+

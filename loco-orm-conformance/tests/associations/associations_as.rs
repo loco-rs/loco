@@ -4,6 +4,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::as_::{Author, PublishedAuthor, PublishedBook};
 use loco_orm_conformance::ar::assoc::a6::MComment;
+use loco_orm_conformance::oracle::check_unordered;
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.
@@ -129,3 +130,133 @@ async fn associations__test_preload_wont_set_the_wrong_target() {
     unreachable!("known gap: preload-available-records");
 }
 
+#[tokio::test]
+async fn associations__test_preload_has_many_association_with_composite_foreign_key() {
+    use loco_orm_conformance::ar::assoc::ck::CkBlogPost;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    // `Preloader.new(records: [great_post_blog_one, great_post_blog_two], associations: [:comments])`
+    let posts = CkBlogPost::query()
+        .filter_keys([(969_142_904, 357_271_355), (308_674_288, 1_055_755_181)])
+        .with(CkBlogPost::comments)
+        .order_by(CkBlogPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let first = posts.iter().find(|p| p.id == 357_271_355).unwrap();
+    check_unordered("L1490", &first.comments().to_vec());
+}
+
+#[tokio::test]
+async fn associations__test_preload_belongs_to_association_with_composite_foreign_key() {
+    use loco_orm_conformance::ar::assoc::ck::CkComment;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    // `Preloader.new(records: [great_comment_blog_post_one, great_comment_blog_post_two], associations: :blog_post)`
+    let comments = CkComment::query()
+        .filter(CkComment::id.in_list([Id::new(798_232_039), Id::new(70_386_037)]))
+        .with(CkComment::blog_post)
+        .order_by(CkComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let comment = comments.iter().find(|c| c.id == Id::new(798_232_039)).unwrap();
+    check("L1500", &comment.blog_post());
+}
+
+#[tokio::test]
+async fn associations__test_preload_has_many_through_association_with_composite_query_constraints() {
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPostTag, CkTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    // `short_read_blog_one` and `breaking_news_blog_2`
+    let tags = CkTag::query()
+        .filter_keys([(969_142_904, 903_601_338), (308_674_288, 684_946_826)])
+        .with(CkTag::blog_posts)
+        .order_by(CkTag::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let tag = tags.iter().find(|t| t.id == 903_601_338).unwrap();
+    let expected = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_id.eq(tag.blog_id))
+        .filter(CkBlogPostTag::tag_id.eq(tag.id))
+        .select(CkBlogPostTag::blog_post_id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_unordered("L1525", &expected);
+    check("L1525/1:refute", &expected.is_empty());
+    let mut loaded: Vec<i64> = tag.blog_posts().iter().map(|p| p.id).collect();
+    loaded.sort_unstable();
+    check("L1527", &loaded);
+}
+
+#[tokio::test]
+async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute(
+) {
+    use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `cpk_groceries_order_2`
+    let order = CrOrder::find((594_381_122, 115_020_421), &tx).await.unwrap();
+    let agreements = CrOrderAgreement::query()
+        .filter(CrOrderAgreement::order_id.eq(order.id))
+        .order_by(CrOrderAgreement::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1535", &agreements);
+    check("L1535/1:refute", &agreements.is_empty());
+    let related = order
+        .related(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1536", &related);
+    let (loaded, sql) = capture(
+        CrOrder::query()
+            .filter(CrOrder::id.eq(115_020_421))
+            .with(CrOrder::order_agreements)
+            .all(&tx),
+    )
+    .await;
+    check("L1543", &sql.statements.len());
+    check_match(
+        "L1549",
+        sql.statements.last().unwrap(),
+        r#"SELECT.*WHERE.* "cpk_order_agreements"\."order_id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
+    );
+    let loaded = loaded.unwrap();
+    let mut sorted = loaded[0].order_agreements().to_vec();
+    sorted.sort_by_key(|a| a.id);
+    check("L1550", &sorted);
+}
+
+#[tokio::test]
+async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute(
+) {
+    use loco_orm_conformance::ar::cr::CrOrderAgreement;
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `order_agreement_three`
+    let agreement = CrOrderAgreement::find(Id::new(390_138_791), &tx).await.unwrap();
+    let order = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
+    check("L1556", &order);
+    let (loaded, sql) = capture(
+        CrOrderAgreement::query()
+            .filter(CrOrderAgreement::id.eq(agreement.id))
+            .with(CrOrderAgreement::order)
+            .all(&tx),
+    )
+    .await;
+    check("L1563", &sql.statements.len());
+    check_match(
+        "L1569",
+        sql.statements.last().unwrap(),
+        r#"SELECT.*WHERE.* "cpk_orders"\."id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
+    );
+    let loaded = loaded.unwrap();
+    check("L1570", &loaded[0].order());
+}

@@ -471,6 +471,44 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+#[tokio::test]
+async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
+) {
+    use loco_orm_conformance::ar::assoc::ck::CkCart;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let before = CkCart::query().count(&tx).await.unwrap();
+    // `insert_all [..], unique_by: [:shop_id, :id]`, then `upsert_all` over the same index.
+    CkCart::upsert_many([CkCart::new().id(1).shop_id(1).title("My cart")])
+        .on_conflict((CkCart::shop_id, CkCart::id))
+        .ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    CkCart::upsert(CkCart::new().id(3).shop_id(2).title("My other cart"))
+        .on_conflict((CkCart::shop_id, CkCart::id))
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = CkCart::query().count(&tx).await.unwrap();
+    check("L279", &(after - before));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
+    use loco_orm_conformance::ar::assoc::ck::CkCart;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let before = CkCart::query().count(&tx).await.unwrap();
+    CkCart::insert_many([CkCart::new().id(2).shop_id(1).title("My cart")])
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = CkCart::query().count(&tx).await.unwrap();
+    check("L289", &(after - before));
+}
+
 // ---- upsert_all and the managed timestamps (P1, D103) ---------------------------------
 //
 // `StampedBook` / `StampedShip` (`ar::assoc::p1`) manage `created_at`, `updated_at` and the
