@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `DecimalInput: From<bool>` is not satisfied
+  --> tests/ui/vi_decimal_setter_bool.rs:12:33
+   |
+12 |     let _ = Price::new().amount(true);
+   |                          ------ ^^^^ the trait `From<bool>` is not implemented for `DecimalInput`
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+   = help: `DecimalInput` implements trait `From<T>`:
+             From<&str>
+             From<String>
+             From<f64>
+             From<i32>
+             From<i64>
+             From<loco_orm::Decimal>
+   = note: required for `bool` to implement `Into<DecimalInput>`
+note: required by a bound in `NewPrice::<State>::amount`
+  --> tests/ui/vi_decimal_setter_bool.rs:4:1
+   |
+ 4 | #[model(table = "vi_prices")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewPrice::<State>::amount`
+...
+ 8 |     pub amount: Decimal,
+   |         ------ required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
