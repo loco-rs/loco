@@ -1645,6 +1645,12 @@ where
 #[doc(hidden)]
 pub struct Seeded<I>(PhantomData<fn() -> I>);
 
+impl<I> Clone for Seeded<I> {
+    fn clone(&self) -> Self {
+        Self(PhantomData)
+    }
+}
+
 impl<I: Relation> Load<I::Source> for Seeded<I> {
     type Value = <I::Card as Cardinality>::Wrap<I::Target>;
     fn load<E: Executor>(
@@ -1976,7 +1982,7 @@ where
 
 /// One thing loaded next to a list of `M` rows.
 #[doc(hidden)]
-pub trait Load<M: Model>: Send + Sync + 'static {
+pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
     /// Load the values for `parents`, one per parent and in the same order.
@@ -2033,7 +2039,7 @@ pub trait Load<M: Model>: Send + Sync + 'static {
 
 /// Everything loaded next to a list of `M` rows: `()` or `(first, rest)`.
 #[doc(hidden)]
-pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
+pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// The loaded values attached to one row.
     type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
@@ -2220,6 +2226,7 @@ impl<H: EagerStep, T: EagerScope> EagerScope for (H, T) {
 /// A relation of an eager-loaded target that is joined into the same statement
 /// (`Shop::items.eager_load(Item::tags)`, Rails' nested `eager_load` / `JoinDependency`).
 #[doc(hidden)]
+#[derive(Clone)]
 pub struct JoinedNested<I>(I);
 
 impl<R, N> EagerStep for JoinedNested<Include<R, N>>
@@ -2547,18 +2554,36 @@ where
             return;
         }
         let (_, to_read) = self.split_pool(parents);
-        if to_read.is_empty() {
-            return;
+        if !to_read.is_empty() {
+            let filter = self.filter.clone();
+            let order = self.order.clone();
+            let deleted = self.deleted;
+            let hops = self.hops();
+            plan.add(
+                self.select(&[]),
+                to_read.iter().map(SqlType::to_bind).collect(),
+                Box::new(move |chunk| select_of::<R>(hops.clone(), filter.as_ref(), &order, deleted, chunk)),
+            );
         }
-        let filter = self.filter.clone();
-        let order = self.order.clone();
-        let deleted = self.deleted;
-        let hops = self.hops();
-        plan.add(
-            self.select(&[]),
-            to_read.iter().map(SqlType::to_bind).collect(),
-            Box::new(move |chunk| select_of::<R>(hops.clone(), filter.as_ref(), &order, deleted, chunk)),
-        );
+        if self.nests_planned() {
+            // The relations nested under this one are asked for once its rows are in, so that
+            // the nested loads of sibling includes that read the same shape are one statement
+            // (Rails' `Preloader` groups by table across levels).
+            let this = self.clone();
+            let owners = parents.to_vec();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst) {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                if let Ok(rows) = this.planned_rows(&owners, fetched) {
+                    let targets: Vec<R::Target> = rows.into_iter().map(|(target, _)| target).collect();
+                    this.nested.plan(&targets, plan);
+                }
+            }));
+        }
     }
 
     fn load_planned<E: Executor>(
@@ -2959,6 +2984,37 @@ where
 
     /// The pool rows that stand in for a parent's target, by key (the last row of a key
     /// wins), and the distinct keys of `parents` they do not cover.
+    /// Relations nested under this include can join the batch's plan: a plain statement of
+    /// its own (no hops, join, owner-dependent scope or `disable_joins`).
+    fn nests_planned(&self) -> bool {
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !self.hop_mode()
+    }
+
+    /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
+    /// own keys, one per owner for a single-row relation.
+    fn planned_rows(
+        &self,
+        parents: &[R::Source],
+        fetched: &Fetched,
+    ) -> Result<Vec<(R::Target, Option<R::Key>)>> {
+        let (pooled, unique) = self.split_pool(parents);
+        let width = <R::Target as Model>::COLUMNS.len();
+        let mut rows: Vec<(R::Target, Option<R::Key>)> =
+            pooled.into_iter().map(|(key, target)| (target, Some(key))).collect();
+        let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+        for row in fetched.rows(&self.select(&[])) {
+            let owner = <R::Key as SqlType>::decode(row, width)?;
+            if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+            }
+        }
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
+        Ok(rows)
+    }
+
     fn split_pool(&self, parents: &[R::Source]) -> (crate::error::fx::FxHashMap<R::Key, R::Target>, Vec<R::Key>) {
         let mut unique: Vec<R::Key> = Vec::new();
         let mut seen = crate::error::fx::FxHashSet::default();
@@ -3061,6 +3117,7 @@ where
                 }
                 return Ok(out);
             }
+            let planned = fetched;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
             let width = <R::Target as Model>::COLUMNS.len();
@@ -3134,7 +3191,10 @@ where
                 rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
             }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
-            let values = self.nested.load(&targets, db).await?;
+            let values = match planned {
+                Some(fetched) if self.nests_planned() => self.nested.load_planned(&targets, fetched, db).await?,
+                _ => self.nested.load(&targets, db).await?,
+            };
             let mut groups: crate::error::fx::FxHashMap<R::Key, Vec<(R::Target, N::Values)>> = Default::default();
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {

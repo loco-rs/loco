@@ -901,10 +901,10 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 ) {
     // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
     // `AND (1=0)`), and a draft without its key sends no statement.
-    if gap("unloaded-relation-value") {
+    if gap("collection-for-new-record-owner-cpk") {
         return;
     }
-    unreachable!("known gap: unloaded-relation-value");
+    unreachable!("known gap: collection-for-new-record-owner-cpk");
 }
 
 #[tokio::test]
@@ -950,11 +950,44 @@ async fn associations__has_many_associations__test_get_ids_for_loaded_associatio
 #[tokio::test]
 async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
 ) {
-    // Rails L2636: morph-custom-columns
-    if gap("morph-custom-columns") {
-        return;
+    use loco_orm_conformance::ar::hc;
+    use loco_orm_conformance::ser::Ser;
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let post = hc::ImagePost::new()
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let image = hc::Image::new().create(&tx).await.unwrap();
+    // `post.images << image`: the image takes the post's key and kind in the columns the
+    // reference names (`imageable_identifier`, `imageable_class`).
+    post.assoc(hc::ImagePost::images)
+        .push(&image, &tx)
+        .await
+        .unwrap();
+    let held = post
+        .related(hc::ImagePost::images)
+        .order_by(hc::Image::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2642",
+        &serde_json::json!({ "__relation": "Image", "records": held.ser() }),
+    );
+    let image = hc::Image::query()
+        .with(hc::Image::imageable)
+        .filter(hc::Image::id.eq(image.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    match image.imageable() {
+        Some(hc::img::ImageableRecord::Post(owner)) => check("L2643", owner),
+        None => check("L2643", &Option::<i64>::None),
     }
-    unreachable!("known gap: morph-custom-columns");
 }
 
 #[tokio::test]

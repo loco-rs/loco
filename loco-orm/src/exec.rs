@@ -468,6 +468,14 @@ pub trait Executor: sealed::Sealed + Send + Sync {
 
 type Callback = Box<dyn FnOnce(crate::error::Op) -> Result<()> + Send>;
 
+type BoxFuture<'a> = std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+
+/// A `before_commit_in` hook: runs inside the committing transaction and may write (D395).
+type BeforeIn = Box<dyn for<'a, 'b> FnOnce(crate::error::Op, &'a Transaction<'b>) -> BoxFuture<'a> + Send>;
+
+/// An `after_commit_in` hook: runs after the `COMMIT`, on the pool, and may write (D395).
+type AfterIn = Box<dyn for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send>;
+
 /// Work queued on a transaction by a write: what to run when it commits and what to
 /// run when the write is taken back. Not an API.
 #[doc(hidden)]
@@ -479,6 +487,8 @@ pub struct Deferred {
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
     on_rollback: Option<Callback>,
+    before_in: Option<BeforeIn>,
+    after_in: Option<AfterIn>,
 }
 
 impl Deferred {
@@ -494,7 +504,30 @@ impl Deferred {
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
             on_rollback: Some(Box::new(on_rollback)),
+            before_in: None,
+            after_in: None,
         }
+    }
+
+    /// The commit hooks that may write: `before` runs in the committing transaction ahead of
+    /// the `COMMIT`, `after` runs on the pool once it went through.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn writing(
+        mut self,
+        before: impl for<'a, 'b> FnOnce(crate::error::Op, &'a Transaction<'b>) -> BoxFuture<'a> + Send + 'static,
+        after: impl for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send + 'static,
+    ) -> Self {
+        self.before_in = Some(Box::new(before));
+        self.after_in = Some(Box::new(after));
+        self
+    }
+
+    /// The `after_commit_in` hook alone, for a write that committed on its own.
+    #[doc(hidden)]
+    pub fn take_after_in(&mut self) -> Option<(crate::error::Op, AfterIn)> {
+        let op = self.op;
+        self.after_in.take().map(|f| (op, f))
     }
 
     /// Name the row this write touched.
@@ -1197,6 +1230,7 @@ impl Db {
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
+                pool: self.clone(),
                 open: TxOpen {
                     hooks: inner.hooks.clone(),
                     context: self.query_context.clone(),
@@ -1589,6 +1623,8 @@ pub(crate) struct TxCore {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
+    /// The pool this transaction came from: an `after_commit_in` hook writes on it (D395).
+    pool: Db,
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -2149,6 +2185,8 @@ impl Transaction<'_> {
             identity: None,
             op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
@@ -2163,6 +2201,8 @@ impl Transaction<'_> {
             identity: None,
             op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: None,
             on_rollback: Some(Box::new(move |_| {
                 f();
@@ -2198,6 +2238,25 @@ impl Transaction<'_> {
                 self.core.materialize(&mut guard).await?;
             }
         }
+        // `before_commit_in` hooks write inside this transaction, once per row; what they
+        // queue does not run its own.
+        let mut hooked = Ok(());
+        {
+            let taken = std::mem::take(&mut *lock(&self.core.deferred));
+            let mut taken = Deferred::dedupe(taken);
+            let hooks: Vec<_> = taken
+                .iter_mut()
+                .filter_map(|d| d.before_in.take().map(|f| (d.op, f)))
+                .collect();
+            lock(&self.core.deferred).extend(taken);
+            for (op, f) in hooks {
+                if let Err(e) = f(op, &self).await {
+                    hooked = Err(e);
+                    break;
+                }
+            }
+            lock(&self.core.deferred).iter_mut().for_each(|d| d.before_in = None);
+        }
         let TxCore {
             tx,
             pending,
@@ -2207,6 +2266,7 @@ impl Transaction<'_> {
             open,
             events,
             dialect,
+            pool,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2219,7 +2279,7 @@ impl Transaction<'_> {
             Err(poisoned) => poisoned.into_inner(),
         };
         deferred = Deferred::dedupe(deferred);
-        let mut sent = Ok(());
+        let mut sent = hooked;
         let queued = if tx.is_pending() { Vec::new() } else { queued };
         for sql in queued {
             let statement = bare(sql);
@@ -2279,13 +2339,25 @@ impl Transaction<'_> {
         match outcome {
             // The first `after_commit` error is the error of the commit; the
             // callbacks after it do not run (Rails: the raise unwinds the chain).
-            Ok(()) => deferred
-                .into_iter()
-                .try_for_each(Deferred::committed)
-                .and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
+            Ok(()) => {
+                let mut first = Ok(());
+                for mut d in deferred {
+                    let after = d.take_after_in();
+                    let done = d.committed();
+                    let done = match (done, after) {
+                        (Ok(()), Some((op, f))) => f(op, &pool).await,
+                        (done, _) => done,
+                    };
+                    if let Err(e) = done {
+                        first = Err(e);
+                        break;
+                    }
+                }
+                first.and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
                     Some(e) => Err(e),
                     None => Ok(()),
-                }),
+                })
+            }
             Err(error) => {
                 deferred.into_iter().for_each(|d| {
                     d.rolled_back().ok();
@@ -2486,6 +2558,8 @@ impl Savepoint<'_> {
             identity: None,
             op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
@@ -2500,6 +2574,8 @@ impl Savepoint<'_> {
             identity: None,
             op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: None,
             on_rollback: Some(Box::new(move |_| {
                 f();

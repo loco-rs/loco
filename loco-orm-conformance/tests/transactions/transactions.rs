@@ -873,13 +873,14 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     let tx = cx.tx().await;
     let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     let before = book_count(&tx).await;
-    // `save!` raises RecordNotSaved when a before callback aborts.
+    // `save!` raises RecordNotSaved when a before callback aborts; the Rails test rescues it and
+    // records no value for it, so the raise itself is the check.
     let raised = first
         .change()
         .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
         .update(&tx)
         .await;
-    drop(raised);
+    raised.expect_err("a before callback that aborts fails the write");
     let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     check("L705", &reloaded.author_name);
     check("L706", &(book_count(&tx).await - before));
