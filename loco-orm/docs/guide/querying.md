@@ -6243,3 +6243,20 @@ Not built (known gap): array and range type objects. Not ported (R17): in-place 
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 
+
+## 151. Trimming a model's JSON (serializable_hash, D396)
+
+A model has no `to_json`: derive `serde::Serialize` and, when a response needs fewer columns, wrap the value in
+`Serializable` and name columns and relations by their typed constants.
+
+```rust,ignore
+let body = Serializable::new(&author)
+    .only(Author::name)
+    .include(Author::posts, Spec::new().only(Post::title))
+    .to_json()?;
+```
+
+`only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
+relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
+`to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A `Serialized<T>` column writes the
+empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
