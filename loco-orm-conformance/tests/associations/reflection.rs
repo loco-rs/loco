@@ -187,6 +187,8 @@ async fn reflection__test_includes_accepts_symbols() {
         .map(|c| *c.id.get())
         .collect();
     check("L613", &(preloaded == direct));
+}
+
 // ---- unit DT (D235): query constraints ------------------------------------------------------------
 
 /// `Sharded::Comment.reflect_on_association(:blog).foreign_key` is the column, the composite

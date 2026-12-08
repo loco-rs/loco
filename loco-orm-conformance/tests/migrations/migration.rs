@@ -2254,6 +2254,8 @@ async fn migration__test_add_table_with_decimals() {
         return;
     }
     unreachable!("known gap: unconstrained-numeric-column");
+}
+
 // ---- unit DT (D235): a logger on the database ----------------------------------------------------
 
 /// `ActiveRecord::Base.logger = ::Logger.new($stdout)`: the check runs with a statement hook
