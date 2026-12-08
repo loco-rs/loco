@@ -5978,3 +5978,19 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+on-term-order"
 rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"projects\" . \"type\" = 'SpecialProject' AND \"developers_projects\" . \"developer_id\" = 1"
 loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
+
+[[equivalent]]
+test = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
+key = "L413"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT /*+ OMGHINT */ "posts".* FROM "posts"'
+loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts"'
+
+[[equivalent]]
+test = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
+key = "L413"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT /*+ OMGHINT */ "posts".* FROM "posts"'
+loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts"'

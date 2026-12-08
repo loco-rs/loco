@@ -29,7 +29,8 @@ area = "persistence"
 ruby = "test_touching_a_record_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -415,4 +416,5 @@ area = "persistence"
 ruby = "test_index_is_created_for_both_timestamps"
 class = "TimestampsWithoutTransactionTest"
 kind = "def"
-status = "deferred(timestamps-index)"
+status = "port"
+decision = "D240"
