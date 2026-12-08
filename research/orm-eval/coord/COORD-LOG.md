@@ -87,3 +87,10 @@ integration/password modules; the EP merge left two §136 blocks in querying.md,
 KPI2 sqlite 4096/4481, pg 4251/4641 (+14/+13); KPI4 0 of 4562; KPI5 266/266. Pushed fef4684.
 Verify 75 queue in UNITS.md (MS, VI accepted+green; HY, SC, BM, AW pending verify/review).
 After v75: D253 follow-up, add misc/serialization to ormlib IN_SCOPE (protected, own D row).
+
+## 2026-12-08 12:05 — AW review FIX
+AW 8aa6daf38: asks (1)-(3) accepted. FIX: counter-cache-size reason stale (HasManyOf::size reads the
+counter since HB D218), callback-writes row 1 and transaction_callbacks leaky row stale (AU r3 closed
+executor-in-callback), has-many-counter-live is AW's to build, after-commit-dedupe needs a real deferral
+note in D252. Verify 75 running (MS d8eb287a, VI f4526748); a guide test re-sorts sections, so a merge
+that misplaces one shows as a working-tree change, which gets committed.
