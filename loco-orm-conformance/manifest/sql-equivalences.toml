@@ -7056,7 +7056,7 @@ test = "autosave_association__test_should_not_resave_destroyed_association"
 key = "L1366"
 dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal+unqualified-column"
-rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 19 ORDER BY BIRDS . ID ASC"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 19 ORDER BY \"birds\" . ID ASC"
 loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
 
 [[equivalent]]
@@ -7064,7 +7064,7 @@ test = "autosave_association__test_should_not_resave_destroyed_association"
 key = "L1366"
 dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+unqualified-column"
-rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 20 ORDER BY BIRDS . ID ASC"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 20 ORDER BY \"birds\" . ID ASC"
 loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ? ORDER BY \"birds\" . \"id\" ASC"
 
 [[equivalent]]
