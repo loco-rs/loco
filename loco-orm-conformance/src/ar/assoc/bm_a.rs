@@ -183,6 +183,12 @@ crate::ser_model!(BmPet);
 
 // ---- developers (`ignored_columns = %w(first_name last_name)`) --------------------------------
 
+/// `developers.salary` defaults to 70000 in the schema.
+#[must_use]
+pub const fn developer_salary() -> i32 {
+    70_000
+}
+
 /// `Developer`: `first_name` is an ignored column, so the model does not declare it.
 #[model(table = "developers")]
 #[has_and_belongs_to_many(
@@ -194,7 +200,7 @@ crate::ser_model!(BmPet);
 pub struct BmDeveloper {
     pub id: Id<BmDeveloper>,
     pub name: Option<String>,
-    #[column(default)]
+    #[column(default, initial = developer_salary)]
     pub salary: Option<i32>,
     pub firm_id: Option<i64>,
     pub mentor_id: Option<i32>,

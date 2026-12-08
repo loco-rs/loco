@@ -1163,6 +1163,75 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     check("L1918", &taken);
 }
 
+// ---- clone / dup: a new record that starts from another record ------------------------------------
+// `developer.clone` of a new record is the draft again (`Draft::clone`), `developer.dup` of a stored
+// one is `BmDeveloper::new_from(&record)`; `salary` defaults to 70000, so a copy holding the default
+// is not dirty in it.
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_with_defaults() {
+    let developer = BmDeveloper::new();
+    check("L1049", &!developer.will_save_change_to(BmDeveloper::name));
+    check("L1050", &!developer.will_save_change_to(BmDeveloper::salary));
+    let cloned = developer.clone();
+    check("L1053", &!cloned.will_save_change_to(BmDeveloper::name));
+    check("L1054", &!cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
+    let developer = BmDeveloper::new().name("Bjorn").salary(100_000);
+    check("L1059", &developer.will_save_change_to(BmDeveloper::name));
+    check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
+    let cloned = developer.clone();
+    check("L1063", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1064", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes() {
+    let developer = BmDeveloper::new().name("Bjorn");
+    check("L1069", &developer.will_save_change_to(BmDeveloper::name));
+    check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
+    let cloned = developer.clone();
+    check("L1073", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1074", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = BmDeveloper::new()
+        .name("Bjorn")
+        .salary(100_000)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
+    check("L1079", &!developer.change().will_save_change_to(BmDeveloper::name));
+    check("L1080", &!developer.change().will_save_change_to(BmDeveloper::salary));
+    let cloned = BmDeveloper::new_from(&developer);
+    check("L1083", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1084", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
+#[tokio::test]
+async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = BmDeveloper::new()
+        .name("Bjorn")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L1089", &developer.change().will_save_change_to(BmDeveloper::name));
+    check("L1090", &!developer.change().will_save_change_to(BmDeveloper::salary));
+    let cloned = BmDeveloper::new_from(&developer);
+    check("L1093", &cloned.will_save_change_to(BmDeveloper::name));
+    check("L1094", &cloned.will_save_change_to(BmDeveloper::salary));
+}
+
 // ---- rows loco-orm cannot express ---------------------------------------------------------------
 
 macro_rules! known_gaps {
@@ -1188,9 +1257,4 @@ known_gaps! {
     base__test_equality => "serialized-attribute",
     base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type => "custom-attribute-type",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
-    base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
-    base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes => "draft-from-record",
-    base__test_clone_of_new_object_with_defaults => "draft-from-record",
-    base__test_clone_of_new_object_marks_attributes_as_dirty => "draft-from-record",
-    base__test_dup_of_saved_object_marks_attributes_as_dirty => "draft-from-record",
 }

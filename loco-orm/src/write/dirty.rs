@@ -378,17 +378,23 @@ pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) 
 #[must_use]
 pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<AttributeChange<M>> {
     let mut out: Vec<AttributeChange<M>> = Vec::new();
+    let initial = M::__initial();
     for (name, bind) in values {
         let Some(column) = M::COLUMNS.iter().find(|c| c.name == *name) else {
             continue;
         };
         out.retain(|c| c.column.name != *name);
-        if matches!(bind, Bind::Null(_)) {
+        let initial = initial.iter().find(|(n, _)| n == name).map(|(_, b)| b);
+        if matches!(bind, Bind::Null(_)) && initial.is_none() {
+            continue;
+        }
+        // A value equal to the starting one is not a change (`Developer.new(salary: 70000)`).
+        if initial.is_some_and(|was| crate::write::same_bind(was, bind)) {
             continue;
         }
         out.push(AttributeChange::new(
             name,
-            Bind::Null(column.logical),
+            initial.cloned().unwrap_or(Bind::Null(column.logical)),
             Some(bind.clone()),
         ));
     }

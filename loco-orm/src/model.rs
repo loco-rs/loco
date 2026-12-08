@@ -229,6 +229,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const NORMALIZES: bool = false;
 
+    /// `#[column(initial = f)]`: what a new record holds before anything is set (Rails
+    /// `column_defaults`); a value equal to it is not a change.
+    #[doc(hidden)]
+    fn __initial() -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
+
     /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
     #[doc(hidden)]
     fn __normalize(_column: &str, bind: Bind) -> Bind {

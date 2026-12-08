@@ -4166,6 +4166,24 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let initial_values = {
+            let pairs: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| {
+                    let path = f.initial.as_ref()?;
+                    let column = &f.column;
+                    Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+                })
+                .collect();
+            (!pairs.is_empty() && self.writable).then(|| {
+                quote! {
+                    fn __initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                        ::std::vec![#(#pairs),*]
+                    }
+                }
+            })
+        };
         let with_binds = {
             let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
@@ -4433,6 +4451,7 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #initial_values
                 #integration
 
                 #filters
@@ -6401,6 +6420,11 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
+        let set_state = self
+            .required()
+            .iter()
+            .map(|_| quote!(#p::Set))
+            .collect::<Vec<_>>();
         let init = self.callbacks.then(|| {
             quote! {
                 if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
@@ -6439,6 +6463,28 @@ impl<'a> Generator<'a> {
                 /// function called again (Rails `column_defaults` with its procs).
                 pub fn column_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#initial_tokens),*]
+                }
+
+                /// A new record that starts from another record's attributes (Rails `dup` /
+                /// `clone` of a stored record): every column but the key and the managed
+                /// timestamps is copied, so the draft holds what the record holds and is dirty
+                /// in each column that differs from a fresh `new()`.
+                #[must_use]
+                pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
+                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = ::std::vec::Vec::new();
+                    for (info, bind) in <#model as #p::Model>::COLUMNS
+                        .iter()
+                        .zip(<#model as #p::Model>::__binds(record))
+                    {
+                        if info.primary_key
+                            || <#model as #p::Model>::CREATED_AT.contains(&info.name)
+                            || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
+                        {
+                            continue;
+                        }
+                        values.push((info.name, bind));
+                    }
+                    #new_shape { values, state: ::core::marker::PhantomData }
                 }
 
                 /// The create shape with nothing set.
@@ -7071,6 +7117,12 @@ impl<'a> Generator<'a> {
             }
 
             #(#impls)*
+
+            impl<State> ::core::clone::Clone for #new_shape<State> {
+                fn clone(&self) -> Self {
+                    Self { values: self.values.clone(), state: ::core::marker::PhantomData }
+                }
+            }
 
             impl<State> #new_shape<State> {
                 #(#optional)*
