@@ -1,0 +1,254 @@
+//! Unit D262 (guide §144): write-SQL features. SQL snapshots per dialect (no database
+//! needed) and behaviour on SQLite always and Postgres when `ORM_PG_URL` is set.
+
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+#[path = "w4_support/common.rs"]
+mod common;
+
+use common::dbs;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::{Db, Dialect};
+
+#[model(table = "d262_nums")]
+pub struct Num {
+    pub id: Id<Num>,
+    pub name: String,
+}
+
+async fn nums(db: &Db) -> Num {
+    raw::execute("DROP TABLE IF EXISTS d262_nums").run(db).await.unwrap();
+    let ddl = match db.dialect() {
+        Dialect::Sqlite => "CREATE TABLE d262_nums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+        _ => "CREATE TABLE d262_nums (id bigserial PRIMARY KEY, name text NOT NULL)",
+    };
+    raw::execute(ddl).run(db).await.unwrap();
+    let mut last = None;
+    for name in ["a", "b", "c"] {
+        last = Some(Num::new().name(name).create(db).await.unwrap());
+    }
+    last.unwrap()
+}
+
+// -- 1. statements past the driver's variable limit (in-list-bind-limit) ----------------------
+
+/// The driver's limit for `dialect`.
+fn limit(dialect: Dialect) -> usize {
+    if dialect == Dialect::Postgres { 65_535 } else { 32_766 }
+}
+
+#[tokio::test]
+async fn long_in_list_is_written_as_literals() {
+    for db in dbs("d262_in_list").await {
+        nums(&db).await;
+        let n = limit(db.dialect()) + 4_000;
+        let ids = move || (1..=n as i64).map(Id::<Num>::new);
+        assert_eq!(Num::filter(Num::id.in_list(ids())).count(&db).await.unwrap(), 3);
+        assert_eq!(Num::filter(Num::id.not_in_list(ids())).count(&db).await.unwrap(), 0);
+        // A short list still binds.
+        let short = Num::filter(Num::id.in_list(ids().take(2))).to_sql(db.dialect()).unwrap();
+        assert!(short.contains("IN (") && !short.contains("IN (1, 2)"), "{short}");
+        let long = Num::filter(Num::id.in_list(ids())).to_sql(db.dialect()).unwrap();
+        assert!(long.contains("IN (1, 2, 3, 4"), "{}", &long[..120.min(long.len())]);
+        // `NOT IN` is written as literals too.
+        let not_in = Num::filter(Num::id.not_in_list(ids())).to_sql(db.dialect()).unwrap();
+        assert!(not_in.contains("NOT IN (1, 2, 3, 4"), "{}", &not_in[..120.min(not_in.len())]);
+    }
+}
+
+#[tokio::test]
+async fn the_whole_statement_is_counted() {
+    for db in dbs("d262_in_list_mixed").await {
+        nums(&db).await;
+        let limit = limit(db.dialect());
+        // Two lists that are each under the limit but bind more together.
+        let each = limit * 6 / 10;
+        let a = move || (1..=each as i64).map(Id::<Num>::new);
+        let both = Num::filter(Num::id.in_list(a()) & Num::id.in_list(a()));
+        assert_eq!(both.count(&db).await.unwrap(), 3);
+        // One list exactly at the limit plus another bind: over the limit together.
+        let at = move || (1..=limit as i64).map(Id::<Num>::new);
+        let mixed = Num::filter(Num::id.in_list(at()) & Num::name.eq("a"));
+        assert_eq!(mixed.count(&db).await.unwrap(), 1);
+    }
+}
+
+#[tokio::test]
+async fn text_literals_are_quoted() {
+    for db in dbs("d262_in_list_text").await {
+        nums(&db).await;
+        Num::new().name("o'brien").create(&db).await.unwrap();
+        let n = limit(db.dialect()) + 10;
+        let names = move || {
+            std::iter::once("o'brien".to_owned())
+                .chain((0..n).map(|i| format!("missing {i}")))
+        };
+        let found = Num::filter(Num::name.in_list(names())).all(&db).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "o'brien");
+        let sql = Num::filter(Num::name.in_list(names())).to_sql(db.dialect()).unwrap();
+        assert!(sql.contains("IN ('o''brien', 'missing 0'"), "{}", &sql[..160.min(sql.len())]);
+    }
+}
+
+// -- 2. an unbounded decimal column (unconstrained-numeric-column) ------------------------
+
+#[tokio::test]
+async fn unbounded_decimal_column_declares_numeric() {
+    use loco_orm::migrate::{Direction, Migrations, Migrator};
+    use loco_orm::migrate::prelude::*;
+    struct Big;
+    impl Change for Big {
+        fn change(&self, s: &mut Schema) {
+            s.create_table("d262_big", |t| {
+                t.decimal("bank_balance", 10, 2);
+                t.decimal_unbounded("value_of_e");
+            });
+        }
+    }
+    for db in dbs("d262_unbounded").await {
+        let plan = Migrator::new(&db, Migrations::new().add(1, "big", Big))
+            .plan(Direction::Up, db.dialect())
+            .unwrap()
+            .join("\n");
+        let (sql_unbounded, sql_bounded) = if db.dialect() == Dialect::Postgres {
+            ("\"value_of_e\" numeric", "\"bank_balance\" numeric(10, 2)")
+        } else {
+            ("\"value_of_e\" decimal", "\"bank_balance\" decimal(10, 2)")
+        };
+        assert!(plan.contains(sql_unbounded) && plan.contains(sql_bounded), "{plan}");
+    }
+}
+
+// -- 3. `belongs_to(touch)` inside a savepoint block is queued (touch-later) -----------------
+
+#[model(table = "d262_boards")]
+pub struct Board {
+    pub id: Id<Board>,
+    pub pinned_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+#[model(table = "d262_pins")]
+#[belongs_to(board: Board, foreign_key = board_id, touch = pinned_at)]
+pub struct Pin {
+    pub id: Id<Pin>,
+    pub board_id: Option<Id<Board>>,
+}
+
+#[model(table = "d262_cards")]
+#[belongs_to(board: Board, foreign_key = board_id, touch)]
+pub struct Card {
+    pub id: Id<Card>,
+    pub board_id: Option<Id<Board>>,
+}
+
+#[tokio::test]
+async fn parent_touches_in_a_transaction_are_one_update() {
+    use std::sync::{Arc, Mutex};
+    for db in dbs("d262_touch_later").await {
+        let (pk, ts) = match db.dialect() {
+            Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "TEXT"),
+            _ => ("bigserial PRIMARY KEY", "timestamp"),
+        };
+        for ddl in [
+            "DROP TABLE IF EXISTS d262_cards".to_owned(),
+            "DROP TABLE IF EXISTS d262_pins".to_owned(),
+            "DROP TABLE IF EXISTS d262_boards".to_owned(),
+            format!("CREATE TABLE d262_boards (id {pk}, pinned_at {ts}, updated_at {ts} NOT NULL)"),
+            format!("CREATE TABLE d262_cards (id {pk}, board_id bigint)"),
+            format!("CREATE TABLE d262_pins (id {pk}, board_id bigint)"),
+        ] {
+            raw::execute(&ddl).run(&db).await.unwrap();
+        }
+        let board = Board::new().create(&db).await.unwrap();
+        let one = Card::new().board_id(board.id).create(&db).await.unwrap();
+        let two = Card::new().board_id(board.id).create(&db).await.unwrap();
+        let pin = Pin::new().board_id(board.id).create(&db).await.unwrap();
+
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+        let board_updates = || {
+            seen.lock()
+                .unwrap()
+                .iter()
+                .filter(|s| s.starts_with("UPDATE \"d262_boards\""))
+                .count()
+        };
+
+        // `Db::transaction`: both touches wait for the commit and one `UPDATE` covers them.
+        db.transaction(async |tx| {
+            one.touch(tx).await?;
+            two.touch(tx).await?;
+            assert_eq!(board_updates(), 0, "queued, not sent");
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), 1, "one UPDATE for both touches");
+
+        // A savepoint block inside a transaction: the same.
+        let tx = db.begin().await.unwrap();
+        let sp = tx.begin_savepoint().await.unwrap();
+        one.touch(&sp).await.unwrap();
+        two.touch(&sp).await.unwrap();
+        sp.release().await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(board_updates(), 2);
+
+        // Through a query cache over the transaction (wrapper executors forward the queue).
+        db.transaction(async |tx| {
+            tx.cached(async |cache| {
+                one.touch(cache).await?;
+                two.touch(cache).await?;
+                Ok::<_, loco_orm::Error>(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), 3);
+
+        // Touches that name different columns are one `UPDATE` with their union, stamped once.
+        let before_union = board_updates();
+        let last_sql = || seen.lock().unwrap().iter().rev().find(|s| s.starts_with("UPDATE \"d262_boards\"")).cloned().unwrap();
+        db.transaction(async |tx| {
+            one.touch(tx).await?;
+            pin.touch(tx).await?;
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), before_union + 1, "one UPDATE for both columns");
+        let sql = last_sql();
+        assert!(sql.contains("\"pinned_at\"") && sql.contains("\"updated_at\""), "{sql}");
+
+        // A parent deleted in the transaction is not touched at its end.
+        let before_delete = board_updates();
+        let doomed = Board::new().create(&db).await.unwrap();
+        let child = Card::new().board_id(doomed.id).create(&db).await.unwrap();
+        let before_delete = before_delete.max(board_updates());
+        db.transaction(async |tx| {
+            child.touch(tx).await?;
+            doomed.clone().delete(tx).await?;
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(board_updates(), before_delete, "no UPDATE of a deleted parent");
+
+        // Without a transaction each touch is its own `UPDATE`.
+        let before_plain = board_updates();
+        one.touch(&db).await.unwrap();
+        two.touch(&db).await.unwrap();
+        assert_eq!(board_updates(), before_plain + 2);
+    }
+}
