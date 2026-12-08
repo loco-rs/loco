@@ -1,4 +1,4 @@
-0 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+0 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 0 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 1 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 1 Postgres ERR configuration Configuration("function called without an argument")
@@ -52,7 +52,7 @@
 25 Postgres OK SELECT 1 FROM "we""ird" WHERE $1 OFFSET $2 FOR UPDATE NOWAIT | [I64(6), I64(9223372036854775807)] | [] true
 26 Sqlite OK SELECT "a"."b.c"."c""d" FROM "a"."b.c" UNION SELECT "a"."b.c"."c""d" FROM "a"."b.c" EXCEPT SELECT "a"."b.c"."c""d" FROM "a"."b.c" WHERE NOT substr(? >> "s"."t"."id", ?, length(?)) = ? | [Time(02:05:06), I32(1), Text("a"), Text("a")] | [] false
 26 Postgres OK SELECT "a"."b.c"."c""d" FROM "a"."b.c" UNION (SELECT "a"."b.c"."c""d" FROM "a"."b.c") EXCEPT (SELECT "a"."b.c"."c""d" FROM "a"."b.c" WHERE NOT left($1 >> "s"."t"."id", length($2)) = $3) | [Time(02:05:06), Text("a"), Text("a")] | [] false
-27 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+27 Sqlite ERR configuration Configuration("function called without an argument")
 27 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 28 Sqlite OK SELECT "we""ird"."n" FROM "we""ird" EXCEPT SELECT * FROM (SELECT "we""ird"."n" FROM "we""ird" WHERE CAST("we""ird"."id" AS DOUBLE PRECISION) LIMIT ?) AS "__set1" EXCEPT SELECT "we""ird"."n" FROM "we""ird" | [I64(5)] | [] false
 28 Postgres OK SELECT "we""ird"."n" FROM "we""ird" EXCEPT (SELECT * FROM (SELECT "we""ird"."n" FROM "we""ird" WHERE CAST("we""ird"."id" AS DOUBLE PRECISION) LIMIT $1) AS "__set1") EXCEPT (SELECT "we""ird"."n" FROM "we""ird") | [I64(5)] | [] false
@@ -72,7 +72,7 @@
 35 Postgres OK SELECT $1 AS "n" FROM "we""ird" WHERE (("t"."title" NOT ILIKE $2) ILIKE (CAST($3 AS text[]) BETWEEN "users"."c""d" AND CAST($4 AS uuid[])) ESCAPE $5) IS NULL GROUP BY CAST($6 AS integer[]) IS NOT NULL, SUM(DISTINCT "a"."b.c"."c""d") HAVING DENSE_RANK() AND ((~$7) || (strpos("users"."c""d", $8) > $9)) ORDER BY $10 + "t"."c""d" ASC NULLS LAST | [I64(0), Text("a"), Text("{\"a\\\"b\\\\c\",\"d\"}"), Null(Text), Text("!"), Text("{1,2}"), I64(-1878950148161331752), Text("a"), I32(0), Null(Integer)] | [] false
 36 Sqlite ERR configuration Configuration("nope")
 36 Postgres ERR configuration Configuration("nope")
-37 Sqlite OK SELECT DISTINCT 1 FROM "t" INNER JOIN "a"."b.c" ON ? GROUP BY (instr(FALSE, ?) > ?) NOT LIKE "we""ird" ORDER BY "s"."t"."c""d" << (TRUE FILTER (WHERE FALSE)) ASC NULLS FIRST | [Text("a"), Text("it's"), I32(0)] | [] false
+37 Sqlite OK SELECT DISTINCT 1 FROM "t" INNER JOIN "a"."b.c" ON ? GROUP BY (instr(FALSE, ?) > ?) NOT LIKE "we""ird" ORDER BY "s"."t"."c""d" << (TRUE FILTER (WHERE FALSE)) ASC NULLS FIRST | [Text("a"), Text("it's"), I32(0)] | [] true
 37 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
 38 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 38 Postgres OK SELECT UPPER((COUNT(*)) <> (COUNT(*))), ~($1 NOT IN (FALSE, "we""ird"."id")) AS "__k2", strpos($2 NOT LIKE "__k19", $3) > $4 FROM "users" WHERE "we""ird"."id" < (strpos((CASE WHEN ($5) THEN "a"."b.c"."c""d" ELSE "we""ird"."n" END), $6) > $7) /* * /foo/ * */ /* a "b" 'c' */ ORDER BY COUNT(*) DESC NULLS FIRST, (right("t"."n", length($8)) = $9) >= ("a"."b.c"."n" @> "s"."t"."title") ASC LIMIT $10 | [I64(3), F32(1.5), Text("50%_"), I32(0), Date(2020-02-29), Text("50%_"), I32(0), Text("50%_"), Text("50%_"), I64(1)] | [] false
@@ -96,7 +96,7 @@
 47 Postgres ERR configuration Configuration("nope")
 48 Sqlite OK SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t" UNION ALL SELECT * FROM (SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t" LIMIT ?) AS "__set1" UNION ALL SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t" | [I64(5)] | [] false
 48 Postgres OK SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t" UNION ALL (SELECT * FROM (SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t" LIMIT $1) AS "__set1") UNION ALL (SELECT "s"."t"."title", "s"."t"."n" FROM "s"."t") | [I64(5)] | [] false
-49 Sqlite OK SELECT "t"."id" FROM (SELECT "t"."id" FROM "t" UNION SELECT * FROM (SELECT "t"."id" FROM "t" LIMIT ?) AS "__set1") AS "t" | [I64(5)] | [] false
+49 Sqlite OK SELECT "t"."id" FROM (SELECT "t"."id" FROM "t" UNION SELECT * FROM (SELECT "t"."id" FROM "t" LIMIT ?) AS "__set1") AS "t" | [I64(5)] | [] true
 49 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
 50 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
 50 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
@@ -130,7 +130,7 @@
 64 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
 65 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 65 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-66 Sqlite ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Sqlite }
+66 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
 66 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
 67 Sqlite ERR configuration Configuration("function called without an argument")
 67 Postgres ERR configuration Configuration("function called without an argument")

@@ -94,10 +94,9 @@ fn hy_gap(slug: &str) -> bool {
 
 #[tokio::test]
 async fn bind_parameter__test_too_many_binds() {
-    // `Topic.where(id: (1 .. bind_params_length).to_a << 2**63)`: past `bind_params_length` Rails
-    // writes the values into the statement instead of binding them. loco-orm always binds, so a
-    // list of more than 32766 (SQLite) or 65535 (PostgreSQL) values is refused by the database
-    // (`too many SQL variables`).
+    // `Topic.where(id: (1 .. bind_params_length).to_a << 2**63)`: the list ends in `2**63`, which
+    // is past `i64`, so no `Id<Topic>` can hold it (a typed key is an `i64`). The long-list half
+    // is ported in `..._with_query_cache` (D262).
     if hy_gap("in-list-bind-limit") {
         return;
     }
@@ -106,9 +105,19 @@ async fn bind_parameter__test_too_many_binds() {
 
 #[tokio::test]
 async fn bind_parameter__test_too_many_binds_with_query_cache() {
-    // The same list read through `enable_query_cache!`.
-    if hy_gap("in-list-bind-limit") {
-        return;
-    }
-    unreachable!("known gap: in-list-bind-limit");
+    // `Topic.where(id: (1 .. bind_params_length + 1).to_a)` through the query cache. Past the
+    // driver's variable limit the list is written as literals (D262); 70 000 values is past
+    // both SQLite's 32766 and PostgreSQL's 65535.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = || (1..=70_000_i64).map(Id::<Topic>::new);
+    let (all, none) = tx
+        .cached(async |cache| {
+            let all = Topic::filter(Topic::id.in_list(ids())).count(cache).await;
+            let none = Topic::filter(Topic::id.not_in_list(ids())).count(cache).await;
+            (all, none)
+        })
+        .await;
+    check("L123", &all);
+    check("L126", &none);
 }

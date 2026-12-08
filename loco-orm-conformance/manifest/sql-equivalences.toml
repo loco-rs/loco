@@ -2064,6 +2064,7 @@ dialect = "postgres"
 reason = "count-derived-table"
 rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) SUBQUERY_FOR_COUNT'
 loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+
 [[equivalent]]
 test = "calculations__test_should_sum_scoped_field"
 key = "L614"
@@ -2731,6 +2732,7 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
 loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_joins_before"
 key = "L98"
@@ -5842,6 +5844,7 @@ rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
 loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
 # D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
 # the bound value must equal the recorded literal (D73).
+
 [[equivalent]]
 test = "arel__insert_manager__test_insert_inserts_time"
 key = "L106"
@@ -6633,6 +6636,7 @@ rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" =
 loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
 # D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
 # the bound value must equal the recorded literal (D73).
+
 [[equivalent]]
 test = "arel__insert_manager__test_insert_inserts_time"
 key = "L106"
@@ -6942,6 +6946,7 @@ loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title"
 
 # D247 `derived-alias-names`: Arel writes `SELECT name FROM (SELECT * FROM zomg) foo` with bare literal
 # names; loco-orm quotes them, lists the star's columns and qualifies the outer column by the alias.
+
 [[equivalent]]
 test = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
 key = "L71"
@@ -6973,6 +6978,7 @@ dialect = "postgres"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
 rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
 loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
+
 [[equivalent]]
 test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
 key = "L222"
@@ -7020,3 +7026,27 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = 1'
 loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
+key = "L899"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "articles".* FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = 1'
+loco = 'SELECT "articles"."id" FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
+key = "L908"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "tags".* FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = 1'
+loco = 'SELECT "tags"."id", "tags"."name", "tags"."taggings_count" FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
+key = "L655"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
+loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
