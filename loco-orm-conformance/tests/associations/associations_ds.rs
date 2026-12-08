@@ -159,40 +159,92 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
+        .join(ScAuthor::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L199", &Relation("Author", joined));
 }
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    author
+        .assoc(ScAuthor::categories)
+        .create(ScCategory::new().name("Not Special"), &tx)
+        .await
+        .unwrap();
+    author
+        .assoc(ScAuthor::special_categories)
+        .create(ScCategory::new().name("Special"), &tx)
+        .await
+        .unwrap();
+    let categories = author
+        .related(ScAuthor::categories)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L208", &categories.len());
 }
 
 #[tokio::test]
 async fn associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    author
+        .assoc(ScAuthor::categories)
+        .create(ScCategory::new().name("Not Special"), &tx)
+        .await
+        .unwrap();
+    author
+        .assoc(ScAuthor::special_categories)
+        .create(ScCategory::new().name("Special"), &tx)
+        .await
+        .unwrap();
+    let categories = author
+        .related(ScAuthor::categories)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .order_by(ScCategory::name.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L217", &categories[0].special_categorizations().len());
+    check("L218", &categories[1].special_categorizations().len());
 }
 
 #[tokio::test]
 async fn associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
-    if gap("default-scope-join-on") {
-        return;
-    }
-    unreachable!("known gap: default-scope-join-on");
+    let cx = Cx::new(&["authors", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
+    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
+        .left_join(ScAuthor::special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L124", &Relation("Author", joined));
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::t4::LazyReader;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::sc::{
+    ScAuthor, ScCategorization, ScCategory, SpecialCategorizationsCategories,
+};
 use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};
 use loco_orm_conformance::prelude::*;
 

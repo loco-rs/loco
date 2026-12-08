@@ -117,3 +117,70 @@ fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilte
             .filter(Project::name.eq("Active Controller")),
     )
 }
+
+// ---- joining a target that has a default scope (D246) ----------------------------------------
+
+/// `Author`: `has_many :categorizations`, `has_many :special_categorizations`.
+#[model(table = "authors")]
+#[has_many(categorizations: ScCategorization, foreign_key = author_id)]
+#[has_many(special_categorizations: ScSpecialCategorization, foreign_key = author_id)]
+#[has_many(categories: ScCategory, through = categorizations, source = category)]
+#[has_many(special_categories: ScCategory, through = special_categorizations, source = category)]
+pub struct ScAuthor {
+    pub id: Id<ScAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(ScAuthor);
+
+/// `Category`: `has_many :special_categorizations`.
+#[model(table = "categories")]
+#[has_many(special_categorizations: ScSpecialCategorization, foreign_key = category_id)]
+pub struct ScCategory {
+    pub id: Id<ScCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(ScCategory);
+
+loco_orm::alias!(
+    /// Rails' `special_categorizations_categories`: the `categorizations` table read a second time.
+    pub SpecialCategorizationsCategories = ScSpecialCategorization as "special_categorizations_categories"
+);
+
+/// `Categorization`.
+#[model(table = "categorizations")]
+#[belongs_to(category: ScCategory)]
+pub struct ScCategorization {
+    pub id: Id<ScCategorization>,
+    pub category_id: Option<Id<ScCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(ScCategorization);
+
+fn special_categorizations_only(q: Query<ScSpecialCategorization>) -> Query<ScSpecialCategorization> {
+    q.filter(ScSpecialCategorization::special.eq(true))
+}
+
+/// `SpecialCategorization`: `default_scope { where(special: true) }` over `categorizations`.
+#[model(table = "categorizations", default_scope = special_categorizations_only)]
+#[belongs_to(category: ScCategory)]
+pub struct ScSpecialCategorization {
+    pub id: Id<ScSpecialCategorization>,
+    pub category_id: Option<Id<ScCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(ScSpecialCategorization);
