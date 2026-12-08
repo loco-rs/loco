@@ -16,6 +16,9 @@ use crate::query::{Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
+mod signed;
+pub use signed::{GeneratesTokens, SignedId, TokenFor};
+
 /// What Loco knows about one column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
@@ -1087,6 +1090,26 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move { crate::write::touch_record::<Self, E>(self, Vec::new(), db).await }
+    }
+
+    /// [`touch`](Self::touch), and the result also says what the touch changed (Rails
+    /// `saved_changes` after `touch`: the stamped columns, and a lock version it bumped).
+    fn touch_saved<E>(&self, db: &E) -> impl Future<Output = Result<crate::write::dirty::Saved<Self>>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            let stored = crate::write::touch_record::<Self, E>(self, Vec::new(), db).await?;
+            let changes = crate::write::dirty::diff::<Self>(
+                &self.__binds(),
+                Self::COLUMNS
+                    .iter()
+                    .map(|c| c.name)
+                    .zip(stored.__binds().into_iter().map(Some)),
+            );
+            Ok(crate::write::dirty::Saved::new(stored, changes))
+        }
     }
 
     /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`

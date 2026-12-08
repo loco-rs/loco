@@ -65,7 +65,8 @@ area = "querying"
 ruby = "test_sanitize_sql_like_with_custom_escape_character"
 class = "SanitizeTest"
 kind = "def"
-status = "deferred(like-escape-char)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -75,7 +76,8 @@ area = "querying"
 ruby = "test_sanitize_sql_like_with_wildcard_as_escape_character"
 class = "SanitizeTest"
 kind = "def"
-status = "deferred(like-escape-char)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]

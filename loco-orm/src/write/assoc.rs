@@ -314,6 +314,23 @@ pub(super) fn one_hop<R: Relation>() -> Hop {
     R::hops().into_iter().next().expect("a relation has a link")
 }
 
+/// The owner's columns that make up the link of `R`: its foreign key and, for a polymorphic
+/// `belongs_to`, the type column (what Rails' `parent_changed?` reads).
+pub(super) fn link_columns<R: Relation>() -> Vec<&'static str> {
+    let hop = one_hop::<R>();
+    let mut columns = hop.from_cols();
+    if let Some((_, type_column, _)) = hop.extra {
+        columns.push(type_column);
+    }
+    columns
+}
+
+/// Whether a write changed the link of `R` (Rails `parent_previously_changed?`).
+pub(crate) fn link_changed<R: Relation>(columns: &[&'static str]) -> bool {
+    let link = link_columns::<R>();
+    columns.iter().any(|c| link.contains(c))
+}
+
 pub(super) async fn write_columns<M, E>(
     record: &M,
     sets: Vec<(&'static str, Bind)>,
@@ -950,6 +967,27 @@ where
             }
             None => write_columns(self.owner, sets, false, db).await,
         }
+    }
+
+    /// [`set`](Self::set), and the result also says what the write changed (Rails
+    /// `saved_changes`, `parent_previously_changed?`).
+    pub async fn set_saved<E>(
+        &self,
+        target: &R::Target,
+        db: &E,
+    ) -> Result<crate::write::dirty::Saved<R::Source>>
+    where
+        E: Executor + Suits<<R::Source as Model>::Write>,
+    {
+        let stored = self.set(target, db).await?;
+        let changes = crate::write::dirty::diff::<R::Source>(
+            &self.owner.__binds(),
+            <R::Source as Model>::COLUMNS
+                .iter()
+                .map(|c| c.name)
+                .zip(stored.__binds().into_iter().map(Some)),
+        );
+        Ok(crate::write::dirty::Saved::new(stored, changes))
     }
 
     /// `comment.create_post(..)`: insert `new`, point the owner at it and save the owner.

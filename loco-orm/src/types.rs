@@ -417,7 +417,8 @@ impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
 /// fields' types. It is a `SqlType` only for 2–4 components and only as a key (bound as the row
 /// value `(?, ?)`, read from that many consecutive columns), so a bare tuple is still not a
 /// column type or a `scalar`. Anything that takes a key takes the plain tuple: `Book::find((1, 2), db)`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct CompositeKey<T>(pub T);
 
 impl<T> From<T> for CompositeKey<T> {
