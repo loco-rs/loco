@@ -842,7 +842,7 @@ scopes are `fn recent(q: Query<Post>) -> Query<Post>` applied with `.scope(recen
 There is no registry and no macro. Rails: `scope :published, -> { … }` adds a class
 method at run time; a Rust associated function already is one.
 
-A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). Soft delete is built in (§6.7).
+A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::without_loads()` drop it, and a default scope may join through `requery` (D246). Soft delete is built in (§6.7).
 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
@@ -1144,6 +1144,15 @@ pub fn recursive<B, F>(base: Select<B, Tuple>, step: F) -> Query<Self>
 
 Self-referential relations get the two common recursive queries directly (§5.6).
 
+D247 (unit MS). `Query::select_partial(cols)` (a column or a tuple of up to 8 columns of the query's own model)
+returns `Select<S, Partial<M>>`: a row that knows which columns it carries (`attribute_names`, `has`, `len`) and reads one
+at its own type with `get(C)`; a column the select did not name is `Error::MissingAttribute { model, column }` (Rails
+`MissingAttributeError`). `Query::from_cte(&cte)` attaches a common table and reads it as the model's own table
+(`FROM "cte" AS "model_table"`; Rails `with(..).from("cte AS table")`); `merge` takes it, and two CTEs of one name
+with different definitions are both sent (the database decides). `Query::<M>::derived(select)` reads a select as a
+derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Loaded::pluck(col)` / `pick(col)`
+read a loaded relation's rows, no statement.
+
 ### 4.12 Raw SQL
 
 ```rust
@@ -1312,6 +1321,8 @@ through a `has_and_belongs_to_many` (D122, D146).
 `Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
 
 `Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation, `Graph::detach(rel, shape)` takes back an unsaved attached create shape; `Member::New(values)` carries the columns of a record with no row (`values.get(Column)`) (D209).
+
+`assoc(rel).set_over(held, target, db)` is `set` for a `has_one` owner that already holds its target (Rails `firm.account = account` over a loaded `firm.account`): `held` is the held record (`None`: loaded, and there is none). The same row sends nothing; another row replaces `held` as `dependent` says and is then saved, with no read of the current target (D252). `Callbacks::before_delete_in(&self, db)` is `before_delete` with the delete's executor, so the hook can read associations; `Err` stops the delete (D252).
 
 ### 5.2.3 Collection operations (D115)
 
@@ -3079,6 +3090,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | shipped |  |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
+| `default_scope { includes(..) }`, `default_scope { joins(..).where(..) }` | `#[model(default_load = [rel, ..])]`; a default scope fn that joins returns `requery(q.join(..).filter(..))` | shipped (D246) | a joined load (`eager_load`) and a default `select` have no typed form (`default-scope-includes`, `scope-select`) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |

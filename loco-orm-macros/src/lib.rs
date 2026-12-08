@@ -310,6 +310,8 @@ struct ModelArgs {
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
     scopes: Vec<(syn::Path, bool)>,
+    /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
+    default_load: Vec<Ident>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -486,6 +488,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         callbacks: false,
         krate: None,
         scopes: Vec::new(),
+        default_load: Vec::new(),
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -525,6 +528,23 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 };
                 out.scopes
                     .push((path.path.clone(), name == "default_scope_all_queries"));
+            }
+            ("default_load", Meta::NameValue(pair)) => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`default_load` takes a list of relations of this model: `default_load = [projects]`",
+                    ));
+                };
+                for item in &array.elems {
+                    let Expr::Path(path) = item else {
+                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                    };
+                    let Some(ident) = path.path.get_ident() else {
+                        return Err(Error::new(item.span(), "`default_load` names a relation of this model"));
+                    };
+                    out.default_load.push(ident.clone());
+                }
             }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => {
@@ -2442,6 +2462,7 @@ struct Generator<'a> {
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
+    default_load: Vec<Ident>,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -2486,6 +2507,7 @@ impl<'a> Generator<'a> {
             callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
+            default_load: args.default_load.clone(),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -3594,6 +3616,12 @@ impl<'a> Generator<'a> {
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_delete(self)
                 }
+                fn __before_delete_in<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_delete_in(self, db)
+                }
                 fn __after_write<E: #p::Executor>(
                     &self,
                     op: #p::Op,
@@ -3642,6 +3670,16 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let record_ts = !self.no_record_timestamps;
+        let (default_loads_ty, default_loads_val) = {
+            let module = &self.module;
+            let mut ty = quote!(());
+            let mut val = quote!(());
+            for name in self.default_load.iter().rev() {
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+            }
+            (ty, val)
+        };
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
@@ -3796,6 +3834,11 @@ impl<'a> Generator<'a> {
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
+                type DefaultLoads = #default_loads_ty;
+
+                fn __default_loads() -> Self::DefaultLoads {
+                    #default_loads_val
+                }
 
                 fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
                     #loaded { model, values }
@@ -4232,6 +4275,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
@@ -4299,6 +4343,7 @@ impl<'a> Generator<'a> {
                         quote! {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
+                                key: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 to_col: #first_to,
@@ -4348,6 +4393,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #to_col,
@@ -4404,6 +4450,7 @@ impl<'a> Generator<'a> {
                                 ::std::vec![
                                     #p::Hop {
                                         from_table: <#model as #p::Model>::TABLE,
+                                        key: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         to_col: #self_col,
@@ -4413,6 +4460,7 @@ impl<'a> Generator<'a> {
                                     },
                                     #p::Hop {
                                         from_table: #join,
+                                        key: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
@@ -4490,6 +4538,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
@@ -4567,6 +4616,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -4686,11 +4736,18 @@ impl<'a> Generator<'a> {
                     const SIZE_MAX: ::core::option::Option<usize> = #size_max;
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        #hops
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        for __hop in &mut __hops {
+                            if __hop.key.is_none() {
+                                __hop.key = ::core::option::Option::Some(#p::decode_key::<Self::Key>);
+                            }
+                        }
+                        __hops
                     }
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #owner_scoped_const
                     #owner_scope
                     #nested
                 }

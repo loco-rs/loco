@@ -359,26 +359,6 @@ async fn finder__test_with_limiting_with_custom_select() {
     check("L1883", &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>());
 }
 
-#[tokio::test]
-async fn finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many() {
-    // `Post.eager_load(:author).joins(comments: :post)` under `limit(5)`: Rails windows the distinct
-    // parent keys because the join reads a `has_many`; `Query::all` windows them only when the
-    // eager load itself is a `has_many` (`eager_many`), so the limit cuts joined rows (3 posts).
-    if gap("eager-load-limit-joins") {
-        return;
-    }
-    unreachable!("known gap: eager-load-limit-joins");
-}
-
-#[tokio::test]
-async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many() {
-    // The `left_joins` variant of the row above (11 rows against 5 parents).
-    if gap("eager-load-limit-joins") {
-        return;
-    }
-    unreachable!("known gap: eager-load-limit-joins");
-}
-
 // ---- rows loco-orm answers differently by design, or cannot answer yet -------------------------
 
 #[tokio::test]

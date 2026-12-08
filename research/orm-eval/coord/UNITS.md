@@ -1,0 +1,57 @@
+# Live units: who is doing what (coordinator's board)
+
+Updated at every numbered verify and every review ruling. If you are a new coordinator
+taking over from another Claude account, this file plus `HANDOFF.md` §"Takeover" is
+everything you need: the unit *sessions* below belong to the previous account and you
+cannot message them, but every unit's work is on its pushed branch, and each row says
+what is accepted, what is waiting on a fix, and what comes next.
+
+Last update: 2026-12-08 07:30 UTC, verify 72 running (base 8f846274 = verify 71 green).
+
+## Merge queue (verify 73), in this order
+
+| # | What | SHA | Why it is ready |
+|---|---|---|---|
+| 1 | AT oracle traces (D256, protected, additive) | `1eb399f4` | VI already cherry-picked it; must be in base first |
+| 2 | KQ r2 | `8ad22bd9` | own verify green, review ACCEPT |
+| 3 | MS r2 | `9501789b` | own verify green, review ACCEPT (r3 is separate, FIX) |
+| 4 | MI D262 r2 | `4946fa4f` | review ACCEPT (all fixes in); merge only once MI reports its verify green |
+
+Merge each with `research/orm-eval/coord/kit/mergeone.sh <SHA>`, resolve code conflicts by
+hand, ratchet check (`scripts/orm/verify.sh` V0), commit, next. Then one numbered verify.
+
+## Units
+
+Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinator.
+
+| Unit | Decision / guide § | Branch (tip) | State | What it must do next |
+|---|---|---|---|---|
+| **MI** migrator, STI, touch, write SQL | D250, D262, D263 / 144 | `mi` (`4946fa4f`) | r2 ACCEPT, own verify running | after merge: rest of the D262 slice (STI 14, touch 10, sqlite/write 15, instr/qcache 7) |
+| **KQ** composite keys, query_constraints | D251 / — | `kq` (`d6de5f96`, accepted `8ad22bd9`) | r2 green+ACCEPT, in queue | next round: query_constraints FK derivation at macro time, disable_joins draft test, SPEC §12 slugs, draft association setter |
+| **MS** relation merge, select, derived tables | D247 / — | `ms` (`a0cdb3f1`) | r2 queued; **r3 FIX** | r3: build projection tuples 13–16 (do not edit SPEC §4.6 down to 12; note std traits stop at 12), check other "up to N" SPEC lines, confirm `check_sql` fails on an empty capture; nits |
+| **EP** eager loading / preload | D248 / 136 | `ep` (`e5f6e3f3`; reviewed `fe9cc13d`) | **FIX** | (1) restore the 8-table scope (7-tuple Plus = 8-tuple, 8-tuple Plus = ScopeFull; ds_features `eight()`, ui `ds_ninth_join`); (2) validate nested eager specs (filter/order/pool, OWNER_SCOPED) — better: support filters on nested levels; (3) re-slug stale stub finder_fc.rs:380-388 + GAPS-PP rows. Then build nested table aliasing (Rails alias_tracker) → L1382, limiting_and_is_distinct |
+| **HY** manifest hygiene, result objects, reflection, required belongs_to | D242, D260 / 143 | `hy` (`e6fb2d75`) | 0867b4da green; review **FIX** | 5 result_test rows na(R17)→na(R09) (cast_values is a Ruby Type protocol), add D260 DECISIONS row; D260.md design additions: graph-attached parent counts as present, standalone validate API with executor (no statement when keys unchanged), polymorphic foreign_type re-check, apply belongs_to scope in the existence SELECT, name the composite-nil row; then build `required`. Gap `skips_parent_presence_check_if_parent_has_not_changed` (Rails counts SAVEPOINT+UPDATE+RELEASE; loco one statement, SPEC §12.10) but assert "no SELECT" in a feature test. Nits: Pirate 19 relations, `Described::ser` model name, `RawQuery::columns` via prepare/describe, multi-column order test |
+| **NQ** in-memory association reads | D264 / 145 | `nq` (`be85e5c7`) | review fixes in, own verify running | tests for `__targets` on Through/SetIds/BelongsBoth; transactions retry row (save_ref); 5 validation rows; inverse_of for `as=` and morph_to |
+| **SC** default scopes, named scopes | D246 / 134 | `sc2` (`d94b0997`; merged `f6eba2d5` in v72) | building next round | fix default scope applied twice per read (load.rs `default_hop_scope` + Query::new), scope before FK, port default-scope-closure-state; then reflection-scope-proc 3, create-with 2(+2 nested), extension-override 2, relation-extending 1, association-extension-methods 1, where-clause-opaque 2, blank-args 1, none-to-sql 1; eager_load default-scope variant |
+| **VI** validations → attributes API | D249, D266 / 146 | `vi` (`1155c692`; merged `1285c3f` in v72) | building | D266: date_time_precision + time_precision (10, `#[column(precision=n)]`), attributes API / virtual attributes in attributes_test (25). NOT filter_attributes / aggregations (AT owns) |
+| **AW** association writes, counters, callbacks | D252 / — | `au` (`5d9578ca`, merged in v72) | next round | has_one_transaction gap reason, probe, LessonError check_err (mapping D259), callback-writes, counters |
+| **AT** attributes area (582 rows) | D254, D256 (protected) / 141 | `at` (`c079b85f`, WIP; batch 1 `0bf46a3` reviewed) | batch 1 **FIX** | store helper rows → R09; serialized default-null: build or gap (no NULL folding); trivial types row deferred; enum fixture-date mask in oracle.rs; no `.is_ok()`; legacy null; mislabels; probe diagnostics. Owns filter_attributes + aggregations (built on ce5d3351) and the other deferred rows except VI's two areas. multiparameter → na(R03) ruled. Mapping D261 already in base |
+| **BM** misc + serialization (543 rows) | D255, D265 / 142 | `bm` (`52cc733b`) | **FIX** | 24 quoting rows wrongly na(R15): port via `render::ddl::literal` / `to_sql_inline`, D row for any reclass; register all known_gap slugs in GAPS-PP; flip 78 batch-d rows deferred→port; has_secure_password → bcrypt cost 12, 72-byte max, verify cost ceiling, no short-circuit in authenticate_by, D row; split recorder commit fda286bb (oracle_common.rb + traces + TRACES.sha256 own commit, own D row = D267; oracle.rs separate). Then base_test (69) + serialization json_shared (17) |
+
+next_decision after these grants: **D268** (D266 = VI slice, D267 = BM recorder change).
+
+## Scope picture (verify 71, fixed denominator 8,005 = D253)
+
+Open, not passing, not na, by area: associations 280, migrations 173, querying 106,
+arel 66, persistence 45, transactions 32, validations 24, callbacks 18; attributes 582,
+misc 436, serialization 107 (AT/BM, still mostly untriaged in base). Out of scope:
+adapters 1,780, encryption 219, fixtures 196.
+
+## How a unit is launched (if you need a new one)
+
+Brief template: `coord/kit/brief-example-nq.md` (the last unit launched). See also
+`HANDOFF.md` §"Takeover". Units are Sonnet cloud sessions on this repo, revision = a FULL
+SHA of the coordinator branch, outcome branch `claude/orm-unit-<x>`, told to read
+`coord/remote-common.md`, `coord/unit-common.md`, `coord/UNIT-CHECKS.md`. Reviews use
+`coord/kit/review-common.md` as the prompt preamble (read-only Sonnet reviewer in a
+worktree).

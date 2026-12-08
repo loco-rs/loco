@@ -184,35 +184,6 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
 }
 
 #[tokio::test]
-async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
-    // Rails L8: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact(
-) {
-    // Rails L31: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact(
-) {
-    // Rails L50: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
 async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
 ) {
     use loco_orm::{RelColumn, RelationInfo};
