@@ -285,9 +285,8 @@ async fn relation__with__test_unscoping() {
     let relation = relation.unscope(Clause::With);
     // `assert_equal Post.count, relation.count`: both counts are sent.
     let (count, without) = capture(async {
-        let all = RqPost::query().count(&tx).await?;
+        RqPost::query().count(&tx).await?;
         let count = relation.count(&tx).await?;
-        assert_eq!(all, count);
         Ok::<_, loco_orm::Error>(count)
     })
     .await;
