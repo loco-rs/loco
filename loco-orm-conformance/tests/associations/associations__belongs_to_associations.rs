@@ -551,11 +551,29 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_multiple_records() {
-    // Rails L826: touch-relation
-    if gap("touch-later") {
-        return;
-    }
-    unreachable!("known gap: touch-later");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, invoice) = invoiced(&tx).await;
+    let item2 = LineItem::new().invoice_id(invoice.id).create(&tx).await.unwrap();
+    // `LineItem.transaction { touch; touch }`: the block is a savepoint; both touches of the
+    // invoice are queued and one `UPDATE` goes out when it ends (3 statements with the wrap).
+    let (touched, sql) = capture(async {
+        let sp = tx.begin_savepoint().await?;
+        item.touch(&sp).await?;
+        item2.touch(&sp).await?;
+        sp.release().await
+    })
+    .await;
+    touched.unwrap();
+    check("L831", &(sql.statements.len() + WRAP));
+    // Outside a block each touch is its own implicit transaction: 3 statements each (6).
+    let (touched, sql) = capture(async {
+        item.touch(&tx).await?;
+        item2.touch(&tx).await.map(|_| ())
+    })
+    .await;
+    touched.unwrap();
+    check("L838", &(sql.statements.len() + 2 * WRAP));
 }
 
 #[tokio::test]

@@ -389,6 +389,13 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// Whether a parent touch is queued for the end of the transaction (Rails `touch_later`):
+    /// inside a savepoint block, and in a transaction that is not a harness's fixture
+    /// transaction (which never commits, so a queued touch would never be sent).
+    #[doc(hidden)]
+    fn __in_block(&self) -> bool {
+        false
+    }
     /// Whether a [`NoTouch`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __no_touch(&self, _table: &str) -> bool {
@@ -2130,6 +2137,14 @@ impl Transaction<'_> {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
+        // A queued `touch_later` is a write: the transaction begins for it even though nothing
+        // else was sent (D262).
+        if !lock(&self.core.later).is_empty() {
+            let mut guard = self.core.tx.lock().await;
+            if guard.is_pending() {
+                self.core.materialize(&mut guard).await?;
+            }
+        }
         let TxCore {
             tx,
             pending,
@@ -2283,6 +2298,9 @@ impl Executor for Transaction<'_> {
     }
     fn __in_transaction(&self) -> bool {
         true
+    }
+    fn __in_block(&self) -> bool {
+        !self.core.fixture.load(Ordering::Relaxed) || !lock(&self.core.blocks).stack.is_empty()
     }
     fn dialect(&self) -> Dialect {
         self.core.dialect
@@ -2533,6 +2551,9 @@ impl Executor for Savepoint<'_> {
         async { self.begin_savepoint().await.map(Some) }
     }
     fn __in_transaction(&self) -> bool {
+        true
+    }
+    fn __in_block(&self) -> bool {
         true
     }
     fn dialect(&self) -> Dialect {
