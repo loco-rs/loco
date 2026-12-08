@@ -7,6 +7,7 @@
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqAuthorFavorite, NqComment, NqPost};
 use loco_orm_conformance::ar::assoc::e3;
 use loco_orm_conformance::ar::cr::{
     CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
@@ -1308,6 +1309,27 @@ async fn associations__eager__test_eager_with_has_many_through() {
     check("L608#1", &with_both[0].author().cloned());
 }
 
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_association() {
+    // Rails L611: mary's new post, two favorites, `author.posts.merge(includes: :author_favorites)`,
+    // then `posts.first.author_favorites.first.author_id` under `assert_no_queries`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = NqAuthor::find(2, &tx).await.unwrap();
+    NqPost::new().author_id(author.id).title("TITLE").body("BODY").create(&tx).await.unwrap();
+    for favorite in [1, 2] {
+        NqAuthorFavorite::new().author_id(author.id).favorite_author_id(favorite).create(&tx).await.unwrap();
+    }
+    let posts = author
+        .related(NqAuthor::posts)
+        .with(NqPost::author_favorites)
+        .order_by(NqPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async { posts[0].author_favorites().first().map(|f| f.author_id) }).await;
+    check("L617/1:assert_equal", &sql.statements.len());
+}
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions() {
@@ -1344,6 +1366,23 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
     check("L660", &david.comments_with_order_and_conditions().first());
 }
 
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
+    // Rails L663: `Author.includes(:comments_with_include).find(david).comments_with_include.to_a`,
+    // then `author_comments.first.post.title` under `assert_no_queries`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = NqAuthor::query()
+        .filter(NqAuthor::id.eq(Id::new(1)))
+        .with(NqAuthor::comments_with_include.with(NqComment::post))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let author_comments = david.comments_with_include();
+    let (_, sql) = capture(async { author_comments[0].post().title.clone() }).await;
+    check("L665/1:assert_equal", &sql.statements.len());
+}
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include(
