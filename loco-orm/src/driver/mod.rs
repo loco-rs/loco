@@ -177,6 +177,15 @@ impl Pool {
         }
     }
 
+    pub(crate) async fn fetch_first(&self, statement: Statement) -> Result<Option<Row>> {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => postgres::fetch_first(pool, statement).await,
+        }
+    }
+
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]

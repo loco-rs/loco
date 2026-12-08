@@ -204,6 +204,21 @@ pub(super) async fn copy_or_run(
     Ok(done.rows_affected())
 }
 
+/// The first row only (`fetch_optional`): a statement that returns at most one row does not
+/// wait for the driver's end-of-results message.
+pub(super) async fn fetch_first<'c, X>(executor: X, statement: Statement) -> Result<Option<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let query = prepare(statement)?;
+    let row = query
+        .fetch_optional(executor)
+        .await
+        .map_err(|e| super::translate_for(e, Dialect::Postgres, read))?;
+    Ok(row.map(|row| Row::new(RowInner::Postgres(row))))
+}
+
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
