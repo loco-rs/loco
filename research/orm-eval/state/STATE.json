@@ -615,14 +615,14 @@
       "decision": "D240",
       "guide": "131",
       "merged": false,
-      "status": "accepted f0344e0 (r1 fixes); queued for verify 66; DT owns overlap rows (reload_association_cache needs probe/SPEC at DT review)"
+      "status": "merged 2dbc1679; in verify 66"
     },
     "SG": {
       "where": "cloud session_01GMTETfnGwUkPn9TnBRJyf7",
       "decision": "D241",
       "guide": "132",
       "merged": false,
-      "status": "accepted b98560fa (r1 fixes: one spelling for hex/base64url); queued for verify 66; mapping InvalidSignature at merge"
+      "status": "merged 73b3320e (+D244 mapping 7bac7f00); in verify 66"
     },
     "HY": {
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
