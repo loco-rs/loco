@@ -5660,7 +5660,7 @@ let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
 assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 ```
 
-`Model::attribute_names()` is the column names, then the attributes no column backs (`#[transient]`), as Rails'
+`Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
 `attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
 `FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
 `DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.

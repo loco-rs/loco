@@ -5690,6 +5690,19 @@ impl<'a> Generator<'a> {
             .chain(self.relations.iter().map(|r| &r.name));
         let transient_names: Vec<String> =
             self.transients.iter().map(|f| f.ident.unraw().to_string()).collect();
+        let attribute_names = (!transient_names.is_empty()).then(|| {
+            quote! {
+                /// The column names, then the attributes no column backs (`#[transient]`): Rails
+                /// `attribute_names`.
+                #[must_use]
+                pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
+                    let mut names: ::std::vec::Vec<&'static str> =
+                        <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
+                    names.extend_from_slice(&[#(#transient_names),*]);
+                    names
+                }
+            }
+        });
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
         });
@@ -6016,16 +6029,7 @@ impl<'a> Generator<'a> {
             impl #model {
                 #(#consts)*
 
-                /// The column names, then the attributes no column backs (`#[transient]`): Rails
-                /// `attribute_names`.
-                #[must_use]
-                pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
-                    let mut names: ::std::vec::Vec<&'static str> =
-                        <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
-                    let extra: &[&'static str] = &[#(#transient_names),*];
-                    names.extend_from_slice(extra);
-                    names
-                }
+                #attribute_names
 
                 #create
             }
