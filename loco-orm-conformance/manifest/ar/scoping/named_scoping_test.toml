@@ -664,7 +664,7 @@ class = "NamedScopingTest"
 kind = "def"
 status = "na(R10)"
 decision = "D278"
-tags = ["spec:12.37", "was:port"]
+tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
 id = "scoping__named_scoping__test_eager_default_scope_relations_are_remove"

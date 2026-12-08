@@ -484,6 +484,9 @@ pub struct JoinAst {
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
+    /// A select joined as a derived table (`JOIN (select) AS alias`, D247): `alias` names it and
+    /// `table` is unused.
+    pub source: Option<Box<SelectAst>>,
     /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
     /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
     pub assoc: Option<&'static str>,

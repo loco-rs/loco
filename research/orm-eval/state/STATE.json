@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 77 green; building verify 78 (VI 424c76b5, MS e0eeb0ee)",
+  "step": "verify 78 green (VI 424c76b5, MS e0eeb0ee+916125c8; KPI1 met 162/162, 166/166); next verify 79 with accepted greens",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 77,
+  "last_green": 78,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {

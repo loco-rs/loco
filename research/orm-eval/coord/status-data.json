@@ -1,6 +1,6 @@
 {
- "verify": 72,
- "asof": "8 December 2026, 10:00 UTC. New coordinator. Verify 73 blocked: conformance lib build runs out of memory (13.6 GB, 1,480 models in one crate); splitting it into a chain of crates (D268), then verify 73 (AT, KQ r2, MS r2) and 74 (MI, NQ, EP).",
+ "verify": 78,
+ "asof": "8 December 2026, 14:35 UTC. Verify 78 green; KPI 1 (Arel SQL) now met on both databases. Reviews now run before each unit's full verify. Accepted and running their own verify: EP, BM, MI, AW, NQ, HY. Fix rounds: KQ (key-change cascade safety), VI (probes, renumber), AT. SC: Postgres check before verify 79.",
  "hist": [
   [
    16,
@@ -266,74 +266,104 @@
    72,
    4073,
    4229
+  ],
+  [
+   73,
+   4082,
+   4238
+  ],
+  [
+   74,
+   4096,
+   4251
+  ],
+  [
+   75,
+   4125,
+   4281
+  ],
+  [
+   76,
+   4144,
+   4300
+  ],
+  [
+   77,
+   4144,
+   4300
+  ],
+  [
+   78,
+   4146,
+   4302
   ]
  ],
  "units": [
   [
    "MI",
    "STI, touch, write SQL",
-   "Accepted"
+   "Accepted; own verify"
   ],
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Accepted r2; r3 fixing"
+   "Fix round (cascade safety, 6 items)"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Accepted r2; r3 fixing"
+   "Merged (v78)"
   ],
   [
    "EP",
    "Nested eager loading",
-   "Needs verify"
+   "Accepted; own verify"
   ],
   [
    "HY",
    "Required belongs_to, result objects",
-   "Needs verify"
+   "Accepted; own verify"
   ],
   [
    "NQ",
    "In-memory association reads",
-   "Accepted"
+   "Accepted; own verify"
   ],
   [
    "SC",
    "Default scopes",
-   "Needs verify"
+   "Accepted; Postgres check"
   ],
   [
    "VI",
-   "Attributes API, time precision",
-   "Needs verify"
+   "Attributes API, insert/upsert",
+   "Merged (v78); next batch fix round"
   ],
   [
    "AW",
    "Association writes, counters",
-   "Merged"
+   "Accepted; own verify"
   ],
   [
    "AT",
    "Attributes area (582 tests)",
-   "Fixing"
+   "Fix round (ports, gaps)"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Needs verify"
+   "Accepted; re-merge + own verify"
   ]
  ],
  "kpis": [
   [
    "1 Arel SQL",
-   "159/162 SQLite, 163/166 Postgres",
-   "not met"
+   "162/162 SQLite, 166/166 Postgres",
+   "met"
   ],
   [
    "2 ActiveRecord",
-   "4,073/4,488 SQLite, 4,229/4,648 Postgres (98% target)",
+   "4,146/4,516 SQLite, 4,302/4,679 Postgres (98% target)",
    "not met"
   ],
   [
@@ -343,12 +373,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,570 still pass when broken",
+   "0 of 4,600 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "260/260",
+   "269/269",
    "met"
   ],
   [

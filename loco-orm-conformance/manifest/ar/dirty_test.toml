@@ -268,7 +268,7 @@ class = "DirtyTest"
 kind = "def"
 status = "na(R17)"
 decision = "D278"
-tags = ["spec:12.36", "spec-gap:12.8", "was:port"]
+tags = ["spec:12.91", "spec-gap:12.8", "was:known_gap"]
 
 [[test]]
 id = "dirty__test_reload_should_clear_changed_attributes"

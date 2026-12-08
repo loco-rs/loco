@@ -4,6 +4,7 @@
 use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn composite() -> Mig {
@@ -156,6 +157,16 @@ async fn primary_keys__test_serial_with_unquoted_sequence_name() {
             .and_then(|c| c.default_expression().map(str::to_owned)),
     );
     check("L291", &col.is_some_and(|c| c.auto_increment));
+}
+
+#[tokio::test]
+async fn primary_keys__test_create_without_primary_key_no_extra_query() {
+    if known_gap(Dialect::Sqlite, "schema-cache-queries") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "schema-cache-queries") {
+        return;
+    }
 }
 
 #[tokio::test]

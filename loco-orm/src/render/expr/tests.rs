@@ -328,7 +328,7 @@ fn update_sets_and_returning_snapshot() {
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
 const DIGEST_DELETE: u64 = 0xe577_a912_21e4_5e18;
 const DIGEST_UPDATE: u64 = 0x856d_27a9_02e0_657c;
-const DIGEST_INSERT: u64 = 0x0eab_e3bd_3789_e996;
+const DIGEST_INSERT: u64 = 0xc0bc_191d_85d0_b5db;
 const DIGEST_INSERT_SELECT: u64 = 0x47c8_8313_8587_41ce;
 
 // ---- the prec table ----------------------------------------------------------------
@@ -684,7 +684,7 @@ fn conflict(rng: &mut Rng) -> ConflictAst {
     };
     ConflictAst {
         target_where: rng.chance(35).then(|| node(rng, 3)),
-        target_exprs: Vec::new(),
+        target_exprs: nodes(rng, 2, 2),
         target,
         action,
     }
@@ -709,7 +709,7 @@ fn insert_ast(rng: &mut Rng) -> InsertAst {
         rows,
         conflict: rng.chance(60).then(|| conflict(rng)),
         returning: (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect(),
-        returning_exprs: Vec::new(),
+        returning_exprs: nodes(rng, 2, 2),
     }
 }
 

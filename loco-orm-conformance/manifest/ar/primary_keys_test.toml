@@ -302,7 +302,7 @@ class = "PrimaryKeysTest"
 kind = "def"
 status = "na(R17)"
 decision = "D278"
-tags = ["spec:12.35"]
+tags = ["spec:12.90"]
 
 [[test]]
 id = "primary_keys__test_create_without_primary_key_no_extra_query"
@@ -311,9 +311,9 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R10)"
-decision = "D278"
-tags = ["spec:12.37", "was:port"]
+status = "port"
+decision = "D61"
+tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"

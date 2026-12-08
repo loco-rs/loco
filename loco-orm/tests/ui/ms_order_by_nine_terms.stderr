@@ -1,0 +1,35 @@
+error[E0277]: the trait bound `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>): loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>` is not satisfied
+  --> tests/ui/ms_order_by_nine_terms.rs:12:37
+   |
+12 |       let _ = Thing::query().order_by((
+   |  ____________________________--------_^
+   | |                            |
+   | |                            required by a bound introduced by this call
+13 | |         Thing::id.asc(),
+14 | |         Thing::name.asc(),
+15 | |         Thing::id.desc(),
+...  |
+21 | |         Thing::id.asc(),
+22 | |     ));
+   | |_____^ unsatisfied trait bound
+   |
+   = help: the trait `Column` is not implemented for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)`
+help: the following other types implement trait `Column`
+  --> tests/ui/ms_order_by_nine_terms.rs:3:1
+   |
+ 3 | #[model(table = "ms_things")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `thing::id`
+   | `thing::name`
+   = note: required for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)` to implement `loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::order_by`
+  --> src/query.rs
+   |
+   |     pub fn order_by<O, I>(mut self, order: O) -> Self
+   |            -------- required by a bound in this associated function
+   |     where
+   |         O: IntoOrder<S, I>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
