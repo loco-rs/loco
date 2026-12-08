@@ -5026,8 +5026,9 @@ value carried by a `Db` handle (`with_query_context`). There is no thread-local;
 connection or replica taken from the handle keeps the context. Build one per request (or job) at the
 top of the handler and pass that handle down. With `cache(true)` the comment is built once per
 handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
-The driver's own `BEGIN` / `COMMIT` / `SAVEPOINT` are not commented (known gap
-`query-log-control-statements`).
+`BEGIN`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment. `COMMIT` and
+`ROLLBACK` are sqlx's own text and stay bare: a divergence from Rails, which tags them too (the remaining
+known gap `query-log-control-statements`).
 
 **annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
 the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
@@ -5377,6 +5378,24 @@ reproduced: a Loco token is only read by Loco.
 
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
+
+### The prepared-statement registry (MI, D250)
+
+`db.prepared_statements()` lists the SQL every statement the pool has sent (Rails' adapter
+`@statements`), least recently used first and as sent, query-log comment included; it holds at most
+`statement_cache_capacity` of them. `db.clear_statement_cache().await` is `clear_cache!`: it empties the
+list and the driver's cache of every idle connection. Rails leaves an `IN (..)` list and a
+`where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
+every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).
+
+### Schema cache files and the result object (MI, D250)
+
+`DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
+(`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
+`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run(&db)` returns a `ResultSet`; build one with
+`ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
+migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
+
 ## 133. Composite keys end to end: key order and `through` writers (CK, D243)
 
 A composite key is the tuple of its columns' types, and the key's order is the one `key = (..)` names, not
@@ -5413,4 +5432,35 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
+
+## 138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)
+
+A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
+`<version>_<name>[.<scope>].rb|rs`. `Migrations::from_dir` lists a directory (subdirectories
+included) the way Rails' `MigrationContext#migrations` does; the migrations it makes do nothing
+when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
+copying between apps needs.
+
+```rust,ignore
+let migrations = Migrations::from_dir("db/migrate")?;                       // one directory
+let migrations = Migrations::from_dirs(&[a.as_path(), b.as_path()])?;      // merged by version
+Migrator::new(&db, migrations).status().await?;
+
+// ActiveRecord::Migration.copy(dest, bukkits: "engine/db/migrate")
+let copied = copy_migrations(
+    Path::new("db/migrate"),
+    &[("bukkits", Path::new("engine/db/migrate"))],
+    CopyOptions::default().on_skip(|scope, m| println!("skipped {scope} {}", m.class_name())),
+)?;
+```
+
+A copy is numbered after the last migration of the destination: at least the current UTC
+timestamp, and one more than the last version when that is later (`.at(t)` sets "now"; `.sequential()`
+is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext>` with a
+`# This migration comes from <scope> (originally <version>)` comment after any `frozen_string_literal` /
+`coding` magic comment. A name the destination has already is left out; `on_skip` runs when that name
+came from another scope. Two files with one version or one name are `Error::Configuration`.
+
+`tests/mi_features.rs` runs this page (`guide_migration_files`).
+
 

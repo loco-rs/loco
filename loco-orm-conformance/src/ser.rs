@@ -52,6 +52,29 @@ macro_rules! ser_int {
 // `u8` is left out: `Vec<u8>` and `[u8]` are bytes, as in Ruby.
 ser_int!(i8, i16, i32, i64, u16, u32, u64, usize, isize);
 
+impl Ser for loco_orm::raw::Cast {
+    fn ser(&self) -> Value {
+        match self {
+            Self::Null => Value::Null,
+            Self::Int(i) => json!(i),
+            Self::Float(f) => f.ser(),
+            Self::Text(t) => json!(t),
+        }
+    }
+}
+
+impl Ser for loco_orm::raw::CastType {
+    /// The Rails type class a cast type stands for.
+    fn ser(&self) -> Value {
+        let class = match self {
+            Self::Integer => "ActiveModel::Type::Integer",
+            Self::Float => "ActiveModel::Type::Float",
+            Self::Identity => "ActiveModel::Type::Value",
+        };
+        json!({ "__class": class })
+    }
+}
+
 impl Ser for bool {
     fn ser(&self) -> Value {
         Value::Bool(*self)
