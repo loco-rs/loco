@@ -231,9 +231,10 @@ mod pretty_tests {
 
     #[test]
     fn one_row() {
+        // Ruby: "QUERY PLAN".center(12) is " QUERY PLAN ", stripped on the right.
         assert_eq!(
             pretty_plan("QUERY PLAN", &["x".to_owned()]),
-            " QUERY PLAN\n------------\n x\n(1 row)\n"   // "QUERY PLAN".center(12) is " QUERY PLAN "
+            " QUERY PLAN\n------------\n x\n(1 row)\n"
         );
     }
 
