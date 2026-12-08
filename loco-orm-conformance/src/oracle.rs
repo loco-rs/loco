@@ -422,10 +422,25 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
 
 /// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
 /// no test on its line.
+/// The trace path (without `.json`) of a row's Rails file on `dialect`. The shared module
+/// `json_shared_test_cases.rb` has no tests of its own: Rails runs them inside the adapters'
+/// `json_test.rb` classes (D265), whose traces serve its rows.
+fn trace_rel(row: &Row, dialect: Dialect) -> String {
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    if rel == "json_shared_test_cases" {
+        return match dialect {
+            Dialect::Sqlite => "adapters/sqlite3/json_test",
+            Dialect::Postgres => "adapters/postgresql/json_test",
+        }
+        .to_owned();
+    }
+    rel.to_owned()
+}
+
 /// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
 fn trace_exists(id: &str, dialect: Dialect) -> bool {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     root()
         .join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
         .exists()
@@ -433,7 +448,7 @@ fn trace_exists(id: &str, dialect: Dialect) -> bool {
 
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
     if !file.exists() {
         return None;
@@ -462,7 +477,7 @@ fn write_report(line: &Value) {
 fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = if arel {
         let rel = rel.strip_prefix("arel/").unwrap_or(rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
