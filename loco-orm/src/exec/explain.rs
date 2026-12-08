@@ -224,3 +224,25 @@ pub fn pretty_plan(header: &str, lines: &[String]) -> String {
     out.push_str(&format!("({} {label})\n", lines.len()));
     out
 }
+
+#[cfg(test)]
+mod pretty_tests {
+    use super::pretty_plan;
+
+    #[test]
+    fn one_row() {
+        assert_eq!(
+            pretty_plan("QUERY PLAN", &["x".to_owned()]),
+            "  QUERY PLAN\n------------\n x\n(1 row)\n"
+        );
+    }
+
+    #[test]
+    fn two_rows_widest_line_sets_the_rule() {
+        let lines = ["Seq Scan on t".to_owned(), "  Filter: (a = 1)".to_owned()];
+        assert_eq!(
+            pretty_plan("QUERY PLAN", &lines),
+            "      QUERY PLAN\n--------------------\n Seq Scan on t\n   Filter: (a = 1)\n(2 rows)\n"
+        );
+    }
+}

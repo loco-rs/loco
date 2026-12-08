@@ -37,19 +37,32 @@ pub struct Note {
     pub kind: String,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+/// Rows tied on the first cursor column, unique on the pair (`unique (grp, seq)`).
+#[model(table = "bx_ties")]
+pub struct Tie {
+    pub id: Id<Tie>,
+    pub grp: i32,
+    pub seq: i32,
+}
+
+const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE bx_books (author_id INTEGER NOT NULL, id INTEGER NOT NULL, title TEXT, PRIMARY KEY (author_id, id))",
     "CREATE TABLE bx_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE bx_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, kind TEXT NOT NULL)",
+    "CREATE TABLE bx_ties (id INTEGER PRIMARY KEY AUTOINCREMENT, grp INTEGER NOT NULL, seq INTEGER NOT NULL)",
+    "CREATE UNIQUE INDEX bx_ties_grp_seq ON bx_ties (grp, seq)",
 ];
 
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 9] = [
     "DROP TABLE IF EXISTS bx_books",
     "CREATE TABLE bx_books (author_id integer NOT NULL, id integer NOT NULL, title text, PRIMARY KEY (author_id, id))",
     "DROP TABLE IF EXISTS bx_authors",
     "CREATE TABLE bx_authors (id bigserial PRIMARY KEY, name text NOT NULL)",
     "DROP TABLE IF EXISTS bx_notes",
     "CREATE TABLE bx_notes (id bigserial PRIMARY KEY, author_id bigint NOT NULL, kind text NOT NULL)",
+    "DROP TABLE IF EXISTS bx_ties",
+    "CREATE TABLE bx_ties (id bigserial PRIMARY KEY, grp integer NOT NULL, seq integer NOT NULL)",
+    "CREATE UNIQUE INDEX bx_ties_grp_seq ON bx_ties (grp, seq)",
 ];
 
 const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
@@ -261,6 +274,64 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A tuple cursor that is not the key, over a unique index whose first column repeats, with a
+/// batch size that ends in the middle of a tie: no row is skipped or repeated, on the load
+/// path and the range path, ascending and descending.
+async fn tied_cursor(db: &Db) -> Result<()> {
+    for (grp, seq) in [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)] {
+        Tie::new().grp(grp).seq(seq).create(db).await?;
+    }
+    db.clear_schema_cache();
+    let asc = [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)];
+    let desc = [(2, 2), (2, 1), (1, 3), (1, 2), (1, 1)];
+    for (order, want) in [(BatchOrder::Asc, asc), (BatchOrder::Desc, desc)] {
+        // size 2 ends the first batch between (1, 2) and (1, 3), the second between (2, 1) and (2, 2)
+        let loaded = Tie::query()
+            .in_batches(2)
+            .cursor((Tie::grp, Tie::seq))
+            .order(order)
+            .load(true)
+            .all(db)
+            .await?;
+        let rows: Vec<Vec<(i32, i32)>> = loaded
+            .iter()
+            .map(|b| b.rows().unwrap().iter().map(|t| (t.grp, t.seq)).collect())
+            .collect();
+        assert_eq!(rows.concat(), want, "{order:?} load");
+        assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
+        // The range path: each batch's relation reads exactly its own rows.
+        let ranges = Tie::query()
+            .in_batches(2)
+            .cursor((Tie::grp, Tie::seq))
+            .order(order)
+            .all(db)
+            .await?;
+        let mut seen = Vec::new();
+        for batch in ranges {
+            let mut rows = batch.all(db).await?;
+            rows.sort_by_key(|t| (t.grp, t.seq));
+            if order == BatchOrder::Desc {
+                rows.reverse();
+            }
+            seen.extend(rows.iter().map(|t| (t.grp, t.seq)));
+        }
+        assert_eq!(seen, want, "{order:?} range");
+    }
+    // A start in the middle of a tie.
+    let from_tie: Vec<(i32, i32)> = Tie::query()
+        .in_batches(2)
+        .cursor((Tie::grp, Tie::seq))
+        .start((1, 2))
+        .load(true)
+        .all(db)
+        .await?
+        .iter()
+        .flat_map(|b| b.rows().unwrap().iter().map(|t| (t.grp, t.seq)))
+        .collect();
+    assert_eq!(from_tie, [(1, 2), (1, 3), (2, 1), (2, 2)]);
+    Ok(())
+}
+
 /// `cursor:` columns: a unique index (or the primary key) makes a column a cursor; the
 /// walk refuses any other, with Rails' message.
 async fn custom_cursor(db: &Db) -> Result<()> {
@@ -349,6 +420,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_explain(db).await?;
     composite_find_in_batches(db).await?;
     custom_cursor(db).await?;
+    tied_cursor(db).await?;
     from_with_join(db).await
 }
 
