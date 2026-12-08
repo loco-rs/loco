@@ -206,26 +206,15 @@ async fn mixin__test_create() {
 
 #[tokio::test]
 async fn mixin__test_many_updates() {
-    // `travel_to Time.now` then `travel 5.minutes`: the harness clock either stands still
-    // (`Cx::at`) or moves with the wall clock (`Cx::travelling`), never both, so the stamp
-    // after `travel` (L46) is not checked; the stamps of the first save and the untouched
-    // `created_at` are.
-    let cx = Cx::travelling(MIXIN_FIXTURES).await;
+    // `travel_to Time.now` then `travel 5.minutes`: the clock stands still at the start, so
+    // each stamp is checked against it (L37, L38) and, after the travel, against start + 5 min (L46).
+    let cx = Cx::frozen_travelling(MIXIN_FIXTURES).await;
     let tx = cx.tx().await;
+    let start = cx.db().now().naive_utc();
     let (created, sql) = capture(Mixin::new().create(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id, &tx).await.unwrap();
-    check_instants(
-        "L37",
-        Instants::Equal,
-        stamp(stamped.updated_at),
-        stamp(stamped.created_at),
-    );
-    check_instants(
-        "L38",
-        Instants::Equal,
-        stamp(stamped.created_at),
-        stamp(stamped.updated_at),
-    );
+    check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
+    check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
     check_sql("L37", &sql);
     let old_updated_at = stamp(stamped.updated_at);
     cx.travel(chrono::Duration::minutes(5));
@@ -237,6 +226,12 @@ async fn mixin__test_many_updates() {
         .await
         .unwrap();
     let after = Mixin::find(saved.id, &tx).await.unwrap();
+    check_instants(
+        "L46",
+        Instants::Equal,
+        start + chrono::Duration::minutes(5),
+        stamp(after.updated_at),
+    );
     check_instants(
         "L47",
         Instants::Equal,
@@ -250,12 +245,13 @@ async fn mixin__test_create_turned_off() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
-    let (created, sql) = capture(UnstampedMixin::new().create(&tx)).await;
+    let created = UnstampedMixin::new().create(&tx).await;
     let mixin = UnstampedMixin::find(created.unwrap().id, &tx)
         .await
         .unwrap();
-    // The insert is Rails' `DEFAULT VALUES`; loco-orm returns every column, not only the key.
-    let _ = &sql;
+    // The statement is Rails' `INSERT .. DEFAULT VALUES RETURNING "id"` followed by loco-orm's
+    // own `RETURNING` of every column: no closed-list equivalence covers that tail, so the SQL
+    // of L57 is not compared here; the value is.
     check("L57", &mixin.updated_at);
 }
 
