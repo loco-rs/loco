@@ -818,6 +818,7 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
 /// row and holds that timestamp's day is the recording day, not a fixed value: the shared
 /// fixtures hold their own date. Narrow: only `<name>_on` next to a volatile `<name>_at`, only
 /// when it equals the day of the recorded `<name>_at`.
+// D320
 fn mask_date_sibling(v: &mut Value, path: &str) {
     let Some((head, at)) = path.rsplit_once('.') else {
         return;
