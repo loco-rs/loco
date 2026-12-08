@@ -1,0 +1,21 @@
+error[E0271]: type mismatch resolving `<body as Column>::Model == Post`
+ --> tests/ui/at_part_other_model.rs:7:31
+  |
+7 |     let _ = Part::<Post>::new(Comment::body, "x");
+  |             ----------------- ^^^^^^^^^^^^^ type mismatch resolving `<body as Column>::Model == Post`
+  |             |
+  |             required by a bound introduced by this call
+  |
+note: expected this to be `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Comment {
+  |            ^^^^^^^
+note: required by a bound in `Part::<M>::new`
+ --> src/query/compose.rs
+  |
+  |     pub fn new<C>(_column: C, value: impl Into<C::Type>) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         C: crate::model::Column<Model = M> + crate::write::Assignable,
+  |                                 ^^^^^^^^^ required by this bound in `Part::<M>::new`
