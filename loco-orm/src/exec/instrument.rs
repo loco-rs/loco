@@ -78,6 +78,19 @@ pub struct Hooks {
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
     /// The pool's signing verifiers (D241).
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
+    /// The statements the pool has sent, least recently used first (Rails' adapter
+    /// `@statements`, D250); bounded by `statement_cache_capacity`.
+    prepared: std::sync::Mutex<Vec<String>>,
+    prepared_capacity: Capacity,
+}
+
+/// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
+struct Capacity(std::sync::atomic::AtomicUsize);
+
+impl Default for Capacity {
+    fn default() -> Self {
+        Self(std::sync::atomic::AtomicUsize::new(100))
+    }
 }
 
 impl Hooks {
@@ -141,6 +154,48 @@ impl Hooks {
         }
     }
 
+    /// The most statements the registry keeps (the driver's cache capacity).
+    pub fn set_prepared_capacity(&self, n: usize) {
+        self.prepared_capacity
+            .0
+            .store(n, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Note that `sql` is being sent: it becomes the most recently used entry.
+    pub fn note_prepared(&self, sql: &str) {
+        let cap = self.prepared_capacity.0.load(std::sync::atomic::Ordering::Relaxed);
+        // A pool with no statement cache (`statement_cache_capacity(0)`) remembers nothing.
+        if cap == 0 {
+            return;
+        }
+        let mut list = match self.prepared.lock() {
+            Ok(list) => list,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(at) = list.iter().position(|s| s == sql) {
+            list.remove(at);
+        }
+        list.push(sql.to_owned());
+        while list.len() > cap {
+            list.remove(0);
+        }
+    }
+
+    /// The registry, least recently used first.
+    pub fn prepared(&self) -> Vec<String> {
+        match self.prepared.lock() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub fn clear_prepared(&self) {
+        match self.prepared.lock() {
+            Ok(mut list) => list.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
+    }
+
     /// Write the query-log comment on `statement` (nothing when none is configured).
     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
         let active = match self.query_logs.read() {
@@ -150,6 +205,7 @@ impl Hooks {
         if let Some(active) = active {
             active.tag(statement, context);
         }
+        self.note_prepared(statement.sql.as_str());
     }
 
     /// Rails' `schema_cache.clear!`.

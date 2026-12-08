@@ -1,0 +1,160 @@
+//! Partially loaded records (D247, Rails `select(:id, :body)`).
+//!
+//! Rails fills only the selected attributes of a model and raises `MissingAttributeError` when
+//! another one is read. [`Query::select_partial`] reads the same way: the rows are
+//! [`Partial<M>`] values that know which columns they carry ([`attribute_names`](Partial::attribute_names),
+//! [`has`](Partial::has)) and read one at its own type ([`get`](Partial::get)); a column that was
+//! not selected is [`Error::MissingAttribute`], not a `None`. A `Partial` has no write API.
+
+use std::marker::PhantomData;
+
+use super::{Query, Select};
+use crate::ast::Node;
+use crate::driver::Row;
+use crate::error::{Error, Result};
+use crate::model::{Column, Model};
+use crate::types::{Bind, Nullability, SqlType};
+
+/// A row read with a column list of its own (`select_partial`). Typed reads only.
+#[derive(Clone, Debug)]
+pub struct Partial<M> {
+    cells: Vec<(&'static str, Option<Bind>)>,
+    _marker: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Partial<M> {
+    /// The selected columns, in select order (Rails `attributes.keys`).
+    #[must_use]
+    pub fn attribute_names(&self) -> Vec<&'static str> {
+        self.cells.iter().map(|(name, _)| *name).collect()
+    }
+
+    /// How many columns the row carries (Rails `attributes.size`).
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.cells.len()
+    }
+
+    /// True when no column was selected.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    /// Rails `has_attribute?`: was the column selected?
+    #[must_use]
+    pub fn has<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.cells.iter().any(|(name, _)| *name == C::NAME)
+    }
+
+    /// The value of a selected column, at the column's own type (`Option<T>` for a nullable
+    /// column). A column the query did not select is [`Error::MissingAttribute`].
+    ///
+    /// # Errors
+    /// `MissingAttribute` when the column was not selected; `Decode` when the stored value is NULL
+    /// for a column typed NOT NULL.
+    pub fn get<C: Column<Model = M>>(
+        &self,
+        _column: C,
+    ) -> Result<<C::Null as Nullability>::Wrap<C::Type>> {
+        let cell = self
+            .cells
+            .iter()
+            .find(|(name, _)| *name == C::NAME)
+            .ok_or(Error::MissingAttribute {
+                model: M::NAME,
+                column: C::NAME,
+            })?;
+        let value = cell.1.as_ref().and_then(<C::Type as SqlType>::from_bind);
+        <C::Null as Nullability>::wrap(value).ok_or_else(|| Error::Decode {
+            model: M::NAME,
+            column: C::NAME.to_owned(),
+            message: "NULL in a column typed NOT NULL".to_owned(),
+        })
+    }
+}
+
+/// A column, or a tuple of columns, of the model `M`: what [`Query::select_partial`] takes.
+#[doc(hidden)]
+pub trait PartialColumns<M: Model> {
+    #[doc(hidden)]
+    fn nodes(self, out: &mut Vec<Node>);
+    #[doc(hidden)]
+    fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()>;
+}
+
+fn one<C: Column>(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+    let value = <C::Type as SqlType>::decode(row, *index)?;
+    *index += 1;
+    out.push((C::NAME, value.map(|v| v.to_bind())));
+    Ok(())
+}
+
+fn node<C: Column>() -> Node {
+    Node::Column {
+        table: <C::Model as Model>::TABLE,
+        column: C::NAME,
+    }
+}
+
+impl<M: Model, C: Column<Model = M>> PartialColumns<M> for C {
+    fn nodes(self, out: &mut Vec<Node>) {
+        out.push(node::<C>());
+    }
+    fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+        one::<C>(row, index, out)
+    }
+}
+
+macro_rules! partial_columns {
+    ($(($c:ident, $v:ident)),+) => {
+        impl<M: Model, $($c: Column<Model = M>),+> PartialColumns<M> for ($($c,)+) {
+            fn nodes(self, out: &mut Vec<Node>) {
+                $(out.push(node::<$c>());)+
+            }
+            fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+                $(one::<$c>(row, index, out)?;)+
+                Ok(())
+            }
+        }
+    };
+}
+
+partial_columns!((C1, v1));
+partial_columns!((C1, v1), (C2, v2));
+partial_columns!((C1, v1), (C2, v2), (C3, v3));
+partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4));
+partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5));
+partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6));
+partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7));
+partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7), (C8, v8));
+
+fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row) -> Result<Partial<M>> {
+    let mut cells = Vec::new();
+    let mut index = 0;
+    P::decode(row, &mut index, &mut cells)?;
+    Ok(Partial {
+        cells,
+        _marker: PhantomData,
+    })
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
+    /// named columns of `M`. A column of another model, an expression or a name does not
+    /// compile; use [`select`](Self::select) for a typed tuple.
+    pub fn select_partial<P>(self, columns: P) -> Select<S, Partial<M>>
+    where
+        P: PartialColumns<M>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        columns.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select {
+            ast,
+            decode: decode_partial::<M, P>,
+            _marker: PhantomData,
+        }
+    }
+}

@@ -1,0 +1,1690 @@
+{
+  "file": "test/cases/aggregations_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_allow_nil_address_loaded_when_only_some_attributes_are_nil",
+      "class": "AggregationsTest",
+      "name": "test_allow_nil_address_loaded_when_only_some_attributes_are_nil",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Address"
+          },
+          "value": {
+            "__class": "Address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"address_street\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                null,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_allow_nil_address_set_to_nil",
+      "class": "AggregationsTest",
+      "name": "test_allow_nil_address_set_to_nil",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"address_street\" = ?, \"address_city\" = ?, \"address_country\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                null,
+                null,
+                null,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_allow_nil_gps_is_nil",
+      "class": "AggregationsTest",
+      "name": "test_allow_nil_gps_is_nil",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_allow_nil_gps_set_to_nil",
+      "class": "AggregationsTest",
+      "name": "test_allow_nil_gps_set_to_nil",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"gps_location\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                null,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_allow_nil_set_address_attributes_to_nil",
+      "class": "AggregationsTest",
+      "name": "test_allow_nil_set_address_attributes_to_nil",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_assigning_hash_to_custom_converter",
+      "class": "AggregationsTest",
+      "name": "test_assigning_hash_to_custom_converter",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Barney STINSON",
+          "value": "Barney STINSON",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_assigning_hash_without_custom_converter",
+      "class": "AggregationsTest",
+      "name": "test_assigning_hash_without_custom_converter",
+      "line": 151,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{:first=>\"Barney\", :last=>\"Stinson\"}",
+          "value": "{:first=>\"Barney\", :last=>\"Stinson\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_change_single_value_object",
+      "class": "AggregationsTest",
+      "name": "test_change_single_value_object",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 100,
+          "value": 100,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"balance\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                100,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_custom_constructor",
+      "class": "AggregationsTest",
+      "name": "test_custom_constructor",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Barney GUMBLE",
+          "value": "Barney GUMBLE",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Fullname"
+          },
+          "value": {
+            "__class": "Fullname"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_custom_converter",
+      "class": "AggregationsTest",
+      "name": "test_custom_converter",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Barnoit GUMBLEAU",
+          "value": "Barnoit GUMBLEAU",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Fullname"
+          },
+          "value": {
+            "__class": "Fullname"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_do_not_run_the_converter_when_nil_was_set",
+      "class": "AggregationsTest",
+      "name": "test_do_not_run_the_converter_when_nil_was_set",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_find_multiple_value_object",
+      "class": "AggregationsTest",
+      "name": "test_find_multiple_value_object",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Funny Street",
+          "value": "Funny Street",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_find_single_value_object",
+      "class": "AggregationsTest",
+      "name": "test_find_single_value_object",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 50,
+          "value": 50,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Money"
+          },
+          "value": {
+            "__class": "Money"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 300,
+          "value": 300,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_gps_equality",
+      "class": "AggregationsTest",
+      "name": "test_gps_equality",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "GpsLocation"
+          },
+          "value": {
+            "__opaque": "GpsLocation"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"customers\";\nINSERT INTO \"customers\" (\"id\", \"name\", \"balance\", \"address_street\", \"address_city\", \"address_country\", \"gps_location\") VALUES (1, 'David', 50, 'Funny Street', 'Scary Town', 'Loony Land', '35.544623640962634x-105.9309951055148'), (2, 'Zaphod', 62, 'Avenue Road', 'Hamlet Town', 'Nation Land', NULL), (3, 'Barney Gumble', 1, 'Quiet Road', 'Peaceful Town', 'Tranquil Land', NULL), (4, 'Mary', 1, 'Funny Street', 'Peaceful Town', 'Nation Land', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_gps_inequality",
+      "class": "AggregationsTest",
+      "name": "test_gps_inequality",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "GpsLocation"
+          },
+          "value": {
+            "__opaque": "GpsLocation"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_hash_mapping",
+      "class": "AggregationsTest",
+      "name": "test_hash_mapping",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Quiet Road",
+          "value": "Quiet Road",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Peaceful Town",
+          "value": "Peaceful Town",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Tranquil Land",
+          "value": "Tranquil Land",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_immutable_value_objects",
+      "class": "AggregationsTest",
+      "name": "test_immutable_value_objects",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Money: #<Money:0x00007f6109118bb0 @amount=50, @currency=\"USD\">"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Money: #<Money:0x00007f61091183e0 @amount=100, @currency=\"USD\">"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_inferred_mapping",
+      "class": "AggregationsTest",
+      "name": "test_inferred_mapping",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "35.544623640962634",
+          "value": "35.544623640962634",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-105.9309951055148",
+          "value": "-105.9309951055148",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "39",
+          "value": "39",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-110",
+          "value": "-110",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "39",
+          "value": "39",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"gps_location\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                "39x-110",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-110",
+          "value": "-110",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_nil_assignment_results_in_nil",
+      "class": "AggregationsTest",
+      "name": "test_nil_assignment_results_in_nil",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "GpsLocation"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_nil_raises_error_when_allow_nil_is_false",
+      "class": "AggregationsTest",
+      "name": "test_nil_raises_error_when_allow_nil_is_false",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `amount' for nil"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_nil_return_from_converter_is_respected_when_allow_nil_is_true",
+      "class": "AggregationsTest",
+      "name": "test_nil_return_from_converter_is_respected_when_allow_nil_is_true",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"gps_location\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                null,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false",
+      "class": "AggregationsTest",
+      "name": "test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `gps_location' for an instance of String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_reloaded_instance_refreshes_aggregations",
+      "class": "AggregationsTest",
+      "name": "test_reloaded_instance_refreshes_aggregations",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "35.544623640962634",
+          "value": "35.544623640962634",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-105.9309951055148",
+          "value": "-105.9309951055148",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "24x113",
+          "value": "24x113",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"customers\" SET gps_location = '24x113'",
+              "name": "Customer Update All"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "GpsLocation"
+          },
+          "value": {
+            "__opaque": "GpsLocation"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::AggregationsTest#test_value_object_with_hash_mapping_assignment_changes_model_attributes",
+      "class": "AggregationsTest",
+      "name": "test_value_object_with_hash_mapping_assignment_changes_model_attributes",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Lively Street",
+          "value": "Lively Street",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"customers\".* FROM \"customers\" WHERE \"customers\".\"id\" = ? LIMIT ?",
+              "name": "Customer Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"customers\" SET \"address_street\" = ? WHERE \"customers\".\"id\" = ?",
+              "name": "Customer Update",
+              "binds": [
+                "Lively Street",
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/aggregations_test.rb::OverridingAggregationsTest#test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited",
+      "class": "OverridingAggregationsTest",
+      "name": "test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited",
+      "line": 182,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Reflection::AggregateReflection",
+            "serialize_error": "NoMethodError"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Reflection::AggregateReflection",
+            "serialize_error": "NoMethodError"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

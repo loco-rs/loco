@@ -3,6 +3,11 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::ar::vi::{
+    ViAccount, ViParrot, ViPirate, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+};
+use loco_orm::error::ErrorKind;
+use loco_orm::messages::Messages;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -30,10 +35,28 @@ async fn autosave_association__test_composite_primary_key_autosave() {
 #[tokio::test]
 async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array(
 ) {
-    if gap("nested-base-errors") {
-        return;
-    }
-    unreachable!("known gap: nested-base-errors");
+    let _cx = Cx::new(&[]).await;
+    // `person.references = [reference_valid, reference_invalid]`, `index_errors: true`
+    let valid = || ViReference::new().favorite(true);
+    let invalid = || ViReference::new().favorite(false);
+    check("L682", &valid().validate().is_ok());
+    check("L683", &invalid().validate().is_err());
+    let graph = Graph::create(ViPerson::new().first_name("Person"))
+        .has_many(ViPerson::references, valid())
+        .has_many(ViPerson::references, invalid())
+        .index_errors();
+    let outcome = graph.validate();
+    check("L684", &outcome.is_err());
+    let errors = outcome.unwrap_err();
+    let on_base = || errors.details().filter(|(name, _, _)| *name == "references[1].base");
+    check(
+        "L685",
+        &on_base()
+            .map(|(_, _, message)| serde_json::json!({ ":error": message }))
+            .collect::<Vec<_>>(),
+    );
+    check("L686", &on_base().map(|(_, _, message)| message).next());
+    check("L687", &errors.full_messages());
 }
 
 #[tokio::test]
@@ -195,28 +218,76 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
 
 #[tokio::test]
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `store_translations :en, activerecord: { errors: { models: { parrot: { blank: .. } } } }`,
+    // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
+    let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
+    let pirate = ViPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().name(""));
+    let invalid = graph.validate();
+    check("L2074", &invalid.is_err());
+    let errors = m.translate_in(ViPirate::autosaved_parrots, &invalid.unwrap_err());
+    check(
+        "L2075",
+        &errors
+            .on_assoc(ViPirate::autosaved_parrots, ViParrot::name)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
+    check("L2076", &errors.full_messages());
+    check(
+        "L2077",
+        &errors
+            .on_relation(ViPirate::autosaved_parrots)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `FamousPirate.create!(catchphrase:)`, `pirate.famous_ships.create!`
+    let pirate = ViFamousPirate::new()
+        .catchphrase("Avast Ye!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = ViFamousShip::new().pirate_id(pirate.id).create(&tx).await.unwrap();
+    let held = [ship];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2279", &pirate.valid_with(ships()).is_ok());
+    check(
+        "L2280",
+        &pirate
+            .valid_in_with(ViFamousPirateContext::Conference, ships())
+            .is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Firm.create!(name: "Something", account: Account.new(credit_limit: 50))`
+    let firm = ViFirm::new().name("Something").create(&tx).await.unwrap();
+    let account = ViAccount::new()
+        .firm_id(*firm.id.get())
+        .credit_limit(50)
+        .create(&tx)
+        .await
+        .unwrap();
+    let held = [account];
+    let accounts = || ViFirm::account.holding(&held);
+    check("L2326", &firm.valid_with(accounts()).is_ok());
+    check(
+        "L2327",
+        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_ok(),
+    );
 }
 
 #[tokio::test]

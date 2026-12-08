@@ -1,5 +1,0 @@
-error: a composite key field must be a plain NOT NULL column, without `#[key]` (the tuple names the key)
- --> tests/ui/d187_nullable_component.rs:3:27
-  |
-3 | #[model(key = (author_id, id))]
-  |                           ^^

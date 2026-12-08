@@ -431,14 +431,6 @@ async fn associations__has_many_through_associations__test_has_many_association_
 
 // ---- recorded gaps (research/orm-eval/state/GAPS-PP.md) ---------------------------------------------------
 
-/// the only recorded assertion is `assert_no_queries` around loaded accessors (D178).
-#[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 /// `authors(:mary).comments.merge(Post.joins(:comments))`: `merge_joined` takes a query of a table the receiving query's scope holds, and `related` of a through is a query of the target alone (the through table is not in its scope).
 #[tokio::test]
@@ -774,24 +766,6 @@ async fn associations__has_many_through_associations__test_tags_has_manu_posts_t
     let mut sorted = post_ids;
     sorted.sort_unstable();
     check("L1700", &sorted);
-}
-
-/// `Cpk::BookWithOrderAgreements`: `has_many :order_agreements` over a composite foreign key.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
-}
-
-/// `Cpk::OrderWithSingularBookChapters`: a `has_one` and `has_many` through over composite keys.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_association_build_through_singular() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
 }
 
 /// `Club.has_many :special_favorites, through: :distinct_memberships` (`-> { distinct }`): the

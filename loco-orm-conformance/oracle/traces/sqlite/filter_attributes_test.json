@@ -1,0 +1,1173 @@
+{
+  "file": "test/cases/filter_attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 24,
+          "value": "#<Admin::User id: 127326141, name: [FILTERED], settings: {}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User id: 127326141, name: [FILTERED], settings: {}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\"",
+              "name": "Admin::User Load"
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 24,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 24,
+          "value": "#<Admin::User id: 721854606, name: [FILTERED], settings: {\"symbol\"=>\"symbol\", \"string\"=>\"string\"}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User id: 721854606, name: [FILTERED], settings: {\"symbol\"=>\"symbol\", \"string\"=>\"string\"}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 24,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 29,
+          "value": "#<Admin::Account id: 330255392, name: [FILTERED]>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: [FILTERED]>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\"",
+              "name": "Admin::Account Load"
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 29,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_affects_attribute_for_inspect",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_affects_attribute_for_inspect",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 36,
+          "expected": "[FILTERED]",
+          "value": {
+            "__opaque": "ActiveRecord::Core::InspectionMask"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\"",
+              "name": "Admin::User Load"
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 36,
+          "expected": "[FILTERED]",
+          "value": {
+            "__opaque": "ActiveRecord::Core::InspectionMask"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_could_be_overwritten_by_models",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_could_be_overwritten_by_models",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 75,
+          "value": "#<Admin::Account id: 330255392, name: [FILTERED]>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: [FILTERED]>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"admin_accounts\";\nDELETE FROM \"admin_users\";\nINSERT INTO \"admin_accounts\" (\"id\", \"name\") VALUES (330255392, '37signals');\nINSERT INTO \"admin_users\" (\"id\", \"name\", \"settings\", \"parent\", \"spouse\", \"configs\", \"preferences\", \"json_data\", \"json_data_empty\", \"params\", \"account_id\", \"json_options\") VALUES (127326141, 'David', NULL, NULL, NULL, NULL, '', NULL, '', NULL, 330255392, NULL), (721854606, 'Jamis', '---\n:symbol: symbol\nstring: string\n', NULL, NULL, NULL, '', NULL, '', NULL, 330255392, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\"",
+              "name": "Admin::Account Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 75,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 84,
+          "value": "#<Admin::User id: 127326141, name: [FILTERED], settings: {}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User id: 127326141, name: [FILTERED], settings: {}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\"",
+              "name": "Admin::User Load"
+            }
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 84,
+          "value": "#<Admin::User id: 721854606, name: [FILTERED], settings: {\"symbol\"=>\"symbol\", \"string\"=>\"string\"}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User id: 721854606, name: [FILTERED], settings: {\"symbol\"=>\"symbol\", \"string\"=>\"string\"}, parent: {}, spouse: {}, configs: {}, preferences: {}, json_data: {}, json_data_empty: {}, params: {}, account_id: 330255392, json_options: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 89,
+          "value": "#<Admin::Account id: 330255392, name: \"37signals\">",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "#<Admin::Account id: 330255392, name: \"37signals\">"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\"",
+              "name": "Admin::Account Load"
+            }
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 89,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_on_pretty_print",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_on_pretty_print",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::User:0x00007f8e3dbc1920\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User:0x00007f8e3dbc1920\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"id\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                127326141,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_on_pretty_print_should_handle_[FILTERED]_value_properly",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_on_pretty_print_should_handle_[FILTERED]_value_properly",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
+          "expected": "auth_token: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
+          "expected": "token: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_on_pretty_print_should_not_filter_nil_value",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_on_pretty_print_should_not_filter_nil_value",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
+          "expected": "name: nil",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_should_handle_[FILTERED]_value_properly",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_should_handle_[FILTERED]_value_properly",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<User id: nil, token: \"[FILTERED]\", auth_token: [FILTERED], password_digest: nil, recovery_password_digest: nil, created_at: nil, updated_at: nil>",
+          "expected": "auth_token: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<User id: nil, token: \"[FILTERED]\", auth_token: [FILTERED], password_digest: nil, recovery_password_digest: nil, created_at: nil, updated_at: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<User id: nil, token: \"[FILTERED]\", auth_token: [FILTERED], password_digest: nil, recovery_password_digest: nil, created_at: nil, updated_at: nil>",
+          "expected": "token: \"[FILTERED]\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<User id: nil, token: \"[FILTERED]\", auth_token: [FILTERED], password_digest: nil, recovery_password_digest: nil, created_at: nil, updated_at: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_should_not_filter_nil_value",
+      "class": "FilterAttributesTest",
+      "name": "test_filter_attributes_should_not_filter_nil_value",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::Account id: nil, name: nil>",
+          "expected": "name: nil",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: nil, name: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "#<Admin::Account id: nil, name: nil>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "#<Admin::Account id: nil, name: nil>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_proc_filter_attributes_are_accepted",
+      "class": "FilterAttributesTest",
+      "name": "test_proc_filter_attributes_are_accepted",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::Account id: 330255392, name: \"slangis73\">",
+          "expected": "name: \"slangis73\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: \"slangis73\">"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\" WHERE \"admin_accounts\".\"name\" = ? LIMIT ?",
+              "name": "Admin::Account Load",
+              "binds": [
+                "37signals",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_proc_filter_attributes_don't_prevent_marshal_dump",
+      "class": "FilterAttributesTest",
+      "name": "test_proc_filter_attributes_don't_prevent_marshal_dump",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Admin::Account",
+            "attributes": {
+              "id": 123,
+              "name": "37signals"
+            }
+          },
+          "value": {
+            "__record": "Admin::Account",
+            "attributes": {
+              "id": 123,
+              "name": "37signals"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_regex_filter_attributes_are_accepted",
+      "class": "FilterAttributesTest",
+      "name": "test_regex_filter_attributes_are_accepted",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::Account id: 330255392, name: \"37signals\">",
+          "expected": "name: \"37signals\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: \"37signals\">"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\" WHERE \"admin_accounts\".\"name\" = ? LIMIT ?",
+              "name": "Admin::Account Load",
+              "binds": [
+                "37signals",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "#<Admin::Account id: 330255392, name: [FILTERED]>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: [FILTERED]>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\" WHERE \"admin_accounts\".\"name\" = ? LIMIT ?",
+              "name": "Admin::Account Load",
+              "binds": [
+                "37signals",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\" WHERE \"admin_accounts\".\"id\" = ? LIMIT ?",
+              "name": "Admin::Account Load",
+              "binds": [
+                330255392,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_string_filter_attributes_perform_partial_match",
+      "class": "FilterAttributesTest",
+      "name": "test_string_filter_attributes_perform_partial_match",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 43,
+          "value": "#<Admin::Account id: 330255392, name: [FILTERED]>",
+          "expected": "name: [FILTERED]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "#<Admin::Account id: 330255392, name: [FILTERED]>"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_accounts\".* FROM \"admin_accounts\"",
+              "name": "Admin::Account Load"
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 43,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -259,7 +259,10 @@ impl ValidationErrors {
                 if field == "base" {
                     return message.clone();
                 }
-                let mut words = field.replace(['_', '.'], " ");
+                // A child's error on its own base (`references[1].base`) names the association only
+                // (`References[1] should be favorite`).
+                let named = field.strip_suffix(".base").unwrap_or(field);
+                let mut words = named.replace(['_', '.'], " ");
                 if let Some(first) = words.get_mut(..1) {
                     first.make_ascii_uppercase();
                 }
@@ -504,7 +507,19 @@ impl AssociationUse {
 #[non_exhaustive]
 pub enum Error {
     /// A row that had to exist does not.
-    NotFound { model: &'static str },
+    NotFound {
+        /// The model.
+        model: &'static str,
+        /// What `find` looked for (Rails' `RecordNotFound` message names the key column and the
+        /// ids, D249); `None` for the finders whose message names nothing more.
+        lookup: Option<Box<KeyLookup>>,
+    },
+    /// A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails
+    /// `MissingAttributeError`).
+    MissingAttribute {
+        model: &'static str,
+        column: &'static str,
+    },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
     /// `one()` matched more than one row.
@@ -571,6 +586,13 @@ pub enum Error {
     PoolClosed,
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
+    /// A file could not be read, written or removed (migration files, the schema dump and
+    /// cache): the path and what the operating system said (D250).
+    Io {
+        path: String,
+        kind: std::io::ErrorKind,
+        message: String,
+    },
     /// `delete_all` or `update_all` on a query with no filter, without `.all_rows()`.
     UnfilteredWrite { operation: &'static str },
     /// Nested attributes named more records than the relation's `limit` allows (Rails
@@ -638,7 +660,24 @@ pub enum Error {
     Database(DatabaseError),
 }
 
+/// The key a `find` looked for and found nothing under (D249).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyLookup {
+    /// The key column; a composite key lists its columns, which Rails prints as an array.
+    pub columns: Vec<&'static str>,
+    /// The ids asked for, each as Rails' `inspect` writes it.
+    pub ids: Vec<String>,
+    /// How many rows the lookup found.
+    pub found: usize,
+}
+
 impl Error {
+    /// A row that had to exist does not (`NotFound` without a key to name).
+    #[must_use]
+    pub const fn not_found(model: &'static str) -> Self {
+        Self::NotFound { model, lookup: None }
+    }
+
     /// A row that had to exist does not.
     #[must_use]
     pub const fn is_not_found(&self) -> bool {
@@ -723,6 +762,7 @@ impl Error {
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
             Self::Suppressed { .. } => "suppressed",
+            Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
@@ -730,6 +770,7 @@ impl Error {
             Self::PoolTimeout => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Configuration(_) => "configuration",
+            Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
@@ -775,7 +816,28 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound { model } => write!(f, "{model}: record not found"),
+            Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
+            // Rails' `RecordNotFound#message` of `find`.
+            Self::NotFound { model, lookup: Some(lookup) } => {
+                let KeyLookup { columns, ids, found } = &**lookup;
+                let column = match columns.as_slice() {
+                    [one] => (*one).to_owned(),
+                    many => format!(
+                        "[{}]",
+                        many.iter().map(|c| format!("{c:?}")).collect::<Vec<_>>().join(", ")
+                    ),
+                };
+                match ids.as_slice() {
+                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                    many => write!(
+                        f,
+                        "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                        pluralize(model),
+                        many.join(", "),
+                        many.len()
+                    ),
+                }
+            }
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             Self::Aborted { model, operation } => {
@@ -803,6 +865,9 @@ impl fmt::Display for Error {
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
+            Self::MissingAttribute { model, column } => {
+                write!(f, "{model}: missing attribute '{column}'")
+            }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
@@ -810,6 +875,7 @@ impl fmt::Display for Error {
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),
             Self::TooManyRecords {
                 relation,
                 limit,
@@ -1002,4 +1068,155 @@ pub(crate) mod fx {
     pub(crate) type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
     /// `HashSet` with the Fx hasher.
     pub(crate) type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
+}
+
+/// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
+/// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
+fn pluralize(word: &str) -> String {
+    let lower = word.to_ascii_lowercase();
+    let len = word.len();
+    let ends = |suffix: &str| lower.ends_with(suffix);
+    let whole = |text: &str| lower == text;
+    // `\b(?:equipment|information|..)\Z`: a whole word at the end, after a non-word character.
+    for uncountable in [
+        "equipment", "information", "rice", "money", "species", "series", "fish", "sheep", "jeans",
+        "police",
+    ] {
+        if lower.ends_with(uncountable) {
+            let before = lower[..len - uncountable.len()].chars().next_back();
+            if before.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_')) {
+                return word.to_owned();
+            }
+        }
+    }
+    // `with` replaces the last `cut` bytes of the word.
+    let with = |cut: usize, tail: &str| format!("{}{tail}", &word[..len - cut]);
+    // The irregulars, newest first: `(p)erson$` -> `\1eople`, and the plural itself stays.
+    for (singular, plural) in [
+        ("zombie", "zombies"),
+        ("move", "moves"),
+        ("sex", "sexes"),
+        ("child", "children"),
+        ("man", "men"),
+        ("person", "people"),
+    ] {
+        for form in [plural, singular] {
+            if ends(form) {
+                return format!("{}{}{}", &word[..len - form.len()], &word[len - form.len()..=len - form.len()], &plural[1..]);
+            }
+        }
+    }
+    if ends("quiz") {
+        return with(0, "zes");
+    }
+    if whole("oxen") {
+        return with(2, "");
+    }
+    if whole("ox") {
+        return with(0, "en");
+    }
+    if whole("mice") || whole("lice") {
+        return word.to_owned();
+    }
+    if whole("mouse") || whole("louse") {
+        return with(4, "ice");
+    }
+    for stem in ["matr", "vert", "ind"] {
+        for tail in ["ix", "ex"] {
+            if ends(&format!("{stem}{tail}")) {
+                return with(2, "ices");
+            }
+        }
+    }
+    if ["x", "ch", "ss", "sh"].iter().any(|t| ends(t)) {
+        return with(0, "es");
+    }
+    if lower.ends_with('y')
+        && len >= 2
+        && (!matches!(lower.as_bytes()[len - 2], b'a' | b'e' | b'i' | b'o' | b'u' | b'y')
+            || ends("quy"))
+    {
+        return with(1, "ies");
+    }
+    if ends("hive") {
+        return with(0, "s");
+    }
+    if ends("fe") && len >= 3 && lower.as_bytes()[len - 3] != b'f' {
+        return with(2, "ves");
+    }
+    if (ends("lf") || ends("rf")) && len >= 2 {
+        return with(1, "ves");
+    }
+    if ends("sis") {
+        return with(3, "ses");
+    }
+    if ends("ta") || ends("ia") {
+        return word.to_owned();
+    }
+    if ends("tum") || ends("ium") {
+        return with(2, "a");
+    }
+    if ends("buffalo") || ends("tomato") {
+        return with(0, "es");
+    }
+    if ends("bus") {
+        return with(1, "ses");
+    }
+    if ends("alias") || ends("status") {
+        return with(0, "es");
+    }
+    if ends("octopi") || ends("viri") {
+        return word.to_owned();
+    }
+    if ends("octopus") || ends("virus") {
+        return with(2, "i");
+    }
+    if whole("axis") || whole("testis") {
+        return with(2, "es");
+    }
+    if ends("s") {
+        return word.to_owned();
+    }
+    with(0, "s")
+}
+
+#[cfg(test)]
+mod pluralize_tests {
+    use super::pluralize;
+
+    #[test]
+    fn follows_active_support_defaults() {
+        for (word, plural) in [
+            ("MercedesCar", "MercedesCars"),
+            ("Index", "Indices"),
+            ("Person", "People"),
+            ("Child", "Children"),
+            ("Salesperson", "Salespeople"),
+            ("Woman", "Women"),
+            ("Box", "Boxes"),
+            ("Category", "Categories"),
+            ("Day", "Days"),
+            ("Quiz", "Quizzes"),
+            ("Matrix", "Matrices"),
+            ("Mouse", "Mice"),
+            ("Ox", "Oxen"),
+            ("Wolf", "Wolves"),
+            ("Knife", "Knives"),
+            ("Status", "Statuses"),
+            ("Analysis", "Analyses"),
+            ("Bus", "Buses"),
+            ("Tomato", "Tomatoes"),
+            ("Datum", "Data"),
+            ("Octopus", "Octopi"),
+            ("Move", "Moves"),
+            ("Sex", "Sexes"),
+            ("Series", "Series"),
+            ("Sheep", "Sheep"),
+            ("Money", "Money"),
+            ("Post", "Posts"),
+            ("Comments", "Comments"),
+        ] {
+            assert_eq!(pluralize(word), plural, "{word}");
+        }
+    }
 }
