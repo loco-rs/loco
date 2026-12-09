@@ -46,6 +46,13 @@ pub const ALL: &[(&str, Step)] = &[
     ("M28", |db| Box::pin(m28(db))),
     ("M29", |db| Box::pin(m29(db))),
     ("M30", |db| Box::pin(m30(db))),
+    ("M31", |db| Box::pin(m31(db))),
+    ("M32", |db| Box::pin(m32(db))),
+    ("M33", |db| Box::pin(m33(db))),
+    ("M34", |db| Box::pin(m34(db))),
+    ("M35", |db| Box::pin(m35(db))),
+    ("M36", |db| Box::pin(m36(db))),
+    ("M37", |db| Box::pin(m37(db))),
 ];
 
 fn uuid(s: &str) -> Uuid {
@@ -1219,4 +1226,248 @@ async fn m30(db: &Db) -> Value {
     json!({"batches": batches,
         "messages_left": Message::filter(Message::conversation_id.eq(conv)).count(db).await.unwrap(),
         "conversation_exists": Conversation::filter(Conversation::id.eq(conv)).count(db).await.unwrap() > 0})
+}
+
+fn dm_key(x: &str, y: &str) -> String {
+    let (x, y) = (x.to_lowercase(), y.to_lowercase());
+    if x <= y {
+        format!("{x}:{y}")
+    } else {
+        format!("{y}:{x}")
+    }
+}
+
+/// R6 get-or-create; returns (conversation id, created).
+async fn dm_get_or_create(db: &Db, x: Uuid, y: Uuid, candidate: Uuid) -> (Uuid, bool) {
+    let key = dm_key(&x.to_string(), &y.to_string());
+    if let Some(c) = Conversation::filter(Conversation::dm_key.eq(key.clone()))
+        .first(db)
+        .await
+        .unwrap()
+    {
+        return (c.id, false);
+    }
+    let now = crate::r#gen::now();
+    let res = db
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            Conversation::new()
+                .id(candidate)
+                .workspace_id(2)
+                .kind("dm")
+                .title(None::<String>)
+                .dm_key(key.clone())
+                .last_message_seq(0)
+                .last_message_at(None::<chrono::NaiveDateTime>)
+                .message_count(0)
+                .archived(false)
+                .created_at(now)
+                .updated_at(now)
+                .create(tx)
+                .await?;
+            for u in [x, y] {
+                Membership::new()
+                    .conversation_id(candidate)
+                    .user_id(u)
+                    .role("member")
+                    .last_read_seq(0)
+                    .muted(false)
+                    .joined_at(now)
+                    .create(tx)
+                    .await?;
+            }
+            Ok(())
+        })
+        .await;
+    match res {
+        Ok(()) => (candidate, true),
+        Err(e) if e.is_unique_violation() => {
+            let c = Conversation::filter(Conversation::dm_key.eq(key))
+                .one(db)
+                .await
+                .unwrap();
+            (c.id, false)
+        }
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// M31 dm_get_or_create.
+async fn m31(db: &Db) -> Value {
+    let (alice, bob, carol) = (uuid(&a(101)), uuid(&a(102)), uuid(&a(103)));
+    let mut out = vec![];
+    for (pair, x, y, cand) in [
+        ("alice-bob", alice, bob, uuid(&u(0x20))),
+        ("alice-carol", alice, carol, uuid(&u(0x20))),
+    ] {
+        let (id, created) = dm_get_or_create(db, x, y, cand).await;
+        out.push(json!({"pair": pair, "id": id.to_string(), "created": created}));
+    }
+    Value::Array(out)
+}
+
+/// M32 dm_key_conflict.
+async fn m32(db: &Db) -> Value {
+    let now = crate::r#gen::now();
+    let r = Conversation::new()
+        .id(uuid(&u(0x21)))
+        .workspace_id(2)
+        .kind("dm")
+        .title(None::<String>)
+        .dm_key(dm_key(&a(101), &a(102)))
+        .last_message_seq(0)
+        .last_message_at(None::<chrono::NaiveDateTime>)
+        .message_count(0)
+        .archived(false)
+        .created_at(now)
+        .updated_at(now)
+        .create(db)
+        .await;
+    json!({"error": r.err().map(|e| e.label())})
+}
+
+/// M33 recount_counters.
+async fn m33(db: &Db) -> Value {
+    let convs = Conversation::filter(Conversation::workspace_id.eq(2))
+        .all(db)
+        .await
+        .unwrap();
+    let mut changed: Vec<String> = db
+        .transaction(async |tx| -> loco_orm::Result<Vec<String>> {
+            let mut out = vec![];
+            for c in convs {
+                let q = || Message::filter(Message::conversation_id.eq(c.id));
+                let count = i32::try_from(q().count(tx).await?).unwrap();
+                let last = q().order_by(Message::seq.desc()).first(tx).await?;
+                let (seq, at) = (
+                    last.as_ref().map_or(0, |m| m.seq),
+                    last.map(|m| m.created_at),
+                );
+                if count != c.message_count || seq != c.last_message_seq || at != c.last_message_at
+                {
+                    Conversation::filter(Conversation::id.eq(c.id))
+                        .change()
+                        .message_count(count)
+                        .last_message_seq(seq)
+                        .last_message_at(at)
+                        .update_all(tx)
+                        .await?;
+                    out.push(c.id.to_string());
+                }
+            }
+            Ok(out)
+        })
+        .await
+        .unwrap();
+    changed.sort();
+    json!(changed)
+}
+
+/// M34 hard_delete_root.
+async fn m34(db: &Db) -> Value {
+    let root = uuid(&a(301));
+    let cid = Message::find(root, db).await.unwrap().conversation_id;
+    let reply_ids: Vec<Uuid> = Message::filter(Message::parent_id.eq(root))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        Message::filter(Message::id.eq(root)).delete_all(tx).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    recount(db, cid).await;
+    let c = Conversation::find(cid, db).await.unwrap();
+    let replies = Message::filter(Message::id.in_list(reply_ids))
+        .filter(Message::parent_id.is_null())
+        .count(db)
+        .await
+        .unwrap();
+    json!({"replies_with_null_parent": replies, "message_count": c.message_count,
+        "last_message_seq": c.last_message_seq})
+}
+
+/// M35 duplicate_attachment.
+async fn m35(db: &Db) -> Value {
+    let msg = uuid(&a(311));
+    let report = Attachment::filter(Attachment::message_id.eq(msg))
+        .filter(Attachment::filename.eq("report.pdf"))
+        .one(db)
+        .await
+        .unwrap();
+    let r = Attachment::new()
+        .id(uuid(&u(0x30)))
+        .message_id(msg)
+        .filename("dup.pdf")
+        .content_type("application/pdf")
+        .byte_size(report.byte_size)
+        .sha256(report.sha256.clone())
+        .metadata(None::<Json<Value>>)
+        .thumbnail(None::<Vec<u8>>)
+        .created_at(crate::r#gen::now())
+        .create(db)
+        .await;
+    json!({"error": r.err().map(|e| e.label())})
+}
+
+fn sha_hex(b: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex(&Sha256::digest(b))
+}
+
+/// M36 long_body_roundtrip.
+async fn m36(db: &Db) -> Value {
+    let unit = ["a", "é", "𝄞", "👩\u{200d}💻", "\\", "%", "'", "\""].concat();
+    let body: String = unit.chars().cycle().take(100_000).collect();
+    let (m, _) = send(
+        db,
+        uuid(&a(201)),
+        uuid(&a(101)),
+        uuid(&u(5)),
+        &body,
+        "m36",
+        None,
+    )
+    .await;
+    let stored = Message::find(m.id, db).await.unwrap().body.unwrap();
+    json!({"code_points": stored.chars().count(), "utf8_bytes": stored.len(),
+        "sha256": sha_hex(stored.as_bytes())})
+}
+
+/// M37 blob_roundtrip.
+async fn m37(db: &Db) -> Value {
+    let msg = uuid(&a(311));
+    let blobs: Vec<Vec<u8>> = vec![
+        vec![],
+        vec![0],
+        (0..1_048_576usize).map(|i| (i % 251) as u8).collect(),
+    ];
+    for (k, b) in blobs.iter().enumerate() {
+        Attachment::new()
+            .id(uuid(&u(0x31 + k as u64)))
+            .message_id(msg)
+            .filename(format!("blob{k}.bin"))
+            .content_type("application/octet-stream")
+            .byte_size(i64::try_from(b.len()).unwrap())
+            .sha256(sha_hex(b))
+            .metadata(None::<Json<Value>>)
+            .thumbnail(b.clone())
+            .created_at(crate::r#gen::now())
+            .create(db)
+            .await
+            .unwrap();
+    }
+    let mut out = vec![];
+    for k in 0..3u64 {
+        let a = Attachment::find(uuid(&u(0x31 + k)), db).await.unwrap();
+        let t = a.thumbnail.unwrap_or_default();
+        out.push(
+            json!({"id": a.id.to_string(), "length": t.len(), "sha256": sha_hex(&t),
+            "head": hex(&t[..t.len().min(16)])}),
+        );
+    }
+    Value::Array(out)
 }

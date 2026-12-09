@@ -460,6 +460,100 @@ STEPS["M30"] = lambda do
     conversation_exists: Conversation.where(id: conv).exists? }
 end
 
+def dm_key(x, y) = [x.downcase, y.downcase].sort.join(":")
+
+def dm_get_or_create(x, y, cand)
+  key = dm_key(x, y)
+  c = Conversation.find_by(dm_key: key)
+  return [c.id, false] if c
+  begin
+    ActiveRecord::Base.transaction do
+      Conversation.create!(id: cand, workspace_id: 2, kind: "dm", title: nil, dm_key: key, last_message_seq: 0,
+                           last_message_at: nil, message_count: 0, archived: false, created_at: NOW, updated_at: NOW)
+      [x, y].each do |uid|
+        Membership.create!(conversation_id: cand, user_id: uid, role: "member", last_read_seq: 0, muted: false, joined_at: NOW)
+      end
+    end
+    [cand, true]
+  rescue ActiveRecord::RecordNotUnique
+    [Conversation.find_by!(dm_key: key).id, false]
+  end
+end
+
+STEPS["M31"] = lambda do
+  [["alice-bob", a(101), a(102)], ["alice-carol", a(101), a(103)]].map do |pair, x, y|
+    id, created = dm_get_or_create(x, y, u(0x20))
+    { pair: pair, id: id, created: created }
+  end
+end
+
+STEPS["M32"] = lambda do
+  Conversation.create!(id: u(0x21), workspace_id: 2, kind: "dm", title: nil, dm_key: dm_key(a(101), a(102)),
+                       last_message_seq: 0, last_message_at: nil, message_count: 0, archived: false,
+                       created_at: NOW, updated_at: NOW)
+  { error: nil }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["M33"] = lambda do
+  changed = []
+  ActiveRecord::Base.transaction do
+    Conversation.where(workspace_id: 2).to_a.each do |c|
+      ms = Message.where(conversation_id: c.id)
+      last = ms.order(seq: :desc).first
+      count, seq, at = ms.count, last ? last.seq : 0, last&.created_at
+      next if count == c.message_count && seq == c.last_message_seq && at == c.last_message_at
+      Conversation.where(id: c.id).update_all(message_count: count, last_message_seq: seq, last_message_at: at)
+      changed << c.id
+    end
+  end
+  changed.sort
+end
+
+STEPS["M34"] = lambda do
+  root = a(301)
+  cid = Message.find(root).conversation_id
+  reply_ids = Message.where(parent_id: root).pluck(:id)
+  ActiveRecord::Base.transaction { Message.where(id: root).delete_all }
+  recount(cid)
+  c = Conversation.find(cid)
+  { replies_with_null_parent: Message.where(id: reply_ids, parent_id: nil).count,
+    message_count: c.message_count, last_message_seq: c.last_message_seq }
+end
+
+STEPS["M35"] = lambda do
+  msg = a(311)
+  report = Attachment.find_by!(message_id: msg, filename: "report.pdf")
+  Attachment.create!(id: u(0x30), message_id: msg, filename: "dup.pdf", content_type: "application/pdf",
+                     byte_size: report.byte_size, sha256: report.sha256, metadata: nil, thumbnail: nil,
+                     created_at: NOW)
+  { error: nil }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["M36"] = lambda do
+  unit = ["a", "é", "𝄞", "👩\u200d💻", "\\", "%", "'", "\""].join.chars
+  body = (unit * (100_000 / unit.size + 1)).first(100_000).join
+  m, = send_message(a(201), a(101), u(5), body, "m36")
+  stored = Message.find(m.id).body
+  { code_points: stored.length, utf8_bytes: stored.bytesize, sha256: Digest::SHA256.hexdigest(stored) }
+end
+
+STEPS["M37"] = lambda do
+  blobs = ["".b, "\x00".b, (0...1_048_576).map { |i| i % 251 }.pack("C*")]
+  blobs.each_with_index do |b, k|
+    Attachment.create!(id: u(0x31 + k), message_id: a(311), filename: "blob#{k}.bin",
+                       content_type: "application/octet-stream", byte_size: b.bytesize,
+                       sha256: Digest::SHA256.hexdigest(b), metadata: nil, thumbnail: b, created_at: NOW)
+  end
+  (0..2).map do |k|
+    t = (Attachment.find(u(0x31 + k)).thumbnail || "").b
+    { id: u(0x31 + k), length: t.bytesize, sha256: Digest::SHA256.hexdigest(t), head: t.byteslice(0, 16).unpack1("H*") }
+  end
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
