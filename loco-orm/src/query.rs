@@ -1073,7 +1073,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -2041,7 +2041,7 @@ fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> R
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
-    type Output;
+    type Output: 'static;
     #[doc(hidden)]
     fn nodes(self, out: &mut Vec<Node>);
     #[doc(hidden)]
@@ -2116,9 +2116,13 @@ macro_rules! projection_tuples {
 
 projection_tuples!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8), (P9, I9), (P10, I10), (P11, I11), (P12, I12), (P13, I13), (P14, I14), (P15, I15), (P16, I16));
 
-fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
-    let mut index = 0;
-    P::decode(row, &mut index)
+fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
+    let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
+    std::sync::Arc::new(f)
+}
+
+fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
+    P::decode(row, index)
 }
 
 /// A grouped query waiting for its projection.
@@ -2220,16 +2224,19 @@ impl<S, M> Grouped<S, M> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
 }
 
+/// How a [`Select`] reads one row.
+pub(crate) type DecodeFn<T> = std::sync::Arc<dyn Fn(&Row, &mut usize) -> Result<T> + Send + Sync>;
+
 /// A query returning typed rows that are not whole records.
 pub struct Select<S, T> {
     ast: SelectAst,
-    decode: fn(&Row) -> Result<T>,
+    decode: DecodeFn<T>,
     _marker: PhantomData<fn() -> S>,
 }
 
@@ -2237,7 +2244,7 @@ impl<S, T> Clone for Select<S, T> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
-            decode: self.decode,
+            decode: self.decode.clone(),
             _marker: PhantomData,
         }
     }
@@ -2259,7 +2266,7 @@ impl<S, T> Select<S, T> {
         }
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -2328,7 +2335,7 @@ impl<S, T> Select<S, T> {
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
-            out.push((self.decode)(row)?);
+            out.push((self.decode)(row, &mut 0)?);
         }
         Ok(out)
     }
