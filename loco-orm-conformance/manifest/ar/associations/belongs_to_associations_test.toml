@@ -1116,7 +1116,8 @@ area = "associations"
 ruby = "test_reassigning_the_parent_id_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(stale-target)"
+status = "port"
+decision = "D1201"
 tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
@@ -1159,7 +1160,8 @@ area = "associations"
 ruby = "test_polymorphic_reassignment_of_associated_id_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(stale-target)"
+status = "port"
+decision = "D1201"
 tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
@@ -1169,7 +1171,8 @@ area = "associations"
 ruby = "test_polymorphic_reassignment_of_associated_type_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(stale-target)"
+status = "port"
+decision = "D1201"
 tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
