@@ -189,6 +189,50 @@ where
 }
 impl<X: IntoExpr> HstoreOps for X where X::Type: HstoreType {}
 
+/// The key tests and edits PostgreSQL has over an `hstore`, beyond [`HstoreOps`] (D969).
+pub trait HstoreEdit: IntoExpr
+where
+    Self::Type: HstoreType,
+{
+    /// `self ?& keys`: every key is present (an empty list is true).
+    fn has_all_keys(self, keys: &[&str]) -> Cond<Self::Scope> {
+        let node = self.into_node();
+        Cond::from_node(keys.iter().fold(Node::Const(true), |acc, k| {
+            acc.and(
+                node.clone()
+                    .binary(BinOp::Pg("?"), Node::Bind(Bind::Text((*k).to_owned()))),
+            )
+        }))
+    }
+    /// `self ?| keys`: at least one key is present (an empty list is false).
+    fn has_any_key(self, keys: &[&str]) -> Cond<Self::Scope> {
+        let node = self.into_node();
+        let mut tests = keys.iter().map(|k| {
+            node.clone()
+                .binary(BinOp::Pg("?"), Node::Bind(Bind::Text((*k).to_owned())))
+        });
+        let Some(first) = tests.next() else {
+            return Cond::from_node(Node::Const(false));
+        };
+        Cond::from_node(tests.fold(first, |acc, t| acc.or(t)))
+    }
+    /// `self || other`: the keys of `other` win. Use it in `update_all` to set keys in place.
+    fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("||"), other.operand_node().0),
+        )
+    }
+    /// `self - key`: the store without a key.
+    fn without_key(self, key: &str) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), Node::Bind(Bind::Text(key.to_owned()))),
+        )
+    }
+}
+impl<X: IntoExpr> HstoreEdit for X where X::Type: HstoreType {}
+
 #[doc(hidden)]
 pub trait Geometric: SqlType {}
 impl Geometric for Point {}

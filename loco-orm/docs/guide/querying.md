@@ -7366,3 +7366,18 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+
+## hstore keys and edits (RF, D969)
+
+On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
+(`?&`), `has_any_key(&[..])` (`?|`), `merge(other)` (`||`) and `without_key(k)` (`- k`). The last two give
+an hstore expression, so `update_all` edits keys in place; both key tests are typed `Cond`s, an empty
+list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
+`is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
+
+```rust
+Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(&db).await?;
+Store::filter(Store::name.eq("a")).change()
+    .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
+    .update_all(&db).await?;
+```
