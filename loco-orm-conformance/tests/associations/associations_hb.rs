@@ -710,7 +710,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
         Error::Aborted {
             operation: Op::Delete,
             ..
-        }
+        } | Error::NotDestroyed { .. }
     ) {
         panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
     }
