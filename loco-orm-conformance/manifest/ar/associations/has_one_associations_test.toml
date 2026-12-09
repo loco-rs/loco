@@ -133,7 +133,7 @@ ruby = "test_nullify_on_polymorphic_association"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D122"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -144,7 +144,7 @@ ruby = "test_replacing_a_polymorphic_has_one_nullifies_the_type_column"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D122"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
