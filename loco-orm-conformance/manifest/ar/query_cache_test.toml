@@ -561,9 +561,9 @@ area = "querying"
 ruby = "test_query_serialized_active_record"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "port"
-decision = "D119"
-tags = ["was:na(R13)"]
+status = "na(R13)"
+decision = "D401"
+tags = ["was:na(R13)", "was:port"]
 
 [[test]]
 id = "query_cache__test_query_serialized_string"
