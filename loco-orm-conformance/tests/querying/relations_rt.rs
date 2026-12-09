@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::Company;
 use loco_orm_conformance::ar::assoc::Contract;
 use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
-use loco_orm_conformance::models::{Author, Post};
+use loco_orm_conformance::models::{Author, Developer, Post};
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::h::Having;
@@ -930,4 +930,27 @@ async fn relations__test_relation_join_method() {
     .collect();
     let _ = post;
     check("L2414", &bodies.join(","));
+}
+
+/// `Developer.all.select { |d| d.id % 2 == 0 }`: a Rust iterator over the loaded rows is the
+/// block form (D680; was `na(R09)`).
+#[tokio::test]
+async fn relations__test_select_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Developer::query().all(&tx).await.unwrap();
+    let mut even_ids: Vec<i64> = all.iter().map(|d| *d.id.get()).filter(|id| id % 2 == 0).collect();
+    even_ids.sort_unstable();
+    check("L542", &even_ids);
+}
+
+/// `posts.count { |p| p.comments_count.even? }`: count the loaded rows with a Rust predicate
+/// (`comments_count` is an alias of `legacy_comments_count`; D680, was `na(R09)`).
+#[tokio::test]
+async fn relations__test_count_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().all(&tx).await.unwrap();
+    let even = posts.iter().filter(|p| p.legacy_comments_count.is_some_and(|n| n % 2 == 0)).count();
+    check("L1053", &even);
 }

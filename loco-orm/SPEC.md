@@ -3488,6 +3488,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 4.12.1 The result object (D250; follows §4.12)
 
 `raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+`ResultSet` also reads as Rails' `ActiveRecord::Result` (D680): `includes_column(name)`, `to_a()` / `first()` / `first_n(n)` / `last()` / `last_n(n)` / `iter()` (an `ExactSizeIterator`) over `ResultRow`s (column name to `Cast`, in column order; a repeated column name keeps its first place and its last value), `column_indexes()` (a repeated name keeps its last position), `column_types()` (only columns given a type), and `with_affected_rows(n)` / `affected_rows()`. `Clone` is `dup`.
 
 ### 10.14 The schema cache file (D250)
 

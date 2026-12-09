@@ -66,6 +66,13 @@ impl Ser for loco_orm::raw::Cast {
     }
 }
 
+impl Ser for loco_orm::raw::ResultRow {
+    /// A Ruby hash: column name to value.
+    fn ser(&self) -> Value {
+        Value::Object(self.cells().iter().map(|(k, v)| (k.clone(), v.ser())).collect())
+    }
+}
+
 impl Ser for loco_orm::raw::CastType {
     /// The Rails type class a cast type stands for.
     fn ser(&self) -> Value {

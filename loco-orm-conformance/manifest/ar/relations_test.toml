@@ -1173,7 +1173,7 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "relations__test_count_on_association_relation"

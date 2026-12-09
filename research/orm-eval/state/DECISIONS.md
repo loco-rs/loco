@@ -1744,3 +1744,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
 | D479 | AH | D575 R03 eager rows with a typed equivalent: string joined preloads, select on joined table (all_with), cpk explicit select (3 rows) | decisions/D479.md |
 | D620 | HP | R09 s–z triage slice 1: transaction state after rollback (restore id / custom key / persisted after rolled-back destroy) ported on the table as the observable; assign-nil rows and object-protocol rows stay open | decisions/D620.md |
+| D680 | EA | R09 rows in manifests q-r: 12 ported (ResultSet row-hash surface: includes_column, to_a/first/last(n), iter, column_indexes/types, affected_rows; select/count with a block), 40 stay proposed na(R09) | decisions/D680.md |

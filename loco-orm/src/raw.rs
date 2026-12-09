@@ -291,6 +291,46 @@ pub struct ResultSet {
     columns: Vec<String>,
     rows: Vec<Vec<Cast>>,
     types: Vec<Option<CastType>>,
+    affected_rows: Option<usize>,
+}
+
+/// One row of a [`ResultSet`] as Rails' row hash: column name to value, in column order.
+/// When two columns share a name the later value wins and the key keeps its first place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResultRow {
+    cells: Vec<(String, Cast)>,
+}
+
+impl ResultRow {
+    /// The column names, in order.
+    #[must_use]
+    pub fn keys(&self) -> Vec<&str> {
+        self.cells.iter().map(|(k, _)| k.as_str()).collect()
+    }
+
+    /// The value of column `name`.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&Cast> {
+        self.cells.iter().find(|(k, _)| k == name).map(|(_, v)| v)
+    }
+
+    /// Number of distinct columns.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.cells.len()
+    }
+
+    /// True when the row has no column.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    /// The `(column, value)` pairs, in order.
+    #[must_use]
+    pub fn cells(&self) -> &[(String, Cast)] {
+        &self.cells
+    }
 }
 
 impl ResultSet {
@@ -298,11 +338,96 @@ impl ResultSet {
     /// the end of `types`, is read as is).
     #[must_use]
     pub fn new(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self {
-        Self {
-            columns,
-            rows,
-            types,
+        Self { columns, rows, types, affected_rows: None }
+    }
+
+    /// Record the number of rows the statement touched (`Result.new(.., affected_rows: n)`).
+    #[must_use]
+    pub const fn with_affected_rows(mut self, n: usize) -> Self {
+        self.affected_rows = Some(n);
+        self
+    }
+
+    /// Rows the statement touched, when known.
+    #[must_use]
+    pub const fn affected_rows(&self) -> Option<usize> {
+        self.affected_rows
+    }
+
+    /// `includes_column?`: is there a column named `name`.
+    #[must_use]
+    pub fn includes_column(&self, name: &str) -> bool {
+        self.columns.iter().any(|c| c == name)
+    }
+
+    /// Column name to its position; when a name repeats, the last position (a Ruby hash).
+    #[must_use]
+    pub fn column_indexes(&self) -> Vec<(String, usize)> {
+        let mut out: Vec<(String, usize)> = Vec::new();
+        for (i, name) in self.columns.iter().enumerate() {
+            match out.iter_mut().find(|(k, _)| k == name) {
+                Some(slot) => slot.1 = i,
+                None => out.push((name.clone(), i)),
+            }
         }
+        out
+    }
+
+    /// Column name to the type it was given; a column without one is left out (Rails' `{}`).
+    #[must_use]
+    pub fn column_types(&self) -> Vec<(String, CastType)> {
+        self.columns
+            .iter()
+            .zip(&self.types)
+            .filter_map(|(c, t)| t.map(|t| (c.clone(), t)))
+            .collect()
+    }
+
+    fn row_hash(&self, row: &[Cast]) -> ResultRow {
+        let mut cells: Vec<(String, Cast)> = Vec::new();
+        for (name, value) in self.columns.iter().zip(row) {
+            match cells.iter_mut().find(|(k, _)| k == name) {
+                Some(slot) => slot.1 = value.clone(),
+                None => cells.push((name.clone(), value.clone())),
+            }
+        }
+        ResultRow { cells }
+    }
+
+    /// Every row as a row hash (`to_a`).
+    #[must_use]
+    pub fn to_a(&self) -> Vec<ResultRow> {
+        self.iter().collect()
+    }
+
+    /// Each row as a row hash (`each`); the iterator knows its length (a sized enumerator).
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = ResultRow> + '_ {
+        self.rows.iter().map(|r| self.row_hash(r))
+    }
+
+    /// The first row (`first`).
+    #[must_use]
+    pub fn first(&self) -> Option<ResultRow> {
+        self.rows.first().map(|r| self.row_hash(r))
+    }
+
+    /// The first `n` rows (`first(n)`).
+    #[must_use]
+    pub fn first_n(&self, n: usize) -> Vec<ResultRow> {
+        self.rows.iter().take(n).map(|r| self.row_hash(r)).collect()
+    }
+
+    /// The last row (`last`).
+    #[must_use]
+    pub fn last(&self) -> Option<ResultRow> {
+        self.rows.last().map(|r| self.row_hash(r))
+    }
+
+    /// The last `n` rows, in order (`last(n)`).
+    #[must_use]
+    pub fn last_n(&self, n: usize) -> Vec<ResultRow> {
+        let skip = self.rows.len().saturating_sub(n);
+        self.rows.iter().skip(skip).map(|r| self.row_hash(r)).collect()
     }
 
     /// The column names, in order.
@@ -467,6 +592,7 @@ impl SelectAll {
             columns,
             rows,
             types: Vec::new(),
+            affected_rows: None,
         })
     }
 }
