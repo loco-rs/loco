@@ -493,7 +493,7 @@ area = "attributes"
 ruby = "test_attributes_for_database"
 class = "EnumTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]

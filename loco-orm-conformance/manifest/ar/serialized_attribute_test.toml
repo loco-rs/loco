@@ -472,7 +472,7 @@ area = "attributes"
 ruby = "test_decorated_type_with_type_for_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -482,7 +482,7 @@ area = "attributes"
 ruby = "test_decorated_type_with_decorator_block"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -492,7 +492,7 @@ area = "attributes"
 ruby = "test_mutation_detection_does_not_double_serialize"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -623,7 +623,7 @@ area = "attributes"
 ruby = "test_changed_in_place_compare_serialized_representation"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]

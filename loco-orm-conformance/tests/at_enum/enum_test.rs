@@ -749,6 +749,18 @@ async fn enum__test_attribute_for_database() {
 }
 
 #[tokio::test]
+async fn enum__test_attributes_for_database() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await;
+    check("L434", &book.status.map(|s| s.as_int()));
+    let change = book
+        .change()
+        .status(BStatus::from_name("published").unwrap());
+    check("L438", &change.attribute(EBook::status).map(|s| s.as_int()));
+}
+
+#[tokio::test]
 async fn enum__test_validate_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
