@@ -7410,3 +7410,23 @@ pub struct Person {
     pub total: Option<i32>, // qty * price, filled by the database
 }
 ```
+
+## Database error classes (SA, D952)
+
+A database failure that a program handles differently from "it broke" has its own `Error` variant, so match on it rather than on message text.
+
+| Rails | `loco_orm::Error` | Retry? |
+|---|---|---|
+| `SerializationFailure` | `SerializationFailure` | yes |
+| `Deadlocked` | `Deadlock` | yes |
+| `LockWaitTimeout` | `LockTimeout` | yes |
+| `QueryCanceled` (statement timeout, `pg_cancel_backend`) | `StatementTimeout { by: Server }` | no |
+
+`Error::is_retryable()` says which; `TxOptions::retry(..)` retries them. Inside a savepoint (`tx.transaction(..)`) a failure rolls back to the savepoint only, so the outer block can handle it and go on:
+
+```rust,ignore
+let inner: Result<()> = tx.transaction(async |sp| { /* conflicting write */ Ok(()) }).await;
+if let Err(Error::SerializationFailure) = inner { /* parent transaction is still usable */ }
+```
+
+SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
