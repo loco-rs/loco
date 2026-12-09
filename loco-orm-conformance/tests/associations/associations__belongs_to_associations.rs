@@ -950,7 +950,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
 #[tokio::test]
 async fn associations__belongs_to_associations__test_natural_assignment() {
     use loco_orm_conformance::ar::assoc::{w1::WFirm, w2::BAccount};
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
     let citibank = BAccount::new().credit_limit(10).create(&tx).await.unwrap();
