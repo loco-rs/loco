@@ -1932,3 +1932,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
