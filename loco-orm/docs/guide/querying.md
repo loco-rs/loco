@@ -6579,3 +6579,6 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 (`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
 `Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
 `(String, String)` rows. `tests/mg_features.rs` runs this page (`guide_narrowed_scope`).
+
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
