@@ -873,13 +873,10 @@ pub struct DaySeries {
 /// analytics.03 gap_filled_series: a typed recursive CTE generates the days (`add_days`, D948),
 /// LEFT JOINed to the events with the filters in the ON clause; empty days give 0.
 async fn a03(db: &Db) -> Value {
-    let days = Query::<DaySeries>::recursive_cte(
-        select(val(r_start().date_naive())),
-        |d| {
-            d.filter(DaySeries::day.lt(now().date_naive()))
-                .select(add_days(DaySeries::day, 1))
-        },
-    );
+    let days = Query::<DaySeries>::recursive_cte(select(val(r_start().date_naive())), |d| {
+        d.filter(DaySeries::day.lt(now().date_naive()))
+            .select(add_days(DaySeries::day, 1))
+    });
     let rows: Vec<(Date, i64, i64)> = days
         .left_join_on::<Event, _, _>(
             date(Event::occurred_at).eq(DaySeries::day)
@@ -891,7 +888,11 @@ async fn a03(db: &Db) -> Value {
         )
         .order_by(DaySeries::day)
         .group_by(DaySeries::day)
-        .select((DaySeries::day, count_of(Event::id), count_distinct(Event::visitor_id)))
+        .select((
+            DaySeries::day,
+            count_of(Event::id),
+            count_distinct(Event::visitor_id),
+        ))
         .all(db)
         .await
         .unwrap();

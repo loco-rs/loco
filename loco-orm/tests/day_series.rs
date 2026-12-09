@@ -72,7 +72,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // A one-day series.
-    assert_eq!(guide_daily_counts(db, d(2025, 1, 30), d(2025, 1, 30)).await?.len(), 1);
+    assert_eq!(
+        guide_daily_counts(db, d(2025, 1, 30), d(2025, 1, 30))
+            .await?
+            .len(),
+        1
+    );
     Ok(())
 }
 
