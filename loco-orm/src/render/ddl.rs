@@ -340,7 +340,17 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
         parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
     }
     if let Some(generated) = &column.generated {
-        parts.push(format!("GENERATED ALWAYS AS ({generated}) STORED"));
+        let kind = match (column.generated_virtual, dialect) {
+            (false, _) => "STORED",
+            (true, Dialect::Sqlite) => "VIRTUAL",
+            (true, Dialect::Postgres) => {
+                return Err(unsupported(
+                    "a virtual generated column (use `generated`, a stored one)",
+                    dialect,
+                ));
+            }
+        };
+        parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
     if column.primary_key {
         parts.push("PRIMARY KEY".to_owned());

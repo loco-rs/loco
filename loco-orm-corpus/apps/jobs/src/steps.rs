@@ -697,7 +697,9 @@ async fn claim<E: Primary>(
             }
         }
         let attempt = j.attempts + 1;
-        let j = j
+        // Another worker claimed it between our read and write (READ COMMITTED on PG;
+        // SQLite serialises writers so this never fires there): skip it, as Ruby does.
+        let j = match j
             .change()
             .status("claimed".to_string())
             .locked_by(Some(worker.to_string()))
@@ -705,7 +707,11 @@ async fn claim<E: Primary>(
             .attempts(attempt)
             .update(db)
             .await
-            .unwrap();
+        {
+            Ok(j) => j,
+            Err(loco_orm::error::Error::Stale { .. }) => continue,
+            Err(e) => panic!("claim: {e}"),
+        };
         JobExecution::new()
             .job_id(j.id)
             .attempt(attempt)

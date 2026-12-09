@@ -767,7 +767,7 @@ STEPS["cms.42"] = lambda do
   { hits: Redirect.find(7).hits }
 end
 
-STEPS.each do |id, f|
+STEPS.sort_by { |id, _| id }.each do |id, f| # numeric order, as the Rust ALL table
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
 end

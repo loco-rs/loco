@@ -241,11 +241,13 @@ pub struct Post {
     pub author_id: Option<i64>,
     pub slug: String,
     pub title: String,
+    pub body: String,
     pub status: String,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub view_count: i64,
+    pub metadata: Option<loco_orm::Json<serde_json::Value>>,
     pub updated_at: Timestamp,
 }
 
@@ -254,10 +256,12 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub commentable_type: String,
     pub commentable_id: i64,
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<Id<Comment>>,
     pub author_name: String,
     pub status: i16,
+    pub ip_address: Option<String>,
     pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -267,6 +271,8 @@ pub struct Tag {
     pub name: String,
     pub slug: String,
     pub taggings_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -276,6 +282,7 @@ pub struct Tagging {
     pub taggable_type: String,
     pub taggable_id: i64,
     pub context: String,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -283,10 +290,14 @@ pub struct Attachment {
     pub id: Id<Attachment>,
     pub site_id: i64,
     pub filename: String,
+    pub content_type: String,
     pub byte_size: i64,
+    pub checksum: String,
     pub attachable_type: Option<String>,
     pub attachable_id: Option<i64>,
     pub thumbnail: Option<Vec<u8>>,
+    pub alt_text: Option<String>,
+    pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
@@ -346,4 +357,11 @@ pub struct PageSubtree {
     pub id: Id<Page>,
     pub path: String,
     pub depth: i32,
+}
+
+/// The reply walk of cms.35: a comment and every reply below it (a recursive CTE).
+#[model(table = "comment_thread")]
+pub struct CommentThread {
+    #[key]
+    pub id: Id<Comment>,
 }
