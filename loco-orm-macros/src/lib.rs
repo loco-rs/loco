@@ -1425,9 +1425,70 @@ struct MorphInfo {
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
     /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
     required: Option<bool>,
+    /// `id_text`: the key column is text (`varchar`) while the targets' keys are not (Rails
+    /// `t.string :resource_id` on a polymorphic reference, D415). The key is written and
+    /// compared as its text and parsed back on a read.
+    id_text: bool,
 }
 
 impl MorphInfo {
+    /// The type the key column holds for a target: the target's key, or `String` for `id_text`.
+    fn column_ty(&self, p: &Tokens, target: &Type) -> Tokens {
+        if self.id_text {
+            quote!(::std::string::String)
+        } else {
+            quote!(<#target as #p::Keyed>::Key)
+        }
+    }
+
+    /// The bind of a key held in `expr` (a place expression of the target's key type).
+    fn bind_of(&self, p: &Tokens, expr: Tokens) -> Tokens {
+        if self.id_text {
+            quote!(#p::SqlType::to_bind(&::std::string::ToString::to_string(&#expr)))
+        } else {
+            quote!(#p::SqlType::to_bind(&#expr))
+        }
+    }
+
+    /// The logical type of the key column.
+    fn logical(&self, p: &Tokens, first: &Type) -> Tokens {
+        if self.id_text {
+            quote!(#p::LogicalType::Text)
+        } else {
+            quote!(<<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL)
+        }
+    }
+
+    /// Reads the key of `target` at `index`: a required column, parsed back for `id_text`.
+    fn read_key(
+        &self,
+        p: &Tokens,
+        target: &Type,
+        index: Tokens,
+        model_name: &str,
+        id_column: &str,
+    ) -> Tokens {
+        if self.id_text {
+            quote! {{
+                let __text = #p::decode_required::<::std::string::String>(
+                    row, #index, #model_name, #id_column,
+                )?;
+                match __text.parse::<<#target as #p::Keyed>::Key>() {
+                    ::core::result::Result::Ok(__key) => __key,
+                    ::core::result::Result::Err(_) => {
+                        return ::core::result::Result::Err(#p::Error::Decode {
+                            model: #model_name,
+                            column: ::std::string::String::from(#id_column),
+                            message: ::std::format!("`{}` is not a key of `{}`", __text, <#target as #p::Model>::NAME),
+                        });
+                    }
+                }
+            }}
+        } else {
+            quote!(#p::decode_required::<<#target as #p::Keyed>::Key>(row, #index, #model_name, #id_column)?)
+        }
+    }
+
     /// The kind and key columns of the field named `column`.
     fn columns(&self, column: &str) -> (String, String) {
         (
@@ -1965,8 +2026,13 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_type = None;
     let mut foreign_key = None;
     let mut required = None;
+    let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
+            Meta::Path(path) if path.is_ident("id_text") => {
+                id_text = true;
+                continue;
+            }
             Meta::Path(path) if path.is_ident("required") => {
                 required = Some(false);
                 continue;
@@ -2068,6 +2134,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         foreign_type,
         foreign_key,
         required,
+        id_text,
     })
 }
 
@@ -3169,6 +3236,7 @@ impl<'a> Generator<'a> {
                     let (type_column, id_column) = morph.columns(&column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
+                    let id_logical = morph.logical(&p, first);
                     infos.push(quote! {
                         #p::ColumnInfo {
                             name: #type_column,
@@ -3184,7 +3252,7 @@ impl<'a> Generator<'a> {
                         #p::ColumnInfo {
                             name: #id_column,
                             field: #field_name,
-                            logical: <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                            logical: #id_logical,
                             nullable: #nullable,
                             has_default: false,
                             primary_key: false,
@@ -3195,12 +3263,14 @@ impl<'a> Generator<'a> {
                     let arms = morph.targets.iter().map(|target| {
                         let stored = &target.stored;
                         let variant = &target.variant;
-                        let target_ty = &target.ty;
-                        quote! {
-                            #stored => #key_enum::#variant(#p::decode_required::<
-                                <#target_ty as #p::Keyed>::Key,
-                            >(row, start + #id_offset, #model_name, #id_column)?)
-                        }
+                        let read = morph.read_key(
+                            &p,
+                            &target.ty,
+                            quote!(start + #id_offset),
+                            &model_name,
+                            &id_column,
+                        );
+                        quote! { #stored => #key_enum::#variant(#read) }
                     });
                     let arms: Vec<Tokens> = arms.collect();
                     let unknown = quote! {
@@ -3213,7 +3283,7 @@ impl<'a> Generator<'a> {
                         }
                     };
                     if nullable {
-                        let first_key = quote!(<#first as #p::Keyed>::Key);
+                        let first_key = morph.column_ty(&p, first);
                         decodes.push(quote! {
                             #ident: {
                                 let stored = #p::decode_nullable::<::std::string::String>(
@@ -3279,7 +3349,8 @@ impl<'a> Generator<'a> {
                     });
                     let id_arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
-                        quote! { #key_enum::#variant(id) => #p::SqlType::to_bind(id) }
+                        let bind = morph.bind_of(&p, quote!((*id)));
+                        quote! { #key_enum::#variant(id) => #bind }
                     });
                     if nullable {
                         binds.push(quote! {
@@ -3291,9 +3362,7 @@ impl<'a> Generator<'a> {
                         binds.push(quote! {
                             match &self.#ident {
                                 ::core::option::Option::Some(__morph) => match __morph { #(#id_arms,)* },
-                                ::core::option::Option::None => #p::Bind::Null(
-                                    <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                                ),
+                                ::core::option::Option::None => #p::Bind::Null(#id_logical),
                             }
                         });
                     } else {
@@ -5883,7 +5952,8 @@ impl<'a> Generator<'a> {
         let eq_arms = morph.targets.iter().map(|target| {
             let variant = &target.variant;
             let stored = &target.stored;
-            quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
+            let bind = morph.bind_of(&p, quote!(__id));
+            quote! { #key_enum::#variant(__id) => (#stored, #bind) }
         }).collect::<Vec<_>>();
         let key_lists: Vec<Ident> = (0..morph.targets.len())
             .map(|i| format_ident!("__keys_{}", i))
@@ -6914,7 +6984,8 @@ impl<'a> Generator<'a> {
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
-                        quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                        let bind = morph.bind_of(&p, quote!(id));
+                        quote! { #key_enum::#variant(id) => (#stored, #bind) }
                     });
                     quote! {
                         pub fn #ident(
@@ -6950,11 +7021,13 @@ impl<'a> Generator<'a> {
                 // An optional `#[morph_to]`: the key enum, a model key, `Some(..)` or `None`.
                 let key_enum = &morph.key_enum;
                 let first = &morph.targets[0].ty;
+                let null_logical = morph.logical(&p, first);
                 let (type_column, id_column) = morph.columns(&field.column);
                 let arms = morph.targets.iter().map(|target| {
                     let variant = &target.variant;
                     let stored = &target.stored;
-                    quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                    let bind = morph.bind_of(&p, quote!(id));
+                    quote! { #key_enum::#variant(id) => (#stored, #bind) }
                 });
                 optional.push(quote! {
                     pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(mut self, value: V) -> Self {
@@ -6976,9 +7049,7 @@ impl<'a> Generator<'a> {
                                 ));
                                 self.values.push((
                                     #id_column,
-                                    #p::Bind::Null(
-                                        <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                                    ),
+                                    #p::Bind::Null(#null_logical),
                                 ));
                             }
                         }
@@ -7561,10 +7632,12 @@ impl<'a> Generator<'a> {
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
-                        quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                        let bind = morph.bind_of(&p, quote!(id));
+                        quote! { #key_enum::#variant(id) => (#stored, #bind) }
                     });
                     if field.nullable {
                         let first = &morph.targets[0].ty;
+                        let null_logical = morph.logical(&p, first);
                         setters.push(quote! {
                             #[doc = #doc]
                             pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(self, value: V) -> Self {
@@ -7576,9 +7649,7 @@ impl<'a> Generator<'a> {
                                         Self(self.0.__morph::<#module::#ident>(stored, id))
                                     }
                                     ::core::option::Option::None => Self(
-                                        self.0.__morph_none::<#module::#ident>(
-                                            <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                                        ),
+                                        self.0.__morph_none::<#module::#ident>(#null_logical),
                                     ),
                                 }
                             }

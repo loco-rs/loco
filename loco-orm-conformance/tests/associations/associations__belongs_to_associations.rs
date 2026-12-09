@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::{
     Treasure,
 };
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrOrder};
+use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
@@ -928,10 +929,39 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
-    if gap("morph-string-key") {
-        return;
-    }
-    unreachable!("known gap: morph-string-key");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query().filter(Author::name.eq("David")).first(&tx).await.unwrap().unwrap();
+    let groucho = AhMember::query().filter(AhMember::name.eq("Groucho Marx")).first(&tx).await.unwrap().unwrap();
+    let comment = AhStrComment::query().order_by(AhStrComment::id).first(&tx).await.unwrap().unwrap();
+    let comment = comment
+        .change()
+        .author(david.id)
+        .resource(groucho.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let raw = AhStrCommentRaw::find(Id::new(*comment.id.get()), &tx).await.unwrap();
+    check("L1100", &david.id.get());
+    check("L1101", &raw.author_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::author)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1102", &loaded.author());
+    check("L1104", &groucho.id.get());
+    check("L1105", &raw.resource_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::resource)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1106", &loaded.resource());
 }
 
 #[tokio::test]
