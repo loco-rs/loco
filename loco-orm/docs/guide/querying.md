@@ -6756,3 +6756,20 @@ let cells = User::query()
 ```
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 158. Preloading a scope that reads the owner (AH, D448)
+
+```rust,ignore
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.

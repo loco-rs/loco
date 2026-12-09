@@ -492,6 +492,15 @@ impl<T> Page<T> {
     }
 }
 
+/// The select an owner's relation scope builds on a blank query of the target: what a preload
+/// compares to group owners whose scope renders equal (EP, D448).
+pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, SelectAst) {
+    (
+        Query::<R::Target>::new().ast,
+        R::owner_scope(Query::<R::Target>::new(), owner).ast,
+    )
+}
+
 impl<M: Model> Query<M, M, ()> {
     /// A query from a finished select (the batch relations of `in_batches`).
     pub(crate) fn from_ast(ast: SelectAst) -> Self {

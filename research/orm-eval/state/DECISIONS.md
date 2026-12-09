@@ -1608,6 +1608,10 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+
+## D448
+
+See `research/orm-eval/state/decisions/D448.md` (AH): a preload of an owner-dependent scope (`scope_with`) reads one statement per distinct owner scope, also when the scoped relation is the first link of a `through` (3 statements, Rails' count); no new grammar. associations_test L945, L974, L995 ported; `eager_load`/`join`/`exists` of such a relation refuse with Rails' ArgumentError text.
 | D452 | coord | Push cadence (owner, 2026-12-09): push the base after a merge batch whose items each have a unit's green targeted verify plus a clean coordinator cargo check and manifest lint; the full base verify (V0-V4) runs every ~3 h and is the KPI/status record. A full-verify failure is fixed forward on the branch. | — |
 ## D452
 
