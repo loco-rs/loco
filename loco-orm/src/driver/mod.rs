@@ -745,6 +745,14 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
+                // SQLite reports the refusal of an `ON DELETE RESTRICT` foreign key as the
+                // constraint-trigger code (1811), which sqlx does not classify as a foreign key.
+                _ if dialect == Dialect::Sqlite
+                    && code.as_deref() == Some("1811")
+                    && violation.message.starts_with("FOREIGN KEY") =>
+                {
+                    Error::ForeignKeyViolation(violation)
+                }
                 _ => by_code(code, violation.message, dialect),
             }
         }
