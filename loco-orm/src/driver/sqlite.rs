@@ -34,6 +34,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if config.read_only {
         options = options.read_only(true);
     }
+    if config.shared_cache {
+        options = options.shared_cache(true);
+    }
     if !in_memory {
         // Rails creates the missing parent directories of the database file.
         if let Some(parent) = options.get_filename().parent() {

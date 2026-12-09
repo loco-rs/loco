@@ -227,15 +227,30 @@ impl TxOptions {
         dialect: Dialect,
         default: Option<Isolation>,
         lazy: bool,
+        shared_cache: bool,
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
         match dialect {
             Dialect::Sqlite => {
-                if isolation.is_some() {
-                    return Err(Error::TransactionIsolation(
-                        "SQLite transactions are serializable; an isolation level cannot be set",
-                    ));
+                let mut setup = Vec::new();
+                let mut teardown = Vec::new();
+                match isolation {
+                    None => {}
+                    Some(Isolation::ReadUncommitted) if shared_cache => {
+                        setup.push("PRAGMA read_uncommitted = 1".to_owned());
+                        teardown.push("PRAGMA read_uncommitted = 0".to_owned());
+                    }
+                    Some(Isolation::ReadUncommitted) => {
+                        return Err(Error::TransactionIsolation(
+                            "You need to enable the shared-cache mode in order to use read_uncommitted",
+                        ));
+                    }
+                    Some(_) => {
+                        return Err(Error::TransactionIsolation(
+                            "SQLite transactions are serializable; only read_uncommitted (in shared-cache mode) can be set",
+                        ));
+                    }
                 }
                 for (set, feature) in [
                     (self.read_only, "read_only"),
@@ -254,8 +269,9 @@ impl TxOptions {
                         "BEGIN IMMEDIATE"
                     }
                     .to_owned(),
-                    setup: Vec::new(),
-                    isolation: None,
+                    setup,
+                    teardown,
+                    isolation,
                     lazy,
                 })
             }
@@ -284,6 +300,7 @@ impl TxOptions {
                 Ok(BeginPlan {
                     sql,
                     setup,
+                    teardown: Vec::new(),
                     isolation,
                     lazy,
                 })
@@ -298,6 +315,8 @@ pub(crate) struct BeginPlan {
     pub sql: String,
     /// `SET LOCAL ..`, run right after the `BEGIN`.
     pub setup: Vec<String>,
+    /// Run just before the `COMMIT` or `ROLLBACK` (SQLite `PRAGMA read_uncommitted` back to 0).
+    pub teardown: Vec<String>,
     pub isolation: Option<Isolation>,
     pub lazy: bool,
 }

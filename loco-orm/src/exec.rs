@@ -88,6 +88,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     read_only: bool,
+    shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -117,6 +118,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             read_only: false,
+            shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -273,6 +275,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn read_only(mut self, on: bool) -> Self {
         self.read_only = on;
+        self
+    }
+
+    /// Open the SQLite database in shared-cache mode (Rails `flags: SHARED_CACHE`). Only
+    /// then can a transaction ask for `Isolation::ReadUncommitted`; ignored on PostgreSQL.
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
         self
     }
 
@@ -802,6 +812,8 @@ struct DbInner {
     replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
+    /// SQLite opened in shared-cache mode.
+    shared_cache: bool,
     hooks: Arc<Hooks>,
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
@@ -1038,6 +1050,7 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             read_only: options.read_only,
+            shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1072,6 +1085,7 @@ impl Db {
                 replica,
                 clock: options.clock,
                 dialect,
+                shared_cache: options.shared_cache,
                 hooks,
                 concurrent,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
@@ -1273,7 +1287,12 @@ impl Db {
     /// its own default, and a transaction already open never changes level.
     /// `Error::TransactionIsolation` on SQLite.
     pub fn with_default_isolation(&self, level: Isolation) -> Result<Db> {
-        TxOptions::new().plan(self.inner.dialect, Some(level), true)?;
+        TxOptions::new().plan(
+            self.inner.dialect,
+            Some(level),
+            true,
+            self.inner.shared_cache,
+        )?;
         Ok(Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
@@ -1315,7 +1334,12 @@ impl Db {
     ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
-        let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
+        let plan = options.plan(
+            inner.dialect,
+            self.default_isolation,
+            lazy,
+            inner.shared_cache,
+        )?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -1488,6 +1512,12 @@ impl Db {
         if let Some(replica) = &self.inner.replica {
             replica.clear_statements().await;
         }
+    }
+
+    /// Whether the SQLite database was opened in shared-cache mode.
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// Pool counters.
@@ -2474,6 +2504,7 @@ impl Transaction<'_> {
             dialect,
             pool,
             state,
+            plan,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2525,6 +2556,13 @@ impl Transaction<'_> {
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
+        // The connection keeps what the transaction set on it (`PRAGMA read_uncommitted`):
+        // put it back before the connection returns to the pool.
+        if begun {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = match sent {
             Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
             Ok(()) => tx.commit().await,
@@ -2590,10 +2628,16 @@ impl Transaction<'_> {
             callback_error,
             events,
             state,
+            plan,
             ..
         } = self.core;
         state.store(2, Ordering::Relaxed);
-        let tx = tx.into_inner();
+        let mut tx = tx.into_inner();
+        if !tx.is_pending() {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {
