@@ -530,6 +530,45 @@ STEPS["J43"] = lambda do
     pool_ok: JobQueue.where(name: "default").exists? }
 end
 
+STEPS["J44"] = lambda do
+  next { n_a: "sqlite" } unless DIALECT == :postgres
+  locked = Queue.new
+  done = Queue.new
+  a = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      Job.transaction do
+        Job.lock.find_by!(idempotency_key: "anchor:ready-1")
+        locked << true
+        done.pop
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+  locked.pop
+  b_update = begin
+    Job.transaction do
+      Job.connection.execute("SET LOCAL lock_timeout = '200ms'")
+      find_job("anchor:ready-1").update!(priority: 5)
+    end
+    { error: nil }
+  rescue ActiveRecord::LockWaitTimeout
+    { error: "lock_timeout" }
+  end
+  anchor = find_job("anchor:ready-1")
+  other = Job.transaction do
+    q = JobQueue.find_by!(name: "default")
+    j = Job.where(queue_id: q.id, status: "ready").where("run_at <= ?", NOW)
+           .order(:priority, :run_at, :id).limit(1).lock("FOR UPDATE SKIP LOCKED").first
+    attempt = j.attempts + 1
+    j.update!(status: "claimed", locked_by: "w-skip", locked_at: NOW, attempts: attempt)
+    JobExecution.create!(job_id: j.id, attempt: attempt, worker_name: "w-skip", started_at: NOW, outcome: "running")
+    j.id != anchor.id
+  end
+  done << true
+  a.join
+  { b_update: b_update, b_skip_claimed_other: other }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
