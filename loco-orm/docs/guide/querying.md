@@ -6693,6 +6693,17 @@ let posts = Post::query()
     .await?;
 ```
 
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
+```
+
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still

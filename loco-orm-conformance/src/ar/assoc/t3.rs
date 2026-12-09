@@ -17,6 +17,8 @@ use serde_json::{json, Value};
 pub enum WhichTopic {
     #[stored("Reply")]
     Reply,
+    #[stored("BlankTopic")]
+    BlankTopic,
 }
 
 macro_rules! topic {
@@ -93,11 +95,18 @@ topic! {
     Reply, WhichTopic
 }
 
+topic! {
+    /// `BlankTopic < Topic` (`def blank? = true`; finder_test, D820).
+    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::BlankTopic], within = [Topic]))]
+    BlankTopic, WhichTopic
+}
+
 #[sti_enum(base = Topic, kind = WhichTopic, column = type_)]
 pub enum AnyTopic {
     #[base]
     Topic(Topic),
     Reply(Reply),
+    BlankTopic(BlankTopic),
 }
 
 impl Ser for AnyTopic {

@@ -1173,7 +1173,7 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "relations__test_count_on_association_relation"
@@ -2178,7 +2178,8 @@ area = "querying"
 ruby = "test_order_with_reorder_nil_removes_the_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_reverse_order_with_reorder_nil_removes_the_order"
@@ -2187,7 +2188,8 @@ area = "querying"
 ruby = "test_reverse_order_with_reorder_nil_removes_the_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_reorder_with_first"
@@ -2487,7 +2489,8 @@ area = "querying"
 ruby = "test_using_a_custom_table_affects_the_wheres"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_using_a_custom_table_with_joins_affects_the_joins"
@@ -2496,7 +2499,8 @@ area = "querying"
 ruby = "test_using_a_custom_table_with_joins_affects_the_joins"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_arel_table_respects_a_custom_table"
@@ -2505,7 +2509,8 @@ area = "querying"
 ruby = "test_arel_table_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_alias_tracker_respects_a_custom_table"
@@ -2514,7 +2519,8 @@ area = "querying"
 ruby = "test_alias_tracker_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_load"
