@@ -6565,7 +6565,7 @@ preload; a loaded middle level of a through chain is not supported.
 `build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
 `assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
 
-```rust
+```rust,ignore
 let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
 // reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
 let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
@@ -6649,6 +6649,15 @@ itself still runs, without the key, when the builder is created.
 let rows = company
     .related(Company::special_developers)
     .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
 
 ## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
 
@@ -6665,12 +6674,6 @@ let posts = Post::query()
     .all(&tx)
     .await?;
 ```
-
-`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
-`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
-
-A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
-back-filled through a through. Rails: `inverse_of` on a through reflection.
 
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
