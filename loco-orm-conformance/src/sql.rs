@@ -478,14 +478,11 @@ pub fn reason_holds(
     }
     if term_order {
         // Only the order of the top-level `AND` terms of a `WHERE` / `ON` differs (D195, D214).
-        // With `redundant-parentheses` claimed too, a parenthesised group of terms (a scope's
-        // `AND (..)` wrapper) is compared flat: the parentheses go first, then the terms move.
+        // With `redundant-parentheses` claimed too, a pure-`AND` group that stands as one term
+        // (a scope's `AND (..)` wrapper) is compared flat. A group holding an `OR` stays.
         if drop_paren {
-            let paren = |t: &Tok| matches!(t, Tok::Op(o) if o == "(" || o == ")");
-            let (r0, l0) = (rails.clone(), loco.clone());
-            rails.retain(|t| !paren(t));
-            loco.retain(|t| !paren(t));
-            if reorder_and_terms(&rails, &loco).is_none() {
+            let (r0, l0) = (drop_and_groups(&rails), drop_and_groups(&loco));
+            if reorder_and_terms(&r0, &l0).is_some() {
                 rails = r0;
                 loco = l0;
             }
@@ -1514,6 +1511,21 @@ mod tests {
         assert!(re("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"));
     }
 
+    /// `on-term-order` with `redundant-parentheses` flattens a pure-`AND` group only.
+    #[test]
+    fn and_groups_flatten_but_or_groups_do_not() {
+        let holds = |r: &str, l: &str| {
+            reason_holds("redundant-parentheses+on-term-order", &tokens(r), &tokens(l), &[], false, S)
+        };
+        assert_eq!(
+            holds("SELECT 1 WHERE y = 2 AND z = 3 AND x = 1", "SELECT 1 WHERE x = 1 AND (y = 2 AND z = 3)"),
+            Some(true)
+        );
+        assert_eq!(
+            holds("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE a = 1 OR (b = 2 AND c = 3)"),
+            Some(false)
+        );
+    }
 
     #[test]
     fn normalises_quotes_case_and_placeholders() {
@@ -2210,6 +2222,38 @@ fn term_key(term: &[Tok]) -> Vec<Tok> {
         })
         .collect()
 }
+
+/// `toks` without the parentheses of each group that is only `AND` terms: one that follows
+/// `ON`, `WHERE`, `AND` or `(` and holds no `OR` at its own depth. Any other group stays.
+fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
+    let is = |t: &Tok, w: &str| matches!(t, Tok::Word(x) if x == w);
+    let mut drop = vec![false; toks.len()];
+    let mut open: Vec<(usize, bool, bool)> = Vec::new(); // (index, may drop, saw OR)
+    for (i, t) in toks.iter().enumerate() {
+        match t {
+            Tok::Op(o) if o == "(" => {
+                let after = i > 0 && (is(&toks[i - 1], "ON") || is(&toks[i - 1], "WHERE") || is(&toks[i - 1], "AND"));
+                open.push((i, after, false));
+            }
+            Tok::Op(o) if o == ")" => {
+                if let Some((at, may, or)) = open.pop() {
+                    if may && !or {
+                        drop[at] = true;
+                        drop[i] = true;
+                    }
+                }
+            }
+            t if is(t, "OR") => {
+                if let Some(top) = open.last_mut() {
+                    top.2 = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    toks.iter().zip(&drop).filter(|(_, d)| !**d).map(|(t, _)| t.clone()).collect()
+}
+
 
 /// `rails` with the `AND` terms of each `WHERE` / `ON` put in the order `loco` has them; `None`
 /// unless every condition holds the same terms (literals read as placeholders) in both.
