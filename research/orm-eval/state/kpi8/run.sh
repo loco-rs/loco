@@ -52,6 +52,8 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
     pkill -f "$CARGO_TARGET_DIR/debug/deps" 2>/dev/null
     hung="$(grep -E 'has been running for over' "$log" | head -1)"
     echo "TIMEOUT: ${hung:-stage timed out after ${STAGE_TIMEOUT:-${KPI8_TIMEOUT:-1500}}s}" >>"$log"
+    # a timeout while still compiling (no test binary ever started) says nothing about the tests
+    if ! grep -qE '^\s+Running |^test result' "$log"; then echo "INCONCLUSIVE: build did not finish" >>"$log"; return 3; fi
     return 1
   fi
   [ $rc -eq 0 ] && return 0
@@ -116,7 +118,7 @@ for c in "${classes[@]}"; do
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
   git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
   status=missed; caught=false; ff=""; stage=""
-  deadline=$((SECONDS+${KPI8_BUDGET:-300})); export DEADLINE=$deadline
+  deadline=$((SECONDS+${KPI8_BUDGET:-900})); export DEADLINE=$deadline
   left() { local l=$((deadline-SECONDS)); [ $l -lt 20 ] && l=20; echo $l; }
   if [ -n "${KPI8_FAST:-}" ]; then
     cfiles="$(grep -m1 '^+++ ' "$p" | sed 's#^+++ b/##')"
@@ -134,12 +136,14 @@ for c in "${classes[@]}"; do
   rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
+  elif [ "$rc1" = 3 ]; then status=invalid; stage=loco-orm; ff="inconclusive: build did not finish"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
   else
     ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; [ -n "${KPI8_FAST:-}" ] && unset STAGE_TIMEOUT; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
+    elif [ "$rc2" = 3 ]; then status=invalid; stage=conformance; ff="inconclusive: conformance build did not finish in the budget"
     elif [ "$rc2" != 0 ]; then status=invalid; stage=conformance; ff="unexpected exit $rc2"; fi
   fi
   git -C "$WT" checkout -q -- . 
