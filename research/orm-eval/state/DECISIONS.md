@@ -4,6 +4,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1002 | ST | `PoolSettings`: typed pool keys with Rails defaults and per-key nil/false/0/-1 meanings, applied to `ConnectOptions`; `keepalive` maps to `test_before_acquire` (no timer in the driver) | decisions/D1002.md |
+| D1001 | ST | `DatabaseUrl` / `DatabaseConfigs`: typed connection URL parse, merge and per-environment resolve; the URL is passed as a value, never read from the environment | decisions/D1001.md |
+| D1000 | ST | `preventing_writes()` guard: Rails `while_preventing_writes` as a value (`PreventWrites` executor wrapper), writes are `Error::ReadOnly`; no thread-local state | decisions/D1000.md |
 | D1 | The ORM is three new workspace crates, not a module of `loco-rs`. | Verify cycles stay cheap: measured cold test build plus lib tests of `loco-rs` is 325 s and cold clippy 105 s (`S/baseline/REPORT.md`). It also prevents the coupling that made Laravel-Rust's database crate inextricable (`E/laravel/REPORT.md` §5). |
 | D2 | No Sea-ORM coexistence. `loco-rs` is untouched until wave W6, then switches in one wave. | Backwards compatibility is not required. |
 | D3 | Expected values come from the real Rails suite, run under a recording plugin, and Rust tests look them up by key. Agents never write an expected value. | This is the trust core (§5). |
@@ -1753,10 +1756,14 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D761 | IN | D575 R15/R16 re-triage: 5 insert_all `*_without_unpersisted_records_has_no_deprecation` + `count_with_no_parameters_isnt_deprecated` -> port; 2 raw index-hint rows -> deferred(raw-from) | decisions/D761.md |
 | D762 | IN | KPI 14 round: new seeded query generator (`loco-orm/tests/qgen_kpi14.rs`), 600+ trees/dialect x several seeds, SQLite vs PG + logical invariants all agree; only mismatch = default NULL ordering (dialect, `nulls_first/last` exists); AR leg skipped (no traces) | decisions/D762.md |
 | D763 | IN | KPI 14 AR leg run live: qgen dumps seeded trees as JSON, Ruby/Arel (Rails 8.1.4.1) rebuilds them on sqlite+pg, diff vs loco: 4200 (tree,dialect) pairs, 0 diffs | decisions/D763.md |
+| D764 | IN | KPI 14 AR leg extended: grouped count/sum/min/max + explicit nulls_first/last ordering vs live ActiveRecord, seeds default+777, 4200 pairs, 0 diffs | decisions/D764.md |
+| D765 | IN | KPI 17 perf vs raw sqlx (loco-orm/benches/kpi17.rs): 6 ops x sqlite/pg, ratios 1.00-1.25; only sqlite insert_many of 1000 over 1.5x (1.52, pg 1.43), per-row Bind/coercion cost, flagged | decisions/D765.md |
+| D766 | IN | insert_many(1000): render moves binds (insert_owned), sqlite 1.52 -> 1.18; pg stays 1.3-1.47 because D145 COPY runs at 1000 rows (nocopy 1.00-1.23); threshold left to parent | decisions/D766.md |
 | D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
+| D721 | CW | D575 R01/R02 re-triage, batch 1: 11 traced rows flip na -> compile-fail (missing/invalid finder names, find_by_id large literal, lazy-read raises on habtm/unloaded relation, scope not on another model) | decisions/D721.md |
 | D800 | BE | `filter-attributes-inherit`: inherited_test `test_super_before/after_filter_attributes` deferred (coordinator ruling) — a model's `filter_attributes` is not inherited by STI kinds; gap in GAPS-PP |
 | D801 | BE | `with-lock-joinable`: locking_test `test_with_lock_configures_transaction` deferred (coordinator ruling) — `TxOptions` has no `joinable`/`requires_new`; gap in GAPS-PP |
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
@@ -1777,9 +1784,11 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D687 | EA | top-level connection/fixture triage (290 rows) + json_test ports (5 port, 2 deferred) | decisions/D687.md |
 | D688 | EA | adapter-feature file triage, final slice (385 rows); no untriaged row left | decisions/D688.md |
 | D860 | AG | R09 n–p re-triage: 2 persistence rows ported (destroyed?/persisted? as row presence); rest proposed to stay n/a(R09) | decisions/D860.md |
+| D722 | CW | Query::create scope values win over new() initial defaults (fixes named_scoping L456 after D740) | decisions/D722.md |
 | D602 | AR | R12 batch 9: postgres bindparam_increments ported; distinct/distinct_on stay na(R12) (bare SelectCore, no typed form); repaired JoinAst literals after base merge (lateral/right) |
 | D603 | AR | R12 batch 10: select_manager where_sql x2 and from_chains ported (bind-vs-literal equivalences); rest stay na(R12) with reasons |
 | D840 | AH | D575 R03 string-join rows with a typed alias/left join: user_supplied_joins_order, eager_load_with_string_joins, left_outer_joins_with_string_join (3 rows); 3 proposed n/a under D118 | decisions/D840.md |
+| D767 | IN | copy_threshold default 1000→5000 (kpi17 PG insert_many(1000) 1.33–1.47→1.04); COPY column types cached per table, cleared by clear_schema_cache/migrate | decisions/D767.md |
 | D622 | HP | `TransactionState` {Open, Committed, RolledBack} + `Transaction::state()` / `handle()` (`TransactionHandle` outlives commit/rollback); ports transaction_open, blank, state_from_rollback/commit; record.transaction_state() and mark_state rows deferred D205 | decisions/D622.md |
 | D841 | AH | D575 R03 join_model eager_load_has_many_through_has_many (1 row) + records the n/a rulings for has_many_through/has_one/cascaded rows; 6 join_model rows proposed n/a | decisions/D841.md |
 | D842 | AH | D575 R03 associations sweep complete: no new ports; eager L1092/L1365/L1501 and has_many L828/L873/L887 proposed n/a under D118 | decisions/D842.md |
@@ -1788,6 +1797,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
 | D783 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D783.md |
+| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
 D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
 | D625 | HP | D575 re-triage of na(R13)/na(R07) approved by the coordinator: 7 groups stay na with their codes (schema_dumper datetime-type rows move to na(R15)), s* R09 leftovers stay na(R09); per_thread and structural_compatibility ported (D623/D624) | decisions/D625.md |
@@ -1795,12 +1805,32 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 | D627 | HP | A connection lost under a statement of an open transaction reports `ConnectionLost{InTransaction}` (was BeforeSend/AutocommitWrite); found by D626 | decisions/D627.md |
 | D689 | EA | na(R17) re-triage of traced files (570 rows audited); first ports batch: 21 rows flipped to port | decisions/D689.md |
 | D604 | AR | D575 R04 in a–m: 61 rows read (73 R04 rows have traces, 13 adapters rows none); 0 ported, all proposed n/a (string/untyped input, before_type_cast, type registry, no-rounding decimal); 6 sqlite3 quoting rows have a typed form but need a trace | decisions/D604.md |
-| D721 | CW | D575 R01/R02 re-triage, batch 1: 11 traced rows flip na -> compile-fail (missing/invalid finder names, find_by_id large literal, lazy-read raises on habtm/unloaded relation, scope not on another model) | decisions/D721.md |
 | D628 | HP | KPI 15: in-process fault proxy (loco-orm/tests/faultproxy) and seven proxy scenarios (cut during COMMIT both ways, mid statement, mid autocommit write, mid read, restart, delay) in kpi15_proxy.rs; blackhole deferred(client_deadline) | decisions/D628.md |
 | D690 | EA | na(R17) re-triage of traced files (570 rows audited); ports batches: 24 rows flipped to port | decisions/D690.md |
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
+| D640 | SX | KPI 13 jobs: timestamp text spelling normalised in corpus_diff; AR insert_all clock set explicitly (intentional, harness-side) | decisions/D640.md |
+| D702 | CB | KPI 13 analytics slice 1 (7/49 steps agree, A02 deferred(date-functions)) + KPI 8 fast mode in run.sh | decisions/D702.md |
+| D741 | MG | `Model::new_from(&record)` leaves out the lock version, as it leaves out the key and the managed timestamps, and starts from `column_defaults()`: a copy begins at the lock's default and its `changes()` has no lock entry. Fixture `ar::LockedCar` (cars with `#[lock_version]`, `initial = 0`). Unlocks dup test_dup_locking_column_is_cleared, test_dup_locking_column_is_not_dirty | decisions/D741.md |
+| D742 | MG | The readonly marker is not a missing feature: `Query::readonly()` / `Readonly<M>` exist (D219). A draft has no readonly state, so dup `test_not_readonly` is ported as "the copy's `create` does not fail". `test_is_readonly` stays na(R09): Rails keeps the flag on `dup`, D219 makes the copy of a `Readonly<M>` writable on purpose, so the oracle's `true` is a decided divergence | decisions/D742.md |
+D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
+| D847 | AH | typed `%` / Rem operator in the expression DSL; calculations L402 ported | decisions/D847.md |
+| D848 | AH | KPI 6 no-Ruby-idioms scan: 0 leaks/dyn-any/ambient/unwrap; rulings needed for MorphLoaded Deref, 10 str-name, 12 expect | decisions/D848.md |
+| D629 | HP | `ConnectOptions::client_timeout(Duration)` (PG, default off, SQLite Unsupported): bounds each statement, commit and rollback; expiry returns `ConnectionLost{phase}` (deviation from `Timeout{Client}`, to match faults.toml) and discards the connection; per-query override not built | decisions/D629.md |
+| D588 | coord | KPI 6 (D848) scan rulings applied to scripts/orm/api_scan.py: str-name skips 8 more output-only fields (Error.association/relation/table, ErrorKind.relation, AssociationUse.association, UseContext.association, KeyLookup.columns, RuleInfo.column), the raw:: module (result column names by definition) and Messages::nested_attribute_name (i18n key); deref skips MorphLoaded (no query, transparent access to a loaded record). Production .expect() on stated invariants accepted. Unguided items go to guide coverage |
+| D587 | coord | KPI 13 corpus: the loco side of every step uses the typed loco-orm API; raw::query only where no typed form exists, recorded as a gap and counted deferred(<feature>), never agree (same SQL text on both sides tests nothing). corpus_diff.py lives at loco-orm-corpus/scripts/ |
+| D641 | SX | KPI 13 jobs: SQLite RESTRICT FK failure (code 1811) mapped to `foreign_key_violation` in `driver::by_code` (Loco defect, fixed with test); J37 Ruby rescue-outside-savepoint fix; J26 json-path-filter deferred | decisions/D641.md |
+D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
+| D630 | HP | KPI 15: the remaining conn.blackhole scenarios (streamed read, preload, savepoint, COMMIT, migration) in kpi15_proxy; streamed read between batches ends as PoolTimeout (reconnect blocked until acquire_timeout), accepted alongside ConnectionLost | decisions/D630.md |
+| D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
+| D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
+| D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
+D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
+D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
+D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
+| D605 | AR | ui probes stable under default and --all-features: guide_bookstore gated off under `cfg(trybuild)`; 25 stale stderr (D566 Within impls, fmt reflow) re-recorded after reading each diff; first-error-line audit lists the generic E0308 probes | decisions/D605.md |
+| D631 | HP | client_timeout also bounds the reconnect after a failed release ping (per-pool lost flag, PG acquire raced against one more deadline); the streamed-read blackhole now ends exactly as ConnectionLost{BeforeSend}; PgOpts is Clone | decisions/D631.md |
 | D900 | CM | cms corpus app harness conventions: six-digit time patch in run.rb, blob rendering in corpus_diff.py canon, one step per diff run, raw-SQL steps | decisions/D900.md |
 | D901 | CM | SQLite ON DELETE RESTRICT refusal (code 1811) maps to ForeignKeyViolation; found by cms.28; test on both dialects | decisions/D901.md |
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
@@ -1808,3 +1838,44 @@ D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 
 | D904 | CM | `update_all` bumps `#[lock_version]` by default (Rails hash form, matches the code); new `Changes::keep_version()` is the typed form of Rails' string `update_all("hits = hits + 1")` that leaves the version alone; SPEC 6.5 and basics.md corrected; test cm_update_all_expr on SQLite+PG | decisions/D904.md |
 | D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
 | D905 | CM | `JsonPath::bool_at` (JSON boolean at a path; NULL unless `true`/`false`; SQLite json_type guard, PG jsonb_typeof boolean); cms.09 featured flag; test cm_json_bool on SQLite+PG | decisions/D905.md |
+| D852 | AH | guide coverage batch 3: migrate::* constraints/reflection/DatabaseTasks written into migrations §8a (unguided 216 → 143) | decisions/D852.md |
+| D853 | AH | guide coverage batch 4: exec/query_logs/raw/types/coded written into basics §21, 4 plumbing items #[doc(hidden)] (unguided 143 → 97) | decisions/D853.md |
+| D854 | AH | guide coverage batch 5: expr/filter/insert_select written into querying §172, 2 bound traits #[doc(hidden)] (unguided 97 → 79) | decisions/D854.md |
+| D855 | AH | guide coverage batch 6: upsert/integration/load/model/password/rails_time written into basics §22, 5 sealed-bound items #[doc(hidden)] (unguided 79 → 36, all query::) | decisions/D855.md |
+| D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
+| D723 | CW | D575 R01/R02 batch 2: inverse_associations 611/619 na(R01) -> deferred(inverse-on-related-find); rest proposed n/a to coordinator (see D721.md) | decisions/D721.md |
+| D724 | CW | D575 R01/R02 remaining 50 rows: coordinator ruling applied (21 na(R09), 29 na(R17), 9 stay na(R01)) | decisions/D724.md |
+| D920 | CO | KPI 13 commerce corpus app: 43 steps agree on output; steps 21/23 table dump differs only by race-winner identity; 31/33 n/a on SQLite | decisions/D920.md |
+
+## D940
+KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` titles of saas.28 (and the saas.46 hash does the same). Which task takes which issue number is decided by the lock, so only the numbers are comparable. saas.42 uses raw SQL (see GAPS-PP `update-without-touch`).
+| D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |
+D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
+D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
+| D691 | EA | na(R03) n–z re-triage: 5 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
+| D785 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D785.md |
+| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
+| D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
+| D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
+| D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
+| D632 | HP | KPI 12: maturity/tools/report.py joins a test log with maturity/tags.toml and the applicable cells into traces, report and work queue (first report 1-way 31/303, 2-way 77/7650); kpi15_proxy tests get one table each | decisions/D632.md |
+
+## D941
+
+SA: typed `date()` helper (`Func::Date`: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL), used by saas.20 in place of `raw::query`. Tests: `render::expr::tests::date_function_is_pinned_per_dialect`, `tests/date_fn.rs` (SQLite + PG). Guide §172. Correction to D940: the "no typed update without `updated_at`" gap does not exist; `change().no_touch().update_all` already skips the stamp, so saas.42 is typed too (`tests/no_touch_expr.rs` covers an expression setter on SQLite + PG; guide §173). Remaining raw use: saas.39 NULL into a NOT NULL column (gap: `null-into-not-null`, deferred).
+
+| D941 | SA | typed date() helper; update-without-touch already existed | decisions/D941.md |
+
+## D942
+
+SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON condition) already existed (D247); the real gap was that `coalesce` over a left-joined column still projects `Option<T>`. Added `sql::coalesce_joined(expr, fallback)` (scope `Agg<_>`, NotNull). `tests/join_derived_agg.rs` runs the commerce.02 shape (join inside the subquery, `SUM(a - b)`, `GROUP BY`, 0 when none) on SQLite and PG. Guide: "Left join a subquery, read its column without `Option`".
+
+| D942 | SA | left_join_derived existed; added coalesce_joined | decisions/D942.md |
+
+## D943
+
+SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
+
+| D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
+| D790 | SR | generated columns on the model: #[column(generated)] read-only; generated_virtual migration (SQLite, PG Unsupported) | decisions/D790.md |
+| D791 | SR | expression collation sql::collate(expr, Collation) (Node::Collate) | decisions/D791.md |

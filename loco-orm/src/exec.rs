@@ -33,8 +33,8 @@ mod tx_options;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
-pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
@@ -90,6 +90,7 @@ pub struct ConnectOptions {
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
+    client_timeout: Option<Duration>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -117,6 +118,7 @@ impl ConnectOptions {
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
+            client_timeout: None,
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -143,7 +145,9 @@ impl ConnectOptions {
                 }
             }
             Dialect::Sqlite => {
-                if self.copy_threshold.is_some() {
+                if self.client_timeout.is_some() {
+                    Some("client_timeout")
+                } else if self.copy_threshold.is_some() {
                     Some("copy_threshold")
                 } else if self.statement_timeout.is_some() {
                     Some("statement_timeout")
@@ -280,9 +284,23 @@ impl ConnectOptions {
         self
     }
 
+    /// PostgreSQL: end any statement round-trip that takes longer than `d` with
+    /// `Error::ConnectionLost` and discard its connection instead of returning it to the pool,
+    /// so a blackholed network ends by this deadline and never by waiting for TCP (D629).
+    /// The phase says what is known: a read or a statement that never reached a transaction
+    /// is `BeforeSend` (retryable), a statement inside a transaction is `InTransaction`
+    /// (retry the block), an autocommit write is `AutocommitWrite` (outcome unknown). Off by
+    /// default. Unlike `statement_timeout` (the server stops the statement) this also covers a
+    /// server that cannot answer. `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub const fn client_timeout(mut self, d: Duration) -> Self {
+        self.client_timeout = Some(d);
+        self
+    }
+
     /// PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
     /// no `ON CONFLICT`) of at least this many rows through `COPY FROM STDIN` (default
-    /// 1000; `None` never). The stored rows, the row count and the constraint errors are
+    /// 5000; `None` never). The stored rows, the row count and the constraint errors are
     /// the same; the statement event still reports the `INSERT`. `COPY` is refused by
     /// tables under row-level security, and PostgreSQL rules on `INSERT` do not run:
     /// turn it off for such tables. `Error::Unsupported` on SQLite.
@@ -415,6 +433,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Whether a [`Suppressed`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`PreventWrites`] guard is over this executor (Rails `preventing_writes?`).
+    #[doc(hidden)]
+    fn __preventing_writes(&self) -> bool {
         false
     }
 
@@ -983,7 +1006,8 @@ impl Db {
             pragmas: options.pragmas,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
-            copy_threshold: options.copy_threshold.unwrap_or(Some(1000)),
+            copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
+            client_timeout: options.client_timeout,
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
@@ -1411,6 +1435,7 @@ impl Db {
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
+        self.inner.pool.clear_copy_types();
     }
 
     /// The statements this pool has sent, least recently used first (Rails'
@@ -2805,6 +2830,7 @@ impl Savepoint<'_> {
 }
 
 /// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+#[doc(hidden)]
 pub trait QueuesCommit {
     /// Run `f` after the work of this block is committed (dropped on a rollback).
     #[doc(hidden)]

@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,
@@ -53,6 +55,9 @@ pub enum Func {
     Least,
     Lower,
     Upper,
+    RTrim,
+    LTrim,
+    Trim,
     Length,
     Abs,
     /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
@@ -62,6 +67,8 @@ pub enum Func {
     JsonTextAt,
     /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
     JsonBoolAt,
+    /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
+    Date,
     RowNumber,
     Rank,
     DenseRank,
@@ -69,6 +76,8 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// `later - earlier` in whole days (two arguments).
+    DaysBetween,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
@@ -227,6 +236,8 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
+    /// `expr COLLATE collation` (an expression collation, D791).
+    Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
     /// `"table".*`: every column of a table whose model the statement has not got; a reader

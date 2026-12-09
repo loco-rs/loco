@@ -348,17 +348,23 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
 /// Execute the statements of a bulk write; more than one on a pool run in a transaction of
 /// its own (D87, D157).
 pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Result<u64> {
-    async fn go<X: Executor>(asts: &[InsertAst], db: &X) -> Result<u64> {
+    async fn go<X: Executor>(asts: Vec<InsertAst>, db: &X) -> Result<u64> {
         let dialect = db.dialect();
         let mut n = 0;
         for ast in asts {
-            n += db.__execute(crate::render::insert(ast, dialect)?).await?;
+            n += db
+                .__execute(crate::render::insert_owned(ast, dialect)?)
+                .await?;
         }
         Ok(n)
     }
     match db.__bulk_pool() {
-        Some(pool) if asts.len() > 1 => pool.transaction(async |tx| go(&asts, tx).await).await,
-        _ => go(&asts, db).await,
+        // The transaction body may run again on a retry, so it renders from a copy.
+        Some(pool) if asts.len() > 1 => {
+            pool.transaction(async |tx| go(asts.clone(), tx).await)
+                .await
+        }
+        _ => go(asts, db).await,
     }
 }
 
@@ -3042,6 +3048,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     message = "`{Self}` is not a list of timestamp columns of `{M}`",
     label = "`touch_columns` takes one column, or a tuple of columns, of `{M}` that are `Timestamp` or `NaiveDateTime`"
 )]
+#[doc(hidden)]
 pub trait StampColumns<M: Model> {
     /// The column names.
     #[doc(hidden)]

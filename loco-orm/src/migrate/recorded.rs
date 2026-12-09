@@ -85,6 +85,7 @@ pub struct ColumnSpec {
     pub check: Option<String>,
     pub comment: Option<String>,
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 impl ColumnSpec {
@@ -104,6 +105,7 @@ impl ColumnSpec {
             check: def.check.clone(),
             comment: def.comment.clone(),
             generated: def.generated.clone(),
+            generated_virtual: def.generated_virtual,
         }
     }
 }
