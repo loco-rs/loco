@@ -264,3 +264,51 @@ dialect = "postgres"
 reason = "bind-vs-literal"
 rails = 'INSERT INTO "users" ( "id" ) VALUES ( 1 )'
 loco = 'INSERT INTO "users" ( "id" ) VALUES ( ? )'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_responds_to_join"
+key = "L542"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_responds_to_join"
+key = "L542"
+dialect = "postgres"
+reason = "empty-projection+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_a_class"
+key = "L557"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_a_class"
+key = "L557"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_outer_join_responds_to_join"
+key = "L619"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_outer_join_responds_to_join"
+key = "L619"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'

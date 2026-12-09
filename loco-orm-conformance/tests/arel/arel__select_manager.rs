@@ -306,3 +306,37 @@ async fn arel__select_manager__test_offset_should_remove_an_offset() {
     rows.expect("query");
     check_sql("L206", &sql);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_join_responds_to_join() {
+    let cx = Cx::arel().await;
+    // Rails projects nothing (`SELECT FROM`); a typed select names a column of the table.
+    let q = User::query()
+        .join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L542", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_join_takes_a_class() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L557", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_outer_join_responds_to_join() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L619", &sql);
+}
