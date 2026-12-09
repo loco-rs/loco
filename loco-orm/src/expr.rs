@@ -2072,7 +2072,6 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
             None => groups.push((kind, id.into_iter().collect())),
         }
     }
-    let table = <P::Model as Model>::TABLE;
     let mut terms = groups.into_iter().map(|(stored, mut ids)| {
         let key = morph_id_node::<P>();
         let Some(stored) = stored else {
