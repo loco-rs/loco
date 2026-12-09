@@ -5924,13 +5924,6 @@ impl<'a> Generator<'a> {
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
                 quote!(#p::PolymorphicInverse)
             } else if let Some(inverse) = &relation.inverse_of {
-                if relation.through.is_some() {
-                    return Err(Error::new(
-                        inverse.span(),
-                        "`inverse_of` does not combine with `through`: a through relation has \
-                         no single row to hand back (D110)",
-                    ));
-                }
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
                         inverse.span(),
@@ -5940,7 +5933,11 @@ impl<'a> Generator<'a> {
                 checks.push(quote! {
                     #p::check_inverse::<#name, #target_module::#inverse>();
                 });
-                quote!(#p::InverseOf<#target_module::#inverse>)
+                if relation.through.is_some() {
+                    quote!(#p::InfoInverseOf<#target_module::#inverse>)
+                } else {
+                    quote!(#p::InverseOf<#target_module::#inverse>)
+                }
             } else {
                 quote!(#p::NoInverse)
             };
@@ -8667,6 +8664,11 @@ impl<'a> Generator<'a> {
                     /// Whether it changes the relation's link (`parent_changed?`).
                     pub fn association_changed<R: #p::Relation<Source = #model>>(&self, relation: R) -> bool {
                         self.0.association_changed(relation)
+                    }
+
+                    /// Whether it changes the polymorphic reference `field` (`author_changed?`).
+                    pub fn morph_changed<P: #p::Morph<Model = #model>>(&self, field: P) -> bool {
+                        self.0.morph_changed(field)
                     }
 
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).

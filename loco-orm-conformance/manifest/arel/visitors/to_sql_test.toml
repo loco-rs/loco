@@ -1216,7 +1216,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Cte handles CTEs with a MATERIALIZED modifier"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(cte-materialized)"
+status = "port"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
@@ -1226,7 +1226,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Cte handles CTEs with a NOT MATERIALIZED modifier"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(cte-materialized)"
+status = "port"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
