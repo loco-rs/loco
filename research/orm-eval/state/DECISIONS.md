@@ -1721,3 +1721,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D567 | AR | select-with-loads: `Query::all_with(projection, db)` answers `(record, value)` for an `eager_load` query | decisions/D567.md |
 | D527 | EA | eager-load-self-join closed: `eager_load` plus one `eager_load_as` per self-joined link under a limit over a has_many (no new API); L1020 limited-ids SQL compare waits on `oracle-join-alias-qualifier` | decisions/D527.md |
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D538 | SX | `named-window`: `Query::window`, `Window::named`/`named_unquoted`, single-bound `Frame::*_from`, `Query::bare_select` render Arel's WINDOW / OVER name / bare SELECT text | decisions/D538.md |

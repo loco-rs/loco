@@ -1563,17 +1563,43 @@ impl Bound {
 pub struct Frame {
     unit: FrameUnit,
     start: Bound,
-    end: Bound,
+    /// `None`: the frame is just `unit start` (`ROWS 5 PRECEDING`), which runs to the current row.
+    end: Option<Bound>,
 }
 
 impl Frame {
+    const fn end_ast(self) -> Option<FrameBound> {
+        match self.end {
+            Some(end) => Some(end.ast()),
+            None => None,
+        }
+    }
+
+    /// `ROWS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn rows_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Rows, start, end: None }
+    }
+
+    /// `RANGE start`: from `start` to the current row.
+    #[must_use]
+    pub const fn range_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Range, start, end: None }
+    }
+
+    /// `GROUPS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn groups_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Groups, start, end: None }
+    }
+
     /// `ROWS BETWEEN start AND end`: bounds count rows.
     #[must_use]
     pub const fn rows(start: Bound, end: Bound) -> Self {
         Self {
             unit: FrameUnit::Rows,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1584,7 +1610,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Range,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1594,7 +1620,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Groups,
             start,
-            end,
+            end: Some(end),
         }
     }
 }
@@ -1656,8 +1682,37 @@ impl<S> Window<S> {
     /// from the start of the partition through the current row and its ties.
     #[must_use]
     pub const fn frame(mut self, frame: Frame) -> Self {
-        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end.ast()));
+        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end_ast()));
         self
+    }
+
+    /// A reference to a window the query defines with `window(name, ..)`: `OVER "name"`.
+    #[must_use]
+    pub fn named(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, true)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    /// Like [`Window::named`], with the name written as given instead of quoted: `OVER name`
+    /// (Arel's `over(Arel.sql("name"))`).
+    #[must_use]
+    pub fn named_unquoted(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, false)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    pub(crate) fn into_ast(self) -> WindowAst {
+        self.ast
     }
 }
 

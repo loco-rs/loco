@@ -107,7 +107,11 @@ pub enum FrameBound {
 pub struct WindowAst {
     pub partition: Vec<Node>,
     pub order: Vec<OrderAst>,
-    pub frame: Option<(FrameUnit, FrameBound, FrameBound)>,
+    /// `unit start` (no end: `ROWS 5 PRECEDING`) or `unit BETWEEN start AND end`.
+    pub frame: Option<(FrameUnit, FrameBound, Option<FrameBound>)>,
+    /// A reference to a window the select defines (`OVER "w"`); the `bool` is whether the name
+    /// is written as an identifier (quoted) or as given. When set, the other fields are unused.
+    pub named: Option<(&'static str, bool)>,
 }
 
 /// Which multi-dimensional grouping a [`Node::Grouping`] is.
@@ -651,10 +655,14 @@ pub struct SelectAst {
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
     pub columns: Vec<Node>,
+    /// The select has no projection at all (Arel's `SELECT FROM ..`): `columns` is not read.
+    pub bare: bool,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
     pub group_by: Vec<Node>,
     pub having: Option<Node>,
+    /// `WINDOW "name" AS (..)` definitions, in the order given (D538).
+    pub windows: Vec<(&'static str, WindowAst)>,
     pub order: Vec<OrderAst>,
     pub limit: Option<u64>,
     pub offset: Option<u64>,
@@ -783,10 +791,12 @@ impl SelectAst {
             from: None,
             from_table: None,
             columns,
+            bare: false,
             joins: Vec::new(),
             filter: None,
             group_by: Vec::new(),
             having: None,
+            windows: Vec::new(),
             order: Vec::new(),
             limit: None,
             offset: None,
