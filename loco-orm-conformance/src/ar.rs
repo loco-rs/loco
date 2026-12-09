@@ -410,6 +410,8 @@ pub mod assoc {
     pub mod a3;
     /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
     pub mod hb;
+    /// Unit MG (D458): scopes that narrow the select list (`src/ar/assoc/mg.rs`).
+    pub mod mg;
     pub mod a5;
     /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
     pub mod o1;

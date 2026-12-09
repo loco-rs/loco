@@ -151,10 +151,13 @@ async fn associations__extension__test_extension_with_dirty_target() {
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope() {
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
+    let cx = Cx::new(&["members", "clubs", "memberships"]).await;
+    let tx = cx.tx().await;
+    // `members(:groucho).selected_club`: the join model's default scope narrows its select
+    // list; the join reads `clubs.*` and the scope's condition only.
+    let groucho = MgMember::find(1, &tx).await.unwrap();
+    let club = groucho.related(MgMember::selected_club).first(&tx).await.unwrap();
+    check("L421", &club);
 }
 
 #[tokio::test]
@@ -191,6 +194,7 @@ async fn associations__left_outer_join_association__test_the_default_scope_of_th
 
 // ---- ported rows ---------------------------------------------------------------------------------
 
+use loco_orm_conformance::ar::assoc::mg::MgMember;
 use loco_orm_conformance::ar::assoc::t4::LazyReader;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};

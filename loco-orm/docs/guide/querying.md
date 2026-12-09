@@ -5044,3 +5044,23 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 158. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
+
+Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
+`fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
+
+```rust
+fn names_only(q: Query<Shop>) -> Query<Shop> {
+    q.narrow_select(Shop::name)
+}
+// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
+let n = names_only(Shop::query()).count(db).await?; // counts the name column
+```
+
+`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+(`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
+`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`(String, String)` rows. `tests/mg_features.rs` runs this page (`guide_narrowed_scope`).

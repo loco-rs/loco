@@ -101,6 +101,12 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
 
 /// Run a select whose columns are the model's and decode the rows.
 pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
+    if ast.narrowed {
+        return Err(Error::Configuration(
+            "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
+                .to_owned(),
+        ));
+    }
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
@@ -128,7 +134,14 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
         ast = ast.wrapped("__counted", vec![Node::CountStar]);
     } else {
-        ast.columns = vec![Node::CountStar];
+        // A select list narrowed to one column counts that column (Rails `count` over
+        // `select(:name)`: `COUNT("t"."name")`); any other list counts rows.
+        let counted = match (ast.narrowed, ast.columns.as_slice()) {
+            (true, [only]) => Node::Func(crate::ast::Func::Count, vec![only.clone()]),
+            _ => Node::CountStar,
+        };
+        ast.columns = vec![counted];
+        ast.narrowed = false;
         ast.order.clear();
     }
     let statement = crate::render::select(&ast, db.dialect())?;
@@ -720,7 +733,45 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Select expressions instead of whole rows.
+    /// Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
+    /// relation scope `-> { select(:id, :name) }`): the query stays a query of `M`, so a
+    /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
+    /// `all` and `first` report an error; `select` adds to the list, `reselect` replaces it,
+    /// `count` and `size` count its column, and a merge or a join ignores it.
+    #[must_use]
+    pub fn narrow_select<P, I>(mut self, projection: P) -> Self
+    where
+        P: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        if !self.ast.narrowed {
+            self.ast.columns.clear();
+        }
+        self.ast.columns.extend(nodes);
+        self.ast.narrowed = true;
+        self
+    }
+
+    /// Replace the select list (Rails `reselect`), a scope's included.
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        ast.narrowed = false;
+        Select {
+            ast,
+            decode: decoder::<S, I, P>(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
+    /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
@@ -728,6 +779,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        if ast.narrowed {
+            ast.columns.extend(nodes);
+            ast.narrowed = false;
+            return Select {
+                ast,
+                decode: decoder::<S, I, P>(),
+                _marker: PhantomData,
+            };
+        }
         ast.columns = nodes;
         Select {
             ast,

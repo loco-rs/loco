@@ -1244,6 +1244,7 @@ mod sti {
 mod r3 {
     use loco_orm::Clause;
     use loco_orm_conformance::ar::assoc::d1::{BySalary, CalledJamis};
+    use loco_orm_conformance::ar::assoc::mg::DeveloperWithSelect;
     use loco_orm_conformance::ar::assoc::r3::RLion;
     use loco_orm_conformance::ar::assoc::Developer as JDeveloper;
     use loco_orm_conformance::models::Developer;
@@ -1395,26 +1396,34 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
-        // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
-        // default scope cannot narrow the select list (`scope-select`).
-        if known_gap(OracleDialect::Sqlite, "scope-select")
-            || known_gap(OracleDialect::Postgres, "scope-select")
-        {
-            return;
-        }
-        unreachable!("known gap: scope-select");
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `DeveloperWithSelect.all.to_a.count == DeveloperWithSelect.count`: the scope narrows
+        // the select list to `name`; the rows are read with `reselect`, the count counts them.
+        let rows = DeveloperWithSelect::query()
+            .reselect(DeveloperWithSelect::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        let counted = DeveloperWithSelect::query().count(&tx).await.unwrap();
+        // `assert_equal`: the rows read and the count are the same number.
+        check("L626", &counted);
+        drop(rows);
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_grouped_aggregations() {
-        // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
-        // default scope cannot narrow the select list (`scope-select`).
-        if known_gap(OracleDialect::Sqlite, "scope-select")
-            || known_gap(OracleDialect::Postgres, "scope-select")
-        {
-            return;
-        }
-        unreachable!("known gap: scope-select");
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `DeveloperWithSelect.group(:salary).count`: the scope's select list does not change
+        // the groups.
+        let counts = DeveloperWithSelect::query()
+            .group_by(DeveloperWithSelect::salary)
+            .select((DeveloperWithSelect::salary, count()))
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L630", &loco_orm_conformance::grouped::map(counts));
     }
 
     #[tokio::test]
