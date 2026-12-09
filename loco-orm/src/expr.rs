@@ -2010,6 +2010,12 @@ pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
 }
 
+/// `rtrim(expr)`: the text without its trailing spaces. A `char(n)` column is blank-padded to
+/// `n`, so `rtrim(city).eq("SPRINGFIELD")` is the comparison that ignores the padding.
+pub fn rtrim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
+    Expr::from_node(Node::Func(Func::RTrim, vec![expr.into_node()]))
+}
+
 /// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
 /// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
 /// argument.

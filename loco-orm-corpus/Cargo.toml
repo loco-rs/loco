@@ -16,3 +16,7 @@ serde_json = "1.0.154"
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
 chrono = "0.4.45"
+
+[[bin]]
+name = "legacy"
+path = "apps/legacy/src/main.rs"

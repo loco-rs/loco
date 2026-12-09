@@ -891,3 +891,15 @@ fn insert_subqueries_render() {
         assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
     }
 }
+
+#[test]
+fn rtrim_renders_on_both_dialects() {
+    let filter = Node::Func(Func::RTrim, vec![Node::Column { table: "t", column: "a" }]);
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = dml::delete(&delete_of("t", filter.clone().binary(BinOp::Eq, Node::Bind(Bind::Text("x".into())))), d)
+            .ok()
+            .unwrap()
+            .sql;
+        assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
+    }
+}
