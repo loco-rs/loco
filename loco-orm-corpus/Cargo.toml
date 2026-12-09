@@ -17,6 +17,10 @@ path = "apps/jobs/src/main.rs"
 name = "cms"
 path = "apps/cms/src/main.rs"
 
+[[bin]]
+name = "saas"
+path = "apps/saas/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
