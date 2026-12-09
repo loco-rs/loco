@@ -396,6 +396,7 @@ pub fn reason_holds(
     let mut term_order = false;
     let mut derived_names = false;
     let mut empty_projection = false;
+    let mut unbounded_limit = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -413,11 +414,27 @@ pub fn reason_holds(
             "on-term-order" => term_order = true,
             "derived-alias-names" => derived_names = true,
             "empty-projection" => empty_projection = true,
+            "unbounded-limit" => unbounded_limit = true,
             _ => return None,
         }
     }
     let mut rails = rails.to_vec();
     let mut loco = loco.to_vec();
+    let mut owned_binds: Vec<Value> = binds.to_vec();
+    if unbounded_limit {
+        // An `OFFSET` with no `LIMIT`: Rails spells the missing limit per dialect (`LIMIT -1` on
+        // SQLite, `LIMIT 18446744073709551615` on MySQL, nothing on Postgres); loco-orm binds
+        // `LIMIT ?` with `i64::MAX`. Fold both to no limit.
+        match fold_unbounded_limit(&rails, &loco, &owned_binds) {
+            Some((r, l, b)) => {
+                rails = r;
+                loco = l;
+                owned_binds = b;
+            }
+            None => return Some(false),
+        }
+    }
+    let binds: &[Value] = &owned_binds;
     if empty_projection {
         match drop_listed_columns(&rails, &loco) {
             Some(l) => loco = l,
@@ -944,6 +961,35 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
 /// which states no columns) against loco-orm's `SELECT "t"."a", .. FROM "t" ..`. Holds only where
 /// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
 /// table Rails reads from; the loco list is then dropped and the rest must be identical.
+/// See `unbounded-limit` in `reason_holds`.
+fn fold_unbounded_limit(
+    rails: &[Tok],
+    loco: &[Tok],
+    binds: &[Value],
+) -> Option<(Vec<Tok>, Vec<Tok>, Vec<Value>)> {
+    let at = loco
+        .windows(2)
+        .position(|w| word(&w[0], "LIMIT") && w[1] == Tok::Placeholder)?;
+    let ordinal = loco[..at].iter().filter(|t| **t == Tok::Placeholder).count();
+    if binds.get(ordinal) != Some(&Value::I64(i64::MAX)) {
+        return None;
+    }
+    let mut l = loco.to_vec();
+    l.drain(at..at + 2);
+    let mut b = binds.to_vec();
+    b.remove(ordinal);
+    let mut r = rails.to_vec();
+    if let Some(p) = r.iter().position(|t| word(t, "LIMIT")) {
+        let end = match (r.get(p + 1), r.get(p + 2)) {
+            (Some(Tok::Op(m)), Some(Tok::Num(n))) if m == "-" && n == "1" => p + 3,
+            (Some(Tok::Num(n)), _) if n == "18446744073709551615" => p + 2,
+            _ => return None,
+        };
+        r.drain(p..end);
+    }
+    Some((r, l, b))
+}
+
 fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
     if !(rails.first().is_some_and(|t| word(t, "SELECT"))
         && rails.get(1).is_some_and(|t| word(t, "FROM")))

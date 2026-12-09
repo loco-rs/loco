@@ -271,3 +271,38 @@ async fn arel__select_manager__test_group_takes_multiple_args() {
     rows.expect("query");
     check_sql("L713", &sql);
 }
+
+async fn offset_only(cx: &Cx, key: &str) {
+    let q = User::query().offset(10).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L181").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_chain() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L187").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_offset_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L196").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_offset_should_remove_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L203").await;
+    // `mgr.offset = nil`: no OFFSET, no LIMIT.
+    let (rows, sql) = capture(User::query().select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L206", &sql);
+}
