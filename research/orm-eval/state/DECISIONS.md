@@ -1661,6 +1661,7 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D551 | coord | touch-relation destroyed-parent row (belongs_to test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent) ruled na(R17): Rails skips the touch because it holds the parent in memory as destroyed; loco-orm destroy consumes the record by value, so no destroyed parent is held (D433 precedent) | decision |
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
 | D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
+| D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
 
 ## D515
 
