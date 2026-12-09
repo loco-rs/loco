@@ -6401,3 +6401,35 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
+
+## 153. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
+
+**`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
+(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
+records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
+kept out of statement hooks and logs; a migration clears the cache.
+
+**Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
+
+```rust,ignore
+let messages = Messages::new()
+    .relation_name(Firm::companies, "client companies")              // %{record} of a restrict error
+    .nested_attribute_name(Person::references, "job_id", "Job")      // a nested `references.job_id`
+    .relation_format(Person::references, "%{message} (%{attribute})");
+let texts = messages.full_messages_in(Person::references, &errors);
+```
+
+A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
+delete record because dependent companies exist"), and a registered relation name replaces the relation word.
+
+**`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
+names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
+
+```rust,ignore
+async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -> Result<Option<Id<Developer>>> {
+    Ok(Developer::query().first(db).await?.map(|d| d.id))
+}
+```
+
+A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
+foreign key only.

@@ -87,6 +87,8 @@ pub struct Draft {
 }
 ```
 
+`default = path` (Rails `belongs_to :x, default: -> { .. }`) names an async fn that picks the parent when the key is NULL, before validation (see querying §153).
+
 Migration:
 
 ```rust

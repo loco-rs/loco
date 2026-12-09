@@ -1498,3 +1498,7 @@ Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subs
 ## D400
 
 See `research/orm-eval/state/decisions/D400.md` (SR addendum to D393): ids-writer, readonly and table-name rows ported; preload-through-hops closed; preload-grouped rows kept gapped with reasons.
+
+## D403
+
+See `research/orm-eval/state/decisions/D403.md` (SR r2): unsaved-record equality, I18n restrict/autosave names, and `#[belongs_to(.., default = path)]` ported; rows closed in GAPS-PP.

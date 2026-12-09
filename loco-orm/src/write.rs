@@ -497,6 +497,9 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
         Op::Update
     };
     let chain = if M::HOOKED { M::__chain() } else { None };
+    if M::DEFAULTS {
+        M::__defaults(draft, db).await?;
+    }
     if let Some(chain) = chain {
         chain.run_before_validation(draft, op)?;
     }

@@ -183,6 +183,19 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
+    /// Whether a `belongs_to .. default = f` runs before validation (D403).
+    #[doc(hidden)]
+    const DEFAULTS: bool = false;
+
+    /// The `belongs_to` defaults: each NULL key takes the parent its `default` fn names.
+    #[doc(hidden)]
+    fn __defaults<E: Executor>(
+        _draft: &mut Draft<'_, Self>,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// The key column and this record's key, when the model has one.
     #[doc(hidden)]
     fn __key_bind(&self) -> Option<(&'static [&'static str], Bind)> {
