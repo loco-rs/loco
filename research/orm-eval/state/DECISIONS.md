@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1010 | ST | Filtered binds in the SQL log; 3 bind_parameter log-line rows ported | decisions/D1010.md |
 | D1009 | ST | join_model has_many_array_methods_called_by_method_missing ported (explicit load + Vec methods) | decisions/D1009.md |
 | D1008 | ST | Coordinator ruling: Ruby-dispatch-only na(R02) rows (attribute_methods declared/method_missing, migration method_missing, relation_scoping forwarding) stay n/a | decisions/D1008.md |
 | D1007 | ST | Typed ports of 10 traced na(R02) dynamic-finder / respond_to rows (finder_st.rs); Ruby-dispatch-only rows proposed n/a | decisions/D1007.md |
