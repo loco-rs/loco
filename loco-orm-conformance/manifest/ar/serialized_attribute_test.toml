@@ -31,8 +31,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_alias_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "port"
-decision = "D254"
+status = "na(R19)"
+decision = "D426"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_with_default"

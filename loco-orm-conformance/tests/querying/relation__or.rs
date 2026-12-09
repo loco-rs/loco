@@ -2,7 +2,6 @@
 //! two queries that differ in more than their conditions.
 
 use loco_orm_conformance::ar::assoc::Post;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts` (`or_test.rb:10`).
@@ -63,12 +62,15 @@ async fn relation__or__test_or_with_incompatible_unscope() {
 
 #[tokio::test]
 async fn relation__or__test_structurally_incompatible_values() {
-    // `Post.from("posts").or(Post.from("posts"))` is the last of the seven.
-    if known_gap(OracleDialect::Sqlite, "merge-from-clause")
-        || known_gap(OracleDialect::Postgres, "merge-from-clause")
-    {
-        return;
-    }
+    // The first six raise (the rows above); the seventh, `Post.from("posts").or(Post.from("posts"))`
+    // (L168, `assert_nothing_raised`), merges two queries with the same `from`, which is allowed.
+    // The recorded value is the relation's SQL text, which has no typed form: the check is that
+    // the `or` builds and runs.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let from_posts = || Post::query().from_query(Post::query());
+    let result = from_posts().or(from_posts()).all(&tx).await;
+    check("L168/0:assert", &result.is_ok());
 }
 
 // ---- the value rows (unit R3, D173) ------------------------------------------------------------

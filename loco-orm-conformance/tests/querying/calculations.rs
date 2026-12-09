@@ -2,7 +2,6 @@
 
 use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
@@ -1246,16 +1245,6 @@ async fn calculations__test_pluck_with_type_cast_does_not_corrupt_the_query_cach
     })
     .await;
     check("L987", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn calculations__test_calculation_with_query_cache() {
-    // `async_count` runs on a background thread; loco-orm has no deferred load.
-    if known_gap(OracleDialect::Sqlite, "query-cache-async")
-        || known_gap(OracleDialect::Postgres, "query-cache-async")
-    {
-        return;
-    }
 }
 
 #[tokio::test]

@@ -316,10 +316,29 @@ unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own test
   return $rc
 }
 conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
-perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
+# D428: a perturbed binary that aborts (signal, timeout kill, compile error) leaves no `test result:`
+# line, so kpi.py never sees its tests and they were silently counted as rejected. Print one line per
+# such binary.
+perturb_aborts() {
+  awk '
+    /^     Running /{ if (cur != "" && !done) print "no test result: " cur; cur = $0; done = 0; next }
+    /^test result:/{ done = 1 }
+    /process didn.t exit successfully.*\(signal:/{ print "aborted: " $0 }
+    /^error: could not compile/{ print $0 }
+    END{ if (cur != "" && !done) print "no test result: " cur }
+  ' "$1"
+}
+perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, but an abort fails here.
   ORM_UI_SKIP=1 ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
     run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
   note_timeouts "$D/perturb.txt"
+  local bad
+  bad="$(perturb_aborts "$D/perturb.txt")"
+  if [ -n "$bad" ]; then
+    echo "  perturbation run aborted; its tests were not scored (see $D/perturb.txt):"
+    printf '%s\n' "$bad" | cut -c1-200 | sed 's/^/    /'
+    return 1
+  fi
   return 0
 }
 
