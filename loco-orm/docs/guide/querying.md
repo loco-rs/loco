@@ -6559,3 +6559,17 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 159. Reading a built row (`Built::read`, CW, D459)
+
+```rust,ignore
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
+```
+
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
