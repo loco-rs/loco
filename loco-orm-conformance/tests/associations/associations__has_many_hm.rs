@@ -15,7 +15,7 @@ use loco_orm_conformance::ar::au::{
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
@@ -770,11 +770,23 @@ async fn associations__has_many_associations__test_deleting_models_with_composit
 
 #[tokio::test]
 async fn associations__has_many_associations__test_sharded_deleting_models() {
-    // Rails L1308: has-many-delete-many
-    if gap("has-many-delete-many") {
-        return;
-    }
-    unreachable!("known gap: has-many-delete-many");
+    // Rails L1308: `blog_post.delete_comments.delete(first, second)` over the `(blog_id, blog_post_id)` key.
+    const BLOG: i32 = 969_142_904;
+    const POST: i64 = 357_271_355;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((BLOG, POST), &tx).await.unwrap();
+    check("L1312", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
+    let comments = blog_post.related(ShBlogPost::delete_comments).order_by(ShComment::id).all(&tx).await.unwrap();
+    let (_, sql) = capture(blog_post.assoc(ShBlogPost::delete_comments).delete_many(&comments[..2], &tx)).await;
+    let delete = sql.statements.iter().find(|s| s.starts_with("DELETE")).unwrap();
+    // Rails' pattern, with the redundant parentheses (`redundant-parentheses`) around each key term optional.
+    check_match(
+        "L1326",
+        delete,
+        r#"DELETE.*WHERE.* \(\(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)? OR \(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)?\)"#,
+    );
+    check("L1330", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
