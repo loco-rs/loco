@@ -1821,3 +1821,4 @@ D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF
 | D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
 | D768 | IN | `Query::from_raw`: verbatim source after `FROM` (Rails `from("edges /*! USE INDEX .. */")`); DELETE/UPDATE ignore it. Ports calculations from_option_with_specified_index and delete_all_with_index_hint | decisions/D768.md |
 | D769 | IN | sql-equivalences for from_option_with_specified_index L892 (raw string where) | decisions/D769.md |
+| D770 | IN | `TxOptions::joinable` + `is_joinable()` + nested `Transaction::with_lock`; ports locking with_lock_configures_transaction (with-lock-joinable) | decisions/D770.md |

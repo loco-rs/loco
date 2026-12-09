@@ -4600,6 +4600,12 @@ db.transaction_with(
   A write on such a handle (`Item::new().create(&scoped)`) runs in a transaction at that level, as Rails
   wraps `create!`. `db.with_lock(&row, TxOptions::new().isolation(..), async |tx, locked| ..)` re-reads
   the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
+- **Joinable** (`TxOptions::new().joinable(false)`, Rails `joinable: false`): `tx.is_joinable()` /
+  `sp.is_joinable()` answer `true` unless the transaction or block was begun with `joinable(false)`
+  (a harness's fixture transaction is not joinable either). A nested block is always its own savepoint
+  (Rails `requires_new: true`), so nothing joins a parent; the flag is what code that asks sees.
+  `tx.with_lock(&row, TxOptions::new().joinable(false), async |sp, locked| ..)` is the nested form of
+  `db.with_lock`: a savepoint that re-reads the row `FOR UPDATE`, rolled back alone on `Err`.
 - **Retry** re-runs the block in a new transaction on `Error::is_retryable()` (a deadlock, a
   serialization failure, a lock timeout), up to `Retry::times(n)` more attempts with jittered backoff, never
   after an outcome-unknown error. The block must be repeatable.
