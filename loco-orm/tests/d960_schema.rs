@@ -79,7 +79,7 @@ async fn clean(db: &Db) -> Result<()> {
             .run(db)
             .await?;
     }
-    raw::execute("DROP TABLE IF EXISTS loco_schema_migrations")
+    raw::execute("DROP TABLE IF EXISTS schema_migrations")
         .run(db)
         .await
         .ok();
