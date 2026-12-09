@@ -3570,3 +3570,4 @@ hstore keys and edits (RF, D969): `has_all_keys`, `has_any_key`, `merge`, `witho
 SQLite connection settings (RF, D970): shared cache, read uncommitted and strict strings are PY's D666/D668 (merged); `tests/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
 PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
 Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
+Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.

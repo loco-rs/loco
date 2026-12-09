@@ -7525,3 +7525,10 @@ Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
 
 `read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
 gives the `in_list` candidates over previous schemes and unencrypted data.
+
+## Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+
+`tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
+of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
