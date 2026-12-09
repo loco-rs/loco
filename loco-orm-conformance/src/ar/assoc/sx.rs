@@ -23,7 +23,7 @@ crate::ser_model!(SxSpecialDeveloper);
 
 /// `SpecialContract` (`contracts`): `belongs_to :company`, `belongs_to :special_developer`.
 #[model(table = "contracts")]
-#[belongs_to(special_developer: SxSpecialDeveloper)]
+#[belongs_to(special_developer: SxSpecialDeveloper, foreign_key = developer_id)]
 #[belongs_to(company: SxCompany)]
 pub struct SxSpecialContract {
     pub id: Id<SxSpecialContract>,
