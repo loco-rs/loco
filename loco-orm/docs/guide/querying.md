@@ -7014,6 +7014,8 @@ let effective = configs.resolve("production", found.as_deref())?;
 SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
 `sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
 
+A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
+
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
