@@ -181,7 +181,7 @@ pub struct SpecialBook {
     pub id: Id<SpecialBook, i32>,
     pub author_id: Option<Id<SpecialAuthor>>,
     #[column(default)]
-    pub status: Option<i32>,
+    pub status: Option<crate::int_enums::BookStatus>,
 }
 crate::ser_model!(SpecialBook);
 

@@ -32,7 +32,7 @@ ruby = "test_should_encode_all_encodable_attributes"
 class = "JsonSerializationTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D404"
 
 [[test]]
 id = "json_serialization__test_should_allow_attribute_filtering_with_only"
@@ -52,7 +52,7 @@ ruby = "test_should_allow_attribute_filtering_with_except"
 class = "JsonSerializationTest"
 kind = "def"
 status = "port"
-decision = "D396"
+decision = "D404"
 
 [[test]]
 id = "json_serialization__test_methods_are_called_on_object"

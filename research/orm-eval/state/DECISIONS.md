@@ -1420,8 +1420,10 @@ See `research/orm-eval/state/decisions/D237.md`.
 | D272 | Layering (coordinator, for AT): `present` (presence/blank predicates), `filter` (filter_attributes) and `serialized` (serialize coders) are API-layer modules, rank 6 in scripts/orm/layers.py beside `model`. | Model-level features like D269's; nothing below exec imports them. |
 | D406 | n/a ruling batch for the IN and BE candidates: 17 rows per dialect become n/a (R17 x10, R13 x3, R10 x2, R03 x1, R18 x1), their 9 gap stubs are deleted, 9 candidates stay gapped, and the 3 log_subscriber rows are confirmed already n/a (D397). R17 divergences stated: `record-is-a-value`, `static-table-name`, `i64-key`, `every-value-is-a-bind` (owner ruling D93). See `research/orm-eval/state/decisions/D406.md`. | Rails bodies read row by row; each n/a row asserts something no typed loco-orm surface can answer (run-time table-name setters, mutated caller records, per-database executor config, schema-cache query counts). |
 | D401 | n/a ruling batch for the QR (D394), AG (D392) and SR (D396) candidates: 14 rows per dialect become n/a (R17 x8, R03 x4, R13 x1, R18 x1), their gap stubs are deleted, 15 rows stay gapped, and has_many `test_find_should_append_to_association_order` is reslugged `sti` -> `order_values`. See `research/orm-eval/state/decisions/D401.md`. | Rails bodies read row by row; each n/a row asserts something no typed loco-orm surface can answer. |
+| D402 | (QR) Oracle recorder records typed values (`oracle/lib/typed_values.rb`, spliced into 18 traces) for 55 D397 opaque/volatile assertion rows; advisory-lock L1121 stays volatile and is dropped. | Opaque Ruby objects and volatile strings cannot be matched by the Rust side; a typed table keyed by test id and line gives plain values. Whole-file re-records are not byte-stable, so `bin/splice_traces.rb` copies only the typed entries; everything else is byte-identical to HEAD (proof in D402.md). |
 | D396 | (SR) `serializable_hash` is a typed view, `Serializable`/`Spec`; `Serialized<T>` writes the empty document as NULL; gap rows ported: change_table exists queries, PG sequence ids, json schema dump. | A model has no `to_json` (SPEC §2), so `only`/`except`/`include` is a wrapper over the serde output. Rails dumps `{}`/`[]` of a class-constrained `serialize` as nil. User-implementable text codecs (serialized-attribute, custom-coder, custom-attribute-type) are ported through `Codec`/`Coded<C>` (SPEC 4.9.3); `SqlType` itself stays sealed. |
 | D395 | Unit BE: `Model::new_from(&record)`, `Clone` for the create shape, `Model::__initial()` in new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`. | Closes `draft-from-record` and `table-name-config` rows of base_test; Rails sets the table settings on a class at run time, loco-orm fixes them per model at the macro. |
+| D404 | Unit BE batch 2 (REVIEW first): per family port / build / n/a-candidate for the base, persistence, STI and callback gaps, with API sketches. | No code yet; n/a candidates go to the coordinator, nothing is marked. | `decisions/D404.md` |
 
 ## D264
 
@@ -1479,10 +1481,13 @@ See `research/orm-eval/state/decisions/D399.md` (SR): layers RANK for coded/seri
 See `research/orm-eval/state/decisions/D396.md` (SR): `Serializable`/`Spec` (serializable_hash), `Serialized<T>` NULL write, change_table exists queries, PG sequence-id rows and the json schema-dump row ported from gaps.
 ## D393
 
-See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows (two autosave CPK `assign_ids`, `morph-custom-type`, `morph-custom-columns`); the remaining morph / association-scope / preload / inverse-of / eager-load rows stay gapped with their own reasons; `table-name-prefix` x4 listed as n/a candidates for TG.
+See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows (two autosave CPK `assign_ids`, `morph-custom-type`, `morph-custom-columns`), then the morph-optional rows and `association-scope-link` x3 (new `scope_on`, guide §148); the remaining morph / association-scope / preload / inverse-of / eager-load rows stay gapped with their own reasons; `table-name-prefix` x4 listed as n/a candidates for TG.
 
 Outcome: the four `table-name-prefix` rows stay gapped (D395); the habtm strict_loading rows are gapped as `oracle-fixture-physical-order` (rowid/ctid ordering tried and reverted); a multi-level preload plan exists for `Preloader`, but a tuple-wide plan for `Query::with` regressed through/instance-scoped rows and was reverted, so the two second-level grouping rows stay gapped (`preload-grouped-levels`).
 
+## D404
+
+See `research/orm-eval/state/decisions/D404.md` (unit BE): review of ~22 gap rows across 19 slugs; build list, n/a candidates and order.
 - `relation-unloaded-sql` nested_through STI x2 (`test_has_many_through_with_sti_on_through_reflection` / `..._on_nested_through_reflection`): CLOSED. Ported with a Post/SpecialComment(STI, default scope)/Rating/Tagging model set (`ah.rs`); each `check_relation_sql` key (L479-L481, L489, L490) sends the link-by-link join (a typed filter on `comments.type` is not expressible on a through join) and compares it with the recorded unloaded SQL; the recorded relation values L475/L486 go through `check`. Per-dialect equivalences in `sql-equivalences.d/ah.toml`; `on-term-order` now also holds when `redundant-parentheses` is claimed (the scope's `AND (..)` group is flattened first).
 - Still gapped: `eager-load-self-join` x1 (limit over a windowed has_many plus a condition on the self-joined `number1_fans_people`; no cheap path), `preload-loaded-rows` x2 (a `Preloader` over rows that already carry a loaded relation is a type-level API change; coordinator ruling r7).
 - `morph-optional` / `morph-to-optional` / `polymorphic-optional-morph` (5 rows): CLOSED as real ports (join_model `set_polymorphic_has_many` / `_has_one`, has_one nullify + replace on a polymorphic, eager L398). Caveat: join_model L142 (`tags_count`) is unchecked, Rails records its in-memory 2 where the stored counter is 1; eager L398 has no typed nested level through a multi-type morph.
@@ -1502,6 +1507,10 @@ See `research/orm-eval/state/decisions/D394.md`: unit QR, `Query::update_each` (
 
 Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.
 
+## D405
+
+Unit IN (wave 2, batch 2): first-pass triage of ~20 connection/statement/query-cache/rendering gap rows (build / port / n/a-candidate, nothing marked n/a). See `research/orm-eval/state/decisions/D405.md`.
+
 ## D400
 
 See `research/orm-eval/state/decisions/D400.md` (SR addendum to D393): ids-writer, readonly and table-name rows ported; preload-through-hops closed; preload-grouped rows kept gapped with reasons.
@@ -1516,3 +1525,6 @@ Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber ro
 ## D408
 
 See `research/orm-eval/state/decisions/D408.md` (SR batch 3): protected-environment rows and the three migration-copy rows ported (BigNumeric/json_time dropped for BE's D404); remaining slugs listed there as unmarked candidates.
+## D412
+
+Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`verify.sh unit --through V4 --only <bins>`: V0/V1 in full, V3/V4 on the touched binaries); the full suite runs once per batch at base, which still gates every push. Incremental builds stay off (D227, verify 85 disk). See `research/orm-eval/state/decisions/D412.md`.

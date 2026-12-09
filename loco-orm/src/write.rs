@@ -1408,7 +1408,8 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
             _ => chain.finish_with(record, op, pending, kids, db).await?,
         }
     }
-    record.__after_write(op, db).await
+    record.__after_write(op, db).await?;
+    record.__after_write_in(op, &AsPrimary::over(db)).await
 }
 
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for

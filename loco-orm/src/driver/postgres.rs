@@ -100,6 +100,9 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v),
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
+            Bind::Numeric(v) => query.bind(v.parse::<bigdecimal::BigDecimal>().map_err(|e| {
+                Error::Configuration(format!("`{v}` is not a numeric: {e}"))
+            })?),
             Bind::Json(v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
@@ -145,11 +148,12 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::translate_for(e, Dialect::Postgres, read))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Postgres(row)))
@@ -211,11 +215,12 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| super::translate_for(e, Dialect::Postgres, read))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
     Ok(row.map(|row| Row::new(RowInner::Postgres(row))))
 }
 
@@ -223,11 +228,12 @@ pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Postgres))?;
+        .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))?;
     Ok(done.rows_affected())
 }
 

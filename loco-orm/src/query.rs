@@ -2919,6 +2919,7 @@ fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
         crate::types::Value::Time(v) => Bind::Time(*v),
         crate::types::Value::Uuid(v) => Bind::Uuid(*v),
         crate::types::Value::Decimal(v) => Bind::Decimal(*v),
+        crate::types::Value::Numeric(v) => Bind::Numeric(v.clone()),
         crate::types::Value::Json(v) => Bind::Json(v.clone()),
         crate::types::Value::Null | crate::types::Value::Array(_) => return None,
     })

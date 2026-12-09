@@ -14,7 +14,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_relation_sql, check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -51,11 +51,17 @@ fn unquoted(literal: &str, len: usize) -> String {
 
 #[tokio::test]
 async fn quoting__test_quote_nil() {
-    // A NULL value has no expression (`val` takes a `SqlType`, and `Option<T>` is not one), so
-    // the literal `NULL` cannot be rendered through `to_sql_inline`.
-    if gap("null-literal-render") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    // `quote(nil)`: a typed NULL expression, written as the literal `NULL`.
+    let sql = loco_orm_conformance::models::Topic::query()
+        .select(loco_orm::sql::null::<i64>())
+        .to_sql_inline(cx.db().dialect())
+        .unwrap_or_else(|e| panic!("to_sql_inline: {e}"));
+    let literal = sql
+        .strip_prefix("SELECT ")
+        .and_then(|s| s.strip_suffix(" FROM \"topics\""))
+        .unwrap_or(&sql);
+    check("L138", literal);
 }
 
 #[tokio::test]
@@ -72,17 +78,18 @@ async fn quoting__test_quote_integer() {
 
 #[tokio::test]
 async fn quoting__test_quote_bignum() {
-    // `1 << 100` is past the 96 bits of `Decimal`, the widest number a bind holds.
-    if gap("big-numeric-literal") {
-        return;
-    }
+    // `1 << 100` is past the 96 bits of `Decimal`: an `i128` binds as a wide `numeric` (D404).
+    let cx = Cx::new(&[]).await;
+    check("L161", &quoted(cx.db(), 1_i128 << 100));
 }
 
 #[tokio::test]
 async fn quoting__test_quote_bigdecimal() {
-    if gap("big-numeric-literal") {
-        return;
-    }
+    // `BigDecimal(1 << 100)` quotes as `to_s("F")`, a fraction of `.0` included.
+    let cx = Cx::new(&[]).await;
+    let big = loco_orm::types::Numeric::parse("1267650600228229401496703205376.0")
+        .unwrap_or_else(|e| panic!("{e}"));
+    check("L166", &quoted(cx.db(), big));
 }
 
 #[tokio::test]
@@ -533,9 +540,27 @@ async fn statement_invalid__test_message_contains_no_sql() {
 
 #[tokio::test]
 async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
-    if gap("error-statement-context") {
-        return;
-    }
+    use loco_orm_conformance::schema::b::Book;
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    // Rails raises `StatementInvalid` from inside `log(sql, ...)` and reads `error.sql` back: the
+    // statement here fails at the database (the table is gone), after the same `Book` select.
+    loco_orm::raw::execute("DROP TABLE books").run(&tx).await.ok();
+    let (failed, sent) = loco_orm_conformance::sql::capture(
+        Book::query()
+            .filter(Book::author_id.eq(96))
+            .filter(Book::cover.eq("hard"))
+            .all(&tx),
+    )
+    .await;
+    check_err("L35", &failed);
+    // `assert_equal error.sql, sql`: the text the error carries is the statement that ran.
+    let carried = failed.err().and_then(|e| e.statement().map(str::to_owned));
+    let error_sql = loco_orm_conformance::sql::Sql {
+        statements: carried.into_iter().collect(),
+        binds: sent.binds.clone(),
+    };
+    check_relation_sql("L42", &error_sql);
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------

@@ -379,13 +379,6 @@ async fn base__test_load_with_condition() {
 
 #[tokio::test]
 async fn base__test_table_name_guesses() {
-    // `Smarts` (a class named for an already-plural word) reads `smartses`: the pluralizer adds
-    // `es` where Rails' inflector keeps `smarts`.
-    if known_gap(OracleDialect::Sqlite, "plural-table-name")
-        || known_gap(OracleDialect::Postgres, "plural-table-name")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     check("L407", &<Topic as Model>::TABLE);
@@ -1437,7 +1430,16 @@ async fn base__test_protected_environments_are_stored_as_an_array_of_string() {
     check("L1928", &tasks.protected_environment_names().to_vec());
 }
 
+#[tokio::test]
+async fn base__test_attribute_names() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check(
+        "L1601",
+        &<loco_orm_conformance::ar::be::BeAttrCompany as Model>::ATTRIBUTES.to_vec(),
+    );
+}
+
 known_gaps! {
-    base__test_attribute_names => "virtual-attribute-names",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
 }

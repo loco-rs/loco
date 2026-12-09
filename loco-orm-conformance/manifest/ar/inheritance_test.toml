@@ -112,7 +112,7 @@ ruby = "test_different_namespace_subclass_should_load_correctly_with_store_full_
 class = "InheritanceTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D404"
 
 [[test]]
 id = "inheritance__test_descends_from_active_record"

@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 96 green (AH e4207dfaf merged); next: verify 97 with SR D403 9bc1a3c68, IN D405 cf01a6137, QR D402 2d6aa8b95 (pre-merged clean); awaiting GREEN AH 592e63de, AG batch 5, BE D404; D407 n/a batch collecting candidates",
+ "step": "verify 98 green (BE D404, AH morph-optional 84e351e7, bind_parameter lock fix f006bad8f); KPI4 0 of 5056 (querying measured again); next: verify 99 with AG 65dd75e6f + IN 9973fee1d (premerged wt94 1eaab5f78), then SR/QR after BASE MOVED; D407 n/a batch pending (SR draft 33b7c4af5)",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 96,
+ "last_green": 98,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

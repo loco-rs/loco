@@ -1189,12 +1189,15 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 319,
-          "expected": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
-          "value": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
+          "expected": [
+            "value1",
+            "value2"
+          ],
+          "value": [
+            "value1",
+            "value2"
+          ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1202,7 +1205,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -1221,8 +1223,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-08 04:37:16.825755",
-                "2026-12-08 04:37:16.825755"
+                "2026-12-09 02:22:37.356201",
+                "2026-12-09 02:22:37.356201"
               ]
             },
             {
@@ -1390,12 +1392,9 @@
           "line": 315,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-            "__opaque": null
-          },
-          "value": {
-            "__opaque": null
-          },
+          "expected": "my value",
+          "value": "my value",
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1403,7 +1402,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1423,12 +1421,15 @@
           "line": 47,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
-          "value": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
+          "expected": [
+            "value1",
+            "value2"
+          ],
+          "value": [
+            "value1",
+            "value2"
+          ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1436,7 +1437,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -1455,8 +1455,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-08 04:37:16.684837",
-                "2026-12-08 04:37:16.684837"
+                "2026-12-09 02:22:37.237492",
+                "2026-12-09 02:22:37.237492"
               ]
             },
             {
@@ -1470,12 +1470,15 @@
           "line": 50,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
-          "value": {
-            "__opaque": "SerializedAttributeTest::MyObject"
-          },
+          "expected": [
+            "value1",
+            "value2"
+          ],
+          "value": [
+            "value1",
+            "value2"
+          ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1483,7 +1486,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
@@ -5632,12 +5634,9 @@
           "line": 315,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-            "__opaque": null
-          },
-          "value": {
-            "__opaque": null
-          },
+          "expected": "my value",
+          "value": "my value",
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -5645,7 +5644,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
