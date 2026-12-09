@@ -536,6 +536,8 @@ pub struct OrderAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct JoinAst {
     pub left: bool,
+    /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
+    pub full: bool,
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,

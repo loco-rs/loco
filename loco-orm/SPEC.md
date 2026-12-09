@@ -3511,9 +3511,6 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 
 Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
 
-### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
-
-`group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
 Scoped nested create (D495): `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
 `Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §169): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
 `Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.
@@ -3525,3 +3522,7 @@ Scoped nested create (D495): `Query::create_with_nested(Parent::children, params
 
 `Query::all_with(projection, db)` on an `eager_load` query reads `projection` first, then the records and their loaded targets, in one statement, and answers `(record, value)`: the value is that of the parent's first joined row. A `limit`/`offset` window cuts parents (the usual distinct-key pre-read).
 
+### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
+
+`group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
+Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).

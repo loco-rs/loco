@@ -6565,7 +6565,7 @@ preload; a loaded middle level of a through chain is not supported.
 `build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
 `assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
 
-```rust
+```rust,ignore
 let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
 // reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
 let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
@@ -6643,33 +6643,21 @@ target already stored (Rails: the child is visible to the join model's add callb
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
 
-## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
-
-PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
-columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
-of these and answers `Error::Unsupported`.
-
-```rust
-use loco_orm::sql::*;
-
-// GROUP BY ROLLUP ("users"."name", "users"."bool")
-let totals = User::query()
-    .group_by(rollup((User::name, User::bool)))
-    .select(count_of(User::id));
-
-// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
-let cells = User::query()
-    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
-    .select(count_of(User::id));
-```
-
-Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
 ## 163. Through relations: a link-table filter and `inverse_of`
 
 ```rust,ignore
 let rows = company
     .related(Company::special_developers)
     .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
 
 ## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
 
@@ -6687,18 +6675,12 @@ let posts = Post::query()
     .await?;
 ```
 
-`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
-`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
-
-A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
-back-filled through a through. Rails: `inverse_of` on a through reflection.
-
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
 `fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
 
-```rust
+```rust,ignore
 fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
@@ -6724,7 +6706,7 @@ polymorphic: true`: true when the changeset sets the reference's key column(s) o
 write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
 so both answer true.
 
-```rust
+```rust,ignore
 let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
 assert!(assigned.morph_changed(Comment::author));
 let saved = assigned.update_saved(&db).await?;
@@ -6773,3 +6755,58 @@ for (shop, ten) in &rows {
 
 Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
 A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
+## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
+
+PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
+columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+of these and answers `Error::Unsupported`.
+
+```rust,ignore
+use loco_orm::sql::*;
+
+// GROUP BY ROLLUP ("users"."name", "users"."bool")
+let totals = User::query()
+    .group_by(rollup((User::name, User::bool)))
+    .select(count_of(User::id));
+
+// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
+let cells = User::query()
+    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+    .select(count_of(User::id));
+```
+
+Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 158. Preloading a scope that reads the owner (AH, D448)
+
+```rust,ignore
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(&tx)
+    .await?;
+```

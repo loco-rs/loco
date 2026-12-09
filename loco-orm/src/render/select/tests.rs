@@ -115,11 +115,30 @@ fn where_chain_parentheses_are_pinned() {
 }
 
 #[test]
+fn full_join_is_pinned() {
+    let mut ast = posts();
+    ast.joins.push(JoinAst {
+        source: None,
+        left: false,
+        full: true,
+        assoc: None,
+        table: "users",
+        alias: Some("u"),
+        on: eq(col("u", "id"), col("posts", "user_id")),
+    });
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" FULL JOIN "users" AS "u" ON "u"."id" = "posts"."user_id""#,
+    );
+}
+
+#[test]
 fn join_on_chain_parentheses_are_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
         source: None,
         left: false,
+        full: false,
         assoc: None,
         table: "comments",
         alias: None,
@@ -136,6 +155,7 @@ fn join_on_chain_parentheses_are_pinned() {
     ast.joins.push(JoinAst {
         source: None,
         left: true,
+        full: false,
         assoc: None,
         table: "s.users",
         alias: Some("u"),
@@ -412,6 +432,7 @@ fn row_locks_are_pinned() {
     joined.joins.push(JoinAst {
         source: None,
         left: true,
+        full: false,
         assoc: None,
         table: "users",
         alias: None,
@@ -612,6 +633,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
         ast.joins.push(JoinAst {
             source: None,
             left: rng.chance(50),
+            full: false,
             assoc: None,
             table: rng.pick(&TABLES),
             alias: rng.chance(40).then(|| rng.pick(&COLUMNS)),
