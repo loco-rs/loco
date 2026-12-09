@@ -35,6 +35,7 @@ pub mod expr;
 pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
+pub mod integrity;
 pub mod integration;
 pub mod load;
 pub mod migrate;

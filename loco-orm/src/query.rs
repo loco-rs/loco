@@ -440,6 +440,7 @@ impl Unscope for Clause {
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
             Self::With => ast.ctes.clear(),
+            Self::OptimizerHints => ast.optimizer_hints.clear(),
         }
     }
 }
