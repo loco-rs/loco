@@ -7357,3 +7357,26 @@ deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::
 unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
 lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
 Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
+
+## 187. A table with an optimizer hint, `from_raw` (IN, D768)
+
+`from_raw(text)` writes `text` after `FROM` as it is (Rails `Model.from("edges /*! USE INDEX (..) */")`). Use it for a
+hint after the table name. The text is a literal of the program, never request data, and it must read the model's own
+table, because conditions and columns still name that table. A `DELETE` or `UPDATE` has no `FROM` to hint, so it leaves
+the text out and still applies the filter. `from_table` is the quoted-name form (`FROM "name" AS "table"`).
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g172_edges")]
+# pub struct Edge { pub id: Id<Edge>, pub sink_id: i32 }
+# async fn run(tx: &Transaction<'_>) -> Result<()> {
+// SELECT COUNT(*) FROM g172_edges /*! USE INDEX (PRIMARY) */ WHERE g172_edges.sink_id < ?
+let n = Edge::query()
+    .from_raw("g172_edges /*! USE INDEX (PRIMARY) */")
+    .filter(Edge::sink_id.lt(5))
+    .count(tx)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```

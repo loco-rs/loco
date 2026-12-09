@@ -198,6 +198,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the rows from this source text, written after `FROM` as it is (Rails
+    /// `Edge.from("edges /*! USE INDEX(unique_edge_index) */")`): a table with a hint, say.
+    /// The text is a literal of the program, never request data; conditions still name the
+    /// model's own table, so the text must read that table.
+    #[must_use]
+    pub const fn from_raw(mut self, source: &'static str) -> Self {
+        self.ast.from_raw = Some(source);
+        self
+    }
+
     /// Read the rows of a common table as this model's own table (Rails
     /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
     /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this

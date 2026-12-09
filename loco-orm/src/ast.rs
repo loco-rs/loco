@@ -698,6 +698,9 @@ pub struct SelectAst {
     /// When set (and `from` is not), the rows come from this table (a common table) read under
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
+    /// When set (and neither `from` nor `from_table` is), this source text is written after
+    /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`, D768).
+    pub from_raw: Option<&'static str>,
     /// The model's table is read under this name (Rails `Relation.create(Model, table:
     /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
     /// statement names reads through the alias; the rewrite happens when the statement renders,
@@ -870,6 +873,7 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            from_raw: None,
             alias: None,
             columns,
             bare: false,
