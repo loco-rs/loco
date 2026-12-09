@@ -700,20 +700,21 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// The checks nest many futures; a debug build needs more than the 2 MiB of a test thread, so
-/// they run on a thread of their own with a larger stack.
-fn on_big_stack<F>(f: impl FnOnce() -> F + Send + 'static) -> Result<()>
+/// The checks are one long async fn, whose future is larger than a test thread's default stack
+/// in a debug build (D771): run each on a thread with room for it.
+fn on_big_stack<F, Fut>(make: F) -> Result<()>
 where
-    F: std::future::Future<Output = Result<()>>,
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<()>>,
 {
     std::thread::Builder::new()
-        .stack_size(64 << 20)
+        .stack_size(256 * 1024 * 1024)
         .spawn(move || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .expect("runtime")
-                .block_on(f())
+                .block_on(make())
         })
         .expect("thread")
         .join()
@@ -730,25 +731,27 @@ fn sqlite() -> Result<()> {
 
 #[test]
 fn postgres() -> Result<()> {
-    on_big_stack(|| async {
-        let Ok(url) = std::env::var("ORM_PG_URL") else {
-            eprintln!("au_features: ORM_PG_URL is not set; the Postgres run is skipped");
-            return Ok(());
-        };
-        let db = Db::connect(&url).await?;
-        Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
-        for statement in [
-            "DROP TABLE au_posts_tags",
-            "DROP TABLE au_tags",
-            "DROP TABLE au_lenses",
-            "DROP TABLE au_irises",
-            "DROP TABLE au_eyes",
-            "DROP TABLE au_readers",
-            "DROP TABLE au_people",
-            "DROP TABLE au_posts",
-        ] {
-            raw::execute(statement).run(&db).await?;
-        }
-        Ok(())
-    })
+    on_big_stack(postgres_run)
+}
+
+async fn postgres_run() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("au_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
+    for statement in [
+        "DROP TABLE au_posts_tags",
+        "DROP TABLE au_tags",
+        "DROP TABLE au_lenses",
+        "DROP TABLE au_irises",
+        "DROP TABLE au_eyes",
+        "DROP TABLE au_readers",
+        "DROP TABLE au_people",
+        "DROP TABLE au_posts",
+    ] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
 }

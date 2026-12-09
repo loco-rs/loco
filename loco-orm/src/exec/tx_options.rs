@@ -110,6 +110,7 @@ pub struct TxOptions {
     statement_timeout: Option<Duration>,
     retry: Option<Retry>,
     lazy: Option<bool>,
+    not_joinable: bool,
 }
 
 impl TxOptions {
@@ -125,6 +126,16 @@ impl TxOptions {
     #[must_use]
     pub const fn isolation(mut self, level: Isolation) -> Self {
         self.isolation = Some(level);
+        self
+    }
+
+    /// Rails `joinable: false`: the transaction, or the savepoint a nested block opens, is not
+    /// joinable (`is_joinable()` answers `false`). A nested block here is always its own
+    /// savepoint (Rails `requires_new: true`), so a block never joins its parent; the flag is what
+    /// code that asks `is_joinable()` sees. A test harness's fixture transaction is not joinable.
+    #[must_use]
+    pub const fn joinable(mut self, joinable: bool) -> Self {
+        self.not_joinable = !joinable;
         self
     }
 
@@ -214,6 +225,10 @@ impl TxOptions {
             || self.lock_timeout.is_some()
             || self.statement_timeout.is_some()
             || self.retry.is_some()
+    }
+
+    pub(crate) const fn is_joinable(&self) -> bool {
+        !self.not_joinable
     }
 
     pub(crate) const fn requested_isolation(&self) -> Option<Isolation> {

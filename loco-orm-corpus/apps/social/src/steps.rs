@@ -53,7 +53,11 @@ pub const ALL: &[(&str, Step)] = &[
     ("41", |db| Box::pin(crate::steps_w::s41(db))),
     ("42", |db| Box::pin(crate::steps_w::s42(db))),
     ("43", |db| Box::pin(crate::steps_w::s43(db))),
+    ("32", |db| Box::pin(crate::steps_c::s32(db))),
+    ("33", |db| Box::pin(crate::steps_c::s33(db))),
+    ("34", |db| Box::pin(crate::steps_c::s34(db))),
     ("44", |db| Box::pin(crate::steps_w::s44(db))),
+    ("45", |db| Box::pin(crate::steps_c::s45(db))),
 ];
 
 /// NOW (SPEC section 1) in the stored text form.

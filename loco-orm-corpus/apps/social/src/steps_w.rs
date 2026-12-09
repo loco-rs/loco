@@ -20,7 +20,7 @@ use crate::schema::{
 };
 
 /// A step failure: the CONVENTIONS section 4 label.
-pub struct Fail(String);
+pub struct Fail(pub(crate) String);
 
 impl From<loco_orm::Error> for Fail {
     fn from(e: loco_orm::Error) -> Self {
@@ -52,11 +52,11 @@ macro_rules! in_tx {
     }};
 }
 
-fn uid(n: i64) -> Id<User> {
+pub(crate) fn uid(n: i64) -> Id<User> {
     Id::new(n)
 }
 
-fn pid(n: i64) -> Id<Post> {
+pub(crate) fn pid(n: i64) -> Id<Post> {
     Id::new(n)
 }
 
@@ -65,7 +65,7 @@ fn now1<E: Primary>(e: &E) -> Timestamp {
     e.now() + chrono::Duration::seconds(1)
 }
 
-async fn notify<E: Primary>(
+pub(crate) async fn notify<E: Primary>(
     e: &E,
     to: i64,
     actor: i64,
@@ -127,7 +127,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
     Ok(n as i64)
 }
 
-async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
+pub(crate) async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     // a follows b; lower user id first
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     for id in [lo, hi] {
@@ -210,34 +210,27 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, b, a, "follow", None).await?;
-    // The newest 20 posts of `b` that `a` may see (V plus the repost rule), skipping entries
-    // the timeline already holds.
-    let candidates = Post::filter(Post::author_id.eq(uid(b)) & vis(a))
+    // The newest 20 posts of `b` that `a` may see (V plus the repost rule: the reposted post
+    // must be visible too, read as an uncorrelated subquery over `posts`), skipping entries the
+    // timeline already holds.
+    let reposted_visible = Post::repost_of_id.in_query(Post::filter(vis(a)).select(Post::id));
+    let added = TimelineEntry::insert_select(
+        (
+            TimelineEntry::user_id,
+            TimelineEntry::post_id,
+            TimelineEntry::author_id,
+            TimelineEntry::created_at,
+        ),
+        Post::filter(
+            Post::author_id.eq(uid(b)) & vis(a) & (Post::repost_of_id.is_null() | reposted_visible),
+        )
         .order_by((Post::created_at.desc(), Post::id.desc()))
-        .all(e)
-        .await?;
-    let mut rows = Vec::new();
-    for p in candidates {
-        if let Some(r) = p.repost_of_id {
-            if !Post::filter(Post::id.eq(r) & vis(a)).exists(e).await? {
-                continue;
-            }
-        }
-        rows.push(
-            TimelineEntry::new()
-                .user_id(uid(a))
-                .post_id(p.id)
-                .author_id(p.author_id)
-                .created_at(p.created_at),
-        );
-        if rows.len() == 20 {
-            break;
-        }
-    }
-    let added = TimelineEntry::insert_many(rows)
-        .on_conflict_ignore()
-        .run(e)
-        .await?;
+        .limit(20)
+        .select((val(uid(a)), Post::id, Post::author_id, Post::created_at)),
+    )
+    .on_conflict_ignore()
+    .run(e)
+    .await?;
     Ok(("accepted".into(), added as i64))
 }
 
@@ -778,9 +771,6 @@ pub struct RankedTimeline {
 }
 
 /// 41 trim_timelines.
-///
-/// GAP(social.41): `delete_all` over a query with a CTE (`with_cte`) is `unsupported`; the ranked
-/// CTE is read typed and each doomed row is deleted by key.
 pub async fn s41(db: &Db) -> Value {
     in_tx!(db, tx => {
         let ranked = Query::<RankedTimeline>::cte(TimelineEntry::query().select((
@@ -792,15 +782,16 @@ pub async fn s41(db: &Db) -> Value {
                     .order_by((TimelineEntry::created_at.desc(), TimelineEntry::post_id.desc())),
             ),
         )));
-        let doomed = ranked.clone().filter(RankedTimeline::rn.gt(800)).all(&tx).await?;
-        let mut n = 0;
-        for r in doomed {
-            n += TimelineEntry::filter(
-                TimelineEntry::user_id.eq(r.user_id) & TimelineEntry::post_id.eq(r.post_id),
-            )
+        let doomed = RankedTimeline::query().correlate::<TimelineEntry>().filter(
+            RankedTimeline::rn.gt(800)
+                & RankedTimeline::user_id.eq(TimelineEntry::user_id)
+                & RankedTimeline::post_id.eq(TimelineEntry::post_id),
+        );
+        let n = TimelineEntry::query()
+            .with_cte(&ranked)
+            .filter(exists(doomed))
             .delete_all(&tx)
             .await?;
-        }
         Ok(json!({"deleted": n}))
     })
 }
