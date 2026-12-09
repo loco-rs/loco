@@ -13,6 +13,9 @@ use crate::schema::{
     Workspace,
 };
 
+/// The database url, for the steps that open a pool of their own (M42).
+pub static DB_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
 pub const ALL: &[(&str, Step)] = &[
@@ -53,6 +56,12 @@ pub const ALL: &[(&str, Step)] = &[
     ("M35", |db| Box::pin(m35(db))),
     ("M36", |db| Box::pin(m36(db))),
     ("M37", |db| Box::pin(m37(db))),
+    ("M38", |db| Box::pin(m38(db))),
+    ("M39", |db| Box::pin(m39(db))),
+    ("M40", |db| Box::pin(m40(db))),
+    ("M41", |db| Box::pin(m41(db))),
+    ("M42", |db| Box::pin(m42(db))),
+    ("M43", |db| Box::pin(m43(db))),
 ];
 
 fn uuid(s: &str) -> Uuid {
@@ -588,6 +597,20 @@ async fn send(
     client_msg_id: &str,
     parent: Option<Uuid>,
 ) -> (Message, Vec<String>) {
+    try_send(db, conv, sender, id, body, client_msg_id, parent)
+        .await
+        .unwrap()
+}
+
+async fn try_send(
+    db: &Db,
+    conv: Uuid,
+    sender: Uuid,
+    id: Uuid,
+    body: &str,
+    client_msg_id: &str,
+    parent: Option<Uuid>,
+) -> loco_orm::Result<(Message, Vec<String>)> {
     db.transaction(async |tx| -> loco_orm::Result<(Message, Vec<String>)> {
         if let Some(m) = Message::filter(Message::sender_id.eq(sender))
             .filter(Message::client_msg_id.eq(client_msg_id))
@@ -658,7 +681,6 @@ async fn send(
         Ok((m, mentioned))
     })
     .await
-    .unwrap()
 }
 
 async fn user_id(db: &Db, handle: &str) -> Uuid {
@@ -1470,4 +1492,240 @@ async fn m37(db: &Db) -> Value {
         );
     }
     Value::Array(out)
+}
+
+/// Run `n` tasks released together by a barrier; `f(task, barrier)` is each task's body.
+async fn race<T, F, Fut>(n: usize, f: F) -> Vec<T>
+where
+    T: Send + 'static,
+    F: Fn(usize, std::sync::Arc<tokio::sync::Barrier>) -> Fut,
+    Fut: Future<Output = T> + Send + 'static,
+{
+    let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(n));
+    let handles: Vec<_> = (0..n)
+        .map(|k| tokio::spawn(f(k, barrier.clone())))
+        .collect();
+    let mut out = Vec::new();
+    for h in handles {
+        out.push(h.await.unwrap());
+    }
+    out
+}
+
+/// M38 concurrent_send.
+async fn m38(db: &Db) -> Value {
+    let conv = uuid(&a(210));
+    let sent = race(32, |k, barrier| {
+        let db = db.clone();
+        async move {
+            barrier.wait().await;
+            for _ in 0..5 {
+                let k = k as u64;
+                match try_send(
+                    &db,
+                    conv,
+                    uuid(&a(501 + k)),
+                    uuid(&u(0x40 + k)),
+                    &format!("race {k}"),
+                    &format!("m38-{k}"),
+                    None,
+                )
+                .await
+                {
+                    Ok(_) => return true,
+                    Err(e) if e.is_retryable() => {}
+                    Err(e) => panic!("{e}"),
+                }
+            }
+            false
+        }
+    })
+    .await;
+    let ids: Vec<Uuid> = (0..32u64).map(|k| uuid(&u(0x40 + k))).collect();
+    let mut seqs: Vec<i64> = Message::filter(Message::id.in_list(ids))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.seq)
+        .collect();
+    seqs.sort_unstable();
+    let c = Conversation::find(conv, db).await.unwrap();
+    json!({"sent": sent.iter().filter(|x| **x).count(),
+        "seqs_contiguous": seqs == (11..=42).collect::<Vec<i64>>(),
+        "last_message_seq": c.last_message_seq, "message_count": c.message_count})
+}
+
+/// M39 dm_race.
+async fn m39(db: &Db) -> Value {
+    let (alice, erin) = (uuid(&a(101)), uuid(&a(105)));
+    let res = race(8, |t, barrier| {
+        let db = db.clone();
+        async move {
+            barrier.wait().await;
+            dm_get_or_create(&db, alice, erin, uuid(&u(0x60 + t as u64))).await
+        }
+    })
+    .await;
+    let mut outcomes: Vec<&str> = res
+        .iter()
+        .map(|(_, c)| if *c { "created" } else { "existing" })
+        .collect();
+    outcomes.sort_unstable();
+    let mut ids: Vec<Uuid> = res.iter().map(|(i, _)| *i).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let rows = Conversation::filter(
+        Conversation::dm_key.eq(dm_key(&alice.to_string(), &erin.to_string())),
+    )
+    .count(db)
+    .await
+    .unwrap();
+    json!({"dm_rows": rows, "distinct_ids_returned": ids.len(), "outcomes": outcomes})
+}
+
+async fn react(db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
+    Reaction::upsert_many([Reaction::new()
+        .message_id(msg)
+        .user_id(user)
+        .emoji(emoji.to_string())
+        .created_at(crate::r#gen::now())])
+    .on_conflict((Reaction::message_id, Reaction::user_id, Reaction::emoji))
+    .ignore()
+    .run(db)
+    .await
+    .unwrap();
+}
+
+/// M40 reaction_race.
+async fn m40(db: &Db) -> Value {
+    let (seq4, tiny_c, popular) = (tiny_msg(db, 4).await.id, uuid(&a(3)), uuid(&a(321)));
+    race(16, |k, barrier| {
+        let db = db.clone();
+        async move {
+            barrier.wait().await;
+            react(&db, seq4, tiny_c, "\u{1f525}").await;
+            barrier.wait().await;
+            react(&db, popular, uuid(&a(501 + k as u64)), "\u{1f680}").await;
+        }
+    })
+    .await;
+    let n = |m, e: &'static str| {
+        Reaction::filter(Reaction::message_id.eq(m))
+            .filter(Reaction::emoji.eq(e))
+            .count(db)
+    };
+    json!({"same_user_rows": n(seq4, "\u{1f525}").await.unwrap(),
+        "distinct_user_rows": n(popular, "\u{1f680}").await.unwrap()})
+}
+
+/// M41 mark_read_race.
+async fn m41(db: &Db) -> Value {
+    let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
+    race(8, |t, barrier| {
+        let db = db.clone();
+        async move {
+            barrier.wait().await;
+            let last = Conversation::find(conv, &db)
+                .await
+                .unwrap()
+                .last_message_seq;
+            let n = (1000 + 5 * (t as i64 + 1)).min(last);
+            Membership::filter(Membership::conversation_id.eq(conv))
+                .filter(Membership::user_id.eq(alice))
+                .filter(Membership::last_read_seq.lt(n))
+                .change()
+                .last_read_seq(n)
+                .update_all(&db)
+                .await
+                .unwrap();
+        }
+    })
+    .await;
+    json!(
+        Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .one(db)
+            .await
+            .unwrap()
+            .last_read_seq
+    )
+}
+
+/// M42 pool_size_one.
+async fn m42(_db: &Db) -> Value {
+    let url = steps_url();
+    let small = Db::connect_with(
+        loco_orm::ConnectOptions::new(url)
+            .max_connections(1)
+            .acquire_timeout(std::time::Duration::from_secs(5)),
+    )
+    .await
+    .unwrap();
+    let res = race(8, |_, barrier| {
+        let db = small.clone();
+        async move {
+            barrier.wait().await;
+            m16(&db).await
+        }
+    })
+    .await;
+    json!({"completed": res.len(), "all_equal": res.iter().all(|r| *r == res[0])})
+}
+
+fn steps_url() -> String {
+    DB_URL.get().cloned().expect("db url")
+}
+
+/// M43 cancel_mid_bulk.
+async fn m43(db: &Db) -> Value {
+    let conv = uuid(&u(0x11));
+    make_import_conv(db, conv).await;
+    for k in 0..2 {
+        import_chunk(db, conv, 0x20_0000, k * 1000 + 1, (k + 1) * 1000).await;
+    }
+    // Chunk 3: insert, then park before the commit; the task is dropped there.
+    let reached = std::sync::Arc::new(tokio::sync::Notify::new());
+    let task = {
+        let (db, reached) = (db.clone(), reached.clone());
+        tokio::spawn(async move {
+            let rows: Vec<_> = (2001..=3000i64)
+                .map(|i| {
+                    Message::new()
+                        .id(uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
+                        .conversation_id(conv)
+                        .seq(i)
+                        .sender_id(if i % 2 == 1 {
+                            uuid(&a(102))
+                        } else {
+                            uuid(&a(101))
+                        })
+                        .body(format!("imported {i}"))
+                        .reply_count(0)
+                        .created_at(import_time(i))
+                })
+                .collect();
+            let _: loco_orm::Result<()> = db
+                .transaction(async |tx| -> loco_orm::Result<()> {
+                    Message::insert_many(rows).run(tx).await?;
+                    reached.notify_one();
+                    std::future::pending::<()>().await;
+                    Ok(())
+                })
+                .await;
+        })
+    };
+    reached.notified().await;
+    task.abort();
+    let _ = task.await;
+    recount(db, conv).await;
+    let c = Conversation::find(conv, db).await.unwrap();
+    let open = Message::filter(Message::conversation_id.eq(conv))
+        .filter(Message::seq.gt(2000))
+        .count(db)
+        .await
+        .unwrap()
+        > 0;
+    json!({"messages": Message::filter(Message::conversation_id.eq(conv)).count(db).await.unwrap(),
+        "message_count": c.message_count, "open_transactions": open})
 }

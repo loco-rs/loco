@@ -27,13 +27,24 @@ def lines(cmd, **kw):
     return out, p.returncode, p.stderr
 
 
-def dump(path):
+# Schedule-dependent columns (CONVENTIONS section 9: concurrent steps return aggregates, but the rows
+# they leave behind record which task won each race). When one of these steps ran, the named columns
+# are masked and the table is compared as a multiset; every other column still has to agree.
+RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+                                              "messages": ["seq"], "reactions": ["user_id"]})}
+
+
+def dump(path, mask=None):
+    mask = mask or {}
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+        if t in mask:
+            idx = [cols.index(m) for m in mask[t]]
+            rows = sorted(tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows)
         res[t] = canon([list(r) for r in rows])
     return res
 
@@ -63,7 +74,9 @@ def main():
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
             print(f"ok   {s}")
-    dl, da = dump(loco_db), dump(ar_db)
+    racy, mask = RACY.get(a.app, (set(), {}))
+    mask = mask if racy & set(steps) else {}
+    dl, da = dump(loco_db, mask), dump(ar_db, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
