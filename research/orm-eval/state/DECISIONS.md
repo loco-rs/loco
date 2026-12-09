@@ -1930,3 +1930,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D892 | BK | SPEC 5.3 shapes harness (CORPUS_SHAPES/CORPUS_SCALE, seed_with + apply_shapes) in booking and cms; 0 diffs on SQLite (both apps) and PG (cms), two shape sets each | decisions/D892.md |
 | D893 | BK | cms S.rows.empty: both engines return `{"error":"not_found"}` for missing anchors (runner mapping + step read-order fixes); 45/45 | decisions/D893.md |
 | D894 | BK | S.tree/large/time shapes for cms and booking (tree/ties/composite2 already base) | decisions/D894.md |
+| D895 | BK | booking PG tier: schema command + Ruby dialect switch; 43/43 on PG | decisions/D895.md |

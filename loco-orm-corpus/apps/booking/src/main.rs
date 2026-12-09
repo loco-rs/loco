@@ -14,8 +14,13 @@ async fn main() {
         eprintln!("usage: booking setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let url = if path.starts_with("postgres") { path.clone() } else { format!("sqlite:{path}") };
     match cmd {
+        "schema" => {
+            // PG tier (D646): migrations only; corpus_diff --pg loads the seeded rows.
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
