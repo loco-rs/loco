@@ -12,7 +12,8 @@
     clippy::return_self_not_must_use,
     clippy::manual_async_fn,
     clippy::option_if_let_else,
-    clippy::too_long_first_doc_paragraph
+    clippy::too_long_first_doc_paragraph,
+    clippy::type_complexity
 )]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]

@@ -220,7 +220,11 @@ impl Hooks {
     }
 
     /// Write the query-log comment on `statement` (nothing when none is configured).
-    pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    pub(crate) fn tag(
+        &self,
+        statement: &mut Statement,
+        context: Option<&crate::query_logs::ContextSlot>,
+    ) {
         let active = match self.query_logs.read() {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),

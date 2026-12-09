@@ -243,10 +243,10 @@ pub fn copy_migrations(
     for (scope, dir) in sources {
         for migration in scan(&[dir])? {
             if let Some(dup) = present.iter().find(|m| m.name == migration.name) {
-                if dup.scope.as_deref() != Some(*scope) {
-                    if let Some(f) = options.on_skip.as_mut() {
-                        f(scope, &migration);
-                    }
+                if dup.scope.as_deref() != Some(*scope)
+                    && let Some(f) = options.on_skip.as_mut()
+                {
+                    f(scope, &migration);
                 }
                 continue;
             }
@@ -301,6 +301,7 @@ pub fn copy_migrations(
 fn with_comment(source: &[u8], comment: &str, ruby: bool) -> Vec<u8> {
     let mut magic: Vec<u8> = Vec::new();
     let mut rest = source;
+    #[allow(clippy::while_immutable_condition)]
     while ruby {
         let Some(end) = rest.iter().position(|b| *b == b'\n') else {
             break;

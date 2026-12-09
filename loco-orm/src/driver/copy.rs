@@ -80,7 +80,7 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan> 
     }
     let columns = &target[open + 2..target.len() - 1];
     let width = columns.split(',').count();
-    if width == 0 || binds.is_empty() || binds.len() % width != 0 {
+    if width == 0 || binds.is_empty() || !binds.len().is_multiple_of(width) {
         return None;
     }
     let rows = binds.len() / width;

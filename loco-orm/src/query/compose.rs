@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
+use super::{default_order, model_columns, Grouped, Projection, Query, Select};
 use crate::ast::{
     BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
 };

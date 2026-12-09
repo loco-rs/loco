@@ -90,6 +90,7 @@ fn keys(rows: &[Book]) -> Vec<(i32, i32)> {
 }
 
 /// The walk's statements, as text.
+#[allow(dead_code)]
 fn sql_of<F: Fn(Dialect) -> Result<String>>(build: F) -> [String; 2] {
     [Dialect::Sqlite, Dialect::Postgres].map(|d| build(d).unwrap())
 }

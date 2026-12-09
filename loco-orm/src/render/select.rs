@@ -26,6 +26,7 @@ type Out<T> = crate::error::Result<T>;
 /// `SELECT <cols> FROM (<cols of a> UNION <cols of b>) AS t` with no clause of its own
 /// returns the rows of the compound itself, so that is what gets rendered
 /// (`legacy::redundant_wrapper`). The compound writer renders `inner`.
+#[allow(dead_code)]
 pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
     redundant_wrapper_with(ast, false)
 }

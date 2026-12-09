@@ -937,7 +937,7 @@ pub fn pad_char<const N: u32>(value: String) -> String {
         value
     } else {
         let mut out = value;
-        out.extend(std::iter::repeat(' ').take(width - have));
+        out.extend(std::iter::repeat_n(' ', width - have));
         out
     }
 }
@@ -1046,7 +1046,6 @@ pub struct Attr<T: AttributeType>(pub T::Value);
 
 impl<T: AttributeType> Attr<T> {
     /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
-    #[must_use]
     pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
         Ok(T::cast(input.into())?.map(Self))
     }

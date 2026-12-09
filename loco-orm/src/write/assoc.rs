@@ -1583,13 +1583,13 @@ fn join_values<R: ThroughJoin>(
     extend_missing(&mut values, to_target.from_sets(target));
     // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
     // type next to its id (`taggable_type = 'Post'`).
-    if let Some((table, type_column, stored)) = to_target.extra {
-        if table == to_join.to_table {
-            extend_missing(
-                &mut values,
-                vec![(type_column, Bind::Text(stored.to_owned()))],
-            );
-        }
+    if let Some((table, type_column, stored)) = to_target.extra
+        && table == to_join.to_table
+    {
+        extend_missing(
+            &mut values,
+            vec![(type_column, Bind::Text(stored.to_owned()))],
+        );
     }
     if let Some(filter) = to_join.scope.filter.clone() {
         extend_missing(&mut values, super::equalities::<R::Join>(filter));
@@ -1640,13 +1640,13 @@ where
         ast.and_filter(to_target.from_eq(to_join.to_table, target));
     }
     // A polymorphic source reaches the join rows of its own type only.
-    if let Some((table, column, stored)) = to_target.extra {
-        if table == to_join.to_table {
-            ast.and_filter(
-                Node::column(table, column)
-                    .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-            );
-        }
+    if let Some((table, column, stored)) = to_target.extra
+        && table == to_join.to_table
+    {
+        ast.and_filter(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
     }
     // Rails reads the through link with its scope (`has_one :current_membership` is
     // `type = 1`): a writer only touches the join rows the link itself reaches.
@@ -1781,6 +1781,7 @@ where
         N: NewRow<R::Target>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(clippy::too_many_arguments)]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -1989,6 +1990,7 @@ where
         E: Executor,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(clippy::too_many_arguments)]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),

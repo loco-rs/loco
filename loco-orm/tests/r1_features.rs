@@ -68,6 +68,7 @@ fn snap_q<F>(name: &str, build: F, tail: &str)
 where
     F: Fn(Dialect) -> Result<String>,
 {
+    #[allow(clippy::explicit_counter_loop)]
     let number = |t: &str| {
         let mut n = 0;
         let mut out = String::new();

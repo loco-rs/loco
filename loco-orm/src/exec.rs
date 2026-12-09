@@ -764,12 +764,13 @@ fn percent_decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16)
+        {
+            out.push(byte);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -927,11 +928,11 @@ impl Db {
                 if std::path::Path::new(path).exists() {
                     return Ok(false);
                 }
-                if let Some(parent) = std::path::Path::new(path).parent() {
-                    if !parent.as_os_str().is_empty() {
-                        std::fs::create_dir_all(parent)
-                            .map_err(|e| Error::Configuration(e.to_string()))?;
-                    }
+                if let Some(parent) = std::path::Path::new(path).parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| Error::Configuration(e.to_string()))?;
                 }
                 let db = Self::connect(url).await?;
                 db.close().await;
@@ -2900,15 +2901,14 @@ pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommi
     for block in blocks {
         let waiting = std::sync::Arc::clone(&waiting);
         block.queue_after_commit(Box::new(move || {
-            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1 {
-                if let Some(f) = waiting
+            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1
+                && let Some(f) = waiting
                     .1
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take()
-                {
-                    f();
-                }
+            {
+                f();
             }
         }));
     }

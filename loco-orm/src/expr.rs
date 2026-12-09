@@ -125,11 +125,7 @@ impl<S> Cond<S> {
                 negated: false,
             });
         }
-        Self::from_node(
-            conditions
-                .into_iter()
-                .fold(Node::Const(false), |acc, c| acc.or(c.node)),
-        )
+        Self::from_node(conditions.fold(Node::Const(false), |acc, c| acc.or(c.node)))
     }
 }
 

@@ -84,9 +84,10 @@ impl<D: SqlDialect> SqlBuf<D> {
 
     /// A buffer that writes `IN` lists as literals.
     pub fn inlining() -> Self {
-        let mut buf = Self::default();
-        buf.inline = true;
-        buf
+        Self {
+            inline: true,
+            ..Self::default()
+        }
     }
 
     /// How many binds the statement has so far.

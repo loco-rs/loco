@@ -150,6 +150,7 @@ const POSTGRES_DDL: [&str; 20] = [
 ];
 
 /// `t1 JOIN t2 .. JOIN t8`, each on the previous table's `id`.
+#[allow(clippy::type_complexity)]
 fn eight() -> Query<T1, (T1, T2, T3, T4, T5, T6, T7, T8), ()> {
     T1::query()
         .join_on::<T2, _, _>(T2::k.eq(T1::k))

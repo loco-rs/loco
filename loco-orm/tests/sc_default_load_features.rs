@@ -127,6 +127,7 @@ fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
 /// The same rule for a read from a create shape and for a preload, which build their statements
 /// by other paths than `related(&record)` (D246).
 #[tokio::test]
+#[allow(clippy::await_holding_lock)]
 async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> Result<()> {
     use std::sync::atomic::Ordering;
     let _guard = COUNTER_LOCK.lock().unwrap();

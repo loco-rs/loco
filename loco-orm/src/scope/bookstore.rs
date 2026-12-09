@@ -2,9 +2,7 @@
 //! Not public API; the guide's doctests import it as `loco_orm::guide::bookstore::*`.
 #![allow(missing_docs)]
 
-use crate::expr::*;
 use crate::prelude::*;
-use crate::query::{exists, not_exists, select};
 
 #[db_enum(text)]
 pub enum OrderStatus {

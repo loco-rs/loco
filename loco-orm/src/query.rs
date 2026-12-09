@@ -662,13 +662,14 @@ impl<M: Model> Query<M, M, ()> {
     {
         let mut ast = self.ast;
         ast.columns = model_columns::<N>();
-        if N::SCOPED && N::TABLE == M::TABLE {
-            if let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
-                ast.filter = Some(match ast.filter.take() {
-                    Some(filter) => filter.and(scope),
-                    None => scope,
-                });
-            }
+        if N::SCOPED
+            && N::TABLE == M::TABLE
+            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter
+        {
+            ast.filter = Some(match ast.filter.take() {
+                Some(filter) => filter.and(scope),
+                None => scope,
+            });
         }
         if N::TABLE != M::TABLE {
             ast.invalid = Some(format!(
@@ -1507,10 +1508,9 @@ impl<M: Model, S, L> Query<M, S, L> {
                     if let Some(bind) = logical
                         .and_then(|l| key_bind_of(&row, key_at, l).transpose())
                         .transpose()?
+                        && seen.insert(format!("{bind:?}"))
                     {
-                        if seen.insert(format!("{bind:?}")) {
-                            ids.push(bind);
-                        }
+                        ids.push(bind);
                     }
                 }
                 if ids.is_empty() {
@@ -2116,10 +2116,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 (_, Some(o)) if total > o => total - o,
                 _ => total,
             };
-            if let Some(o) = offset {
-                if total.saturating_sub(o) < expected {
-                    expected = total.saturating_sub(o);
-                }
+            if let Some(o) = offset
+                && total.saturating_sub(o) < expected
+            {
+                expected = total.saturating_sub(o);
             }
             self.ast.and_filter(in_list(&keys));
             let rows = self.all(db).await?;
@@ -2957,7 +2957,6 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
     /// nested entries for the relation (D459). `create(new, db)` and
     /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
-    #[must_use]
     pub fn create_with_nested<R, N>(
         self,
         relation: R,
@@ -3050,7 +3049,6 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
     /// / `build`): `new`'s values over the `create_with` values over the query's equality
     /// conditions. Nothing is written; `Built::create` inserts it.
-    #[must_use]
     pub fn build<N: PartialRow<M>>(&self, new: N) -> crate::write::Built<M> {
         self.scoped_rows([new])
             .pop()

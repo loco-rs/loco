@@ -94,6 +94,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::assertions_on_constants)]
     fn dialect_tags() {
         assert_eq!(Sqlite::DIALECT, Dialect::Sqlite);
         assert_eq!(Postgres::DIALECT, Dialect::Postgres);

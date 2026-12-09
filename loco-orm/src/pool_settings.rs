@@ -61,12 +61,12 @@ impl PoolSettings {
         let get = |key: &str| pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| *v);
         let pool = get("pool");
         let max = get("max_connections");
-        if let (Some(Some(p)), Some(Some(m))) = (pool, max) {
-            if count("pool", p)? != count("max_connections", m)? {
-                return Err(bad(format!(
+        if let (Some(Some(p)), Some(Some(m))) = (pool, max)
+            && count("pool", p)? != count("max_connections", m)?
+        {
+            return Err(bad(format!(
                     "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
                 )));
-            }
         }
         if pool.is_some() && get("min_connections").is_some() {
             return Err(bad(

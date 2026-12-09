@@ -349,6 +349,7 @@ pub fn decode_key<K: SqlType>(row: &crate::driver::Row, index: usize) -> Result<
 /// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link, SPEC §5.5).
 #[doc(hidden)]
 #[derive(Clone, Debug, PartialEq)]
+#[allow(unpredictable_function_pointer_comparisons)]
 pub struct Hop {
     /// The table the link starts from.
     pub from_table: &'static str,
@@ -487,6 +488,7 @@ impl HopScope {
             && self.joins.is_empty()
     }
 
+    #[allow(dead_code)]
     fn merge(&mut self, other: Self) {
         self.merge_filter(other.filter.clone(), false);
         self.merge_rest(other);
@@ -732,6 +734,7 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
     }
 }
 
+#[allow(clippy::wrong_self_convention)]
 impl Hop {
     /// Whether the link compares more than one column pair (D206).
     pub(crate) fn is_composite(&self) -> bool {
@@ -1138,10 +1141,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
 /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
 fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
-    if !hop.scope.joins.is_empty() {
-        if let (Some(on), _) = scope_join_on(hop, from, name) {
-            return Some(on);
-        }
+    if !hop.scope.joins.is_empty()
+        && let (Some(on), _) = scope_join_on(hop, from, name)
+    {
+        return Some(on);
     }
     on_named(hop, from, name)
 }
@@ -1411,17 +1414,16 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
         };
         // A polymorphic link tests the type column of the table it holds: the reached table
         // here, the table it starts from in the statement of the link before.
-        if let Some(extra) = hop.extra {
-            if extra.0 == hop.to_table {
-                and(extra_node(extra));
-            }
+        if let Some(extra) = hop.extra
+            && extra.0 == hop.to_table
+        {
+            and(extra_node(extra));
         }
-        if let Some(next) = hops.get(at + 1) {
-            if let Some(extra) = next.extra {
-                if extra.0 != next.to_table {
-                    and(extra_node(extra));
-                }
-            }
+        if let Some(next) = hops.get(at + 1)
+            && let Some(extra) = next.extra
+            && extra.0 != next.to_table
+        {
+            and(extra_node(extra));
         }
         if let Some(scope) = &hop.scope.filter {
             and(scope.clone());
@@ -2062,6 +2064,12 @@ impl RelColumn {
 /// HB D218): `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
 #[doc(hidden)]
 pub struct KeyProbe<T>(std::marker::PhantomData<T>);
+
+impl<T> Default for KeyProbe<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl<T> KeyProbe<T> {
     /// A probe of `T`.
@@ -5463,7 +5471,7 @@ mod chunk_tests {
     fn chunk_of_keeps_the_binds_of_a_statement_under_the_limit() {
         for width in 0..=4 {
             let keys = chunk_of(width);
-            assert!(keys >= 1 && keys <= BIND_CHUNK);
+            assert!((1..=BIND_CHUNK).contains(&keys));
             assert!(keys * width.max(1) <= 30_000);
         }
         assert_eq!(chunk_of(1), BIND_CHUNK);
