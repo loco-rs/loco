@@ -580,6 +580,10 @@ pub struct CteAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectAst {
     pub table: &'static str,
+    /// The model the select reads for, so its statement is named for it (`Book Load`).
+    pub model: Option<&'static str>,
+    /// The verb the statement is named with (`Load` unless a terminal says otherwise).
+    pub kind: StatementKind,
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
     /// When set (and `from` is not), the rows come from this table (a common table) read under
@@ -706,6 +710,8 @@ impl SelectAst {
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
             table,
+            model: None,
+            kind: StatementKind::Load,
             from: None,
             from_table: None,
             columns,
@@ -838,6 +844,7 @@ impl SelectAst {
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
         outer.skip_cache = self.skip_cache;
+        outer.model = self.model;
         outer.from = Some(Box::new(self));
         outer
     }
@@ -1061,4 +1068,74 @@ pub struct Statement {
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.
     pub internal: bool,
+    /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
+    /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
+    pub label: Option<&'static Label>,
+}
+
+/// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
+/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StatementKind {
+    /// A read of records.
+    Load,
+    /// An association preload (`Eager Load`).
+    EagerLoad,
+    /// `exists?`.
+    Exists,
+    /// `count` and the other aggregates.
+    Count,
+    /// `pluck` and `ids`.
+    Pluck,
+    /// An insert.
+    Create,
+    /// A single-record update.
+    Update,
+    /// A single-record delete.
+    Destroy,
+    /// `update_all`.
+    UpdateAll,
+    /// `delete_all`.
+    DeleteAll,
+    /// Schema introspection (Rails' `SCHEMA` name).
+    Schema,
+    /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
+    Explain,
+}
+
+/// A statement's model and verb: Rails' `payload[:name]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Label {
+    /// The model's `NAME`.
+    pub model: &'static str,
+    /// What the statement does.
+    pub kind: StatementKind,
+}
+
+impl Statement {
+    /// The statement, named for `model` and `kind`.
+    #[must_use]
+    pub fn labelled(mut self, model: &'static str, kind: StatementKind) -> Self {
+        self.label = Some(Label::new(model, kind));
+        self
+    }
+}
+
+impl Label {
+    /// `kind` on `model`: one shared, interned label per pair, so a statement carries a thin
+    /// pointer (a statement is copied through many futures; its size is stack depth).
+    #[must_use]
+    pub fn new(model: &'static str, kind: StatementKind) -> &'static Self {
+        use std::collections::HashMap;
+        use std::sync::{Mutex, OnceLock, PoisonError};
+        static LABELS: OnceLock<Mutex<HashMap<(&'static str, StatementKind), &'static Label>>> =
+            OnceLock::new();
+        let mut labels = LABELS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        labels
+            .entry((model, kind))
+            .or_insert_with(|| Box::leak(Box::new(Self { model, kind })))
+    }
 }

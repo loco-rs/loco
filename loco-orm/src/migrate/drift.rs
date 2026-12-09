@@ -90,6 +90,7 @@ impl Db {
                 skip_cache: false,
                 asynchronous: false,
                 internal: false,
+                label: None,
                 sql: sql.into(),
                 binds: vec![Bind::Text(M::TABLE.to_owned())],
             })

@@ -248,6 +248,7 @@ impl<M: Model, A: Params> StatementCache<M, A> {
             reports: template.reports.clone(),
             skip_cache: template.skip_cache,
             internal: false,
+            label: None,
             asynchronous: false,
         };
         let rows = db.__fetch(statement).await?;

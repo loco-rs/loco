@@ -78,6 +78,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             skip_cache: false,
             asynchronous: false,
             internal: false,
+            label: None,
         }
     }
 
