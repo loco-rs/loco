@@ -4,9 +4,8 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 60_000,
-                                        default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 require "active_support/testing/time_helpers"
@@ -248,7 +247,11 @@ def claim(worker, queues, limit)
     q = qs.find { |x| x.id == j.queue_id }
     next if q.max_concurrency && Job.where(queue_id: j.queue_id, status: "claimed").count >= q.max_concurrency
     attempt = j.attempts + 1
-    j.update!(status: "claimed", locked_by: worker, locked_at: NOW, attempts: attempt)
+    begin
+      j.update!(status: "claimed", locked_by: worker, locked_at: NOW, attempts: attempt)
+    rescue ActiveRecord::StaleObjectError
+      next # another worker claimed it first (READ COMMITTED on PG; SQLite serialises writers)
+    end
     JobExecution.create!(job_id: j.id, attempt: attempt, worker_name: worker, started_at: NOW, outcome: "running")
     out << [j, q.name]
   end
@@ -525,6 +528,45 @@ STEPS["J43"] = lambda do
   j = find_job("anchor:ready-1")
   { status: j.status, attempts: j.attempts, executions: JobExecution.where(job_id: j.id).count,
     pool_ok: JobQueue.where(name: "default").exists? }
+end
+
+STEPS["J44"] = lambda do
+  next { n_a: "sqlite" } unless DIALECT == :postgres
+  locked = Queue.new
+  done = Queue.new
+  a = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      Job.transaction do
+        Job.lock.find_by!(idempotency_key: "anchor:ready-1")
+        locked << true
+        done.pop
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+  locked.pop
+  b_update = begin
+    Job.transaction do
+      Job.connection.execute("SET LOCAL lock_timeout = '200ms'")
+      find_job("anchor:ready-1").update!(priority: 5)
+    end
+    { error: nil }
+  rescue ActiveRecord::LockWaitTimeout
+    { error: "lock_timeout" }
+  end
+  anchor = find_job("anchor:ready-1")
+  other = Job.transaction do
+    q = JobQueue.find_by!(name: "default")
+    j = Job.where(queue_id: q.id, status: "ready").where("run_at <= ?", NOW)
+           .order(:priority, :run_at, :id).limit(1).lock("FOR UPDATE SKIP LOCKED").first
+    attempt = j.attempts + 1
+    j.update!(status: "claimed", locked_by: "w-skip", locked_at: NOW, attempts: attempt)
+    JobExecution.create!(job_id: j.id, attempt: attempt, worker_name: "w-skip", started_at: NOW, outcome: "running")
+    j.id != anchor.id
+  end
+  done << true
+  a.join
+  { b_update: b_update, b_skip_claimed_other: other }
 end
 
 STEPS.each do |id, f|
