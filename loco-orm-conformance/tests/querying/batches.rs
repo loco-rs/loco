@@ -1023,6 +1023,81 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
     check("L897", &posts);
 }
 
+/// `find_each(..).size` is the number of rows the walk visits; Rust has no lazy enumerator,
+/// so the size is what `each_record` answers (D575).
+#[tokio::test]
+async fn batches__test_each_should_return_a_sized_enumerator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Post::query()
+        .in_batches(1)
+        .each_record(&tx, async |_| Ok(()))
+        .await
+        .unwrap();
+    check("L43", &all);
+    let from7 = Post::query()
+        .in_batches(1)
+        .start(7)
+        .each_record(&tx, async |_| Ok(()))
+        .await
+        .unwrap();
+    check("L44", &from7);
+    let big = Post::query()
+        .in_batches(10_000)
+        .each_record(&tx, async |_| Ok(()))
+        .await
+        .unwrap();
+    check("L45", &big);
+}
+
+/// `find_in_batches(..).size` is the number of batches; `each` answers it (D575).
+#[tokio::test]
+async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check(
+        "L903",
+        &Post::query()
+            .in_batches(1)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L904",
+        &Post::query()
+            .in_batches(2)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L905",
+        &Post::query()
+            .in_batches(2)
+            .start(4)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L906",
+        &Post::query()
+            .in_batches(3)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L907",
+        &Post::query()
+            .in_batches(10_000)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+}
+
 loco_orm::alias!(
     /// `Post.arel_table.alias("omg_posts")`.
     OmgPosts = Post as "omg_posts"

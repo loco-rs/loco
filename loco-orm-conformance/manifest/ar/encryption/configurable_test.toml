@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_can_access_context_properties_with_top_level_getters"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__configurable__test_configure_configures_initial_config_properties"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_.configure_configures_initial_config_properties"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__configurable__test_installing_autofiltered_parameters_will_add_the_encrypted_attribute_as_a_filter_parameter_using_the_dot_notation"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_installing_autofiltered_parameters_will_add_the_encrypted_attribute_as_a_filter_parameter_using_the_dot_notation"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "encryption__configurable__test_installing_autofiltered_parameters_will_work_with_unnamed_classes"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_installing_autofiltered_parameters_will_work_with_unnamed_classes"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "encryption__configurable__test_exclude_the_installation_of_autofiltered_params"
@@ -56,4 +56,4 @@ area = "encryption"
 ruby = "test_exclude_the_installation_of_autofiltered_params"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"

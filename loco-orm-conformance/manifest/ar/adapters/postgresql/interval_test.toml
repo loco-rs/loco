@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_interval_type"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_interval_type"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_interval_type_cast_from_invalid_string"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_interval_type_cast_from_invalid_string"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_interval_type_cast_from_numeric"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_interval_type_cast_from_numeric"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_interval_type_cast_string_and_numeric_from_user"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_interval_type_cast_string_and_numeric_from_user"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_average_interval_type"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_average_interval_type"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-interval)"
 
 [[test]]
 id = "adapters__postgresql__interval__test_schema_dump_with_default_value"
@@ -65,4 +65,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_default_value"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

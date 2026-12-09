@@ -38,7 +38,9 @@ area = "querying"
 ruby = "test_each_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "batches__test_each_enumerator_should_execute_one_query_per_batch"
@@ -858,7 +860,9 @@ area = "querying"
 ruby = "test_find_in_batches_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_less_than_batch_size_and_load_is_load"

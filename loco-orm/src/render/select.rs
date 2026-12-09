@@ -188,6 +188,8 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     for join in &ast.joins {
         out.push(if join.full {
             " FULL JOIN "
+        } else if join.right {
+            " RIGHT JOIN "
         } else if join.left {
             " LEFT JOIN "
         } else {

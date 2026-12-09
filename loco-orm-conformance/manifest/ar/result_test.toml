@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_includes_column?"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_length"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_length"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_to_a_returns_row_hashes"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_to_a_returns_row_hashes"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_first_returns_first_row_as_a_hash"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_first_returns_first_row_as_a_hash"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_last_returns_last_row_as_a_hash"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_last_returns_last_row_as_a_hash"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_each_with_block_returns_row_hashes"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_each_with_block_returns_row_hashes"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_each_without_block_returns_an_enumerator"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_each_without_block_returns_an_enumerator"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_each_without_block_returns_a_sized_enumerator"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_each_without_block_returns_a_sized_enumerator"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_cast_values_returns_rows_after_type_casting"
@@ -127,7 +127,7 @@ area = "querying"
 ruby = "test_each_when_two_columns_have_the_same_name"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_dup_preserve_all_attributes"
@@ -136,7 +136,7 @@ area = "querying"
 ruby = "test_dup_preserve_all_attributes"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "result__test_column_types_handles_nil_types_in_the_column_types_array"

@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypts_the_attribute_seamlessly_when_creating_and_updating_records"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_attribute_is_not_accessible_with_the_wrong_key"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_attribute_is_not_accessible_with_the_wrong_key"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_swapping_key_providers_via_with_encryption_context"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_swapping_key_providers_via_with_encryption_context"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_ignores_nil_values"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_ignores_nil_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_ignores_empty_values"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_ignores_empty_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_serialized_attributes"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_encrypts_serialized_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_serialized_attributes_where_encrypts_is_declared_first"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_encrypts_serialized_attributes_where_encrypts_is_declared_first"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_store_attributes_with_accessors"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_encrypts_store_attributes_with_accessors"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_configure_a_custom_key_provider_on_a_per_record_class_basis_through_the_key_provider_option"
@@ -83,7 +83,7 @@ area = "encryption"
 ruby = "test_can_configure_a_custom_key_provider_on_a_per-record-class_basis_through_the_:key_provider_option"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_configure_a_custom_key_on_a_per_record_class_basis_through_the_key_option"
@@ -92,7 +92,7 @@ area = "encryption"
 ruby = "test_can_configure_a_custom_key_on_a_per-record-class_basis_through_the_:key_option"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_multiple_attributes_with_different_options_at_the_same_time"
@@ -101,7 +101,7 @@ area = "encryption"
 ruby = "test_encrypts_multiple_attributes_with_different_options_at_the_same_time"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypted_attributes_returns_the_list_of_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list"
@@ -110,7 +110,7 @@ area = "encryption"
 ruby = "test_encrypted_attributes_returns_the_list_of_encrypted_attributes_in_a_model_(each_record_class_holds_their_own_list)"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_deterministic_encrypted_attributes_returns_the_list_of_deterministic_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list"
@@ -119,7 +119,7 @@ area = "encryption"
 ruby = "test_deterministic_encrypted_attributes_returns_the_list_of_deterministic_encrypted_attributes_in_a_model_(each_record_class_holds_their_own_list)"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_by_default_encryption_is_not_deterministic"
@@ -128,7 +128,7 @@ area = "encryption"
 ruby = "test_by_default,_encryption_is_not_deterministic"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_deterministic_attributes_can_be_searched_with_active_record_queries"
@@ -137,7 +137,7 @@ area = "encryption"
 ruby = "test_deterministic_attributes_can_be_searched_with_Active_Record_queries"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_deterministic_attributes_can_be_created_by_passing_deterministic_true"
@@ -146,7 +146,7 @@ area = "encryption"
 ruby = "test_deterministic_attributes_can_be_created_by_passing_deterministic:_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_deterministic_ciphertexts_remain_constant"
@@ -155,7 +155,7 @@ area = "encryption"
 ruby = "test_deterministic_ciphertexts_remain_constant"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encryption_errors_when_saving_records_will_raise_the_error_and_don_t_save_anything"
@@ -164,7 +164,7 @@ area = "encryption"
 ruby = "test_encryption_errors_when_saving_records_will_raise_the_error_and_don't_save_anything"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_work_with_pre_encryption_nil_values"
@@ -173,7 +173,7 @@ area = "encryption"
 ruby = "test_can_work_with_pre-encryption_nil_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_work_with_pre_encryption_empty_values"
@@ -182,7 +182,7 @@ area = "encryption"
 ruby = "test_can_work_with_pre-encryption_empty_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_t_modify_encrypted_attributes_when_frozen_encryption_is_true"
@@ -191,7 +191,7 @@ area = "encryption"
 ruby = "test_can't_modify_encrypted_attributes_when_frozen_encryption_is_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true"
@@ -200,7 +200,7 @@ area = "encryption"
 ruby = "test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "encryption__encryptable_record__test_won_t_change_the_encoding_of_strings"
@@ -209,7 +209,7 @@ area = "encryption"
 ruby = "test_won't_change_the_encoding_of_strings"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_by_default_it_s_case_sensitive"
@@ -218,7 +218,7 @@ area = "encryption"
 ruby = "test_by_default,_it's_case_sensitive"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_using_downcase_true_it_ignores_case_since_everything_will_be_downcase"
@@ -227,7 +227,7 @@ area = "encryption"
 ruby = "test_when_using_downcase:_true_it_ignores_case_since_everything_will_be_downcase"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_downcase_true_it_creates_content_downcased"
@@ -236,7 +236,7 @@ area = "encryption"
 ruby = "test_when_downcase:_true_it_creates_content_downcased"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_ignore_case_true_it_ignores_case_in_queries_but_keep_it_when_reading_the_attribute"
@@ -245,7 +245,7 @@ area = "encryption"
 ruby = "test_when_ignore_case:_true,_it_ignores_case_in_queries_but_keep_it_when_reading_the_attribute"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_ignore_case_true_it_keeps_both_the_attribute_and_the_original_counterpart_encrypted"
@@ -254,7 +254,7 @@ area = "encryption"
 ruby = "test_when_ignore_case:_true,_it_keeps_both_the_attribute_and_the__original_counterpart_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_update_attributes_normally"
@@ -263,7 +263,7 @@ area = "encryption"
 ruby = "test_when_ignore_case:_true,_it_lets_you_update_attributes_normally"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_ignore_case_true_it_returns_the_actual_value_when_not_encrypted"
@@ -272,7 +272,7 @@ area = "encryption"
 ruby = "test_when_ignore_case:_true,_it_returns_the_actual_value_when_not_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_when_ignore_case_true_users_can_override_accessors_and_call_super"
@@ -281,7 +281,7 @@ area = "encryption"
 ruby = "test_when_ignore_case:_true,_users_can_override_accessors_and_call_super"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_reading_a_not_encrypted_value_will_raise_a_decryption_error_when_support_unencrypted_data_is_false"
@@ -290,7 +290,7 @@ area = "encryption"
 ruby = "test_reading_a_not_encrypted_value_will_raise_a_Decryption_error_when_:support_unencrypted_data_is_false"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_reading_a_not_encrypted_value_won_t_raise_a_decryption_error_when_support_unencrypted_data_is_true"
@@ -299,7 +299,7 @@ area = "encryption"
 ruby = "test_reading_a_not_encrypted_value_won't_raise_a_Decryption_error_when_:support_unencrypted_data_is_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_validate_column_sizes"
@@ -308,7 +308,7 @@ area = "encryption"
 ruby = "test_validate_column_sizes"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes"
@@ -317,7 +317,7 @@ area = "encryption"
 ruby = "test_track_previous_changes_properly_for_encrypted_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_forces_utf_8_encoding_for_deterministic_attributes_by_default"
@@ -326,7 +326,7 @@ area = "encryption"
 ruby = "test_forces_UTF-8_encoding_for_deterministic_attributes_by_default"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_forces_encoding_for_deterministic_attributes_based_on_the_configured_option"
@@ -335,7 +335,7 @@ area = "encryption"
 ruby = "test_forces_encoding_for_deterministic_attributes_based_on_the_configured_option"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters"
@@ -344,7 +344,7 @@ area = "encryption"
 ruby = "test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_can_be_disabled"
@@ -353,7 +353,7 @@ area = "encryption"
 ruby = "test_forced_encoding_for_deterministic_attributes_can_be_disabled"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values"
@@ -362,7 +362,7 @@ area = "encryption"
 ruby = "test_support_encrypted_attributes_defined_on_columns_with_default_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values"
@@ -371,7 +371,7 @@ area = "encryption"
 ruby = "test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption"
@@ -380,7 +380,7 @@ area = "encryption"
 ruby = "test_can_dump_and_load_records_that_use_encryption"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256"
@@ -389,7 +389,7 @@ area = "encryption"
 ruby = "test_supports_decrypting_data_encrypted_non_deterministically_with_SHA1_when_digest_class_is_SHA256"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared"
@@ -398,7 +398,7 @@ area = "encryption"
 ruby = "test_encryption_schemes_are_resolved_when_used,_not_when_declared"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_binary_data_can_be_encrypted"
@@ -407,7 +407,7 @@ area = "encryption"
 ruby = "test_binary_data_can_be_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed"
@@ -416,7 +416,7 @@ area = "encryption"
 ruby = "test_binary_data_can_be_encrypted_uncompressed"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_serialized_binary_data_can_be_encrypted"
@@ -425,7 +425,7 @@ area = "encryption"
 ruby = "test_serialized_binary_data_can_be_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_compress_data_with_custom_compressor"
@@ -434,7 +434,7 @@ area = "encryption"
 ruby = "test_can_compress_data_with_custom_compressor"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_type_method_returns_cast_type"
@@ -443,7 +443,7 @@ area = "encryption"
 ruby = "test_type_method_returns_cast_type"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_normalized_data"
@@ -452,7 +452,7 @@ area = "encryption"
 ruby = "test_encrypts_normalized_data"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_attribute_data"
@@ -461,4 +461,4 @@ area = "encryption"
 ruby = "test_encrypts_attribute_data"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

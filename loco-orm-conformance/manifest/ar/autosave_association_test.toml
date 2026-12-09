@@ -1438,7 +1438,7 @@ area = "associations"
 ruby = "test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "port"
 decision = "D401"
 tags = ["was:na(R18)", "was:port"]
 

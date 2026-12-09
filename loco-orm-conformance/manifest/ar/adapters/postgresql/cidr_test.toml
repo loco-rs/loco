@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_type_casting_IPAddr_for_database"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-network)"
 
 [[test]]
 id = "adapters__postgresql__cidr__test_casting_does_nothing_with_non_ipaddr_objects"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_casting_does_nothing_with_non-IPAddr_objects"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-network)"
 
 [[test]]
 id = "adapters__postgresql__cidr__test_changed_with_nil_values"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_changed?_with_nil_values"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-network)"

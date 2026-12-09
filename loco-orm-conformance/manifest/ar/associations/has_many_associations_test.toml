@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_custom_primary_key_on_new_record_should_fetch_with_query"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_primary_key_on_new_record_should_fetch_with_query"
@@ -33,9 +33,9 @@ area = "associations"
 ruby = "test_association_primary_key_on_new_record_should_fetch_with_query"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_custom_primary_key"
@@ -84,9 +84,9 @@ area = "associations"
 ruby = "test_blank_custom_primary_key_on_new_record_should_not_run_queries"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_sti_subselect_count"
@@ -532,7 +532,7 @@ area = "associations"
 ruby = "test_finding_array_compatibility"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_find_many_with_merged_options"
@@ -705,9 +705,9 @@ area = "associations"
 ruby = "test_belongs_to_with_new_object"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_ids"
@@ -942,7 +942,7 @@ area = "associations"
 ruby = "test_select_with_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_select_with_block_and_dirty_target"
@@ -1062,9 +1062,9 @@ area = "associations"
 ruby = "test_transactions_when_adding_to_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_inverse_on_before_validate"
@@ -1526,9 +1526,9 @@ area = "associations"
 ruby = "test_transaction_when_deleting_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_clearing_an_association_collection"
@@ -1973,9 +1973,9 @@ area = "associations"
 ruby = "test_included_in_collection_for_new_records"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_adding_array_and_collection"
@@ -2059,9 +2059,9 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_get_ids"
@@ -2152,9 +2152,9 @@ area = "associations"
 ruby = "test_get_ids_for_association_on_new_record_does_not_try_to_find_records"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly"
@@ -2163,9 +2163,9 @@ area = "associations"
 ruby = "test_set_ids_for_association_on_new_record_applies_association_correctly"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_assign_ids_ignoring_blanks"
@@ -2308,9 +2308,9 @@ area = "associations"
 ruby = "test_calling_first_nth_or_last_on_new_record_should_not_run_queries"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_calling_first_or_last_with_integer_on_association_should_not_load_association"
@@ -2362,7 +2362,7 @@ area = "associations"
 ruby = "test_calling_many_should_defer_to_collection_if_using_a_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_calling_many_should_return_false_if_none_or_one"
@@ -2412,7 +2412,7 @@ area = "associations"
 ruby = "test_calling_none_should_defer_to_collection_if_using_a_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_calling_none_should_return_true_if_none"
@@ -2473,7 +2473,7 @@ area = "associations"
 ruby = "test_calling_one_should_defer_to_collection_if_using_a_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_calling_one_should_return_false_if_zero"
@@ -2826,9 +2826,9 @@ area = "associations"
 ruby = "test_has_many_associations_on_new_records_use_null_relations"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_collection_proxy_respects_default_scope"

@@ -11,7 +11,7 @@ area = "fixtures"
 ruby = "test_use_transactional_tests_defaults_to_true"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_can_be_overridden"
@@ -20,7 +20,7 @@ area = "fixtures"
 ruby = "test_use_transactional_tests_can_be_overridden"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_inclusion_runs_active_record_fixtures_load_hook"
@@ -29,7 +29,7 @@ area = "fixtures"
 ruby = "test_inclusion_runs_active_record_fixtures_load_hook"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods"
@@ -38,7 +38,7 @@ area = "fixtures"
 ruby = "test_doesnt_rely_on_active_support_test_case_specific_methods"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_run_successfully"
@@ -47,7 +47,7 @@ area = "fixtures"
 ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles"
@@ -56,7 +56,7 @@ area = "fixtures"
 ruby = "test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_explicitly_disabled"
@@ -65,7 +65,7 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_explicitly_disabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_2"
@@ -74,7 +74,7 @@ area = "fixtures"
 ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_explicitly_enabled"
@@ -83,7 +83,7 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_explicitly_enabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_3"
@@ -92,7 +92,7 @@ area = "fixtures"
 ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_enabled"
@@ -101,7 +101,7 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_default_enabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_4"
@@ -110,7 +110,7 @@ area = "fixtures"
 ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_disabled"
@@ -119,7 +119,7 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_default_disabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_5"
@@ -128,4 +128,4 @@ area = "fixtures"
 ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
