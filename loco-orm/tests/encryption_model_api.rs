@@ -68,6 +68,33 @@ async fn encrypt_and_decrypt_rewrite_the_row() {
         .run(&db)
         .await
         .unwrap();
+    rewrite_round_trip(&db).await;
+}
+
+#[tokio::test]
+async fn encrypt_and_decrypt_rewrite_the_row_postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS api_secret")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE TABLE api_secret (id BIGSERIAL PRIMARY KEY, email TEXT, note TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    rewrite_round_trip(&db).await;
+    raw::execute("DROP TABLE api_secret")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+async fn rewrite_round_trip(db: &Db) {
+    let db = db.clone();
     let rec = Secret::new()
         .email(Some(Encrypted::new("a@b.io")))
         .note(None)
