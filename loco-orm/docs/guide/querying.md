@@ -7555,3 +7555,29 @@ s.rename_enum("app.mood", "feeling");      // stays in `app`
 `enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
 column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
 
+## Set a column from a subquery (SA, D947)
+
+```rust,ignore
+// Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
+//                                        duration_s = <seconds between>")
+use loco_orm::sql::{max, seconds_between};
+
+let last_event = || {
+    Event::query()
+        .correlate::<Visit>()
+        .filter(Event::visit_id.eq(Visit::id))
+        .scalar(max(Event::occurred_at))
+};
+Visit::filter(Visit::ended_at.is_null())
+    .change()
+    .ended_at(last_event())
+    .duration_s(seconds_between(last_event(), Visit::started_at))
+    .update_all(db)
+    .await?;
+```
+
+`Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
+`(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
+`correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
+seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
+zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.

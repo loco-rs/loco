@@ -9,10 +9,10 @@ use crate::ast::{
 };
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
-use crate::expr::{Compare, Cond, Expr, IntoCond};
+use crate::expr::{Compare, Cond, Expr, IntoCond, IntoExpr};
 use crate::load::LoadSet;
 use crate::model::{Column, Keyed, Model};
-use crate::scope::Scope;
+use crate::scope::{Scope, Within};
 use crate::types::{Bind, Nullable, SqlType, Value};
 
 /// Render a select to SQL text without running it.
@@ -599,6 +599,22 @@ pub struct Correlated<O, S> {
 }
 
 impl<O, S> Correlated<O, S> {
+    /// This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
+    /// child WHERE <filter reading O>)`, usable in a `SET` or a condition of a query over `O`
+    /// (`Visit::query().change().ended_at(Event::filter(..).correlate::<Visit>()
+    /// .filter(Event::visit_id.eq(Visit::id)).scalar(max(Event::occurred_at)))`). NULL when
+    /// no row matches; a select returning more than one row is an error on PostgreSQL.
+    #[must_use]
+    pub fn scalar<X, I>(mut self, expr: X) -> Expr<O, X::Type, Nullable>
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+    {
+        self.ast.columns = vec![expr.into_node()];
+        self.ast.order.clear();
+        Expr::from_node(Node::Scalar(Box::new(self.ast)))
+    }
+
     /// Keep the rows matching a condition, which may read `O`.
     pub fn filter<C, I>(mut self, condition: C) -> Self
     where

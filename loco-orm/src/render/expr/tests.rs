@@ -1068,3 +1068,19 @@ fn days_between_renders_per_dialect() {
         sql(Dialect::Postgres)
     );
 }
+
+#[test]
+fn seconds_between_is_pinned_per_dialect() {
+    // D947: whole seconds between two timestamps.
+    let a = Node::Column { table: "v", column: "ended_at" };
+    let b = Node::Column { table: "v", column: "started_at" };
+    let node = Node::Func(Func::SecondsBetween, vec![a, b]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, node.clone()).as_deref(),
+        Some(r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, node).as_deref(),
+        Some(r#"CAST(FLOOR(EXTRACT(EPOCH FROM ("v"."ended_at" - "v"."started_at"))) AS BIGINT)"#)
+    );
+}

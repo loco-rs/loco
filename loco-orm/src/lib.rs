@@ -191,8 +191,8 @@ pub mod sql {
         coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of, cube, date,
         date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
         lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round, row_number,
-        rtrim, sum, sum_distinct, together, trim, upper, val, Bound, Frame, GroupingElement,
-        Window,
+        rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound, Frame,
+        GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;

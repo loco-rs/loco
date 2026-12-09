@@ -473,6 +473,184 @@ STEPS["A35"] = lambda do
   { value: rollup_value("2025-01-01", "pageviews", "path:/new") }
 end
 
+# Backfill goal conversions: first matching non-bot event per visit without a conversion yet.
+def backfill_goal(goal_id)
+  pattern = Goal.find(goal_id).path_pattern
+  c = ActiveRecord::Base.connection
+  c.exec_update(Event.sanitize_sql([
+    "INSERT INTO goal_conversions (goal_id, visit_id, converted_at, revenue) " \
+    "SELECT ?, e.visit_id, MIN(e.occurred_at), NULL FROM events e " \
+    "WHERE e.property_id = 1 AND e.is_bot = ? AND e.name = 'pageview' AND e.path LIKE ? ESCAPE '\\' " \
+    "AND NOT EXISTS (SELECT 1 FROM goal_conversions gc WHERE gc.goal_id = ? AND gc.visit_id = e.visit_id) " \
+    "GROUP BY e.visit_id ORDER BY e.visit_id",
+    goal_id, false, pattern, goal_id
+  ]))
+end
+
+# A38 analytics.38 goal_backfill.
+STEPS["A38"] = lambda do
+  n = ActiveRecord::Base.transaction do
+    GoalConversion.where(goal_id: 3).delete_all
+    backfill_goal(3)
+  end
+  { inserted: n }
+end
+
+# A39 analytics.39 concurrent_goal_backfill.
+STEPS["A39"] = lambda do
+  GoalConversion.where(goal_id: 3).delete_all
+  concurrently(2) do |_|
+    begin
+      ActiveRecord::Base.transaction { backfill_goal(3) }
+    rescue ActiveRecord::RecordNotUnique
+      ActiveRecord::Base.transaction { backfill_goal(3) }
+    end
+  end
+  { rows: GoalConversion.where(goal_id: 3).count }
+end
+
+# A36 analytics.36 close_stale_visits (SQLite seconds-between variant).
+STEPS["A36"] = lambda do
+  last = "(SELECT MAX(e.occurred_at) FROM events e WHERE e.visit_id = visits.id)"
+  cutoff = NOW - 30 * 60
+  closed = Visit.where(ended_at: nil).where("#{last} < ?", cutoff).update_all([
+    "ended_at = #{last}, " \
+    "duration_s = CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER), " \
+    "bounced = (pageviews = 1 AND events_count = 1), updated_at = ?", NOW
+  ])
+  { closed: closed }
+end
+
+# A37 analytics.37 retention_purge.
+STEPS["A37"] = lambda do
+  events = visits = rollups = batches = 0
+  [[2, 365], [3, 30]].each do |property, days|
+    cutoff = NOW - days * 86_400
+    loop do
+      ids = Event.where(property_id: property).where("occurred_at < ?", cutoff).order(:id).limit(5000).pluck(:id)
+      break if ids.empty?
+      ActiveRecord::Base.transaction { events += Event.where(id: ids).delete_all }
+      batches += 1
+    end
+    visits += Visit.where(property_id: property)
+                   .where("NOT EXISTS (SELECT 1 FROM events e WHERE e.visit_id = visits.id)").delete_all
+    Visitor.where(property_id: property).update_all([
+      "visits_count = (SELECT COUNT(*) FROM visits v WHERE v.visitor_id = visitors.id), updated_at = ?", NOW
+    ])
+    rollups += DailyRollup.where(property_id: property).where("day < ?", cutoff.to_date).delete_all
+  end
+  { events_deleted: events, visits_deleted: visits, rollups_deleted: rollups, batches: batches }
+end
+
+# A43 analytics.43 merge_visitor_identity.
+STEPS["A43"] = lambda do
+  ActiveRecord::Base.transaction do
+    seen = Visitor.where(id: [2, 3]).pluck(:first_seen_at, :last_seen_at)
+    first = seen.map(&:first).min
+    last = seen.map(&:last).max
+    visits = Visit.where(visitor_id: 3).update_all(visitor_id: 2, updated_at: NOW)
+    events = Event.where(visitor_id: 3).update_all(visitor_id: 2)
+    count = Visit.where(visitor_id: 2).count
+    Visitor.where(id: 2).update_all(first_seen_at: first, last_seen_at: last, visits_count: count, updated_at: NOW)
+    Visitor.where(id: 3).delete_all
+    { visits_moved: visits, events_moved: events, visits_count: count }
+  end
+end
+
+# A44 analytics.44 delete_property_manual_cascade.
+STEPS["A44"] = lambda do
+  ActiveRecord::Base.transaction do
+    events = Event.where(property_id: 3).count
+    visitors = Visitor.where(property_id: 3).count
+    loop do
+      ids = Event.where(property_id: 3).order(:id).limit(5000).pluck(:id)
+      break if ids.empty?
+      Event.where(id: ids).delete_all
+    end
+    Property.where(id: 3).delete_all
+    { events_deleted: events, visitors_deleted: visitors }
+  end
+end
+
+class Funnel < ActiveRecord::Base; end unless defined?(Funnel)
+class FunnelStep < ActiveRecord::Base; end unless defined?(FunnelStep)
+
+def funnel_steps
+  FunnelStep.where(funnel_id: 1).order(:position).pluck(:position, :goal_id).map { |p, g| { position: p, goal_id: g } }
+end
+
+# A45 analytics.45 funnel_reorder.
+STEPS["A45"] = lambda do
+  ActiveRecord::Base.transaction do
+    FunnelStep.where(funnel_id: 1).update_all(["position = 0 - position, updated_at = ?", NOW])
+    [3, 1, 2].each_with_index { |id, i| FunnelStep.where(id: id).update_all(position: i + 1, updated_at: NOW) }
+  end
+  funnel_steps
+end
+
+# A46 analytics.46 funnel_insert_step.
+STEPS["A46"] = lambda do
+  ActiveRecord::Base.transaction do
+    FunnelStep.where(funnel_id: 1).where("position >= 2").order(position: :desc).pluck(:id, :position).each do |id, pos|
+      FunnelStep.where(id: id).update_all(position: pos + 1, updated_at: NOW)
+    end
+    FunnelStep.create!(funnel_id: 1, position: 2, goal_id: 5)
+  end
+  funnel_steps
+end
+
+# A47 analytics.47 ingest_float_specials: non-finite floats are rejected before the database.
+STEPS["A47"] = lambda do
+  [Float::NAN, Float::INFINITY, 1e-320].map do |v|
+    next { error: "validation" } unless v.finite?
+    Visitor.where(id: 1).update_all(screen_scale: v, updated_at: NOW)
+    { screen_scale: Visitor.find(1).screen_scale }
+  end
+end
+
+# A48 analytics.48 bulk_device_update.
+STEPS["A48"] = lambda do
+  ids = (1..300).map { |k| anon(k) }
+  ActiveRecord::Base.transaction do
+    chosen = Visitor.where(property_id: 1, anonymous_id: ids)
+    theirs = Event.where(property_id: 1, visitor_id: chosen.select(:id))
+    days = theirs.where(is_bot: false).where("occurred_on < ?", "2025-01-01").distinct.order(:occurred_on).pluck(:occurred_on)
+    visitors = chosen.update_all(device: "bot", updated_at: NOW)
+    events = theirs.update_all(is_bot: true)
+    days.each { |d| rebuild_day(d) }
+    { visitors: visitors, events: events, days_rebuilt: days.size }
+  end
+end
+
+# A49 analytics.49 dedupe_events.
+STEPS["A49"] = lambda do
+  ActiveRecord::Base.transaction do
+    Event.where(property_id: 1, is_bot: false).where("occurred_on < ?", "2025-01-01").order(:id).limit(4).to_a.each do |e|
+      Event.create!(property_id: e.property_id, visit_id: e.visit_id, visitor_id: e.visitor_id, name: e.name,
+                    occurred_at: e.occurred_at, occurred_on: e.occurred_on, received_at: e.received_at,
+                    path: e.path, device: e.device, is_bot: false)
+      Visit.where(id: e.visit_id).update_all(["events_count = events_count + 1, pageviews = pageviews + ?, updated_at = ?",
+                                              e.name == "pageview" ? 1 : 0, NOW])
+    end
+    dups = Event.connection.select_rows(<<~SQL)
+      SELECT id, visit_id, occurred_on FROM (
+        SELECT id, visit_id, occurred_on,
+               ROW_NUMBER() OVER (PARTITION BY visit_id, name, path, occurred_at ORDER BY id) AS rn
+        FROM events WHERE property_id = 1) d
+      WHERE rn > 1 ORDER BY id
+    SQL
+    deleted = Event.where(id: dups.map(&:first)).delete_all
+    visits = dups.map { |r| r[1] }.uniq.sort
+    visits.each do |v|
+      Visit.where(id: v).update_all(events_count: Event.where(visit_id: v).count,
+                                    pageviews: Event.where(visit_id: v, name: "pageview").count, updated_at: NOW)
+    end
+    days = dups.map { |r| r[2].to_s }.uniq.sort.select { |d| d < "2025-01-01" }
+    days.each { |d| rebuild_day(d) }
+    { deleted: deleted, visits_fixed: visits.size, days_rebuilt: days.size }
+  end
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
