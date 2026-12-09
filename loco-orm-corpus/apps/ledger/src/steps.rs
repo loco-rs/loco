@@ -34,6 +34,11 @@ pub const ALL: &[(&str, Step)] = &[
     ("G17", |db| Box::pin(g17(db))),
     ("G18", |db| Box::pin(g18(db))),
     ("G19", |db| Box::pin(g19(db))),
+    ("G20", |db| Box::pin(g20(db))),
+    ("G21", |db| Box::pin(g21(db))),
+    ("G22", |db| Box::pin(g22(db))),
+    ("G23", |db| Box::pin(g23(db))),
+    ("G24", |db| Box::pin(g24(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -585,6 +590,145 @@ async fn g19(db: &Db) -> Value {
     let legs = [("1000", d("7.00")), ("4000", d("-7.00"))];
     match post_tx(db, book, Some("anchor-j-1"), "2026-03-01", &legs).await {
         Ok(p) => json!({"created": p.created, "journal_id": p.journal_id}),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G20 post_multi_currency.
+async fn g20(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [
+        ("1200", d("50.0000")),
+        ("2901", d("-50.0000")),
+        ("2900", d("54.1200")),
+        ("1000", d("-54.1200")),
+    ];
+    match post_tx(db, book, Some("step-g20"), "2026-03-01", &legs).await {
+        Ok(p) => {
+            json!({"entries": Entry::filter(Entry::journal_id.eq(p.journal_id)).count(db).await.unwrap(),
+                        "balances": balances(db, book, &["1000", "1200", "2900", "2901"], false).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G21 post_zero_decimal_currency.
+async fn g21(db: &Db) -> Value {
+    let book = book_id(db, "acme-jp").await;
+    let a = post_tx(
+        db,
+        book,
+        None,
+        "2026-03-01",
+        &[("1000", d("1500")), ("4000", d("-1500"))],
+    )
+    .await;
+    if let Err(e) = a {
+        return post_error(e);
+    }
+    let bal = balances(db, book, &["1000"], false).await;
+    let b = match post_tx(
+        db,
+        book,
+        None,
+        "2026-03-01",
+        &[("1000", d("10.5")), ("4000", d("-10.5"))],
+    )
+    .await
+    {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    };
+    json!({"a": {"balance_1000": bal[0]["balance"]}, "b": b})
+}
+
+/// G22 allocate_with_remainder: 100.00 over 5100..5102, remainder one minor unit at a time.
+async fn g22(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let total = d("100.00");
+    let codes = ["5100", "5101", "5102"];
+    let share = (total / Decimal::from(3)).round_dp_with_strategy(2, RoundingStrategy::ToZero);
+    let mut rest = total - share * Decimal::from(3);
+    let cent = d("0.01");
+    let mut amounts = Vec::new();
+    for _ in codes {
+        let extra = if rest > Decimal::ZERO {
+            cent
+        } else {
+            Decimal::ZERO
+        };
+        rest -= extra;
+        amounts.push(share + extra);
+    }
+    let mut legs: Vec<(&str, Decimal)> = vec![("1000", -total)];
+    legs.extend(codes.iter().copied().zip(amounts.iter().copied()));
+    match post_tx(db, book, Some("step-g22"), "2026-03-01", &legs).await {
+        Ok(_) => json!({"allocations": codes.iter().zip(&amounts)
+                            .map(|(c, a)| json!({"code": c, "amount": dec(*a, 2)})).collect::<Vec<_>>(),
+                        "credit_1000": dec(total, 2)}),
+        Err(e) => post_error(e),
+    }
+}
+
+/// Reverse the journal `reference` (mirrored legs, same line_no) dated TODAY.
+async fn reverse(db: &Db, book: i64, reference: &str) -> Result<(String, i64), PostError> {
+    let by_id: BTreeMap<i64, Account> = accounts(db, book).await;
+    let orig = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(reference))
+        .first(db)
+        .await?
+        .unwrap();
+    let entries = Entry::filter(Entry::journal_id.eq(*orig.id.get()))
+        .order_by(Entry::line_no)
+        .all(db)
+        .await?;
+    let legs: Vec<(&str, Decimal)> = entries
+        .iter()
+        .map(|e| (by_id[&e.account_id].code.as_str(), -e.amount))
+        .collect();
+    let rref = format!("rev:{reference}");
+    let oid = *orig.id.get();
+    let p = db
+        .transaction(async |tx| {
+            posting::post(
+                tx,
+                book,
+                Some(&rref),
+                day("2026-03-01"),
+                "reversal",
+                &legs,
+                Some(oid),
+            )
+            .await
+        })
+        .await?;
+    Ok((rref, p.journal_id))
+}
+
+/// G23 reverse_journal.
+async fn g23(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    match reverse(db, book, "anchor-j-2").await {
+        Ok((_, jid)) => {
+            let by_id = accounts(db, book).await;
+            let es = Entry::filter(Entry::journal_id.eq(jid))
+                .order_by(Entry::line_no)
+                .all(db)
+                .await
+                .unwrap();
+            json!({"reverses_ref": "anchor-j-2",
+                   "entries": es.iter().map(|e| json!({"line_no": e.line_no,
+                        "code": by_id[&e.account_id].code, "amount": dec(e.amount, 4)})).collect::<Vec<_>>(),
+                   "balances": balances(db, book, &["1000", "5000"], false).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G24 reverse_twice: the unique index on `reverses_id` is the guard.
+async fn g24(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    match reverse(db, book, "anchor-j-3").await {
+        Ok(_) => json!("reversed"),
         Err(e) => post_error(e),
     }
 }

@@ -309,6 +309,63 @@ STEPS["G19"] = lambda do
   r.is_a?(Hash) ? r : { created: r[1], journal_id: r[0] }
 end
 
+STEPS["G20"] = lambda do
+  book = book_id("acme-us")
+  r = post_tx(book, "step-g20", "2026-03-01",
+              [["1200", d("50.0000")], ["2901", d("-50.0000")], ["2900", d("54.1200")], ["1000", d("-54.1200")]])
+  return r if r.is_a?(Hash)
+  { entries: Entry.where(journal_id: r[0]).count, balances: balances(book, %w[1000 1200 2900 2901], false) }
+end
+
+STEPS["G21"] = lambda do
+  book = book_id("acme-jp")
+  a = post_tx(book, nil, "2026-03-01", [["1000", d("1500")], ["4000", d("-1500")]])
+  return a if a.is_a?(Hash)
+  bal = balances(book, %w[1000], false)
+  b = post_tx(book, nil, "2026-03-01", [["1000", d("10.5")], ["4000", d("-10.5")]])
+  { a: { balance_1000: bal[0][:balance] }, b: b.is_a?(Hash) ? b : "posted" }
+end
+
+STEPS["G22"] = lambda do
+  book = book_id("acme-us")
+  total = d("100.00")
+  codes = %w[5100 5101 5102]
+  share = (total / 3).round(2, :down)
+  rest = total - share * 3
+  amounts = codes.map { rest > 0 ? (rest -= d("0.01"); share + d("0.01")) : share }
+  r = post_tx(book, "step-g22", "2026-03-01", [["1000", -total]] + codes.zip(amounts))
+  return r if r.is_a?(Hash)
+  { allocations: codes.zip(amounts).map { |c, a| { code: c, amount: dec(a, 2) } }, credit_1000: dec(total, 2) }
+end
+
+def reverse(book, reference)
+  accts = accounts(book)
+  orig = Journal.find_by!(book_id: book, external_ref: reference)
+  legs = Entry.where(journal_id: orig.id).order(:line_no).map { |e| [accts[e.account_id].code, -e.amount] }
+  ActiveRecord::Base.transaction do
+    [post(book, "rev:#{reference}", "2026-03-01", "reversal", legs, reverses: orig.id)[0], nil]
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["G23"] = lambda do
+  book = book_id("acme-us")
+  r = reverse(book, "anchor-j-2")
+  return r if r.is_a?(Hash)
+  accts = accounts(book)
+  { reverses_ref: "anchor-j-2",
+    entries: Entry.where(journal_id: r[0]).order(:line_no).map { |e| { line_no: e.line_no, code: accts[e.account_id].code, amount: dec(e.amount, 4) } },
+    balances: balances(book, %w[1000 5000], false) }
+end
+
+STEPS["G24"] = lambda do
+  r = reverse(book_id("acme-us"), "anchor-j-3")
+  r.is_a?(Hash) ? r : "reversed"
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   travel_to(NOW)
