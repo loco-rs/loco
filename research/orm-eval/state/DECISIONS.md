@@ -1557,3 +1557,4 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D429
 
 Migrations SQLite engine gaps: (1) sqlite-real-decimal-readback is a write-path overlay (`__with_binds`), no DDL change; (2) sqlite-rebuild-statement-count is a candidate with a written reason (matching 14 means emulating Rails' PRAGMA/temp-copy sequence); bigint stays gapped. See `research/orm-eval/state/decisions/D429.md`.
+| D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
