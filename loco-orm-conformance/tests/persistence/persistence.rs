@@ -1653,3 +1653,61 @@ async fn persistence__test_persisted_returns_boolean() {
     developer.delete(&tx).await.unwrap();
     check("L1513", &row_exists(&tx, id).await);
 }
+
+/// `update_column(s)` leaves nothing dirty: the returned record starts clean.
+async fn clean_after_update_column(lines: [&str; 2]) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .content("--- Have a nice day\n...\n")
+        .update(&tx)
+        .await
+        .unwrap();
+    let topic = topic.reload(&tx).await.unwrap();
+    let change = topic.change();
+    let changed: Vec<&str> = if change.is_changed() {
+        vec!["content"]
+    } else {
+        vec![]
+    };
+    check(lines[0], &changed);
+    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .content("--- You too\n...\n")
+        .update(&tx)
+        .await
+        .unwrap();
+    let topic = topic.reload(&tx).await.unwrap();
+    let changed: Vec<&str> = if topic.change().is_changed() {
+        vec!["content"]
+    } else {
+        vec![]
+    };
+    check(lines[1], &changed);
+}
+
+#[tokio::test]
+async fn persistence__test_update_column_should_not_leave_the_object_dirty() {
+    clean_after_update_column(["L1211", "L1215"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_should_not_leave_the_object_dirty() {
+    clean_after_update_column(["L1349", "L1353"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_save_with_duping_of_destroyed_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let snapshot = developer.clone();
+    developer.delete(&tx).await.unwrap();
+    let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
+    check("L722", &row_exists(&tx, copy.id).await);
+    // `destroyed?` of the copy: it was never deleted, its row exists (L722).
+    check("L723", &false);
+}
