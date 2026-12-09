@@ -1753,6 +1753,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D762 | IN | KPI 14 round: new seeded query generator (`loco-orm/tests/qgen_kpi14.rs`), 600+ trees/dialect x several seeds, SQLite vs PG + logical invariants all agree; only mismatch = default NULL ordering (dialect, `nulls_first/last` exists); AR leg skipped (no traces) | decisions/D762.md |
 | D763 | IN | KPI 14 AR leg run live: qgen dumps seeded trees as JSON, Ruby/Arel (Rails 8.1.4.1) rebuilds them on sqlite+pg, diff vs loco: 4200 (tree,dialect) pairs, 0 diffs | decisions/D763.md |
 | D764 | IN | KPI 14 AR leg extended: grouped count/sum/min/max + explicit nulls_first/last ordering vs live ActiveRecord, seeds default+777, 4200 pairs, 0 diffs | decisions/D764.md |
+| D765 | IN | KPI 17 perf vs raw sqlx (loco-orm/benches/kpi17.rs): 6 ops x sqlite/pg, ratios 1.00-1.25; only sqlite insert_many of 1000 over 1.5x (1.52, pg 1.43), per-row Bind/coercion cost, flagged | decisions/D765.md |
 | D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
