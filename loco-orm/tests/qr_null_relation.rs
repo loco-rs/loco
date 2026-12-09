@@ -50,3 +50,35 @@ fn relation__predicate_builder__test_does_not_mutate() {
     let second = Dev::filter(defaults).to_sql(Dialect::Sqlite).unwrap();
     assert_eq!(first, second);
 }
+
+// D1053: `raw::condition` is the typed form of Rails `where("foo = ?", "bar")`.
+#[tokio::test]
+async fn relation__test_merging_a_hash_interpolates_conditions() {
+    use loco_orm::raw;
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE qr_devs (id INTEGER PRIMARY KEY, salary INTEGER, name TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("INSERT INTO qr_devs (salary, name) VALUES (1,'a'),(2,'b'),(3,'a?')")
+        .run(&db)
+        .await
+        .unwrap();
+    let cond = || {
+        raw::condition("name = ? AND salary > ?")
+            .bind("a".to_owned())
+            .bind(0_i64)
+    };
+    let q = Dev::query().merge(Dev::filter(cond()));
+    assert!(q
+        .to_sql(Dialect::Sqlite)
+        .unwrap()
+        .contains("(name = ? AND salary > ?)"));
+    assert_eq!(q.all(&db).await.unwrap().len(), 1);
+    // A `?` inside a quoted string is text, not a placeholder.
+    let quoted = Dev::filter(raw::condition("name = 'a?' AND salary > ?").bind(0_i64));
+    assert_eq!(quoted.all(&db).await.unwrap().len(), 1);
+    // The wrong number of binds is an error, not a silent mismatch.
+    let few = Dev::filter(raw::condition("name = ? AND salary > ?").bind("a".to_owned()));
+    assert!(few.all(&db).await.is_err());
+}
