@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,
@@ -53,6 +55,7 @@ pub enum Func {
     Least,
     Lower,
     Upper,
+    RTrim,
     Length,
     Abs,
     /// `ROUND(expr, digits)`: the second argument is an `i32` bind.

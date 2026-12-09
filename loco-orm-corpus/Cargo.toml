@@ -18,8 +18,32 @@ name = "saas"
 path = "apps/saas/src/main.rs"
 
 [[bin]]
+name = "social"
+path = "apps/social/src/main.rs"
+
+[[bin]]
+name = "analytics"
+path = "apps/analytics/src/main.rs"
+
+[[bin]]
+name = "jobs"
+path = "apps/jobs/src/main.rs"
+
+[[bin]]
 name = "cms"
 path = "apps/cms/src/main.rs"
+
+[[bin]]
+name = "messaging"
+path = "apps/messaging/src/main.rs"
+
+[[bin]]
+name = "booking"
+path = "apps/booking/src/main.rs"
+
+[[bin]]
+name = "legacy"
+path = "apps/legacy/src/main.rs"
 
 [dependencies]
 sha2 = "0.10"

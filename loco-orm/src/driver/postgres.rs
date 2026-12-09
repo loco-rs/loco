@@ -13,7 +13,10 @@ use crate::types::{
     Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
 };
 
-pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
+pub(super) async fn connect(
+    config: &PoolConfig,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<sqlx::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
     let mut startup = vec![
@@ -43,6 +46,25 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
                 }
                 Ok(conn.ping().await.is_ok())
             })
+        })
+        .after_release({
+            let limit = config.client_timeout;
+            move |conn, _meta| {
+                let lost = lost.clone();
+                Box::pin(async move {
+                    use sqlx::Connection as _;
+                    // With a client deadline a connection returned mid-statement may be on a
+                    // dead path; one that cannot answer a ping in time is closed, not pooled.
+                    let Some(d) = limit else { return Ok(true) };
+                    match tokio::time::timeout(d, conn.ping()).await {
+                        Ok(Ok(())) => Ok(true),
+                        _ => {
+                            lost.store(true, std::sync::atomic::Ordering::Release);
+                            Err(sqlx::Error::PoolTimedOut)
+                        }
+                    }
+                })
+            }
         })
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)

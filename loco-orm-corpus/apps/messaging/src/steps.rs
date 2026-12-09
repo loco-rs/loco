@@ -1,0 +1,870 @@
+//! Workload steps. Each returns the JSON `value` the SPEC defines.
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+
+use loco_orm::prelude::*;
+use serde_json::{json, Value};
+
+use crate::r#gen::{a, u};
+use crate::schema::{
+    Attachment, Conversation, Device, Membership, Mention, Message, MessageEdit, Reaction, User,
+    Workspace,
+};
+
+pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
+
+pub const ALL: &[(&str, Step)] = &[
+    ("M01", |db| Box::pin(m01(db))),
+    ("M02", |db| Box::pin(m02(db))),
+    ("M03", |db| Box::pin(m03(db))),
+    ("M04", |db| Box::pin(m04(db))),
+    ("M05", |db| Box::pin(m05(db))),
+    ("M06", |db| Box::pin(m06(db))),
+    ("M07", |db| Box::pin(m07(db))),
+    ("M08", |db| Box::pin(m08(db))),
+    ("M09", |db| Box::pin(m09(db))),
+    ("M10", |db| Box::pin(m10(db))),
+    ("M11", |db| Box::pin(m11(db))),
+    ("M12", |db| Box::pin(m12(db))),
+    ("M13", |db| Box::pin(m13(db))),
+    ("M14", |db| Box::pin(m14(db))),
+    ("M15", |db| Box::pin(m15(db))),
+    ("M16", |db| Box::pin(m16(db))),
+    ("M17", |db| Box::pin(m17(db))),
+    ("M18", |db| Box::pin(m18(db))),
+    ("M19", |db| Box::pin(m19(db))),
+    ("M20", |db| Box::pin(m20(db))),
+    ("M21", |db| Box::pin(m21(db))),
+    ("M22", |db| Box::pin(m22(db))),
+    ("M23", |db| Box::pin(m23(db))),
+];
+
+fn uuid(s: &str) -> Uuid {
+    s.parse().unwrap()
+}
+
+async fn handles(db: &Db) -> HashMap<Uuid, String> {
+    User::all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|u| (u.id, u.handle))
+        .collect()
+}
+
+/// SPEC 6 "message shape".
+fn shape(m: &Message, h: &HashMap<Uuid, String>) -> Value {
+    json!({
+        "id": m.id.to_string(),
+        "seq": m.seq,
+        "sender": h[&m.sender_id],
+        "parent_id": m.parent_id.map(|p| p.to_string()),
+        "body": m.body,
+        "edited": m.edited_at.is_some(),
+        "deleted": m.deleted_at.is_some(),
+    })
+}
+
+async fn history(_db: &Db) -> Uuid {
+    uuid(&a(202))
+}
+
+/// M02 history_latest_page.
+async fn m02(db: &Db) -> Value {
+    let h = handles(db).await;
+    let conv = history(db).await;
+    let rows = Message::filter(Message::conversation_id.eq(conv))
+        .order_by(Message::seq.desc())
+        .limit(50)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.iter().map(|m| shape(m, &h)).collect())
+}
+
+async fn history_ordered(db: &Db) -> Vec<Message> {
+    let conv = history(db).await;
+    Message::filter(Message::conversation_id.eq(conv))
+        .order_by(Message::created_at.asc())
+        .order_by(Message::seq.asc())
+        .all(db)
+        .await
+        .unwrap()
+}
+
+/// M03 keyset_walk.
+async fn m03(db: &Db) -> Value {
+    let conv = history(db).await;
+    let mut out = Vec::new();
+    let mut last: Option<(chrono::NaiveDateTime, i64)> = None;
+    loop {
+        let mut q = Message::filter(Message::conversation_id.eq(conv));
+        if let Some((t, s)) = last {
+            q = q.filter(
+                Message::created_at.gt(t) | (Message::created_at.eq(t) & Message::seq.gt(s)),
+            );
+        }
+        let page = q
+            .order_by(Message::created_at.asc())
+            .order_by(Message::seq.asc())
+            .limit(100)
+            .all(db)
+            .await
+            .unwrap();
+        let (Some(f), Some(l)) = (page.first(), page.last()) else {
+            break;
+        };
+        out.push(json!({"first_seq": f.seq, "last_seq": l.seq, "count": page.len()}));
+        last = Some((l.created_at, l.seq));
+    }
+    Value::Array(out)
+}
+
+/// M04 offset_vs_keyset.
+async fn m04(db: &Db) -> Value {
+    let conv = history(db).await;
+    let by_offset = Message::filter(Message::conversation_id.eq(conv))
+        .order_by(Message::created_at.asc())
+        .order_by(Message::seq.asc())
+        .limit(100)
+        .offset(600)
+        .all(db)
+        .await
+        .unwrap();
+    let all = history_ordered(db).await;
+    let l6 = &all[599];
+    let by_key = Message::filter(Message::conversation_id.eq(conv))
+        .filter(
+            Message::created_at.gt(l6.created_at)
+                | (Message::created_at.eq(l6.created_at) & Message::seq.gt(l6.seq)),
+        )
+        .order_by(Message::created_at.asc())
+        .order_by(Message::seq.asc())
+        .limit(100)
+        .all(db)
+        .await
+        .unwrap();
+    let o: Vec<i64> = by_offset.iter().map(|m| m.seq).collect();
+    let k: Vec<i64> = by_key.iter().map(|m| m.seq).collect();
+    json!({"offset_seqs": o, "keyset_seqs": k, "equal": o == k})
+}
+
+/// M05 thread_view.
+async fn m05(db: &Db) -> Value {
+    let h = handles(db).await;
+    let root = Message::find(uuid(&a(301)), db).await.unwrap();
+    let replies = Message::filter(Message::parent_id.eq(root.id))
+        .order_by(Message::seq.asc())
+        .all(db)
+        .await
+        .unwrap();
+    json!({"root": shape(&root, &h), "replies": replies.iter().map(|m| shape(m, &h)).collect::<Vec<_>>()})
+}
+
+/// R3 unread of `user` in `conv` past `read`.
+async fn unread(db: &Db, conv: Uuid, user: Uuid, read: i64) -> i64 {
+    Message::filter(Message::conversation_id.eq(conv))
+        .filter(Message::seq.gt(read))
+        .filter(Message::deleted_at.is_null())
+        .filter(Message::sender_id.ne(user))
+        .count(db)
+        .await
+        .unwrap()
+}
+
+/// alice's acme memberships joined to their (non-archived) conversations.
+async fn alice_acme(db: &Db) -> Vec<(Membership, Conversation)> {
+    let alice = uuid(&a(101));
+    let ms = Membership::filter(Membership::user_id.eq(alice))
+        .all(db)
+        .await
+        .unwrap();
+    let ids: Vec<Uuid> = ms.iter().map(|m| m.conversation_id).collect();
+    let convs = Conversation::filter(Conversation::id.in_list(ids))
+        .filter(Conversation::workspace_id.eq(2))
+        .filter(Conversation::archived.eq(false))
+        .all(db)
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for c in convs {
+        let m = ms
+            .iter()
+            .find(|m| m.conversation_id == c.id)
+            .unwrap()
+            .clone();
+        out.push((m, c));
+    }
+    out
+}
+
+/// M01 conversation_list.
+async fn m01(db: &Db) -> Value {
+    let alice = uuid(&a(101));
+    let mut rows = alice_acme(db).await;
+    rows.sort_by(
+        |(_, x), (_, y)| match (x.last_message_at, y.last_message_at) {
+            (Some(p), Some(q)) => q.cmp(&p).then(x.id.to_string().cmp(&y.id.to_string())),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => x.id.to_string().cmp(&y.id.to_string()),
+        },
+    );
+    let mut out = Vec::new();
+    for (m, c) in rows {
+        let un = unread(db, c.id, alice, m.last_read_seq).await;
+        out.push(
+            json!({"id": c.id.to_string(), "kind": c.kind, "title": c.title,
+            "last_message_seq": c.last_message_seq, "unread": un, "muted": m.muted}),
+        );
+    }
+    Value::Array(out)
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// M10 attachments_of_message.
+async fn m10(db: &Db) -> Value {
+    let rows = Attachment::filter(Attachment::message_id.eq(uuid(&a(311))))
+        .order_by(Attachment::filename.asc())
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        rows.iter()
+            .map(|r| {
+                json!({"id": r.id.to_string(), "filename": r.filename, "byte_size": r.byte_size,
+                    "sha256": r.sha256, "metadata": r.metadata.as_ref().map(|j| j.0.clone()),
+                    "thumbnail": r.thumbnail.as_ref().map(|t| hex(t))})
+            })
+            .collect(),
+    )
+}
+
+async fn seqs_in(db: &Db, ids: Vec<Uuid>) -> Value {
+    if ids.is_empty() {
+        return json!({"found": 0, "seqs": []});
+    }
+    let mut seqs: Vec<i64> = Message::filter(Message::id.in_list(ids))
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|m| m.seq)
+        .collect();
+    seqs.sort();
+    json!({"found": seqs.len(), "seqs": seqs})
+}
+
+/// M11 in_list_lookup.
+async fn m11(db: &Db) -> Value {
+    let mut ids: Vec<Uuid> = Vec::new();
+    let hist = Message::filter(Message::conversation_id.eq(uuid(&a(202))))
+        .filter(Message::seq.le(900))
+        .order_by(Message::seq.desc())
+        .all(db)
+        .await
+        .unwrap();
+    ids.extend(hist.iter().map(|m| m.id));
+    ids.extend((1..=100u64).map(|k| uuid(&u(0x7f_0000 + k))));
+    json!({"thousand": seqs_in(db, ids).await, "empty": seqs_in(db, vec![]).await})
+}
+
+/// M12 uuid_case_input.
+async fn m12(db: &Db) -> Value {
+    let inputs = [a(205).to_uppercase(), format!("{{{}}}", a(202))];
+    let mut out = Vec::new();
+    for (i, raw) in inputs.iter().enumerate() {
+        let norm = raw.trim_matches(|c| c == '{' || c == '}').to_lowercase();
+        let c = Conversation::find(uuid(&norm), db).await.unwrap();
+        out.push(json!({"input_index": i, "id": c.id.to_string(), "title": c.title}));
+    }
+    Value::Array(out)
+}
+
+/// M14 reaction_summary.
+async fn m14(db: &Db) -> Value {
+    let h = handles(db).await;
+    let rows = Reaction::filter(Reaction::message_id.eq(uuid(&a(321))))
+        .all(db)
+        .await
+        .unwrap();
+    let mut by: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for r in &rows {
+        by.entry(r.emoji.clone())
+            .or_default()
+            .push(h[&r.user_id].clone());
+    }
+    let mut v: Vec<(String, Vec<String>)> = by.into_iter().collect();
+    v.sort_by(|x, y| y.1.len().cmp(&x.1.len()).then(x.0.cmp(&y.0)));
+    Value::Array(
+        v.into_iter()
+            .map(|(e, mut us)| {
+                us.sort();
+                let n = us.len();
+                us.truncate(3);
+                json!({"emoji": e, "count": n, "first_users": us})
+            })
+            .collect(),
+    )
+}
+
+/// M16 unread_total.
+async fn m16(db: &Db) -> Value {
+    let alice = uuid(&a(101));
+    let (mut total, mut convs) = (0, 0);
+    for (m, c) in alice_acme(db).await {
+        if m.muted {
+            continue;
+        }
+        let un = unread(db, c.id, alice, m.last_read_seq).await;
+        total += un;
+        if un > 0 {
+            convs += 1;
+        }
+    }
+    json!({"total": total, "conversations": convs})
+}
+
+async fn reactions_of(db: &Db, msg: Uuid, h: &HashMap<Uuid, String>) -> Value {
+    let mut rs = Reaction::filter(Reaction::message_id.eq(msg))
+        .all(db)
+        .await
+        .unwrap();
+    rs.sort_by(|x, y| {
+        x.emoji
+            .cmp(&y.emoji)
+            .then(h[&x.user_id].cmp(&h[&y.user_id]))
+    });
+    let mut out = Vec::new();
+    for r in rs {
+        let mut tokens: Vec<String> = Device::filter(Device::user_id.eq(r.user_id))
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|d| d.token)
+            .collect();
+        tokens.sort();
+        out.push(json!({"emoji": r.emoji, "user": {"handle": h[&r.user_id], "devices": tokens}}));
+    }
+    Value::Array(out)
+}
+
+/// M06 deep_preload_tiny.
+async fn m06(db: &Db) -> Value {
+    let h = handles(db).await;
+    let ws = Workspace::filter(Workspace::slug.eq("tiny"))
+        .one(db)
+        .await
+        .unwrap();
+    let mut convs = Conversation::filter(Conversation::workspace_id.eq(*ws.id.get()))
+        .all(db)
+        .await
+        .unwrap();
+    convs.sort_by(|x, y| x.title.cmp(&y.title));
+    let mut cs = Vec::new();
+    for c in convs {
+        let roots = Message::filter(Message::conversation_id.eq(c.id))
+            .filter(Message::parent_id.is_null())
+            .filter(Message::deleted_at.is_null())
+            .order_by(Message::seq.asc())
+            .all(db)
+            .await
+            .unwrap();
+        let mut ms = Vec::new();
+        for m in roots {
+            let replies = Message::filter(Message::parent_id.eq(m.id))
+                .order_by(Message::seq.asc())
+                .all(db)
+                .await
+                .unwrap();
+            let mut rs = Vec::new();
+            for r in replies {
+                rs.push(
+                    json!({"seq": r.seq, "sender": h[&r.sender_id], "body": r.body,
+                    "reactions": reactions_of(db, r.id, &h).await}),
+                );
+            }
+            ms.push(
+                json!({"seq": m.seq, "sender": h[&m.sender_id], "body": m.body,
+                "replies": rs, "reactions": reactions_of(db, m.id, &h).await}),
+            );
+        }
+        cs.push(json!({"title": c.title, "messages": ms}));
+    }
+    json!({"slug": ws.slug, "conversations": cs})
+}
+
+async fn inbox(db: &Db, handle: &str) -> Value {
+    let user = User::filter(User::handle.eq(handle)).one(db).await.unwrap();
+    let ids: Vec<Uuid> = Mention::filter(Mention::user_id.eq(user.id))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.message_id)
+        .collect();
+    if ids.is_empty() {
+        return json!([]);
+    }
+    let msgs = Message::filter(Message::id.in_list(ids))
+        .order_by(Message::created_at.desc())
+        .order_by(Message::seq.desc())
+        .order_by(Message::id.asc())
+        .limit(20)
+        .all(db)
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for m in msgs {
+        let c = Conversation::find(m.conversation_id, db).await.unwrap();
+        out.push(json!({"conversation": c.title, "seq": m.seq, "body": m.body}));
+    }
+    Value::Array(out)
+}
+
+/// M07 mentions_inbox.
+async fn m07(db: &Db) -> Value {
+    json!({"tiny": inbox(db, "tiny_a").await, "acme": inbox(db, "alice").await})
+}
+
+async fn search_seqs(db: &Db, needle: &str) -> Vec<i64> {
+    let mut v: Vec<i64> = Message::filter(Message::conversation_id.eq(uuid(&a(204))))
+        .filter(Message::body.contains(needle))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.body.as_deref().is_some_and(|b| b.contains(needle)))
+        .map(|m| m.seq)
+        .collect();
+    v.sort();
+    v
+}
+
+/// M08 search_case_sensitive.
+async fn m08(db: &Db) -> Value {
+    json!(search_seqs(db, "Caf\u{e9}").await)
+}
+
+/// M09 search_literal_wildcards.
+async fn m09(db: &Db) -> Value {
+    json!({"percent_underscore": search_seqs(db, "50%_off").await,
+        "backslash": search_seqs(db, "a\\b").await,
+        "underscore": search_seqs(db, "_").await})
+}
+
+/// M13 json_metadata_filter.
+async fn m13(db: &Db) -> Value {
+    let all = Attachment::filter(Attachment::metadata.is_not_null())
+        .all(db)
+        .await
+        .unwrap();
+    let wide: Vec<&Attachment> = all
+        .iter()
+        .filter(|r| {
+            r.metadata
+                .as_ref()
+                .and_then(|j| j.0.get("width"))
+                .and_then(Value::as_f64)
+                .is_some_and(|w| w >= 1000.0)
+        })
+        .collect();
+    let mids: Vec<Uuid> = wide.iter().map(|r| r.message_id).collect();
+    let mut conv_of: HashMap<Uuid, Uuid> = HashMap::new();
+    for chunk in mids.chunks(500) {
+        for m in Message::filter(Message::id.in_list(chunk.to_vec()))
+            .all(db)
+            .await
+            .unwrap()
+        {
+            conv_of.insert(m.id, m.conversation_id);
+        }
+    }
+    let acme: std::collections::HashSet<Uuid> =
+        Conversation::filter(Conversation::workspace_id.eq(2))
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
+    let mut ids: Vec<String> = wide
+        .iter()
+        .filter(|r| conv_of.get(&r.message_id).is_some_and(|c| acme.contains(c)))
+        .map(|r| r.id.to_string())
+        .collect();
+    ids.sort();
+    json!(ids)
+}
+
+/// M15 active_senders_week.
+async fn m15(db: &Db) -> Value {
+    let now = crate::r#gen::now();
+    let acme: std::collections::HashSet<Uuid> =
+        Conversation::filter(Conversation::workspace_id.eq(2))
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
+    let rows = Message::filter(
+        Message::created_at.ge(now - chrono::Duration::days(7)) & Message::created_at.lt(now),
+    )
+    .all(db)
+    .await
+    .unwrap();
+    let mut by: HashMap<Uuid, std::collections::HashSet<Uuid>> = HashMap::new();
+    for m in rows {
+        if acme.contains(&m.conversation_id) {
+            by.entry(m.conversation_id).or_default().insert(m.sender_id);
+        }
+    }
+    let mut v: Vec<(String, usize)> = by
+        .into_iter()
+        .map(|(c, s)| (c.to_string(), s.len()))
+        .collect();
+    v.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    v.truncate(25);
+    Value::Array(
+        v.into_iter()
+            .map(|(id, n)| json!({"id": id, "senders": n}))
+            .collect(),
+    )
+}
+
+fn iso(t: chrono::NaiveDateTime) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
+}
+
+/// R1 mentions: `@` + `[a-z0-9_]{1,32}` after start or a non-word character.
+fn mention_handles(body: &str) -> Vec<String> {
+    let b = body.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out = Vec::new();
+    for i in 0..b.len() {
+        if b[i] != b'@' || (i > 0 && word(b[i - 1])) {
+            continue;
+        }
+        let mut j = i + 1;
+        while j < b.len() && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'_') {
+            j += 1;
+        }
+        if (1..=32).contains(&(j - i - 1)) {
+            out.push(body[i + 1..j].to_string());
+        }
+    }
+    out
+}
+
+/// R1 + R2: send a message (id `id`) from `sender` to `conv`; returns the stored message and
+/// the mentioned handles ascending (empty when idempotently returned).
+async fn send(
+    db: &Db,
+    conv: Uuid,
+    sender: Uuid,
+    id: Uuid,
+    body: &str,
+    client_msg_id: &str,
+    parent: Option<Uuid>,
+) -> (Message, Vec<String>) {
+    db.transaction(async |tx| -> loco_orm::Result<(Message, Vec<String>)> {
+        if let Some(m) = Message::filter(Message::sender_id.eq(sender))
+            .filter(Message::client_msg_id.eq(client_msg_id))
+            .first(tx)
+            .await?
+        {
+            return Ok((m, vec![]));
+        }
+        let c = Conversation::find(conv, tx).await?;
+        let seq = c.last_message_seq + 1;
+        let now = crate::r#gen::now();
+        let m = Message::new()
+            .id(id)
+            .conversation_id(conv)
+            .seq(seq)
+            .sender_id(sender)
+            .parent_id(parent)
+            .body(body.to_string())
+            .client_msg_id(client_msg_id.to_string())
+            .reply_count(0)
+            .created_at(now)
+            .create(tx)
+            .await?;
+        Conversation::filter(Conversation::id.eq(conv))
+            .change()
+            .last_message_seq(seq)
+            .last_message_at(now)
+            .message_count(c.message_count + 1)
+            .updated_at(now)
+            .update_all(tx)
+            .await?;
+        if let Some(p) = parent {
+            let root = Message::find(p, tx).await?;
+            Message::filter(Message::id.eq(p))
+                .change()
+                .reply_count(root.reply_count + 1)
+                .update_all(tx)
+                .await?;
+        }
+        let mut handles = mention_handles(body);
+        handles.sort();
+        handles.dedup();
+        let mut mentioned = Vec::new();
+        if !handles.is_empty() {
+            let ws = c.workspace_id;
+            let members: Vec<Uuid> = Membership::filter(Membership::conversation_id.eq(conv))
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|m| m.user_id)
+                .collect();
+            let users = User::filter(User::workspace_id.eq(ws))
+                .filter(User::handle.in_list(handles))
+                .all(tx)
+                .await?;
+            for user in users {
+                if members.contains(&user.id) {
+                    Mention::new()
+                        .message_id(id)
+                        .user_id(user.id)
+                        .create(tx)
+                        .await?;
+                    mentioned.push(user.handle);
+                }
+            }
+            mentioned.sort();
+        }
+        Ok((m, mentioned))
+    })
+    .await
+    .unwrap()
+}
+
+async fn user_id(db: &Db, handle: &str) -> Uuid {
+    User::filter(User::handle.eq(handle))
+        .one(db)
+        .await
+        .unwrap()
+        .id
+}
+
+async fn conv_by_title(db: &Db, title: &str) -> Conversation {
+    Conversation::filter(Conversation::title.eq(title))
+        .one(db)
+        .await
+        .unwrap()
+}
+
+/// M17 send_message.
+async fn m17(db: &Db) -> Value {
+    let h = handles(db).await;
+    let conv = uuid(&a(201));
+    let (m, mentions) = send(
+        db,
+        conv,
+        uuid(&a(101)),
+        uuid(&u(1)),
+        "hi @bob and @nobody and @carol",
+        "m17",
+        None,
+    )
+    .await;
+    let c = Conversation::find(conv, db).await.unwrap();
+    json!({"message": shape(&m, &h),
+        "conversation": {"last_message_seq": c.last_message_seq, "message_count": c.message_count},
+        "mentions": mentions})
+}
+
+/// M18 send_idempotent.
+async fn m18(db: &Db) -> Value {
+    let h = handles(db).await;
+    let (conv, alice) = (uuid(&a(201)), uuid(&a(101)));
+    let (first, _) = send(db, conv, alice, uuid(&u(2)), "once", "m18", None).await;
+    let (second, _) = send(db, conv, alice, uuid(&u(3)), "once again", "m18", None).await;
+    let rows = Message::filter(Message::client_msg_id.eq("m18"))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"first": shape(&first, &h), "second": shape(&second, &h), "rows": rows})
+}
+
+/// M19 send_reply.
+async fn m19(db: &Db) -> Value {
+    let h = handles(db).await;
+    let root = uuid(&a(301));
+    let (reply, _) = send(
+        db,
+        uuid(&a(203)),
+        uuid(&a(102)),
+        uuid(&u(4)),
+        "ack",
+        "m19",
+        Some(root),
+    )
+    .await;
+    let r = Message::find(root, db).await.unwrap();
+    json!({"reply": shape(&reply, &h), "root_reply_count": r.reply_count})
+}
+
+async fn tiny_msg(db: &Db, seq: i64) -> Message {
+    Message::filter(Message::conversation_id.eq(uuid(&a(11))))
+        .filter(Message::seq.eq(seq))
+        .one(db)
+        .await
+        .unwrap()
+}
+
+/// M20 edit_twice.
+async fn m20(db: &Db) -> Value {
+    let h = handles(db).await;
+    let id = tiny_msg(db, 1).await.id;
+    let now = crate::r#gen::now();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        for (n, (body, at)) in [
+            ("hello all", now),
+            ("hello everyone", now + chrono::Duration::seconds(1)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let cur = Message::find(id, tx).await?;
+            MessageEdit::new()
+                .message_id(id)
+                .edit_no(i32::try_from(n).unwrap() + 1)
+                .previous_body(cur.body.clone().unwrap_or_default())
+                .edited_at(at)
+                .create(tx)
+                .await?;
+            Message::filter(Message::id.eq(id))
+                .change()
+                .body(body.to_string())
+                .edited_at(at)
+                .update_all(tx)
+                .await?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let m = Message::find(id, db).await.unwrap();
+    let mut edits = MessageEdit::filter(MessageEdit::message_id.eq(id))
+        .all(db)
+        .await
+        .unwrap();
+    edits.sort_by_key(|e| e.edit_no);
+    json!({"message": shape(&m, &h),
+        "edits": edits.iter().map(|e| json!({"edit_no": e.edit_no,
+            "previous_body": e.previous_body, "edited_at": iso(e.edited_at)})).collect::<Vec<_>>()})
+}
+
+/// M21 soft_delete (R5).
+async fn m21(db: &Db) -> Value {
+    let h = handles(db).await;
+    let id = tiny_msg(db, 1).await.id;
+    let now = crate::r#gen::now();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        let m = Message::find(id, tx).await?;
+        Message::filter(Message::id.eq(id))
+            .change()
+            .deleted_at(now)
+            .body(None::<String>)
+            .update_all(tx)
+            .await?;
+        Mention::filter(Mention::message_id.eq(id))
+            .delete_all(tx)
+            .await?;
+        Reaction::filter(Reaction::message_id.eq(id))
+            .delete_all(tx)
+            .await?;
+        if let (Some(p), None) = (m.parent_id, m.deleted_at) {
+            let parent = Message::find(p, tx).await?;
+            Message::filter(Message::id.eq(p))
+                .change()
+                .reply_count(parent.reply_count - 1)
+                .update_all(tx)
+                .await?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let m = Message::find(id, db).await.unwrap();
+    let parent = match m.parent_id {
+        Some(p) => json!(Message::find(p, db).await.unwrap().reply_count),
+        None => Value::Null,
+    };
+    json!({"message": shape(&m, &h),
+        "reactions": Reaction::filter(Reaction::message_id.eq(id)).count(db).await.unwrap(),
+        "mentions": Mention::filter(Mention::message_id.eq(id)).count(db).await.unwrap(),
+        "attachments": Attachment::filter(Attachment::message_id.eq(id)).count(db).await.unwrap(),
+        "reply_count_of_parent": parent})
+}
+
+/// M22 reaction_toggle.
+async fn m22(db: &Db) -> Value {
+    let (msg, bob) = (tiny_msg(db, 4).await.id, uuid(&a(102)));
+    let now = crate::r#gen::now();
+    let count = || async {
+        Reaction::filter(Reaction::message_id.eq(msg))
+            .filter(Reaction::emoji.eq("\u{1f389}"))
+            .count(db)
+            .await
+            .unwrap()
+    };
+    let mut out = Vec::new();
+    for add in [true, true, false, false] {
+        if add {
+            Reaction::upsert_many([Reaction::new()
+                .message_id(msg)
+                .user_id(bob)
+                .emoji("\u{1f389}")
+                .created_at(now)])
+            .on_conflict((Reaction::message_id, Reaction::user_id, Reaction::emoji))
+            .ignore()
+            .run(db)
+            .await
+            .unwrap();
+        } else {
+            Reaction::filter(Reaction::message_id.eq(msg))
+                .filter(Reaction::user_id.eq(bob))
+                .filter(Reaction::emoji.eq("\u{1f389}"))
+                .delete_all(db)
+                .await
+                .unwrap();
+        }
+        out.push(count().await);
+    }
+    json!(out)
+}
+
+/// M23 mark_read_monotonic (R4): one conditional statement per call.
+async fn m23(db: &Db) -> Value {
+    let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
+    let mut out = Vec::new();
+    for n in [1040_i64, 500, 2000] {
+        let last = Conversation::find(conv, db).await.unwrap().last_message_seq;
+        let n = n.min(last);
+        Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .filter(Membership::last_read_seq.lt(n))
+            .change()
+            .last_read_seq(n)
+            .update_all(db)
+            .await
+            .unwrap();
+        let m = Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .one(db)
+            .await
+            .unwrap();
+        out.push(m.last_read_seq);
+    }
+    json!(out)
+}

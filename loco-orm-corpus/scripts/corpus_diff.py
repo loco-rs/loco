@@ -28,6 +28,19 @@ def lines(cmd, **kw):
     return out, p.returncode, p.stderr
 
 
+_TS = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.(\d{1,6}))?$")
+
+
+def norm(v):
+    """SQLite stores timestamps as text; AR omits a zero fraction, loco always writes six digits
+    (D640: same instant, different spelling, so compare the instant)."""
+    if isinstance(v, str):
+        m = _TS.match(v)
+        if m:
+            return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
+    return v
+
+
 def dump(path, unordered=()):
     for attempt in range(6):
         try:
@@ -56,7 +69,7 @@ def _dump(path, unordered=()):
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
         if t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
-        res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([list(r) for r in rows]))
+        res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[norm(x) for x in r] for r in rows]))
     return res
 
 
@@ -73,8 +86,11 @@ def main():
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
     subprocess.run([exe, "setup", base], check=True)
     loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
-    shutil.copy(base, loco_db)
-    shutil.copy(base, ar_db)
+    for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
+        src_c, dst_c = sqlite3.connect(base), sqlite3.connect(dst)
+        src_c.backup(dst_c)
+        src_c.close()
+        dst_c.close()
     loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
     ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
                         env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
@@ -91,6 +107,13 @@ def main():
         if dl.get(t) != da.get(t):
             bad += 1
             print(f"DIFF table {t}")
+            a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
+            for i in range(max(len(a_rows), len(b_rows))):
+                x = a_rows[i] if i < len(a_rows) else None
+                y = b_rows[i] if i < len(b_rows) else None
+                if x != y:
+                    print(f"  row {i}\n  loco: {x}\n  ar:   {y}")
+                    break
     if rc1 or rc2:
         print(f"exit codes loco={rc1} ar={rc2}\n{e1}\n{e2}", file=sys.stderr)
         bad += 1

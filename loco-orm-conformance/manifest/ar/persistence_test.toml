@@ -485,7 +485,7 @@ area = "persistence"
 ruby = "test_becomes_initializes_missing_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R05)"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
