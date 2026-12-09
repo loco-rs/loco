@@ -89,13 +89,28 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_tracking_polymorphic_changes() {
-    // `comment.author = authors(:david)` then `companies(:first_firm)` (the same id, another
-    // type): a `#[morph_to]` field is a value, not a relation `association_changed` can name
-    // (unit DT's polymorphic remainders, D235).
-    if gap("polymorphic") {
-        return;
-    }
-    unreachable!("known gap: polymorphic");
+    use loco_orm_conformance::ar::assoc::py::{PyComment, PyCommentAuthor};
+    use loco_orm_conformance::fixtures::{authors::DAVID, comments::GREETINGS, companies::FIRST_FIRM};
+    let cx = Cx::new(&["comments", "authors", "companies"]).await;
+    let tx = cx.tx().await;
+    let comment = PyComment::find(Id::new(GREETINGS), &tx).await.unwrap();
+    // `assert_nil comment.author`, `assert_not comment.author_changed?`.
+    check("L1768", &comment.author.is_none());
+    check("L1769", &comment.clone().change().morph_changed(PyComment::author));
+    // `comment.author = authors(:david)`.
+    let assigned = comment.clone().change().author(Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))));
+    check("L1773", &assigned.morph_changed(PyComment::author));
+    let saved = assigned.update_saved(&tx).await.unwrap();
+    check("L1776", &(*saved).clone().change().morph_changed(PyComment::author));
+    check("L1777", &saved.morph_previously_changed(PyComment::author));
+    // `companies(:first_firm)` has david's id: only the type column changes.
+    check("L1779", &(DAVID == FIRST_FIRM));
+    let record = saved.into_record();
+    let moved = record.change().author(Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))));
+    check("L1782", &moved.morph_changed(PyComment::author));
+    let saved = moved.update_saved(&tx).await.unwrap();
+    check("L1785", &(*saved).clone().change().morph_changed(PyComment::author));
+    check("L1786", &saved.morph_previously_changed(PyComment::author));
 }
 
 #[tokio::test]

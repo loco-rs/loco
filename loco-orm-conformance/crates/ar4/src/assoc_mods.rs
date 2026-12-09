@@ -51,3 +51,7 @@ pub mod bk;
 /// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
 #[path = "../../../src/ar/assoc/cb.rs"]
 pub mod cb;
+
+/// Unit PY (D530): polymorphic change tracking and a column type hook (`src/ar/assoc/py.rs`).
+#[path = "../../../src/ar/assoc/py.rs"]
+pub mod py;
