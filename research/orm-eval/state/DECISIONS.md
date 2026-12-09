@@ -2027,3 +2027,8 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D692 | EA | pg-schema-ddl / pg-schema-qualified: schema DDL options, rename_schema, schema_names, schema.table reflection | decisions/D692.md |
 | D1102 | HP | api_scan 0: new API named in the guide (29 unguided); Fixtures::enum_names takes a typed column instead of table/column strings (2 str-name). | decisions/D1102.md |
 | D773 | IN | `LenientJson<T>`: JSON column read leniently (invalid text is nil, text kept); sqlite `test_invalid_json_can_be_updated` ported | decisions/D773.md |
+| D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
+| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
+| D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D612 | AR | Merge base f8c66a3fc; re-bless 33 loco-orm + 8 conformance ui .stderr (path/help-list wording; no error lost) | decisions/D612.md |
