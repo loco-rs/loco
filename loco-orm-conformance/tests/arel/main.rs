@@ -118,7 +118,7 @@ mod arel__visitors__dispatch_contamination {}
 mod arel__visitors__dot {}
 /// `arel/visitors/mysql_test.rb`: 22 manifest rows, 0 `port`.
 mod arel__visitors__mysql {}
-/// `arel/visitors/postgres_test.rb`: 38 manifest rows, 13 `port`.
+/// `arel/visitors/postgres_test.rb`: 38 manifest rows, 14 `port`.
 mod arel__visitors__postgres;
 /// `arel/visitors/sqlite_test.rb`: 7 manifest rows, 5 `port`.
 mod arel__visitors__sqlite;

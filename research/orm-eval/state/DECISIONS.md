@@ -1664,6 +1664,7 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
 | D561 | CW | date-extract built: `sql::extract(DatePart, expr)` (additive; `Func::Extract`, `DatePart`) renders Rails' `EXTRACT(PART FROM x)` on every dialect (parent ruling: no SQLite strftime rewrite, SQLite rejects it at run time as Rails does); typed `i64` nullable, no cast in the render (PG numeric is read through `cast::<i64,_>`); the two extract rows are plain `port`; guide §166 | decision |
 | D562 | CW | lateral built: `Query::join_lateral` / `left_join_lateral` (additive; `JoinAst.lateral`) render `JOIN LATERAL (select) AS alias ON ..` on every dialect (SQLite rejects at run time, as Rails); `..encloses_lateral_queries_in_parens` is `port` via sql-equivalences.d/cw.toml; `..produces_lateral_queries_with_alias` stays `deferred(lateral)` (bare Rails alias vs `AS "bar"`, no closed reason); guide §167 | decision |
+| D563 | CW | bare alias after `)` folds to `AS "alias"` in the SQL tokenizer (same rule as the AS case, no new reason); `produces_lateral_queries_with_alias` is `port`, settling D562's deferral | decision |
 
 ## D515
 
