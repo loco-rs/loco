@@ -1032,6 +1032,7 @@ impl Catalog {
                      and no migration created it"
                 ),
                 dialect: Dialect::Sqlite,
+                statement: None,
             })),
         }
     }

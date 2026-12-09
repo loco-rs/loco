@@ -27,20 +27,27 @@ fn mine() -> MyObject {
     MyObject("value1".to_owned(), "value2".to_owned())
 }
 
+
+/// The members of a `MyObject` Struct, as Rails' oracle keeps them (`["value1", "value2"]`).
+fn members(content: &Option<Json<MyObject>>) -> Option<[String; 2]> {
+    content
+        .as_ref()
+        .map(|o| [o.0 .0.clone(), o.0 .1.clone()])
+}
+
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute() {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.serialize("content", type: MyObject)`; `Topic.create("content" => myobj)`.
+    let topic = MyTopic::new()
+        .content(Json(mine()))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L47", &members(&topic.content));
+    let topic = topic.reload(&tx).await.unwrap();
+    check("L50", &members(&topic.content));
 }
 
 #[tokio::test]
@@ -470,18 +477,23 @@ async fn serialized_attribute__test_serialized_boolean_value_false() {
 #[tokio::test]
 async fn serialized_attribute__test_serialize_attribute_via_select_method_when_time_zone_available()
 {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `with_timezone_config aware_attributes: true` has no counterpart: no cast depends on it.
+    let topic = MyTopic::new()
+        .content(Json(mine()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let selected = MyTopic::query()
+        .select(MyTopic::content)
+        .filter(MyTopic::id.eq(topic.id))
+        .one(&tx)
+        .await
+        .unwrap();
+    check("L325", &members(&selected));
+    // L326 (`Topic.select(:id).find(id).content` raises MissingAttributeError) does not compile:
+    // a projection of `id` has no `content`.
 }
 
 #[tokio::test]
@@ -852,9 +864,10 @@ async fn serialized_attribute__test_serialize_with_coder() {
         .content;
     let _ = raw_text;
     // L314 `assert_kind_of`: Rails records the (anonymous, so nameless) class; the codec's
-    // value type stands for it. L315 `assert_equal` is an opaque Ruby object (skipped by the
-    // oracle); the asserts above compare the value.
+    // value type stands for it. L315 `assert_equal some_class.new("my value"), topic.content`:
+    // the oracle keeps the wrapped string.
     check("L314", &found_kind.then(|| json!({"__class": Value::Null})));
+    check("L315", &found.content.as_ref().map(|c| c.0 .0.clone()));
 }
 
 #[tokio::test]

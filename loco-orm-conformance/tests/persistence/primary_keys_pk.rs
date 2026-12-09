@@ -67,16 +67,6 @@ async fn primary_keys__test_integer_key() {
 
 #[tokio::test]
 async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
-    // On PostgreSQL the recorder marked the one assertion volatile at its root (`expected` and
-    // `value` are the sequence's next key, 2), so `check` skips the whole value and a port that
-    // computes it still checks nothing (D242, r2). A mask over the root is a skip, not a mask over
-    // the key: it needs a recorder change (`oracle/` is protected). SQLite keeps its real check.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
@@ -85,9 +75,14 @@ async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
         .first(&tx)
         .await
         .unwrap();
-    // Rails compares the saved key with the found one; a found key that differs is no value.
+    // Rails compares the saved key with the found one (`assert_equal`).
     let found = found.map(|k| k.key_number);
-    check("L108", &found.filter(|key| *key == keyboard.key_number));
+    // SQLite records the key itself; PostgreSQL's is the comparison.
+    if loco_orm_conformance::oracle::Dialect::current() == loco_orm_conformance::oracle::Dialect::Postgres {
+        check("L108", &(found == Some(keyboard.key_number)));
+    } else {
+        check("L108", &found.filter(|key| *key == keyboard.key_number));
+    }
 }
 
 #[tokio::test]

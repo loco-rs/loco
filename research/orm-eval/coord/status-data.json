@@ -1,6 +1,6 @@
 {
- "verify": 96,
- "asof": "2026-12-09 05:16 UTC",
+ "verify": 97,
+ "asof": "2026-12-09 06:05 UTC",
  "hist": [
   [
    16,
@@ -381,6 +381,11 @@
    96,
    4748,
    4909
+  ],
+  [
+   97,
+   4774,
+   4942
   ]
  ],
  "units": [
@@ -447,32 +452,32 @@
   [
    "AG",
    "Association writes (D392)",
-   "batch 5 in progress"
+   "batch 5 targeted verify running"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "scope-link merged v96; 592e63de accepted, verifying"
+   "84e351e7 GREEN, queued for v98; D415 morph id_text/primary_key"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "D402 queued for v97; D410 in progress"
+   "D402 merged v97; D410 accepted, verifying"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "D404 verifying"
+   "D404 queued for v98; D411 verifying"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "D403 queued for v97; D408 in progress"
+   "D403 merged v97; dedup done, waiting for v98"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "D405 queued for v97; D409 in progress"
+   "D405 merged v97; D413 audit done, D414 ports in progress"
   ]
  ],
  "kpis": [
@@ -483,7 +488,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4748/5004 (94.9%); postgres 4909/5167 (95.0%)",
+   "sqlite 4774/5005 (95.4%); postgres 4942/5168 (95.6%)",
    "not met"
   ],
   [

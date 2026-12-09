@@ -914,6 +914,15 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
 /// The `names` the catalog has no table for: what `assert_nothing_raised { drop_table(..,
 /// if_exists: true) }` records on SQLite (the names it was given); PostgreSQL records an
 /// opaque `PG::Result`.
+/// `assert_nothing_raised { .. }`: SQLite's recorded value is the block's own result, PostgreSQL's is `true`.
+fn check_if_pg(key: &str, m: &mut Mig, value: Vec<serde_json::Value>) {
+    if m.dialect() == loco_orm_conformance::oracle::Dialect::Postgres {
+        check(key, &!value.is_empty());
+    } else {
+        check(key, &value);
+    }
+}
+
 async fn absent(m: &mut Mig, names: &[&str]) -> Vec<serde_json::Value> {
     let mut out = Vec::new();
     for name in names {
@@ -965,37 +974,21 @@ async fn migration__change_schema__test_drop_tables_if_exists() {
 
 #[tokio::test]
 async fn migration__change_schema__test_drop_table_if_exists_nothing_raised() {
-    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
-    // check there is a skip (D242); SQLite keeps its real checks.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| s.drop_table_if_exists("nonexistent"))
         .await
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
-    check("L481", &absent(&mut m, &["nonexistent"]).await);
+    // SQLite records the block's value (the dropped name); PostgreSQL's is `true`.
+    let gone = absent(&mut m, &["nonexistent"]).await;
+    check_if_pg("L481", &mut m, gone);
 }
 
 #[tokio::test]
 async fn migration__change_schema__test_drop_tables_if_exists_nothing_raised() {
-    // Rails' only recorded value here on PostgreSQL is an opaque `PG::Result` or volatile, so a
-    // check there is a skip (D242); SQLite keeps its real checks.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| s.drop_tables_if_exists(["nonexistent", "nonexistent_sobrinho"]))
         .await
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
-    check(
-        "L485",
-        &absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await,
-    );
+    let gone = absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await;
+    check_if_pg("L485", &mut m, gone);
 }

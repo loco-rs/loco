@@ -483,8 +483,20 @@ where
             code: None,
             message: format!("copy task failed: {e}"),
             dialect: Dialect::Postgres,
+            statement: None,
         })
     })
+}
+
+/// Record `sql` on a database error: Rails' `StatementInvalid#sql`.
+pub(crate) fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
+    match error {
+        Error::Database(mut e) => {
+            e.statement = Some(std::sync::Arc::clone(sql));
+            Error::Database(e)
+        }
+        other => other,
+    }
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
@@ -568,6 +580,7 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
             code: None,
             message: other.to_string(),
             dialect,
+            statement: None,
         }),
     }
 }
@@ -608,6 +621,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         code,
         message,
         dialect,
+        statement: None,
     }))
 }
 
