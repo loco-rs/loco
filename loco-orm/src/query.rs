@@ -996,6 +996,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: Some(Box::new(select.ast)),
             left: false,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1019,6 +1020,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: Some(Box::new(select.ast)),
             left: true,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1038,6 +1040,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: None,
@@ -1056,6 +1059,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: true,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: None,

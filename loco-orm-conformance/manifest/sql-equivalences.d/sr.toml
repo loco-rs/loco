@@ -117,3 +117,19 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = '"foo" AS NOT MATERIALIZED (SELECT * FROM "bar")'
 loco = 'WITH "foo" AS NOT MATERIALIZED (SELECT "bar"."id", "bar"."score" FROM "bar") SELECT "foo"."id", "foo"."score" FROM "foo"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_the_full_outer_join_class"
+key = "L572"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" FULL OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" FULL JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_the_full_outer_join_class"
+key = "L572"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" FULL OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" FULL JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'

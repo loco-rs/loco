@@ -754,7 +754,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "port"
+status = "na(R17)"
+decision = "D79"
 tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
