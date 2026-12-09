@@ -12,7 +12,7 @@ use super::dialect::Sqlite;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
-    FkAction, ForeignKeyDef, IndexDef, Precision, TableDef, UniqueDef,
+    FkAction, ForeignKeyDef, IndexDef, Persistence, Precision, TableDef, UniqueDef,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::Bind;
@@ -472,8 +472,14 @@ fn create_table(
         return Err(unsupported("a deferrable foreign key", dialect));
     }
     items.extend(inline);
+    // Rails: a temporary table is never also unlogged. SQLite has no unlogged tables.
+    let kind = match def.persistence {
+        Persistence::Temporary => "TEMPORARY ",
+        Persistence::Unlogged if dialect == Dialect::Postgres => "UNLOGGED ",
+        _ => "",
+    };
     let mut statement = format!(
-        "CREATE TABLE {}{}",
+        "CREATE {kind}TABLE {}{}",
         if if_not_exists { "IF NOT EXISTS " } else { "" },
         quote_table(as_name)
     );
@@ -1148,6 +1154,7 @@ mod tests {
             columns: vec![id, ColumnDef::new("user_id", ColType::BigInt)],
             primary_key: Vec::new(),
             foreign_keys: vec![fk(fk_name)],
+            persistence: Default::default(),
             checks: vec![CheckDef {
                 validate: true,
                 name: "posts_ck".to_owned(),
@@ -1167,6 +1174,7 @@ mod tests {
             ],
             primary_key: vec!["post_id".to_owned(), "tag".to_owned()],
             foreign_keys: Vec::new(),
+            persistence: Default::default(),
             checks: Vec::new(),
         }
     }
@@ -1293,6 +1301,7 @@ mod tests {
             primary_key: Vec::new(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            persistence: Default::default(),
         }
     }
 

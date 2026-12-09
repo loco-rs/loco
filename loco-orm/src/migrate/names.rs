@@ -2,7 +2,7 @@
 //! migration is written with plain table names and a run puts the affixes around each, so one
 //! list of migrations serves `prefix_posts_suffix` and `posts` alike.
 
-use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef, TableDef};
+use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef, Persistence, TableDef};
 
 use super::schema::{default_index_name, fk_name, Op};
 
@@ -11,6 +11,9 @@ use super::schema::{default_index_name, fk_name, Op};
 pub struct TableNames {
     prefix: String,
     suffix: String,
+    /// Rails' `PostgreSQLAdapter.create_unlogged_tables`: every `create_table` without
+    /// `temporary` makes an unlogged table (PostgreSQL; a no-op on SQLite).
+    unlogged: bool,
 }
 
 impl TableNames {
@@ -20,7 +23,16 @@ impl TableNames {
         Self {
             prefix: prefix.to_owned(),
             suffix: suffix.to_owned(),
+            unlogged: false,
         }
+    }
+
+    /// Make every table the migrations create an unlogged one (Rails
+    /// `create_unlogged_tables = true`); `change_table` and temporary tables are untouched.
+    #[must_use]
+    pub fn unlogged_tables(mut self, on: bool) -> Self {
+        self.unlogged = on;
+        self
     }
 
     /// `name` with the affixes around it (Rails `proper_table_name`).
@@ -32,7 +44,7 @@ impl TableNames {
     /// True when both affixes are empty.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.prefix.is_empty() && self.suffix.is_empty()
+        self.prefix.is_empty() && self.suffix.is_empty() && !self.unlogged
     }
 
     fn index(&self, mut index: IndexDef) -> IndexDef {
@@ -56,6 +68,9 @@ impl TableNames {
 
     fn definition(&self, mut def: TableDef) -> TableDef {
         def.name = self.table(&def.name);
+        if self.unlogged && def.persistence == Persistence::Logged {
+            def.persistence = Persistence::Unlogged;
+        }
         def.foreign_keys = def
             .foreign_keys
             .into_iter()

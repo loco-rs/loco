@@ -7320,3 +7320,17 @@ XmlDataType::create(&db, new!(payload: Some(Xml("<foo>bar</foo>".into())))).awai
 `Xml(String)` binds with the server type `xml`, so the server validates the document: a malformed one is an error, not
 stored. It reads back as the text. `update_all` and `NULL` work as for any column. SQLite keeps it as text (the DDL
 `xml` column is PostgreSQL only). COPY declines `Xml`, like `Json`.
+
+## 187. Unlogged and temporary tables (PY, D670)
+
+```rust
+Migrations::new()
+    .add(v, "things", change)
+    .table_names(&TableNames::default().unlogged_tables(true)); // Rails create_unlogged_tables = true
+s.create_table("scratch", |t| { t.id(); t.temporary(); });      // CREATE TEMPORARY TABLE
+s.create_table("cache", |t| { t.id(); t.unlogged(); });          // CREATE UNLOGGED TABLE
+```
+
+`unlogged_tables(true)` makes every `create_table` of the migrations unlogged (PostgreSQL; SQLite has no such table and
+creates an ordinary one). `change_table` never changes how a table is stored. A temporary table is never also unlogged:
+with the setting on it is still `CREATE TEMPORARY TABLE` (`relpersistence = 't'`), not an error. The default is logged.

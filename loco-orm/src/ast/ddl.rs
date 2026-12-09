@@ -191,6 +191,17 @@ pub struct CheckDef {
     pub validate: bool,
 }
 
+/// How a created table is stored: `CREATE TABLE`, `CREATE UNLOGGED TABLE` (PostgreSQL: not
+/// written to the WAL; SQLite has no such table and makes an ordinary one) or
+/// `CREATE TEMPORARY TABLE` (gone with the session).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Persistence {
+    #[default]
+    Logged,
+    Unlogged,
+    Temporary,
+}
+
 /// A table definition.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableDef {
@@ -200,6 +211,8 @@ pub struct TableDef {
     pub primary_key: Vec<String>,
     pub foreign_keys: Vec<ForeignKeyDef>,
     pub checks: Vec<CheckDef>,
+    /// Only `create_table` reads it; `change_table` never changes it.
+    pub persistence: Persistence,
 }
 
 impl TableDef {

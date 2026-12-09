@@ -4,7 +4,7 @@
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
-    FkAction, ForeignKeyDef, IndexDef, Precision, Presence, TableDef, UniqueDef,
+    FkAction, ForeignKeyDef, IndexDef, Persistence, Precision, Presence, TableDef, UniqueDef,
 };
 use crate::error::Dialect;
 
@@ -1348,6 +1348,7 @@ pub struct TableBuilder {
     morphs: Vec<MorphBuilder>,
     primary_key: Vec<String>,
     comment: Option<String>,
+    persistence: Persistence,
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
@@ -1371,6 +1372,7 @@ impl TableBuilder {
             morphs: Vec::new(),
             primary_key: Vec::new(),
             comment: None,
+            persistence: Persistence::default(),
             items: Vec::new(),
             errors: Vec::new(),
         }
@@ -1586,6 +1588,21 @@ impl TableBuilder {
         &mut self.foreign_keys[at]
     }
 
+    /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`, gone with the session.
+    /// It wins over the migrations' `unlogged_tables` setting, as in Rails (`create_table`
+    /// only; `change_table` never changes how a table is stored).
+    pub fn temporary(&mut self) {
+        self.persistence = Persistence::Temporary;
+    }
+
+    /// `CREATE UNLOGGED TABLE` for this table (PostgreSQL: skips the write-ahead log; SQLite
+    /// has no unlogged tables and makes an ordinary one). `create_table` only.
+    pub fn unlogged(&mut self) {
+        if self.persistence != Persistence::Temporary {
+            self.persistence = Persistence::Unlogged;
+        }
+    }
+
     /// A table comment (Rails `create_table .., comment: ".."`; PostgreSQL, ignored on
     /// SQLite). `create_table` only; `Schema::change_table_comment` changes one.
     pub fn comment(&mut self, text: impl Into<String>) {
@@ -1743,6 +1760,7 @@ impl TableBuilder {
             primary_key: self.primary_key.clone(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            persistence: self.persistence,
         };
         let mut indexes = Vec::new();
         for item in &self.items {
