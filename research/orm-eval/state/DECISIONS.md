@@ -2026,3 +2026,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D971 | RF | DbColumn::pg_kind reflection, geometric operator and NULL tests | decisions/D971.md |
 | D692 | EA | pg-schema-ddl / pg-schema-qualified: schema DDL options, rename_schema, schema_names, schema.table reflection | decisions/D692.md |
 | D1102 | HP | api_scan 0: new API named in the guide (29 unguided); Fixtures::enum_names takes a typed column instead of table/column strings (2 str-name). | decisions/D1102.md |
+| D773 | IN | `LenientJson<T>`: JSON column read leniently (invalid text is nil, text kept); sqlite `test_invalid_json_can_be_updated` ported | decisions/D773.md |

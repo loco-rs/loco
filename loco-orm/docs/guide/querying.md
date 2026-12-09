@@ -7857,4 +7857,28 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 for column in db.schema().columns("places").await? {
     if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
 }
+## 222. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
+
+`Json<T>` fails the load when the stored text is not a `T`. `LenientJson<T>` reads the way Rails
+does: the document is `value: None` and the stored text stays in `raw` (`payload` is `nil`,
+`payload_before_type_cast` is the text). Writing a new document replaces the text. It matters on
+SQLite, where a `json` column is text and anything can be stored; PostgreSQL's `json`/`jsonb`
+reject invalid text on write, so there `value` is only `None` for a document that is not a `T`.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g183_items")]
+# pub struct Item { pub id: Id<Item>, pub payload: Option<LenientJson<serde_json::Value>> }
+# async fn run(db: &Db, id: Id<Item>) -> Result<()> {
+let item = Item::find(id, db).await?;
+if let Some(p) = &item.payload {
+    // p.raw == "---", p.value == None  when the column holds invalid JSON
+    # let _ = (&p.raw, &p.value);
+}
+item.change()
+    .payload(LenientJson::new(serde_json::json!("fixed")))
+    .update(db)
+    .await?;
+# Ok(()) }
 ```
