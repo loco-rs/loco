@@ -828,11 +828,15 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
         .await
         .unwrap()
         .unwrap();
-    first.delete(&tx).await.unwrap();
+    first.clone().delete(&tx).await.unwrap();
     // Narrowed (D264): a graph holds no loaded children, so this checks the owner's save leaves the
     // destroyed row gone and the relation's SQL. Gap `owner-save-destroyed-child`: a `Destroy` of an
     // already deleted record is `NotFound`, where Rails skips a `destroyed?` child (recorded below).
-    Graph::of(&pirate).save(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .has_many(Pirate::birds, Graph::of(&first))
+        .save(&tx)
+        .await
+        .unwrap();
     // `assert_empty @pirate.reload.birds` records the unloaded relation's SQL (Rails L1366).
     let pirate = Pirate::find(pirate.id, &tx).await.unwrap();
     let (rows, sql) = capture(pirate.related(Pirate::birds).all(&tx)).await;
@@ -840,8 +844,6 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
     if !rows.unwrap().is_empty() {
         panic!("a destroyed bird was written back by the owner's save");
     }
-    // Rails' `destroyed?` child skipped on the owner's save: not built (GAPS-PP).
-    let _ = gap("owner-save-destroyed-child");
 }
 
 #[tokio::test]
