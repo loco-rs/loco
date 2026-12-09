@@ -511,6 +511,81 @@ impl Fixtures {
         }
         M::find(Id::new(identify(label)), db).await
     }
+
+    /// Several labelled rows, in the order given (`users(:david, :steve)`).
+    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M>>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let mut out = Vec::with_capacity(labels.len());
+        for label in labels {
+            out.push(self.get::<M, E>(label, db).await?);
+        }
+        Ok(out)
+    }
+
+    /// Every fixture row of `M`, in the order the fixture file lists them.
+    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M>>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        self.get_all::<M, E>(&refs, db).await
+    }
+}
+
+/// Rails' generated fixture accessors (`users(:david)`), typed.
+///
+/// ```ignore
+/// loco_orm::fixture_accessors! {
+///     pub struct Seeds { users: User, posts: Post }
+/// }
+/// let seeds = Seeds::new(fixtures);
+/// seeds.load(&db).await?;
+/// let david = seeds.users("david", &db).await?;
+/// ```
+///
+/// Each accessor reads the row back from the database, so it reflects any
+/// change made since the load (Rails' `reload` is the default here).
+#[macro_export]
+macro_rules! fixture_accessors {
+    ($vis:vis struct $name:ident { $($method:ident : $model:ty),+ $(,)? }) => {
+        $vis struct $name($crate::fixtures::Fixtures);
+
+        impl $name {
+            /// Wrap a fixture set.
+            pub fn new(fixtures: $crate::fixtures::Fixtures) -> Self {
+                Self(fixtures)
+            }
+
+            /// The wrapped fixture set.
+            pub fn fixtures(&self) -> &$crate::fixtures::Fixtures {
+                &self.0
+            }
+
+            /// Load every fixture; see [`Fixtures::load`].
+            pub async fn load<E: $crate::exec::Primary>(
+                &self,
+                db: &E,
+            ) -> $crate::error::Result<usize> {
+                self.0.load(db).await
+            }
+
+            $(
+                /// The labelled row of this table.
+                pub async fn $method<E: $crate::exec::Executor>(
+                    &self,
+                    label: &str,
+                    db: &E,
+                ) -> $crate::error::Result<$model> {
+                    self.0.get::<$model, E>(label, db).await
+                }
+            )+
+        }
+    };
 }
 
 fn plain(sql: &str) -> Statement {
