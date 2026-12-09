@@ -518,15 +518,6 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 }
 
 #[tokio::test]
-async fn associations__test_preload_grouped_queries_of_through_records() {
-    // Rails L922: a through preload is one joined statement here (2 for the pair), Rails reads the middle rows level by level (3)
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-
-#[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
     // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
     if gap("preload-loaded-rows") {

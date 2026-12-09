@@ -24,6 +24,7 @@ use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
 use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
+use loco_orm_conformance::ar::rr::{ReadonlyP, RrAuthor};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
@@ -641,11 +642,21 @@ async fn associations__has_many_associations__test_find_should_append_to_associa
 
 #[tokio::test]
 async fn associations__has_many_associations__test_cant_save_has_many_readonly_association() {
-    // Rails L734: readonly-records
-    if gap("readonly-records") {
-        return;
+    // `authors(:david).readonly_comments`: a `has_many :through` declared `readonly` loads
+    // `Readonly<Comment>` rows, which have no write API (`tests/ui/rr_readonly_relation.rs`), so
+    // the `save!` raise of L735 is a compile error and `readonly?` of L736 is the row's type.
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .with(RrAuthor::readonly_comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    for (index, comment) in david.readonly_comments().iter().enumerate() {
+        check(&format!("L736#{index}"), &comment.readonly_p());
     }
-    unreachable!("known gap: readonly-records");
 }
 
 #[tokio::test]
@@ -1264,11 +1275,37 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
 #[tokio::test]
 async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
 ) {
-    // Rails L3271: ids-writer-string-keys
-    if gap("ids-writer-string-keys") {
-        return;
-    }
-    unreachable!("known gap: ids-writer-string-keys");
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `cpk_authors(:cpk_great_author)`.
+    let author = CrAuthor::find(550_090_038_i64, &tx).await.unwrap();
+    let ids_of = |books: &[CrBook]| -> Vec<(i64, i32)> {
+        let mut ids: Vec<(i64, i32)> = books
+            .iter()
+            .map(|book| (*book.author_id.get(), book.id))
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    let before = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    // Ids from params, URLs or JSON are strings: a key is its Rust type, so the caller parses
+    // them into `(author_id, id)`, which is where Rails coerces them.
+    let strings: Vec<[String; 2]> = before
+        .iter()
+        .map(|(author_id, id)| [author_id.to_string(), id.to_string()])
+        .collect();
+    let parsed: Vec<(Id<CrAuthor>, i32)> = strings
+        .iter()
+        .map(|pair| (Id::new(pair[0].parse().unwrap()), pair[1].parse().unwrap()))
+        .collect();
+    author
+        .assoc(CrAuthor::books)
+        .set_ids(parsed, &tx)
+        .await
+        .unwrap();
+    let author = author.reload(&tx).await.unwrap();
+    let after = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    check("L3278", &after.iter().map(|(a, i)| vec![*a, i64::from(*i)]).collect::<Vec<_>>());
 }
 
 #[tokio::test]

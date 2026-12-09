@@ -222,13 +222,36 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     check("L198", &(after - off));
 }
 
-/// The same reset with the key given as strings (`ids-writer-string-keys`).
+/// The same reset with the key given as strings. A key is its Rust type, so the strings are parsed
+/// into `(shop_id, id)` at the boundary, which is where Rails coerces them.
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
-    if gap("ids-writer-string-keys") {
-        return;
-    }
-    unreachable!("known gap: ids-writer-string-keys");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query()
+        .order_by(CrOrder::shop_id)
+        .order_by(CrOrder::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let books_of = |order: &CrOrder| i64::from(order.books_count.unwrap_or(0));
+    check("L205", &(books_of(&order) > 0));
+    CrOrder::counters([order.key()])
+        .add(CrOrder::books_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    let off = books_of(&order.reload(&tx).await.unwrap());
+    let strings: Vec<String> = vec![order.shop_id.to_string(), order.id.to_string()];
+    let parsed: (_, _) = (strings[0].parse().unwrap(), strings[1].parse().unwrap());
+    CrOrder::counters([parsed])
+        .reset(CrOrder::books)
+        .update(&tx)
+        .await
+        .unwrap();
+    let after = books_of(&order.reload(&tx).await.unwrap());
+    check("L210", &(after - off));
 }
 
 #[tokio::test]

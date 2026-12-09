@@ -6393,3 +6393,11 @@ empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
 Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it
 counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
 `Json<T>` for that column.
+
+### Composite keys from strings, readonly relations, module table names (D400)
+
+A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
+`author.assoc(CrAuthor::books).set_ids(parsed, &tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
+`(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
+table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
+an explicit `table = ".."` is used as written.

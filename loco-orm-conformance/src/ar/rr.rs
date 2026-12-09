@@ -155,7 +155,8 @@ plain_rows!(
     crate::schema::c::Comment,
     crate::ar::assoc::t1::hmt::Person,
     crate::ar::assoc::Account,
-    crate::ar::assoc::h1::Developer
+    crate::ar::assoc::h1::Developer,
+    crate::ar::assoc::f1::Post
 );
 
 /// `ReadonlyNameShip`: `attr_readonly :name`.
