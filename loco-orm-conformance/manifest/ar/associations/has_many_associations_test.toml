@@ -3185,9 +3185,9 @@ area = "associations"
 ruby = "test_loading_association_in_validate_callback_doesnt_affect_persistence"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R01)"
-decision = "D724"
-tags = ["was:na(R01)", "t1e:was:port", "spec:D724"]
+status = "port"
+decision = "D872"
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save"

@@ -432,3 +432,43 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_passed
         &details_with_value(errors.kinds_on_assoc(Guitar::tuning_pegs, TuningPeg::pitch)),
     );
 }
+
+/// `assert_queries_count(3) { @pirate.catchphrase = "Arr"; @pirate.save! }` and then, with the
+/// collection loaded, `assert_queries_count(5)` for the catchphrase and both children: the
+/// unloaded collection is not read, and each changed row is one `UPDATE`.
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_models_if_they_were_not_loaded_yet(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let mut birds = Vec::new();
+    for name in ["Posideons Killer", "Killer bandita Dionne"] {
+        birds.push(
+            pirate
+                .assoc(Pirate::birds)
+                .create(Bird::new().name(name), &tx)
+                .await
+                .unwrap(),
+        );
+    }
+    let (saved, sql) =
+        capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
+    let pirate = saved.unwrap();
+    check("L2164", &(sql.statements.len() + WRAP));
+    let (saved, sql) = capture(
+        Graph::update(pirate.change().catchphrase("Yarr"))
+            .has_many(
+                Pirate::birds,
+                Graph::update(birds[0].clone().change().name("Grace OMalley")),
+            )
+            .has_many(
+                Pirate::birds,
+                Graph::update(birds[1].clone().change().name("Privateers Greed")),
+            )
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L2168", &(sql.statements.len() + WRAP));
+}
