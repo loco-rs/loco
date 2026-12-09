@@ -6578,6 +6578,24 @@ Grouped preloads share one statement when they read the same table: `Preloader::
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
 
+A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
+
+```rust,ignore
+// 1. SELECT pirates.* ... LIMIT 1
+// 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
+// 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
+// no `price_estimates` read: the first hop found no treasure
+let pirate = SpacePirate::query()
+    .with(SpacePirate::treasure_estimates_with_annotation)
+    .with(SpacePirate::treasures)
+    .first(&tx)
+    .await?;
+```
+
+One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
+the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
+`t.*` and its keys are found by column name (`through-annotation-sql`, D542).
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
