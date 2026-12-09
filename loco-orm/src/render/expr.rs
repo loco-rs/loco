@@ -11,6 +11,7 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
+use crate::ast::ddl::CollationDef;
 use crate::ast::{
     BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
 };
@@ -217,6 +218,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Between { .. }
         | Node::Over { .. }
         | Node::Filter { .. }
+        | Node::Collate(..)
         | Node::CountStar
         | Node::Star
         | Node::TableStar(_) => Prec::Custom,
@@ -996,6 +998,30 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 Ok(())
             }),
         ),
+        Node::Collate(inner, collation) => {
+            let name = match (collation, dialect) {
+                (CollationDef::Binary, Dialect::Postgres) => "\"C\"".to_owned(),
+                (CollationDef::Binary, _) => "BINARY".to_owned(),
+                (CollationDef::NoCase, Dialect::Postgres) => {
+                    return Err(unsupported(
+                        "Collation::NoCase (use lower(col) or a nondeterministic collation)",
+                        dialect,
+                    ));
+                }
+                (CollationDef::NoCase, _) => "NOCASE".to_owned(),
+                (CollationDef::Named(name), _) => {
+                    let mut quoted = SqlBuf::<D>::default();
+                    quoted.ident(name);
+                    quoted.as_sql().to_owned()
+                }
+            };
+            operand(out, prec::<D>(inner) != Prec::Atom, |o| {
+                expr::<D, S>(inner, o)
+            })?;
+            out.push(" COLLATE ");
+            out.push(&name);
+            Ok(())
+        }
         Node::Cast(inner, to) => {
             let name = match to {
                 LogicalType::BigInt => "BIGINT",

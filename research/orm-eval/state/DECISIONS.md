@@ -1875,3 +1875,5 @@ SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON c
 SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
+| D790 | SR | generated columns on the model: #[column(generated)] read-only; generated_virtual migration (SQLite, PG Unsupported) | decisions/D790.md |
+| D791 | SR | expression collation sql::collate(expr, Collation) (Node::Collate) | decisions/D791.md |

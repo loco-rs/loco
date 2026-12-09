@@ -7258,3 +7258,53 @@ deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::
 unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
 lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
 Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
+
+## 183. Generated columns, `#[column(generated)]` (SR, D790)
+
+```rust,ignore
+// migration: price * qty is computed by the database
+t.big_integer("total").generated("price * qty");        // STORED, both dialects
+t.big_integer("total").generated_virtual("price * qty"); // VIRTUAL, SQLite
+
+#[model(table = "lines")]
+pub struct Line {
+    pub id: i32,
+    pub price: i64,
+    pub qty: i64,
+    #[column(generated)]
+    pub total: i64,
+}
+
+let line = Line::new().id(1).price(3).qty(4).create(db).await?;
+assert_eq!(line.total, 12);
+Line::filter(Line::id.eq(1)).change().qty(10).update_all(db).await?;
+assert_eq!(Line::find(1, db).await?.total, 30);
+```
+
+A generated column is read, never written. `#[column(generated)]` gives the field no setter on the create shape
+or the changeset (so `Line::new().total(..)` does not compile), leaves it out of every INSERT and UPDATE, and
+`new_from` does not copy it; a create does not ask for it, and the row that comes back carries the computed value.
+`generated` is a stored column on both databases; `generated_virtual` is computed on read and exists on SQLite only,
+so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
+Test: `tests/sr_generated.rs` (`guide_generated`).
+
+## 184. Collation inside a query, `sql::collate` (SR, D791)
+
+```rust,ignore
+use loco_orm::migrate::Collation;
+
+let words = Name::query()
+    .order_by(sql::collate(Name::word, Collation::NoCase).asc())
+    .all(db)
+    .await?;
+let one = Name::query()
+    .filter(sql::collate(Name::word, Collation::NoCase).eq("a"))
+    .count(db)
+    .await?;
+```
+
+`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+(compare `lower(col)` instead), the same answer the column form gives.
+Test: `tests/sr_generated.rs` (`guide_collate`).

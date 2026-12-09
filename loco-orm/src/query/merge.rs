@@ -127,7 +127,8 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
         | Node::BitNot(a)
         | Node::IsNull(a)
         | Node::IsNotNull(a)
-        | Node::Cast(a, _) => {
+        | Node::Cast(a, _)
+        | Node::Collate(a, _) => {
             tables_of(a, out);
         }
         Node::In { expr, list, .. } => {

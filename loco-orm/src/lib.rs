@@ -184,7 +184,7 @@ pub mod sql {
     pub use crate::ast::DatePart;
     pub use crate::expr::{
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
-        coalesce_joined, coalesce_of, concat, count, count_distinct, count_of, cube, date,
+        coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of, cube, date,
         days_between, dense_rank, extract, greatest, grouping_sets, joined, lag, lead, least,
         length, lower, ltrim, max, min, null, rank, rollup, row_number, rtrim, sum, sum_distinct,
         together, trim, upper, val, Bound, Frame, GroupingElement, Window,

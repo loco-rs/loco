@@ -2022,6 +2022,24 @@ pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))
 }
 
+/// `expr COLLATE collation`: compare, sort or group text under a collation for one statement
+/// (Arel's `Attribute#collate`). `Collation::Binary` is `BINARY` on SQLite and `"C"` on
+/// PostgreSQL; `Collation::NoCase` is SQLite's `NOCASE` and an `Error::Unsupported` on
+/// PostgreSQL (use `lower`); `Collation::Named` is the quoted name on both.
+pub fn collate<X: IntoExpr<Type = String>>(
+    expr: X,
+    collation: crate::migrate::Collation,
+) -> Expr<X::Scope, String, X::Null> {
+    use crate::ast::ddl::CollationDef;
+    use crate::migrate::Collation;
+    let def = match collation {
+        Collation::Binary => CollationDef::Binary,
+        Collation::NoCase => CollationDef::NoCase,
+        Collation::Named(name) => CollationDef::Named(name),
+    };
+    Expr::from_node(Node::Collate(Box::new(expr.into_node()), def))
+}
+
 /// `upper(expr)`.
 pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))

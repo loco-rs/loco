@@ -229,6 +229,8 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
+    /// `expr COLLATE collation` (an expression collation, D791).
+    Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
     /// `"table".*`: every column of a table whose model the statement has not got; a reader
