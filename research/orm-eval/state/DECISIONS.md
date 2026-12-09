@@ -1560,3 +1560,6 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D433
 
 Coordinator ruling: `touch-statement-count` (has_one_associations_test.rb:813, a query count around a touching create) to na(R17); loco-orm touches inline per D262 §7, Rails defers with touch_later. See `research/orm-eval/state/decisions/D433.md`.
+## D429
+
+Migrations SQLite engine gaps: (1) sqlite-real-decimal-readback is a write-path overlay (`__with_binds`), no DDL change; (2) sqlite-rebuild-statement-count is a candidate with a written reason (matching 14 means emulating Rails' PRAGMA/temp-copy sequence); bigint stays gapped. See `research/orm-eval/state/decisions/D429.md`.
