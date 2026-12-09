@@ -2343,7 +2343,12 @@ impl TxCore {
         Some(mine)
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    pub(crate) async fn savepoint<F, T, Er>(
+        &self,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -2368,34 +2373,7 @@ impl TxCore {
         }
     }
 
-    async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        depth: u32,
-        joinable: bool,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.savepoint(
-            async |sp: &Savepoint<'_>| {
-                let locked = crate::query::Query::<M>::new()
-                    .for_update()
-                    .find(record.key(), sp)
-                    .await?;
-                f(sp, locked).await
-            },
-            depth,
-            joinable,
-        )
-        .await
-    }
-
-    /// The options a nested block may carry (see [`Transaction::transaction_with`]).
-    fn check_nested(&self, options: &TxOptions) -> Result<()> {
+    pub(crate) fn check_nested(&self, options: &TxOptions) -> Result<()> {
         if let Some(level) = options.requested_isolation()
             && Some(level) != self.plan.isolation
         {
@@ -2436,7 +2414,7 @@ impl TxCore {
 /// An open transaction. Used through `&Transaction`; statements issued concurrently
 /// are serialised in the order they are polled.
 pub struct Transaction<'a> {
-    core: TxCore,
+    pub(crate) core: TxCore,
     _db: PhantomData<&'a Db>,
 }
 
@@ -2487,26 +2465,6 @@ impl Transaction<'_> {
     #[must_use]
     pub fn is_joinable(&self) -> bool {
         self.core.joinable && !self.core.fixture.load(Ordering::Relaxed)
-    }
-
-    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
-    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, 1, options.is_joinable(), f)
-            .await
     }
 
     /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
@@ -2903,7 +2861,7 @@ impl Primary for Transaction<'_> {}
 
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
-    core: &'a TxCore,
+    pub(crate) core: &'a TxCore,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -2915,7 +2873,7 @@ pub struct Savepoint<'a> {
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
-    depth: u32,
+    pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
     rollback_only: AtomicBool,
@@ -2961,24 +2919,6 @@ impl Savepoint<'_> {
     #[must_use]
     pub const fn is_joinable(&self) -> bool {
         self.joinable
-    }
-
-    /// [`Transaction::with_lock`] one level in.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, self.depth + 1, options.is_joinable(), f)
-            .await
     }
 
     /// The isolation level of the transaction this savepoint is in (a savepoint has none of
