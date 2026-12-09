@@ -416,6 +416,44 @@ impl Pool {
         }
     }
 
+    /// Close idle connections, keeping `keep` of them open (Rails `flush!` with
+    /// `min_connections` kept). Connections in use are not touched. Returns how many closed.
+    pub(crate) async fn flush(&self, keep: usize) -> usize {
+        macro_rules! flush {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                while let Some(conn) = $pool.try_acquire() {
+                    held.push(conn);
+                }
+                let mut closed = 0;
+                for (n, conn) in held.iter_mut().enumerate() {
+                    if n >= keep {
+                        conn.close_on_drop();
+                        closed += 1;
+                    }
+                }
+                drop(held);
+                closed
+            }};
+        }
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => flush!(pool),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => flush!(pool),
+        }
+    }
+
+    /// Open connections until `target` exist (Rails `prepopulate`). Returns the size reached.
+    pub(crate) async fn prepopulate(&self, target: u32) -> Result<u32> {
+        let mut held = Vec::new();
+        while self.status().0 < target {
+            held.push(self.acquire().await?);
+        }
+        drop(held);
+        Ok(self.status().0)
+    }
+
     /// `(size, idle)`.
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
@@ -428,6 +466,19 @@ impl Pool {
 }
 
 impl Conn {
+    /// Close this connection when it goes back to the pool instead of keeping it (Rails
+    /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
+    pub(crate) fn retire(&mut self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(Some(conn), _) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(None, _) => {}
+        }
+    }
+
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
