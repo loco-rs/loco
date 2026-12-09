@@ -1791,6 +1791,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
 | D783 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D783.md |
+| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
 D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
 | D625 | HP | D575 re-triage of na(R13)/na(R07) approved by the coordinator: 7 groups stay na with their codes (schema_dumper datetime-type rows move to na(R15)), s* R09 leftovers stay na(R09); per_thread and structural_compatibility ported (D623/D624) | decisions/D625.md |

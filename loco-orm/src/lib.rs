@@ -184,7 +184,7 @@ pub mod sql {
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of,
         concat, count, count_distinct, count_of, cube, dense_rank, extract, greatest,
         grouping_sets, joined, lag, lead, least, length, lower, max, min, null, rank, rollup,
-        row_number, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement, Window,
+        row_number, rtrim, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
