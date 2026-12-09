@@ -1,0 +1,288 @@
+# Social, Rails side. `ruby run.rb <sqlite-path> [steps..]` prints one {"step","value"} line per step.
+require "active_record"
+require "json"
+
+path, *wanted = ARGV
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
+ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+
+class User < ActiveRecord::Base; end
+
+VIEWER = 1
+STEPS = {}
+
+STEPS["01"] = lambda do
+  %w[bob_99 BOB_99 Bob_99 bob_9 nobody].map do |input|
+    u = User.where("lower(username) = lower(?)", input).first
+    if u.nil?
+      { "error" => "not_found" }
+    else
+      n = ActiveRecord::Base.connection.select_value(
+        "SELECT COUNT(*) FROM follows WHERE follower_id = #{VIEWER} AND followee_id = #{u.id} AND status = 'accepted'"
+      )
+      { "username" => u.username, "followers_count" => u.followers_count,
+        "following_count" => u.following_count, "posts_count" => u.posts_count,
+        "followed_by_viewer" => n.to_i > 0 }
+    end
+  end
+end
+
+
+NOW = "2025-07-01 00:00:00.000000"
+ISO = "replace(p.created_at, ' ', 'T') || 'Z'"
+
+def q(sql, *binds)
+  ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+end
+
+def vis(p, v)
+  "(#{p}.deleted_at IS NULL " \
+  "AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.suspended_at IS NOT NULL) " \
+  "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = #{v} AND b.blocked_id = #{p}.author_id) " \
+  "OR (b.blocker_id = #{p}.author_id AND b.blocked_id = #{v})) " \
+  "AND ((#{p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.private = 1)) " \
+  "OR #{p}.author_id = #{v} " \
+  "OR (#{p}.visibility IN (0, 1) AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{v} " \
+  "AND f.followee_id = #{p}.author_id AND f.status = 'accepted')) " \
+  "OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = #{p}.id AND m.user_id = #{v})))"
+end
+
+def vis_full(p, v)
+  "(#{vis(p, v)} AND (#{p}.repost_of_id IS NULL OR EXISTS (SELECT 1 FROM posts rq WHERE rq.id = #{p}.repost_of_id AND #{vis('rq', v)})))"
+end
+
+def not_muted(p, v)
+  "NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = #{v} AND mu.muted_user_id = #{p}.author_id " \
+  "AND (mu.expires_at IS NULL OR mu.expires_at > '#{NOW}'))"
+end
+
+def post_json(r)
+  { "id" => r[0], "author" => r[1], "body" => r[2], "created_at" => r[3] }
+end
+
+def post_by_id(id)
+  r = q("SELECT p.id, u.username, p.body, #{ISO} FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?", id).first
+  r && post_json(r)
+end
+
+def home_page(v, limit, cursor)
+  cur = cursor ? " AND (t.created_at < ? OR (t.created_at = ? AND t.post_id < ?))" : ""
+  binds = cursor ? [cursor[0], cursor[0], cursor[1]] : []
+  sql = "SELECT p.id, u.username, p.body, #{ISO}, p.repost_of_id, p.quote_of_id, p.likes_count, " \
+        "(EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id)) " \
+        "+ 2 * (EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL)) " \
+        "FROM timeline_entries t JOIN posts p ON p.id = t.post_id JOIN users u ON u.id = p.author_id " \
+        "WHERE t.user_id = #{v} AND #{not_muted('p', v)} AND #{vis_full('p', v)}#{cur} " \
+        "ORDER BY t.created_at DESC, t.post_id DESC LIMIT #{limit + 1}"
+  rows = q(sql, *binds)
+  more = rows.size > limit
+  rows = rows.first(limit)
+  items = rows.map do |r|
+    { "post" => post_json(r[0..3]),
+      "repost_of" => r[4] && post_by_id(r[4]),
+      "quote_of" => r[5] && post_by_id(r[5]),
+      "likes_count" => r[6],
+      "liked_by_viewer" => (r[7] & 1) == 1,
+      "reposted_by_viewer" => (r[7] & 2) == 2 }
+  end
+  nxt = more ? [rows.last[3].sub("T", " ").chomp("Z"), rows.last[0]] : nil
+  [items, rows.map { |r| r[0] }, nxt]
+end
+
+def cursor_json(c)
+  c && { "created_at" => "#{c[0].sub(' ', 'T')}Z", "post_id" => c[1] }
+end
+
+STEPS["02"] = lambda do
+  items, _, nxt = home_page(VIEWER, 20, nil)
+  { "items" => items, "next_cursor" => cursor_json(nxt) }
+end
+
+STEPS["03"] = lambda do
+  pages = total = sum = 0
+  firsts = []
+  cursor = nil
+  loop do
+    items, ids, nxt = home_page(VIEWER, 7, cursor)
+    break if items.empty?
+    pages += 1
+    total += ids.size
+    sum += ids.sum
+    firsts << ids[0]
+    break unless nxt
+    cursor = nxt
+  end
+  { "pages" => pages, "items" => total, "post_id_sum" => sum, "first_post_ids" => firsts }
+end
+
+STEPS["04"] = lambda do
+  keyset = []
+  cursor = nil
+  loop do
+    _, ids, nxt = home_page(VIEWER, 7, cursor)
+    keyset.concat(ids)
+    break unless nxt
+    cursor = nxt
+  end
+  offset = []
+  page = 0
+  loop do
+    rows = q("SELECT p.id FROM timeline_entries t JOIN posts p ON p.id = t.post_id " \
+             "WHERE t.user_id = #{VIEWER} AND #{not_muted('p', VIEWER)} AND #{vis_full('p', VIEWER)} " \
+             "ORDER BY t.created_at DESC, t.post_id DESC LIMIT 7 OFFSET #{page * 7}")
+    break if rows.empty?
+    offset.concat(rows.map(&:first))
+    page += 1
+  end
+  { "equal" => keyset == offset, "items" => keyset.size }
+end
+
+STEPS["05"] = lambda do
+  v = 2
+  rows = q("SELECT p.id, u.username, p.body, #{ISO} FROM posts p JOIN users u ON u.id = p.author_id " \
+           "WHERE (p.author_id = #{v} OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{v} " \
+           "AND f.followee_id = p.author_id AND f.status = 'accepted')) " \
+           "AND #{not_muted('p', v)} AND #{vis_full('p', v)} ORDER BY p.created_at DESC, p.id DESC LIMIT 20")
+  { "items" => rows.map { |r| post_json(r) } }
+end
+
+STEPS["06"] = lambda do
+  total = q("SELECT COUNT(*) FROM follows WHERE followee_id = 1 AND status = 'accepted'").first[0]
+  rows = q("SELECT u.username, EXISTS (SELECT 1 FROM follows b WHERE b.follower_id = 1 AND b.followee_id = u.id AND b.status = 'accepted') " \
+           "FROM follows f JOIN users u ON u.id = f.follower_id " \
+           "WHERE f.followee_id = 1 AND f.status = 'accepted' ORDER BY f.accepted_at DESC, f.id DESC LIMIT 20")
+  { "total" => total, "items" => rows.map { |r| { "username" => r[0], "followed_back" => r[1] == 1 } } }
+end
+
+STEPS["07"] = lambda do
+  q("SELECT u.username FROM follows a JOIN follows b ON b.follower_id = a.followee_id AND b.followee_id = a.follower_id " \
+    "JOIN users u ON u.id = a.followee_id " \
+    "WHERE a.follower_id = 1 AND a.status = 'accepted' AND b.status = 'accepted' ORDER BY u.id").map(&:first)
+end
+
+STEPS["08"] = lambda do
+  q("SELECT u.username, COUNT(*) AS via FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followee_id AND f2.status = 'accepted' " \
+    "JOIN users u ON u.id = f2.followee_id " \
+    "WHERE f1.follower_id = 1 AND f1.status = 'accepted' AND u.id <> 1 " \
+    "AND NOT EXISTS (SELECT 1 FROM follows x WHERE x.follower_id = 1 AND x.followee_id = u.id) " \
+    "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = 1 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = 1)) " \
+    "GROUP BY u.id ORDER BY via DESC, u.id LIMIT 10").map { |r| { "username" => r[0], "via" => r[1] } }
+end
+
+def thread(root, v)
+  rows = q("SELECT p.id, p.reply_to_id, #{vis('p', v)} AS vis, u.username, p.body, #{ISO} FROM posts p JOIN users u ON u.id = p.author_id " \
+           "WHERE p.id = ? OR p.root_id = ? ORDER BY p.created_at, p.id", root, root)
+  return nil unless rows.any? { |r| r[0] == root }
+  ids = rows.map(&:first)
+  rows.each { |r| r[1] = root if r[0] != root && (r[1].nil? || !ids.include?(r[1])) }
+  count = 0
+  maxd = 0
+  build = nil
+  build = lambda do |id, depth|
+    r = rows.find { |x| x[0] == id }
+    kids = rows.select { |c| c[0] != id && c[1] == id }.map { |c| build.call(c[0], depth + 1) }
+    if r[2] == 1
+      count += 1
+      maxd = [maxd, depth].max
+      { "id" => r[0], "author" => r[3], "body" => r[4], "created_at" => r[5], "children" => kids }
+    else
+      { "id" => r[0], "hidden" => true, "children" => kids }
+    end
+  end
+  tree = build.call(root, 0)
+  [tree, count, maxd]
+end
+
+STEPS["09"] = lambda do
+  t1 = thread(1, 4)
+  t100 = thread(100, 1)
+  { "p1" => t1 ? [t1[0]] : { "error" => "not_found" },
+    "p100" => t100 ? { "count" => t100[1], "max_depth" => t100[2] } : { "error" => "not_found" } }
+end
+
+STEPS["10"] = lambda do
+  rows = q("SELECT post_id, username FROM (SELECT l.post_id, u.username, " \
+           "ROW_NUMBER() OVER (PARTITION BY l.post_id ORDER BY l.created_at DESC, l.id DESC) AS rn " \
+           "FROM likes l JOIN users u ON u.id = l.user_id WHERE l.post_id IN (1, 2, 6)) WHERE rn <= 3 ORDER BY post_id, rn")
+  [1, 2, 6].to_h { |id| [id.to_s, rows.select { |r| r[0] == id }.map { |r| r[1] }] }
+end
+
+STEPS["11"] = lambda do
+  rows = q("SELECT p.id, u.username, p.body, #{ISO} FROM posts p JOIN users u ON u.id = p.author_id " \
+           "JOIN post_hashtags ph ON ph.post_id = p.id JOIN hashtags h ON h.id = ph.hashtag_id " \
+           "WHERE h.name = ? AND #{vis_full('p', 7)} ORDER BY p.created_at DESC, p.id DESC LIMIT 20", "rust")
+  rows.map { |r| post_json(r) }
+end
+
+STEPS["12"] = lambda do
+  q("SELECT h.name, COUNT(*) AS n FROM post_hashtags ph JOIN hashtags h ON h.id = ph.hashtag_id JOIN posts p ON p.id = ph.post_id " \
+    "WHERE p.deleted_at IS NULL AND p.created_at >= '2025-06-30 00:00:00.000000' AND p.created_at < '2025-07-01 00:00:00.000000' " \
+    "GROUP BY h.id ORDER BY n DESC, h.name LIMIT 10").map { |r| { "name" => r[0], "posts" => r[1] } }
+end
+
+STEPS["13"] = lambda do
+  rows = q("SELECT recipient_id, COUNT(*) FROM notifications WHERE read_at IS NULL AND recipient_id IN (1, 2, 3) GROUP BY recipient_id")
+  [1, 2, 3].to_h { |id| [id.to_s, (rows.find { |r| r[0] == id } || [0, 0])[1]] }
+end
+
+STEPS["14"] = lambda do
+  q("SELECT n.kind, u.username, n.post_id, n.read_at IS NOT NULL FROM notifications n JOIN users u ON u.id = n.actor_id " \
+    "WHERE n.recipient_id = 1 AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = 1 AND mu.muted_user_id = n.actor_id " \
+    "AND (mu.expires_at IS NULL OR mu.expires_at > '#{NOW}')) ORDER BY n.created_at DESC, n.id DESC LIMIT 20")
+    .map { |r| { "kind" => r[0], "actor" => r[1], "post_id" => r[2], "read" => r[3] == 1 } }
+end
+
+STEPS["15"] = lambda do
+  [1, 6, 10, 4, 8, 7, 9].to_h do |id|
+    r = q("SELECT #{vis_full('p', 2)} FROM posts p WHERE p.id = ?", id).first
+    [id.to_s, r ? r[0] == 1 : false]
+  end
+end
+
+STEPS["16"] = lambda do
+  %w[bob_ BOB a_ zz].map do |prefix|
+    esc = prefix.gsub("\\", "\\\\\\\\").gsub("%", "\\%").gsub("_", "\\_") + "%"
+    q("SELECT username FROM users WHERE lower(username) LIKE lower(?) ESCAPE '\\' AND suspended_at IS NULL ORDER BY lower(username), id", esc).map(&:first)
+  end
+end
+
+STEPS["17"] = lambda do
+  q("SELECT day, n, LAG(n) OVER (ORDER BY day), SUM(n) OVER (ORDER BY day) FROM " \
+    "(SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM posts " \
+    "WHERE author_id = 1 AND deleted_at IS NULL AND created_at >= '2025-06-01 00:00:00.000000' " \
+    "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) ORDER BY day")
+    .map { |r| { "day" => r[0], "posts" => r[1], "prev" => r[2], "running" => r[3] } }
+end
+
+STEPS["18"] = lambda do
+  q("SELECT id, likes_count, rnk FROM (SELECT p.id, p.likes_count, DENSE_RANK() OVER (ORDER BY p.likes_count DESC) AS rnk " \
+    "FROM posts p JOIN users u ON u.id = p.author_id " \
+    "WHERE p.deleted_at IS NULL AND p.visibility = 0 AND u.private = 0 AND u.suspended_at IS NULL " \
+    "AND p.created_at >= '2025-06-24 00:00:00.000000' AND p.created_at < '2025-07-01 00:00:00.000000') " \
+    "WHERE rnk <= 3 ORDER BY rnk, id").map { |r| { "post_id" => r[0], "likes_count" => r[1], "rank" => r[2] } }
+end
+
+STEPS["19"] = lambda do
+  r = q("SELECT COUNT(*), COALESCE(SUM(u.followers_count <> (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted')), 0) " \
+        "FROM users u WHERE u.followers_count >= 100 AND u.suspended_at IS NULL").first
+  { "users" => r[0], "mismatches" => r[1] }
+end
+
+STEPS["20"] = lambda do
+  q("SELECT u.username, COUNT(*) AS n FROM posts p JOIN users u ON u.id = p.author_id " \
+    "WHERE (p.id = 1 OR p.root_id = 1) AND p.deleted_at IS NULL GROUP BY u.id ORDER BY n DESC, u.id")
+    .map { |r| { "username" => r[0], "posts" => r[1] } }
+end
+
+STEPS["21"] = lambda do
+  count = lambda do |ids|
+    ids.each_slice(30_000).sum { |c| User.where(id: c).count }
+  end
+  { "empty" => count.call([]), "one" => count.call([1]), "huge" => count.call((1..100_000).to_a) }
+end
+
+STEPS.each do |id, f|
+  next unless wanted.empty? || wanted.include?(id)
+  puts JSON.generate({ step: id, value: f.call })
+end
