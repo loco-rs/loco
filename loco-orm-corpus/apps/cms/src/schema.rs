@@ -28,7 +28,8 @@ impl Change for CreateCms {
             t.text("bio").null();
             t.timestamps();
             t.unique(&["site_id", "email"][..]);
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("site_id", "sites", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.create_table("pages", |t| {
             t.id();
@@ -54,9 +55,12 @@ impl Change for CreateCms {
             t.unique(&["site_id", "path_digest"][..]);
             t.index(&["site_id", "status", "publish_at"][..]);
             t.index(&["parent_id", "position", "id"][..]);
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("parent_id", "pages", "id").on_delete(OnDelete::Restrict);
-            t.foreign_key("author_id", "authors", "id").on_delete(OnDelete::SetNull);
+            t.foreign_key("site_id", "sites", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("parent_id", "pages", "id")
+                .on_delete(OnDelete::Restrict);
+            t.foreign_key("author_id", "authors", "id")
+                .on_delete(OnDelete::SetNull);
         });
         s.create_table("page_versions", |t| {
             t.id();
@@ -64,13 +68,16 @@ impl Change for CreateCms {
             t.integer("version_number");
             t.string("title").limit(255);
             t.text("body");
-            t.enum_text("body_format", ["markdown", "html"]).default("markdown");
+            t.enum_text("body_format", ["markdown", "html"])
+                .default("markdown");
             t.big_integer("author_id").null();
             t.string("change_note").limit(500).null();
             t.timestamp("created_at");
             t.unique(&["page_id", "version_number"][..]);
-            t.foreign_key("page_id", "pages", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("author_id", "authors", "id").on_delete(OnDelete::SetNull);
+            t.foreign_key("page_id", "pages", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("author_id", "authors", "id")
+                .on_delete(OnDelete::SetNull);
         });
         // The circular foreign key, once both tables exist.
         s.add_foreign_key("pages", "current_version_id", "page_versions", "id")
@@ -94,8 +101,10 @@ impl Change for CreateCms {
             t.timestamps();
             t.unique(&["site_id", "slug"][..]);
             t.index(&["site_id", "status", "published_at"][..]);
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("author_id", "authors", "id").on_delete(OnDelete::SetNull);
+            t.foreign_key("site_id", "sites", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("author_id", "authors", "id")
+                .on_delete(OnDelete::SetNull);
         });
         s.create_table("comments", |t| {
             t.id();
@@ -109,7 +118,8 @@ impl Change for CreateCms {
             t.string("ip_address").limit(45).null();
             t.timestamps();
             t.index(&["commentable_type", "commentable_id", "created_at", "id"][..]);
-            t.foreign_key("parent_id", "comments", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("parent_id", "comments", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.create_table("tags", |t| {
             t.id();
@@ -119,7 +129,8 @@ impl Change for CreateCms {
             t.integer("taggings_count").default(0);
             t.timestamps();
             t.unique(&["site_id", "slug"][..]);
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("site_id", "sites", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.create_table("taggings", |t| {
             t.id();
@@ -130,7 +141,8 @@ impl Change for CreateCms {
             t.timestamp("created_at");
             t.unique(&["tag_id", "taggable_type", "taggable_id", "context"][..]);
             t.index(&["taggable_type", "taggable_id"][..]);
-            t.foreign_key("tag_id", "tags", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("tag_id", "tags", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.create_table("attachments", |t| {
             t.id();
@@ -162,8 +174,12 @@ impl Change for CreateCms {
             t.timestamp("last_hit_at").null();
             t.timestamps();
             t.unique(&["site_id", "from_path_digest"][..]);
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
-            t.check("chk_redirects_status", "status_code IN (301, 302, 307, 308)");
+            t.foreign_key("site_id", "sites", "id")
+                .on_delete(OnDelete::Cascade);
+            t.check(
+                "chk_redirects_status",
+                "status_code IN (301, 302, 307, 308)",
+            );
         });
     }
 }
@@ -198,7 +214,7 @@ pub struct Author {
 pub struct Page {
     pub id: Id<Page>,
     pub site_id: i64,
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<Id<Page>>,
     pub slug: String,
     pub path: String,
     pub path_digest: String,
@@ -284,4 +300,15 @@ pub struct Redirect {
     pub to_path: String,
     pub status_code: i16,
     pub hits: i64,
+}
+
+/// The ancestors walk of cms.02: a page and every page above it (a recursive CTE, not a table).
+#[model(table = "page_lineage")]
+pub struct PageLineage {
+    #[key]
+    pub id: Id<Page>,
+    pub parent_id: Option<Id<Page>>,
+    pub path: String,
+    pub title: String,
+    pub depth: i32,
 }
