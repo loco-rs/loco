@@ -13,7 +13,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::sql::{cube, grouping_sets, rollup, together};
+use loco_orm::sql::{count_of, cube, grouping_sets, rollup, together};
 use loco_orm::Dialect;
 
 #[model(table = "ar_sales")]
