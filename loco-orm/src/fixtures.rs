@@ -71,6 +71,14 @@ pub fn composite_identify(label: &str, width: usize) -> Vec<i64> {
         .collect()
 }
 
+/// The uuid Rails gives a fixture with this label for a uuid primary key
+/// (`ActiveRecord::FixtureSet.identify(label, :uuid)`): a version-5 UUID of the label in
+/// `Digest::UUID::OID_NAMESPACE`.
+#[must_use]
+pub fn identify_uuid(label: &str) -> uuid::Uuid {
+    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, label.as_bytes())
+}
+
 /// CRC-32 (IEEE), as zlib computes it.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
@@ -328,6 +336,9 @@ impl Fixtures {
             for set in &self.tables {
                 let keys: Vec<&ColumnInfo> = set.columns.iter().filter(|c| c.primary_key).collect();
                 let [key] = keys.as_slice() else { continue };
+                if !matches!(key.logical, LogicalType::BigInt | LogicalType::Integer) {
+                    continue;
+                }
                 let (table, column) = (set.table, key.name);
                 let sql = format!(
                     "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
@@ -568,6 +579,14 @@ fn scalar_text(value: &Yaml) -> Option<String> {
 }
 
 impl TableSet {
+    /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
+    fn id_bind(&self, column: &str, label: &str) -> Bind {
+        match self.columns.iter().find(|c| c.name == column) {
+            Some(c) if c.logical == LogicalType::Uuid => Bind::Uuid(identify_uuid(label)),
+            _ => Bind::I64(identify(label)),
+        }
+    }
+
     /// The join rows of the row's `habtm` keys.
     fn joins(&self, row: &Row, dialect: Dialect) -> Result<Vec<Statement>> {
         let mut out = Vec::new();
@@ -631,14 +650,14 @@ impl TableSet {
                     .map(|(l, k)| (l.trim(), k.trim()))
                     .filter(|(l, k)| !l.is_empty() && !k.is_empty())
                     .ok_or_else(|| at(format!("`{key}` must be `label (Type)`, got `{text}`")))?;
-                given.insert(id_column, Bind::I64(identify(label)));
+                given.insert(id_column, self.id_bind(id_column, label));
                 given.insert(type_column, Bind::Text(kind.to_string()));
                 continue;
             }
             if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
-                given.insert(column, Bind::I64(identify(&label)));
+                given.insert(column, self.id_bind(column, &label));
                 continue;
             }
             let column = self
@@ -679,7 +698,9 @@ impl TableSet {
             if given.contains_key(column.name) {
                 continue;
             }
-            if column.primary_key && column.logical == LogicalType::BigInt
+            if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {
+                given.insert(column.name, Bind::Uuid(identify_uuid(&row.label)));
+            } else if column.primary_key && column.logical == LogicalType::BigInt
                 || column.primary_key && column.logical == LogicalType::Integer
             {
                 let value = if pk_width > 1 {
