@@ -6582,3 +6582,18 @@ statement filters or orders on that second visit: `A` is a declared `alias!` ove
 `A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
 statement has no eager join of that table under that alias. A limit over the joined collection reads the
 distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
+
+### Group by an association (D526)
+
+Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
+for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
+records those keys name, in the order of the groups.
+
+```rust,ignore
+let counts: Vec<(Shop, i64)> = Item::query()
+    .group_by_relation(Item::shop, &tx)
+    .await?;
+```
+
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+relation's key must be the target's key; a `through` relation is an `Unsupported` error.

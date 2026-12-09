@@ -147,6 +147,9 @@ async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_p
     let grouped_count = CrBook::query()
         .group_by_relation(CrBook::order, &tx)
         .await;
+    // L470's hash is keyed by a record with creation timestamps (the oracle skips its value);
+    // L466's `assert_predicate .., :any?` is the live check that a group was found.
+    check("L466", &grouped_count.as_ref().is_ok_and(|g| !g.is_empty()));
     check("L470", &grouped_count.map(grouped::map));
 }
 
