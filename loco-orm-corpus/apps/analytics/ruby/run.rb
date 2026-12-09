@@ -14,12 +14,18 @@ NOW = Time.utc(2025, 1, 1, 0, 30, 0)
 class Property < ActiveRecord::Base; end
 class Visitor < ActiveRecord::Base; end
 class Visit < ActiveRecord::Base; end
+class Goal < ActiveRecord::Base; end
+class GoalConversion < ActiveRecord::Base; end
 class Event < ActiveRecord::Base
   self.inheritance_column = nil
 end
 
 def events_in_r
   Event.where(property_id: 1, is_bot: false, occurred_at: R_START...NOW)
+end
+
+def events_in_r_all
+  Event.where(property_id: 1, is_bot: false)
 end
 
 def visits_in_r
@@ -70,6 +76,22 @@ STEPS["A09"] = lambda do
     .order(Arel.sql("COUNT(*) DESC, utm_source IS NOT NULL, utm_source, utm_medium IS NOT NULL, utm_medium, utm_campaign IS NOT NULL, utm_campaign"))
     .pluck(:utm_source, :utm_medium, :utm_campaign, Arel.sql("COUNT(*)"))
     .map { |s, m, c, n| { source: s, medium: m, campaign: c, visits: n } }
+end
+
+# A17 analytics.17 goal_conversion_rates.
+STEPS["A17"] = lambda do
+  total = visits_in_r.count
+  Goal.where(property_id: 1).order(:id).map do |g|
+    n = GoalConversion.where(goal_id: g.id, visit_id: visits_in_r.select(:id)).count
+    { goal: g.display_name, conversions: n, visits: total }
+  end
+end
+
+# A18 analytics.18 promo_goal_like_escape.
+STEPS["A18"] = lambda do
+  pattern = Goal.find(4).path_pattern
+  scope = events_in_r_all.where(name: "pageview").where("path LIKE ? ESCAPE '\\'", pattern)
+  { pageviews: scope.count, paths: scope.distinct.order(:path).pluck(:path) }
 end
 
 # A24 analytics.24 exists_and_count.

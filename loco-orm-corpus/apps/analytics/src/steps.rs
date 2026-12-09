@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{Event, Visit};
+use crate::schema::{Event, Goal, GoalConversion, Visit};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -20,6 +20,8 @@ pub const ALL: &[(&str, Step)] = &[
     ("A07", |db| Box::pin(a07(db))),
     ("A08", |db| Box::pin(a08(db))),
     ("A09", |db| Box::pin(a09(db))),
+    ("A17", |db| Box::pin(a17(db))),
+    ("A18", |db| Box::pin(a18(db))),
     ("A24", |db| Box::pin(a24(db))),
     ("A25", |db| Box::pin(a25(db))),
 ];
@@ -189,4 +191,50 @@ async fn a25(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"distinct": distinct, "first": first})
+}
+
+/// analytics.17 goal_conversion_rates.
+async fn a17(db: &Db) -> Value {
+    let goals: Vec<Goal> = Goal::filter(Goal::property_id.eq(1))
+        .order_by(Goal::id)
+        .all(db)
+        .await
+        .unwrap();
+    let total = visits_in_r().count(db).await.unwrap();
+    let mut out = Vec::new();
+    for g in goals {
+        let n = GoalConversion::filter(GoalConversion::goal_id.eq(*g.id.get()))
+            .filter(GoalConversion::visit_id.in_query(visits_in_r().select(Visit::id)))
+            .count(db)
+            .await
+            .unwrap();
+        out.push(json!({"goal": g.display_name, "conversions": n, "visits": total}));
+    }
+    Value::Array(out)
+}
+
+/// analytics.18 promo_goal_like_escape: goal 4's pattern with `ESCAPE '\\'`.
+async fn a18(db: &Db) -> Value {
+    let pattern = Goal::filter(Goal::id.eq(Id::new(4)))
+        .select(Goal::path_pattern)
+        .first(db)
+        .await
+        .unwrap()
+        .flatten()
+        .unwrap();
+    let q = || {
+        Event::filter(Event::property_id.eq(1))
+            .filter(Event::is_bot.eq(false))
+            .filter(Event::name.eq("pageview"))
+            .filter(Event::path.like(loco_orm::LikePattern::new(pattern.clone()).escape('\\')))
+    };
+    let n = q().count(db).await.unwrap();
+    let paths: Vec<String> = q()
+        .select(Event::path)
+        .distinct()
+        .order_by(Event::path)
+        .all(db)
+        .await
+        .unwrap();
+    json!({"pageviews": n, "paths": paths})
 }

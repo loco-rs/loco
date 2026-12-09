@@ -246,3 +246,19 @@ pub struct Event {
     pub path: String,
     pub is_bot: bool,
 }
+
+#[model]
+pub struct Goal {
+    pub id: Id<Goal>,
+    pub property_id: i64,
+    pub kind: String,
+    pub path_pattern: Option<String>,
+    pub display_name: String,
+}
+
+#[model]
+pub struct GoalConversion {
+    pub id: Id<GoalConversion>,
+    pub goal_id: i64,
+    pub visit_id: Id<Visit>,
+}
