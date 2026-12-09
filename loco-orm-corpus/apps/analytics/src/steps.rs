@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{Event, FunnelStep, Goal, GoalConversion, Property, Rollup, Visit, Visitor};
+use crate::schema::{Event, FunnelStep, Goal, GoalConversion, ImportJob, Property, Rollup, Visit, Visitor};
 use rust_decimal::{Decimal, RoundingStrategy};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -52,6 +52,9 @@ pub const ALL: &[(&str, Step)] = &[
     ("A35", |db| Box::pin(a35(db))),
     ("A36", |db| Box::pin(a36(db))),
     ("A37", |db| Box::pin(a37(db))),
+    ("A40", |db| Box::pin(a40(db))),
+    ("A41", |db| Box::pin(a41(db))),
+    ("A42", |db| Box::pin(a42(db))),
     ("A38", |db| Box::pin(a38(db))),
     ("A39", |db| Box::pin(a39(db))),
     ("A43", |db| Box::pin(a43(db))),
@@ -1383,6 +1386,165 @@ async fn a37(db: &Db) -> Value {
 
 /// analytics.48 bulk_device_update: 300 anonymous ids become bots, their events are flagged and the
 /// affected past days' rollups rebuilt.
+/// One import chunk (rows `from..=to`): a visit and a pageview per row, then the job's cursor and
+/// row count, all in the caller's transaction. A `screen_width` that does not fit `smallint` is
+/// the client's `out_of_range` (CONVENTIONS section 7).
+enum ImportErr {
+    Db(E),
+    OutOfRange,
+}
+
+impl From<E> for ImportErr {
+    fn from(e: E) -> Self {
+        Self::Db(e)
+    }
+}
+
+async fn import_chunk(tx: &Transaction<'_>, from: i64, to: i64, bad_row: Option<i64>) -> Result<(), ImportErr> {
+    for r in from..=to {
+        let at = Utc.with_ymd_and_hms(2024, 11, 1, 0, 0, 0).unwrap() + chrono::Duration::minutes(r);
+        let width = if bad_row == Some(r) { 40000i64 } else { 1280 };
+        let width = i16::try_from(width).map_err(|_| ImportErr::OutOfRange)?;
+        let path = format!("/imp/{r}");
+        let visit = Visit::new()
+            .property_id(2)
+            .visitor_id(Id::<Visitor>::new(5))
+            .started_at(at)
+            .landing_path(path.clone())
+            .pageviews(1)
+            .events_count(1)
+            .revenue(Decimal::ZERO)
+            .create(tx)
+            .await?;
+        Event::new()
+            .property_id(2)
+            .visit_id(visit.id)
+            .visitor_id(Id::<Visitor>::new(5))
+            .name("pageview")
+            .occurred_at(at)
+            .occurred_on(at.date_naive())
+            .received_at(at)
+            .path(path)
+            .device("desktop")
+            .screen_width(Some(width))
+            .is_bot(false)
+            .create(tx)
+            .await?;
+    }
+    ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+        .change()
+        .cursor(Some(to.to_string()))
+        .imported_rows(ImportJob::imported_rows + (to - from + 1) as i32)
+        .update_all(tx)
+        .await?;
+    Ok(())
+}
+
+async fn import_run(db: &Db, bad_row: Option<i64>) -> Result<i64, (i64, String)> {
+    let mut chunks = 0;
+    for from in (4001..10000).step_by(1000) {
+        let to = from + 999;
+        let n = to / 1000;
+        let r = db.transaction(async |tx| import_chunk(tx, from, to, bad_row).await).await;
+        match r {
+            Ok(()) => chunks += 1,
+            Err(ImportErr::OutOfRange) => return Err((n, "out_of_range".to_string())),
+            Err(ImportErr::Db(e)) => panic!("{e}"),
+        }
+    }
+    Ok(chunks)
+}
+
+async fn a40(db: &Db) -> Value {
+    let chunks = import_run(db, None).await.unwrap();
+    ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+        .change()
+        .status("completed")
+        .finished_at(Some(now()))
+        .update_all(db)
+        .await
+        .unwrap();
+    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    json!({"chunks": chunks, "imported_rows": job.imported_rows, "status": job.status})
+}
+
+async fn a41(db: &Db) -> Value {
+    if let Err((n, label)) = import_run(db, Some(7500)).await {
+        ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+            .change()
+            .status("failed")
+            .error(Some(format!("chunk {n}: {label}")))
+            .update_all(db)
+            .await
+            .unwrap();
+    }
+    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    json!({"status": job.status, "cursor": job.cursor, "imported_rows": job.imported_rows, "error": job.error})
+}
+
+/// analytics.42: five events in one transaction, each in its own savepoint. Event 3 (index 2)
+/// carries `value_int = 2^63` and event 4 (index 3) `scroll_depth = 32768`; the client range
+/// check rejects both and the savepoint rolls the attempt back.
+async fn a42(db: &Db) -> Value {
+    let (inserted, errors) = db
+        .transaction(async |tx| {
+            let at = now();
+            let visit = Visit::new()
+                .property_id(2)
+                .visitor_id(Id::<Visitor>::new(5))
+                .started_at(at)
+                .landing_path("/sp/0")
+                .pageviews(0)
+                .events_count(0)
+                .revenue(Decimal::ZERO)
+                .create(tx)
+                .await?;
+            let (mut inserted, mut errors) = (0i64, Vec::new());
+            for i in 0..5usize {
+                let r = tx
+                    .transaction(async |sp| {
+                        let value_int = if i == 2 { i64::try_from(1i128 << 63) } else { Ok(i as i64) };
+                        let scroll = if i == 3 { i16::try_from(32768i32) } else { Ok(10 * i as i16) };
+                        let (Ok(value_int), Ok(scroll)) = (value_int, scroll) else {
+                            return Err(ImportErr::OutOfRange);
+                        };
+                        Event::new()
+                            .property_id(2)
+                            .visit_id(visit.id)
+                            .visitor_id(Id::<Visitor>::new(5))
+                            .name("pageview")
+                            .occurred_at(at)
+                            .occurred_on(at.date_naive())
+                            .received_at(at)
+                            .path(format!("/sp/{i}"))
+                            .device("desktop")
+                            .value_int(Some(value_int))
+                            .scroll_depth(Some(scroll))
+                            .is_bot(false)
+                            .create(sp)
+                            .await?;
+                        Ok::<_, ImportErr>(())
+                    })
+                    .await;
+                match r {
+                    Ok(()) => inserted += 1,
+                    Err(ImportErr::OutOfRange) => errors.push(json!({"index": i, "error": "out_of_range"})),
+                    Err(ImportErr::Db(e)) => return Err(e),
+                }
+            }
+            Visit::filter(Visit::id.eq(visit.id))
+                .change()
+                .events_count(inserted as i32)
+                .pageviews(inserted as i32)
+                .update_all(tx)
+                .await?;
+            Ok::<_, E>((inserted, errors))
+        })
+        .await
+        .unwrap();
+    json!({"inserted": inserted, "errors": errors})
+}
+
 async fn a48(db: &Db) -> Value {
     let ids: Vec<String> = (1..=300).map(anon).collect();
     let (visitors, events, days) = db

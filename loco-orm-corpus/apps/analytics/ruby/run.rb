@@ -33,6 +33,7 @@ class Visitor < ActiveRecord::Base; end
 class Visit < ActiveRecord::Base; end
 class Goal < ActiveRecord::Base; end
 class GoalConversion < ActiveRecord::Base; end
+class ImportJob < ActiveRecord::Base; end
 class DailyRollup < ActiveRecord::Base
   self.table_name = "daily_rollups"
   self.primary_key = %w[property_id day metric dimension]
@@ -648,6 +649,73 @@ STEPS["A49"] = lambda do
     days = dups.map { |r| r[2].to_s }.uniq.sort.select { |d| d < "2025-01-01" }
     days.each { |d| rebuild_day(d) }
     { deleted: deleted, visits_fixed: visits.size, days_rebuilt: days.size }
+  end
+end
+
+# A40/A41 analytics.40/41 resumable_import: one transaction per 1,000-row chunk (row 7500 of A41 is out of smallint range).
+def import_run(bad_row)
+  chunks = 0
+  (4001...10000).step(1000) do |from|
+    to = from + 999
+    begin
+      ActiveRecord::Base.transaction do
+        (from..to).each do |r|
+          at = Time.utc(2024, 11, 1) + r * 60
+          width = r == bad_row ? 40000 : 1280
+          raise ArgumentError, "out_of_range" unless width.between?(-32768, 32767)
+          path = "/imp/#{r}"
+          v = Visit.create!(property_id: 2, visitor_id: 5, started_at: at, landing_path: path, pageviews: 1, events_count: 1)
+          Event.create!(property_id: 2, visit_id: v.id, visitor_id: 5, name: "pageview", occurred_at: at,
+                        occurred_on: at.to_date, received_at: at, path: path, device: "desktop",
+                        screen_width: width, is_bot: false)
+        end
+        ImportJob.where(id: 2).update_all(["cursor = ?, imported_rows = imported_rows + ?, updated_at = ?", to.to_s, to - from + 1, NOW])
+      end
+      chunks += 1
+    rescue ArgumentError => e
+      return [chunks, "chunk #{to / 1000}: #{e.message}"]
+    end
+  end
+  [chunks, nil]
+end
+
+STEPS["A40"] = lambda do
+  chunks, = import_run(nil)
+  ImportJob.where(id: 2).update_all(status: "completed", finished_at: NOW, updated_at: NOW)
+  j = ImportJob.find(2)
+  { chunks: chunks, imported_rows: j.imported_rows, status: j.status }
+end
+
+STEPS["A41"] = lambda do
+  _, err = import_run(7500)
+  ImportJob.where(id: 2).update_all(status: "failed", error: err, updated_at: NOW) if err
+  j = ImportJob.find(2)
+  { status: j.status, cursor: j.cursor, imported_rows: j.imported_rows, error: j.error }
+end
+
+# A42 analytics.42 savepoint_event_batch: each event in its own savepoint; two are out of range.
+STEPS["A42"] = lambda do
+  ActiveRecord::Base.transaction do
+    visit = Visit.create!(property_id: 2, visitor_id: 5, started_at: NOW, landing_path: "/sp/0", pageviews: 0, events_count: 0)
+    inserted = 0
+    errors = []
+    5.times do |i|
+      begin
+        ActiveRecord::Base.transaction(requires_new: true) do
+          value_int = i == 2 ? 2**63 : i
+          scroll = i == 3 ? 32768 : 10 * i
+          raise ArgumentError, "out_of_range" unless value_int.between?(-2**63, 2**63 - 1) && scroll.between?(-32768, 32767)
+          Event.create!(property_id: 2, visit_id: visit.id, visitor_id: 5, name: "pageview", occurred_at: NOW,
+                        occurred_on: NOW.to_date, received_at: NOW, path: "/sp/#{i}", device: "desktop",
+                        value_int: value_int, scroll_depth: scroll, is_bot: false)
+        end
+        inserted += 1
+      rescue ArgumentError => e
+        errors << { index: i, error: e.message }
+      end
+    end
+    Visit.where(id: visit.id).update_all(events_count: inserted, pageviews: inserted, updated_at: NOW)
+    { inserted: inserted, errors: errors }
   end
 end
 
