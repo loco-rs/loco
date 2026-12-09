@@ -494,9 +494,10 @@ assert!(matches!(lost, Err(Error::Stale { .. })));       // they hold version 0
 ```
 
 Read the row again and retry, or give up; nothing is retried for you. The field has no
-setter on a changeset. `update_all` leaves the version alone, like Rails' counter
-helpers; call `.bump_lock_version()` on the changeset to move it the way
-`update_counters` does.
+setter on a changeset. `update_all` moves the version up by one, as Rails' hash form
+does, whatever the SET (`hits(Counter::hits + 1)` is a column expression). Call
+`.keep_version()` on the changeset to leave it where it is, which is what Rails'
+string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_expr.rs`).
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
