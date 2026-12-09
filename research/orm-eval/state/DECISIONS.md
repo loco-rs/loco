@@ -1696,3 +1696,5 @@ See `research/orm-eval/state/decisions/D458.md`.
 | D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
+| D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
+| D566 | AR | grouping-sets: `Node::Grouping`, `sql::{cube, rollup, grouping_sets, together}` for `group_by` (PostgreSQL; SQLite Unsupported) | decisions/D566.md |

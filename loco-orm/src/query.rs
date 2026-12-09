@@ -33,7 +33,7 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
+use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{Opt, Scope, Within};
@@ -2256,6 +2256,23 @@ where
         let value = <X::Type as SqlType>::decode(row, at)?;
         <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
+    }
+}
+
+/// A `CUBE`, `ROLLUP` or `GROUPING SETS` element of a `GROUP BY` (D565). It reads no
+/// column of its own, so a select decodes nothing from it.
+impl<S, I, G> Projection<S, ByGrouping<I>> for GroupingElement<G>
+where
+    G: Within<S, I>,
+{
+    type Output = ();
+
+    fn nodes(self, out: &mut Vec<Node>) {
+        out.push(self.node);
+    }
+
+    fn decode(_row: &Row, _index: &mut usize) -> Result<Self::Output> {
+        Ok(())
     }
 }
 

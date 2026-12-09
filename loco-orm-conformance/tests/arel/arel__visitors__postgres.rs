@@ -167,3 +167,120 @@ async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil()
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(cube((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(cube((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(cube((together((User::name,)), together((User::bool_, User::created_at)))))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(grouping_sets((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(grouping_sets((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(grouping_sets((together((User::name,)), together((User::bool_, User::created_at)))))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(rollup((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(rollup((User::name, User::bool_)))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let q = User::query()
+        .group_by(rollup((together((User::name,)), together((User::bool_, User::created_at)))))
+        .select(count_of(User::id));
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql("L15", &sql);
+}

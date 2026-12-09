@@ -3517,3 +3517,6 @@ Scoped nested create (D495): `Query::create_with_nested(Parent::children, params
 - Polymorphic change tracking (D530, guide §162): `change.morph_changed(Model::field)` and `saved.morph_previously_changed(Model::field)` answer Rails' `author_changed?` / `author_previously_changed?` over a `#[morph_to]` field's key and kind columns.
 `Query::reads_alias::<A>()` (EA, D525, guide §161) declares that the statement reads an auto-aliased second visit of an eager-loaded table as the `alias!` handle `A`, so `A::col(..)` may filter and order on it; it adds no join and fails the query when no eager join of that table carries the alias.
 `Query::group_by_relation(relation, db)` (EA, D526, guide §161) groups by the foreign key of a `belongs_to` (every column of a composite key) and answers `Vec<(Target, i64)>`: the grouped `COUNT(*)`, then the target records the keys name (Rails `Model.group(:association).count`); a `through` relation is `Unsupported`.
+### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
+
+`group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.

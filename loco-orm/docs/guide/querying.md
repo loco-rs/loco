@@ -6734,3 +6734,25 @@ let counts: Vec<(Shop, i64)> = Item::query()
 
 Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
+
+## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
+
+PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
+columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+of these and answers `Error::Unsupported`.
+
+```rust,ignore
+use loco_orm::sql::*;
+
+// GROUP BY ROLLUP ("users"."name", "users"."bool")
+let totals = User::query()
+    .group_by(rollup((User::name, User::bool)))
+    .select(count_of(User::id));
+
+// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
+let cells = User::query()
+    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+    .select(count_of(User::id));
+```
+
+Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
