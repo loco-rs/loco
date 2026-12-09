@@ -1935,3 +1935,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
 | D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |
+| D891 | BK | prevent-writes: existing guard (ST D1000) verified; verb/transaction behaviour tests | decisions/D891.md |
+| D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
+| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
+| D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D892 | BK | SPEC 5.3 shapes harness (CORPUS_SHAPES/CORPUS_SCALE, seed_with + apply_shapes) in booking and cms; 0 diffs on SQLite (both apps) and PG (cms), two shape sets each | decisions/D892.md |
+| D893 | BK | cms S.rows.empty: both engines return `{"error":"not_found"}` for missing anchors (runner mapping + step read-order fixes); 45/45 | decisions/D893.md |

@@ -801,6 +801,7 @@ async fn relocate(
     new_position: Option<i64>,
 ) -> Result<Vec<Moved>, E> {
     let root_id = Id::<Page>::new(root);
+    let page = Page::find(root_id, tx).await?;
     let tree = Query::<PageSubtree>::recursive_cte(
         Page::filter(Page::id.eq(root_id)).select((Page::id, Page::path, Page::depth)),
         |t| {
@@ -812,7 +813,6 @@ async fn relocate(
     .all(tx)
     .await?;
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
-    let page = Page::find(root_id, tx).await?;
     let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
     if let Some(np) = new_parent {
         if tree.iter().any(|t| *t.id.get() == np) {
@@ -1239,12 +1239,18 @@ async fn s36(db: &Db) -> Value {
 
 /// cms.38 upload_attachments.
 async fn s38(db: &Db) -> Value {
+    // Ruby reads the PNG from attachment 1; a missing anchor is a NotFound.
+    let png = Attachment::find(Id::<Attachment>::new(1), db)
+        .await
+        .unwrap()
+        .thumbnail
+        .unwrap_or_default();
     let empty_sum = sha_hex(b"");
     let uploads: [(&str, &str, Option<Vec<u8>>, i64); 3] = [
         (
             "a.png",
             "image/png",
-            Some(crate::r#gen::PNG_1X1.to_vec()),
+            Some(png),
             1,
         ),
         ("empty.txt", "text/plain", Some(vec![]), 0),
@@ -1334,6 +1340,9 @@ async fn s40(db: &Db) -> Value {
                         .await;
                     match res {
                         Ok(_) => created.push(json!(slug)),
+                        // Ruby rescues only the validation / uniqueness errors per item; a
+                        // missing parent (S.rows.empty) aborts the whole import.
+                        Err(e @ E::Db(loco_orm::Error::NotFound { .. })) => return Err(e),
                         Err(e) => errors.push(json!({"index": i, "error": eval(e)["error"]})),
                     }
                 }
