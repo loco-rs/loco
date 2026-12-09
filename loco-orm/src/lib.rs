@@ -85,7 +85,7 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Scheme};
+pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
