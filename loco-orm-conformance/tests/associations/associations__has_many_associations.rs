@@ -2204,6 +2204,7 @@ async fn associations__has_many_associations__test_dynamic_find_should_respect_a
             .await
             .unwrap(),
     );
+}
 
 // ---- R09 typed-form ports (D661): block forms are iterator adapters over the loaded rows -------------
 
