@@ -95,7 +95,9 @@ area = "persistence"
 ruby = "test_dup_with_changes"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D740"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_topics_are_independent"
@@ -104,7 +106,9 @@ area = "persistence"
 ruby = "test_dup_topics_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D740"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_attributes_are_independent"

@@ -91,3 +91,72 @@ async fn dup__test_dup_attributes_are_independent() {
     check("L100", &topic.author_name);
     check("L101", &Topic::query().build(draft).get(Topic::author_name));
 }
+
+/// `serialize :content` (YAML): Rails reads `"--- Have a nice day\n...\n"` back as the text it holds.
+fn plain(c: &str) -> String {
+    c.strip_prefix("--- ").map_or_else(
+        || c.to_owned(),
+        |rest| rest.trim_end_matches("\n...\n").trim_end_matches('\n').to_owned(),
+    )
+}
+
+/// `topic.changes` as Ruby's `{ "col" => [was, now] }` for the columns `Topic.new(..)` can set.
+fn topic_changes(changes: &[loco_orm::AttributeChange<Topic>]) -> serde_json::Value {
+    macro_rules! pair {
+        ($ch:expr, $col:ident) => {
+            serde_json::json!([$ch.was(Topic::$col), $ch.now(Topic::$col)])
+        };
+    }
+    let mut map = serde_json::Map::new();
+    for ch in changes {
+        let name = ch.column().name();
+        let value = match name {
+            "title" => pair!(ch, title),
+            "author_name" => pair!(ch, author_name),
+            "author_email_address" => pair!(ch, author_email_address),
+            // Rails reads `datetime`/`time` columns as a `Time`: the instant, in UTC, to the
+            // microsecond (a `time` column on 2000-01-01).
+            "written_on" => serde_json::json!([
+                ch.was(Topic::written_on)
+                    .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()),
+                ch.now(Topic::written_on)
+                    .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()),
+            ]),
+            "bonus_time" => serde_json::json!([
+                ch.was(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
+                ch.now(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
+            ]),
+            "last_read" => pair!(ch, last_read),
+            // `serialize :content` (YAML): the oracle holds the text the coder wraps.
+            "content" => serde_json::json!([
+                ch.was(Topic::content).map(|c| plain(&c)),
+                ch.now(Topic::content).map(|c| plain(&c)),
+            ]),
+            "approved" => pair!(ch, approved),
+            "replies_count" => pair!(ch, replies_count),
+            _ => continue,
+        };
+        map.insert(name.to_owned(), value);
+    }
+    serde_json::Value::Object(map)
+}
+
+/// `Topic.new(attrs).changes == dbtopic.dup.changes` (D575: a draft is dirty in every column
+/// it holds).
+#[tokio::test]
+async fn dup__test_dup_with_changes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let draft = Topic::new_from(&topic);
+    check("L80", &topic_changes(&draft.changes()));
+}
+
+#[tokio::test]
+async fn dup__test_dup_topics_are_independent() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let draft = Topic::new_from(&topic).author_name("meow");
+    check("L90", &topic_changes(&draft.changes()));
+}
