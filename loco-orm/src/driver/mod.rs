@@ -895,6 +895,7 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_net -> String;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;

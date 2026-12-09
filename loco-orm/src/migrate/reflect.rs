@@ -41,6 +41,12 @@ pub enum DbColumnType {
     Guid,
     JsonPlain,
     JsonBinary,
+    /// PostgreSQL `inet` (D933).
+    Inet,
+    /// PostgreSQL `cidr`.
+    Cidr,
+    /// PostgreSQL `macaddr`.
+    MacAddr,
     /// Anything else; `DbColumn::sql_type` has the declared text.
     Other,
 }
@@ -1537,6 +1543,9 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
+        "inet" => (DbColumnType::Inet, None, None, None),
+        "cidr" => (DbColumnType::Cidr, None, None, None),
+        "macaddr" => (DbColumnType::MacAddr, None, None, None),
         _ => (DbColumnType::Other, None, None, None),
     };
     DbColumn {

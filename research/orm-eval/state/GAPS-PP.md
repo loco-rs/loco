@@ -734,3 +734,9 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D932 (CO): db-error-classes built and tested
 - The classes (`Deadlock`, `SerializationFailure`, `LockTimeout`, `StatementTimeout`) were already mapped by SQLSTATE in `driver::by_code`. New `loco-orm/tests/db_error_classes.rs` covers the 9 deferred rows: serialization failure plain and in a savepoint block, its recovery, deadlock plain / nested / recovered, lock wait timeout, statement timeout and `pg_cancel_backend` (same class, `StatementTimeout`), and an interrupted (dropped) block; plus SQLite nested-savepoint recovery. Manifest statuses left alone (D960).
+
+## D933 (CO): pg-network built and tested
+- New typed `Inet`, `Cidr`, `MacAddr` (`loco_orm::types`): text-backed like `Numeric`; `parse()` returns `None` for text that is not an address (Rails nil); `Cidr` clears host bits, `Inet` prints a host address bare, `MacAddr` is lowercase colon-separated. Bound as `Bind::Net(kind, text)`; `render/sql.rs::normalise` casts to `inet`/`cidr`/`macaddr` on PG only (a `CAST(.. AS cidr)` on SQLite has NUMERIC affinity and turned `192.168.0.0/24` into `192.168`, so SQLite gets no cast). PG decode reads the binary form (six bytes is a `macaddr`, checked before the address layout).
+- DDL: `ColType::Inet/Cidr/MacAddr` (`t.inet/cidr/macaddr`), `inet`/`cidr`/`macaddr` on PG and `text` on SQLite; reflection `DbColumnType::Inet/Cidr/MacAddr`; drift `type_fits` knows `LogicalType::Net`. COPY declines `Net` binds.
+- `loco-orm/tests/pg_network.rs` (7 tests, SQLite and PG): the 10 deferred rows. Same-value and case-only MAC sets are not changes; a prefix change is.
+- Pre-existing, not mine: `au_features` and `rr_features` overflow the stack; `b7s_features`, `i1_features`, `proof_pg`, `r2_recorder`, `rq_features`, `kpi15_proxy` and `ui` fail identically without D933. Manifest statuses left alone (D960).

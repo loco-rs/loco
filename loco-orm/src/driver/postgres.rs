@@ -98,6 +98,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Net(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -127,6 +128,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
+            Bind::Net(_, v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
@@ -295,6 +297,47 @@ exact! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+}
+
+/// An `inet`, `cidr` or `macaddr` as its text, read from the binary form (D933): `inet`/`cidr` are
+/// family, bits, is-cidr, length, address; `macaddr` is six bytes.
+pub(super) fn get_net(row: &PgRow, index: usize) -> Result<Option<String>> {
+    use sqlx::ValueRef;
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
+    let bad = || fail(index, "not a network address");
+    // An address is at least eight bytes, so six can only be a `macaddr`.
+    if bytes.len() == 6 {
+        return Ok(Some(
+            bytes
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<Vec<_>>()
+                .join(":"),
+        ));
+    }
+    if let [family, bits, is_cidr, len, addr @ ..] = bytes {
+        let (ip, full): (std::net::IpAddr, u8) = match (family, len, addr) {
+            (2, 4, a) if a.len() == 4 => {
+                (std::net::Ipv4Addr::new(a[0], a[1], a[2], a[3]).into(), 32)
+            }
+            (3, 16, a) if a.len() == 16 => {
+                let mut o = [0_u8; 16];
+                o.copy_from_slice(a);
+                (std::net::Ipv6Addr::from(o).into(), 128)
+            }
+            _ => return Err(bad()),
+        };
+        return Ok(Some(if *is_cidr == 0 && *bits == full {
+            ip.to_string()
+        } else {
+            format!("{ip}/{bits}")
+        }));
+    }
+    Err(bad())
 }
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,

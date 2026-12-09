@@ -284,6 +284,12 @@ column_types! {
     json => ColType::Json;
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     xml => ColType::Xml;
+    /// PostgreSQL `inet` (`text` on SQLite): a host or network address.
+    inet => ColType::Inet;
+    /// PostgreSQL `cidr` (`text` on SQLite): a network.
+    cidr => ColType::Cidr;
+    /// PostgreSQL `macaddr` (`text` on SQLite).
+    macaddr => ColType::MacAddr;
 }
 
 impl ColumnBuilder {

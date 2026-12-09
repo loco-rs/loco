@@ -349,6 +349,16 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             }
             (Bind::Null(LogicalType::Text), Some(array_type(*element)))
         }
+        // The cast is PostgreSQL's; on SQLite the column is text and a `CAST(.. AS cidr)` would
+        // read the text as a number.
+        Bind::Net(kind, text) => (
+            Bind::Text(text.clone()),
+            (dialect == Dialect::Postgres).then(|| kind.name()),
+        ),
+        Bind::Null(LogicalType::Net(kind)) => (
+            Bind::Null(LogicalType::Text),
+            (dialect == Dialect::Postgres).then(|| kind.name()),
+        ),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
         Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
         other => (other.clone(), None),
@@ -359,7 +369,8 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     match b {
         Bind::Array(..)
-        | Bind::Null(LogicalType::Array(_))
+        | Bind::Net(..)
+        | Bind::Null(LogicalType::Array(_) | LogicalType::Net(_))
         | Bind::Unencodable(_)
         | Bind::Held(_) => normalise(&b, dialect),
         other => Ok((other, None)),

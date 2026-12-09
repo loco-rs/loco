@@ -141,7 +141,7 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
         Bind::Numeric(v) => v.clone(),
-        Bind::Text(v) => text_literal(v),
+        Bind::Text(v) | Bind::Net(_, v) => text_literal(v),
         Bind::Bytes(v) => {
             let mut out = String::from(if sqlite { "X'" } else { "'\\x" });
             for b in v {
@@ -238,6 +238,10 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
+        ColType::Inet if pg => "inet".to_owned(),
+        ColType::Cidr if pg => "cidr".to_owned(),
+        ColType::MacAddr if pg => "macaddr".to_owned(),
+        ColType::Inet | ColType::Cidr | ColType::MacAddr => "text".to_owned(),
         ColType::Xml if pg => "xml".to_owned(),
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Json if pg => "jsonb".to_owned(),

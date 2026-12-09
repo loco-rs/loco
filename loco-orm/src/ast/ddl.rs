@@ -32,6 +32,10 @@ pub enum ColType {
     Json,
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     Xml,
+    /// PostgreSQL `inet`, `cidr`, `macaddr` (D933); `text` on SQLite.
+    Inet,
+    Cidr,
+    MacAddr,
     EnumText(Vec<String>),
     EnumInt(Vec<i16>),
     /// A PostgreSQL enum type; on SQLite the values (filled in from the replayed

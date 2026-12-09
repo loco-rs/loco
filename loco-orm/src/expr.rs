@@ -382,6 +382,9 @@ values! {
     Uuid => [Uuid];
     Decimal => [Decimal];
     serde_json::Value => [serde_json::Value];
+    crate::types::Inet => [crate::types::Inet];
+    crate::types::Cidr => [crate::types::Cidr];
+    crate::types::MacAddr => [crate::types::MacAddr];
 }
 
 impl<X, T> Operand<X, crate::types::Attr<T>> for crate::types::Attr<T>
