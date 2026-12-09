@@ -99,6 +99,8 @@ struct TableSet {
     columns: &'static [ColumnInfo],
     created: &'static [&'static str],
     updated: &'static [&'static str],
+    /// `#[model(record_timestamps = false)]`: the timestamp columns are not filled in.
+    record_timestamps: bool,
     /// `(key in the YAML, column it fills)`.
     refs: Vec<(&'static str, &'static str)>,
     /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
@@ -152,6 +154,7 @@ impl Fixtures {
             columns: M::COLUMNS,
             created: M::CREATED_AT,
             updated: M::UPDATED_AT,
+            record_timestamps: M::RECORD_TIMESTAMPS,
             refs: Vec::new(),
             habtm: Vec::new(),
             morphs: Vec::new(),
@@ -298,6 +301,11 @@ impl Fixtures {
     /// Write every row, table by table in the order added, and return how many.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
         let now = self.now.unwrap_or_else(|| db.now());
+        if db.dialect() == Dialect::Postgres {
+            // Inside a transaction, a deferrable key may be violated until the check below
+            // (Rails turns referential integrity off while loading); a no-op outside one.
+            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
+        }
         let mut statements = Vec::new();
         for set in &self.tables {
             for row in &set.rows {
@@ -313,6 +321,7 @@ impl Fixtures {
         for statement in statements {
             db.__execute(statement).await?;
         }
+        self.check_foreign_keys(db).await?;
         if db.dialect() == Dialect::Postgres {
             // Rows were written with explicit ids, so each serial sequence is moved to the
             // largest id: the next plain insert must not collide (Rails' `reset_pk_sequence!`).
@@ -341,6 +350,103 @@ impl Fixtures {
         Ok(count)
     }
 
+    /// After the load: every foreign key of the loaded tables must find its row, or this is a
+    /// [`ForeignKeyViolation`](Error::ForeignKeyViolation) naming the table (Rails'
+    /// `check_all_foreign_keys_valid!`).
+    async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
+        let violation = |table: String, constraint: Option<String>, message: String| {
+            Error::ForeignKeyViolation(crate::error::Violation {
+                constraint,
+                table: Some(table),
+                column: None,
+                message,
+            })
+        };
+        let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
+        match db.dialect() {
+            Dialect::Postgres => {
+                let keys = db
+                    .__fetch(plain(
+                        "SELECT con.conrelid::regclass::text, con.conname, con.confrelid::regclass::text, \
+                         (SELECT array_agg(quote_ident(a.attname) ORDER BY k.ord) \
+                            FROM unnest(con.conkey) WITH ORDINALITY k(num, ord) \
+                            JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.num), \
+                         (SELECT array_agg(quote_ident(a.attname) ORDER BY k.ord) \
+                            FROM unnest(con.confkey) WITH ORDINALITY k(num, ord) \
+                            JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.num), \
+                         c.relname \
+                         FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid \
+                         WHERE con.contype = 'f' AND c.relnamespace = current_schema()::regnamespace",
+                    ))
+                    .await?;
+                for key in &keys {
+                    let (Some(from), Some(name), Some(to)) =
+                        (key.get_string(0)?, key.get_string(1)?, key.get_string(2)?)
+                    else {
+                        continue;
+                    };
+                    let (Some(child), Some(parent), Some(bare)) = (
+                        key.get_array_string(3)?,
+                        key.get_array_string(4)?,
+                        key.get_string(5)?,
+                    ) else {
+                        continue;
+                    };
+                    if !mine.contains(&bare.as_str()) {
+                        continue;
+                    }
+                    let join = child
+                        .iter()
+                        .zip(&parent)
+                        .map(|(c, p)| format!("p.{p} = c.{c}"))
+                        .collect::<Vec<_>>()
+                        .join(" AND ");
+                    let present = child
+                        .iter()
+                        .map(|c| format!("c.{c} IS NOT NULL"))
+                        .collect::<Vec<_>>()
+                        .join(" AND ");
+                    let sql = format!(
+                        "SELECT COUNT(*) FROM {from} c WHERE {present} AND NOT EXISTS \
+                         (SELECT 1 FROM {to} p WHERE {join})"
+                    );
+                    let rows = db.__fetch(plain(&sql)).await?;
+                    let bad = rows
+                        .first()
+                        .map_or(Ok(None), |r| r.get_i64(0))?
+                        .unwrap_or(0);
+                    if bad > 0 {
+                        return Err(violation(
+                            bare,
+                            Some(name.clone()),
+                            format!(
+                                "fixtures: {bad} row(s) of `{from}` reference missing rows of `{to}` (constraint `{name}`)"
+                            ),
+                        ));
+                    }
+                }
+            }
+            _ => {
+                let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
+                for row in &rows {
+                    let table = row.get_string(0)?.unwrap_or_default();
+                    if !mine.contains(&table.as_str()) {
+                        continue;
+                    }
+                    let parent = row.get_string(2)?.unwrap_or_default();
+                    return Err(violation(
+                        table.clone(),
+                        None,
+                        format!(
+                            "fixtures: a row of `{table}` references a missing row of `{parent}`"
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The row labelled `label`: `M::find(identify(label))`.
     pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
     where
@@ -361,6 +467,18 @@ impl Fixtures {
     }
 }
 
+fn plain(sql: &str) -> Statement {
+    Statement {
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: None,
+        sql: sql.to_string().into(),
+        binds: Vec::new(),
+    }
+}
+
 fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
     let bad = |message: String| Error::Configuration(format!("fixtures {table}: {message}"));
     if yaml.trim().is_empty() {
@@ -370,6 +488,22 @@ fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
     let map = match doc {
         Yaml::Null => return Ok((Vec::new(), None)),
         Yaml::Mapping(map) => map,
+        // `--- !omap` is an ordered map: a list of one-entry maps, read in order.
+        Yaml::Tagged(tagged) if tagged.tag == "!omap" || tagged.tag == "omap" => {
+            let Yaml::Sequence(entries) = tagged.value else {
+                return Err(bad("`!omap` must be a list of one-entry maps".into()));
+            };
+            let mut merged = serde_yaml::Mapping::new();
+            for entry in entries {
+                let Yaml::Mapping(one) = entry else {
+                    return Err(bad("`!omap` must be a list of one-entry maps".into()));
+                };
+                for (k, v) in one {
+                    merged.insert(k, v);
+                }
+            }
+            merged
+        }
         _ => return Err(bad("the file must be a map of label to row".into())),
     };
     let mut defaults = BTreeMap::new();
@@ -554,7 +688,9 @@ impl TableSet {
                     identify(&row.label)
                 };
                 given.insert(column.name, Bind::I64(value));
-            } else if self.created.contains(&column.name) || self.updated.contains(&column.name) {
+            } else if self.record_timestamps
+                && (self.created.contains(&column.name) || self.updated.contains(&column.name))
+            {
                 given.insert(column.name, Bind::Timestamp(now));
             }
         }
