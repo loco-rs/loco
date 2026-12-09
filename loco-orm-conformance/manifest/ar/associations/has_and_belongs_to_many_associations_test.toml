@@ -586,8 +586,10 @@ area = "associations"
 ruby = "test_find_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D478"
 decision = "D231"
+tags = ["t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_scoped_grouped"

@@ -1701,3 +1701,4 @@ See `research/orm-eval/state/decisions/D458.md`.
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
 | D476 | AH | join_model R03 rows ported (8): include/preload polymorphic has_many[_through], has_many_find_conditions, has_many_through_has_many finders; string incidental, typed order_by/eq | decisions/D476.md |
 | D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
+| D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |
