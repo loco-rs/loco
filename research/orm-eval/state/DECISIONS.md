@@ -1909,6 +1909,8 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D648 | SX | jobs SPEC 5.3 shapes via CORPUS_SHAPES/CORPUS_SCALE env on setup; 2 shape sets x SQLite+PG 0 diffs; pg_load jsonb number fix | decisions/D648.md |
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D1022 | HP | `Query::limit_per(partition, order, n)`: ROW_NUMBER per partition in a derived table keeping the model's columns; social.10 switched | decisions/D1022.md |
+| D858 | AH | `Saved::parent`: a saved graph keeps the parent it built; autosave 537 ported; strict_loading rows stay na(R01) | decisions/D858.md |
+| D859 | AH | nested_attributes 1091/1148 ported, supersedes D724 for those two rows | decisions/D859.md |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
 | D944 | SA | typed `date_trunc(TruncUnit, ts)` (hour/day/month/year buckets; PG `date_trunc`, SQLite `strftime`) for analytics.04 | decisions/D944.md |
 | D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
