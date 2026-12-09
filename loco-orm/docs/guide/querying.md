@@ -7441,7 +7441,7 @@ schema.extension_enabled("hstore").await?;      // true / false
 schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
 ```
 
-`extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
+`extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
 ## hstore keys and edits (RF, D969)
 
 On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
