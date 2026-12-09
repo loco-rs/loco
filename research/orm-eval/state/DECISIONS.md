@@ -4,6 +4,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1007 | ST | Typed ports of 10 traced na(R02) dynamic-finder / respond_to rows (finder_st.rs); Ruby-dispatch-only rows proposed n/a | decisions/D1007.md |
+| D1006 | ST | Coordinator rulings: JDBC/http URL rows na(R14), Ruby-only hash_config rows na(R09), active_schema SQL-string rows na(R03) | decisions/D1006.md |
+| D1005 | ST | Database tasks: create/drop options, `database_exists`, charset/collation behaviour-tested on both dialects | decisions/D1005.md |
+| D1004 | ST | SQLite config: parent dirs created on connect, `ConnectOptions::read_only` (SQLite only), `Db::database_exists` | decisions/D1004.md |
+| D1003 | ST | `structure::{dump,load,purge}` via pg_dump/psql and sqlite_master, `charset()`/`collation()` | decisions/D1003.md |
 | D1002 | ST | `PoolSettings`: typed pool keys with Rails defaults and per-key nil/false/0/-1 meanings, applied to `ConnectOptions`; `keepalive` maps to `test_before_acquire` (no timer in the driver) | decisions/D1002.md |
 | D1001 | ST | `DatabaseUrl` / `DatabaseConfigs`: typed connection URL parse, merge and per-environment resolve; the URL is passed as a value, never read from the environment | decisions/D1001.md |
 | D1000 | ST | `preventing_writes()` guard: Rails `while_preventing_writes` as a value (`PreventWrites` executor wrapper), writes are `Error::ReadOnly`; no thread-local state | decisions/D1000.md |
