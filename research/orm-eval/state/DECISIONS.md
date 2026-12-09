@@ -2025,3 +2025,26 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D1108 | SX | KPI 16 round 1: new `library` corpus app (21 steps, SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects, 2 workload mistakes fixed in the workload | decisions/D1108.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
+| D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
+| D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
+| D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
+D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
+D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
+D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
+D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
+| D768 | IN | `Query::from_raw`: verbatim source after `FROM` (Rails `from("edges /*! USE INDEX .. */")`); DELETE/UPDATE ignore it. Ports calculations from_option_with_specified_index and delete_all_with_index_hint | decisions/D768.md |
+| D769 | IN | sql-equivalences for from_option_with_specified_index L892 (raw string where) | decisions/D769.md |
+| D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
+| D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
+| D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
+| D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
+| D907 | CM | ledger G13: Decimal bind is already numeric (decimal_as_real); the residual diff is SQLite float SUM, so SA's round(sum, 4) stays, no library change | decisions/D907.md |
+| D908 | CM | Encrypted attributes: `Encrypted<S>` (AES-256-GCM, deterministic and random schemes, keys from config, rotation); manifest rows untouched | decisions/D908.md |
+| D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
+| D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
+| D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
+| D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
+| D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |

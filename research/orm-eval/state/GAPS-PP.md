@@ -779,3 +779,8 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
 - D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
 | pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
+| recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
+| statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.

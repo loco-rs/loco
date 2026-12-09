@@ -7955,7 +7955,6 @@ back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a 
 column seals the current value afresh; it does not return the ciphertext already stored.
 `EncryptedRecord` is in the prelude.
 
-=======
 
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
@@ -7995,3 +7994,27 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
 when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
 one session, and are `Unsupported` on SQLite.
+## 229. Encrypted attributes that ignore case (RF, D972)
+
+Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
+and an `original_name` column that keeps the case. Here that is two typed fields tied by
+`IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
+(checked at compile time), `Original` a plain scheme.
+
+```rust,ignore
+type Name = IgnoreCase<NameFolded, NameOriginal>;
+let (name, original) = Name::pair("Alice Smith");
+Person::new().name(Some(name)).original_name(Some(original)).create(&db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(&db).await?; // finds it
+Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
+```
+
+`read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
+gives the `in_list` candidates over previous schemes and unencrypted data.
+
+## 230. Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+
+`tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
+of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
