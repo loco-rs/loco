@@ -996,6 +996,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 LogicalType::Integer => "INTEGER",
                 LogicalType::Double => "DOUBLE PRECISION",
                 LogicalType::Text => "TEXT",
+                // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
+                // significant digits), and the decode reads it back as its shortest decimal form.
+                LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
+                LogicalType::Decimal => "NUMERIC",
                 _ => return Err(unsupported("cast to this type", dialect)),
             };
             call(out, "CAST", |o| {

@@ -1817,3 +1817,9 @@ SA: typed `date()` helper (`Func::Date`: `date(x)` on SQLite, `CAST(x AS DATE)` 
 SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON condition) already existed (D247); the real gap was that `coalesce` over a left-joined column still projects `Option<T>`. Added `sql::coalesce_joined(expr, fallback)` (scope `Agg<_>`, NotNull). `tests/join_derived_agg.rs` runs the commerce.02 shape (join inside the subquery, `SUM(a - b)`, `GROUP BY`, 0 when none) on SQLite and PG. Guide: "Left join a subquery, read its column without `Option`".
 
 | D942 | SA | left_join_derived existed; added coalesce_joined | decisions/D942.md |
+
+## D943
+
+SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
+
+| D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
