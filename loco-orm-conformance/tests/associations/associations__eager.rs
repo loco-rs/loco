@@ -2541,11 +2541,14 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: composite-key-polymorphic
-    if gap("composite-key-polymorphic") {
+    // Rails L1472: morph-target-primary-key (`Essay.writer`, `primary_key: :name`)
+    if gap("morph-target-primary-key") {
         return;
     }
-    unreachable!("known gap: composite-key-polymorphic");
+    unreachable!(
+        "known gap: morph-target-primary-key (needs #[morph_to(.., primary_key = name)]: the id \
+         column holds a target's non-key column, resolved by preload, eq and the writers)"
+    );
 }
 
 #[tokio::test]

@@ -177,10 +177,10 @@ async fn associations__test_model_with_composite_query_constraints_has_many_asso
 
 #[tokio::test]
 async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints() {
-    if gap("composite-key-polymorphic") {
+    if gap("morph-shared-constraint") {
         return;
     }
-    unreachable!("known gap: composite-key-polymorphic");
+    unreachable!("known gap: morph-shared-constraint (needs #[morph_to(.., id = (blog_id, parent_id))] where an id column is also an ordinary model field, deduped across decode/create/serialisation, plus i32 parent_id widened to the i64 key)");
 }
 
 #[tokio::test]

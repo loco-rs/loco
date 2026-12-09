@@ -296,6 +296,18 @@ pub struct CrCpkComment {
 }
 crate::ser_model!(CrCpkComment);
 
+/// `Cpk::Comment` read through `belongs_to :commentable, polymorphic: true`: the target is the
+/// composite-keyed `Cpk::Post`, so the reference spreads over `(commentable_title,
+/// commentable_author)` next to `commentable_type` (D410 `id = (a, b)`).
+#[model(table = "cpk_comments")]
+pub struct CrCpkMorphComment {
+    pub id: Id<CrCpkMorphComment>,
+    #[morph_to(CrCpkPost = "Cpk::Post", id = (commentable_title, commentable_author))]
+    pub commentable: Option<CrCpkCommentable>,
+    pub text: Option<String>,
+}
+crate::ser_model!(CrCpkMorphComment);
+
 /// `Cpk::PostgresqlIdentityTable` (PostgreSQL only): keyed by `(another_id, id)`, `id` an identity.
 #[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
 pub struct CrIdentity {
