@@ -33,8 +33,8 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
     // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let company = BkCompany::create(BkCompany::new().name("test"), &tx).await;
-    check("L913", &company.as_ref().map(|c| c.name.clone()));
+    let company = Graph::create(BkCompany::new().name("test")).save(&tx).await;
+    check("L913", &company.as_ref().map(|c| c.name.clone()).map_err(|e| e.clone()));
     let company = company.expect("saved");
     let contracts = company.related(BkCompany::new_contracts).all(&tx).await;
     check("L914", &contracts.map(|c| !c.is_empty()));

@@ -454,7 +454,8 @@ async fn associations__test_save_on_parent_saves_children() {
     // `before_create { audit_logs.build .. }`: the callback builds a child that the same save inserts.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let developer = BkDeveloper::create(BkDeveloper::new().name("Bryan").salary(50_000), &tx)
+    let developer = Graph::create(BkDeveloper::new().name("Bryan").salary(50_000))
+        .save(&tx)
         .await
         .expect("saved");
     let logs = developer.related(BkDeveloper::audit_logs).all(&tx).await;
