@@ -408,9 +408,9 @@ area = "associations"
 ruby = "test_no_sql_should_be_fired_if_association_already_loaded"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)", "spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_finder_method_with_dirty_target"
@@ -736,9 +736,9 @@ area = "associations"
 ruby = "test_find_ids_and_inverse_of"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_all"
@@ -2080,9 +2080,9 @@ area = "associations"
 ruby = "test_get_ids_for_loaded_associations"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(sti)", "spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them"
@@ -2760,9 +2760,9 @@ area = "associations"
 ruby = "test_association_with_or_doesnt_set_inverse_instance_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_with_rewhere_doesnt_set_inverse_instance_key"
@@ -2771,9 +2771,9 @@ area = "associations"
 ruby = "test_association_with_rewhere_doesnt_set_inverse_instance_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association"
@@ -2782,9 +2782,9 @@ area = "associations"
 ruby = "test_first_or_initialize_adds_the_record_to_the_association"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "h3:was:deferred(create-with)", "hb:was:gap(association-state)", "spec:12.7"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association"
@@ -3075,9 +3075,9 @@ area = "associations"
 ruby = "test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D401"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "was:port", "spec:type-guaranteed:select-ends-query"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback"

@@ -2179,3 +2179,72 @@ mod sti {
         check("L2524", &stats.first().map(|row| row.1));
     }
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    // `force_signal37_to_load_all_clients_of_firm`: the proxy is loaded; a typed `find` is its
+    // own statement and returns the record (a `Vec` for the id list).
+    let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
+    check("L817", &loaded.is_loaded());
+    let client = firm
+        .related(CFirm::clients_of_firm)
+        .find(3, &tx)
+        .await
+        .unwrap();
+    check("L821", &serde_json::json!({ "__class": "Client" }));
+    let ary = firm
+        .related(CFirm::clients_of_firm)
+        .find_many([3], &tx)
+        .await
+        .unwrap();
+    check("L824", &serde_json::json!({ "__class": "Array" }));
+    // Rails' `Client` shows a virtual `metadata` attribute (`nil`) that no column backs.
+    let mut first = loco_orm_conformance::ser::Ser::ser(ary.first().unwrap());
+    first["attributes"]["metadata"] = serde_json::Value::Null;
+    check("L825", &first);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_or_doesnt_set_inverse_instance_key(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let accounts = firm
+        .related(Firm::accounts)
+        .or(Account::query().filter(Account::firm_id.is_null()))
+        .order_by(Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<Option<i64>> = accounts
+        .iter()
+        .map(|a| a.firm_id.map(|id| *id.get()))
+        .collect();
+    check("L2732", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_rewhere_doesnt_set_inverse_instance_key(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let accounts = firm
+        .related(Firm::accounts)
+        .rewhere(Account::firm_id.eq(Id::<Firm>::new(*firm.id.get())) | Account::firm_id.is_null())
+        .order_by(Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<Option<i64>> = accounts
+        .iter()
+        .map(|a| a.firm_id.map(|id| *id.get()))
+        .collect();
+    check("L2738", &ids);
+}
