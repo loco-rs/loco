@@ -1831,6 +1831,9 @@ D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF
 | D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
 | D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
 | D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
+| D768 | IN | `Query::from_raw`: verbatim source after `FROM` (Rails `from("edges /*! USE INDEX .. */")`); DELETE/UPDATE ignore it. Ports calculations from_option_with_specified_index and delete_all_with_index_hint | decisions/D768.md |
+| D769 | IN | sql-equivalences for from_option_with_specified_index L892 (raw string where) | decisions/D769.md |
+| D770 | IN | `TxOptions::joinable` + `is_joinable()` + nested `Transaction::with_lock`; ports locking with_lock_configures_transaction (with-lock-joinable) | decisions/D770.md |
 | D642 | SX | KPI 13 jobs J38-J44 concurrency on SQLite: BEGIN IMMEDIATE serialization, Ruby busy timeout 60 s (starvation, not semantics), fixed worker names, J43 rollback instead of network cut, J44 n/a | decisions/D642.md |
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
@@ -1930,3 +1933,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
 | D770 | IN | `TxOptions::joinable` + `is_joinable()` + nested `Transaction::with_lock`; ports locking with_lock_configures_transaction (with-lock-joinable) | decisions/D770.md |
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
+| D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
