@@ -84,6 +84,7 @@ def load_tags(path, V):
                 if f"{a}.{k}" not in V[a]:
                     errs.append(f"tag #{i + 1} ({r['test']}): {a}.{k} is not a value of the taxonomy")
             vals[a] = [f"{a}.{k}" for k in raw if f"{a}.{k}" in V[a]]
+        vals["implicit_E"] = not vals["E"]
         if not vals["E"]:
             vals["E"] = ["E.none"]
         if len(vals["D"]) == 0:
@@ -103,7 +104,7 @@ def traces(results, rules, run):
             st = results[t]
             if st == "ignored":
                 continue
-            lines.append({"run": run, "step": t, **{a: [v[2:] for v in vals[a]] for a in AXES if vals[a]},
+            lines.append({"run": run, "step": t, "implicit_E": vals["implicit_E"], **{a: [v[2:] for v in vals[a]] for a in AXES if vals[a]},
                           "outcome": "pass" if st == "ok" else "fail"})
     return lines, stale, matched
 
@@ -136,6 +137,9 @@ def compute(S, lines):
                 if c in allowed:
                     hit[lv][c].add(ln["outcome"])
                 elif lv == 1:
+                    # an unstated E is E.none by default: a pair it makes with a fault-less F is not a claim
+                    if ln.get("implicit_E") and "E.none" in c:
+                        continue
                     bad.append((ln["step"], c))
     res = {}
     for lv, appl in enumerate((appl1, appl2, appl3)):
