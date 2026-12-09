@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, TruncUnit, WindowAst,
 };
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
@@ -2038,6 +2038,15 @@ pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Null
 /// on PostgreSQL. Group by it for per-day buckets. NULL for a NULL argument.
 pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null> {
     Expr::from_node(Node::Func(Func::Date, vec![expr.into_node()]))
+}
+
+/// A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
+/// PostgreSQL, `strftime` on SQLite. Group by it for per-hour buckets. NULL for a NULL argument.
+pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
+    unit: TruncUnit,
+    expr: X,
+) -> Expr<X::Scope, Timestamp, X::Null> {
+    Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the

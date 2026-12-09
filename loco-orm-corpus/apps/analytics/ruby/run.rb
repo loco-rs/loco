@@ -327,6 +327,29 @@ rescue ActiveRecord::ReadOnlyError
   { error: "read_only" }
 end
 
+# A03 analytics.03 gap_filled_series.
+STEPS["A03"] = lambda do
+  counts = STEPS["A02"].call.to_h { |r| [r[:day], r] }
+  (R_START.to_date..NOW.to_date).map do |d|
+    counts[d.to_s] || { day: d.to_s, pageviews: 0, visitors: 0 }
+  end
+end
+
+# A04 analytics.04 hourly_buckets.
+STEPS["A04"] = lambda do
+  from = Time.utc(2024, 12, 31)
+  expr = Arel.sql("strftime('%Y-%m-%d %H:00:00', occurred_at)")
+  Event.where(property_id: 1, is_bot: false, occurred_at: from...NOW).group(expr).order(expr).count.map do |h, n|
+    { hour: h.sub(" ", "T").sub(/\z/, ".000000Z"), events: n }
+  end
+end
+
+# A06 analytics.06 iso_week_buckets.
+STEPS["A06"] = lambda do
+  rows = Event.where(property_id: 1, is_bot: false, name: "pageview", occurred_at: Time.utc(2024, 12, 16)...Time.utc(2025, 1, 6)).pluck(:occurred_at)
+  rows.group_by { |t| t.utc.strftime("%G-W%V") }.sort.map { |w, ts_| { week: w, pageviews: ts_.size } }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

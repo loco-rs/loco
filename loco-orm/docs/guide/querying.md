@@ -7053,3 +7053,22 @@ decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decim
 digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
+
+## Truncate a timestamp (SA, D944)
+
+```rust,ignore
+// Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
+use loco_orm::sql::{count, date_trunc, TruncUnit};
+
+let buckets: Vec<(Timestamp, i64)> = Event::query()
+    .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
+    .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .all(db)
+    .await?;
+```
+
+`date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
+`Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
+cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
+NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)

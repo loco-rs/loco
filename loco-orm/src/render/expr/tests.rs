@@ -833,6 +833,29 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
+fn date_trunc_is_pinned_per_dialect() {
+    // D944: a timestamp cut to the start of its unit.
+    let at = Node::Column {
+        table: "hits",
+        column: "at",
+    };
+    let hour = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Hour), vec![at.clone()]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, hour.clone()).as_deref(),
+        Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, hour).as_deref(),
+        Some(r#"date_trunc('hour', "hits"."at")"#)
+    );
+    let month = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Month), vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, month).as_deref(),
+        Some(r#"strftime('%Y-%m-01 00:00:00', "hits"."at")"#)
+    );
+}
+
+#[test]
 fn cast_to_decimal_is_pinned_per_dialect() {
     // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
     let cents = Node::Column {

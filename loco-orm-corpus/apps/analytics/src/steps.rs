@@ -17,7 +17,10 @@ pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
 pub const ALL: &[(&str, Step)] = &[
     ("A01", |db| Box::pin(a01(db))),
+    ("A03", |db| Box::pin(a03(db))),
+    ("A04", |db| Box::pin(a04(db))),
     ("A05", |db| Box::pin(a05(db))),
+    ("A06", |db| Box::pin(a06(db))),
     ("A10", |db| Box::pin(a10(db))),
     ("A11", |db| Box::pin(a11(db))),
     ("A16", |db| Box::pin(a16(db))),
@@ -775,4 +778,70 @@ async fn a22(_db: &Db) -> Value {
         .create(&ro)
         .await;
     json!({"error": r.unwrap_err().label()})
+}
+
+/// analytics.03 gap_filled_series. GAP(recursive-cte-day-series): the day series is generated in
+/// the application (no typed day arithmetic inside a recursive CTE), then merged with the typed
+/// per-day counts; the output is the same as the SQL `LEFT JOIN` + `COALESCE`.
+async fn a03(db: &Db) -> Value {
+    let rows: Vec<(Date, i64, i64)> = events_in_r()
+        .filter(Event::name.eq("pageview"))
+        .group_by(date(Event::occurred_at))
+        .select((date(Event::occurred_at), count(), count_distinct(Event::visitor_id)))
+        .all(db)
+        .await
+        .unwrap();
+    let counts: std::collections::HashMap<String, (i64, i64)> =
+        rows.into_iter().map(|(d, pv, v)| (d.to_string(), (pv, v))).collect();
+    let mut day = r_start().date_naive();
+    let last = now().date_naive();
+    let mut out = Vec::new();
+    while day <= last {
+        let (pv, v) = counts.get(&day.to_string()).copied().unwrap_or((0, 0));
+        out.push(json!({"day": day.to_string(), "pageviews": pv, "visitors": v}));
+        day = day.succ_opt().unwrap();
+    }
+    Value::Array(out)
+}
+
+/// analytics.04 hourly_buckets: grouped by UTC day and hour (`date_trunc` hour bucket).
+async fn a04(db: &Db) -> Value {
+    let from = Utc.with_ymd_and_hms(2024, 12, 31, 0, 0, 0).unwrap();
+    let rows: Vec<(Timestamp, i64)> = Event::filter(Event::property_id.eq(1))
+        .filter(Event::is_bot.eq(false))
+        .filter(Event::occurred_at.ge(from))
+        .filter(Event::occurred_at.lt(now()))
+        .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+        .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
+        .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        rows.into_iter()
+            .map(|(h, n)| json!({"hour": ts(&h), "events": n}))
+            .collect(),
+    )
+}
+
+/// analytics.06 iso_week_buckets. The week is computed in the application (the SPEC allows it):
+/// pageviews are counted per UTC day in SQL, then folded into ISO weeks.
+async fn a06(db: &Db) -> Value {
+    let from = Utc.with_ymd_and_hms(2024, 12, 16, 0, 0, 0).unwrap();
+    let to = Utc.with_ymd_and_hms(2025, 1, 6, 0, 0, 0).unwrap();
+    let rows: Vec<(Date, i64)> = Event::filter(Event::property_id.eq(1))
+        .filter(Event::is_bot.eq(false))
+        .filter(Event::name.eq("pageview"))
+        .filter(Event::occurred_at.ge(from))
+        .filter(Event::occurred_at.lt(to))
+        .group_by(date(Event::occurred_at))
+        .select((date(Event::occurred_at), count()))
+        .all(db)
+        .await
+        .unwrap();
+    let mut weeks: std::collections::BTreeMap<String, i64> = Default::default();
+    for (d, n) in rows {
+        *weeks.entry(d.format("%G-W%V").to_string()).or_default() += n;
+    }
+    Value::Array(weeks.into_iter().map(|(w, n)| json!({"week": w, "pageviews": n})).collect())
 }
