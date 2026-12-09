@@ -120,6 +120,14 @@ async fn pg() -> Result<Option<(Db, tokio::sync::MutexGuard<'static, ()>)>> {
     Ok(Some((db, guard)))
 }
 
+/// Drops the table so `DROP EXTENSION citext` elsewhere is not blocked.
+async fn finish(db: &Db) -> Result<()> {
+    raw::execute("DROP TABLE IF EXISTS d1030_things")
+        .run(db)
+        .await?;
+    Ok(())
+}
+
 fn cycles() -> Vec<Hstore> {
     vec![
         Hstore::new().with("one", "two"),
@@ -170,6 +178,7 @@ async fn hstore_cycles_arrays_and_defaults() -> Result<()> {
     assert!(!same.is_changed());
     let other = row.change().tags(Hstore::new().with("a", "c"));
     assert!(other.is_changed());
+    finish(&db).await?;
     Ok(())
 }
 
@@ -195,6 +204,7 @@ async fn citext_compares_case_insensitively() -> Result<()> {
         .contains("lower("));
     assert_eq!(query.count(&db).await?, 1);
     assert!(Citext::new("A").eq_ignore_case(&Citext::new("a")));
+    finish(&db).await?;
     Ok(())
 }
 
@@ -244,5 +254,6 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
     // Not a bit string at all.
     assert!(BitString::parse("FF").is_none());
     assert_eq!(BitString::parse("").map(|b| b.len()), Some(0));
+    finish(&db).await?;
     Ok(())
 }
