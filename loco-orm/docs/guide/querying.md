@@ -6515,7 +6515,7 @@ Not supported: `has_many(.., as = ..)` over an `id_text` morph.
 
 ### `primary_key = column` per target
 
-```rust
+```rust,ignore
 #[morph_to(Author = "Author", primary_key = name)]
 pub writer: Option<EssayWriter>,
 ```
