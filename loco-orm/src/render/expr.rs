@@ -11,7 +11,7 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
+use crate::ast::{BinOp, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 
@@ -273,7 +273,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
                 Prec::Atom
             }
         }
-        Node::Scalar(_) => Prec::Atom,
+        Node::Scalar(_) | Node::Grouping(..) => Prec::Atom,
         Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
     }
 }
@@ -870,6 +870,26 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::TableStar(table) => {
             out.ident(table);
             out.push(".*");
+            Ok(())
+        }
+        Node::Grouping(kind, items) => {
+            if D::DIALECT == Dialect::Sqlite {
+                return Err(unsupported(
+                    match kind {
+                        GroupingKind::Cube => "CUBE",
+                        GroupingKind::Rollup => "ROLLUP",
+                        GroupingKind::Sets => "GROUPING SETS",
+                    },
+                    D::DIALECT,
+                ));
+            }
+            out.push(match kind {
+                GroupingKind::Cube => "CUBE (",
+                GroupingKind::Rollup => "ROLLUP (",
+                GroupingKind::Sets => "GROUPING SETS (",
+            });
+            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+            out.push_char(')');
             Ok(())
         }
         Node::Row(items) => {

@@ -507,6 +507,16 @@ impl HopScope {
     }
 }
 
+/// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
+#[doc(hidden)]
+pub type LinkScope = Option<(SelectAst, SelectAst)>;
+
+/// What a `through` relation's owner-scoped link builds for `owner` (D448).
+#[doc(hidden)]
+pub fn link_scope_ast<L: Relation>(owner: &L::Source) -> LinkScope {
+    Some(crate::query::owner_scope_ast::<L>(owner))
+}
+
 /// Mark the last link of `hops` as readable from one owner only (an instance scope).
 #[doc(hidden)]
 pub fn owner_only_last(hops: &mut [Hop]) {
@@ -1028,6 +1038,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         ast.joins.push(JoinAst {
             source: None,
             left,
+            full: false,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
@@ -1403,6 +1414,7 @@ pub(crate) fn chain_select_in(
         ast.joins.push(JoinAst {
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
@@ -1571,6 +1583,15 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// Declared with `scope_with = |q, owner| ..`: a preload reads it once per owner (EP, D248).
     #[doc(hidden)]
     const OWNER_SCOPED: bool = false;
+    /// A `through` whose link declares `scope_with` (D448): the first link reads one statement per
+    /// distinct owner scope.
+    #[doc(hidden)]
+    const LINK_OWNER_SCOPED: bool = false;
+    /// The link's scope built on a blank query, and on the one `owner` scopes (see [`link_scope_ast`]).
+    #[doc(hidden)]
+    fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
+        None
+    }
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
     fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
@@ -2724,7 +2745,8 @@ where
     }
 
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
-        if self.joined || R::DISABLE_JOINS {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+            // An owner-dependent scope reads its own statements in `load_with`.
             return;
         }
         if self.hop_mode() {
@@ -2803,7 +2825,7 @@ where
                         .to_owned(),
                 );
             }
-            if R::OWNER_SCOPED {
+            if R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
                 ast.invalid = Some(format!(
                     "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
                     R::NAME
@@ -3044,6 +3066,7 @@ where
         hops.len() > 1
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
+            && !R::LINK_OWNER_SCOPED
             && !self.joined
             && self.filter.is_none()
             && self.order.is_empty()
@@ -3108,6 +3131,166 @@ where
             .map(|(_, n)| n.clone())
             .collect();
         Some((*at + 1, keys))
+    }
+
+    /// Wraps each owner's `targets` (nested loads, inverse) the way every preload path ends.
+    fn finish_per_parent<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        per_parent: Vec<Vec<R::Target>>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+        let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
+        let values = self.nested.load(&flat, db).await?;
+        let mut at = 0;
+        let mut out = Vec::with_capacity(parents.len());
+        for (parent, targets) in parents.iter().zip(per_parent) {
+            let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
+            for target in targets {
+                items.push(<<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                    target,
+                    <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
+                ));
+                at += 1;
+            }
+            out.push(<R::Card as Cardinality>::collect(items, <R::Target as Model>::NAME)?);
+        }
+        Ok(out)
+        }
+    }
+
+    /// A `through` whose first link declares `scope_with` (D448): owners whose link scope renders
+    /// equal share one statement of the link (Rails groups the preloader branches by the merged
+    /// scope), then one statement reads the rest of the chain for every link row found.
+    fn link_scoped_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Vec<R::Target>>>> + Send {
+        async move {
+            if !self.pool.is_empty() {
+                return Err(Error::Configuration(
+                    "`available` does not combine with a relation scope that reads the owner".into(),
+                ));
+            }
+            let mut hops = self.hops();
+            apply_deleted(&mut hops, self.deleted);
+            let plain = hops.len() >= 2
+                && hops[0].extra.is_none()
+                && hops[0].rest.is_empty()
+                && hops[0].key.is_some()
+                && hops[1].key.is_some();
+            if !plain {
+                return Err(Error::Configuration(
+                    "a `through` over a link that reads the owner needs a plain first link".into(),
+                ));
+            }
+            let decode_match = hops[0].key.ok_or_else(no_decoder)?;
+            let decode_next = hops[1].key.ok_or_else(no_decoder)?;
+            let mut first = hops.clone();
+            if first[0].scope.pending == Some(OWNER_ONLY) {
+                first[0].scope.pending = None;
+            }
+            let mut stamps: Vec<SelectAst> = Vec::with_capacity(parents.len());
+            for parent in parents {
+                let stamp = R::link_owner_scope_ast(parent).and_then(|(blank, mut scoped)| {
+                    let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
+                    if scoped != blank {
+                        return None;
+                    }
+                    let mut stamp = blank;
+                    stamp.filter = filter;
+                    stamp.order = order;
+                    Some(stamp)
+                });
+                let Some(stamp) = stamp else {
+                    return Err(Error::Configuration(
+                        "the scope of a link may add only a filter and an order when its `through` is preloaded".into(),
+                    ));
+                };
+                stamps.push(stamp);
+            }
+            let mut groups: Vec<(usize, Vec<Bind>)> = Vec::new();
+            for (at, parent) in parents.iter().enumerate() {
+                let Some(key) = R::source_key(parent) else { continue };
+                let bind = key.to_bind();
+                let group = match groups.iter().position(|(head, _)| stamps[*head] == stamps[at]) {
+                    Some(group) => group,
+                    None => {
+                        groups.push((at, Vec::new()));
+                        groups.len() - 1
+                    }
+                };
+                if !groups[group].1.contains(&bind) {
+                    groups[group].1.push(bind);
+                }
+            }
+            let key_width = hops[0].to_cols().len();
+            let mut links: crate::error::fx::FxHashMap<String, Vec<Bind>> = Default::default();
+            let mut next: Vec<Bind> = Vec::new();
+            for (head, binds) in &groups {
+                let stamp = &stamps[*head];
+                for chunk in binds.chunks(chunk_of(key_width)) {
+                    let mut ast = stage_select::<R>(&first, 0, Some(chunk));
+                    if let Some(scope) = &stamp.filter {
+                        ast.filter = Some(match ast.filter.take() {
+                            Some(rest) => scope.clone().and(rest),
+                            None => scope.clone(),
+                        });
+                    }
+                    let mut order = stamp.order.clone();
+                    order.append(&mut ast.order);
+                    ast.order = order;
+                    let statement = crate::render::select(&ast, db.dialect())?;
+                    let mut taken = std::collections::HashSet::new();
+                    for row in &db.__fetch(statement).await? {
+                        let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?) else {
+                            continue;
+                        };
+                        if hops[0].scope.first && !taken.insert(format!("{m:?}")) {
+                            continue;
+                        }
+                        if !next.contains(&n) {
+                            next.push(n.clone());
+                        }
+                        links.entry(format!("{m:?}")).or_default().push(n);
+                    }
+                }
+            }
+            let rest = hops[1..].to_vec();
+            let width = <R::Target as Model>::COLUMNS.len();
+            let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
+            for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
+                let ast = select_of::<R>(rest.clone(), self.filter.as_ref(), &self.order, None, chunk);
+                if ast.is_empty_set() {
+                    continue;
+                }
+                let statement = crate::render::select(&ast, db.dialect())?;
+                for row in &db.__fetch(statement).await? {
+                    if let Some(key) = decode_next(row, width)? {
+                        reached
+                            .entry(format!("{key:?}"))
+                            .or_default()
+                            .push(<R::Target as Model>::__found(row, 0)?);
+                    }
+                }
+            }
+            let mut out = Vec::with_capacity(parents.len());
+            for parent in parents {
+                let mut found: Vec<R::Target> = Vec::new();
+                if let Some(key) = R::source_key(parent) {
+                    for link in links.get(&format!("{:?}", key.to_bind())).into_iter().flatten() {
+                        found.extend(reached.get(&format!("{link:?}")).cloned().unwrap_or_default());
+                    }
+                }
+                if <R::Card as Cardinality>::SINGLE {
+                    found.truncate(1);
+                }
+                out.push(found);
+            }
+            Ok(out)
+        }
     }
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
@@ -3279,7 +3462,7 @@ where
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
     fn nests_planned(&self) -> bool {
-        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !self.hop_mode()
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED && !self.hop_mode()
     }
 
     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
@@ -3363,6 +3546,10 @@ where
     ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
         async move {
             db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
+            if R::LINK_OWNER_SCOPED && !R::DISABLE_JOINS && !self.joined {
+                let per_parent = self.link_scoped_rows(parents, db).await?;
+                return self.finish_per_parent(parents, per_parent, db).await;
+            }
             if R::OWNER_SCOPED && !R::DISABLE_JOINS {
                 // An owner-dependent scope reads one statement per owner and keeps each owner's
                 // rows apart (Rails `Preloader::Branch`: a scope that takes the owner gets a
@@ -3372,8 +3559,101 @@ where
                         "`available` does not combine with a relation scope that reads the owner".into(),
                     ));
                 }
+                // Owners whose scope renders equal share one statement (Rails groups the preloader
+                // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
+                let scopes: Vec<Option<SelectAst>> = parents
+                    .iter()
+                    .map(|parent| {
+                        let (blank, mut scoped) = crate::query::owner_scope_ast::<R>(parent);
+                        let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
+                        if scoped != blank {
+                            return None;
+                        }
+                        let mut stamp = blank.clone();
+                        stamp.filter = filter;
+                        stamp.order = order;
+                        Some(stamp)
+                    })
+                    .collect();
+                let mut shared: Vec<(usize, Vec<Bind>)> = Vec::new();
+                for (at, parent) in parents.iter().enumerate() {
+                    let (Some(stamp), Some(_)) = (&scopes[at], R::source_key(parent)) else {
+                        continue;
+                    };
+                    let group = scopes
+                        .iter()
+                        .zip(parents)
+                        .filter(|(other, _)| other.as_ref() == Some(stamp))
+                        .count();
+                    if group < 2 || scopes[..at].iter().any(|earlier| earlier.as_ref() == Some(stamp)) {
+                        continue;
+                    }
+                    let mut binds: Vec<Bind> = Vec::new();
+                    for (other, owner) in scopes.iter().zip(parents) {
+                        if other.as_ref() != Some(stamp) {
+                            continue;
+                        }
+                        if let Some(other_key) = R::source_key(owner) {
+                            let bind = other_key.to_bind();
+                            if !binds.contains(&bind) {
+                                binds.push(bind);
+                            }
+                        }
+                    }
+                    shared.push((at, binds));
+                }
+                let mut read: Vec<(Vec<usize>, Vec<(R::Target, Option<R::Key>)>)> = Vec::new();
+                let width = <R::Target as Model>::COLUMNS.len();
+                for (at, binds) in &shared {
+                    let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
+                    let members: Vec<usize> =
+                        (0..parents.len()).filter(|i| scopes[*i].as_ref() == Some(stamp)).collect();
+                    let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+                    let mut rows = Vec::new();
+                    for chunk in binds.chunks(chunk_of(key_width)) {
+                        let mut ast = self.select(chunk);
+                        if ast.pending == Some(OWNER_ONLY) && ast.limit.is_none() && ast.offset.is_none() {
+                            // The marker says "one owner"; this statement is the group's, built from an
+                            // owner scope that adds only a filter and an order.
+                            ast.pending = None;
+                        }
+                        if let Some(scope) = &stamp.filter {
+                            ast.filter = Some(match ast.filter.take() {
+                                Some(rest) => scope.clone().and(rest),
+                                None => scope.clone(),
+                            });
+                        }
+                        let mut order = stamp.order.clone();
+                        order.append(&mut ast.order);
+                        ast.order = order;
+                        if ast.is_empty_set() {
+                            continue;
+                        }
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        for row in &db.__fetch(statement).await? {
+                            rows.push((
+                                <R::Target as Model>::__found(row, 0)?,
+                                <R::Key as SqlType>::decode(row, width)?,
+                            ));
+                        }
+                    }
+                    read.push((members, rows));
+                }
                 let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
-                for parent in parents {
+                for (at, parent) in parents.iter().enumerate() {
+                    if let Some((_, rows)) = read.iter().find(|(members, _)| members.contains(&at)) {
+                        let key = R::source_key(parent);
+                        let mut found: Vec<R::Target> = rows
+                            .iter()
+                            .filter(|(_, owner)| owner.is_some() && *owner == key)
+                            .map(|(target, _)| target.clone())
+                            .collect();
+                        if <R::Card as Cardinality>::SINGLE {
+                            found.truncate(1);
+                        }
+                        per_parent.push(found);
+                        continue;
+                    }
                     let mut found = match R::source_key(parent) {
                         Some(key) => {
                             crate::query::owner_scope_rows::<R, E>(
@@ -3392,22 +3672,7 @@ where
                     }
                     per_parent.push(found);
                 }
-                let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
-                let values = self.nested.load(&flat, db).await?;
-                let mut at = 0;
-                let mut out = Vec::with_capacity(parents.len());
-                for (parent, targets) in parents.iter().zip(per_parent) {
-                    let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
-                    for target in targets {
-                        items.push(<<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-                            target,
-                            <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
-                        ));
-                        at += 1;
-                    }
-                    out.push(<R::Card as Cardinality>::collect(items, <R::Target as Model>::NAME)?);
-                }
-                return Ok(out);
+                return self.finish_per_parent(parents, per_parent, db).await;
             }
             let planned = fetched;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
@@ -4819,6 +5084,7 @@ mod scope_join_tests {
         hop.scope.joins = vec![JoinAst {
             source: None,
             left: true,
+            full: false,
             assoc: Some(assoc),
             table: "shops",
             alias: None,

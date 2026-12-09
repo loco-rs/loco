@@ -427,6 +427,26 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
     check_sql("L18", &sql);
 }
 
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_not_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_not_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
 /// `users.id IN (subquery)`: the node of the four "can handle subqueries" rows.
 /// Arel projects the bare name (`project(:id)`); a typed select names the column
 /// of its table.
@@ -492,4 +512,76 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime()
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql_pinned("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand() {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_and(16));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor() {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_or(16));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft() {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.shift_left(4));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright() {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.shift_right(4));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot() {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_not());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
 }

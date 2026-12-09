@@ -33,7 +33,7 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
+use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{Opt, Scope, Within};
@@ -490,6 +490,15 @@ impl<T> Page<T> {
             total_pages: self.total_pages,
         }
     }
+}
+
+/// The select an owner's relation scope builds on a blank query of the target: what a preload
+/// compares to group owners whose scope renders equal (EP, D448).
+pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, SelectAst) {
+    (
+        Query::<R::Target>::new().ast,
+        R::owner_scope(Query::<R::Target>::new(), owner).ast,
+    )
 }
 
 impl<M: Model> Query<M, M, ()> {
@@ -996,6 +1005,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: Some(Box::new(select.ast)),
             left: false,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1019,6 +1029,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: Some(Box::new(select.ast)),
             left: true,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1038,6 +1049,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: None,
@@ -1056,6 +1068,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: true,
+            full: false,
             assoc: None,
             table: N::TABLE,
             alias: None,
@@ -1161,6 +1174,82 @@ impl<M: Model, S, L> Query<M, S, L> {
             ast,
             _marker: PhantomData,
         }
+    }
+
+    /// `GROUP BY` the foreign key of a `belongs_to` and answer the *associated records* with
+    /// their counts (Rails `Model.group(:association).count`): one grouped `COUNT(*)`, then
+    /// the records the keys name, in the order of the groups. A composite foreign key groups
+    /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
+    /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
+    /// NULL or names no record is left out.
+    pub async fn group_by_relation<R, E>(self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        E: Executor,
+    {
+        let hops = R::hops();
+        let [hop] = hops.as_slice() else {
+            return Err(Error::Unsupported {
+                feature: "group_by_relation over a through relation",
+                dialect: db.dialect(),
+            });
+        };
+        let width = hop.from_cols().len();
+        let mut ast = self.ast;
+        let mut columns = Vec::new();
+        let Node::Row(parts) = hop.from_node(M::TABLE) else {
+            let one = hop.from_node(M::TABLE);
+            ast.group_by = vec![one.clone()];
+            columns.push(one);
+            return Self::finish_group::<R, E>(ast, columns, hop, width, db).await;
+        };
+        ast.group_by = parts.clone();
+        columns.extend(parts);
+        Self::finish_group::<R, E>(ast, columns, hop, width, db).await
+    }
+
+    async fn finish_group<R, E>(
+        mut ast: SelectAst,
+        mut columns: Vec<Node>,
+        hop: &crate::load::Hop,
+        width: usize,
+        db: &E,
+    ) -> Result<Vec<(R::Target, i64)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        E: Executor,
+    {
+        columns.push(Node::CountStar);
+        ast.columns = columns;
+        let statement = crate::render::select(&ast, db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        let mut groups: Vec<(Bind, i64)> = Vec::new();
+        for row in &rows {
+            let Some(key) = hop.key.map(|read| read(row, 0)).transpose()?.flatten() else {
+                continue;
+            };
+            let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
+            groups.push((key, n));
+        }
+        if groups.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter = crate::load::in_keys(
+            hop.to_node(<R::Target as Model>::TABLE),
+            groups.iter().map(|(key, _)| key.clone()),
+        );
+        let targets = Query::<R::Target>::new().filter_node(filter).all(db).await?;
+        let mut out = Vec::with_capacity(groups.len());
+        for (key, n) in groups {
+            if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
+                out.push((found.clone(), n));
+            }
+        }
+        Ok(out)
     }
 
     /// Read the rows of this query from another query of the same model instead of its table
@@ -1284,18 +1373,12 @@ impl<M: Model, S, L> Query<M, S, L> {
                 let key = Node::column(M::TABLE, name);
                 // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
                 // which a `json` column cannot be compared in).
-                let mut inner = self.ast.clone();
-                let mut columns = vec![key.clone()];
-                columns.extend(inner.order.iter().map(|o| o.expr.clone()));
-                inner.columns = columns;
-                inner.group_by = Vec::new();
-                inner.distinct = true;
+                let (statement, key_at) = crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
                 let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
-                let statement = crate::render::select(&inner, db.dialect())?;
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
                 let mut seen = std::collections::HashSet::new();
                 for row in db.__fetch(statement).await? {
-                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
+                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, key_at, l).transpose()).transpose()? {
                         if seen.insert(format!("{bind:?}")) {
                             ids.push(bind);
                         }
@@ -2182,6 +2265,23 @@ where
         let value = <X::Type as SqlType>::decode(row, at)?;
         <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
+    }
+}
+
+/// A `CUBE`, `ROLLUP` or `GROUPING SETS` element of a `GROUP BY` (D565). It reads no
+/// column of its own, so a select decodes nothing from it.
+impl<S, I, G> Projection<S, ByGrouping<I>> for GroupingElement<G>
+where
+    G: Within<S, I>,
+{
+    type Output = ();
+
+    fn nodes(self, out: &mut Vec<Node>) {
+        out.push(self.node);
+    }
+
+    fn decode(_row: &Row, _index: &mut usize) -> Result<Self::Output> {
+        Ok(())
     }
 }
 

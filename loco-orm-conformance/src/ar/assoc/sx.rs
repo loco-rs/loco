@@ -1,7 +1,9 @@
 //! Unit SX (D535-D539): through-link conditions, inverse over a through, default-scope includes.
 #![allow(missing_docs)]
 
+use super::n1::Category;
 use crate::ser::Ser;
+use chrono::NaiveDateTime;
 use loco_orm::prelude::*;
 
 /// `SpecialDeveloper` (`developers`).
@@ -76,3 +78,44 @@ pub struct SxProject {
     pub firm_id: Option<Id<SxFirm>>,
 }
 crate::ser_model!(SxProject);
+
+/// `Member` for `club_category` over a `Club` whose default scope is `includes(:category)`
+/// (`nested_through_associations_test.rb:399`). `current_membership` is the `type = 1` link.
+#[model(table = "members")]
+#[has_one(current_membership: SxMembership, foreign_key = member_id, scope = |q| q.filter(SxMembership::type_.eq(1)))]
+#[has_one(club: SxLoadedClub, through = current_membership, source = club)]
+#[has_one(club_category: Category, through = club, source = category)]
+pub struct SxMember {
+    pub id: Id<SxMember>,
+    pub name: Option<String>,
+    pub member_type_id: Option<i64>,
+    pub admittable_type: Option<String>,
+    pub admittable_id: Option<i64>,
+}
+
+/// `Membership`.
+#[model(table = "memberships")]
+#[belongs_to(club: SxLoadedClub)]
+pub struct SxMembership {
+    pub id: Id<SxMembership>,
+    pub joined_on: Option<NaiveDateTime>,
+    pub club_id: Option<Id<SxLoadedClub>>,
+    pub member_id: Option<Id<SxMember>>,
+    #[column(default)]
+    pub favorite: Option<bool>,
+    #[column(name = "type")]
+    pub type_: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+/// `Club` with `default_scope { includes(:category) }` (D246 `default_load`).
+#[model(table = "clubs", default_load = [category])]
+#[belongs_to(category: Category, foreign_key = category_id)]
+pub struct SxLoadedClub {
+    pub id: Id<SxLoadedClub>,
+    pub name: Option<String>,
+    pub category_id: Option<Id<Category>>,
+}
