@@ -8,6 +8,10 @@ ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
+require "active_support/testing/time_helpers"
+include ActiveSupport::Testing::TimeHelpers
+ActiveRecord.default_timezone = :utc
+travel_to NOW
 
 def ts(t) = t.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")
 
@@ -15,9 +19,7 @@ class JobQueue < ActiveRecord::Base
   self.table_name = "queues"
 end
 class Batch < ActiveRecord::Base; end
-class Job < ActiveRecord::Base
-  self.locking_column = nil
-end
+class Job < ActiveRecord::Base; end
 class JobExecution < ActiveRecord::Base; end
 class Worker < ActiveRecord::Base; end
 class RecurringTask < ActiveRecord::Base; end

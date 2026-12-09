@@ -152,6 +152,8 @@ pub struct Queue {
     pub name: String,
     pub paused: bool,
     pub max_concurrency: Option<i32>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -167,17 +169,28 @@ pub struct Job {
     pub attempts: i32,
     pub max_attempts: i32,
     pub locked_by: Option<String>,
+    pub locked_at: Option<NaiveDateTime>,
+    pub finished_at: Option<NaiveDateTime>,
     pub last_error: Option<String>,
     pub idempotency_key: Option<String>,
-    pub parent_job_id: Option<i64>,
+    pub concurrency_key: Option<String>,
     pub batch_id: Option<i64>,
-    pub finished_at: Option<NaiveDateTime>,
+    pub parent_job_id: Option<i64>,
+    pub legacy_queue_name: Option<String>,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
 pub struct Worker {
     pub id: Id<Worker>,
     pub name: String,
+    pub hostname: String,
+    pub pid: i32,
+    pub queues: String,
+    pub started_at: NaiveDateTime,
     pub last_heartbeat_at: NaiveDateTime,
 }
 
@@ -188,7 +201,10 @@ pub struct Batch {
     pub total_jobs: i32,
     pub pending_jobs: i32,
     pub failed_jobs: i32,
+    pub on_finish_class: Option<String>,
     pub finished_at: Option<NaiveDateTime>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -197,9 +213,11 @@ pub struct JobExecution {
     pub job_id: i64,
     pub attempt: i32,
     pub worker_name: String,
+    pub started_at: NaiveDateTime,
     pub finished_at: Option<NaiveDateTime>,
     pub outcome: String,
     pub error_class: Option<String>,
+    pub error_message: Option<String>,
     pub duration_ms: Option<i32>,
 }
 
@@ -208,7 +226,14 @@ pub struct RecurringTask {
     pub id: Id<RecurringTask>,
     #[column(name = "key")]
     pub task_key: String,
+    pub job_class: String,
+    pub schedule: String,
+    pub args: serde_json::Value,
+    pub queue_id: i64,
     pub enabled: bool,
+    pub last_enqueued_at: Option<NaiveDateTime>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -216,4 +241,6 @@ pub struct RecurringExecution {
     pub id: Id<RecurringExecution>,
     pub recurring_task_id: i64,
     pub scheduled_at: NaiveDateTime,
+    pub job_id: Option<i64>,
+    pub created_at: Timestamp,
 }
