@@ -6350,6 +6350,8 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
 
+`AsText<Json<T>>` (or `AsText<Serialized<T>>`) is a document in a `text` column, Rails' `serialize :content` over `text`: it binds as the JSON text, so `Topic::content.eq(AsText(Json(doc)))` and `in_list` compare text with text on PostgreSQL (a bare `Json<T>` binds `jsonb`, and `text = jsonb` does not exist).
+
 `loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
 
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:

@@ -252,7 +252,7 @@ ruby = "test_where_by_serialized_attribute_with_array"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "port"
-decision = "D254"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_where_by_serialized_attribute_with_hash"
@@ -262,7 +262,7 @@ ruby = "test_where_by_serialized_attribute_with_hash"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "port"
-decision = "D254"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_where_by_serialized_attribute_with_hash_in_array"
@@ -272,7 +272,7 @@ ruby = "test_where_by_serialized_attribute_with_hash_in_array"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "port"
-decision = "D254"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_serialized_default_class"
@@ -453,7 +453,7 @@ ruby = "test_serialized_attribute_can_be_defined_in_abstract_classes"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "port"
-decision = "D254"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_nil_is_always_persisted_as_null"

@@ -163,11 +163,30 @@ topic!(
     important = Json<Hash>
 );
 
+topic!(
+    /// `Topic.serialize(:content, type: Array)`, compared over the `text` column (`where(content: [..])`).
+    TextArrayTopic,
+    AsText<Json<Array>>,
+    binary = SerializedBlob<Array>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)`, compared over the `text` column.
+    TextHashTopic,
+    AsText<Serialized<Hash>>,
+    binary = SerializedBlob<Array>
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)` on a subclass of an abstract class, compared over the `text` column.
+    TextAbstractSubTopic,
+    AsText<Json<Hash>>
+);
+
 loco_orm_conformance::ser_model!(
     AnyTopic,
     MyTopic,
     HashTopic,
     AbstractSubTopic,
+    TextAbstractSubTopic,
     EmptyHashTopic,
     DefaultedTopic,
     CustomDefaultTopic,
@@ -191,6 +210,24 @@ macro_rules! ser_array_blob {
     )+};
 }
 ser_array_blob!(ArrayTopic, BinaryArrayHashTopic);
+
+/// A topic whose `content` is a document in a `text` column: Ruby shows the document, the
+/// column holds its JSON text.
+macro_rules! ser_text_content {
+    ($($t:ty),+) => {$(
+        impl loco_orm_conformance::ser::Ser for $t {
+            fn ser(&self) -> Value {
+                let mut record = loco_orm_conformance::ser::record(self);
+                record["attributes"]["content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.content);
+                record["attributes"]["binary_content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.binary_content);
+                record
+            }
+        }
+    )+};
+}
+ser_text_content!(TextArrayTopic, TextHashTopic);
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
 #[model(table = "topics")]
