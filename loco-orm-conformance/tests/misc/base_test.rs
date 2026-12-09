@@ -1420,9 +1420,24 @@ async fn base__test_singular_table_name_guesses_for_individual_table() {
     check("L512", &<Category as Model>::TABLE);
 }
 
+/// `ActiveRecord::Base.protected_environments` is the setting of the database tasks
+/// (`DatabaseTasks::protected_environments`, D408).
+#[tokio::test]
+async fn base__test_protected_environments_by_default_is_an_array_with_production() {
+    let _cx = Cx::new(&[]).await;
+    let tasks = loco_orm::migrate::DatabaseTasks::new("db");
+    check("L1922", &tasks.protected_environment_names().to_vec());
+}
+
+#[tokio::test]
+async fn base__test_protected_environments_are_stored_as_an_array_of_string() {
+    let _cx = Cx::new(&[]).await;
+    let tasks = loco_orm::migrate::DatabaseTasks::new("db")
+        .protected_environments(&["staging", "production"]);
+    check("L1928", &tasks.protected_environment_names().to_vec());
+}
+
 known_gaps! {
-    base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
-    base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
     base__test_attribute_names => "virtual-attribute-names",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
 }
