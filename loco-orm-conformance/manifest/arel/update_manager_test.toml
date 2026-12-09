@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_should not quote sql literals"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
