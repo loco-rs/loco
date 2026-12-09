@@ -278,11 +278,6 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
 
 #[tokio::test]
 async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_target() {
-    // `developers.each` has no ORDER BY: Rails read SQLite in id order and PostgreSQL in heap order
-    // after the updates, so no one order matches both recorded traces.
-    if gap("engine-row-order") {
-        return;
-    }
     use loco_orm_conformance::fixtures::{companies, developers};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -314,9 +309,23 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
         .update_all(&tx)
         .await;
     check("L176", &updated.map(n));
-    // `developers.each`: no ORDER BY, so the rows come in the engine's order, as Rails read them.
-    for developer in developers().all(&tx).await.unwrap() {
-        check("L179", &developer.name);
+    // `developers.each` has no ORDER BY, so the engine decides the order: Rails read SQLite in id order
+    // and PostgreSQL in heap order after the updates (a different order on each trace). The three
+    // names are compared as a set: they are put in the order the recorded dialect gave them.
+    let mut names: Vec<Option<String>> = developers()
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|developer| developer.name)
+        .collect();
+    let recorded: [&str; 3] = match cx.dialect() {
+        OracleDialect::Sqlite => ["Goliath", "John", "Doe"],
+        _ => ["John", "Goliath", "Doe"],
+    };
+    names.sort_by_key(|name| recorded.iter().position(|r| Some(*r) == name.as_deref()));
+    for name in &names {
+        check("L179", name);
     }
 }
 

@@ -20,11 +20,19 @@
 
 use std::future::Future;
 
+use super::assoc::Owns;
+use super::graph::{Has, IntoChild, Kid};
+use super::Writable;
 use crate::error::{Op, Result, ValidationErrors};
-use crate::exec::Executor;
+use crate::exec::{Executor, Savepoint, Transaction, TxRef};
+use crate::load::{Many, OptionalOne};
+use crate::model::Keyed;
 use crate::model::{Draft, Model};
 
 /// A callback that may read and change what a write sets.
+/// A `before_save` / `before_create` callback that may build children (D416).
+pub type BeforeKids<M> =
+    Box<dyn Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync>;
 pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
@@ -54,6 +62,8 @@ pub struct Chain<M: Model> {
     validate: Vec<(Option<Op>, Check<M>)>,
     after_validation: Vec<(Option<Op>, Before<M>)>,
     before_save: Vec<Before<M>>,
+    before_save_kids: Vec<BeforeKids<M>>,
+    before_create_kids: Vec<BeforeKids<M>>,
     around_save: Vec<AroundWrite<M>>,
     before_create: Vec<Before<M>>,
     around_create: Vec<AroundWrite<M>>,
@@ -107,6 +117,8 @@ impl<M: Model> Default for Chain<M> {
             validate: Vec::new(),
             after_validation: Vec::new(),
             before_save: Vec::new(),
+            before_save_kids: Vec::new(),
+            before_create_kids: Vec::new(),
             around_save: Vec::new(),
             before_create: Vec::new(),
             around_create: Vec::new(),
@@ -233,6 +245,28 @@ impl<M: Model> Chain<M> {
         self
     }
 
+    /// `before_save` that builds children: a create and an update. The callback gets the
+    /// draft and a [`Pending`] handle; what it builds is inserted by the relation's
+    /// `autosave` marker (or after the `after_*` callbacks when the relation has none), in
+    /// the write's transaction. A failing child takes the parent back out (D416).
+    pub fn before_save_with_children(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.before_save_kids.push(Box::new(callback));
+        self
+    }
+
+    /// [`before_save_with_children`](Self::before_save_with_children) for a create only
+    /// (Rails `before_create { |d| d.audit_logs.build .. }`).
+    pub fn before_create_with_children(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.before_create_kids.push(Box::new(callback));
+        self
+    }
+
     register! {
         /// `before_save`: a create and an update, before `before_create` / `before_update`.
         before_save: before_save, &mut Draft<'_, M>;
@@ -257,7 +291,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_destroy.push(Box::new(move |row, _| callback(row)));
+        self.before_destroy
+            .push(Box::new(move |row, _| callback(row)));
         self
     }
 
@@ -453,6 +488,7 @@ fn applies(on: Option<Op>, op: Op) -> bool {
 pub(crate) struct Staged<M: Model> {
     save: Vec<Finish<M>>,
     write: Vec<Finish<M>>,
+    built: Pending<M>,
 }
 
 impl<M: Model> Staged<M> {
@@ -460,6 +496,130 @@ impl<M: Model> Staged<M> {
         Self {
             save: Vec::new(),
             write: Vec::new(),
+            built: Pending { kids: Vec::new() },
+        }
+    }
+}
+
+/// Children a `before_save_with_children` / `before_create_with_children` callback built
+/// for the record being written (D416). Nothing is sent when they are built: the write
+/// inserts them with the parent's key where the chain's `autosave(relation)` marker stands.
+pub struct Pending<M: Model> {
+    kids: Vec<Box<dyn BuiltKid<M>>>,
+}
+
+impl<M: Model + Keyed + Writable> Pending<M> {
+    /// Build a record of a `has_many` (Rails `audit_logs.build message: ".."`).
+    pub fn build<R, G, I>(&mut self, _relation: R, child: G)
+    where
+        R: Owns<Source = M, Card = Many>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+        Has<R, G::Child>: Kid<M> + 'static,
+    {
+        self.kids
+            .push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
+    }
+
+    /// Build the record of a `has_one`.
+    pub fn build_one<R, G, I>(&mut self, _relation: R, child: G)
+    where
+        R: Owns<Source = M, Card = OptionalOne>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+        Has<R, G::Child>: Kid<M> + 'static,
+    {
+        self.kids
+            .push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
+    }
+}
+
+impl<M: Model> Pending<M> {
+    /// How many records are waiting to be inserted.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.kids.len()
+    }
+
+    /// Whether nothing is waiting.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.kids.is_empty()
+    }
+}
+
+impl<M: Model> Pending<M> {
+    /// Insert what is waiting under `relation` (`None`: whatever is left).
+    async fn save<E: Executor>(
+        &mut self,
+        relation: Option<&'static str>,
+        row: &M,
+        fresh: bool,
+        db: &E,
+    ) -> Result<()> {
+        if self.kids.is_empty() {
+            return Ok(());
+        }
+        let Some(tx) = db.__tx_ref() else {
+            return Err(crate::error::Error::Unsupported {
+                feature: "children built in a callback outside a transaction",
+                dialect: db.dialect(),
+            });
+        };
+        for kid in &mut self.kids {
+            match tx {
+                TxRef::Tx(tx) => kid.save_tx(relation, row, fresh, tx).await?,
+                TxRef::Savepoint(sp) => kid.save_sp(relation, row, fresh, sp).await?,
+            }
+        }
+        Ok(())
+    }
+}
+
+type Boxed<'a> = std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+
+/// One built child, saved through the same path a graph's attachment takes.
+#[doc(hidden)]
+pub trait BuiltKid<M: Model>: Send {
+    fn save_tx<'a>(
+        &'a mut self,
+        relation: Option<&'static str>,
+        row: &'a M,
+        fresh: bool,
+        tx: &'a Transaction<'a>,
+    ) -> Boxed<'a>;
+    fn save_sp<'a>(
+        &'a mut self,
+        relation: Option<&'static str>,
+        row: &'a M,
+        fresh: bool,
+        sp: &'a Savepoint<'a>,
+    ) -> Boxed<'a>;
+}
+
+impl<M: Keyed + Writable, K: Kid<M> + 'static> BuiltKid<M> for K {
+    fn save_tx<'a>(
+        &'a mut self,
+        relation: Option<&'static str>,
+        row: &'a M,
+        fresh: bool,
+        tx: &'a Transaction<'a>,
+    ) -> Boxed<'a> {
+        match relation {
+            Some(name) => Box::pin(Kid::__after_at(self, name, row, fresh, false, tx)),
+            None => Box::pin(Kid::__after(self, row, fresh, false, tx)),
+        }
+    }
+    fn save_sp<'a>(
+        &'a mut self,
+        relation: Option<&'static str>,
+        row: &'a M,
+        fresh: bool,
+        sp: &'a Savepoint<'a>,
+    ) -> Boxed<'a> {
+        match relation {
+            Some(name) => Box::pin(Kid::__after_at(self, name, row, fresh, false, sp)),
+            None => Box::pin(Kid::__after(self, row, fresh, false, sp)),
         }
     }
 }
@@ -512,6 +672,9 @@ impl<M: Model> Chain<M> {
         for callback in &self.before_save {
             callback(draft)?;
         }
+        for callback in &self.before_save_kids {
+            callback(draft, &mut pending.built)?;
+        }
         for callback in &self.around_save {
             pending.save.push(callback(draft)?);
         }
@@ -521,6 +684,11 @@ impl<M: Model> Chain<M> {
         };
         for callback in before {
             callback(draft)?;
+        }
+        if op == Op::Create {
+            for callback in &self.before_create_kids {
+                callback(draft, &mut pending.built)?;
+            }
         }
         for callback in around {
             pending.write.push(callback(draft)?);
@@ -539,7 +707,12 @@ impl<M: Model> Chain<M> {
         kids: &mut K,
         db: &E,
     ) -> Result<()> {
-        let Staged { save, write } = pending;
+        let Staged {
+            save,
+            write,
+            mut built,
+        } = pending;
+        let fresh = op == Op::Create;
         for finish in write.into_iter().rev() {
             finish(row)?;
         }
@@ -554,10 +727,13 @@ impl<M: Model> Chain<M> {
             }
             done = *at;
             kids.__at(relation, row, db).await?;
+            built.save(Some(relation), row, fresh, db).await?;
         }
         for callback in &after[done..] {
             callback(row)?;
         }
+        // A relation without a marker: new children are saved after the row (Rails' default).
+        built.save(None, row, fresh, db).await?;
         for finish in save.into_iter().rev() {
             finish(row)?;
         }

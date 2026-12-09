@@ -43,3 +43,7 @@ pub mod ag;
 /// Unit SR (D393 addendum): models of the grouped second-level preload rows (`src/ar/assoc/sr.rs`).
 #[path = "../../../src/ar/assoc/sr.rs"]
 pub mod sr;
+
+/// Unit AG (D416): models whose hooks build children (`src/ar/assoc/bk.rs`).
+#[path = "../../../src/ar/assoc/bk.rs"]
+pub mod bk;
