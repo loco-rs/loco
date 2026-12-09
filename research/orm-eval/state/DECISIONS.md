@@ -1638,3 +1638,11 @@ Coordinator ruling: `order_values` (merging_test L281, L286) asserts `order_valu
 
 IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_association_collection_method_missing_scoping_not_readonly` ported. A class method or scope reached through an association (`developer.projects.all_as_method`) is a trait implemented for the model's `Query` (`ProjectAllAs`, `CommentAllAs`), so it follows the relation. The not-readonly refutation is a type fact: a row read through a relation is a `Model`, a read-only row is `Readonly<T>`. The gap row is removed.
 | D470 | SR | deprecated-new-record-relation closed: a create shape without the link's key reads `fk IS NULL AND 1=0` (Rails' owner-less relation); no new public API | decisions/D470.md |
+
+## D482
+
+IN queue slug 3 prerequisite: oracle `[exceptions]` maps `OopsError` (comment.rb `class ::OopsError < RuntimeError`, raised by a relation extension override) to `Error::Configuration`, as `RuntimeError` already is. Its own commit.
+
+## D483
+
+IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_with_default_scope` and `named_scoping_test.rb:600 test_model_class_should_respond_to_extending` ported. An extension that replaces an inherent method (`destroy_all`) cannot be a trait, so `extending(OopsExtension)` returns a wrapper relation (`OopsRelation`) whose own `destroy_all` is the override and which answers `Error::Configuration` for the raised `OopsError` (mapping D482). The gap row is removed.

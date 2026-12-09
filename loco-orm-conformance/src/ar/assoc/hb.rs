@@ -563,6 +563,34 @@ impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
     }
 }
 
+/// `Comment::OopsExtension` (`comment.rb:33-43`): `def destroy_all(*) raise OopsError end`, added by
+/// `default_scope { extending OopsExtension }` and `scope :oops_comments`. A trait method cannot
+/// override an inherent one, so `extending` hands back a relation of its own type, whose
+/// `destroy_all` is the override; the others stay one `.0` away.
+pub struct OopsRelation<Q>(pub Q);
+
+impl<Q> OopsRelation<Q> {
+    /// `OopsExtension#destroy_all`: raises `OopsError` (a `RuntimeError`, which the oracle maps).
+    ///
+    /// # Errors
+    /// Always.
+    pub async fn destroy_all<E: loco_orm::Executor>(self, _db: &E) -> loco_orm::Result<u64> {
+        Err(loco_orm::Error::Configuration("OopsError".into()))
+    }
+}
+
+/// `extending(OopsExtension)` on a relation of `Comment`.
+pub trait OopsExtension: Sized {
+    /// The relation, now answering `destroy_all` with the override.
+    fn extending(self) -> OopsRelation<Self> {
+        OopsRelation(self)
+    }
+}
+
+impl OopsExtension for loco_orm::Query<F1Comment, F1Comment, ()> {}
+
+impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> OopsExtension for HasManyOf<'_, R> {}
+
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).
