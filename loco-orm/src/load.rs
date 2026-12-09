@@ -2585,6 +2585,7 @@ impl<R: Relation, N> Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
+            middle: self.middle,
             hops: self.hops,
             _relation: PhantomData,
         }
