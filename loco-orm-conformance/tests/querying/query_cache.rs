@@ -735,13 +735,15 @@ async fn query_cache__test_cache_notifications_can_be_overridden() {
 
 #[tokio::test]
 async fn query_cache__test_exec_query_clear_cache() {
-    // `exec_query("SELECT 1")` is a write as far as the cache goes; `raw::query` is a typed
-    // read and is cached like any other read.
-    if known_gap(OracleDialect::Sqlite, "query-cache-exec-query")
-        || known_gap(OracleDialect::Postgres, "query-cache-exec-query")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // `Post.first` fills the cache; `exec_query("SELECT 1")` reads, but is a write as far as
+    // the cache goes.
+    let _ = Post::query().first(&cache).await;
+    check("L64", &size(&cache));
+    let _ = raw::select_all("SELECT 1").dirties_cache().run(&cache).await;
+    check("L67", &size(&cache));
 }
 
 /// `serialize :payload, coder: YAML`: `--- text\n` in the column.
