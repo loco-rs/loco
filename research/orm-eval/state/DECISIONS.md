@@ -1799,4 +1799,4 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
-| D691 | EA | na(R03) n–z re-triage: 3 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
+| D691 | EA | na(R03) n–z re-triage: 5 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |

@@ -86,3 +86,40 @@ async fn relations__test_count_complex_chained_relations() {
         .collect();
     check("L1170", &loco_orm::Json(counts));
 }
+
+#[tokio::test]
+async fn relations__test_size_with_eager_loading_and_custom_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.includes(:comments).order("comments.id")`: the order references the
+    // included table, so it is an eager join.
+    let posts = || {
+        RPost::query()
+            .eager_load(RPost::comments)
+            .order_by(RComment::id.asc())
+    };
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1085", &sql.statements.len());
+    size.unwrap();
+    let (rows, sql) = capture(posts().load(&tx)).await;
+    check("L1086", &sql.statements.len());
+    rows.unwrap();
+}
+
+#[tokio::test]
+async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = || {
+        RPost::query()
+            .eager_load(RPost::comments)
+            .order_by(RComment::id.asc())
+            .distinct()
+    };
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1097", &sql.statements.len());
+    size.unwrap();
+    let (rows, sql) = capture(posts().load(&tx)).await;
+    check("L1098", &sql.statements.len());
+    rows.unwrap();
+}

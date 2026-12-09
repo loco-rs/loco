@@ -1210,8 +1210,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_select_and_order"
@@ -1230,8 +1231,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order_and_distinct"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
