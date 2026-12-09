@@ -7910,3 +7910,18 @@ pub struct Person {
     pub total: Option<i32>, // qty * price, filled by the database
 }
 ```
+
+## hstore keys and edits (RF, D969)
+
+On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
+(`?&`), `has_any_key(&[..])` (`?|`), `merge(other)` (`||`) and `without_key(k)` (`- k`). The last two give
+an hstore expression, so `update_all` edits keys in place; both key tests are typed `Cond`s, an empty
+list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
+`is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
+
+```rust,ignore
+Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(&db).await?;
+Store::filter(Store::name.eq("a")).change()
+    .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
+    .update_all(&db).await?;
+```

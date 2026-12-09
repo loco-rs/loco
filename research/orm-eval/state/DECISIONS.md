@@ -1974,3 +1974,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
 | D658 | SX | fixtures: map of the 95 deferred(fixtures) rows to groups (a)-(e); 0 traced; beyond-(a)-(e) list | decisions/D658.md |
 | D772 | IN | attribute_methods time_zone-aware custom attributes ported: epoch `AttributeType` over a bigint column, volatile epochs related with `check_instants` | decisions/D772.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
