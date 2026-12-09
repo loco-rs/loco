@@ -416,6 +416,57 @@ impl Pool {
         }
     }
 
+    /// Close every idle connection (Rails `pool.flush!`); one in use is left alone and
+    /// returns to the pool as normal. Returns how many were closed.
+    pub(crate) async fn flush(&self) -> usize {
+        macro_rules! flush {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                while let Some(conn) = $pool.try_acquire() {
+                    held.push(conn);
+                }
+                let closed = held.len();
+                for mut conn in held {
+                    conn.close_on_drop();
+                }
+                closed
+            }};
+        }
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => flush!(pool),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => flush!(pool),
+        }
+    }
+
+    /// Open connections until `min_connections` are open (Rails `pool.prepopulate`).
+    pub(crate) async fn prepopulate(&self) -> Result<()> {
+        let (min, _) = self.limits();
+        let mut held = Vec::new();
+        while self.status().0 < min {
+            held.push(self.acquire().await?);
+        }
+        drop(held);
+        Ok(())
+    }
+
+    /// `(min, max)` connections the pool was built with.
+    pub(crate) fn limits(&self) -> (u32, u32) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let o = pool.options();
+                (o.get_min_connections(), o.get_max_connections())
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let o = pool.options();
+                (o.get_min_connections(), o.get_max_connections())
+            }
+        }
+    }
+
     /// `(size, idle)`.
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {

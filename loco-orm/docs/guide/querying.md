@@ -7338,3 +7338,23 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+
+## 183. Pool counters, flush and prepopulate (BE, D1031)
+
+`db.pool_status()` reports `size`, `idle`, `busy` (`size - idle`), and the `min` / `max` the pool was built
+with (Rails `pool.stat`). `db.flush_pool().await` closes every idle connection and returns how many;
+one in use is left alone and the pool opens another on demand (`flush!`). `db.prepopulate_pool().await?`
+opens connections until `min_connections` are open (`prepopulate`). `PoolSettings` already maps
+`max_age` to the connection lifetime, `idle_timeout`, `checkout_timeout` and `min_connections`.
+
+```rust,ignore
+let db = Db::connect_with(PoolSettings::from_pairs(&[("min_connections", Some("3"))])?
+    .apply(ConnectOptions::new(url))).await?;
+db.prepopulate_pool().await?;
+assert_eq!(db.pool_status().idle, 3);
+db.flush_pool().await;
+```
+
+Not built: a `waiting` count and `flush(minimum_idle)` (the driver does not say how long a connection has
+been idle), and a timer-based keepalive (a `keepalive` validates a connection when it is handed out).
+

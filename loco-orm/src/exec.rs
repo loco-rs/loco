@@ -845,6 +845,12 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+    /// Open connections in use (`size - idle`; Rails `stat[:busy]`).
+    pub busy: usize,
+    /// `min_connections` the pool was built with.
+    pub min: u32,
+    /// `max_connections` the pool was built with (Rails `stat[:size]`).
+    pub max: u32,
 }
 
 impl fmt::Debug for Db {
@@ -1488,7 +1494,28 @@ impl Db {
     #[must_use]
     pub fn pool_status(&self) -> PoolStatus {
         let (size, idle) = self.inner.pool.status();
-        PoolStatus { size, idle }
+        let (min, max) = self.inner.pool.limits();
+        PoolStatus {
+            size,
+            idle,
+            busy: (size as usize).saturating_sub(idle),
+            min,
+            max,
+        }
+    }
+
+    /// Rails `pool.flush!`: close every idle connection. A connection in use is left alone.
+    /// Returns how many were closed; the pool opens new ones on demand.
+    pub async fn flush_pool(&self) -> usize {
+        self.inner.pool.flush().await
+    }
+
+    /// Rails `pool.prepopulate`: open connections until `min_connections` are open.
+    ///
+    /// # Errors
+    /// The connection error of the first connection that cannot be opened.
+    pub async fn prepopulate_pool(&self) -> Result<()> {
+        self.inner.pool.prepopulate().await
     }
 
     /// Close the pool.
