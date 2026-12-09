@@ -184,7 +184,7 @@ pub async fn migrate(db: &Db) {
 #[model(table = "CUSTMAST")]
 pub struct Customer {
     #[key]
-    #[column(name = "CUSTNO")]
+    #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
     pub custname: String,
@@ -431,7 +431,7 @@ pub struct Order {
     #[key]
     #[column(name = "order_no")]
     pub order_no: i32,
-    #[column(name = "CustNo")]
+    #[column(name = "CustNo", char = 8)]
     pub cust_no: Option<String>,
     #[column(name = "OrderDate")]
     pub order_date: Date,
@@ -445,7 +445,7 @@ pub struct Order {
     pub descr: Option<String>,
     #[column(name = "total", default)]
     pub total: Decimal,
-    #[column(name = "Rep")]
+    #[column(name = "Rep", char = 3)]
     pub rep: Option<String>,
     #[column(name = "EnteredBy")]
     pub entered_by: Option<String>,
@@ -508,7 +508,7 @@ pub struct Group {
 #[model(table = "WHSE")]
 pub struct Whse {
     #[key]
-    #[column(name = "WHSE")]
+    #[column(name = "WHSE", char = 3)]
     pub whse: String,
     #[column(name = "NAME")]
     pub name: String,
@@ -518,9 +518,9 @@ pub struct Whse {
 pub struct WhseStock {
     #[column(name = "ITEMNO")]
     pub itemno: String,
-    #[column(name = "WHSE")]
+    #[column(name = "WHSE", char = 3)]
     pub whse: String,
-    #[column(name = "BIN")]
+    #[column(name = "BIN", char = 6)]
     pub bin: String,
     #[column(name = "QTY")]
     pub qty: Decimal,
@@ -531,11 +531,11 @@ pub struct WhseStock {
 #[model(table = "SalesRep")]
 pub struct SalesRep {
     #[key]
-    #[column(name = "RepCode")]
+    #[column(name = "RepCode", char = 3)]
     pub rep_code: String,
     #[column(name = "RepName")]
     pub rep_name: String,
-    #[column(name = "Manager")]
+    #[column(name = "Manager", char = 3)]
     pub manager: Option<String>,
     #[column(name = "Active")]
     pub active: String,
@@ -609,7 +609,7 @@ pub struct AuditLog {
 #[model(view, table = "V_CUST_OPEN")]
 pub struct CustOpen {
     #[key]
-    #[column(name = "CUSTNO")]
+    #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
     pub custname: String,

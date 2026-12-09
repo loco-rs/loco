@@ -35,6 +35,7 @@ use std::sync::Arc;
 use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
+pub use crate::ast::ddl::ColType;
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
@@ -51,8 +52,9 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
-    exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
-    Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
+    create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
+    set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
+    ColumnBuilder, Columns, DatetimeType, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
     IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
     UniqueBuilder,
 };

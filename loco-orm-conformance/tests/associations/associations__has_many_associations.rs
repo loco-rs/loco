@@ -10,7 +10,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
-use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
+use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
 use loco_orm_conformance::prelude::*;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
@@ -2355,4 +2355,87 @@ async fn associations__has_many_associations__test_association_with_rewhere_does
         .map(|a| a.firm_id.map(|id| *id.get()))
         .collect();
     check("L2738", &ids);
+}
+
+/// `company.contract_ids = [a.id, b.id]` on a new company, then `save!`: the ids are applied
+/// when the row is written (`Graph::create(..).set_ids(..)`), so both contracts point at the
+/// saved company. The reads before the save (L2207, L2208) have no typed spelling: a new record
+/// holds no collection to read.
+#[tokio::test]
+async fn associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let contract_a = Contract::new().create(&tx).await.unwrap();
+    let contract_b = Contract::new().create(&tx).await.unwrap();
+    Contract::new().create(&tx).await.unwrap();
+    let company = Graph::create(Company::new().name("Some Company"))
+        .set_ids(Company::contracts, [contract_a.id, contract_b.id])
+        .save(&tx)
+        .await
+        .unwrap();
+    let a = Contract::find(contract_a.id, &tx).await.unwrap();
+    let b = Contract::find(contract_b.id, &tx).await.unwrap();
+    check(
+        "L2211",
+        &AsRails(
+            &a.related(Contract::company)
+                .first(&tx)
+                .await
+                .unwrap()
+                .unwrap(),
+        ),
+    );
+    check(
+        "L2212",
+        &AsRails(
+            &b.related(Contract::company)
+                .first(&tx)
+                .await
+                .unwrap()
+                .unwrap(),
+        ),
+    );
+    let _ = company;
+}
+
+/// `clients_sorted_desc` (`order("id DESC")`) then `where("type = 'Client'").first` and
+/// `find_by_type("Client")`: both respect the association order, so both are the newest client.
+#[tokio::test]
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let sorted = || firm.related(Company::clients).order_by(Client::id.desc());
+    let by_where = sorted()
+        .filter(Client::type_.eq("Client"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L679", &AsRails(&by_where));
+    let by_type = sorted()
+        .filter(Client::type_.eq("Client"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L680", &AsRails(&by_type));
+}
+
+/// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
+/// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_association_with_private_kernel_method(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let open = || {
+        firm.related(Firm::accounts)
+            .filter(Account::firm_name.eq("37signals"))
+    };
+    check("L2725", &relation("Account", &open().all(&tx).await));
+    check("L2726", &relation("Account", &open().all(&tx).await));
 }

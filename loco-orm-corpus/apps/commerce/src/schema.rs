@@ -260,9 +260,30 @@ pub struct Customer {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    pub phone: Option<String>,
+    pub accepts_marketing: bool,
+    pub default_address_id: Option<i64>,
     pub orders_count: i32,
     #[column(decimal(14, 2))]
     pub total_spent: Decimal,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(customer: Customer)]
+pub struct Address {
+    pub id: Id<Address>,
+    pub customer_id: Option<Id<Customer>>,
+    pub name: String,
+    pub line1: String,
+    pub line2: Option<String>,
+    pub city: String,
+    pub region: Option<String>,
+    pub postal_code: Option<String>,
+    pub country_code: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -270,12 +291,19 @@ pub struct Product {
     pub id: Id<Product>,
     pub handle: String,
     pub title: String,
+    pub description: Option<String>,
     pub status: String,
     pub vendor: Option<String>,
+    pub product_type: Option<String>,
     #[column(decimal(12, 2))]
     pub price: Decimal,
     pub compare_at_price_cents: Option<i32>,
+    pub tax_code: Option<String>,
     pub published_at: Option<Timestamp>,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -284,9 +312,15 @@ pub struct Variant {
     pub id: Id<Variant>,
     pub product_id: Id<Product>,
     pub sku: String,
+    pub title: String,
     #[column(decimal(12, 2))]
     pub price_override: Option<Decimal>,
     pub position: i32,
+    pub weight_grams: Option<i32>,
+    pub barcode: Option<String>,
+    pub discontinued_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 /// Derived-table shape for step 02: stock per variant (a subquery, never a table).
@@ -301,8 +335,12 @@ pub struct Stock {
 pub struct Warehouse {
     pub id: Id<Warehouse>,
     pub code: String,
+    pub name: String,
+    pub country_code: String,
     pub active: bool,
     pub priority: i16,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model(table = "inventory_levels")]
@@ -314,6 +352,19 @@ pub struct InventoryLevel {
     pub warehouse_id: Id<Warehouse>,
     pub on_hand: i32,
     pub reserved: i32,
+    pub updated_at: Timestamp,
+}
+
+#[model(table = "stock_movements")]
+#[belongs_to(inventory_level: InventoryLevel)]
+pub struct StockMovement {
+    pub id: Id<StockMovement>,
+    pub inventory_level_id: Id<InventoryLevel>,
+    pub delta: i32,
+    pub reason: String,
+    pub order_id: Option<Id<Order>>,
+    pub note: Option<String>,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -321,10 +372,18 @@ pub struct DiscountCode {
     pub id: Id<DiscountCode>,
     pub code: String,
     pub kind: String,
-    pub times_used: i32,
+    #[column(decimal(5, 2))]
+    pub percent_off: Option<Decimal>,
+    #[column(decimal(12, 2))]
+    pub amount_off: Option<Decimal>,
+    #[column(decimal(12, 2))]
+    pub minimum_subtotal: Option<Decimal>,
     pub usage_limit: Option<i32>,
+    pub times_used: i32,
     pub starts_at: Timestamp,
     pub ends_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -333,12 +392,30 @@ pub struct Order {
     pub id: Id<Order>,
     pub number: String,
     pub customer_id: Option<Id<Customer>>,
+    pub email: String,
     pub status: String,
+    pub currency: String,
+    #[column(decimal(12, 2))]
+    pub subtotal: Decimal,
+    #[column(decimal(12, 2))]
+    pub discount_total: Decimal,
+    #[column(decimal(12, 2))]
+    pub shipping_total: Decimal,
+    #[column(decimal(12, 2))]
+    pub tax_total: Decimal,
     #[column(decimal(12, 2))]
     pub total: Decimal,
     #[column(decimal(12, 2))]
     pub refunded_total: Decimal,
+    pub idempotency_key: Option<String>,
+    pub shipping_address_id: Option<i64>,
+    pub note: Option<String>,
     pub placed_at: Option<Timestamp>,
+    pub cancelled_at: Option<Timestamp>,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model(table = "line_items")]
@@ -349,13 +426,20 @@ pub struct LineItem {
     pub order_id: Id<Order>,
     pub variant_id: Option<Id<Variant>>,
     pub sku: String,
+    pub title: String,
     pub quantity: i32,
     #[column(decimal(12, 2))]
     pub unit_price: Decimal,
     #[column(decimal(12, 2))]
+    pub discount_amount: Decimal,
+    #[column(decimal(7, 6))]
+    pub tax_rate: Decimal,
+    #[column(decimal(12, 2))]
     pub line_total: Decimal,
     #[column(decimal(12, 2))]
     pub tax_amount: Decimal,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -365,6 +449,22 @@ pub struct Payment {
     pub order_id: Id<Order>,
     pub kind: String,
     pub status: String,
+    #[column(decimal(12, 2))]
+    pub amount: Decimal,
+    pub gateway: String,
+    pub gateway_ref: Option<String>,
+    pub error_code: Option<String>,
+    pub parent_payment_id: Option<Id<Payment>>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model(table = "order_discounts", key = (order_id, discount_code_id))]
+#[belongs_to(order: Order)]
+#[belongs_to(discount_code: DiscountCode)]
+pub struct OrderDiscount {
+    pub order_id: Id<Order>,
+    pub discount_code_id: Id<DiscountCode>,
     #[column(decimal(12, 2))]
     pub amount: Decimal,
 }

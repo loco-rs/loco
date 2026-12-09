@@ -1,5 +1,6 @@
 import tomllib, fnmatch, itertools, collections, sys, json
-M='/home/user/loco/loco-orm-corpus/maturity/'
+import os
+M=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 T=tomllib.load(open(M+'taxonomy.toml','rb')); A=tomllib.load(open(M+'applicability.toml','rb'))
 alias=T['facet_alias']; facets=set(T['facets'])
 V={}
@@ -92,7 +93,7 @@ print('2-way product',tot_all,'applicable',tot_app,'share',round(tot_app/tot_all
 unsup={(i,'D.'+d) for i,v in V['F'].items() for d in v.get('unsup',[])}
 t3=sum(1 for (f,s) in APP['FS'] for d in V['D'] if (f,d) not in unsup and (d,s) in APP['DS'])
 print('unsupported F×D cells (applicable, outcome Unsupported):',len(unsup))
-print('3-way F×D×S applicable',t3,'of product',len(V['F'])*3*len(V['S']))
+print('3-way F×D×S applicable',t3,'of product',len(V['F'])*len(V['D'])*len(V['S']))
 # every value in >=1 applicable pair with each non-A axis where sensible
 for pair,app in APP.items():
     a,b=pair

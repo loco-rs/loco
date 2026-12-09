@@ -269,6 +269,7 @@ async fn extensions_and_schemas_are_postgres_steps() {
             s.disable_extension("hstore");
             s.disable_extension_cascade("hstore");
             s.create_schema("my_schema");
+            s.rename_schema("my_schema", "other");
             s.drop_schema("my_schema");
         },
         Dialect::Postgres,
@@ -281,12 +282,14 @@ async fn extensions_and_schemas_are_postgres_steps() {
             r#"DROP EXTENSION IF EXISTS "hstore""#,
             r#"DROP EXTENSION IF EXISTS "hstore" CASCADE"#,
             r#"CREATE SCHEMA "my_schema""#,
+            r#"ALTER SCHEMA "my_schema" RENAME TO "other""#,
             r#"DROP SCHEMA "my_schema" CASCADE"#,
         ]
     );
     for f in [
         (|s: &mut Schema| s.enable_extension("hstore")) as fn(&mut Schema),
         |s| s.create_schema("x"),
+        |s| s.rename_schema("x", "y"),
     ] {
         let err = plan_error(f, Dialect::Sqlite).await;
         assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
@@ -870,4 +873,50 @@ async fn guide_migration_filter() {
             .unwrap());
         assert!(!db.schema().table_exists("reminders").await.unwrap());
     }
+}
+
+#[tokio::test]
+async fn rename_schema_moves_its_tables_and_reverses() {
+    let Some(db) = common::pg("m2_rename_schema").await else {
+        return;
+    };
+    for s in ["m2_rs_old", "m2_rs_new"] {
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
+            .run(&db)
+            .await
+            .unwrap();
+    }
+    let migrations = || {
+        Migrations::new()
+            .add(
+                1,
+                "make",
+                F(|s| {
+                    s.create_schema("m2_rs_old");
+                    s.create_table("m2_rs_old.items", |t| {
+                        t.id();
+                    });
+                }),
+            )
+            .add(
+                2,
+                "rename",
+                F(|s| s.rename_schema("m2_rs_old", "m2_rs_new")),
+            )
+    };
+    Migrator::new(&db, migrations()).up().await.unwrap();
+    raw::execute("INSERT INTO m2_rs_new.items DEFAULT VALUES")
+        .run(&db)
+        .await
+        .unwrap();
+    let old = raw::execute("INSERT INTO m2_rs_old.items DEFAULT VALUES")
+        .run(&db)
+        .await;
+    assert!(old.is_err(), "the old schema name is gone");
+    Migrator::new(&db, migrations()).down(1).await.unwrap();
+    raw::execute("INSERT INTO m2_rs_old.items DEFAULT VALUES")
+        .run(&db)
+        .await
+        .unwrap();
+    Migrator::new(&db, migrations()).down(1).await.unwrap();
 }

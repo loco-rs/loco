@@ -5,9 +5,8 @@ require "json"
 require "bigdecimal"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 8, timeout: 5000,
-                                        default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, pool: 8, timeout_ms: 5000)
 
 class Customer < ActiveRecord::Base
   self.table_name = "CUSTMAST"
@@ -221,7 +220,7 @@ end
 
 # L05
 STEPS["L05"] = lambda do
-  Customer.where("rtrim(CITY) = ?", "SPRINGFIELD").order(:CUSTNO).pluck(:CUSTNO).map { |s| trim(s) }
+  Customer.where("rtrim(\"CITY\") = ?", "SPRINGFIELD").order(:CUSTNO).pluck(:CUSTNO).map { |s| trim(s) }
 end
 
 # L06
@@ -315,7 +314,7 @@ end
 
 # L17
 STEPS["L17"] = lambda do
-  CustOpen.where("OPEN_TOTAL > CREDLIM").order(:CUSTNO).map do |r|
+  CustOpen.where('"OPEN_TOTAL" > "CREDLIM"').order(:CUSTNO).map do |r|
     { CUSTNO: trim(r.CUSTNO), OPEN_TOTAL: dec(r.OPEN_TOTAL, 2), CREDLIM: dec(r.CREDLIM, 2), OPEN_ORDERS: r.OPEN_ORDERS }
   end
 end
@@ -351,7 +350,7 @@ end
 # L22
 STEPS["L22"] = lambda do
   { null_weight: Item.where(WEIGHT: nil).count, zero: Item.where(WEIGHT: 0).count,
-    light: Item.where("WEIGHT > 0 AND WEIGHT <= 10").count, heavy: Item.where("WEIGHT > 10").count }
+    light: Item.where('"WEIGHT" > 0 AND "WEIGHT" <= 10').count, heavy: Item.where('"WEIGHT" > 10').count }
 end
 
 # L23
@@ -384,7 +383,7 @@ end
 # L27
 STEPS["L27"] = lambda do
   SalesRep.where(Active: "Y").order(:RepCode).map do |r|
-    y = Customer.where(REP: r.RepCode).sum("SLS01 + SLS02")
+    y = Customer.where(REP: r.RepCode).sum('"SLS01" + "SLS02"')
     { RepCode: trim(r.RepCode), ytd: dec(y, 2) }
   end
 end
@@ -462,8 +461,8 @@ end
 class Insufficient < StandardError; end
 def transfer(n)
   ActiveRecord::Base.transaction do
-    src = WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad("MAI", 3), BIN: pad("A01-01", 6)).where("QTY >= ?", n)
-    raise Insufficient if src.update_all(["QTY = QTY - ?", n]).zero?
+    src = WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad("MAI", 3), BIN: pad("A01-01", 6)).where('"QTY" >= ?', n)
+    raise Insufficient if src.update_all(['"QTY" = "QTY" - ?', n]).zero?
     dst = { ITEMNO: "WIDGET-01", WHSE: pad("EST", 3), BIN: pad("B02-01", 6) }
     row = WhseStock.find_by(dst)
     row ? row.update!(QTY: row.QTY + n) : WhseStock.create!(dst.merge(QTY: n))
@@ -534,7 +533,7 @@ STEPS["L38"] = lambda do
     { TS_DATE: TODAY, TS_TIME: t, UserID: "ADMIN", TABLE_NAME: "ITEM", ACTION: "C", KEYVAL: "WIDGET-01" }
   end
   AuditLog.insert_all(rows)
-  purged = AuditLog.where("TS_DATE < ?", "1999-01-01").delete_all
+  purged = AuditLog.where('"TS_DATE" < ?', "1999-01-01").delete_all
   { inserted: rows.size, purged: purged,
     remaining_for_widget: AuditLog.where(TABLE_NAME: "ITEM", KEYVAL: "WIDGET-01").count }
 end
@@ -599,8 +598,8 @@ STEPS["L43"] = lambda do
         tries = 0
         begin
           ActiveRecord::Base.transaction do
-            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(from[0], 3), BIN: pad(from[1], 6)).update_all("QTY = QTY - 1")
-            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(to[0], 3), BIN: pad(to[1], 6)).update_all("QTY = QTY + 1")
+            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(from[0], 3), BIN: pad(from[1], 6)).update_all('"QTY" = "QTY" - 1')
+            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(to[0], 3), BIN: pad(to[1], 6)).update_all('"QTY" = "QTY" + 1')
           end
         rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked
           tries += 1

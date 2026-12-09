@@ -14,8 +14,18 @@ async fn main() {
         eprintln!("usage: analytics setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
+        "schema" => {
+            // PG tier (D646): migrations only; corpus_diff --pg loads the seeded rows.
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
@@ -27,7 +37,18 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let _ = steps::DB_PATH.set(path.clone());
+            let url = url.clone();
+            // Managed timestamps come from the pinned clock: NOW = 2025-01-01T00:30:00Z (the DB clock is never used).
+            let now =
+                chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2025, 1, 1, 0, 30, 0).unwrap();
+            let db = loco_orm::prelude::Db::connect_with(
+                loco_orm::ConnectOptions::new(&url)
+                    .max_connections(40)
+                    .clock(loco_orm::FixedClock(now)),
+            )
+            .await
+            .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {

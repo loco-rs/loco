@@ -5,7 +5,6 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
 use loco_orm::sql::{
     cast, coalesce, coalesce_joined, count, date, exists, lower, not_exists, rank, sum, Window,
 };
@@ -50,7 +49,9 @@ pub const ALL: &[(&str, Step)] = &[
     ("28", |db| Box::pin(crate::writes::s28(db))),
     ("29", |db| Box::pin(crate::writes::s29(db))),
     ("30", |db| Box::pin(crate::writes::s30(db))),
+    ("31", |db| Box::pin(crate::writes::s31(db))),
     ("32", |db| Box::pin(crate::writes::s32(db))),
+    ("33", |db| Box::pin(crate::writes::s33(db))),
     ("34", |db| Box::pin(crate::writes::s34(db))),
     ("35", |db| Box::pin(crate::writes::s35(db))),
     ("36", |db| Box::pin(crate::writes::s36(db))),

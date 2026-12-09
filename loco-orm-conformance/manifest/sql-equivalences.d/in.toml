@@ -77,3 +77,35 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 2'
 loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
+
+[[equivalent]]
+test = "calculations__test_from_option_with_specified_index"
+key = "L892"
+dialect = "sqlite"
+reason = "redundant-parentheses+unqualified-column+bind-vs-literal"
+rails = 'SELECT COUNT(*) FROM "edges" WHERE (sink_id < 5)'
+loco = 'SELECT COUNT(*) FROM "edges" WHERE "edges"."sink_id" < ?'
+
+[[equivalent]]
+test = "calculations__test_from_option_with_specified_index"
+key = "L892"
+dialect = "sqlite"
+reason = "redundant-parentheses+unqualified-column+bind-vs-literal"
+rails = 'SELECT COUNT(*) FROM edges /*! USE INDEX(unique_edge_index) */ WHERE (sink_id < 5)'
+loco = 'SELECT COUNT(*) FROM edges /*! USE INDEX(unique_edge_index) */ WHERE "edges"."sink_id" < ?'
+
+[[equivalent]]
+test = "calculations__test_from_option_with_specified_index"
+key = "L892"
+dialect = "postgres"
+reason = "redundant-parentheses+unqualified-column+bind-vs-literal"
+rails = 'SELECT COUNT(*) FROM "edges" WHERE (sink_id < 5)'
+loco = 'SELECT COUNT(*) FROM "edges" WHERE "edges"."sink_id" < $1'
+
+[[equivalent]]
+test = "calculations__test_from_option_with_specified_index"
+key = "L892"
+dialect = "postgres"
+reason = "redundant-parentheses+unqualified-column+bind-vs-literal"
+rails = 'SELECT COUNT(*) FROM edges /*! USE INDEX(unique_edge_index) */ WHERE (sink_id < 5)'
+loco = 'SELECT COUNT(*) FROM edges /*! USE INDEX(unique_edge_index) */ WHERE "edges"."sink_id" < $1'

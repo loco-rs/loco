@@ -37,6 +37,8 @@ pub struct ColumnInfo {
     pub primary_key: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`).
     pub readonly: bool,
+    /// The database computes the column (`#[column(generated)]`): no insert or update names it.
+    pub generated: bool,
 }
 
 /// A struct that maps to one table.
@@ -1197,7 +1199,7 @@ fn find_statement<M: Keyed>(
     let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
     let hit = cache.read().ok().and_then(|map| map.get(&slot).cloned());
-    let key_binds = match key.to_bind() {
+    let key_binds = match normalize_key_bind::<M>(key.to_bind()) {
         Bind::Row(items) => items,
         bind => vec![bind],
     };
@@ -1243,10 +1245,29 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
     key_filter_bind::<M>(key.to_bind())
 }
 
+/// A key as `#[column(normalize = ..)]` / `char = N` write it, so a finder compares with what is
+/// stored (Rails normalizes the value of a finder, D788).
+pub(crate) fn normalize_key_bind<M: Keyed>(bind: Bind) -> Bind {
+    match bind {
+        Bind::Row(items) => Bind::Row(
+            M::KEY_COLUMNS
+                .iter()
+                .zip(items)
+                .map(|(column, bind)| match bind {
+                    Bind::Null(_) => bind,
+                    bind => M::__normalize(column, bind),
+                })
+                .collect(),
+        ),
+        Bind::Null(_) => bind,
+        bind => M::__normalize(M::KEY_COLUMNS[0], bind),
+    }
+}
+
 /// `key_filter` over a key already turned into its bind (a `Bind::Row` for a composite key).
 pub(crate) fn key_filter_bind<M: Keyed>(bind: Bind) -> Node {
     use crate::ast::BinOp;
-    match bind {
+    match normalize_key_bind::<M>(bind) {
         Bind::Row(items) => M::KEY_COLUMNS
             .iter()
             .zip(items)

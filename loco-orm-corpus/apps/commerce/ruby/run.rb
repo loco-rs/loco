@@ -7,8 +7,8 @@ require "time"
 require "digest"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, timeout: 5000, pool: 40, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 NOW = Time.utc(2025, 11, 28, 14, 0, 0)
 CAPTURED = %w[paid fulfilled partially_refunded refunded].freeze
@@ -97,7 +97,7 @@ end
 
 STEPS["02"] = lambda do
   rows = Variant.joins(:product).where(products: { handle: "classic-tee" })
-    .joins("LEFT JOIN inventory_levels l ON l.variant_id = variants.id AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = 1)")
+    .joins("LEFT JOIN inventory_levels l ON l.variant_id = variants.id AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = TRUE)")
     .group("variants.id", "variants.sku").order("variants.position", "variants.id")
     .pluck("variants.sku", Arel.sql("COALESCE(SUM(l.on_hand - l.reserved), 0)"))
   rows.map { |sku, a| { sku: sku, available: a } }
@@ -355,14 +355,14 @@ def place_tx(p)
   discount_total = priced.sum(BigDecimal("0")) { |x| x[:discount] }
   tax_total = priced.sum(BigDecimal("0")) { |x| x[:tax] }
   if code
-    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all("times_used = times_used + 1")
+    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all(["times_used = times_used + 1, updated_at = ?", stor(NOW)])
     raise Fail.new(VALIDATION) if n.zero?
     OrderDiscount.create!(order_id: o.id, discount_code_id: code.id, amount: discount_total)
   end
   total = subtotal - discount_total + p[:shipping] + tax_total
   Order.where(id: o.id).update_all(["number = ?, subtotal = ?, discount_total = ?, shipping_total = ?, tax_total = ?, total = ?, updated_at = ?",
                                     "##{1000 + o.id}", subtotal, discount_total, p[:shipping], tax_total, total, stor(NOW)])
-  Customer.where(id: p[:customer]).update_all("orders_count = orders_count + 1") if p[:customer]
+  Customer.where(id: p[:customer]).update_all(["orders_count = orders_count + 1, updated_at = ?", stor(NOW)]) if p[:customer]
   o.id
 end
 
@@ -472,7 +472,7 @@ def capture!(order_id, loaded, ref)
     add_payment(order_id, "capture", o.total, auth.gateway, ref, auth.id)
     n = Order.where(id: order_id, lock_version: loaded).update_all(["status = 'paid', lock_version = lock_version + 1, updated_at = ?", stor(NOW)])
     raise Fail.new("stale") if n.zero?
-    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent + ?", o.total]) if o.customer_id
+    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent + ?, updated_at = ?", o.total, stor(NOW)]) if o.customer_id
   end
   o = Order.find(order_id)
   c = o.customer_id && Customer.find(o.customer_id)
@@ -494,7 +494,7 @@ def refund!(order_id, amount)
     nr = o.refunded_total + amount
     status = nr == o.total && o.total > 0 ? "refunded" : "partially_refunded"
     Order.where(id: order_id).update_all(["refunded_total = ?, status = ?, lock_version = lock_version + 1, updated_at = ?", nr, status, stor(NOW)])
-    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent - ?", amount]) if o.customer_id
+    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent - ?, updated_at = ?", amount, stor(NOW)]) if o.customer_id
     { status: status, refunded_total: m(nr) }
   end
 end
@@ -549,7 +549,7 @@ def cancel!(order_id)
   if (auth = payment_of(order_id, "authorization"))
     add_payment(order_id, "void", o.total, auth.gateway, nil, auth.id)
   end
-  Customer.where(id: o.customer_id).update_all("orders_count = orders_count - 1") if o.customer_id
+  Customer.where(id: o.customer_id).update_all(["orders_count = orders_count - 1, updated_at = ?", stor(NOW)]) if o.customer_id
   released
 end
 STEPS["28"] = lambda do
@@ -707,7 +707,65 @@ STEPS["45"] = lambda do
   { mismatched_before: before, updated: Customer.count, mismatched_after: conn.select_value(mismatched) }
 end
 
+# 31 / 33 (PostgreSQL only): deadlock victim retry, and FOR UPDATE NOWAIT.
+STEPS["31"] = lambda do
+  barrier = Queue.new
+  ready = Queue.new
+  attempts = Queue.new
+  results = [[3, 5], [5, 3]].map do |first, second|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        n = 0
+        begin
+          tx do
+            attempts << 1
+            first_try = n.zero?
+            n += 1
+            [first, second].each_with_index do |level, k|
+              InventoryLevel.where(id: level).update_all("on_hand = on_hand + 1")
+              if k.zero? && first_try
+                ready << 1
+                barrier.pop
+              end
+            end
+          end
+          :ok
+        rescue StandardError
+          :err
+        end
+      end
+    end
+  end.then { |ts| 2.times { ready.pop }; 2.times { barrier << 1 }; ts.map(&:value) }
+  [3, 3, 5, 5].each { |level| movement(level, 1, "adjust", nil) }
+  { committed: results.count(:ok), deadlocks_observed: attempts.size - 2 }
+end
+
+STEPS["33"] = lambda do
+  ready = Queue.new
+  done = Queue.new
+  holder = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      ActiveRecord::Base.transaction do
+        InventoryLevel.lock.find(1)
+        ready << 1
+        done.pop
+      end
+    end
+  end
+  ready.pop
+  t2 = begin
+    ActiveRecord::Base.transaction { InventoryLevel.lock("FOR UPDATE NOWAIT").find(1) }
+    { t2: "locked" }
+  rescue ActiveRecord::LockWaitTimeout
+    { t2: { error: "lock_timeout" } }
+  end
+  done << 1
+  holder.join
+  t2
+end
+
 STEPS.sort.each do |id, f|
+  next if DIALECT == :sqlite && %w[31 33].include?(id)
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
 end

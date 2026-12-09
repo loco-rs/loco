@@ -582,7 +582,7 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 | `collation:` | IN | §10.3 `collation(Collation)` | |
 | column `comment:` | IN | §10.3 `comment(text)` | |
 | generated column `virtual(stored: true)` | IN | §10.3 `generated(sql)` stored | |
-| generated column `stored: false` (virtual) | NOT | | deferred(generated-virtual) |
+| generated column `stored: false` (virtual) | IN (SQLite; PG16 Unsupported) | §10.3 `generated_virtual(sql)` | D790 |
 | `t.references`, `add_reference`, `add_belongs_to` | IN | §10.2/§10.3 `references(name, table)`, `add_reference` | |
 | `references polymorphic: true` | IN | §10.3 `t.morph(name)` | |
 | `references foreign_key: true / index: false / null:` | IN | §10.3 builder `index(false)`, `null()` | |
@@ -696,7 +696,7 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 | `Exists` | IN | §3.1 `exists(q)`, `not_exists(q)` | |
 | `Comment` node, `annotate` | NOT | T1c judged Arel `comment` R12 | na(R12) / deferred(annotate) |
 | optimizer hints node | NOT | | deferred(optimizer-hints) |
-| `Collate` / `collate` in a query | NOT | | deferred(expr-collate) |
+| `Collate` / `collate` in a query | IN | `sql::collate(expr, Collation)` | D791 |
 | `Fragments`, `BoundSqlLiteral`, `Arel.sql` with binds | NOT | | na(R03) |
 | identifier quoting (reserved words, mixed case) | IN | §2.6 every identifier quoted | |
 | bind params and `$n` numbering | IN | §4.12 `?` renumbered for PG | |
