@@ -927,3 +927,10 @@ fn insert_subqueries_render() {
         assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
     }
 }
+
+#[test]
+fn modulo_is_an_arithmetic_operator() {
+    assert_eq!(Op::Mod.text(), "%");
+    assert!(Op::Mod.arithmetic());
+    assert!(matches!(bin_op(BinOp::Mod), Op::Mod));
+}

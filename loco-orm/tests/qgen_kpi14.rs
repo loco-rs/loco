@@ -508,12 +508,51 @@ async fn answers(db: &Db, p: &P) -> String {
         .map(|r| *r.id.get())
         .collect();
     let list = |v: &[i64]| format!("{v:?}");
-    let count = Item::query().filter(cond(p)).count(db).await.unwrap();
+    let total = Item::query().filter(cond(p)).count(db).await.unwrap();
+    let grouped: Vec<String> = Item::query()
+        .filter(cond(p))
+        .group_by(Item::a)
+        .select((Item::a, count(), sum(Item::b), min(Item::b), max(Item::b)))
+        .order_by(Item::a.asc())
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(
+            |(a, c, s, lo, hi): (i64, i64, Option<i64>, Option<i64>, Option<i64>)| {
+                let o = |v: Option<i64>| v.map_or("null".to_owned(), |v| v.to_string());
+                format!("[{a},{c},{},{},{}]", o(s), o(lo), o(hi))
+            },
+        )
+        .collect();
+    let by_b: Vec<i64> = Item::query()
+        .filter(cond(p))
+        .order_by(Item::b.asc().nulls_last())
+        .order_by(Item::id.asc())
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect();
+    let by_s: Vec<i64> = Item::query()
+        .filter(cond(p))
+        .order_by(Item::s.desc().nulls_first())
+        .order_by(Item::id.asc())
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect();
     format!(
-        r#"{{"ids":{},"not":{},"ord":{},"count":{count}}}"#,
+        r#"{{"ids":{},"not":{},"ord":{},"count":{total},"grouped":[{}],"b_nl":{},"s_nf":{}}}"#,
         list(&ids(cond(p), db).await),
         list(&ids(!cond(p), db).await),
-        list(&ord)
+        list(&ord),
+        grouped.join(","),
+        list(&by_b),
+        list(&by_s)
     )
 }
 

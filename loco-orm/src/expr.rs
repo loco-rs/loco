@@ -297,6 +297,7 @@ pub enum Arith {
     Sub,
     Mul,
     Div,
+    Mod,
 }
 
 impl Cmp {
@@ -319,6 +320,7 @@ impl Arith {
             Self::Sub => BinOp::Sub,
             Self::Mul => BinOp::Mul,
             Self::Div => BinOp::Div,
+            Self::Mod => BinOp::Mod,
         }
     }
 }
@@ -2391,6 +2393,7 @@ expr_arithmetic! {
     Sub, sub, Sub;
     Mul, mul, Mul;
     Div, div, Div;
+    Rem, rem, Mod;
 }
 
 /// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's

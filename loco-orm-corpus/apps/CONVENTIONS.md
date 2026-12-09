@@ -191,3 +191,14 @@ Copy `apps/ledger` and replace its content. Layout: `apps/<app>/{SPEC.md,invaria
 5. `ruby/run.rb`: the same steps with ActiveRecord, `STEPS["Gnn"] = lambda`, one `{step,value}` line each. No AR migrations, no writes under `oracle/`, no recorded traces (D586).
 6. Check: `cargo build -p loco-orm-corpus && python3 loco-orm-corpus/scripts/corpus_diff.py <app> [--steps G01,..]`. Exit 0 means step lines and the table dump agree. Any DIFF is classified (Loco defect, Ruby error, spec ambiguity, intentional divergence with a decision id) and recorded in a D-numbered doc.
 7. Binary contract: `<app> setup <db>` (migrate and seed), `<app> run <db> [steps]`. SQLite only until the PG tier is added to corpus_diff.
+
+### 13.1 Fan-out lessons (ledger, 15 of 43 steps agreeing, D864)
+
+- **Order of work:** schema+models → gen.rs → reads → single-connection writes → concurrency/PG. Land each batch of ~15 steps with `corpus_diff` at 0 differences before the next.
+- **Reads first use app-side aggregation:** load rows with filters pushed down (`filter`, `in_list`, `ge/le`), then sum/group/sort in app code on both sides with exact decimals (`Decimal` / `BigDecimal`). It isolates data and typing differences from query-builder differences. Add the group/having/window variants as separate steps once the plain ones agree.
+- **Formatting helpers per side** (copy from ledger): `dec(x, scale)` half away from zero, fixed scale, no `-0`; `ts(t)` = `YYYY-MM-DDTHH:MM:SS.ffffffZ`; dates via `to_string`/`to_s`. Do all sorting in app code with a total order stated in the SPEC, never rely on DB collation.
+- **gen.rs:** keep money as integers in 1e-4 units, derive balances/counters/snapshots in memory from the generated rows so the SPEC invariants hold at seed; seeded LCG, no `rand`. Give paging/keyset steps enough rows to have a non-empty page 3 (net-zero filler journals work).
+- **Composite keys:** `#[model(key = (a, b))]` in Loco, `self.primary_key = %i[a b]` in AR. `Columns` is not implemented for tuples: use `&["a","b"][..]`.
+- **SQLite copies:** corpus_diff copies via the backup API; never `cp` a database that may have a `-wal`.
+- **Build time:** first build of the crate ~2 min, incremental ~10 s. Run `cargo build -p loco-orm-corpus` once, then iterate on the binary.
+- **Reporting:** one D-doc per slice with step counts, ambiguities taken, and any classified DIFF.

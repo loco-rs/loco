@@ -449,6 +449,32 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
 }
 
 #[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_to_nil_with_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm_with_primary_key = nil; client.save; association.reload`: the writer clears
+    // `firm_name`, and the re-read finds no owner (and `client_of` stays nil).
+    let client = PkClient::new()
+        .name("Primary key client")
+        .firm_name("37signals")
+        .create(&tx)
+        .await
+        .unwrap();
+    let client = client
+        .assoc(PkClient::firm_with_primary_key)
+        .clear(&tx)
+        .await
+        .unwrap();
+    let firm = client
+        .related(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L552", &firm.map(|f| f.id));
+    check("L553", &client.client_of);
+}
+
+#[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
