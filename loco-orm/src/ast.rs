@@ -54,6 +54,8 @@ pub enum Func {
     Lower,
     Upper,
     RTrim,
+    LTrim,
+    Trim,
     Length,
     Abs,
     RowNumber,
