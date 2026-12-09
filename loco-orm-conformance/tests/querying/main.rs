@@ -93,6 +93,7 @@ mod relation__update_all_r4;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_q3;
+mod relations_r12;
 mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;

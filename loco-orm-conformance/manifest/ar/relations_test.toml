@@ -336,7 +336,7 @@ area = "querying"
 ruby = "test_finding_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -394,7 +394,7 @@ area = "querying"
 ruby = "test_reverse_arel_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_finding_last_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

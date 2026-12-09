@@ -585,3 +585,24 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_sh
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+// ---- D575: rows once n/a(R12), whose node has a typed form ------------------------------------
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.is_null()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the_whole_expression()
+{
+    let cx = Cx::arel().await;
+    let both = User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11));
+    let (rows, sql) = capture(User::filter(!both).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
