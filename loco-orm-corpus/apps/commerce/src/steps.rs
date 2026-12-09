@@ -6,11 +6,11 @@ use std::pin::Pin;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::sql::{cast, exists, lower, not_exists, rank, sum, Window};
+use loco_orm::sql::{count, date, coalesce, coalesce_joined, exists, lower, not_exists, rank, sum, Window};
 use serde_json::{json, Value};
 
 use crate::r#gen::d2;
-use crate::schema::{
+use crate::schema::{Stock, 
     Customer, DiscountCode, InventoryLevel, LineItem, Order, Payment, Product, Variant, Warehouse,
 };
 
@@ -130,17 +130,24 @@ async fn s01(db: &Db) -> Value {
 
 /// 02 product_stock: available per variant of `classic-tee`, grouped in SQL.
 async fn s02(db: &Db) -> Value {
-    let rows = raw::query::<(String, i64)>(
-        "SELECT v.sku, COALESCE(SUM(l.on_hand - l.reserved), 0) \
-         FROM variants v JOIN products p ON p.id = v.product_id \
-         LEFT JOIN inventory_levels l ON l.variant_id = v.id \
-           AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = 1) \
-         WHERE p.handle = ? GROUP BY v.id, v.sku ORDER BY v.position, v.id",
-    )
-    .bind("classic-tee".to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let stock = InventoryLevel::query()
+        .join(InventoryLevel::warehouse)
+        .filter(Warehouse::active.eq(true))
+        .group_by(InventoryLevel::variant_id)
+        .select((
+            InventoryLevel::variant_id.as_(Stock::variant),
+            coalesce(sum(InventoryLevel::on_hand - InventoryLevel::reserved), 0)
+                .as_(Stock::available),
+        ));
+    let rows: Vec<(String, i64)> = Variant::query()
+        .join(Variant::product)
+        .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+        .filter(Product::handle.eq("classic-tee"))
+        .order_by((Variant::position.asc(), Variant::id.asc()))
+        .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(sku, available)| json!({"sku": sku, "available": available}))
@@ -220,21 +227,27 @@ async fn s05(db: &Db) -> Value {
 
 /// 06 revenue_by_day: grouped by UTC date in SQL, net in the application.
 async fn s06(db: &Db) -> Value {
-    let rows = raw::query::<(String, i64, Option<String>, Option<String>)>(&format!(
-        "SELECT date(placed_at), COUNT(*), CAST(SUM(total) AS TEXT), CAST(SUM(refunded_total) AS TEXT) \
-         FROM orders WHERE status IN {CAPTURED} AND placed_at >= ? AND placed_at < ? \
-         GROUP BY date(placed_at) ORDER BY date(placed_at)"
-    ))
-    .bind(ago(14))
-    .bind(crate::r#gen::NOW.to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Order::query()
+        .filter(Order::status.in_list(CAPTURED_L))
+        .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(14)))
+        .filter(Order::placed_at.lt(now_ts()))
+        .group_by(date(Order::placed_at))
+        .select((
+            date(Order::placed_at),
+            count(),
+            sum(Order::total),
+            sum(Order::refunded_total),
+        ))
+        .order_by(date(Order::placed_at).asc())
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(day, n, gross, refunds)| {
-                let (g, r) = (parse_dec(gross), parse_dec(refunds));
-                json!({"day": day, "orders": n, "gross": m(g), "refunds": m(r), "net": m(g - r)})
+                let g = gross.unwrap_or_default();
+                let r = refunds.unwrap_or_default();
+                json!({"day": day.unwrap().to_string(), "orders": n, "gross": m(g), "refunds": m(r), "net": m(g - r)})
             })
             .collect(),
     )

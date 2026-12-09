@@ -260,6 +260,14 @@ pub struct Variant {
     pub position: i32,
 }
 
+/// Derived-table shape for step 02: stock per variant (a subquery, never a table).
+#[model(table = "variant_stock")]
+pub struct Stock {
+    #[key]
+    pub variant: Id<Variant>,
+    pub available: i64,
+}
+
 #[model]
 pub struct Warehouse {
     pub id: Id<Warehouse>,
