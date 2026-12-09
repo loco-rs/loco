@@ -247,6 +247,8 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub view_count: i64,
+    pub metadata: Option<loco_orm::Json<serde_json::Value>>,
+    pub updated_at: Timestamp,
 }
 
 #[model]

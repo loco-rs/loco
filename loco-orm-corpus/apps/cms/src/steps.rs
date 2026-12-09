@@ -16,6 +16,7 @@ use crate::schema::{
     Attachment, Author, Comment, Page, PageLineage, PageSubtree, PageVersion, Post, RankedPost,
     Redirect, Tag, Tagging,
 };
+use loco_orm::expr::JsonPath;
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
 
 loco_orm::alias!(Child = Page as "children");
@@ -407,43 +408,42 @@ async fn s08(db: &Db) -> Value {
 
 /// cms.09 featured_posts_json (SQLite JSON form).
 async fn s09(db: &Db) -> Value {
-    let rows = query::<(String,)>(
-        "SELECT slug FROM posts WHERE site_id = ? AND json_extract(metadata, '$.featured') = 1 ORDER BY id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| Value::String(r.0)).collect())
+    let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|p| Value::String(p.slug)).collect())
 }
 
 /// cms.10 json_null_vs_sql_null.
 async fn s10(db: &Db) -> Value {
-    let (sql_null, json_null, other) = query::<(i64, i64, i64)>(
-        "SELECT COALESCE(SUM(metadata IS NULL), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) = 'null'), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) <> 'null'), 0)
-         FROM posts",
-    )
-    .one(db)
-    .await
-    .unwrap();
+    let posts = Post::all(db).await.unwrap();
+    let sql_null = posts.iter().filter(|p| p.metadata.is_none()).count();
+    let json_null = posts
+        .iter()
+        .filter(|p| matches!(&p.metadata, Some(loco_orm::Json(serde_json::Value::Null))))
+        .count();
+    let other = posts.len() - sql_null - json_null;
     json!({"sql_null": sql_null, "json_null": json_null, "other": other})
 }
 
 /// cms.11 series_lookup_json.
 async fn s11(db: &Db) -> Value {
-    let rows = query::<(String, i64)>(
-        "SELECT slug, json_extract(metadata, '$.series.part') FROM posts
-         WHERE json_extract(metadata, '$.series.name') = ? ORDER BY id",
-    )
-    .bind("Counters".to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(s, p)| json!({"slug": s, "part": p}))
+            .map(|p| {
+                let part = p
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.0["series"]["part"].as_i64());
+                json!({"slug": p.slug, "part": part})
+            })
             .collect(),
     )
 }
@@ -939,9 +939,8 @@ async fn s27(db: &Db) -> Value {
 
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
-    match execute("DELETE FROM pages WHERE id = ?")
-        .bind(2i64)
-        .run(db)
+    match Page::filter(Page::id.eq(Id::<Page>::new(2)))
+        .delete_all(db)
         .await
     {
         Ok(_) => json!({"deleted": true}),
@@ -953,31 +952,40 @@ async fn s28(db: &Db) -> Value {
 async fn s29(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let count = async |sql: &str| -> Result<i64, E> {
-                Ok(query::<(i64,)>(sql).bind(4i64).one(tx).await?.0)
-            };
-            let taggings = count("SELECT COUNT(*) FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").await?;
-            let comments = count("SELECT COUNT(*) FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").await?;
-            let attachments = count("SELECT COUNT(*) FROM attachments WHERE attachable_type = 'Page' AND attachable_id = ?").await?;
-            let versions = count("SELECT COUNT(*) FROM page_versions WHERE page_id = ?").await?;
-            let tags = query::<(i64,)>(
-                "SELECT tag_id FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ? ORDER BY id",
-            )
-            .bind(4i64)
-            .all(tx)
-            .await?;
-            for (t,) in tags {
-                execute("UPDATE tags SET taggings_count = taggings_count - 1 WHERE id = ?").bind(t).run(tx).await?;
+            let taggings =
+                Tagging::filter(Tagging::taggable_type.eq("Page") & Tagging::taggable_id.eq(4));
+            let comments = Comment::filter(
+                Comment::commentable_type.eq("Page") & Comment::commentable_id.eq(4),
+            );
+            let attachments = Attachment::filter(
+                Attachment::attachable_type.eq("Page") & Attachment::attachable_id.eq(4),
+            );
+            let out = json!({
+                "taggings": taggings.clone().count(tx).await?,
+                "comments": comments.clone().count(tx).await?,
+                "attachments_detached": attachments.clone().count(tx).await?,
+                "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count(tx).await?,
+            });
+            let tags = taggings.clone().order_by(Tagging::id).all(tx).await?;
+            for t in tags {
+                Tag::counters([Id::<Tag>::new(t.tag_id)])
+                    .add(Tag::taggings_count, -1)
+                    .update(tx)
+                    .await?;
             }
-            execute("DELETE FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").bind(4i64).run(tx).await?;
-            execute("DELETE FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").bind(4i64).run(tx).await?;
-            execute("UPDATE attachments SET attachable_type = NULL, attachable_id = NULL, updated_at = ? WHERE attachable_type = 'Page' AND attachable_id = ?")
-                .bind(now())
-                .bind(4i64)
-                .run(tx)
+            taggings.delete_all(tx).await?;
+            comments.delete_all(tx).await?;
+            attachments
+                .change()
+                .attachable_type(None::<String>)
+                .attachable_id(None::<i64>)
+                .updated_at(now())
+                .update_all(tx)
                 .await?;
-            execute("DELETE FROM pages WHERE id = ?").bind(4i64).run(tx).await?;
-            Ok(json!({"taggings": taggings, "comments": comments, "attachments_detached": attachments, "versions": versions}))
+            Page::filter(Page::id.eq(Id::<Page>::new(4)))
+                .delete_all(tx)
+                .await?;
+            Ok(out)
         })
         .await;
     r.unwrap_or_else(eval)
@@ -986,23 +994,43 @@ async fn s29(db: &Db) -> Value {
 /// One publish pass over due pages and posts (cms.30/31).
 async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
     db.transaction(async |tx| {
-        let mut out = Vec::new();
-        for table in ["pages", "posts"] {
-            let sel = format!("SELECT id FROM {table} WHERE status = 'scheduled' AND publish_at <= ? ORDER BY id");
-            let ids: Vec<i64> = query::<(i64,)>(&sel).bind(now()).all(tx).await?.into_iter().map(|r| r.0).collect();
-            for id in &ids {
-                execute(&format!(
-                    "UPDATE {table} SET status = 'published', published_at = publish_at, publish_at = NULL, updated_at = ? WHERE id = ?"
-                ))
-                .bind(now())
-                .bind(*id)
-                .run(tx)
+        let pages: Vec<i64> =
+            Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
+                .order_by(Page::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &pages {
+            Page::filter(Page::id.eq(Id::<Page>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Page::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .keep_version()
+                .update_all(tx)
                 .await?;
-            }
-            out.push(ids);
         }
-        let posts = out.pop().unwrap();
-        let pages = out.pop().unwrap();
+        let posts: Vec<i64> =
+            Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
+                .order_by(Post::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &posts {
+            Post::filter(Post::id.eq(Id::<Post>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Post::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
+        }
         Ok::<_, E>((pages, posts))
     })
     .await
@@ -1023,9 +1051,9 @@ async fn s43(db: &Db) -> Value {
             let moved = relocate(tx, 2, None, Some("about-us"), None).await?;
             let mut repointed = 0u64;
             for m in &moved {
-                repointed += Redirect::filter(Redirect::to_path.eq(m.old.as_str()))
+                repointed += Redirect::filter(Redirect::to_path.eq(m.old.clone()))
                     .change()
-                    .to_path(m.new.as_str())
+                    .to_path(m.new.clone())
                     .updated_at(now())
                     .update_all(tx)
                     .await?;
