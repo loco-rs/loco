@@ -674,7 +674,7 @@ area = "querying"
 ruby = "test_select_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "relations__test_joins_with_nil_argument"
@@ -1165,7 +1165,7 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "relations__test_count_on_association_relation"
