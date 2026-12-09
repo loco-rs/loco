@@ -453,6 +453,48 @@ async fn associations__join_model__test_include_has_many_through() {
 }
 
 #[tokio::test]
+async fn associations__join_model__test_include_polymorphic_has_many_through() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let with = Post::query()
+        .with(Post::tags)
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L274", &with.len());
+    same(posts.len(), with.len());
+    for (post, loaded) in posts.iter().zip(&with) {
+        let n = post.related(Post::tags).count(&tx).await.unwrap();
+        let len = no_queries!("L276", loaded.tags().len());
+        check("L276", &len);
+        same(n as usize, len);
+    }
+}
+
+#[tokio::test]
+async fn associations__join_model__test_include_polymorphic_has_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let with = Post::query()
+        .with(Post::taggings)
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L283", &with.len());
+    same(posts.len(), with.len());
+    for (post, loaded) in posts.iter().zip(&with) {
+        let n = post.related(Post::taggings).count(&tx).await.unwrap();
+        let len = no_queries!("L285", loaded.taggings().len());
+        check("L285", &len);
+        same(n as usize, len);
+    }
+}
+
+#[tokio::test]
 async fn associations__join_model__test_include_polymorphic_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
