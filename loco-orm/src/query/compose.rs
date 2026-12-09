@@ -297,7 +297,7 @@ impl<S, T> Select<S, T> {
     fn set_op<S2>(self, op: SetOp, other: Select<S2, T>) -> Self {
         Self {
             ast: combine(self.ast, op, other.ast),
-            decode: self.decode,
+            decode: self.decode.clone(),
             _marker: PhantomData,
         }
     }
@@ -550,7 +550,7 @@ where
     ast.tableless = true;
     Select {
         ast,
-        decode: decode_row::<(), I, P>,
+        decode: std::sync::Arc::new(decode_row::<(), I, P>),
         _marker: PhantomData,
     }
 }

@@ -731,7 +731,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: std::sync::Arc::new(decode_row::<S, I, P>),
             _marker: PhantomData,
         }
     }
@@ -1633,9 +1633,8 @@ projection_tuple!(
     (P8, I8)
 );
 
-fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
-    let mut index = 0;
-    P::decode(row, &mut index)
+fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
+    P::decode(row, index)
 }
 
 /// A grouped query waiting for its projection.
@@ -1737,16 +1736,19 @@ impl<S, M> Grouped<S, M> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: std::sync::Arc::new(decode_row::<S, I, P>),
             _marker: PhantomData,
         }
     }
 }
 
+/// How a [`Select`] reads one row.
+pub(crate) type DecodeFn<T> = std::sync::Arc<dyn Fn(&Row, &mut usize) -> Result<T> + Send + Sync>;
+
 /// A query returning typed rows that are not whole records.
 pub struct Select<S, T> {
     ast: SelectAst,
-    decode: fn(&Row) -> Result<T>,
+    decode: DecodeFn<T>,
     _marker: PhantomData<fn() -> S>,
 }
 
@@ -1754,7 +1756,7 @@ impl<S, T> Clone for Select<S, T> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
-            decode: self.decode,
+            decode: self.decode.clone(),
             _marker: PhantomData,
         }
     }
@@ -1774,7 +1776,7 @@ impl<S, T> Select<S, T> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: std::sync::Arc::new(decode_row::<S, I, P>),
             _marker: PhantomData,
         }
     }
@@ -1835,7 +1837,7 @@ impl<S, T> Select<S, T> {
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
-            out.push((self.decode)(row)?);
+            out.push((self.decode)(row, &mut 0)?);
         }
         Ok(out)
     }
