@@ -1838,7 +1838,7 @@ mod tests {
                 "age"
             ]
         );
-        assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
+        assert_eq!(names("products"), ["id", "price", "tags", "metadata", "bitmap"]);
         assert_eq!(names("comments"), ["id", "parent_id", "author_id", "user_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);
