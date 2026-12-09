@@ -1564,3 +1564,4 @@ GAPS-PP L34 `no-touch` (with `returning-keys`, `schema-qualified-table`) was sta
 ## D438
 
 GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the named rows ported or na). Widened by the coordinator to every D413-audit STALE-CLOSE row still in GAPS-PP: 197 defining rows deleted (history rows stay), 11 slugs kept as doubtful. One line per deleted row and the kept list: `research/orm-eval/state/decisions/D438.md`.
+- D440: composite-FK belongs_to writers probed; already ported (H3), GAPS-PP `association-writers` row deleted, no code change. D438b: 4 more stale GAPS-PP rows deleted (`polymorphic-writer`, `create-many`, `replace-failure`, `autosave`). See decisions/D440.md, D438.md.
