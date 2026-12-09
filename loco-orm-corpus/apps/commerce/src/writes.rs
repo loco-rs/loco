@@ -12,7 +12,7 @@ use tokio::sync::Barrier;
 
 use crate::r#gen::{d2, dec, price_lines, Disc, NOW};
 use crate::schema::*;
-use loco_orm::sql::{count, lower, sum};
+use loco_orm::sql::{case, lower, sum};
 
 // ---------------------------------------------------------------- errors
 
@@ -572,13 +572,16 @@ async fn payment_of<E: Executor>(
     order: i64,
     kind: &str,
 ) -> R<Option<(i64, String)>> {
-    Ok(raw::query::<(i64, String)>(
-        "SELECT id, gateway FROM payments WHERE order_id = ? AND kind = ? AND status = 'succeeded' ORDER BY id LIMIT 1",
+    let row = Payment::filter(
+        Payment::order_id.eq(Id::new(order))
+            & Payment::kind.eq(kind.to_string())
+            & Payment::status.eq("succeeded".to_string()),
     )
-    .bind(order)
-    .bind(kind.to_string())
+    .order_by(Payment::id.asc())
+    .select((Payment::id, Payment::gateway))
     .first(db)
-    .await?)
+    .await?;
+    Ok(row.map(|(id, g)| (*id.get(), g)))
 }
 
 async fn insert_payment<E: Primary>(
@@ -590,73 +593,56 @@ async fn insert_payment<E: Primary>(
     gateway_ref: Option<String>,
     parent: Option<i64>,
 ) -> R<()> {
-    raw::execute(
-        "INSERT INTO payments (order_id, kind, status, amount, gateway, gateway_ref, error_code, \
-         parent_payment_id, created_at, updated_at) VALUES (?, ?, 'succeeded', ?, ?, ?, NULL, ?, ?, ?)",
-    )
-    .bind(order)
-    .bind(kind.to_string())
-    .bind(amount)
-    .bind(gateway.to_string())
-    .bind_opt_str(gateway_ref)
-    .bind_opt(parent)
-    .bind(nows())
-    .bind(nows())
-    .run(tx)
-    .await?;
+    Payment::new()
+        .order_id(Id::new(order))
+        .kind(kind.to_string())
+        .status("succeeded".to_string())
+        .amount(amount)
+        .gateway(gateway.to_string())
+        .gateway_ref(gateway_ref)
+        .error_code(None)
+        .parent_payment_id(parent.map(Id::new))
+        .create(tx)
+        .await?;
     Ok(())
 }
 
 async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value> {
     db.transaction_with(retry(), async |tx| -> R<()> {
-        let (total, customer) = raw::query::<(Decimal, Option<i64>)>(
-            "SELECT total, customer_id FROM orders WHERE id = ?",
-        )
-        .bind(order)
-        .one(tx)
-        .await?;
+        let o = Order::find(Id::new(order), tx).await?;
+        let (total, customer) = (o.total, o.customer_id);
         let (auth, gateway) = payment_of(tx, order, "authorization").await?.ok_or(Fail::NotFound)?;
         insert_payment(tx, order, "capture", total, &gateway, Some(gateway_ref.to_string()), Some(auth)).await?;
-        let n = raw::execute(
-            "UPDATE orders SET status = 'paid', lock_version = lock_version + 1, updated_at = ? \
-             WHERE id = ? AND lock_version = ?",
+        let n = Order::filter(
+            Order::id.eq(Id::new(order)) & Order::lock_version.eq(loaded as i32),
         )
-        .bind(nows())
-        .bind(order)
-        .bind(loaded)
-        .run(tx)
+        .change()
+        .status("paid".to_string())
+        .update_all(tx)
         .await?;
         if n == 0 {
             return Err(Fail::Stale);
         }
         if let Some(c) = customer {
-            raw::execute("UPDATE customers SET total_spent = total_spent + ? WHERE id = ?")
-                .bind(total)
-                .bind(c)
-                .run(tx)
+            Customer::filter(Customer::id.eq(c))
+                .change()
+                .total_spent(Customer::total_spent + total)
+                .update_all(tx)
                 .await?;
         }
         Ok(())
     })
     .await?;
-    let (status, lv, spent) = raw::query::<(String, i64, Option<String>)>(
-        "SELECT o.status, o.lock_version, CAST(c.total_spent AS TEXT) FROM orders o \
-         LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = ?",
-    )
-    .bind(order)
-    .one(db)
-    .await?;
-    Ok(json!({"status": status, "lock_version": lv,
-              "customer_total_spent": spent.map_or(Value::Null, |s| m(s.parse().unwrap()))}))
+    let o = Order::find(Id::new(order), db).await?;
+    let spent = match o.customer_id {
+        Some(c) => m(Customer::find(c, db).await?.total_spent),
+        None => Value::Null,
+    };
+    Ok(json!({"status": o.status, "lock_version": i64::from(o.lock_version), "customer_total_spent": spent}))
 }
 
 async fn lock_version(db: &Db, order: i64) -> i64 {
-    raw::query::<(i64,)>("SELECT lock_version FROM orders WHERE id = ?")
-        .bind(order)
-        .one(db)
-        .await
-        .unwrap()
-        .0
+    i64::from(Order::find(Id::new(order), db).await.unwrap().lock_version)
 }
 
 pub async fn s24(db: &Db) -> Value {
@@ -671,22 +657,22 @@ pub async fn s25(db: &Db) -> Value {
     json!({"first": first, "second": second})
 }
 
+async fn captured_total<E: Executor>(db: &E, order: i64) -> R<Decimal> {
+    Ok(Payment::filter(
+        Payment::order_id.eq(Id::new(order))
+            & Payment::kind.eq("capture".to_string())
+            & Payment::status.eq("succeeded".to_string()),
+    )
+    .sum(Payment::amount, db)
+    .await?
+    .unwrap_or(Decimal::ZERO))
+}
+
 /// Refund `amount` of the order inside `tx`; returns (status, refunded_total).
 async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String, Decimal)> {
-    let (total, refunded, customer) = raw::query::<(Decimal, Decimal, Option<i64>)>(
-        "SELECT total, refunded_total, customer_id FROM orders WHERE id = ?",
-    )
-    .bind(order)
-    .one(tx)
-    .await?;
-    let captured: Decimal = raw::query::<(Option<String>,)>(
-        "SELECT CAST(SUM(amount) AS TEXT) FROM payments WHERE order_id = ? AND kind = 'capture' AND status = 'succeeded'",
-    )
-    .bind(order)
-    .one(tx)
-    .await?
-    .0
-    .map_or(Decimal::ZERO, |s| s.parse().unwrap());
+    let o = Order::find(Id::new(order), tx).await?;
+    let (total, refunded, customer) = (o.total, o.refunded_total, o.customer_id);
+    let captured = captured_total(tx, order).await?;
     if refunded + amount > captured {
         return Err(Fail::Validation);
     }
@@ -694,20 +680,16 @@ async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String
     insert_payment(tx, order, "refund", amount, &gateway, None, Some(cap)).await?;
     let new_refunded = refunded + amount;
     let status = if new_refunded == total && total > Decimal::ZERO { "refunded" } else { "partially_refunded" };
-    raw::execute(
-        "UPDATE orders SET refunded_total = ?, status = ?, lock_version = lock_version + 1, updated_at = ? WHERE id = ?",
-    )
-    .bind(new_refunded)
-    .bind(status.to_string())
-    .bind(nows())
-    .bind(order)
-    .run(tx)
-    .await?;
+    o.change()
+        .refunded_total(new_refunded)
+        .status(status.to_string())
+        .update(tx)
+        .await?;
     if let Some(c) = customer {
-        raw::execute("UPDATE customers SET total_spent = total_spent - ? WHERE id = ?")
-            .bind(amount)
-            .bind(c)
-            .run(tx)
+        Customer::filter(Customer::id.eq(c))
+            .change()
+            .total_spent(Customer::total_spent - amount)
+            .update_all(tx)
             .await?;
     }
     Ok((status.to_string(), new_refunded))
@@ -718,15 +700,8 @@ async fn refund(db: &Db, order: i64, amount: Decimal) -> R<(String, Decimal)> {
 }
 
 async fn remaining_refund(db: &Db, order: i64) -> Decimal {
-    let (c, r) = raw::query::<(Option<String>, String)>(
-        "SELECT (SELECT CAST(SUM(amount) AS TEXT) FROM payments WHERE order_id = o.id AND kind = 'capture' \
-         AND status = 'succeeded'), CAST(refunded_total AS TEXT) FROM orders o WHERE id = ?",
-    )
-    .bind(order)
-    .one(db)
-    .await
-    .unwrap();
-    c.map_or(Decimal::ZERO, |s| s.parse().unwrap()) - r.parse::<Decimal>().unwrap()
+    let c = captured_total(db, order).await.unwrap();
+    c - Order::find(Id::new(order), db).await.unwrap().refunded_total
 }
 
 pub async fn s26(db: &Db) -> Value {
@@ -747,39 +722,39 @@ pub async fn s27(db: &Db) -> Value {
     let r: R<(String, Decimal, Vec<Value>)> = db
         .transaction_with(retry(), async |tx| {
             let (status, refunded) = refund_tx(tx, 4, rest).await?;
-            let lines = raw::query::<(i64, String, i64)>(
-                "SELECT variant_id, sku, quantity FROM line_items WHERE order_id = 4 AND variant_id IS NOT NULL ORDER BY id",
+            let lines = LineItem::filter(
+                LineItem::order_id.eq(Id::new(4)) & LineItem::variant_id.is_not_null(),
             )
+            .order_by(LineItem::id.asc())
             .all(tx)
             .await?;
             let mut restocked = Vec::new();
-            for (variant, sku, qty) in lines {
-                let Some((level, wh)) = raw::query::<(i64, String)>(
-                    "SELECT il.id, w.code FROM inventory_levels il JOIN warehouses w ON w.id = il.warehouse_id \
-                     WHERE il.variant_id = ? AND w.active = 1 ORDER BY w.priority, il.warehouse_id LIMIT 1",
-                )
-                .bind(variant)
-                .first(tx)
-                .await?
+            for li in lines {
+                let Some(variant) = li.variant_id else { continue };
+                let Some((level, wh)) = InventoryLevel::query()
+                    .join(InventoryLevel::warehouse)
+                    .filter(InventoryLevel::variant_id.eq(variant) & Warehouse::active.eq(true))
+                    .order_by((Warehouse::priority.asc(), InventoryLevel::warehouse_id.asc()))
+                    .select((InventoryLevel::id, Warehouse::code))
+                    .first(tx)
+                    .await?
                 else {
                     continue;
                 };
-                raw::execute(
-                    "INSERT INTO stock_movements (inventory_level_id, delta, reason, order_id, note, created_at) \
-                     VALUES (?, ?, 'return', 4, NULL, ?)",
-                )
-                .bind(level)
-                .bind(qty)
-                .bind(nows())
-                .run(tx)
-                .await?;
-                raw::execute("UPDATE inventory_levels SET on_hand = on_hand + ?, updated_at = ? WHERE id = ?")
-                    .bind(qty)
-                    .bind(nows())
-                    .bind(level)
-                    .run(tx)
+                StockMovement::new()
+                    .inventory_level_id(level)
+                    .delta(li.quantity)
+                    .reason("return".to_string())
+                    .order_id(Some(Id::new(4)))
+                    .note(None)
+                    .create(tx)
                     .await?;
-                restocked.push(json!({"sku": sku, "warehouse": wh, "quantity": qty}));
+                InventoryLevel::filter(InventoryLevel::id.eq(level))
+                    .change()
+                    .on_hand(InventoryLevel::on_hand + li.quantity)
+                    .update_all(tx)
+                    .await?;
+                restocked.push(json!({"sku": li.sku, "warehouse": wh, "quantity": i64::from(li.quantity)}));
             }
             Ok((status, refunded, restocked))
         })
@@ -792,60 +767,56 @@ pub async fn s27(db: &Db) -> Value {
 
 /// Outstanding reservation of the order per level, by level id: (level, sku, warehouse, quantity).
 async fn outstanding<E: Executor>(tx: &E, order: i64) -> R<Vec<(i64, String, String, i64)>> {
-    Ok(raw::query::<(i64, String, String, i64)>(
-        "SELECT il.id, v.sku, w.code, CAST(SUM(CASE WHEN mv.reason IN ('reserve','release') THEN mv.delta ELSE 0 END) AS INTEGER) \
-         FROM stock_movements mv JOIN inventory_levels il ON il.id = mv.inventory_level_id \
-         JOIN variants v ON v.id = il.variant_id JOIN warehouses w ON w.id = il.warehouse_id \
-         WHERE mv.order_id = ? GROUP BY il.id, v.sku, w.code \
-         HAVING SUM(CASE WHEN mv.reason IN ('reserve','release') THEN mv.delta ELSE 0 END) > 0 ORDER BY il.id",
-    )
-    .bind(order)
-    .all(tx)
-    .await?)
+    let net = || {
+        sum(case()
+            .when(StockMovement::reason.in_list(["reserve".to_string(), "release".to_string()]), StockMovement::delta)
+            .otherwise(0))
+    };
+    let rows = StockMovement::query()
+        .join(StockMovement::inventory_level)
+        .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
+        .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
+        .filter(StockMovement::order_id.eq(Id::new(order)))
+        .group_by((InventoryLevel::id, Variant::sku, Warehouse::code))
+        .having(net().gt(0))
+        .select((InventoryLevel::id, Variant::sku, Warehouse::code, net()))
+        .order_by(InventoryLevel::id.asc())
+        .all(tx)
+        .await?;
+    Ok(rows.into_iter().map(|(l, s, w, q)| (*l.get(), s, w, q.map_or(0, i64::from))).collect())
 }
 
 async fn movement<E: Primary>(tx: &E, level: i64, delta: i64, reason: &str, order: i64) -> R<()> {
-    raw::execute(
-        "INSERT INTO stock_movements (inventory_level_id, delta, reason, order_id, note, created_at) \
-         VALUES (?, ?, ?, ?, NULL, ?)",
-    )
-    .bind(level)
-    .bind(delta)
-    .bind(reason.to_string())
-    .bind(order)
-    .bind(nows())
-    .run(tx)
-    .await?;
+    StockMovement::new()
+        .inventory_level_id(Id::new(level))
+        .delta(delta as i32)
+        .reason(reason.to_string())
+        .order_id(Some(Id::new(order)))
+        .note(None)
+        .create(tx)
+        .await?;
     Ok(())
 }
 
 /// The cancellation of commerce.28 inside `tx`.
 async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
-    let (status, total, customer) = raw::query::<(String, Decimal, Option<i64>)>(
-        "SELECT status, total, customer_id FROM orders WHERE id = ?",
-    )
-    .bind(order)
-    .one(tx)
-    .await?;
-    if status != "pending" {
+    let o = Order::find(Id::new(order), tx).await?;
+    if o.status != "pending" {
         return Err(Fail::Validation);
     }
-    raw::execute(
-        "UPDATE orders SET status = 'cancelled', cancelled_at = ?, lock_version = lock_version + 1, updated_at = ? WHERE id = ?",
-    )
-    .bind(nows())
-    .bind(nows())
-    .bind(order)
-    .run(tx)
-    .await?;
+    let (total, customer) = (o.total, o.customer_id);
+    o.change()
+        .status("cancelled".to_string())
+        .cancelled_at(Some(now_ts()))
+        .update(tx)
+        .await?;
     let mut released = Vec::new();
     for (level, sku, wh, q) in outstanding(tx, order).await? {
         movement(tx, level, -q, "release", order).await?;
-        raw::execute("UPDATE inventory_levels SET reserved = reserved - ?, updated_at = ? WHERE id = ?")
-            .bind(q)
-            .bind(nows())
-            .bind(level)
-            .run(tx)
+        InventoryLevel::filter(InventoryLevel::id.eq(Id::new(level)))
+            .change()
+            .reserved(InventoryLevel::reserved - q as i32)
+            .update_all(tx)
             .await?;
         released.push(json!({"sku": sku, "warehouse": wh, "quantity": q}));
     }
@@ -853,9 +824,10 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
         insert_payment(tx, order, "void", total, &gateway, None, Some(auth)).await?;
     }
     if let Some(c) = customer {
-        raw::execute("UPDATE customers SET orders_count = orders_count - 1 WHERE id = ?")
-            .bind(c)
-            .run(tx)
+        Customer::filter(Customer::id.eq(c))
+            .change()
+            .orders_count(Customer::orders_count - 1)
+            .update_all(tx)
             .await?;
     }
     Ok(released)
@@ -865,11 +837,7 @@ pub async fn s28(db: &Db) -> Value {
     let r: R<Vec<Value>> = db.transaction_with(retry(), async |tx| cancel_tx(tx, 1).await).await;
     match r {
         Ok(released) => {
-            let status = raw::query::<(String,)>("SELECT status FROM orders WHERE id = 1")
-                .one(db)
-                .await
-                .unwrap()
-                .0;
+            let status = Order::find(Id::new(1), db).await.unwrap().status;
             json!({"status": status, "released": released})
         }
         Err(e) => e.json(),
@@ -892,22 +860,15 @@ pub async fn s30(db: &Db) -> Value {
                 movement(tx, level, -q, "ship", 2).await?;
                 movement(tx, level, -q, "release", 2).await?;
                 movements += 2;
-                raw::execute(
-                    "UPDATE inventory_levels SET on_hand = on_hand - ?, reserved = reserved - ?, updated_at = ? WHERE id = ?",
-                )
-                .bind(q)
-                .bind(q)
-                .bind(nows())
-                .bind(level)
-                .run(tx)
-                .await?;
+                InventoryLevel::filter(InventoryLevel::id.eq(Id::new(level)))
+                    .change()
+                    .on_hand(InventoryLevel::on_hand - q as i32)
+                    .reserved(InventoryLevel::reserved - q as i32)
+                    .update_all(tx)
+                    .await?;
             }
-            raw::execute(
-                "UPDATE orders SET status = 'fulfilled', lock_version = lock_version + 1, updated_at = ? WHERE id = 2",
-            )
-            .bind(nows())
-            .run(tx)
-            .await?;
+            let o = Order::find(Id::new(2), tx).await?;
+            o.change().status("fulfilled".to_string()).update(tx).await?;
             Ok(movements)
         })
         .await;
