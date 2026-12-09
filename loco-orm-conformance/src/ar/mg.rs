@@ -44,3 +44,25 @@ pub struct Reminder {
     pub remind_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(Reminder);
+
+/// `new_isolated_reminder_class` with no prefix or suffix: the model names `reminders`
+/// (`proper_table_name(reminder_class)`, migration_test L848 and L850).
+pub mod pm_reminder_plain {
+    use loco_orm::prelude::*;
+
+    #[model]
+    pub struct Reminder {
+        pub id: Id<Reminder>,
+    }
+}
+
+/// The same class with its own `table_name_prefix = "prefix_"` and `table_name_suffix = "_suffix"`
+/// (L858): the model's affixes, not `ActiveRecord::Base`'s, name its table.
+pub mod pm_reminder_affixed {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "prefix_", table_suffix = "_suffix")]
+    pub struct Reminder {
+        pub id: Id<Reminder>,
+    }
+}

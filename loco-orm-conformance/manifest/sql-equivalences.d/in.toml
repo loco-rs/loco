@@ -29,3 +29,35 @@ dialect = "postgres"
 reason = "star-vs-columns+redundant-parentheses"
 rails = 'SELECT "price_estimates".* FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND "treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3 /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'
 loco = 'SELECT "price_estimates"."id", "price_estimates"."estimate_of_type", "price_estimates"."estimate_of_id", "price_estimates"."price", "price_estimates"."currency" FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND ("treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3) /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'
+
+[[equivalent]]
+test = "associations__join_model__test_has_many"
+key = "L29"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "authors".* FROM "authors" WHERE "authors"."id" = ? LIMIT ?'
+loco = 'SELECT "authors"."id", "authors"."name", "authors"."author_address_id", "authors"."author_address_extra_id", "authors"."organization_id", "authors"."owned_essay_id", "authors"."published_author_id" FROM "authors" WHERE "authors"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__join_model__test_has_many"
+key = "L29"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "categories".* FROM "categories" WHERE "categories"."id" = ? LIMIT ?'
+loco = 'SELECT "categories"."id", "categories"."name", "categories"."type", "categories"."categorizations_count" FROM "categories" WHERE "categories"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__join_model__test_has_many"
+key = "L29"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "authors".* FROM "authors" WHERE "authors"."id" = $1 LIMIT $2'
+loco = 'SELECT "authors"."id", "authors"."name", "authors"."author_address_id", "authors"."author_address_extra_id", "authors"."organization_id", "authors"."owned_essay_id", "authors"."published_author_id" FROM "authors" WHERE "authors"."id" = $1 LIMIT $2'
+
+[[equivalent]]
+test = "associations__join_model__test_has_many"
+key = "L29"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "categories".* FROM "categories" WHERE "categories"."id" = $1 LIMIT $2'
+loco = 'SELECT "categories"."id", "categories"."name", "categories"."type", "categories"."categorizations_count" FROM "categories" WHERE "categories"."id" = $1 LIMIT $2'
