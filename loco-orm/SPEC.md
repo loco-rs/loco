@@ -2330,7 +2330,10 @@ PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Uns
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
-(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
+is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
+statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
+outcome is unknown; `StatementTimeout { by: Client }` is not used, because a silent peer is a lost connection, not a slow
+statement) and discards the connection. `Query::timeout` (per-query override) is not built (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 
