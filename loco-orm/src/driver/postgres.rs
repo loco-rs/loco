@@ -13,7 +13,10 @@ use crate::types::{
     Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
 };
 
-pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
+pub(super) async fn connect(
+    config: &PoolConfig,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<sqlx::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
     let mut startup = vec![
@@ -26,11 +29,35 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
+    for (name, _) in &config.session_variables {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return Err(Error::Configuration(format!(
+                "session variable name `{name}` must be letters, digits, `_` or `.`"
+            )));
+        }
+    }
+    let variables = config.session_variables.clone();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
         .options(startup);
     PgPoolOptions::new()
+        .after_connect(move |conn, _meta| {
+            let variables = variables.clone();
+            Box::pin(async move {
+                for (name, rhs) in &variables {
+                    let sql = format!("SET {name} TO {rhs}");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *conn)
+                        .await?;
+                }
+                Ok(())
+            })
+        })
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
         .before_acquire(|conn, meta| {
@@ -47,6 +74,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
         .after_release({
             let limit = config.client_timeout;
             move |conn, _meta| {
+                let lost = lost.clone();
                 Box::pin(async move {
                     use sqlx::Connection as _;
                     // With a client deadline a connection returned mid-statement may be on a
@@ -54,7 +82,10 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
                     let Some(d) = limit else { return Ok(true) };
                     match tokio::time::timeout(d, conn.ping()).await {
                         Ok(Ok(())) => Ok(true),
-                        _ => Err(sqlx::Error::PoolTimedOut),
+                        _ => {
+                            lost.store(true, std::sync::atomic::Ordering::Release);
+                            Err(sqlx::Error::PoolTimedOut)
+                        }
                     }
                 })
             }
@@ -66,6 +97,27 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
         .connect_with(options)
         .await
         .map_err(|e| translate(e, Dialect::Postgres))
+}
+
+/// A text parameter the server types from context (parameter type OID 0).
+struct Untyped(String);
+
+impl sqlx::Type<sqlx::Postgres> for Untyped {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
+    }
+    fn compatible(_: &sqlx::postgres::PgTypeInfo) -> bool {
+        true
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+    }
 }
 
 type Query =
@@ -91,6 +143,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Pg(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -107,6 +160,10 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
+            // `text` it is compared with the column's blanks stripped and never matches; sent
+            // untyped, the server takes the column's own type (`bpchar` ignores the padding).
+            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(v),
@@ -120,6 +177,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
+            Bind::Pg(..) => {
+                return Err(Error::Configuration(
+                    "a PostgreSQL value reached the driver without its cast".to_owned(),
+                ))
+            }
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
@@ -177,6 +239,46 @@ where
         .collect())
 }
 
+/// Column names and types per table, read for `COPY` (D767).
+#[derive(Default, Debug)]
+pub struct TypeCache(
+    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<Vec<(String, String)>>>>,
+);
+
+impl TypeCache {
+    fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(table)
+            .cloned()
+    }
+
+    fn put(
+        &self,
+        table: &str,
+        types: Vec<(String, String)>,
+    ) -> std::sync::Arc<Vec<(String, String)>> {
+        let types = std::sync::Arc::new(types);
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(table.to_owned(), types.clone());
+        types
+    }
+
+    fn forget(&self, table: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(table);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+}
+
 /// The copy `statement` should be sent as, when it is a plain multi-row `INSERT` of at
 /// least `copy_at` rows (see `copy.rs`).
 pub(super) fn copy_plan(
@@ -194,16 +296,24 @@ pub(super) async fn copy_or_run(
     conn: &mut sqlx::PgConnection,
     plan: super::copy::Plan,
     statement: Statement,
+    cfg: &super::PgOpts,
 ) -> Result<u64> {
     let fail = |e| translate(e, Dialect::Postgres);
-    let types: Vec<(String, String)> = sqlx::query_as(
-        "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
-         WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
-    )
-    .bind(&plan.table)
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(fail)?;
+    let cached = cfg.types.get(&plan.table);
+    let types: std::sync::Arc<Vec<(String, String)>> = match cached {
+        Some(types) => types,
+        None => {
+            let read: Vec<(String, String)> = sqlx::query_as(
+                "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+                 WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+            )
+            .bind(&plan.table)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(fail)?;
+            cfg.types.put(&plan.table, read)
+        }
+    };
     let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
         let column = &plan.columns[i % plan.width];
         types
@@ -214,8 +324,15 @@ pub(super) async fn copy_or_run(
     if matches {
         if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
             let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
-            copy.send(data).await.map_err(fail)?;
-            return copy.finish().await.map_err(fail);
+            let sent = match copy.send(data).await {
+                Ok(_) => copy.finish().await,
+                Err(e) => Err(e),
+            };
+            if sent.is_err() {
+                // A table changed outside a migration: read its types afresh next time.
+                cfg.types.forget(&plan.table);
+            }
+            return sent.map_err(fail);
         }
     }
     let done = prepare(statement)?
@@ -292,6 +409,17 @@ exact! {
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
 /// coder: JSON`), which is parsed (D240).
+/// The column's bytes in PostgreSQL's binary format, for a type parsed in `pg` (D960).
+pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
+    use sqlx::ValueRef;
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
+    Ok(Some(bytes.to_vec()))
+}
+
 pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
     match row.try_get::<Option<serde_json::Value>, _>(index) {
         Ok(value) => Ok(value),

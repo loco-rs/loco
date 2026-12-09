@@ -1,0 +1,208 @@
+//! `DatabaseUrl`: a connection URL as typed parts (unit ST, D1001).
+//!
+//! Rails resolves `DATABASE_URL` / `url:` into a hash and merges it over the explicit keys of a
+//! configuration. Here the parts are fields, the adapter is an enum (an unknown scheme is an
+//! `Error::Configuration`, not a late `AdapterNotFound`), and the merge is a method: the URL
+//! wins over the explicit fields, and fields the URL leaves out keep their explicit value.
+
+use crate::error::{Error, Result};
+use crate::exec::Dialect;
+
+/// A parsed connection URL.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DatabaseUrl {
+    /// The adapter named by the scheme (`postgres`, `postgresql` or `sqlite`, `sqlite3`).
+    pub dialect: Option<Dialect>,
+    /// Host (`None` when the URL has no authority, as `sqlite:foo`).
+    pub host: Option<String>,
+    /// Port.
+    pub port: Option<u16>,
+    /// User name, percent-decoded.
+    pub user: Option<String>,
+    /// Password, percent-decoded.
+    pub password: Option<String>,
+    /// Database name (Postgres) or file path (SQLite; `:memory:` for in-memory).
+    pub database: Option<String>,
+    /// Query parameters, in order, percent-decoded. `user`, `password` and `dbname` set the
+    /// matching field instead of being listed here.
+    pub params: Vec<(String, String)>,
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+                if let Some(v) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                    out.push(v);
+                    i += 3;
+                    continue;
+                }
+                out.push(b'%');
+                i += 1;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn bad(message: impl Into<String>) -> Error {
+    Error::Configuration(message.into())
+}
+
+impl DatabaseUrl {
+    /// Parse `scheme://user:pass@host:port/database?key=value&..`, or the SQLite forms
+    /// `sqlite3:///abs`, `sqlite3:/abs`, `sqlite3:rel`, `sqlite3::memory:`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a missing scheme, an unknown adapter or a bad port.
+    pub fn parse(url: &str) -> Result<Self> {
+        let (scheme, rest) = url
+            .split_once(':')
+            .filter(|(s, _)| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric()))
+            .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
+        let dialect = match scheme {
+            "postgres" | "postgresql" => Dialect::Postgres,
+            "sqlite" | "sqlite3" => Dialect::Sqlite,
+            other => {
+                return Err(bad(format!(
+                    "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
+                )))
+            }
+        };
+        let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));
+        let mut out = Self {
+            dialect: Some(dialect),
+            ..Self::default()
+        };
+        if dialect == Dialect::Sqlite {
+            let path = rest.strip_prefix("//").map_or(rest, |p| p);
+            out.database = (!path.is_empty()).then(|| decode(path));
+        } else if let Some(authority_and_path) = rest.strip_prefix("//") {
+            let (authority, path) = authority_and_path
+                .split_once('/')
+                .map_or((authority_and_path, ""), |(a, p)| (a, p));
+            let (userinfo, hostport) = authority
+                .rsplit_once('@')
+                .map_or((None, authority), |(u, h)| (Some(u), h));
+            if let Some(info) = userinfo {
+                let (user, password) = info
+                    .split_once(':')
+                    .map_or((info, None), |(u, p)| (u, Some(p)));
+                out.user = (!user.is_empty()).then(|| decode(user));
+                out.password = password.map(decode);
+            }
+            let (host, port) = hostport
+                .rsplit_once(':')
+                .map_or((hostport, None), |(h, p)| (h, Some(p)));
+            out.host = (!host.is_empty()).then(|| decode(host));
+            if let Some(port) = port {
+                out.port = Some(
+                    port.parse()
+                        .map_err(|_| bad(format!("`{port}` is not a port number")))?,
+                );
+            }
+            out.database = (!path.is_empty()).then(|| decode(path));
+        } else {
+            out.database = (!rest.is_empty()).then(|| decode(rest));
+        }
+        for pair in query.split('&').filter(|p| !p.is_empty()) {
+            let (key, value) = pair.split_once('=').map_or((pair, ""), |(k, v)| (k, v));
+            let (key, value) = (decode(key), decode(value));
+            match key.as_str() {
+                "user" => out.user = Some(value),
+                "password" => out.password = Some(value),
+                "dbname" => out.database = Some(value),
+                _ => out.params.push((key, value)),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Lay this URL over `base`: every part the URL has replaces the base's, every part it
+    /// leaves out keeps the base's (Rails: the `url` key beats `host`, `adapter`, ..).
+    #[must_use]
+    pub fn over(self, mut base: Self) -> Self {
+        if self.dialect.is_some() {
+            base.dialect = self.dialect;
+        }
+        base.host = self.host.or(base.host);
+        base.port = self.port.or(base.port);
+        base.user = self.user.or(base.user);
+        base.password = self.password.or(base.password);
+        base.database = self.database.or(base.database);
+        for (key, value) in self.params {
+            base.params.retain(|(k, _)| *k != key);
+            base.params.push((key, value));
+        }
+        base
+    }
+
+    /// The value of query parameter `key`.
+    #[must_use]
+    pub fn param(&self, key: &str) -> Option<&str> {
+        self.params
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// The per-environment connection settings of an application, and how one environment's
+/// effective settings are resolved (Rails `DatabaseConfigurations` with `DATABASE_URL`).
+///
+/// The environment variable is not read here (no ambient state): the caller passes the URL it
+/// found, as a value, to `resolve`.
+#[derive(Clone, Debug, Default)]
+pub struct DatabaseConfigs {
+    envs: Vec<(String, DatabaseUrl)>,
+}
+
+impl DatabaseConfigs {
+    /// An empty set.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The settings of environment `name`, replacing an earlier entry of that name.
+    #[must_use]
+    pub fn env(mut self, name: &str, config: DatabaseUrl) -> Self {
+        self.envs.retain(|(n, _)| n != name);
+        self.envs.push((name.to_owned(), config));
+        self
+    }
+
+    /// The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or
+    /// a `url:` key) laid over them. An environment with no entry resolves to the URL alone.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `url` does not parse, or when neither an entry nor a URL
+    /// exists for `name`.
+    pub fn resolve(&self, name: &str, url: Option<&str>) -> Result<DatabaseUrl> {
+        let base = self
+            .envs
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, c)| c.clone());
+        match (base, url) {
+            (Some(base), Some(url)) => Ok(DatabaseUrl::parse(url)?.over(base)),
+            (Some(base), None) => Ok(base),
+            (None, Some(url)) => DatabaseUrl::parse(url),
+            (None, None) => Err(bad(format!(
+                "no database configuration for environment `{name}`"
+            ))),
+        }
+    }
+}

@@ -372,21 +372,21 @@ Classes:
 
 | Step | Name | Class | Loco API |
 |---|---|:-:|---|
-| L01 | `find_customer_padded_key` | A | `Customer::find(db, "ACME")`; `char(n)` key padded on bind, trimmed on read (9.3) |
+| L01 | `find_customer_padded_key` | A | `Customer::find("ACME", db)` with `#[column(char = 8)]` (D788): the key is padded on bind, trimmed on read; `tests/sr_char.rs` |
 | L02 | `find_customer_missing` | A | `Error::NotFound` |
 | L03 | `wide_row_read` | A | `Customer::find`; 120 `#[column(name = "..")]` fields |
 | L04 | `customers_by_state` | A | `filter(status.eq("A")).group_by(state)` + `count()` |
-| L05 | `city_trimmed_equality` | A | `filter(city.eq("SPRINGFIELD"))`; `char(n)` compares trimmed (9.3), or `rtrim(city)` explicitly |
+| L05 | `city_trimmed_equality` | A | `filter(city.eq("SPRINGFIELD"))`; a `char = N` column pads the value it compares (D788), or `rtrim(city)` explicitly |
 | L06 | `order_with_lines` | A | `Order::all().with(lines.order_by(line_no)).find(db, 100001)`; `#[model(table = "order")]`, identifiers always quoted |
 | L07 | `cash_sales_2025` | A | `filter(cust_no.is_null() & order_date.between(..)).select((count(), coalesce(sum(total), 0)))` |
-| L08 | `recent_orders_with_customer` | A | `.left_join(customer).select((order_no, order_date, customer::custname))`; join on a `char` key compares trimmed |
+| L08 | `recent_orders_with_customer` | A | `.left_join(customer).select((order_no, order_date, customer::custname))`; join on a `char = N` key compares padded (D788) |
 | L09 | `order_matrix_reserved` | A | `group_by((r#type, status))` + `count()`; reserved names are plain quoted columns |
 | L10 | `desc_contains_literal_percent` | A | `desc.contains("50%")` |
 | L11 | `stock_by_triple` | A | `Stock::find(db, (item, whse, bin))`: composite key |
 | L12 | `stock_by_triple_list` | A | `filter((itemno, whse, bin).in_list(keys))` (row-value IN; OR-of-ANDs where the dialect lacks it) |
-| L13 | `group_subtree_items` | A | `group.descendants().include_self()` ids, then `Item::all().filter(group.in_query(..) & active)` |
-| L14 | `group_path` | A | `group.ancestors().include_self().all`, reversed |
-| L15 | `rep_hierarchy` | A | `rep.descendants().all` with depth |
+| L13 | `group_subtree_items` | A | `Query::<Group>::descendants_of(Group::code, Group::parent, root)` as `Item::group_code.in_query(..)` (D787) |
+| L14 | `group_path` | A | `Query::<Group>::ancestors_of(..)` (D787), reversed |
+| L15 | `rep_hierarchy` | A | `descendants_of(SalesRep::rep_code, SalesRep::manager, root)`, depth read off the parent links (D787) |
 | L16 | `customers_without_orders` | A | `filter(orders.none())` (NOT EXISTS) |
 | L17 | `view_over_credit` | A | `#[model(view, table = "V_CUST_OPEN")]`; `filter(open_total.gt(credlim))`, column-to-column comparison |
 | L18 | `view_single` | A | `CustOpen::all().filter(custno.eq("ACME")).one` |
@@ -397,7 +397,7 @@ Classes:
 | L23 | `customer_prices` | A | typed reads of list price and discount; rounding in application with `Decimal` |
 | L24 | `distinct_states` | A | `select(state).distinct().order_by(state)` |
 | L25 | `items_by_group_nulls_first` | A | `group_by(group).order_by(group.asc().nulls_first())` |
-| L26 | `late_shipments_2025` | G | G2: date difference in days has no typed expression; today computed in application (allowed by the step) or `Cond::raw` |
+| L26 | `late_shipments_2025` | A | `days_between(Order::ship_date, Order::order_date).gt(14)` in the filter (D786) |
 | L27 | `rep_sales_ytd` | A | `Rep` left join customers, `sum(sls01 + sls02)`, `coalesce(.., 0)` |
 | L28 | `create_order_with_counter` | A | `transaction`: `NextNum::all().for_update().find("ORDER")`, `change().value(v + 1).update`, `Order::new()..create` |
 | L29 | `add_line_next_number` | A | `select(max(line_no)).scalar` in a transaction, `create`, order total `update` |
@@ -414,7 +414,7 @@ Classes:
 | L40 | `user_login` | A | `#[model(table = "user")]`; `change().last_login(today).update`; `count` |
 | L41 | `update_one_wide_column` | A | `change().bal03(..).udf17(..).update`: only the two changed columns are in the SET list |
 | L42 | `counter_race` | A | L28 on eight tasks; the counter row lock serialises (SQLite: `immediate()`) |
-| L43 | `stock_transfer_race` | A | `transaction_with(..retry..)`; `Error::Deadlock` retried |
+| L43 | `stock_transfer_race` | A | `transaction_with(TxOptions::new().retry(..), ..)`; a real PostgreSQL deadlock (`tests/sr_deadlock.rs`, D789) aborts one transfer with `Error::Deadlock` and the retry lands it. SQLite has no row locks: dialect skip, the corpus step runs the two transfers back to back |
 
 ## messaging
 

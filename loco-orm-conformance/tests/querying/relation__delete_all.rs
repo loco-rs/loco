@@ -109,6 +109,27 @@ async fn relation__delete_all__test_delete_all() {
 }
 
 #[tokio::test]
+async fn relation__delete_all__test_delete_all_with_index_hint() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Author.where(name: "David").from("#{Author.quoted_table_name} /*! USE INDEX (PRIMARY) */")`.
+    let hinted = || davids().from_raw("\"authors\" /*! USE INDEX (PRIMARY) */");
+    // `assert_difference("Author.count", -1) { davids.delete_all }`: a `DELETE` has no `FROM`
+    // to hint, so the verbatim source is left out of it.
+    let (done, sql) = capture(async {
+        let before = RqAuthor::query().count(&tx).await?;
+        let deleted = hinted().delete_all(&tx).await?;
+        let after = RqAuthor::query().count(&tx).await?;
+        Ok::<_, loco_orm::Error>((before, deleted, after))
+    })
+    .await;
+    let (before, deleted, after) = done.unwrap();
+    expect_eq("deleted", &n(deleted), &1);
+    check("L52", &(after - before));
+    check_sql("L52", &sql);
+}
+
+#[tokio::test]
 async fn relation__delete_all__test_delete_all_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

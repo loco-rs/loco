@@ -247,6 +247,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
             LogicalType::Uuid => ty == "uuid",
             LogicalType::Json => matches!(ty.as_str(), "json" | "jsonb"),
             LogicalType::Array(_) => ty == "array",
+            LogicalType::Pg(kind) => kind.reflects(&ty),
         };
     }
     // SQLite stores by affinity; the declared type is checked by family.
@@ -263,6 +264,6 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
         LogicalType::Time => has(&["time", "text"]),
         LogicalType::Uuid => has(&["uuid", "char", "text", "blob"]),
         LogicalType::Json => has(&["json", "text"]),
-        LogicalType::Array(_) => false,
+        LogicalType::Array(_) | LogicalType::Pg(_) => false,
     }
 }

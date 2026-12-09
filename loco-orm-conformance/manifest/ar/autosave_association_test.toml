@@ -439,9 +439,9 @@ area = "associations"
 ruby = "test_build_and_then_save_parent_should_not_reload_target"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R01)"
-decision = "D164"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D858"
+tags = ["was:na(R18)", "was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_validation_does_not_validate_stale_association_target"
@@ -484,8 +484,8 @@ ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
 status = "na(R01)"
-decision = "D164"
-tags = ["was:na(R01)", "t1e:was:port"]
+decision = "D724"
+tags = ["was:na(R01)", "t1e:was:port", "spec:D724"]
 
 [[test]]
 id = "autosave_association__test_invalid_adding_with_nested_attributes"
@@ -1223,7 +1223,8 @@ ruby = "test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "na(R01)"
-decision = "D164"
+decision = "D724"
+tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_habtm"
@@ -1758,8 +1759,8 @@ ruby = "test_should_not_load_the_associated_models_if_they_were_not_loaded_yet"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
 status = "na(R01)"
-decision = "D164"
-tags = ["was:na(R01)", "t1e:was:port"]
+decision = "D724"
+tags = ["was:na(R01)", "t1e:was:port", "spec:D724"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_associations"

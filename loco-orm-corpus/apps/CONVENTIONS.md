@@ -190,7 +190,7 @@ Copy `apps/ledger` and replace its content. Layout: `apps/<app>/{SPEC.md,invaria
 4. `src/steps.rs`: `ALL: &[(&str, Step)]`, one fn per SPEC step returning the `value` JSON of CONVENTIONS section 3.
 5. `ruby/run.rb`: the same steps with ActiveRecord, `STEPS["Gnn"] = lambda`, one `{step,value}` line each. No AR migrations, no writes under `oracle/`, no recorded traces (D586).
 6. Check: `cargo build -p loco-orm-corpus && python3 loco-orm-corpus/scripts/corpus_diff.py <app> [--steps G01,..]`. Exit 0 means step lines and the table dump agree. Any DIFF is classified (Loco defect, Ruby error, spec ambiguity, intentional divergence with a decision id) and recorded in a D-numbered doc.
-7. Binary contract: `<app> setup <db>` (migrate and seed), `<app> run <db> [steps]`. SQLite only until the PG tier is added to corpus_diff.
+7. Binary contract: `<app> setup <db>` (migrate and seed), `<app> run <db> [steps]`. PG tier (D647): `<app> schema <pg-url>` runs migrations only, `run` and `ruby/run.rb` accept a `postgres…` URL (Ruby via `scripts/ar_connect.rb`); `corpus_diff <app> --pg ADMIN_URL` drives it.
 
 ### 13.1 Fan-out lessons (ledger, 15 of 43 steps agreeing, D864)
 

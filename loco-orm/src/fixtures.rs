@@ -1,0 +1,1355 @@
+//! Fixtures (D802): named rows loaded from YAML, one file per table, with Rails' rules.
+//!
+//! ```yaml
+//! # authors.yml
+//! DEFAULTS:
+//!   active: true
+//! david:
+//!   name: David
+//! mary:
+//!   name: Mary
+//!   active: false
+//!
+//! # posts.yml
+//! welcome:
+//!   title: Welcome from $LABEL
+//!   author: david        # the belongs_to's name; written as `author_id`
+//! ```
+//!
+//! ```ignore
+//! let fx = Fixtures::new()
+//!     .table::<Author>(include_str!("fixtures/authors.yml"))?
+//!     .table::<Post>(include_str!("fixtures/posts.yml"))?
+//!     .refer(Post::author);
+//! let tx = db.begin().await?;           // rolled back when dropped: the test's rollback
+//! fx.load(&tx).await?;
+//! let david: Author = fx.get("david", &tx).await?;
+//! ```
+//!
+//! What it does, as `ActiveRecord::FixtureSet` does:
+//!
+//! * a row's id is [`identify`] of its label (`crc32(label) % (2^30 - 1)`) when the YAML gives
+//!   none, so two fixture files can name each other without knowing a number;
+//! * `refer(Post::author)` makes the key `author` a *label reference*: its value is a label and
+//!   the loader writes `author_id = identify(label)`;
+//! * `DEFAULTS` is merged under every row; `$LABEL` in a string is the row's label (there is no
+//!   ERB: a `<% %>` in a value is an error, not text);
+//! * `created_at` / `updated_at` (every managed timestamp column) default to the load's clock;
+//! * every value is read as its column's type, so a bad one is an error naming the table, label
+//!   and column, before anything is written. A key that is no column is an error too.
+//!
+//! The loader writes with plain `INSERT`s through the connection it is given. Pass a
+//! [`Transaction`](crate::Transaction) and dropping it rolls the fixtures back, which is how a
+//! test starts from a clean database each time.
+use std::collections::BTreeMap;
+
+use serde_yaml::Value as Yaml;
+
+use crate::ast::Statement;
+use crate::error::{Error, Result};
+use crate::exec::{Dialect, Executor, Primary};
+use crate::load::{foreign_key_columns, Relation};
+use crate::model::{ColumnInfo, Keyed, Model, Morph};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, Timestamp};
+
+/// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
+const MAX_ID: u32 = (1 << 30) - 1;
+
+/// The id Rails gives a fixture with this label: `Zlib.crc32(label) % (2^30 - 1)`.
+#[must_use]
+pub fn identify(label: &str) -> i64 {
+    i64::from(crc32(label.as_bytes()) % MAX_ID)
+}
+
+/// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
+async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<String>> {
+    let sql = match db.dialect() {
+        Dialect::Postgres => format!(
+            "SELECT column_name::text FROM information_schema.columns \
+             WHERE table_schema = current_schema() AND table_name = '{table}'"
+        ),
+        _ => format!("SELECT name FROM pragma_table_info('{table}')"),
+    };
+    let mut found = Vec::new();
+    for row in &db.__fetch(plain(&sql)).await? {
+        if let Some(name) = row.get_string(0)? {
+            if matches!(
+                name.as_str(),
+                "created_at" | "updated_at" | "created_on" | "updated_on"
+            ) {
+                found.push(name);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The ids Rails gives a fixture with a composite primary key of `width` columns:
+/// `(identify(label) << i) % MAX_ID` for the i-th key column (`ActiveRecord::FixtureSet.composite_identify`).
+#[must_use]
+pub fn composite_identify(label: &str, width: usize) -> Vec<i64> {
+    let base = identify(label);
+    (0..width)
+        .map(|i| (base << i) % i64::from(MAX_ID))
+        .collect()
+}
+
+/// The uuid Rails gives a fixture with this label for a uuid primary key
+/// (`ActiveRecord::FixtureSet.identify(label, :uuid)`): a version-5 UUID of the label in
+/// `Digest::UUID::OID_NAMESPACE`.
+#[must_use]
+pub fn identify_uuid(label: &str) -> uuid::Uuid {
+    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, label.as_bytes())
+}
+
+/// CRC-32 (IEEE), as zlib computes it.
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &byte in bytes {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            let mask = (!(crc & 1)).wrapping_add(1);
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+/// A callback `Fixtures` runs once after its load commits.
+#[derive(Clone)]
+struct CommitHook(std::sync::Arc<dyn Fn() + Send + Sync>);
+
+impl std::fmt::Debug for CommitHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CommitHook")
+    }
+}
+
+/// A set of fixture tables, built up by [`table`](Self::table) and written by
+/// [`load`](Self::load).
+#[derive(Clone, Debug, Default)]
+pub struct Fixtures {
+    tables: Vec<TableSet>,
+    now: Option<Timestamp>,
+    chunking: Chunking,
+    commit_hooks: Vec<CommitHook>,
+}
+
+#[derive(Clone, Debug)]
+struct TableSet {
+    table: &'static str,
+    model: &'static str,
+    columns: &'static [ColumnInfo],
+    created: &'static [&'static str],
+    updated: &'static [&'static str],
+    /// `#[model(record_timestamps = false)]`: the timestamp columns are not filled in.
+    record_timestamps: bool,
+    /// `(key in the YAML, column it fills)`.
+    refs: Vec<(&'static str, Vec<&'static str>)>,
+    /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
+    habtm: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
+    morphs: Vec<(&'static str, &'static str, &'static str)>,
+    /// Integer enum names: `(column, [(name, stored)])`.
+    enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
+    rows: Vec<Row>,
+}
+
+#[derive(Clone, Debug)]
+struct Row {
+    label: String,
+    values: BTreeMap<String, Yaml>,
+}
+
+impl Fixtures {
+    /// No tables yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Run `hook` once after the fixtures' transaction commits ([`load_atomic`](Self::load_atomic),
+    /// or [`load_in`](Self::load_in) when the caller's transaction does). It does not run when
+    /// the load fails or the transaction rolls back. Rails: `after_commit` callbacks of the
+    /// records a fixture load touches fire once, after the outer transaction.
+    #[must_use]
+    pub fn after_commit(mut self, hook: impl Fn() + Send + Sync + 'static) -> Self {
+        self.commit_hooks
+            .push(CommitHook(std::sync::Arc::new(hook)));
+        self
+    }
+
+    /// Load every table inside one transaction of its own, then fire the
+    /// [`after_commit`](Self::after_commit) hooks once. A failed load rolls back everything
+    /// and fires nothing.
+    pub async fn load_atomic(&self, db: &crate::exec::Db) -> Result<usize> {
+        let tx = db.begin().await?;
+        let count = self.load_in(&tx).await?;
+        tx.commit().await?;
+        Ok(count)
+    }
+
+    /// Load inside the caller's transaction; the [`after_commit`](Self::after_commit) hooks
+    /// are queued on it and run once when it commits.
+    pub async fn load_in(&self, tx: &crate::exec::Transaction<'_>) -> Result<usize> {
+        let count = self.load(tx).await?;
+        for hook in &self.commit_hooks {
+            let hook = hook.0.clone();
+            tx.after_commit(move || hook());
+        }
+        Ok(count)
+    }
+
+    /// Write at most `rows` rows per `INSERT` (see [`Chunking`]).
+    #[must_use]
+    pub fn chunk_rows(mut self, rows: usize) -> Self {
+        self.chunking.max_rows = Some(rows);
+        self
+    }
+
+    /// Keep each `INSERT` under about `bytes` (SQL text plus text values; see [`Chunking`]).
+    #[must_use]
+    pub fn chunk_bytes(mut self, bytes: usize) -> Self {
+        self.chunking.max_bytes = Some(bytes);
+        self
+    }
+
+    /// The time `created_at` and `updated_at` get (default: the connection's clock at load).
+    #[must_use]
+    pub fn at(mut self, now: Timestamp) -> Self {
+        self.now = Some(now);
+        self
+    }
+
+    /// Add `M`'s table from this YAML text: a map of label to a map of column to value. Reading
+    /// the YAML is the only thing done here; columns and values are checked at
+    /// [`load`](Self::load).
+    pub fn table<M: Model>(mut self, yaml: &str) -> Result<Self> {
+        let (rows, model_class) = parse(M::TABLE, yaml)?;
+        if let Some(class) = model_class {
+            let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
+            if last(&class) != last(M::NAME) {
+                return Err(Error::Configuration(format!(
+                    "fixtures {}: `_fixture: model_class: {class}` is not {}; the model is the type \
+                     passed to `table`",
+                    M::TABLE,
+                    M::NAME
+                )));
+            }
+        }
+        self.tables.push(TableSet {
+            table: M::TABLE,
+            model: M::NAME,
+            columns: M::COLUMNS,
+            created: M::CREATED_AT,
+            updated: M::UPDATED_AT,
+            record_timestamps: M::RECORD_TIMESTAMPS,
+            refs: Vec::new(),
+            habtm: Vec::new(),
+            morphs: Vec::new(),
+            enums: Vec::new(),
+            rows,
+        });
+        Ok(self)
+    }
+
+    /// [`table`](Self::table), reading `<dir>/<table>.yml`.
+    pub fn table_in<M: Model>(self, dir: impl AsRef<std::path::Path>) -> Result<Self> {
+        let path = dir.as_ref().join(format!("{}.yml", M::TABLE));
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+        })?;
+        self.table::<M>(&text)
+    }
+
+    /// [`table`](Self::table), reading the file at `path`, which may sit in a subdirectory
+    /// (`fixtures/blog/posts.yml`): the file name has no bearing on the table, `M` does.
+    pub fn table_file<M: Model>(self, path: impl AsRef<std::path::Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+        })?;
+        self.table::<M>(&text)
+    }
+
+    /// Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
+    /// `enum_names(Post::status_column, &[("active", Status::Active)])` lets a row say
+    /// `status: active` for the stored integer, as Rails' fixtures do for `enum`. `column` is
+    /// the column's name; an integer in the YAML still works.
+    #[must_use]
+    pub fn enum_names<E: DbIntEnum>(
+        mut self,
+        table: &'static str,
+        column: &'static str,
+        names: &[(&'static str, E)],
+    ) -> Self {
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
+        set.enums.push((
+            column,
+            names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
+        ));
+        self
+    }
+
+    /// Make the key named like the `belongs_to` `relation` a label reference: `author: david`
+    /// writes `author_id` as [`identify`]`("david")`. The relation's source model must already
+    /// be a table of the set.
+    #[must_use]
+    pub fn refer<R: Relation>(mut self, relation: R) -> Self {
+        let columns = foreign_key_columns(relation);
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == <R::Source as Model>::TABLE)
+            .unwrap_or_else(|| {
+                panic!(
+                    "fixtures: `refer({})` before `table::<{}>()`",
+                    R::NAME,
+                    <R::Source as Model>::NAME
+                )
+            });
+        assert!(
+            R::KIND == "belongs_to" && !columns.is_empty(),
+            "fixtures: `refer({})` needs a belongs_to",
+            R::NAME
+        );
+        if columns.as_slice() != [R::NAME] {
+            // A key named like its own foreign key column is a plain value (Rails ignores the
+            // association then).
+            set.refs.push((R::NAME, columns));
+        }
+        self
+    }
+
+    /// Make the YAML key `key` a polymorphic reference written `label (Type)`, as Rails'
+    /// `commentable: ann (Post)`: the id column gets [`identify`]`("ann")` and the type column
+    /// gets `Type` as written. The `#[morph_to]` field's model must already be a table of the set.
+    #[must_use]
+    pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
+        let _ = morph;
+        assert!(
+            P::ID_COLUMNS.len() == 1,
+            "fixtures: `refer_morph({key})` needs a single-column key"
+        );
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == <P::Model as Model>::TABLE)
+            .unwrap_or_else(|| {
+                panic!(
+                    "fixtures: `refer_morph({key})` before `table::<{}>()`",
+                    <P::Model as Model>::NAME
+                )
+            });
+        set.morphs.push((key, P::TYPE_COLUMN, P::ID_COLUMN));
+        self
+    }
+
+    /// Make the key named like the `has_and_belongs_to_many` `relation` a list of labels of the
+    /// target: `projects: [rails, loco]` writes one join row per label, with both ids from
+    /// [`identify`]. Rails' inline habtm fixtures; the join table needs no file of its own.
+    #[must_use]
+    pub fn habtm<R: Relation>(mut self, relation: R) -> Self {
+        let _ = relation;
+        let hops = R::hops();
+        assert!(
+            R::KIND == "has_and_belongs_to_many" && hops.len() == 2,
+            "fixtures: `habtm({})` needs a has_and_belongs_to_many",
+            R::NAME
+        );
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == <R::Source as Model>::TABLE)
+            .unwrap_or_else(|| {
+                panic!(
+                    "fixtures: `habtm({})` before `table::<{}>()`",
+                    R::NAME,
+                    <R::Source as Model>::NAME
+                )
+            });
+        set.habtm
+            .push((R::NAME, hops[0].to_table, hops[0].to_col, hops[1].from_col));
+        self
+    }
+
+    /// The labels of `M`'s table, in file order.
+    #[must_use]
+    pub fn labels<M: Model>(&self) -> Vec<&str> {
+        self.tables
+            .iter()
+            .filter(|t| t.table == M::TABLE)
+            .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
+            .collect()
+    }
+
+    /// Write every row, table by table in the order added, and return how many.
+    pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
+        let now = self.now.unwrap_or_else(|| db.now());
+        if db.dialect() == Dialect::Postgres {
+            // Inside a transaction, a deferrable key may be violated until the check below
+            // (Rails turns referential integrity off while loading); a no-op outside one.
+            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
+        }
+        let mut inserts = Vec::new();
+        for set in &self.tables {
+            for row in &set.rows {
+                inserts.push(set.insert(row, now)?);
+            }
+        }
+        let mut statements = if self.chunking.is_on() {
+            group_inserts(inserts, self.chunking, db.dialect())
+        } else {
+            inserts
+                .into_iter()
+                .map(|i| render_insert(std::slice::from_ref(&i), db.dialect()))
+                .collect()
+        };
+        let mut stamps: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for set in &self.tables {
+            for (_, join, ..) in &set.habtm {
+                if !stamps.contains_key(join) {
+                    stamps.insert(join, join_timestamp_columns(db, join).await?);
+                }
+            }
+        }
+        for set in &self.tables {
+            for row in &set.rows {
+                statements.extend(set.joins(row, db.dialect(), now, &stamps)?);
+            }
+        }
+        let count = statements.len();
+        for statement in statements {
+            db.__execute(statement).await?;
+        }
+        self.check_foreign_keys(db).await?;
+        if db.dialect() == Dialect::Postgres {
+            // Rows were written with explicit ids, so each serial sequence is moved to the
+            // largest id: the next plain insert must not collide (Rails' `reset_pk_sequence!`).
+            for set in &self.tables {
+                let keys: Vec<&ColumnInfo> = set.columns.iter().filter(|c| c.primary_key).collect();
+                let [key] = keys.as_slice() else { continue };
+                if !matches!(key.logical, LogicalType::BigInt | LogicalType::Integer) {
+                    continue;
+                }
+                let (table, column) = (set.table, key.name);
+                let sql = format!(
+                    "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
+                     (SELECT COALESCE(MAX(\"{column}\"), 1) FROM \"{table}\"), \
+                     (SELECT COUNT(*) > 0 FROM \"{table}\")) \
+                     WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
+                );
+                db.__execute(Statement {
+                    reports: Vec::new(),
+                    skip_cache: false,
+                    asynchronous: false,
+                    internal: false,
+                    label: None,
+                    sql: sql.into(),
+                    binds: Vec::new(),
+                })
+                .await?;
+            }
+        }
+        Ok(count)
+    }
+
+    /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
+    /// table before writing its fixtures). Children go first: tables in reverse order.
+    pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
+        if db.dialect() == Dialect::Postgres {
+            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
+        }
+        let mut joins: Vec<&str> = Vec::new();
+        for set in &self.tables {
+            for (_, join, ..) in &set.habtm {
+                if !joins.contains(join) {
+                    joins.push(join);
+                }
+            }
+        }
+        for join in joins {
+            db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
+                .await?;
+        }
+        for set in self.tables.iter().rev() {
+            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// After the load: every foreign key of the loaded tables must find its row, or this is a
+    /// [`ForeignKeyViolation`](Error::ForeignKeyViolation) naming the table (Rails'
+    /// `check_all_foreign_keys_valid!`).
+    async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
+        let violation = |table: String, constraint: Option<String>, message: String| {
+            Error::ForeignKeyViolation(crate::error::Violation {
+                constraint,
+                table: Some(table),
+                column: None,
+                message,
+            })
+        };
+        let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
+        match db.dialect() {
+            Dialect::Postgres => {
+                let keys = db
+                    .__fetch(plain(
+                        "SELECT con.conrelid::regclass::text, con.conname, con.confrelid::regclass::text, \
+                         (SELECT array_agg(quote_ident(a.attname) ORDER BY k.ord) \
+                            FROM unnest(con.conkey) WITH ORDINALITY k(num, ord) \
+                            JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.num), \
+                         (SELECT array_agg(quote_ident(a.attname) ORDER BY k.ord) \
+                            FROM unnest(con.confkey) WITH ORDINALITY k(num, ord) \
+                            JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.num), \
+                         c.relname \
+                         FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid \
+                         WHERE con.contype = 'f' AND c.relnamespace = current_schema()::regnamespace",
+                    ))
+                    .await?;
+                for key in &keys {
+                    let (Some(from), Some(name), Some(to)) =
+                        (key.get_string(0)?, key.get_string(1)?, key.get_string(2)?)
+                    else {
+                        continue;
+                    };
+                    let (Some(child), Some(parent), Some(bare)) = (
+                        key.get_array_string(3)?,
+                        key.get_array_string(4)?,
+                        key.get_string(5)?,
+                    ) else {
+                        continue;
+                    };
+                    if !mine.contains(&bare.as_str()) {
+                        continue;
+                    }
+                    let join = child
+                        .iter()
+                        .zip(&parent)
+                        .map(|(c, p)| format!("p.{p} = c.{c}"))
+                        .collect::<Vec<_>>()
+                        .join(" AND ");
+                    let present = child
+                        .iter()
+                        .map(|c| format!("c.{c} IS NOT NULL"))
+                        .collect::<Vec<_>>()
+                        .join(" AND ");
+                    let sql = format!(
+                        "SELECT COUNT(*) FROM {from} c WHERE {present} AND NOT EXISTS \
+                         (SELECT 1 FROM {to} p WHERE {join})"
+                    );
+                    let rows = db.__fetch(plain(&sql)).await?;
+                    let bad = rows
+                        .first()
+                        .map_or(Ok(None), |r| r.get_i64(0))?
+                        .unwrap_or(0);
+                    if bad > 0 {
+                        return Err(violation(
+                            bare,
+                            Some(name.clone()),
+                            format!(
+                                "fixtures: {bad} row(s) of `{from}` reference missing rows of `{to}` (constraint `{name}`)"
+                            ),
+                        ));
+                    }
+                }
+            }
+            _ => {
+                let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
+                for row in &rows {
+                    let table = row.get_string(0)?.unwrap_or_default();
+                    if !mine.contains(&table.as_str()) {
+                        continue;
+                    }
+                    let parent = row.get_string(2)?.unwrap_or_default();
+                    return Err(violation(
+                        table.clone(),
+                        None,
+                        format!(
+                            "fixtures: a row of `{table}` references a missing row of `{parent}`"
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The row labelled `label`: `M::find(identify(label))`.
+    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let known = self
+            .tables
+            .iter()
+            .any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label == label));
+        if !known {
+            return Err(Error::Configuration(format!(
+                "fixtures: no `{label}` in the {} fixtures",
+                M::TABLE
+            )));
+        }
+        M::find(Id::new(identify(label)), db).await
+    }
+
+    /// Several labelled rows, in the order given (`users(:david, :steve)`).
+    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M>>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let mut out = Vec::with_capacity(labels.len());
+        for label in labels {
+            out.push(self.get::<M, E>(label, db).await?);
+        }
+        Ok(out)
+    }
+
+    /// Every fixture row of `M`, in the order the fixture file lists them.
+    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M>>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        self.get_all::<M, E>(&refs, db).await
+    }
+}
+
+impl Fixtures {
+    /// A fingerprint of everything that decides what [`load`](Self::load) writes: the tables,
+    /// their rows, the references and the pinned time.
+    #[must_use]
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        format!("{:?}|{:?}", self.tables, self.now).hash(&mut hasher);
+        hasher.finish()
+    }
+}
+
+impl Fixtures {
+    /// Load this set into every named handle (shards with one schema, Rails' per-pool fixture
+    /// load). Each load is atomic per database ([`load_atomic`](Self::load_atomic)); the
+    /// databases do not commit together. Returns `(name, statements)` in the order given.
+    pub async fn load_each<'a>(
+        &self,
+        dbs: &[(&'a str, &crate::exec::Db)],
+    ) -> Result<Vec<(&'a str, usize)>> {
+        let mut out = Vec::with_capacity(dbs.len());
+        for (name, db) in dbs {
+            let count = self.load_atomic(db).await.map_err(|e| match e {
+                Error::Configuration(m) => Error::Configuration(format!("[{name}] {m}")),
+                other => other,
+            })?;
+            out.push((*name, count));
+        }
+        Ok(out)
+    }
+}
+
+/// Fixture sets per named database (Rails' fixtures for a multi-database app: each connection
+/// pool gets the tables of its own models).
+///
+/// ```ignore
+/// let sets = FixtureSets::new()
+///     .on("primary", Fixtures::new().table::<User>(users)?)
+///     .on("animals", Fixtures::new().table::<Dog>(dogs)?);
+/// sets.load(&[("primary", &primary), ("animals", &animals)]).await?;
+/// ```
+#[derive(Clone, Debug, Default)]
+pub struct FixtureSets {
+    sets: Vec<(String, Fixtures)>,
+}
+
+impl FixtureSets {
+    /// No databases yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The fixtures for the database called `name`.
+    #[must_use]
+    pub fn on(mut self, name: &str, fixtures: Fixtures) -> Self {
+        self.sets.push((name.to_owned(), fixtures));
+        self
+    }
+
+    /// The fixtures for `name`.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&Fixtures> {
+        self.sets.iter().find(|(n, _)| n == name).map(|(_, f)| f)
+    }
+
+    /// Load each set into the handle of the same name. A set with no handle, or a handle
+    /// with no set, is a [`Configuration`](Error::Configuration) error naming it (nothing is
+    /// written then). Each load is atomic per database; the databases do not commit together.
+    pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
+        for (name, _) in &self.sets {
+            if !dbs.iter().any(|(n, _)| n == name) {
+                return Err(Error::Configuration(format!(
+                    "fixtures: no database handle named `{name}`"
+                )));
+            }
+        }
+        for (name, _) in dbs {
+            if self.get(name).is_none() {
+                return Err(Error::Configuration(format!(
+                    "fixtures: no fixtures for the database `{name}`"
+                )));
+            }
+        }
+        let mut out = Vec::with_capacity(self.sets.len());
+        for (name, fixtures) in &self.sets {
+            let db = dbs
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, db)| *db)
+                .expect("checked above");
+            let count = fixtures.load_atomic(db).await?;
+            out.push((name.clone(), count));
+        }
+        Ok(out)
+    }
+}
+
+/// Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
+/// unchanged since, is not loaded again.
+///
+/// One cache belongs to one database (as Rails' cache belongs to one connection). A changed
+/// fixture set has a different [`fingerprint`](Fixtures::fingerprint), so it reloads;
+/// [`invalidate`](Self::invalidate) forgets everything (call it when the tables were wiped
+/// behind the loader's back, or the database was swapped).
+#[derive(Clone, Debug, Default)]
+pub struct FixtureCache {
+    loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
+}
+
+impl FixtureCache {
+    /// An empty cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Load `fixtures` unless this cache has already loaded this exact set. Returns the
+    /// statement count, or `None` when the load was skipped.
+    pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
+        let key = fixtures.fingerprint();
+        if self.lock().contains(&key) {
+            return Ok(None);
+        }
+        fixtures.clear(db).await?;
+        let count = fixtures.load(db).await?;
+        // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
+        let mut loaded = self.lock();
+        loaded.clear();
+        loaded.insert(key);
+        Ok(Some(count))
+    }
+
+    /// Whether `fixtures` would be skipped.
+    #[must_use]
+    pub fn is_loaded(&self, fixtures: &Fixtures) -> bool {
+        self.lock().contains(&fixtures.fingerprint())
+    }
+
+    /// Forget every loaded set; the next [`load`](Self::load) writes again.
+    pub fn invalidate(&self) {
+        self.lock().clear();
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<u64>> {
+        self.loaded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+/// Rails' generated fixture accessors (`users(:david)`), typed.
+///
+/// ```ignore
+/// loco_orm::fixture_accessors! {
+///     pub struct Seeds { users: User, posts: Post }
+/// }
+/// let seeds = Seeds::new(fixtures);
+/// seeds.load(&db).await?;
+/// let david = seeds.users("david", &db).await?;
+/// ```
+///
+/// Each accessor reads the row back from the database, so it reflects any
+/// change made since the load (Rails' `reload` is the default here).
+#[macro_export]
+macro_rules! fixture_accessors {
+    ($vis:vis struct $name:ident { $($method:ident : $model:ty),+ $(,)? }) => {
+        $vis struct $name($crate::fixtures::Fixtures);
+
+        impl $name {
+            /// Wrap a fixture set.
+            pub fn new(fixtures: $crate::fixtures::Fixtures) -> Self {
+                Self(fixtures)
+            }
+
+            /// The wrapped fixture set.
+            pub fn fixtures(&self) -> &$crate::fixtures::Fixtures {
+                &self.0
+            }
+
+            /// Load every fixture; see [`Fixtures::load`].
+            pub async fn load<E: $crate::exec::Primary>(
+                &self,
+                db: &E,
+            ) -> $crate::error::Result<usize> {
+                self.0.load(db).await
+            }
+
+            $(
+                /// The labelled row of this table.
+                pub async fn $method<E: $crate::exec::Executor>(
+                    &self,
+                    label: &str,
+                    db: &E,
+                ) -> $crate::error::Result<$model> {
+                    self.0.get::<$model, E>(label, db).await
+                }
+            )+
+        }
+    };
+}
+
+fn plain(sql: &str) -> Statement {
+    Statement {
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: None,
+        sql: sql.to_string().into(),
+        binds: Vec::new(),
+    }
+}
+
+fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
+    let bad = |message: String| Error::Configuration(format!("fixtures {table}: {message}"));
+    if yaml.trim().is_empty() {
+        return Ok((Vec::new(), None));
+    }
+    let doc: Yaml = serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
+    let map = match doc {
+        Yaml::Null => return Ok((Vec::new(), None)),
+        Yaml::Mapping(map) => map,
+        // `--- !omap` is an ordered map: a list of one-entry maps, read in order.
+        Yaml::Tagged(tagged) if tagged.tag == "!omap" || tagged.tag == "omap" => {
+            let Yaml::Sequence(entries) = tagged.value else {
+                return Err(bad("`!omap` must be a list of one-entry maps".into()));
+            };
+            let mut merged = serde_yaml::Mapping::new();
+            for entry in entries {
+                let Yaml::Mapping(one) = entry else {
+                    return Err(bad("`!omap` must be a list of one-entry maps".into()));
+                };
+                for (k, v) in one {
+                    merged.insert(k, v);
+                }
+            }
+            merged
+        }
+        _ => return Err(bad("the file must be a map of label to row".into())),
+    };
+    let mut defaults = BTreeMap::new();
+    let mut rows = Vec::new();
+    let mut model_class = None;
+    let mut ignore: Vec<String> = Vec::new();
+    for (label, body) in map {
+        let label = scalar_text(&label).ok_or_else(|| bad("a label must be a scalar".into()))?;
+        let Yaml::Mapping(body) = body else {
+            return Err(bad(format!("`{label}` must be a map of column to value")));
+        };
+        let mut values = BTreeMap::new();
+        for (key, value) in body {
+            let key = scalar_text(&key)
+                .ok_or_else(|| bad(format!("`{label}`: a column name must be a scalar")))?;
+            values.insert(key, value);
+        }
+        if label == "_fixture" {
+            // Rails' `_fixture:` block: `model_class` names the model, `ignore` lists labels
+            // that are only YAML anchors and are not rows.
+            for (key, value) in values {
+                match key.as_str() {
+                    "model_class" => {
+                        model_class =
+                            Some(scalar_text(&value).ok_or_else(|| {
+                                bad("`_fixture: model_class` must be a name".into())
+                            })?);
+                    }
+                    "ignore" => {
+                        let list = value.as_sequence().ok_or_else(|| {
+                            bad("`_fixture: ignore` must be a list of labels".into())
+                        })?;
+                        ignore.extend(list.iter().filter_map(scalar_text));
+                    }
+                    other => return Err(bad(format!("`_fixture: {other}` is not known"))),
+                }
+            }
+        } else if label == "DEFAULTS" {
+            defaults = values;
+        } else {
+            rows.push(Row { label, values });
+        }
+    }
+    rows.retain(|row| !ignore.contains(&row.label));
+    for row in &mut rows {
+        for (key, value) in &defaults {
+            row.values
+                .entry(key.clone())
+                .or_insert_with(|| value.clone());
+        }
+    }
+    Ok((rows, model_class))
+}
+
+fn scalar_text(value: &Yaml) -> Option<String> {
+    match value {
+        Yaml::String(s) => Some(s.clone()),
+        Yaml::Number(n) => Some(n.to_string()),
+        Yaml::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
+impl TableSet {
+    /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
+    fn id_bind(&self, column: &str, label: &str) -> Bind {
+        match self.columns.iter().find(|c| c.name == column) {
+            Some(c) if c.logical == LogicalType::Uuid => Bind::Uuid(identify_uuid(label)),
+            _ => Bind::I64(identify(label)),
+        }
+    }
+
+    /// The join rows of the row's `habtm` keys.
+    fn joins(
+        &self,
+        row: &Row,
+        dialect: Dialect,
+        now: Timestamp,
+        stamps: &BTreeMap<&str, Vec<String>>,
+    ) -> Result<Vec<Statement>> {
+        let mut out = Vec::new();
+        // The owner's id is the one the row was written with: its own `id:` when it gave one.
+        let key = self.columns.iter().find(|c| c.primary_key);
+        let owner_id = match key {
+            Some(c) => match row.values.get(c.name) {
+                Some(v) => bind_of(c, v).map_err(Error::Configuration)?,
+                None => self.id_bind(c.name, &row.label),
+            },
+            None => Bind::I64(identify(&row.label)),
+        };
+        for (key, join, owner, target) in &self.habtm {
+            let Some(value) = row.values.get(*key) else {
+                continue;
+            };
+            let Yaml::Sequence(labels) = value else {
+                return Err(Error::Configuration(format!(
+                    "fixtures {} `{}`: `{key}` must be a list of labels",
+                    self.table, row.label
+                )));
+            };
+            for label in labels {
+                let label = scalar_text(label).ok_or_else(|| {
+                    Error::Configuration(format!(
+                        "fixtures {} `{}`: `{key}` must be a list of labels",
+                        self.table, row.label
+                    ))
+                })?;
+                // Timestamp columns the join table happens to have are filled, as Rails does.
+                let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
+                let mut names = format!("\"{owner}\", \"{target}\"");
+                let mut binds = vec![owner_id.clone(), Bind::I64(identify(&label))];
+                for column in extra {
+                    names.push_str(&format!(", \"{column}\""));
+                    binds.push(Bind::Timestamp(now));
+                }
+                let marks = (1..=binds.len())
+                    .map(|n| match dialect {
+                        Dialect::Postgres => format!("${n}"),
+                        _ => "?".to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
+                out.push(Statement {
+                    reports: Vec::new(),
+                    skip_cache: false,
+                    asynchronous: false,
+                    internal: false,
+                    label: None,
+                    sql: sql.into(),
+                    binds,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    fn insert(&self, row: &Row, now: Timestamp) -> Result<Insert> {
+        let at = |detail: String| {
+            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
+        };
+        let mut given: BTreeMap<&str, Bind> = BTreeMap::new();
+        for (key, value) in &row.values {
+            if self.habtm.iter().any(|(name, ..)| name == key) {
+                continue;
+            }
+            if let Some((_, type_column, id_column)) =
+                self.morphs.iter().find(|(name, ..)| name == key)
+            {
+                let text = scalar_text(value)
+                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`")))?;
+                let (label, kind) = text
+                    .trim()
+                    .strip_suffix(')')
+                    .and_then(|t| t.split_once('('))
+                    .map(|(l, k)| (l.trim(), k.trim()))
+                    .filter(|(l, k)| !l.is_empty() && !k.is_empty())
+                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`, got `{text}`")))?;
+                given.insert(id_column, self.id_bind(id_column, label));
+                given.insert(type_column, Bind::Text(kind.to_string()));
+                continue;
+            }
+            if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
+                let label =
+                    scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
+                if let [one] = column.as_slice() {
+                    given.insert(one, self.id_bind(one, &label));
+                } else {
+                    // A composite key: Rails' `composite_identify`, one value per key column.
+                    for (name, id) in column.iter().zip(composite_identify(&label, column.len())) {
+                        given.insert(name, Bind::I64(id));
+                    }
+                }
+                continue;
+            }
+            let column = self
+                .columns
+                .iter()
+                .find(|c| c.name == key)
+                .ok_or_else(|| at(format!("`{key}` is not a column of {}", self.model)))?;
+            let mut value = interpolate(value, &row.label).map_err(&at)?;
+            if let (Some((_, names)), Some(text)) = (
+                self.enums.iter().find(|(c, _)| *c == column.name),
+                value.as_str(),
+            ) {
+                {
+                    let stored = names.iter().find(|(n, _)| *n == text).ok_or_else(|| {
+                        at(format!(
+                            "`{}`: `{text}` is not one of {}",
+                            column.name,
+                            names.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+                        ))
+                    })?;
+                    value = Yaml::Number(i64::from(stored.1).into());
+                }
+            }
+            let bind =
+                bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?;
+            given.insert(column.name, bind);
+        }
+        let pk_width = self.columns.iter().filter(|c| c.primary_key).count();
+        let composite = composite_identify(&row.label, pk_width);
+        let mut pk_position = 0usize;
+        for column in self.columns {
+            let position = if column.primary_key {
+                pk_position += 1;
+                pk_position - 1
+            } else {
+                0
+            };
+            if given.contains_key(column.name) {
+                continue;
+            }
+            if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {
+                given.insert(column.name, Bind::Uuid(identify_uuid(&row.label)));
+            } else if column.primary_key && column.logical == LogicalType::BigInt
+                || column.primary_key && column.logical == LogicalType::Integer
+            {
+                let value = if pk_width > 1 {
+                    composite[position]
+                } else {
+                    identify(&row.label)
+                };
+                given.insert(column.name, Bind::I64(value));
+            } else if self.record_timestamps
+                && (self.created.contains(&column.name) || self.updated.contains(&column.name))
+            {
+                given.insert(column.name, Bind::Timestamp(now));
+            }
+        }
+        let names: Vec<&'static str> = self
+            .columns
+            .iter()
+            .map(|c| c.name)
+            .filter(|n| given.contains_key(n))
+            .collect();
+        let binds = names
+            .iter()
+            .map(|name| given.remove(name).expect("listed from `given`"))
+            .collect();
+        Ok(Insert {
+            table: self.table,
+            names,
+            binds,
+        })
+    }
+}
+
+/// One fixture row, ready to write.
+struct Insert {
+    table: &'static str,
+    names: Vec<&'static str>,
+    binds: Vec<Bind>,
+}
+
+/// How [`Fixtures::load`] groups rows into `INSERT` statements.
+///
+/// By default every row is its own statement. With limits set, consecutive rows of one table
+/// that fill the same columns share a multi-row `INSERT`, which a statement stops growing at
+/// the first limit reached (Rails splits a bulk insert at the adapter's `insert_all` /
+/// `max_allowed_packet` size).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Chunking {
+    /// Most rows in one statement (`None`: no row limit once chunking is on).
+    pub max_rows: Option<usize>,
+    /// Most bytes of SQL text plus text/bytes values in one statement (an estimate).
+    pub max_bytes: Option<usize>,
+}
+
+impl Chunking {
+    fn is_on(&self) -> bool {
+        self.max_rows.is_some() || self.max_bytes.is_some()
+    }
+}
+
+fn bind_size(bind: &Bind) -> usize {
+    match bind {
+        Bind::Text(t) => t.len(),
+        _ => 8,
+    }
+}
+
+fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
+    let first = &rows[0];
+    let mut sql = format!("INSERT INTO \"{}\" (", first.table);
+    sql.push_str(
+        &first
+            .names
+            .iter()
+            .map(|n| format!("\"{n}\""))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    sql.push_str(") VALUES ");
+    let mut binds = Vec::with_capacity(first.names.len() * rows.len());
+    for (r, row) in rows.iter().enumerate() {
+        if r > 0 {
+            sql.push_str(", ");
+        }
+        sql.push('(');
+        for i in 0..row.names.len() {
+            if i > 0 {
+                sql.push_str(", ");
+            }
+            match dialect {
+                Dialect::Sqlite => sql.push('?'),
+                Dialect::Postgres => sql.push_str(&format!("${}", binds.len() + 1)),
+            }
+            binds.push(row.binds[i].clone());
+        }
+        sql.push(')');
+    }
+    Statement {
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: None,
+        sql: sql.into(),
+        binds,
+    }
+}
+
+/// Group consecutive same-table, same-column rows into statements within `chunking`.
+fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec<Statement> {
+    let mut out = Vec::new();
+    let mut batch: Vec<Insert> = Vec::new();
+    let mut size = 0usize;
+    for row in rows {
+        let cost = row.names.len() * 8 + row.binds.iter().map(bind_size).sum::<usize>();
+        let fits = batch.first().is_none_or(|first| {
+            first.table == row.table
+                && first.names == row.names
+                && chunking.max_rows.is_none_or(|m| batch.len() < m.max(1))
+                && chunking.max_bytes.is_none_or(|m| size + cost <= m)
+        });
+        if !fits {
+            out.push(render_insert(&batch, dialect));
+            batch.clear();
+            size = 0;
+        }
+        size += cost;
+        batch.push(row);
+    }
+    if !batch.is_empty() {
+        out.push(render_insert(&batch, dialect));
+    }
+    out
+}
+
+/// `$LABEL` replaced in a string; ERB tags refused.
+fn interpolate(value: &Yaml, label: &str) -> std::result::Result<Yaml, String> {
+    match value {
+        Yaml::String(s) => {
+            if s.contains("<%") {
+                return Err("ERB is not supported in fixtures: use `$LABEL`".into());
+            }
+            Ok(Yaml::String(s.replace("$LABEL", label)))
+        }
+        other => Ok(other.clone()),
+    }
+}
+
+fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
+    use LogicalType as L;
+    if matches!(value, Yaml::Null) {
+        return if column.nullable {
+            Ok(Bind::Null(column.logical))
+        } else {
+            Err("NULL in a column that is NOT NULL".into())
+        };
+    }
+    let wrong = |what: &str| format!("expected {what}, got {value:?}");
+    let int = || value.as_i64().ok_or_else(|| wrong("an integer"));
+    Ok(match column.logical {
+        L::Bool => Bind::Bool(value.as_bool().ok_or_else(|| wrong("a boolean"))?),
+        L::SmallInt => Bind::I16(i16::try_from(int()?).map_err(|e| e.to_string())?),
+        L::Integer => Bind::I32(i32::try_from(int()?).map_err(|e| e.to_string())?),
+        L::BigInt => Bind::I64(int()?),
+        L::Real => Bind::F32(value.as_f64().ok_or_else(|| wrong("a number"))? as f32),
+        L::Double => Bind::F64(value.as_f64().ok_or_else(|| wrong("a number"))?),
+        L::Decimal => Bind::Decimal(
+            scalar_text(value)
+                .ok_or_else(|| wrong("a decimal"))?
+                .parse()
+                .map_err(|e| format!("{e}"))?,
+        ),
+        L::Text => Bind::Text(scalar_text(value).ok_or_else(|| wrong("text"))?),
+        L::Bytes => Bind::Bytes(
+            value
+                .as_str()
+                .ok_or_else(|| wrong("text"))?
+                .as_bytes()
+                .to_vec(),
+        ),
+        L::Timestamp => {
+            let text = value.as_str().ok_or_else(|| wrong("a timestamp"))?;
+            Bind::Timestamp(parse_timestamp(text)?)
+        }
+        L::NaiveDateTime => {
+            let text = value.as_str().ok_or_else(|| wrong("a datetime"))?;
+            Bind::NaiveDateTime(parse_timestamp(text)?.naive_utc())
+        }
+        L::Date => Bind::Date(
+            value
+                .as_str()
+                .ok_or_else(|| wrong("a date"))?
+                .parse()
+                .map_err(|e| format!("{e}"))?,
+        ),
+        L::Time => Bind::Time(
+            value
+                .as_str()
+                .ok_or_else(|| wrong("a time"))?
+                .parse()
+                .map_err(|e| format!("{e}"))?,
+        ),
+        L::Uuid => Bind::Uuid(
+            value
+                .as_str()
+                .ok_or_else(|| wrong("a uuid"))?
+                .parse()
+                .map_err(|e| format!("{e}"))?,
+        ),
+        L::Json => Bind::Json(serde_json::to_value(value).map_err(|e| e.to_string())?),
+        L::Pg(_) => {
+            return Err(
+                "a PostgreSQL-specific column type (range, network, geometric, ..) has no \
+                        fixture literal; insert the row with the model's create"
+                    .into(),
+            );
+        }
+        L::Array(element) => {
+            let Yaml::Sequence(items) = value else {
+                return Err(wrong("a list"));
+            };
+            let mut binds = Vec::new();
+            for item in items {
+                binds.push(
+                    element_bind(element, item)
+                        .map_err(|_| wrong("a list of the column's element type"))?,
+                );
+            }
+            Bind::Array(element, binds)
+        }
+    })
+}
+
+fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
+    Ok(match element {
+        Element::Bool => Bind::Bool(item.as_bool().ok_or(())?),
+        Element::SmallInt => Bind::I16(i16::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
+        Element::Integer => Bind::I32(i32::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
+        Element::BigInt => Bind::I64(item.as_i64().ok_or(())?),
+        Element::Double => Bind::F64(item.as_f64().ok_or(())?),
+        Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
+        Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
+    })
+}
+
+fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
+    if let Ok(t) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Ok(t.with_timezone(&chrono::Utc));
+    }
+    for format in ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f"] {
+        if let Ok(t) = chrono::NaiveDateTime::parse_from_str(text, format) {
+            return Ok(t.and_utc());
+        }
+    }
+    if let Ok(d) = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+        return Ok(d.and_hms_opt(0, 0, 0).expect("midnight").and_utc());
+    }
+    Err(format!("`{text}` is not a timestamp"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identify_is_zlibs_crc32_modulo_max_id() {
+        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
+    }
+}

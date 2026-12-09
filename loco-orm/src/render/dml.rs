@@ -82,7 +82,14 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     Ok(())
 }
 
-fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> {
+fn delete_into<D: SqlDialect, S: Sink>(
+    ast: &DeleteAst,
+    ctes: &[crate::ast::CteAst],
+    out: &mut S,
+) -> Out<()> {
+    if !ctes.is_empty() {
+        super::compound::with_clause_of::<D, S>(ctes, out)?;
+    }
     out.push("DELETE FROM ");
     table_ref(out, ast.table);
     if let Some(filter) = &ast.filter {
@@ -125,9 +132,18 @@ pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statemen
 
 /// Render a `DELETE`.
 pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
+    delete_with(ast, &[], dialect)
+}
+
+/// Render a `DELETE` led by a `WITH` clause (`WITH c AS (..) DELETE FROM t WHERE ..`).
+pub(crate) fn delete_with(
+    ast: &DeleteAst,
+    ctes: &[crate::ast::CteAst],
+    dialect: Dialect,
+) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, o)),
-        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, o)),
+        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, ctes, o)),
+        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, ctes, o)),
     }
 }
 
@@ -216,6 +232,62 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
+/// [`insert`] for an `INSERT` the caller is done with: the row values move into the statement
+/// instead of being cloned (a 1000-row `insert_many` clones no text), and the buffers are sized
+/// for the rows up front. An insert with `ON CONFLICT`, expression `RETURNING` or no columns
+/// takes the general path.
+pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
+    fn go<D: SqlDialect>(ast: &mut InsertAst) -> Out<Statement> {
+        let width = ast.columns.len();
+        let rows = std::mem::take(&mut ast.rows);
+        let mut out =
+            SqlBuf::<D>::with_capacity(96 + rows.len() * (width * 7 + 4), rows.len() * width);
+        out.push("INSERT INTO ");
+        table_ref(&mut out, ast.table);
+        out.push(" (");
+        out.idents(&ast.columns);
+        out.push(")");
+        if !rows.is_empty() {
+            out.push(" VALUES ");
+            for (i, row) in rows.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(", ");
+                }
+                if row.len() != width {
+                    return Err(Error::Configuration(
+                        "cannot build INSERT: columns and values length mismatch".into(),
+                    ));
+                }
+                out.push_char('(');
+                for (j, bind) in row.into_iter().enumerate() {
+                    if j > 0 {
+                        out.push(", ");
+                    }
+                    out.bind_owned(bind)?;
+                }
+                out.push_char(')');
+            }
+        }
+        returning(&mut out, &ast.returning);
+        if let Some(error) = out.take_deferred() {
+            return Err(error);
+        }
+        if out.bind_count() > D::BIND_LIMIT {
+            return Err(Error::Configuration(
+                "cannot build INSERT: more binds than the driver takes".into(),
+            ));
+        }
+        Ok(out.finish())
+    }
+    if ast.columns.is_empty() || ast.conflict.is_some() || !ast.returning_exprs.is_empty() {
+        return insert(&ast, dialect);
+    }
+    match dialect {
+        Dialect::Sqlite => go::<Sqlite>(&mut ast),
+        Dialect::Postgres => go::<Postgres>(&mut ast),
+    }
+}
+
 /// Render an `INSERT`.
 pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
@@ -254,6 +326,7 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     table: &str,
     columns: &[&'static str],
     select: &SelectAst,
+    ignore: bool,
     out: &mut S,
 ) -> Out<()> {
     out.push("INSERT INTO ");
@@ -262,6 +335,13 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     out.idents(columns);
     out.push(") ");
     select_into::<D, S>(select, out)?;
+    if ignore {
+        // SQLite reads `ON` after a join as the join's own; its `WHERE true` ends the join.
+        if D::DIALECT == Dialect::Sqlite && select.filter.is_none() && !select.joins.is_empty() {
+            out.push(" WHERE 1");
+        }
+        out.push(" ON CONFLICT DO NOTHING");
+    }
     let width = select_width(select, false);
     if columns.len() != width {
         return Err(Error::Configuration(format!(
@@ -279,12 +359,23 @@ pub(crate) fn insert_select(
     select: &SelectAst,
     dialect: Dialect,
 ) -> Out<Statement> {
+    insert_select_with(table, columns, select, false, dialect)
+}
+
+/// `insert_select`, with `ON CONFLICT DO NOTHING` when `ignore`.
+pub(crate) fn insert_select_with(
+    table: &str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    ignore: bool,
+    dialect: Dialect,
+) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => {
-            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o))
+            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, ignore, o))
         }
-        Dialect::Postgres => {
-            finish::<Postgres>(|o| insert_select_into::<Postgres, _>(table, columns, select, o))
-        }
+        Dialect::Postgres => finish::<Postgres>(|o| {
+            insert_select_into::<Postgres, _>(table, columns, select, ignore, o)
+        }),
     }
 }
