@@ -228,6 +228,8 @@ pub struct Customer {
     pub email: String,
     pub name: String,
     pub time_zone: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model(table = "series")]

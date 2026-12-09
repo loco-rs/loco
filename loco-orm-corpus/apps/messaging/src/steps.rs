@@ -39,6 +39,20 @@ pub const ALL: &[(&str, Step)] = &[
     ("M21", |db| Box::pin(m21(db))),
     ("M22", |db| Box::pin(m22(db))),
     ("M23", |db| Box::pin(m23(db))),
+    ("M24", |db| Box::pin(m24(db))),
+    ("M25", |db| Box::pin(m25(db))),
+    ("M26", |db| Box::pin(m26(db))),
+    ("M27", |db| Box::pin(m27(db))),
+    ("M28", |db| Box::pin(m28(db))),
+    ("M29", |db| Box::pin(m29(db))),
+    ("M30", |db| Box::pin(m30(db))),
+    ("M31", |db| Box::pin(m31(db))),
+    ("M32", |db| Box::pin(m32(db))),
+    ("M33", |db| Box::pin(m33(db))),
+    ("M34", |db| Box::pin(m34(db))),
+    ("M35", |db| Box::pin(m35(db))),
+    ("M36", |db| Box::pin(m36(db))),
+    ("M37", |db| Box::pin(m37(db))),
 ];
 
 fn uuid(s: &str) -> Uuid {
@@ -867,4 +881,593 @@ async fn m23(db: &Db) -> Value {
         out.push(m.last_read_seq);
     }
     json!(out)
+}
+
+/// Create the `import`-style conversation (channel, acme, alice owner) with zero counters.
+async fn make_import_conv(db: &Db, id: Uuid) {
+    let now = crate::r#gen::now();
+    Conversation::new()
+        .id(id)
+        .workspace_id(2)
+        .kind("channel")
+        .title("import")
+        .dm_key(None::<String>)
+        .last_message_seq(0)
+        .last_message_at(None::<chrono::NaiveDateTime>)
+        .message_count(0)
+        .archived(false)
+        .created_at(now)
+        .updated_at(now)
+        .create(db)
+        .await
+        .unwrap();
+    Membership::new()
+        .conversation_id(id)
+        .user_id(uuid(&a(101)))
+        .role("owner")
+        .last_read_seq(0)
+        .muted(false)
+        .joined_at(now)
+        .create(db)
+        .await
+        .unwrap();
+}
+
+fn import_time(i: i64) -> chrono::NaiveDateTime {
+    chrono::NaiveDate::from_ymd_opt(2025, 1, 1)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        + chrono::Duration::seconds(i)
+}
+
+/// Insert messages `from..=to` of an import, in one transaction.
+async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
+    let (bob, alice) = (uuid(&a(102)), uuid(&a(101)));
+    let rows: Vec<_> = (from..=to)
+        .map(|i| {
+            Message::new()
+                .id(uuid(&u(id_base + u64::try_from(i).unwrap())))
+                .conversation_id(conv)
+                .seq(i)
+                .sender_id(if i % 2 == 1 { bob } else { alice })
+                .body(format!("imported {i}"))
+                .reply_count(0)
+                .created_at(import_time(i))
+        })
+        .collect();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        Message::insert_many(rows).run(tx).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
+/// Counters recomputed from the message rows of `conv` (M24 end, M33, M43).
+async fn recount(db: &Db, conv: Uuid) {
+    let q = || Message::filter(Message::conversation_id.eq(conv));
+    let count = q().count(db).await.unwrap();
+    let last = q().order_by(Message::seq.desc()).first(db).await.unwrap();
+    Conversation::filter(Conversation::id.eq(conv))
+        .change()
+        .message_count(i32::try_from(count).unwrap())
+        .last_message_seq(last.as_ref().map_or(0, |m| m.seq))
+        .last_message_at(last.map(|m| m.created_at))
+        .update_all(db)
+        .await
+        .unwrap();
+}
+
+async fn import_summary(db: &Db, conv: Uuid) -> Value {
+    let q = || Message::filter(Message::conversation_id.eq(conv));
+    let first = q().order_by(Message::seq.asc()).first(db).await.unwrap();
+    let last = q().order_by(Message::seq.desc()).first(db).await.unwrap();
+    let c = Conversation::find(conv, db).await.unwrap();
+    json!({"count": q().count(db).await.unwrap(),
+        "min_seq": first.map(|m| m.seq), "max_seq": last.map(|m| m.seq),
+        "last_message_at": c.last_message_at.map(iso), "message_count": c.message_count})
+}
+
+/// M24 bulk_import.
+async fn m24(db: &Db) -> Value {
+    let conv = uuid(&u(0x10));
+    make_import_conv(db, conv).await;
+    for k in 0..10 {
+        import_chunk(db, conv, 0x10_0000, k * 1000 + 1, (k + 1) * 1000).await;
+    }
+    recount(db, conv).await;
+    import_summary(db, conv).await
+}
+
+/// M25 bulk_upsert_devices.
+async fn m25(db: &Db) -> Value {
+    let (erin, now) = (uuid(&a(105)), crate::r#gen::now());
+    let tokens: Vec<String> = (1..=500).map(|i| format!("dev-{i:04}")).collect();
+    let rows: Vec<_> = tokens
+        .iter()
+        .map(|t| {
+            Device::new()
+                .user_id(erin)
+                .token(t.clone())
+                .platform("ios")
+                .last_seen_at(now)
+                .created_at(now)
+                .updated_at(now)
+        })
+        .collect();
+    Device::upsert_many(rows)
+        .on_conflict(Device::token)
+        .update((
+            Device::user_id,
+            Device::platform,
+            Device::last_seen_at,
+            Device::updated_at,
+        ))
+        .run(db)
+        .await
+        .unwrap();
+    let mut inserted = 0;
+    for chunk in tokens.chunks(250) {
+        inserted += Device::filter(Device::token.in_list(chunk.to_vec()))
+            .filter(Device::created_at.eq(now))
+            .count(db)
+            .await
+            .unwrap();
+    }
+    json!({"inserted": inserted, "updated": 500 - inserted,
+        "erin_devices": Device::filter(Device::user_id.eq(erin)).count(db).await.unwrap()})
+}
+
+/// M26 bulk_add_members.
+async fn m26(db: &Db) -> Value {
+    let (conv, now) = (uuid(&a(201)), crate::r#gen::now());
+    let before = Membership::filter(Membership::conversation_id.eq(conv))
+        .count(db)
+        .await
+        .unwrap();
+    let users = User::filter(User::workspace_id.eq(2))
+        .filter(User::deactivated_at.is_null())
+        .filter(User::is_bot.eq(false))
+        .order_by(User::id.asc())
+        .limit(1000)
+        .all(db)
+        .await
+        .unwrap();
+    let rows: Vec<_> = users
+        .iter()
+        .map(|user| {
+            Membership::new()
+                .conversation_id(conv)
+                .user_id(user.id)
+                .role("member")
+                .last_read_seq(0)
+                .muted(false)
+                .joined_at(now)
+        })
+        .collect();
+    Membership::upsert_many(rows)
+        .on_conflict((Membership::conversation_id, Membership::user_id))
+        .ignore()
+        .run(db)
+        .await
+        .unwrap();
+    let members = Membership::filter(Membership::conversation_id.eq(conv))
+        .count(db)
+        .await
+        .unwrap();
+    let owners = Membership::filter(Membership::conversation_id.eq(conv))
+        .filter(Membership::role.eq("owner"))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"members": members, "new_members": members - before, "owners": owners})
+}
+
+async fn alice_marks(db: &Db) -> HashMap<Uuid, i64> {
+    alice_acme(db)
+        .await
+        .into_iter()
+        .map(|(m, _)| (m.conversation_id, m.last_read_seq))
+        .collect()
+}
+
+/// M27 mark_all_read: one statement; changed rows counted before and after.
+async fn m27(db: &Db) -> Value {
+    let before = alice_marks(db).await;
+    loco_orm::raw::execute(
+        "UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations \
+         WHERE conversations.id = memberships.conversation_id) WHERE user_id = ? AND \
+         conversation_id IN (SELECT id FROM conversations WHERE workspace_id = 2)",
+    )
+    .bind(uuid(&a(101)))
+    .run(db)
+    .await
+    .unwrap();
+    let after = alice_marks(db).await;
+    let changed = before.iter().filter(|(k, v)| after[*k] != **v).count();
+    let total = m16(db).await["total"].clone();
+    json!({"rows_changed": changed, "unread_total_after": total})
+}
+
+/// R: the remaining member with the earliest `joined_at` (ties: smallest `user_id`) is made
+/// owner (M28, M29).
+async fn promote_earliest<E: loco_orm::exec::Primary>(tx: &E, conv: Uuid) {
+    if let Some(m) = Membership::filter(Membership::conversation_id.eq(conv))
+        .order_by(Membership::joined_at.asc())
+        .order_by(Membership::user_id.asc())
+        .first(tx)
+        .await
+        .unwrap()
+    {
+        Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(m.user_id))
+            .change()
+            .role("owner")
+            .update_all(tx)
+            .await
+            .unwrap();
+    }
+}
+
+/// M28 leave_last_owner.
+async fn m28(db: &Db) -> Value {
+    let (conv, alice) = (uuid(&a(209)), uuid(&a(101)));
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .delete_all(tx)
+            .await?;
+        promote_earliest(tx, conv).await;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let h = handles(db).await;
+    let mut v: Vec<(String, String)> = Membership::filter(Membership::conversation_id.eq(conv))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| (h[&m.user_id].clone(), m.role))
+        .collect();
+    v.sort();
+    Value::Array(
+        v.into_iter()
+            .map(|(handle, role)| json!({"handle": handle, "role": role}))
+            .collect(),
+    )
+}
+
+/// M29 deactivate_user.
+async fn m29(db: &Db) -> Value {
+    let (dave, now) = (uuid(&a(104)), crate::r#gen::now());
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        User::filter(User::id.eq(dave))
+            .change()
+            .deactivated_at(now)
+            .updated_at(now)
+            .update_all(tx)
+            .await?;
+        Device::filter(Device::user_id.eq(dave))
+            .delete_all(tx)
+            .await?;
+        let mine = Membership::filter(Membership::user_id.eq(dave))
+            .all(tx)
+            .await?;
+        Membership::filter(Membership::user_id.eq(dave))
+            .delete_all(tx)
+            .await?;
+        for m in mine.into_iter().filter(|m| m.role == "owner") {
+            let owners = Membership::filter(Membership::conversation_id.eq(m.conversation_id))
+                .filter(Membership::role.eq("owner"))
+                .count(tx)
+                .await?;
+            if owners == 0 {
+                promote_earliest(tx, m.conversation_id).await;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    json!({"devices": Device::filter(Device::user_id.eq(dave)).count(db).await.unwrap(),
+        "memberships": Membership::filter(Membership::user_id.eq(dave)).count(db).await.unwrap(),
+        "messages": Message::filter(Message::sender_id.eq(dave)).count(db).await.unwrap()})
+}
+
+/// M30 purge_conversation.
+async fn m30(db: &Db) -> Value {
+    let conv = uuid(&a(206));
+    let mut batches = 0;
+    loop {
+        let ids: Vec<Uuid> = Message::filter(Message::conversation_id.eq(conv))
+            .order_by(Message::seq.asc())
+            .limit(500)
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+        if ids.is_empty() {
+            break;
+        }
+        batches += 1;
+        db.transaction(async |tx| -> loco_orm::Result<()> {
+            MessageEdit::filter(MessageEdit::message_id.in_list(ids.clone()))
+                .delete_all(tx)
+                .await?;
+            Attachment::filter(Attachment::message_id.in_list(ids.clone()))
+                .delete_all(tx)
+                .await?;
+            Mention::filter(Mention::message_id.in_list(ids.clone()))
+                .delete_all(tx)
+                .await?;
+            Reaction::filter(Reaction::message_id.in_list(ids.clone()))
+                .delete_all(tx)
+                .await?;
+            Message::filter(Message::id.in_list(ids.clone()))
+                .delete_all(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+    Membership::filter(Membership::conversation_id.eq(conv))
+        .delete_all(db)
+        .await
+        .unwrap();
+    Conversation::filter(Conversation::id.eq(conv))
+        .delete_all(db)
+        .await
+        .unwrap();
+    json!({"batches": batches,
+        "messages_left": Message::filter(Message::conversation_id.eq(conv)).count(db).await.unwrap(),
+        "conversation_exists": Conversation::filter(Conversation::id.eq(conv)).count(db).await.unwrap() > 0})
+}
+
+fn dm_key(x: &str, y: &str) -> String {
+    let (x, y) = (x.to_lowercase(), y.to_lowercase());
+    if x <= y {
+        format!("{x}:{y}")
+    } else {
+        format!("{y}:{x}")
+    }
+}
+
+/// R6 get-or-create; returns (conversation id, created).
+async fn dm_get_or_create(db: &Db, x: Uuid, y: Uuid, candidate: Uuid) -> (Uuid, bool) {
+    let key = dm_key(&x.to_string(), &y.to_string());
+    if let Some(c) = Conversation::filter(Conversation::dm_key.eq(key.clone()))
+        .first(db)
+        .await
+        .unwrap()
+    {
+        return (c.id, false);
+    }
+    let now = crate::r#gen::now();
+    let res = db
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            Conversation::new()
+                .id(candidate)
+                .workspace_id(2)
+                .kind("dm")
+                .title(None::<String>)
+                .dm_key(key.clone())
+                .last_message_seq(0)
+                .last_message_at(None::<chrono::NaiveDateTime>)
+                .message_count(0)
+                .archived(false)
+                .created_at(now)
+                .updated_at(now)
+                .create(tx)
+                .await?;
+            for u in [x, y] {
+                Membership::new()
+                    .conversation_id(candidate)
+                    .user_id(u)
+                    .role("member")
+                    .last_read_seq(0)
+                    .muted(false)
+                    .joined_at(now)
+                    .create(tx)
+                    .await?;
+            }
+            Ok(())
+        })
+        .await;
+    match res {
+        Ok(()) => (candidate, true),
+        Err(e) if e.is_unique_violation() => {
+            let c = Conversation::filter(Conversation::dm_key.eq(key))
+                .one(db)
+                .await
+                .unwrap();
+            (c.id, false)
+        }
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// M31 dm_get_or_create.
+async fn m31(db: &Db) -> Value {
+    let (alice, bob, carol) = (uuid(&a(101)), uuid(&a(102)), uuid(&a(103)));
+    let mut out = vec![];
+    for (pair, x, y, cand) in [
+        ("alice-bob", alice, bob, uuid(&u(0x20))),
+        ("alice-carol", alice, carol, uuid(&u(0x20))),
+    ] {
+        let (id, created) = dm_get_or_create(db, x, y, cand).await;
+        out.push(json!({"pair": pair, "id": id.to_string(), "created": created}));
+    }
+    Value::Array(out)
+}
+
+/// M32 dm_key_conflict.
+async fn m32(db: &Db) -> Value {
+    let now = crate::r#gen::now();
+    let r = Conversation::new()
+        .id(uuid(&u(0x21)))
+        .workspace_id(2)
+        .kind("dm")
+        .title(None::<String>)
+        .dm_key(dm_key(&a(101), &a(102)))
+        .last_message_seq(0)
+        .last_message_at(None::<chrono::NaiveDateTime>)
+        .message_count(0)
+        .archived(false)
+        .created_at(now)
+        .updated_at(now)
+        .create(db)
+        .await;
+    json!({"error": r.err().map(|e| e.label())})
+}
+
+/// M33 recount_counters.
+async fn m33(db: &Db) -> Value {
+    let convs = Conversation::filter(Conversation::workspace_id.eq(2))
+        .all(db)
+        .await
+        .unwrap();
+    let mut changed: Vec<String> = db
+        .transaction(async |tx| -> loco_orm::Result<Vec<String>> {
+            let mut out = vec![];
+            for c in convs {
+                let q = || Message::filter(Message::conversation_id.eq(c.id));
+                let count = i32::try_from(q().count(tx).await?).unwrap();
+                let last = q().order_by(Message::seq.desc()).first(tx).await?;
+                let (seq, at) = (
+                    last.as_ref().map_or(0, |m| m.seq),
+                    last.map(|m| m.created_at),
+                );
+                if count != c.message_count || seq != c.last_message_seq || at != c.last_message_at
+                {
+                    Conversation::filter(Conversation::id.eq(c.id))
+                        .change()
+                        .message_count(count)
+                        .last_message_seq(seq)
+                        .last_message_at(at)
+                        .update_all(tx)
+                        .await?;
+                    out.push(c.id.to_string());
+                }
+            }
+            Ok(out)
+        })
+        .await
+        .unwrap();
+    changed.sort();
+    json!(changed)
+}
+
+/// M34 hard_delete_root.
+async fn m34(db: &Db) -> Value {
+    let root = uuid(&a(301));
+    let cid = Message::find(root, db).await.unwrap().conversation_id;
+    let reply_ids: Vec<Uuid> = Message::filter(Message::parent_id.eq(root))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        Message::filter(Message::id.eq(root)).delete_all(tx).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    recount(db, cid).await;
+    let c = Conversation::find(cid, db).await.unwrap();
+    let replies = Message::filter(Message::id.in_list(reply_ids))
+        .filter(Message::parent_id.is_null())
+        .count(db)
+        .await
+        .unwrap();
+    json!({"replies_with_null_parent": replies, "message_count": c.message_count,
+        "last_message_seq": c.last_message_seq})
+}
+
+/// M35 duplicate_attachment.
+async fn m35(db: &Db) -> Value {
+    let msg = uuid(&a(311));
+    let report = Attachment::filter(Attachment::message_id.eq(msg))
+        .filter(Attachment::filename.eq("report.pdf"))
+        .one(db)
+        .await
+        .unwrap();
+    let r = Attachment::new()
+        .id(uuid(&u(0x30)))
+        .message_id(msg)
+        .filename("dup.pdf")
+        .content_type("application/pdf")
+        .byte_size(report.byte_size)
+        .sha256(report.sha256.clone())
+        .metadata(None::<Json<Value>>)
+        .thumbnail(None::<Vec<u8>>)
+        .created_at(crate::r#gen::now())
+        .create(db)
+        .await;
+    json!({"error": r.err().map(|e| e.label())})
+}
+
+fn sha_hex(b: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex(&Sha256::digest(b))
+}
+
+/// M36 long_body_roundtrip.
+async fn m36(db: &Db) -> Value {
+    let unit = ["a", "é", "𝄞", "👩\u{200d}💻", "\\", "%", "'", "\""].concat();
+    let body: String = unit.chars().cycle().take(100_000).collect();
+    let (m, _) = send(
+        db,
+        uuid(&a(201)),
+        uuid(&a(101)),
+        uuid(&u(5)),
+        &body,
+        "m36",
+        None,
+    )
+    .await;
+    let stored = Message::find(m.id, db).await.unwrap().body.unwrap();
+    json!({"code_points": stored.chars().count(), "utf8_bytes": stored.len(),
+        "sha256": sha_hex(stored.as_bytes())})
+}
+
+/// M37 blob_roundtrip.
+async fn m37(db: &Db) -> Value {
+    let msg = uuid(&a(311));
+    let blobs: Vec<Vec<u8>> = vec![
+        vec![],
+        vec![0],
+        (0..1_048_576usize).map(|i| (i % 251) as u8).collect(),
+    ];
+    for (k, b) in blobs.iter().enumerate() {
+        Attachment::new()
+            .id(uuid(&u(0x31 + k as u64)))
+            .message_id(msg)
+            .filename(format!("blob{k}.bin"))
+            .content_type("application/octet-stream")
+            .byte_size(i64::try_from(b.len()).unwrap())
+            .sha256(sha_hex(b))
+            .metadata(None::<Json<Value>>)
+            .thumbnail(b.clone())
+            .created_at(crate::r#gen::now())
+            .create(db)
+            .await
+            .unwrap();
+    }
+    let mut out = vec![];
+    for k in 0..3u64 {
+        let a = Attachment::find(uuid(&u(0x31 + k)), db).await.unwrap();
+        let t = a.thumbnail.unwrap_or_default();
+        out.push(
+            json!({"id": a.id.to_string(), "length": t.len(), "sha256": sha_hex(&t),
+            "head": hex(&t[..t.len().min(16)])}),
+        );
+    }
+    Value::Array(out)
 }

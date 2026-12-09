@@ -5050,6 +5050,7 @@ impl<M: Model> Preloader<M, ()> {
 
 /// A [`Preloader`] over rows that already carry the relations `Old`: it loads `L` and returns
 /// rows carrying both.
+#[doc(hidden)]
 pub struct Extending<M: Model, Old: LoadSet<M>, L: LoadSet<M>> {
     models: Vec<M>,
     olds: Vec<Old::Values>,

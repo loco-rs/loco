@@ -1,0 +1,22 @@
+{"C": ["tx", "conc.2"], "D": ["postgres"], "E": ["deadlock"], "F": ["find.or_create"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::deadlock_has_one_typed_victim_and_the_retry_lands"}
+{"C": ["tx.serializable", "conc.2"], "D": ["postgres"], "E": ["serialization_failure"], "F": ["tx.isolation"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::serialization_failure_is_typed_retryable_and_applies_nothing"}
+{"C": ["tx", "stmt_timeout"], "D": ["postgres"], "E": ["stmt_timeout"], "F": ["conn.statement_timeout", "tx.transaction"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::statement_timeout_is_typed_bounded_and_rolls_the_block_back"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.drop_mid_tx"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::dropped_connection_mid_transaction_is_typed_and_applies_nothing"}
+{"C": ["pool", "pool_size_1"], "D": ["postgres"], "E": ["pool.exhausted"], "F": ["conn.acquire"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::exhausted_pool_times_out_typed_and_recovers"}
+{"C": ["tx", "cancel"], "D": ["postgres"], "E": ["none"], "F": ["tx.transaction", "tx.rollback"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::cancelled_transaction_future_rolls_back_at_every_poll_point"}
+{"C": ["pool", "conc.8"], "D": ["postgres"], "E": ["race.lost_update"], "F": ["write.increment"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_faults::concurrent_writers_lose_no_update"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.drop_during_commit"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::cut_during_commit_after_forwarding_is_unknown_and_applied"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.drop_during_commit"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::cut_during_commit_before_forwarding_is_unknown_and_not_applied"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.drop_mid_stmt"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::cut_mid_statement_in_a_transaction_applies_nothing"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.drop_mid_stmt"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::cut_mid_autocommit_write_is_unknown"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.drop_mid_result"], "F": ["find.all"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::cut_mid_read_is_typed_and_retryable"}
+{"C": ["pool"], "D": ["postgres"], "E": ["server.restart"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::server_restart_recovers_within_five_seconds"}
+{"C": ["pool"], "D": ["postgres"], "E": ["net.delay"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::delayed_network_succeeds"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_read_ends_by_the_client_deadline"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_autocommit_write_is_unknown"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_in_a_transaction_applies_nothing"}
+{"C": ["savepoint.d1"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_in_a_savepoint_applies_nothing"}
+{"C": ["tx"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_during_commit_is_unknown"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_migration_ends_by_the_deadline"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_streamed_read_ends_by_the_deadline"}
+{"C": ["pool"], "D": ["postgres"], "E": ["conn.blackhole"], "outcome": "pass", "run": "hp-d632-1", "step": "kpi15_proxy::blackhole_preload_ends_by_the_deadline"}
