@@ -42,6 +42,12 @@ pub struct Part {
     pub bolts: Option<i32>,
 }
 
+#[model(table = "be_ignored", ignored_columns = ["secret", "other"])]
+pub struct BeIgnored {
+    pub id: Id<BeIgnored>,
+    pub name: String,
+}
+
 #[model(table = "be_logs")]
 pub struct Log {
     pub id: Id<Log>,
@@ -451,4 +457,22 @@ fn rails_time_writes_millis_and_z() {
         .unwrap();
     let json = serde_json::to_string(&Row { at, maybe: None }).unwrap();
     assert_eq!(json, r#"{"at":"2006-08-01T00:00:00.000Z","maybe":null}"#);
+}
+
+/// D411: `ignored_columns = [..]` reflects the names; `from_table` reads another table under
+/// the model's name and an ignored-columns model lists its columns.
+#[test]
+fn ignored_columns_names_and_from_table() {
+    assert_eq!(
+        <BeIgnored as Model>::IGNORED_COLUMN_NAMES,
+        ["secret", "other"]
+    );
+    let sql = BeIgnored::query()
+        .from_table("be_ignored")
+        .to_sql_inline(Dialect::Sqlite)
+        .unwrap();
+    assert_eq!(
+        sql,
+        r#"SELECT "be_ignored"."id", "be_ignored"."name" FROM "be_ignored" AS "be_ignored""#
+    );
 }

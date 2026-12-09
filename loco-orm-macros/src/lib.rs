@@ -369,6 +369,8 @@ struct Extras {
     /// `#[model(ignored_columns)]` (Rails `self.ignored_columns = [..]`): the struct leaves out
     /// columns the table has, so Rails' `to_sql` lists the columns instead of `"t".*`.
     ignored_columns: bool,
+    /// The names listed in `ignored_columns = [..]`, for reflection.
+    ignored_names: Vec<String>,
     to_param: Option<Ident>,
     param_delimiter: Option<String>,
 }
@@ -596,6 +598,18 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 }
             },
             ("ignored_columns", Meta::Path(_)) => out.extras.ignored_columns = true,
+            ("ignored_columns", Meta::NameValue(pair)) => {
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`ignored_columns = [\"first_name\", ..]`",
+                    ));
+                };
+                out.extras.ignored_columns = true;
+                for elem in &list.elems {
+                    out.extras.ignored_names.push(string_value(elem)?);
+                }
+            }
             ("cache_key", Meta::NameValue(pair)) => {
                 out.extras.cache_key = Some(string_value(&pair.value)?);
             }
@@ -3103,6 +3117,7 @@ impl<'a> Generator<'a> {
             }
         });
         let ignored = x.ignored_columns;
+        let ignored_names = &x.ignored_names;
         let delimiter = x.param_delimiter.as_ref().map(|d| {
             quote! { const PARAM_DELIMITER: &'static str = #d; }
         });
@@ -3119,6 +3134,7 @@ impl<'a> Generator<'a> {
             const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;
             const CACHE_KEY_NAME: &'static str = #name;
             const IGNORED_COLUMNS: bool = #ignored;
+            const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
             #delimiter
             #timestamp
             #suffix
