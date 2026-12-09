@@ -723,3 +723,27 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_c
     saved.unwrap();
     check("L808/1:assert_equal", &(sql.statements.len() + 2));
 }
+
+#[tokio::test]
+async fn associations__has_one_associations__test_finding_with_interpolated_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `has_many :clients_with_interpolated_conditions, ->(firm) { where "rating > #{firm.rating}" }`:
+    // the owner-dependent string is the typed `rating > firm.rating` (D784).
+    let firm = Company::find(1, &tx).await.unwrap();
+    loco_orm_conformance::ar::assoc::Client::new()
+        .name("SuperiorCo")
+        .firm_id(firm.id)
+        .rating(10)
+        .create(&tx)
+        .await
+        .unwrap();
+    let superior = firm
+        .related(Company::clients)
+        .filter(loco_orm_conformance::ar::assoc::Client::rating.gt(firm.rating.unwrap_or(0)))
+        .order_by(loco_orm_conformance::ar::assoc::Client::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L513", &superior.and_then(|c| c.rating));
+}

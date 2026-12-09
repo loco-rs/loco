@@ -698,7 +698,7 @@ area = "transactions"
 ruby = "test_read_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R08)"
 decision = "D212"
 tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)", "d212:was:compile-fail"]
 

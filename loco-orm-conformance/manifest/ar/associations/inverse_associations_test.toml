@@ -109,7 +109,7 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R09)"
+status = "na(R01)"
 decision = "D246"
 tags = ["was:na(R10)"]
 
