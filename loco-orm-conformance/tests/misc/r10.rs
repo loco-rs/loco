@@ -1,0 +1,71 @@
+//! Unit AR (D575): rows once ruled n/a(R10) "runtime schema reflection" that have a typed form.
+//!
+//! The model's column list is a compile-time constant (`Model::COLUMNS`, `Model::ATTRIBUTES`,
+//! `#[model(ignored_columns = [..])]`); what the *database* has is `db.schema()`. Rails'
+//! `columns_hash` / `column_names` / `ignored_columns` rows compare those two.
+#![allow(unused_imports)]
+use loco_orm::model::Model;
+use loco_orm::prelude::*;
+use loco_orm::reflect::Reflect;
+use loco_orm_conformance::ar::assoc::bm_a::BmDeveloper;
+use loco_orm_conformance::prelude::*;
+
+/// `Developer` with `ignored_columns = [:name]` only (`base_test.rb:1885`).
+#[model(table = "developers", ignored_columns = ["name"])]
+pub struct R10Developer {
+    pub id: Id<R10Developer>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+
+/// The names of the columns the model declares, one per line.
+fn model_columns<M: Model>() -> String {
+    M::COLUMNS
+        .iter()
+        .map(|c| c.name)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[tokio::test]
+async fn base__test_ignored_columns_are_not_present_in_columns_hash() {
+    let cx = Cx::new(&["developers"]).await;
+    // `Developer.reset_column_information; assert_includes Developer.columns_hash, "first_name"`:
+    // the table has the column.
+    let table: Vec<String> = cx
+        .db()
+        .schema()
+        .columns("developers")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    check_match("L1798", &table.join("\n"), "^first_name$");
+    // `ignored_columns = %w(first_name)`: the model leaves it out of `columns_hash`,
+    // `column_names` and `attribute_names`.
+    let columns = model_columns::<BmDeveloper>();
+    check_match("L1799", &columns, "^first_name$");
+    check_match("L1800", &columns, "^first_name$");
+    check_match("L1801", &BmDeveloper::ATTRIBUTES.join("\n"), "^first_name$");
+}
+
+#[tokio::test]
+async fn base__test_ignored_columns_are_stored_as_an_array_of_string() {
+    // `Developer.ignored_columns = [:first_name, :last_name]` reads back as strings.
+    check("L1862", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
+    check("L1863", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
+}
+
+#[tokio::test]
+async fn base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names() {
+    // A model that ignores `name` has no `name` column; the declaration is the "assignment".
+    check_match("L1886", &model_columns::<R10Developer>(), "^name$");
+}
