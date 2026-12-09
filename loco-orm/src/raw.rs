@@ -272,13 +272,12 @@ impl CastType {
                     Some(rest) => (-1, rest),
                     None => (1, t.strip_prefix('+').unwrap_or(t)),
                 };
-                let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+                let end = digits
+                    .find(|c: char| !c.is_ascii_digit())
+                    .unwrap_or(digits.len());
                 Cast::Int(digits[..end].parse::<i64>().map_or(0, |n| sign * n))
             }
-            Self::Float => text
-                .trim()
-                .parse()
-                .map_or(Cast::Float(0.0), Cast::Float),
+            Self::Float => text.trim().parse().map_or(Cast::Float(0.0), Cast::Float),
         }
     }
 }
@@ -339,7 +338,12 @@ impl ResultSet {
     /// the end of `types`, is read as is).
     #[must_use]
     pub fn new(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self {
-        Self { columns, rows, types, affected_rows: None }
+        Self {
+            columns,
+            rows,
+            types,
+            affected_rows: None,
+        }
     }
 
     /// Record the number of rows the statement touched (`Result.new(.., affected_rows: n)`).
@@ -428,7 +432,11 @@ impl ResultSet {
     #[must_use]
     pub fn last_n(&self, n: usize) -> Vec<ResultRow> {
         let skip = self.rows.len().saturating_sub(n);
-        self.rows.iter().skip(skip).map(|r| self.row_hash(r)).collect()
+        self.rows
+            .iter()
+            .skip(skip)
+            .map(|r| self.row_hash(r))
+            .collect()
     }
 
     /// The column names, in order.
@@ -459,7 +467,13 @@ impl ResultSet {
     #[must_use]
     pub fn column_type(&self, name: &str) -> Option<CastType> {
         let index = self.columns.iter().position(|c| c == name)?;
-        Some(self.types.get(index).copied().flatten().unwrap_or(CastType::Identity))
+        Some(
+            self.types
+                .get(index)
+                .copied()
+                .flatten()
+                .unwrap_or(CastType::Identity),
+        )
     }
 
     /// Every row with each value cast by its column's type.
@@ -574,7 +588,10 @@ impl SelectAll {
                         } else if let Ok(v) = row.get_f64(i) {
                             v.map_or(Cast::Null, Cast::Float)
                         } else {
-                            row.get_string(i).ok().flatten().map_or(Cast::Null, Cast::Text)
+                            row.get_string(i)
+                                .ok()
+                                .flatten()
+                                .map_or(Cast::Null, Cast::Text)
                         }
                     })
                     .collect()

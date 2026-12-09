@@ -106,6 +106,15 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
     }
+    if ast.alias.is_some() {
+        return match ast.under_alias() {
+            Some(aliased) => statement::<D, S>(&aliased, cleared, out),
+            None => Err(Error::Unsupported {
+                feature: "a table alias over a subquery or other expression",
+                dialect: D::DIALECT,
+            }),
+        };
+    }
     if let Some(feature) = ast.pending {
         return Err(Error::Unsupported {
             feature,
@@ -162,7 +171,12 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         None if ast.from_table.is_some() => {
             out.push(" FROM ");
             table_ref(out, ast.from_table.unwrap_or_default());
-            out.push(" AS ");
+            // Arel's PostgreSQL visitor writes a table alias without `AS` (`FROM "t" "a"`).
+            out.push(if D::DIALECT == Dialect::Postgres {
+                " "
+            } else {
+                " AS "
+            });
             out.ident(ast.table);
         }
         None if ast.tableless => {}
@@ -174,6 +188,8 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     for join in &ast.joins {
         out.push(if join.full {
             " FULL JOIN "
+        } else if join.right {
+            " RIGHT JOIN "
         } else if join.left {
             " LEFT JOIN "
         } else {

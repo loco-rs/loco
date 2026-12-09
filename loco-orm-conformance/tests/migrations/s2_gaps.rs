@@ -39,7 +39,13 @@ async fn tasks__database_tasks__test_cache_dump_default_filename() {
     let cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("db");
     let config = DbConfig::primary("sqlite::memory:");
-    check("L353", &tasks.cache_dump_filename(&config, None).to_string_lossy().into_owned());
+    check(
+        "L353",
+        &tasks
+            .cache_dump_filename(&config, None)
+            .to_string_lossy()
+            .into_owned(),
+    );
 }
 
 #[tokio::test]
@@ -48,7 +54,13 @@ async fn tasks__database_tasks__test_cache_dump_default_filename_with_custom_db_
     let cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("my_db");
     let config = DbConfig::primary("sqlite::memory:");
-    check("L362", &tasks.cache_dump_filename(&config, None).to_string_lossy().into_owned());
+    check(
+        "L362",
+        &tasks
+            .cache_dump_filename(&config, None)
+            .to_string_lossy()
+            .into_owned(),
+    );
 }
 
 #[tokio::test]
@@ -57,7 +69,13 @@ async fn tasks__database_tasks__test_cache_dump_alternate_filename() {
     let cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("db");
     let config = DbConfig::named("alternate", "sqlite::memory:");
-    check("L371", &tasks.cache_dump_filename(&config, None).to_string_lossy().into_owned());
+    check(
+        "L371",
+        &tasks
+            .cache_dump_filename(&config, None)
+            .to_string_lossy()
+            .into_owned(),
+    );
 }
 
 #[tokio::test]
@@ -66,14 +84,27 @@ async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_db_confi
     let cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("db");
     let config = DbConfig::primary("sqlite::memory:").schema_cache_path("tmp/something.yml");
-    check("L380", &tasks.cache_dump_filename(&config, None).to_string_lossy().into_owned());
+    check(
+        "L380",
+        &tasks
+            .cache_dump_filename(&config, None)
+            .to_string_lossy()
+            .into_owned(),
+    );
 }
 
 #[tokio::test]
 #[allow(unused_variables)]
-async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence() {
+async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence(
+) {
     let cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("db");
     let config = DbConfig::primary("sqlite::memory:").schema_cache_path("tmp/something.yml");
-    check("L390", &tasks.cache_dump_filename(&config, Some("tmp/another.yml")).to_string_lossy().into_owned());
+    check(
+        "L390",
+        &tasks
+            .cache_dump_filename(&config, Some("tmp/another.yml"))
+            .to_string_lossy()
+            .into_owned(),
+    );
 }

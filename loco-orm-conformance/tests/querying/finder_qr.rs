@@ -3,8 +3,8 @@
 //! `Topic.find_by_title(x)` is `Topic::find_by(Topic::title.eq(x), db)`: the column is a typed
 //! constant, so a missing column or a bad method name is a compile error, not a `NoMethodError`.
 
-use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::assoc::q3::AliasedAccount as Account;
+use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::models::Dog;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -13,7 +13,11 @@ use loco_orm_conformance::prelude::*;
 /// SQLite, cut to 63 by PostgreSQL): added, NULL, under the dialect's own name.
 fn recorded(cx: &Cx, found: loco_orm::Result<Option<Account>>) -> serde_json::Value {
     let mut value = loco_orm_conformance::ser::Ser::ser(&found.unwrap());
-    let width = if matches!(cx.dialect(), OracleDialect::Sqlite) { 64 } else { 63 };
+    let width = if matches!(cx.dialect(), OracleDialect::Sqlite) {
+        64
+    } else {
+        63
+    };
     if !value.is_null() {
         value["__record"] = serde_json::Value::from("Account");
         value["attributes"][&"a".repeat(width)] = serde_json::Value::Null;
@@ -134,7 +138,9 @@ async fn finder__test_find_by_two_attributes() {
 async fn finder__test_find_by_nil_attribute() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::find_by(Topic::last_read.is_null(), &tx).await.unwrap();
+    let topic = Topic::find_by(Topic::last_read.is_null(), &tx)
+        .await
+        .unwrap();
     check("L1766", &topic);
     check("L1767", &topic.and_then(|t| t.last_read));
 }
@@ -153,4 +159,95 @@ async fn finder__test_find_by_nil_and_not_nil_attributes() {
     .await
     .unwrap();
     check("L1772", &topic.and_then(|t| t.author_name));
+}
+
+// ---- aggregates: `composed_of` is `impl Composed<Customer>`; `find_by_address(a)` is `find_by(a.matches())`.
+
+mod aggregate {
+    use loco_orm::Composed;
+    use loco_orm_conformance::ar::assoc::q3::{Address, Customer, Money};
+    use loco_orm_conformance::prelude::*;
+
+    /// `assert_kind_of Klass, value`: the class when the value is one, else nothing.
+    fn kind<T>(value: &Option<T>, class: &str) -> serde_json::Value {
+        match value {
+            Some(_) => serde_json::json!({ "__class": class }),
+            None => serde_json::Value::Null,
+        }
+    }
+
+    async fn david(tx: &Transaction<'_>) -> Customer {
+        Customer::find(Id::new(1), tx).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_one_attribute_that_is_an_aggregate() {
+        let cx = Cx::new(&["customers"]).await;
+        let tx = cx.tx().await;
+        let address = Address::compose(&david(&tx).await);
+        check("L1701", &kind(&address, "Address"));
+        let found = Customer::find_by(address.unwrap().matches(), &tx).await;
+        check("L1703", &found);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_one_attribute_that_is_an_aggregate_with_one_attribute_difference()
+    {
+        let cx = Cx::new(&["customers"]).await;
+        let tx = cx.tx().await;
+        let a = Address::compose(&david(&tx).await);
+        check("L1708", &kind(&a, "Address"));
+        let a = a.unwrap();
+        let bump = |s: &str| format!("{s}1");
+        let country = Address {
+            country: bump(&a.country),
+            ..a.clone()
+        };
+        let city = Address {
+            city: bump(&a.city),
+            ..a.clone()
+        };
+        let street = Address {
+            street: bump(&a.street),
+            ..a.clone()
+        };
+        check("L1710", &Customer::find_by(country.matches(), &tx).await);
+        check("L1712", &Customer::find_by(city.matches(), &tx).await);
+        check("L1714", &Customer::find_by(street.matches(), &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_two_attributes_that_are_both_aggregates() {
+        let cx = Cx::new(&["customers"]).await;
+        let tx = cx.tx().await;
+        let row = david(&tx).await;
+        let balance = Money::compose(&row);
+        let address = Address::compose(&row);
+        check("L1720", &kind(&balance, "Money"));
+        check("L1721", &kind(&address, "Address"));
+        let found = Customer::find_by(
+            Cond::all_of([balance.unwrap().matches(), address.unwrap().matches()]),
+            &tx,
+        )
+        .await;
+        check("L1723", &found);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_two_attributes_with_one_being_an_aggregate() {
+        let cx = Cx::new(&["customers"]).await;
+        let tx = cx.tx().await;
+        let row = david(&tx).await;
+        let balance = Money::compose(&row);
+        check("L1728", &kind(&balance, "Money"));
+        let found = Customer::find_by(
+            Cond::all_of([
+                balance.unwrap().matches(),
+                Customer::name.eq(row.name.clone().unwrap()),
+            ]),
+            &tx,
+        )
+        .await;
+        check("L1730", &found);
+    }
 }

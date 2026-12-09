@@ -14,16 +14,17 @@
 use crate::ast::{BinOp, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
+use crate::model::Column;
 use crate::model::{Keyed, Record, Writable};
 use crate::query::{fetch_models, Query};
-use crate::model::Column;
 use crate::types::{CompositeKey, SqlType, Timestamp};
-use std::marker::PhantomData;
 use crate::write::{Changes, ManyRows};
+use std::marker::PhantomData;
 
 /// The message Rails raises when a query with an order is batched and the order would be
 /// ignored.
-const ORDER_IGNORED: &str = "Scoped order is ignored, use :cursor with :order to configure custom order.";
+const ORDER_IGNORED: &str =
+    "Scoped order is ignored, use :cursor with :order to configure custom order.";
 
 /// A batch walk drops the query's own order: fail when asked to (`error_on_ignore`), else
 /// log a warning (Rails `act_on_ignored_order`).
@@ -559,7 +560,9 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
             columns
                 .iter()
                 .zip(binds)
-                .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+                .map(|(column, bind)| {
+                    Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind))
+                })
                 .reduce(|all, next| all.binary(BinOp::And, next))
                 .unwrap_or(Node::Bind(crate::types::Bind::Bool(true)))
         };
@@ -845,7 +848,11 @@ pub fn loaded_batches_by<M: Keyed>(
         let (a, b) = (parts(a), parts(b));
         for (i, (x, y)) in a.iter().zip(&b).enumerate() {
             let ord = component_cmp(x, y);
-            let ord = if direction(i) == BatchOrder::Desc { ord.reverse() } else { ord };
+            let ord = if direction(i) == BatchOrder::Desc {
+                ord.reverse()
+            } else {
+                ord
+            };
             if ord != Ordering::Equal {
                 return ord;
             }

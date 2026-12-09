@@ -862,7 +862,9 @@ area = "persistence"
 ruby = "test_delete"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_delete_doesnt_run_callbacks"
@@ -891,7 +893,9 @@ area = "persistence"
 ruby = "test_destroy"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_destroy_2"
@@ -900,8 +904,9 @@ area = "persistence"
 ruby = "test_destroy!"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
 id = "persistence__test_destroy_for_a_failed_to_destroy_cpk_record"

@@ -9,11 +9,11 @@
 
 use loco_orm::types::DbIntEnum;
 use loco_orm::AttributeChange;
-use loco_orm_conformance::ar::cd::{ZdBreed, CdAircraft, CdLiveParrot, CdTopic};
+use loco_orm_conformance::ar::cd::{CdAircraft, CdLiveParrot, CdTopic, ZdBreed};
+use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
-use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :treasures, :people, ...` (`dirty_test.rb:15`).
@@ -70,6 +70,26 @@ async fn dirty__test_restore_attribute() {
     check("L163", &change.attribute(Pirate::catchphrase));
     check("L164", &catchphrase_changes(&change.changes()));
     check("L165", &!change.will_save_change_to(Pirate::catchphrase));
+}
+
+/// `pirate.dup` + `restore_catchphrase!`: a `change()` is a value derived from the persisted
+/// record, so a second one starts clean and the first one's edit does not reach it (D575).
+#[tokio::test]
+async fn dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new()
+        .catchphrase("shiver me timbers")
+        .create(&tx)
+        .await
+        .unwrap();
+    let pirate_dup = pirate.clone().change().restore(Pirate::catchphrase);
+    let edited = pirate.change().catchphrase("I love Rum");
+    check("L422", &edited.will_save_change_to(Pirate::catchphrase));
+    check(
+        "L423",
+        &!pirate_dup.will_save_change_to(Pirate::catchphrase),
+    );
 }
 
 #[tokio::test]
@@ -799,7 +819,10 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
     // `klass.create!(another_id: 10)`: `id` is an identity the database fills in.
     let record = CrIdentity::new().another_id(10).create(&tx).await.unwrap();
     check("L978", &record.another_id);
-    check("L979", &vec![i64::from(record.another_id), i64::from(record.id)]);
+    check(
+        "L979",
+        &vec![i64::from(record.another_id), i64::from(record.id)],
+    );
 }
 
 /// With partial writes on, saving a record nobody changed sends nothing. (The partial-writes-off

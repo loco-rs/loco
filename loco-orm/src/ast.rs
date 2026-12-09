@@ -294,7 +294,13 @@ impl Node {
         let sub = |n: &Self| n.retable(from, to).map(Box::new);
         Some(match self {
             Self::Column { table, column } if *table == from => Self::Column { table: to, column },
-            Self::Column { .. } | Self::Bind(_) | Self::Const(_) => self.clone(),
+            Self::Column { .. } | Self::Bind(_) | Self::Const(_) | Self::CountStar => self.clone(),
+            Self::Func(f, args) => Self::Func(
+                *f,
+                args.iter()
+                    .map(|n| n.retable(from, to))
+                    .collect::<Option<_>>()?,
+            ),
             Self::Binary(l, op, r) => Self::Binary(sub(l)?, *op, sub(r)?),
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
@@ -586,6 +592,8 @@ pub struct JoinAst {
     pub left: bool,
     /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
     pub full: bool,
+    /// `RIGHT JOIN` (the joined table keeps its unmatched rows); `left` and `full` are false when set.
+    pub right: bool,
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
@@ -657,6 +665,11 @@ pub struct SelectAst {
     /// When set (and `from` is not), the rows come from this table (a common table) read under
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
+    /// The model's table is read under this name (Rails `Relation.create(Model, table:
+    /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
+    /// statement names reads through the alias; the rewrite happens when the statement renders,
+    /// so a condition added after `from_alias` is covered too.
+    pub alias: Option<&'static str>,
     pub columns: Vec<Node>,
     /// The select has no projection at all (Arel's `SELECT FROM ..`): `columns` is not read.
     pub bare: bool,
@@ -785,6 +798,37 @@ pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
 }
 
 impl SelectAst {
+    /// This select with its table read under [`alias`](Self::alias): every column of the model's
+    /// table renamed to the alias, `FROM "table" AS "alias"`. `None` when a clause holds an
+    /// expression `Node::retable` does not rewrite (a subquery, say).
+    #[must_use]
+    pub fn under_alias(&self) -> Option<Self> {
+        let alias = self.alias?;
+        let from = self.table;
+        let sub = |n: &Node| n.retable(from, alias);
+        let mut out = self.clone();
+        out.alias = None;
+        out.from_table = Some(self.from_table.unwrap_or(from));
+        out.table = alias;
+        out.columns = self.columns.iter().map(sub).collect::<Option<_>>()?;
+        out.filter = match &self.filter {
+            Some(n) => Some(sub(n)?),
+            None => None,
+        };
+        out.having = match &self.having {
+            Some(n) => Some(sub(n)?),
+            None => None,
+        };
+        out.group_by = self.group_by.iter().map(sub).collect::<Option<_>>()?;
+        for (o, n) in out.order.iter_mut().zip(&self.order) {
+            o.expr = sub(&n.expr)?;
+        }
+        for (j, n) in out.joins.iter_mut().zip(&self.joins) {
+            j.on = sub(&n.on)?;
+        }
+        Some(out)
+    }
+
     /// `SELECT <columns> FROM <table>`.
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
@@ -793,6 +837,7 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            alias: None,
             columns,
             bare: false,
             joins: Vec::new(),

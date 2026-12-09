@@ -100,9 +100,10 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v),
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
-            Bind::Numeric(v) => query.bind(v.parse::<bigdecimal::BigDecimal>().map_err(|e| {
-                Error::Configuration(format!("`{v}` is not a numeric: {e}"))
-            })?),
+            Bind::Numeric(v) => query.bind(
+                v.parse::<bigdecimal::BigDecimal>()
+                    .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
+            ),
             Bind::Json(v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
@@ -281,7 +282,9 @@ pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::V
         Ok(value) => Ok(value),
         Err(first) => match row.try_get::<Option<String>, _>(index) {
             Ok(None) => Ok(None),
-            Ok(Some(text)) => serde_json::from_str(&text).map(Some).map_err(|_| fail(index, first)),
+            Ok(Some(text)) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|_| fail(index, first)),
             Err(_) => Err(fail(index, first)),
         },
     }
@@ -308,13 +311,21 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     let name = raw.type_info().name().to_ascii_uppercase();
     drop(raw);
     Ok(Some(match name.as_str() {
-        "INT2" => Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "INT4" => Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "INT8" => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "UUID" => Bind::Uuid(get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => {
-            Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        "INT2" => {
+            Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
         }
+        "INT4" => {
+            Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        "INT8" => {
+            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        "UUID" => Bind::Uuid(
+            get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => Bind::Text(
+            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
         other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
     }))
 }

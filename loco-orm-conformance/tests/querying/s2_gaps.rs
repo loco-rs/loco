@@ -7,7 +7,9 @@ use loco_orm_conformance::prelude::*;
 async fn column_alias__test_column_alias() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let records = raw::select_all("SELECT id AS pk FROM topics").run(&tx).await;
+    let records = raw::select_all("SELECT id AS pk FROM topics")
+        .run(&tx)
+        .await;
     check("L11", &records.map(|r| r.columns().to_vec()));
 }
 
@@ -16,9 +18,18 @@ async fn column_alias__test_column_alias() {
 async fn result__test_cast_values_returns_rows_after_type_casting() {
     let cx = Cx::new(&[]).await;
     let col = |n: &str| n.to_owned();
-    let values = || vec![vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())], vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())]];
+    let values = || {
+        vec![
+            vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())],
+            vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())],
+        ]
+    };
 
-    let result = ResultSet::new(vec![col("col1"), col("col2")], values(), vec![Some(CastType::Integer), Some(CastType::Float)]);
+    let result = ResultSet::new(
+        vec![col("col1"), col("col2")],
+        values(),
+        vec![Some(CastType::Integer), Some(CastType::Float)],
+    );
     check("L89", &result.cast_values());
 }
 
@@ -27,9 +38,18 @@ async fn result__test_cast_values_returns_rows_after_type_casting() {
 async fn result__test_cast_values_uses_identity_type_for_unknown_types() {
     let cx = Cx::new(&[]).await;
     let col = |n: &str| n.to_owned();
-    let values = || vec![vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())], vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())]];
+    let values = || {
+        vec![
+            vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())],
+            vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())],
+        ]
+    };
 
-    let result = ResultSet::new(vec![col("col1"), col("col2")], values(), vec![Some(CastType::Integer)]);
+    let result = ResultSet::new(
+        vec![col("col1"), col("col2")],
+        values(),
+        vec![Some(CastType::Integer)],
+    );
     check("L98", &result.cast_values());
 }
 
@@ -37,7 +57,10 @@ async fn result__test_cast_values_uses_identity_type_for_unknown_types() {
 #[allow(unused_variables)]
 async fn result__test_cast_values_returns_single_dimensional_array_if_single_column() {
     let cx = Cx::new(&[]).await;
-    let rows = vec![vec![Cast::Text("1.1".into())], vec![Cast::Text("3.3".into())]];
+    let rows = vec![
+        vec![Cast::Text("1.1".into())],
+        vec![Cast::Text("3.3".into())],
+    ];
     let result = ResultSet::new(vec!["col1".to_owned()], rows, vec![Some(CastType::Integer)]);
     check("L107", &result.cast_column());
 }
@@ -47,10 +70,22 @@ async fn result__test_cast_values_returns_single_dimensional_array_if_single_col
 async fn result__test_cast_values_can_receive_types_to_use_instead() {
     let cx = Cx::new(&[]).await;
     let col = |n: &str| n.to_owned();
-    let values = || vec![vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())], vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())]];
+    let values = || {
+        vec![
+            vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())],
+            vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())],
+        ]
+    };
 
-    let result = ResultSet::new(vec![col("col1"), col("col2")], values(), vec![Some(CastType::Integer), Some(CastType::Float)]);
-    check("L116", &result.cast_values_with(&[("col1", CastType::Float)]));
+    let result = ResultSet::new(
+        vec![col("col1"), col("col2")],
+        values(),
+        vec![Some(CastType::Integer), Some(CastType::Float)],
+    );
+    check(
+        "L116",
+        &result.cast_values_with(&[("col1", CastType::Float)]),
+    );
 }
 
 #[tokio::test]
@@ -58,23 +93,38 @@ async fn result__test_cast_values_can_receive_types_to_use_instead() {
 async fn result__test_column_types_handles_nil_types_in_the_column_types_array() {
     let cx = Cx::new(&[]).await;
     let col = |n: &str| n.to_owned();
-    let values = || vec![vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())], vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())]];
+    let values = || {
+        vec![
+            vec![Cast::Text("1.1".into()), Cast::Text("2.2".into())],
+            vec![Cast::Text("3.3".into()), Cast::Text("4.4".into())],
+        ]
+    };
 
-    let result = ResultSet::new(vec![col("col1"), col("col2")], values(), vec![Some(CastType::Integer), None]);
+    let result = ResultSet::new(
+        vec![col("col1"), col("col2")],
+        values(),
+        vec![Some(CastType::Integer), None],
+    );
     check("L159", &result.column_type("col1").is_some());
     check("L160", &result.column_type("col2").is_some());
-    let identity = result.column_type("col2").unwrap_or_else(|| panic!("col2 has a type"));
+    let identity = result
+        .column_type("col2")
+        .unwrap_or_else(|| panic!("col2 has a type"));
     check("L162", &identity);
     check("L164", &identity.cast(&Cast::Text("test value".into())));
 }
-
 
 fn rows_3() -> ResultSet {
     let text = |s: &str| Cast::Text(s.into());
     ResultSet::new(
         vec!["col_1".to_owned(), "col_2".to_owned()],
         (1..=3)
-            .map(|n| vec![text(&format!("row {n} col 1")), text(&format!("row {n} col 2"))])
+            .map(|n| {
+                vec![
+                    text(&format!("row {n} col 1")),
+                    text(&format!("row {n} col 2")),
+                ]
+            })
             .collect(),
         Vec::new(),
     )

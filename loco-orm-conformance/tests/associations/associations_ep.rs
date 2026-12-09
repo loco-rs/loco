@@ -4,7 +4,9 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
-use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque};
+use loco_orm_conformance::ar::ep::{
+    EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque,
+};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
 
@@ -41,14 +43,49 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
     use loco_orm_conformance::ar::ep::EpCategory as HbCategory;
     use loco_orm_conformance::ar::ep::EpComment as HbComment;
     use loco_orm_conformance::ar::ep::EpPost as HbPost;
-    let cx = Cx::new(&["authors", "posts", "comments", "categories", "categories_posts"]).await;
+    let cx = Cx::new(&[
+        "authors",
+        "posts",
+        "comments",
+        "categories",
+        "categories_posts",
+    ])
+    .await;
     let tx = cx.tx().await;
-    let car_post = HbPost::new().title("foo").body("I like cars!").create(&tx).await.unwrap();
-    let general = HbCategory::query().filter(HbCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
-    let technology = HbCategory::query().filter(HbCategory::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
-    general.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
-    technology.assoc(HbCategory::posts).push(&car_post, &tx).await.unwrap();
-    HbComment::new().post_id(car_post.id).body("hmm").create(&tx).await.unwrap();
+    let car_post = HbPost::new()
+        .title("foo")
+        .body("I like cars!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let general = HbCategory::query()
+        .filter(HbCategory::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let technology = HbCategory::query()
+        .filter(HbCategory::name.eq("Technology"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    general
+        .assoc(HbCategory::posts)
+        .push(&car_post, &tx)
+        .await
+        .unwrap();
+    technology
+        .assoc(HbCategory::posts)
+        .push(&car_post, &tx)
+        .await
+        .unwrap();
+    HbComment::new()
+        .post_id(car_post.id)
+        .body("hmm")
+        .create(&tx)
+        .await
+        .unwrap();
     // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
     // comments are the new one, for each of the two categories.
     let categories = HbCategory::query()
@@ -97,7 +134,8 @@ async fn associations__eager__test_preloading_of_instance_dependent_associations
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_loading_of_instance_dependent_associations_is_not_supported() {
+async fn associations__eager__test_eager_loading_of_instance_dependent_associations_is_not_supported(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let result = EpAuthor::query()
@@ -114,7 +152,8 @@ async fn associations__eager__test_eager_loading_of_instance_dependent_associati
 }
 
 #[tokio::test]
-async fn associations__eager__test_preloading_of_optional_instance_dependent_associations_is_supported() {
+async fn associations__eager__test_preloading_of_optional_instance_dependent_associations_is_supported(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = EpAuthor::query()
@@ -127,7 +166,8 @@ async fn associations__eager__test_preloading_of_optional_instance_dependent_ass
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_loading_of_optional_instance_dependent_associations_is_not_supported() {
+async fn associations__eager__test_eager_loading_of_optional_instance_dependent_associations_is_not_supported(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let result = EpAuthor::query()
@@ -144,12 +184,27 @@ async fn associations__eager__test_eager_loading_of_optional_instance_dependent_
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
+async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record(
+) {
     let cx = Cx::new(&["clubs", "memberships"]).await;
     let tx = cx.tx().await;
-    let club = EpClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
-    EpMembership::new().club_id(club.id).member_id(9001).create(&tx).await.unwrap();
-    EpMembership::new().club_id(club.id).member_id(9002).create(&tx).await.unwrap();
+    let club = EpClub::new()
+        .name("Aaron cool banana club")
+        .create(&tx)
+        .await
+        .unwrap();
+    EpMembership::new()
+        .club_id(club.id)
+        .member_id(9001)
+        .create(&tx)
+        .await
+        .unwrap();
+    EpMembership::new()
+        .club_id(club.id)
+        .member_id(9002)
+        .create(&tx)
+        .await
+        .unwrap();
     // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
     // membership, and every repeat carries the membership.
     let preloaded = EpClub::query()
@@ -163,7 +218,11 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
         Ok::<_, Error>(
             preloaded
                 .iter()
-                .map(|c| c.membership().expect("every repeat of the club carries its membership").id)
+                .map(|c| {
+                    c.membership()
+                        .expect("every repeat of the club carries its membership")
+                        .id
+                })
                 .collect::<Vec<_>>(),
         )
     })
@@ -197,8 +256,17 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let post = EpPost::find(1, &tx).await.unwrap();
-    let last = EpAuthor::query().order_by(EpAuthor::id.desc()).first(&tx).await.unwrap().unwrap();
-    let postesque = EpPostesque::new().author_name(last.name.clone()).create(&tx).await.unwrap();
+    let last = EpAuthor::query()
+        .order_by(EpAuthor::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let postesque = EpPostesque::new()
+        .author_name(last.name.clone())
+        .create(&tx)
+        .await
+        .unwrap();
     // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
     let (_, sql) = capture(async {
         Preloader::on(vec![post])
@@ -217,7 +285,11 @@ async fn associations__test_preload_with_available_records_with_through_associat
     let cx = Cx::new(THROUGH).await;
     let tx = cx.tx().await;
     let david = NaAuthor::find(1, &tx).await.unwrap();
-    let categories = Category::query().order_by(Category::id).all(&tx).await.unwrap();
+    let categories = Category::query()
+        .order_by(Category::id)
+        .all(&tx)
+        .await
+        .unwrap();
     // One statement reads the middle records (essays); the categories come from the pool.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david])
@@ -251,7 +323,12 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
         .await
         .unwrap()
         .unwrap();
-    mary_essay.change().category_id(Some(technology.name.clone())).update(&tx).await.unwrap();
+    mary_essay
+        .change()
+        .category_id(Some(technology.name.clone()))
+        .update(&tx)
+        .await
+        .unwrap();
     // The pool holds only mary's category: one statement for the essays, one for dave's category.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![mary, dave])

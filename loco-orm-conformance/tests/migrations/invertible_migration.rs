@@ -6,9 +6,9 @@
 //! drops are not needed.
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::raw;
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::mig_rec::Rec;
-use loco_orm::reflect::Reflect;
 use loco_orm_conformance::prelude::*;
 
 /// `InvertibleMigration#change`.
