@@ -11,7 +11,7 @@ note: expected this to be `Book`
    |
 10 | pub struct Shop {
    |            ^^^^
-   = note: required for `shop::name` to implement `ColumnSet<Book>`
+   = note: required for `shop::name` to implement `loco_orm::upsert::ColumnSet<Book>`
 note: required by a bound in `Upsert::<M, R>::on_conflict`
   --> src/upsert.rs
    |
