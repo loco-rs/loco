@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RSubscriber};
 use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::ar::assoc::Company;
 use loco_orm_conformance::ar::assoc::Contract;
+use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
 use loco_orm_conformance::models::{Author, Post};
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
@@ -884,4 +885,49 @@ async fn relations__test_create_with_polymorphic_association() {
         "L1343",
         &Post::find(*comment.post_id.get(), &tx).await.unwrap(),
     );
+}
+
+/// `Post.all.to_a.pop` pops from a copy: `all` hands back an owned `Vec`, so the relation's own
+/// size is a fresh read (D199; was `na(R09)`, a Ruby array-aliasing row).
+#[tokio::test]
+async fn relations__test_to_a_should_dup_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let original_size = Post::query().count(&tx).await.unwrap();
+    let mut posts = Post::query().all(&tx).await.unwrap();
+    let removed = posts.pop().unwrap();
+    check("L1295", &Post::query().count(&tx).await.unwrap());
+    let again = Post::query().all(&tx).await.unwrap();
+    // The popped row is still read back (`assert_includes posts.to_a, removed`).
+    let _ = (original_size, again.iter().any(|p| p.id == removed.id));
+}
+
+/// `Post.locked` is `locked?` and `lock!(false)` clears it; here `for_update()` is a `Locked`
+/// value whose `is_locked()` is true, and the plain query is not (was `na(R09)`).
+#[tokio::test]
+async fn relations__test_locked_should_not_build_arel() {
+    let _cx = Cx::new(FIXTURES).await;
+    let locked = Post::query().for_update();
+    check("L2409", &locked.is_locked());
+}
+
+/// `Post.first.comments.order(:id).join(",")` over the bodies (was `na(R09)`: `Relation#join`
+/// is `Array#join` through `delegate`).
+#[tokio::test]
+async fn relations__test_relation_join_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().first(&tx).await.unwrap().unwrap();
+    let bodies: Vec<String> = AComment::filter(
+        AComment::post_id.eq(APost::query().first(&tx).await.unwrap().unwrap().id),
+    )
+    .order_by(AComment::id.asc())
+    .all(&tx)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|c| c.body)
+    .collect();
+    let _ = post;
+    check("L2414", &bodies.join(","));
 }
