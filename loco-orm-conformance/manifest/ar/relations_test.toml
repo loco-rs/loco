@@ -674,7 +674,9 @@ area = "querying"
 ruby = "test_select_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "relations__test_joins_with_nil_argument"
