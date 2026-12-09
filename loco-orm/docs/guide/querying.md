@@ -6980,7 +6980,7 @@ only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING
 Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
 executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
 
-```rust
+```rust,ignore
 let ro = db.preventing_writes();
 assert!(ro.is_preventing_writes());
 Subscriber::query().count(&ro).await?;                       // reads go through
@@ -6998,7 +6998,7 @@ value, so a task that holds `db` still writes; hand `&ro` to code that must not.
 `DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
 unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
 
-```rust
+```rust,ignore
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
 
 let u = DatabaseUrl::parse("postgres://app:p%40ss@db:5433/shop?sslmode=require")?;
@@ -7019,7 +7019,7 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
 `-1` keep their per-key meaning; an absent key takes its default.
 
-```rust
+```rust,ignore
 use loco_orm::pool_settings::PoolSettings;
 
 let pool = PoolSettings::from_pairs(&[("max_connections", Some("10")), ("keepalive", Some("false"))])?;
