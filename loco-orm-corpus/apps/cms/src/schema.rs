@@ -262,7 +262,18 @@ pub struct Attachment {
     pub site_id: i64,
     pub filename: String,
     pub byte_size: i64,
+    pub attachable_type: Option<String>,
+    pub attachable_id: Option<i64>,
     pub thumbnail: Option<Vec<u8>>,
+}
+
+#[model]
+pub struct PageVersion {
+    pub id: Id<PageVersion>,
+    pub page_id: i64,
+    pub version_number: i32,
+    pub title: String,
+    pub body: String,
 }
 
 #[model]

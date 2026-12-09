@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::r#gen::{digest, sha_hex};
+use crate::schema::{Attachment, Page, PageVersion, Post, Tag};
+use loco_orm::sql::{count, sum};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -175,23 +177,15 @@ async fn s02(db: &Db) -> Value {
 
 /// cms.03 subtree.
 async fn s03(db: &Db) -> Value {
-    let page = query::<(i64, String)>("SELECT site_id, path FROM pages WHERE id = ?")
-        .bind(2i64)
-        .one(db)
+    let page = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let rows = Page::filter(Page::site_id.eq(page.site_id) & Page::path.starts_with(format!("{}/", page.path)))
+        .order_by((Page::path, Page::id))
+        .all(db)
         .await
         .unwrap();
-    let pattern = format!("{}/%", like_escape(&page.1));
-    let rows = query::<(String, i32, String)>(
-        "SELECT path, depth, status FROM pages WHERE site_id = ? AND path LIKE ? ESCAPE '\\' ORDER BY path, id",
-    )
-    .bind(page.0)
-    .bind(pattern)
-    .all(db)
-    .await
-    .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(path, depth, status)| json!({"path": path, "depth": depth, "status": status}))
+            .map(|p| json!({"path": p.path, "depth": p.depth, "status": p.status}))
             .collect(),
     )
 }
@@ -345,15 +339,16 @@ async fn s07(db: &Db) -> Value {
 
 /// cms.08 tag_cloud.
 async fn s08(db: &Db) -> Value {
-    let rows = query::<(String, i32)>(
-        "SELECT slug, taggings_count FROM tags WHERE site_id = ? AND taggings_count > 0
-         ORDER BY taggings_count DESC, slug, id",
+    let rows = Tag::filter(Tag::site_id.eq(1i64) & Tag::taggings_count.gt(0))
+        .order_by((Tag::taggings_count.desc(), Tag::slug, Tag::id))
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        rows.into_iter()
+            .map(|t| json!({"slug": t.slug, "count": t.taggings_count}))
+            .collect(),
     )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|(s, c)| json!({"slug": s, "count": c})).collect())
 }
 
 /// cms.09 featured_posts_json (SQLite JSON form).
@@ -397,16 +392,14 @@ async fn s11(db: &Db) -> Value {
 
 /// cms.12 version_history_digest.
 async fn s12(db: &Db) -> Value {
-    let rows = query::<(i32, String, String)>(
-        "SELECT version_number, title, body FROM page_versions WHERE page_id = ? ORDER BY version_number",
-    )
-    .bind(12i64)
-    .all(db)
-    .await
-    .unwrap();
+    let rows = PageVersion::filter(PageVersion::page_id.eq(12i64))
+        .order_by(PageVersion::version_number)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(n, t, b)| json!({"version_number": n, "title": t, "body": text_digest(&b)}))
+            .map(|v| json!({"version_number": v.version_number, "title": v.title, "body": text_digest(&v.body)}))
             .collect(),
     )
 }
@@ -434,51 +427,41 @@ async fn s13(db: &Db) -> Value {
 
 /// cms.14 attachment_search_like.
 async fn s14(db: &Db) -> Value {
-    let pattern = format!("%{}%", like_escape("100%_"));
-    let rows = query::<(String,)>(
-        "SELECT filename FROM attachments WHERE site_id = ? AND filename LIKE ? ESCAPE '\\' ORDER BY id",
-    )
-    .bind(1i64)
-    .bind(pattern)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| Value::String(r.0)).collect())
+    let rows = Attachment::filter(Attachment::site_id.eq(1i64) & Attachment::filename.contains("100%_"))
+        .order_by(Attachment::id)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|a| Value::String(a.filename)).collect())
 }
 
 /// cms.15 attachment_blobs.
 async fn s15(db: &Db) -> Value {
-    let rows = query::<(i64, Option<Vec<u8>>)>(
-        "SELECT id, thumbnail FROM attachments WHERE id IN (1, 2, 3, 4, 5) ORDER BY id",
-    )
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Attachment::filter(Attachment::id.in_list([1i64, 2, 3, 4, 5].map(Id::new)))
+        .order_by(Attachment::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(id, t)| json!({"id": id, "thumbnail": t.map(|b| hex(&b))}))
+            .map(|a| json!({"id": *a.id.get(), "thumbnail": a.thumbnail.map(|b| hex(&b))}))
             .collect(),
     )
 }
 
 /// cms.16 orphan_attachment_bytes.
 async fn s16(db: &Db) -> Value {
-    let by_site = query::<(i64, i64, i64)>(
-        "SELECT site_id, COUNT(*), COALESCE(SUM(byte_size), 0) FROM attachments
-         WHERE attachable_type IS NULL GROUP BY site_id ORDER BY site_id",
-    )
-    .all(db)
-    .await
-    .unwrap();
-    let total = query::<(i64,)>(
-        "SELECT COALESCE(SUM(byte_size), 0) FROM attachments WHERE attachable_type IS NULL",
-    )
-    .one(db)
-    .await
-    .unwrap()
-    .0;
+    let orphans = || Attachment::filter(Attachment::attachable_type.is_null());
+    let by_site = orphans()
+        .order_by(Attachment::site_id)
+        .group_by(Attachment::site_id)
+        .select((Attachment::site_id, count(), sum(Attachment::byte_size)))
+        .all(db)
+        .await
+        .unwrap();
+    let total = orphans().sum(Attachment::byte_size, db).await.unwrap().unwrap_or(0);
     json!({
-        "by_site": by_site.into_iter().map(|(s, c, b)| json!({"site_id": s, "count": c, "bytes": b})).collect::<Vec<_>>(),
+        "by_site": by_site.into_iter().map(|(s, c, b)| json!({"site_id": s, "count": c, "bytes": b.unwrap_or(0)})).collect::<Vec<_>>(),
         "total_bytes": total,
     })
 }
@@ -540,15 +523,20 @@ async fn s18(db: &Db) -> Value {
 
 /// cms.19 due_for_publishing.
 async fn s19(db: &Db) -> Value {
-    let mut out = BTreeMap::new();
-    for (key, sql) in [
-        ("pages", "SELECT id FROM pages WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at, id"),
-        ("posts", "SELECT id FROM posts WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at, id"),
-    ] {
-        let rows = query::<(i64,)>(sql).bind(now()).all(db).await.unwrap();
-        out.insert(key, rows.into_iter().map(|r| r.0).collect::<Vec<_>>());
-    }
-    json!(out)
+    let pages = Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
+        .order_by((Page::publish_at, Page::id))
+        .all(db)
+        .await
+        .unwrap();
+    let posts = Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
+        .order_by((Post::publish_at, Post::id))
+        .all(db)
+        .await
+        .unwrap();
+    json!({
+        "pages": pages.iter().map(|p| *p.id.get()).collect::<Vec<_>>(),
+        "posts": posts.iter().map(|p| *p.id.get()).collect::<Vec<_>>(),
+    })
 }
 
 /// cms.20 page_children_counts.
