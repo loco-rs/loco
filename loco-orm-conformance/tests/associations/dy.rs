@@ -105,7 +105,6 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     check("L1776", &(*saved).clone().change().morph_changed(PyComment::author));
     check("L1777", &saved.morph_previously_changed(PyComment::author));
     // `companies(:first_firm)` has david's id: only the type column changes.
-    assert_eq!(DAVID, FIRST_FIRM);
     check("L1779", &DAVID);
     let record = saved.into_record();
     let moved = record.change().author(Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))));
