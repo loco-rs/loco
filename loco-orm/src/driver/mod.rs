@@ -136,6 +136,8 @@ pub struct PgOpts {
     /// Set when a returned connection failed its deadline ping, cleared by the next acquire
     /// that gets a connection: the next connect is then bounded by the deadline (D631).
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Column types read for `COPY`, per table (D767); cleared with the schema cache.
+    pub(crate) types: std::sync::Arc<postgres::TypeCache>,
 }
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
@@ -238,6 +240,7 @@ impl Pool {
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,
+                        types: std::sync::Arc::default(),
                     },
                 ))
             }
@@ -326,7 +329,7 @@ impl Pool {
                     let opts = copy_at.clone();
                     detached(async move {
                         let mut conn = pg_acquire(&pool, &opts).await?;
-                        postgres::copy_or_run(&mut conn, plan, statement).await
+                        postgres::copy_or_run(&mut conn, plan, statement, &opts).await
                     })
                     .await?
                 }
@@ -364,6 +367,14 @@ impl Pool {
     /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
     pub(crate) async fn begin_pending(&self) -> Result<Tx> {
         Ok(Tx::Pending(self.acquire().await?))
+    }
+
+    /// Forget the column types read for `COPY` (schema-cache reset).
+    pub(crate) fn clear_copy_types(&self) {
+        #[cfg(feature = "postgres")]
+        if let Self::Postgres(_, copy) = self {
+            copy.types.clear();
+        }
     }
 
     pub(crate) async fn close(&self) {
@@ -443,9 +454,10 @@ impl Conn {
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut conn = slot.take().ok_or_else(gone)?;
                     let (conn, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut conn, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
                         (conn, result)
                     })
                     .await?;
@@ -554,9 +566,10 @@ impl Tx {
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut tx = slot.take().ok_or_else(gone)?;
                     let (tx, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut tx, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
                         (tx, result)
                     })
                     .await?;
@@ -745,14 +758,6 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
-                // SQLite reports the refusal of an `ON DELETE RESTRICT` foreign key as the
-                // constraint-trigger code (1811), which sqlx does not classify as a foreign key.
-                _ if dialect == Dialect::Sqlite
-                    && code.as_deref() == Some("1811")
-                    && violation.message.starts_with("FOREIGN KEY") =>
-                {
-                    Error::ForeignKeyViolation(violation)
-                }
                 _ => by_code(code, violation.message, dialect),
             }
         }

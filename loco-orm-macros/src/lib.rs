@@ -8980,6 +8980,13 @@ impl<'a> Generator<'a> {
                     pub fn bump_lock_version(self) -> Self {
                         Self(self.0.__bump_lock())
                     }
+
+                    /// Leave the lock version where it is in this `update_all`: Rails' string
+                    /// form (`update_all("hits = hits + 1")`) does not move it, its hash form does.
+                    #[must_use]
+                    pub fn keep_version(self) -> Self {
+                        Self(self.0.keep_version())
+                    }
                 }
             }
         });

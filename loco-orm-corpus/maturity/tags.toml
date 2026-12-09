@@ -1,0 +1,118 @@
+# Tags: claims that a named test exercises cells of the maturity space (D632).
+# A tag counts only when the test ran and passed in the log; the report joins them (tools/report.py).
+# Keys are taxonomy values without the axis prefix. Every rule names its D; E defaults to "none".
+# Unlisted tests are untagged and show up as the work queue. `test` is an fnmatch glob over `binary::name`.
+
+# ---- KPI 15, faults and concurrency (PostgreSQL only)
+[[tag]]
+test = "kpi15_faults::deadlock_has_one_typed_victim_and_the_retry_lands"
+D = ["postgres"]
+C = ["tx", "conc.2"]
+E = ["deadlock"]
+F = ["find.or_create"]
+[[tag]]
+test = "kpi15_faults::serialization_failure_is_typed_retryable_and_applies_nothing"
+D = ["postgres"]
+C = ["tx.serializable", "conc.2"]
+E = ["serialization_failure"]
+F = ["tx.isolation"]
+[[tag]]
+test = "kpi15_faults::statement_timeout_is_typed_bounded_and_rolls_the_block_back"
+D = ["postgres"]
+C = ["tx", "stmt_timeout"]
+E = ["stmt_timeout"]
+F = ["conn.statement_timeout", "tx.transaction"]
+[[tag]]
+test = "kpi15_faults::dropped_connection_mid_transaction_is_typed_and_applies_nothing"
+D = ["postgres"]
+C = ["tx"]
+E = ["conn.drop_mid_tx"]
+[[tag]]
+test = "kpi15_faults::exhausted_pool_times_out_typed_and_recovers"
+D = ["postgres"]
+C = ["pool", "pool_size_1"]
+E = ["pool.exhausted"]
+F = ["conn.acquire"]
+[[tag]]
+test = "kpi15_faults::cancelled_transaction_future_rolls_back_at_every_poll_point"
+D = ["postgres"]
+C = ["tx", "cancel"]
+F = ["tx.transaction", "tx.rollback"]
+[[tag]]
+test = "kpi15_faults::concurrent_writers_lose_no_update"
+D = ["postgres"]
+C = ["pool", "conc.8"]
+E = ["race.lost_update"]
+F = ["write.increment"]
+
+[[tag]]
+test = "kpi15_proxy::cut_during_commit_*"
+D = ["postgres"]
+C = ["tx"]
+E = ["conn.drop_during_commit"]
+[[tag]]
+test = "kpi15_proxy::cut_mid_statement_in_a_transaction_applies_nothing"
+D = ["postgres"]
+C = ["tx"]
+E = ["conn.drop_mid_stmt"]
+[[tag]]
+test = "kpi15_proxy::cut_mid_autocommit_write_is_unknown"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.drop_mid_stmt"]
+[[tag]]
+test = "kpi15_proxy::cut_mid_read_is_typed_and_retryable"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.drop_mid_result"]
+F = ["find.all"]
+[[tag]]
+test = "kpi15_proxy::server_restart_recovers_within_five_seconds"
+D = ["postgres"]
+C = ["pool"]
+E = ["server.restart"]
+[[tag]]
+test = "kpi15_proxy::delayed_network_succeeds"
+D = ["postgres"]
+C = ["pool"]
+E = ["net.delay"]
+[[tag]]
+test = "kpi15_proxy::blackhole_read_ends_by_the_client_deadline"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_autocommit_write_is_unknown"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_in_a_transaction_applies_nothing"
+D = ["postgres"]
+C = ["tx"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_in_a_savepoint_applies_nothing"
+D = ["postgres"]
+C = ["savepoint.d1"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_during_commit_is_unknown"
+D = ["postgres"]
+C = ["tx"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_migration_ends_by_the_deadline"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_streamed_read_ends_by_the_deadline"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.blackhole"]
+[[tag]]
+test = "kpi15_proxy::blackhole_preload_ends_by_the_deadline"
+D = ["postgres"]
+C = ["pool"]
+E = ["conn.blackhole"]

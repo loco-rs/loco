@@ -437,13 +437,13 @@ pub struct Order {
     pub order_date: Date,
     #[column(name = "ShipDate")]
     pub ship_date: Option<Date>,
-    #[column(name = "type")]
+    #[column(name = "type", default)]
     pub kind: String,
-    #[column(name = "status")]
+    #[column(name = "status", default)]
     pub status: String,
     #[column(name = "desc")]
     pub descr: Option<String>,
-    #[column(name = "total")]
+    #[column(name = "total", default)]
     pub total: Decimal,
     #[column(name = "Rep")]
     pub rep: Option<String>,
@@ -463,7 +463,7 @@ pub struct OrdLine {
     pub qty: Decimal,
     #[column(name = "PRICE")]
     pub price: Decimal,
-    #[column(name = "UOM")]
+    #[column(name = "UOM", default)]
     pub uom: String,
     #[column(name = "EXT")]
     pub ext: Decimal,
@@ -480,15 +480,15 @@ pub struct Item {
     pub descr: String,
     #[column(name = "group")]
     pub group_code: Option<String>,
-    #[column(name = "UNITCOST")]
+    #[column(name = "UNITCOST", default)]
     pub unitcost: Decimal,
-    #[column(name = "LISTPRICE")]
+    #[column(name = "LISTPRICE", default)]
     pub listprice: Decimal,
     #[column(name = "WEIGHT")]
     pub weight: Option<f64>,
-    #[column(name = "UOM")]
+    #[column(name = "UOM", default)]
     pub uom: String,
-    #[column(name = "ACTIVE")]
+    #[column(name = "ACTIVE", default)]
     pub active: String,
     #[column(name = "key")]
     pub key_text: Option<String>,

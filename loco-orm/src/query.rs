@@ -319,6 +319,7 @@ impl<S, L> EagerArg<S, L, ()> for () {
 }
 
 /// What [`Query::optimizer_hints`] and [`Query::annotate`] take: one string, or `()` (an empty list) that adds none.
+#[doc(hidden)]
 pub trait Hints {
     #[doc(hidden)]
     fn apply(self, ast: &mut SelectAst);
@@ -343,6 +344,7 @@ impl Hints for () {
 }
 
 /// What [`Query::references`] takes: a relation, or `()` (an empty list).
+#[doc(hidden)]
 pub trait References {}
 
 impl References for () {}
@@ -417,6 +419,7 @@ impl<M: Model, L> PreloadArg<M, L, ()> for () {
 
 /// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
 /// tuple of those.
+#[doc(hidden)]
 pub trait Unscope {
     #[doc(hidden)]
     fn apply(self, ast: &mut SelectAst);

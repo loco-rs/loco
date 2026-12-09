@@ -419,7 +419,9 @@ area = "associations"
 ruby = "test_has_many_array_methods_called_by_method_missing"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "associations__join_model__test_has_many_going_through_join_model_with_custom_foreign_key"

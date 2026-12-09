@@ -33,8 +33,8 @@ mod tx_options;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
-pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
@@ -300,7 +300,7 @@ impl ConnectOptions {
 
     /// PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
     /// no `ON CONFLICT`) of at least this many rows through `COPY FROM STDIN` (default
-    /// 1000; `None` never). The stored rows, the row count and the constraint errors are
+    /// 5000; `None` never). The stored rows, the row count and the constraint errors are
     /// the same; the statement event still reports the `INSERT`. `COPY` is refused by
     /// tables under row-level security, and PostgreSQL rules on `INSERT` do not run:
     /// turn it off for such tables. `Error::Unsupported` on SQLite.
@@ -433,6 +433,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Whether a [`Suppressed`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`PreventWrites`] guard is over this executor (Rails `preventing_writes?`).
+    #[doc(hidden)]
+    fn __preventing_writes(&self) -> bool {
         false
     }
 
@@ -1001,7 +1006,7 @@ impl Db {
             pragmas: options.pragmas,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
-            copy_threshold: options.copy_threshold.unwrap_or(Some(1000)),
+            copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
@@ -1430,6 +1435,7 @@ impl Db {
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
+        self.inner.pool.clear_copy_types();
     }
 
     /// The statements this pool has sent, least recently used first (Rails'
@@ -2824,6 +2830,7 @@ impl Savepoint<'_> {
 }
 
 /// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+#[doc(hidden)]
 pub trait QueuesCommit {
     /// Run `f` after the work of this block is committed (dropped on a rollback).
     #[doc(hidden)]
