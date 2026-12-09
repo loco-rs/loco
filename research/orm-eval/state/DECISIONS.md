@@ -1936,3 +1936,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D655 | SX | fixtures (c): insert chunking — chunk_rows/chunk_bytes multi-row INSERT | decisions/D655.md |
 | D656 | SX | fixtures (d): load_atomic/load_in + after_commit hooks fired once after commit | decisions/D656.md |
 | D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
+| D658 | SX | fixtures: map of the 95 deferred(fixtures) rows to groups (a)-(e); 0 traced; beyond-(a)-(e) list | decisions/D658.md |

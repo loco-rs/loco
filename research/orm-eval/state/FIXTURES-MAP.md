@@ -1,0 +1,116 @@
+# FIXTURES-MAP — the 95 deferred(fixtures) rows  by feature group (SX)
+
+No row has an oracle trace (oracle/inscope.tsv lists no fixtures file), so none is ported; rows stay `deferred(fixtures)` (D960).
+
+
+## (b) cache (5)
+- fixtures__test_clean_fixtures
+- fixtures__test_create_fixtures
+- fixtures__test_multiple_clean_fixtures
+- fixtures__test_create_symbol_fixtures
+- fixtures__test_create_fixtures_resets_sequences_when_not_cached
+
+## (c) chunking (3)
+- adapters__postgresql__virtual_column__test_build_fixture_sql
+- adapters__sqlite3__virtual_column__test_build_fixture_sql- fixtures__test_bulk_insert
+
+## D650-652 built: refs/habtm/composite/STI/timestamps/sequences (32)
+- fixtures__test_auto_value_on_primary_key
+- fixtures__test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name
+- fixtures__test_has_many_through_with_default_table_name_on_join_table
+- fixtures__test_has_and_belongs_to_many_order
+- fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence
+- fixtures__test_resets_to_min_pk_with_default_pk_and_sequence
+- fixtures__test_populates_timestamp_columns
+- fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false
+- fixtures__test_generates_unique_ids
+- fixtures__test_automatically_sets_primary_key
+- fixtures__test_resolves_belongs_to_symbols
+- fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same
+- fixtures__test_supports_join_tables
+- fixtures__test_supports_timestamps_in_join_tables
+- fixtures__test_supports_inline_habtm
+- fixtures__test_supports_inline_habtm_with_specified_id
+- fixtures__test_supports_polymorphic_belongs_to
+- fixtures__test_only_generates_a_pk_if_necessary
+- fixtures__test_resolves_enums
+- fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes
+- fixtures__test_supports_inline_habtm_2
+- fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures
+- fixtures__test_generates_composite_primary_key_ids
+- fixtures__test_generates_composite_primary_key_with_unique_components
+- fixtures__test_resolves_associations_using_composite_primary_keys
+- fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values
+- fixtures__test_association_with_custom_primary_key
+- fixtures__test_composite_identify_resolves_to_same_values
+- fixtures__test_composite_identify_returns_hash_with_key_names
+- fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute
+- fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names
+- fixtures__test_composite_identify_hashes_to_same_values_based_on_position_in_key
+
+## D649-651 built: file format (yaml/config row/DEFAULTS/omap/subdirs/interpolation/arrays) (31)
+- fixtures__test_broken_yaml_exception
+- fixtures__test_empty_yaml_fixture
+- fixtures__test_empty_yaml_fixture_with_a_comment_in_it
+- fixtures__test_nonexistent_fixture_file
+- fixtures__test_dirty_dirty_yaml_file
+- fixtures__test_yaml_file_with_one_invalid_fixture
+- fixtures__test_yaml_file_with_invalid_column
+- fixtures__test_yaml_file_with_symbol_columns
+- fixtures__test_omap_fixtures
+- fixtures__test_yml_file_in_subdirectory
+- fixtures__test_subsubdir_file_with_arbitrary_name
+- fixtures__test_model_class_in_fixture_file_is_respected
+- fixtures__test_populates_all_columns_with_the_same_time
+- fixtures__test_only_populates_columns_that_exist
+- fixtures__test_supports_yaml_arrays
+- fixtures__test_strips_defaults_key
+- fixtures__test_supports_label_interpolation
+- fixtures__test_supports_label_string_interpolation
+- fixtures__test_supports_label_interpolation_for_integer_label
+- fixtures__test_namespaced_models
+- fixtures__test_table_name_is_defined_in_the_model
+- fixture_set__file__test_open
+- fixture_set__file__test_open_with_block
+- fixture_set__file__test_names
+- fixture_set__file__test_values
+- fixture_set__file__test_empty_file
+- fixture_set__file__test_wrong_fixture_format_string
+- fixture_set__file__test_wrong_fixture_format_nested
+- fixture_set__file__test_wrong_config_row
+- fixture_set__file__test_removes_fixture_config_row
+- fixture_set__file__test_extracts_model_class_from_config_row
+
+## (a) accessors (7)
+- fixtures__test_attributes
+- fixtures__test_no_args_returns_all
+- fixtures__test_no_args_record_returns_all_without_array
+- fixtures__test_nil_raises
+- fixtures__test_fixtures_are_properly_loaded
+- fixtures__test_raises_an_error_when_all_fixtures_loaded
+- fixtures__test_generates_the_correct_value
+
+## beyond (a)-(e): insert_fixtures_set defaults/binary/serialized/ignore lists (10)
+- fixtures__test_inserts
+- fixtures__test_inserts_with_pre_and_suffix
+- fixtures__test_insert_with_datetime
+- fixtures__test_insert_with_default_function
+- fixtures__test_insert_with_default_value
+- fixtures__test_binary_in_fixtures
+- fixtures__test_serialized_fixtures
+- fixtures__test_ignores_books_fixtures
+- fixtures__test_ignores_parrots_fixtures
+- fixtures__test_ignores_file_fixtures
+
+## beyond (a)-(e): ERB (2)
+- fixtures__test_erb_in_fixtures
+- fixture_set__file__test_erb_processing
+
+## (d) transaction (2)
+- fixtures__test_raises_fk_violations
+- fixtures__test_does_not_raise_if_no_fk_violations
+
+## D649-651 built: identify/ids (3)
+- fixtures__test_identifies_strings
+- fixtures__test_identifies_symbols
+- fixtures__test_identifies_consistently
