@@ -435,11 +435,29 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the loaded record is the MIDDLE level of a through chain (`Member.organization`, then `organization_member_details_2` through it). D431's `Row::Loaded` skips a loaded ROOT row only; a loaded middle level has no entry point, and `t1::Member` declares neither through relation
-    if gap("preload-loaded-rows") {
-        return;
-    }
-    unreachable!("known gap: preload-loaded-rows");
+    // Rails L930: `member.organization` is loaded (the middle level of `organization_member_details_2`),
+    // then the preload reads only the last link: one statement, and no read afterwards (D449d).
+    use loco_orm_conformance::ar::assoc::n1::{Member, MemberDetail};
+    let cx = Cx::new(&["members", "member_details", "member_types", "organizations"]).await;
+    let tx = cx.tx().await;
+    let member = Member::find(1, &tx).await.unwrap();
+    let organization = member.related(Member::organization).first(&tx).await.unwrap().unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![member.clone()])
+            .with(Member::organization_member_details_2.via_loaded(&member, &organization))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L936/1:assert_equal", &sql.statements.len());
+    let members = loaded.unwrap();
+    let (mut ids, reads) = capture(async {
+        members[0].organization_member_details_2().iter().map(|d: &MemberDetail| d.id).collect::<Vec<_>>()
+    })
+    .await;
+    ids.sort();
+    check("L940/0:assert_equal", &ids);
+    check("L940/3:assert_equal", &reads.statements.len());
 }
 
 #[tokio::test]
