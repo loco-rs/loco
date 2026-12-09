@@ -292,7 +292,9 @@ area = "persistence"
 ruby = "test_dup_objects_should_not_copy_dirty_flag_from_creator"
 class = "DirtyTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dirty__test_reverted_changes_are_not_dirty"

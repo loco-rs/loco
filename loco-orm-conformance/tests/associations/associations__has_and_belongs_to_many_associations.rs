@@ -1797,3 +1797,56 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         &sink.related(HsSink::sources).count(&tx).await.unwrap(),
     );
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_grouped() {
+    // `where: "category_id = 1", joins: :categories` filters the join table's column; the typed filter reads the
+    // joined category's id, the same rows. `group: "author_id"` is `group_by(Post::author_id)`.
+    use loco_orm_conformance::ar::assoc::hb::HabtmPost;
+    use loco_orm_conformance::ar::assoc::n1::Category as N1Category;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = HabtmPost::query()
+        .join(HabtmPost::categories)
+        .filter(N1Category::id.eq(Id::new(1)))
+        .order_by(HabtmPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L722", &all.len());
+    let grouped = HabtmPost::query()
+        .join(HabtmPost::categories)
+        .filter(N1Category::id.eq(Id::new(1)))
+        .group_by(HabtmPost::author_id)
+        .select(HabtmPost::author_id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L723", &grouped.len());
+}
+
+/// `number_to_currency` of a whole-number price (`PriceEstimate#price`, a Rails helper).
+fn as_currency(price: i32) -> String {
+    format!("${price}.00")
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_many_through_polymorphic_has_manys_works(
+) {
+    use loco_orm_conformance::ar::assoc::hy::refl::Pirate as SpacePirate;
+    let cx = Cx::new(&["pirates", "treasures", "price_estimates"]).await;
+    let tx = cx.tx().await;
+    // `pirates(:redbeard).treasure_estimates.map(&:price).to_set`.
+    let redbeard = SpacePirate::find(812_997_556, &tx).await.unwrap();
+    let mut prices: Vec<String> = redbeard
+        .related(SpacePirate::treasure_estimates)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|estimate| as_currency(estimate.price.unwrap_or_default()))
+        .collect();
+    prices.sort();
+    prices.dedup();
+    check("L794", &serde_json::json!({ "__set": prices }));
+}

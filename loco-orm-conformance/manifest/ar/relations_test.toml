@@ -674,7 +674,9 @@ area = "querying"
 ruby = "test_select_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "relations__test_joins_with_nil_argument"
@@ -908,7 +910,9 @@ area = "querying"
 ruby = "test_dynamic_find_by_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "relations__test_dynamic_find_by_attributes_bang"
@@ -917,7 +921,9 @@ area = "querying"
 ruby = "test_dynamic_find_by_attributes_bang"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "relations__test_find_id"
@@ -1008,7 +1014,9 @@ area = "querying"
 ruby = "test_find_by_id_with_list_of_ar"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "relations__test_find_all_using_where_twice_should_or_the_relation"

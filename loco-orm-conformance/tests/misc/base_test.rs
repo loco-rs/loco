@@ -1460,3 +1460,87 @@ async fn base__test_attribute_names() {
         &<loco_orm_conformance::ar::be::BeAttrCompany as Model>::ATTRIBUTES.to_vec(),
     );
 }
+
+/// `Topic.find(1).dup` is `Topic::new_from(&topic)` (D255): a draft that holds a copy of every
+/// column but the key; the original is borrowed, so nothing the draft changes reaches it.
+#[tokio::test]
+async fn base__test_dup() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut topic = first_topic(&tx).await;
+    // The copy is a draft: nothing is stored until it is created, and it carries the columns.
+    let copy = Topic::new_from(&topic)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L972", &copy.title);
+    // Attributes are independent of the original.
+    topic.title = Some("a".into());
+    check("L978", &topic.title);
+    let renamed = Topic::new_from(&topic)
+        .title("b")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L979", &renamed.title);
+    check("L984", &topic.title);
+    check("L987", &copy.author_email_address);
+    // `assert_not_equal duped_topic.id, topic.id` records the original id.
+    check("L992", &topic.id.into_inner());
+    let stored = Topic::new_from(&topic)
+        .title("c")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let reloaded = Topic::find(stored.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L995", &reloaded.title);
+}
+
+/// `[topic_2, topic_1].sort` orders records of one class by key.
+#[tokio::test]
+async fn base__test_successful_comparison_of_like_class_records() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let one = new_topic!()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let two = new_topic!()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let mut sorted = vec![two, one];
+    sorted.sort_by_key(|t| t.id.into_inner());
+    check("L667", &sorted);
+}
+
+/// A dup is a fresh draft: it carries no associations, so the copy has no posts (D205).
+#[tokio::test]
+async fn base__test_dup_does_not_copy_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let posts = Post::query()
+        .filter(Post::author_id.eq(1))
+        .order_by(Post::id.asc())
+        .all(&tx)
+        .await
+        .unwrap_or_default();
+    check("L1035", &relation("Post", &posts));
+    let copy = Author::new_from(&author)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let none = Post::query()
+        .filter(Post::author_id.eq(copy.id.into_inner()))
+        .all(&tx)
+        .await
+        .unwrap_or_default();
+    check("L1038", &relation("Post", &none));
+}

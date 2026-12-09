@@ -793,3 +793,29 @@ async fn query_cache__test_query_serialized_string() {
     };
     check("L967", &found.as_ref().map(record));
 }
+
+#[tokio::test]
+async fn query_cache__test_middleware_delegates() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails' `QueryCache` middleware wraps a call in `cache { .. }`: here that is the
+    // closure handed to `Cached::cached`, which must run.
+    let cache = Cached::new(&tx);
+    let called = cache.cached(async |_| true).await;
+    check("L352", &called);
+}
+
+#[tokio::test]
+async fn query_cache__test_middleware_caches() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let held = cache
+        .cached(async |c| {
+            let _ = Task::query().find(1, c).await;
+            let _ = Task::query().find(1, c).await;
+            size(c)
+        })
+        .await;
+    check("L360", &held);
+}

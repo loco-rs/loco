@@ -533,9 +533,8 @@ area = "associations"
 ruby = "test_find_on_child_instance_with_id_should_not_load_all_child_records"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R01)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "associations__inverse_associations__test_find_on_child_instance_with_id_should_set_inverse_instances"

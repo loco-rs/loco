@@ -190,3 +190,35 @@ async fn dirty__test_nullable_datetime_not_marked_as_changed_if_new_value_is_bla
         check("L224", &!change.will_save_change_to(Topic::written_on));
     }
 }
+
+/// Whether a topic of this title is stored (`persisted?`).
+async fn topic_stored(title: &str, tx: &Transaction<'_>) -> bool {
+    Topic::filter(Topic::title.eq(title))
+        .exists(tx)
+        .await
+        .unwrap()
+}
+
+/// `Topic.build(title: ..)` (D93): a value of `Topic::new()`, nothing written.
+#[tokio::test]
+async fn persistence__test_build() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("New Topic");
+    check("L638", &topic.attribute(Topic::title));
+    check("L639", &!topic_stored("New Topic", &tx).await);
+}
+
+#[tokio::test]
+async fn persistence__test_build_many() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topics: Vec<_> = ["first", "second"]
+        .into_iter()
+        .map(|title| Topic::new().title(title))
+        .collect();
+    let titles: Vec<_> = topics.iter().map(|t| t.attribute(Topic::title)).collect();
+    check("L644", &titles);
+    check("L645", &!topic_stored("first", &tx).await);
+    check("L645#1", &!topic_stored("second", &tx).await);
+}

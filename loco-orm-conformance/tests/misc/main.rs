@@ -4,6 +4,7 @@
 
 mod base_test;
 mod cache_key;
+mod i18n;
 mod instrumentation;
 mod quoting;
 mod r10;

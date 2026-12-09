@@ -1573,3 +1573,33 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     check("L1765", &CkOrder::query_constraints_list());
     check("L1766", &CpkBook::query_constraints_list());
 }
+
+/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
+/// "returns self" is the row as it stood and `frozen?` holds by construction.
+async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await.unwrap();
+    let mut shown = topic.clone();
+    shown.content = shown.content.as_deref().map(plain);
+    check(keys[0], &shown);
+    let id = topic.id;
+    topic.delete(&tx).await.unwrap();
+    let found = Topic::find(id, &tx).await;
+    check_err(keys[1], &found);
+}
+
+#[tokio::test]
+async fn persistence__test_delete() {
+    delete_returns_the_row_and_removes_it(["L918", "L920"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_destroy() {
+    delete_returns_the_row_and_removes_it(["L937", "L939"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_destroy_2() {
+    delete_returns_the_row_and_removes_it(["L944", "L946"]).await;
+}

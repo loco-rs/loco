@@ -14,3 +14,16 @@ async fn arel__update_manager__test_set_updates_with_null() {
     // Rails inlines NULL; loco-orm binds `None`.
     check_sql("L82", &sql);
 }
+
+#[tokio::test]
+async fn arel__update_manager__test_should_not_quote_sql_literals() {
+    let cx = Cx::arel().await;
+    // Rails' `BindParam` is a `?`; a typed value binds, so `SET "name" = ?`.
+    let update = User::query()
+        .all_rows()
+        .change()
+        .name(Some("x".to_string()));
+    let (n, sql) = capture(update.update_all(cx.db())).await;
+    n.expect("update");
+    check_sql("L12", &sql);
+}

@@ -22,7 +22,7 @@ mod defaults;
 /// `dirty_test.rb`: 62 manifest rows, 4 `port`.
 mod dirty;
 /// `dup_test.rb`: 19 manifest rows, 0 `port`.
-mod dup {}
+mod dup;
 /// `inheritance_test.rb`: 74 manifest rows (D116).
 mod inheritance;
 /// `inheritance_test.rb`, the rows D116 deferred (D165).

@@ -265,3 +265,17 @@ async fn associations__left_outer_join_association__test_find_with_sti_join() {
         |f: bool| !f
     );
 }
+
+/// `Author.left_outer_joins(:posts).joins(arel_join).count`, `arel_join` being `LEFT OUTER JOIN
+/// comments ON comments.post_id = posts.id`: the typed condition join (D575).
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_with_arel_join() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Author::query()
+        .left_join(Author::posts)
+        .left_join_on::<ij::Comment, _, _>(ij::Comment::post_id.eq(Post::id));
+    let (count, sql) = capture(q.count(&tx)).await;
+    check("L95", &count.unwrap());
+    check_sql("L95", &sql);
+}
