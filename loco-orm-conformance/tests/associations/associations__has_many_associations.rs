@@ -10,7 +10,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
-use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
+use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
 use loco_orm_conformance::prelude::*;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
@@ -2178,4 +2178,46 @@ mod sti {
             .unwrap();
         check("L2524", &stats.first().map(|row| row.1));
     }
+}
+
+/// `company.contract_ids = [a.id, b.id]` on a new company, then `save!`: the ids are applied
+/// when the row is written (`Graph::create(..).set_ids(..)`), so both contracts point at the
+/// saved company. The reads before the save (L2207, L2208) have no typed spelling: a new record
+/// holds no collection to read.
+#[tokio::test]
+async fn associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let contract_a = Contract::new().create(&tx).await.unwrap();
+    let contract_b = Contract::new().create(&tx).await.unwrap();
+    Contract::new().create(&tx).await.unwrap();
+    let company = Graph::create(Company::new().name("Some Company"))
+        .set_ids(Company::contracts, [contract_a.id, contract_b.id])
+        .save(&tx)
+        .await
+        .unwrap();
+    let a = Contract::find(contract_a.id, &tx).await.unwrap();
+    let b = Contract::find(contract_b.id, &tx).await.unwrap();
+    check(
+        "L2211",
+        &AsRails(
+            &a.related(Contract::company)
+                .first(&tx)
+                .await
+                .unwrap()
+                .unwrap(),
+        ),
+    );
+    check(
+        "L2212",
+        &AsRails(
+            &b.related(Contract::company)
+                .first(&tx)
+                .await
+                .unwrap()
+                .unwrap(),
+        ),
+    );
+    let _ = company;
 }
