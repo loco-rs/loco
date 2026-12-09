@@ -84,3 +84,33 @@ async fn transactions__test_savepoints_name() {
     check("L1034", &names.2);
     check("L1035", &names.2);
 }
+
+// ---- D700: `read_attribute` after a rollback (transactions_test.rb:1263, :1274) ----------------
+// `topic.read_attribute(:id)` is nil because the rolled-back insert left no key. A typed record
+// has no nil key to read: what is observable is that no row was kept.
+
+#[tokio::test]
+async fn transactions__test_read_attribute_after_rollback() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let before = Topic::query().all(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Topic::new().create(sp).await).await;
+    let after = Topic::query().all(&tx).await.unwrap();
+    check(
+        "L1271",
+        &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
+    );
+}
+
+#[tokio::test]
+async fn transactions__test_read_attribute_with_custom_primary_key_after_rollback() {
+    let cx = Cx::new(&["movies"]).await;
+    let tx = cx.tx().await;
+    let before = Movy::query().all(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Movy::new().name("foo").create(sp).await).await;
+    let after = Movy::query().all(&tx).await.unwrap();
+    check(
+        "L1282",
+        &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
+    );
+}
