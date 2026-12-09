@@ -17,7 +17,8 @@ async fn main() {
         eprintln!("usage: social setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg { path.clone() } else { format!("sqlite:{path}") };
     match cmd {
         "setup" => {
             let _ = std::fs::remove_file(path);
@@ -28,6 +29,10 @@ async fn main() {
             schema::migrate(&db).await;
             drop(db);
             r#gen::seed(&url, 1, 1).await.expect("seed");
+        }
+        "schema" => {
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
         }
         "run" => {
             // Fixed clock: every ORM-stamped timestamp is NOW (SPEC section 1).

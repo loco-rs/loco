@@ -758,3 +758,12 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
 | pg-schema-ddl / pg-schema-qualified | EA | CLOSED in code (D692): schema DDL options, `rename_schema`, `schema_names`, `schema.table` reflection. The 33 `adapters/postgresql/schema_test` rows stay deferred: no PG trace for `schema_test.rb` (needs an oracle recording). Still open: `schema_search_path=`, qualified column keys in where/pluck | D692 |
+
+## D929 (CO): social s37 on correlate_alias, social PG tier, so_features
+- s37's replies/reposts decrements are now two correlated self-counts (`correlate_alias::<Child, Post>`), one `update_all`; the Rust tally is gone. Social stays at 0 diffs on SQLite.
+- Social has a `schema <pg-url>` command and URL-aware `run`; `social/ruby/run.rb` uses `ar_connect` with dialect-neutral SQL (bool/timestamp/RETURNING/ON CONFLICT). `corpus_diff social --pg` = 40 steps, 0 differences.
+- `so_features`: the preload statement no longer repeats the key column (the statement is correct, the expected string was stale); test updated, passes on sqlite and postgres.
+
+## D930 (CO): ms_features and pl_features base failures
+- ms_features: PG renders a table alias without `AS` (Arel parity, render/select.rs), so the two `from_cte` snapshots expect `FROM "ms_tagged" "ms_posts"` on PG. Test strings only.
+- pl_features: a single preload key renders as an equality, not `IN (..)`; `keys_in` counts that as one key. Test helper only. Both pass on SQLite and PG.
