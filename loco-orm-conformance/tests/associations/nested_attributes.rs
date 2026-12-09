@@ -1535,11 +1535,23 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
 #[tokio::test]
 async fn nested_attributes__test_should_not_create_duplicates_with_create_with() {
     // `Human.create_with(interests_attributes: [..]).find_or_create_by!(name: ..)`: the nested
-    // params ride on the relation's create shape; a relation holds columns, not a graph.
-    if gap("create-with-nested-attributes") {
-        return;
-    }
-    unreachable!("known gap: create-with-nested-attributes");
+    // params ride on the scoped create (`Query::create_with_nested`); a hit creates nothing.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = na::Interest::query().count(&tx).await.unwrap();
+    let params: Vec<na::InterestParams> =
+        serde_json::from_str(r#"[{"topic": "Pirate king"}]"#).unwrap();
+    na::Human::query()
+        .create_with_nested(na::Human::interests, params)
+        .find_or_create_by(
+            na::Human::name.eq("Monkey D. Luffy"),
+            na::Human::new().name("Monkey D. Luffy"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let after = na::Interest::query().count(&tx).await.unwrap();
+    check("L231/1:assert_equal", &(after - before));
 }
 
 #[tokio::test]
@@ -1815,10 +1827,28 @@ async fn nested_attributes__test_index_unaffected_by_reject_if() {
 
 #[tokio::test]
 async fn nested_attributes__test_extend_affects_nested_attributes() {
-    // `has_many :treasures, as: :looter, extend: PostTreasuresExtension` overrides `build`;
-    // an association extension module is not declared on a relation.
-    if gap("relation-extending") {
-        return;
-    }
-    unreachable!("known gap: relation-extending");
+    use loco_orm_conformance::ar::assoc::hb::{
+        PostTreasuresExtension, SuperPirate, SuperTreasureParams,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let super_pirate = SuperPirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `pirate.treasures_attributes = [{ id: nil }]`, built through the extension.
+    let params = SuperTreasureParams::build(serde_json::json!({ "id": null }));
+    Graph::of(&super_pirate)
+        .nested(SuperPirate::treasures, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    let treasures = super_pirate
+        .related(SuperPirate::treasures)
+        .all(&tx)
+        .await
+        .unwrap();
+    let first_name = treasures.first().and_then(|t| t.name.clone());
+    check("L1233", &first_name.as_deref());
 }

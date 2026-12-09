@@ -617,6 +617,9 @@ pub struct SelectAst {
     pub pending: Option<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
+    /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
+    /// (`ReadonlyQuery::writable`), `None` when never said. A merge takes the other side's when set.
+    pub readonly: Option<bool>,
     /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
     /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
     /// carries it, `or` keeps it only when both sides have it.
@@ -637,6 +640,10 @@ pub struct SelectAst {
     /// `optimizer_hints` (Rails `optimizer_hints_values`): written as `/*+ .. */` right after
     /// `SELECT`, in the order given and without repeats (D240).
     pub optimizer_hints: Vec<&'static str>,
+    /// The select list was narrowed by a scope (Rails `default_scope { select(:id) }`): the
+    /// query still reads its model, but not whole rows; `all`/`first` report an error, the
+    /// aggregates count the one column, `select`/`reselect` read it as Rails does.
+    pub narrowed: bool,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
@@ -733,11 +740,13 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             probe: false,
+            narrowed: false,
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,
             pending: None,
             reordering: false,
+            readonly: None,
             none: false,
             invalid: None,
             joins_collection: false,

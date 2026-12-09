@@ -1589,24 +1589,6 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     );
 }
 
-/// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_join_table_alias() {
-    if crate::common::gap("habtm-join-alias-name") {
-        return;
-    }
-    unreachable!("known gap: habtm-join-alias-name");
-}
-
-/// `developers_projects_projects_join` and `developers_projects_2` in a string `group` (GAPS-PP `habtm-join-alias-name`, JS D214).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_join_with_group() {
-    if crate::common::gap("habtm-join-alias-name") {
-        return;
-    }
-    unreachable!("known gap: habtm-join-alias-name");
-}
-
 /// `Professor`/`Course` are the second test database's tables, in the harness schema (D208).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {

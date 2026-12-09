@@ -301,10 +301,13 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
 #[tokio::test]
 async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize(
 ) {
-    if gap("after-initialize-association-attrs") {
-        return;
-    }
-    unreachable!("known gap: after-initialize-association-attrs");
+    use loco_orm_conformance::ar::assoc::cb::{CbBulb, CbCar, BULB_CAR_ID};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = CbCar::new().name("honda").create(&tx).await.unwrap();
+    car.assoc(CbCar::bulb).create(CbBulb::new().name("defaulty"), &tx).await.unwrap();
+    let seen = BULB_CAR_ID.lock().unwrap().take();
+    check("L713", &seen);
 }
 
 #[tokio::test]

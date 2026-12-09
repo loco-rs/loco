@@ -17,11 +17,14 @@ use loco_orm_conformance::ar::au::{
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::mg::{MgDeveloper, MgFirm};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
+use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::cw::{CwBulb, CwCar};
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -572,11 +575,18 @@ async fn associations__has_many_associations__test_build_from_association_should
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
 {
-    // Rails L505: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
+    // class scope (`name = 'defaulty'`), not under the association's scope.
+    let cx = Cx::new(&["cars", "bulbs"]).await;
+    let tx = cx.tx().await;
+    let car = CwCar::find(Id::new(1), &tx).await.unwrap();
+    let at_init = |q: loco_orm::Query<CwBulb>| {
+        serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) })
+    };
+    check("L510", &at_init(CwBulb::query()));
+    let _ = car.assoc(CwCar::foo_bulbs).build(CwBulb::new()).create(&tx).await.unwrap();
+    check("L513", &at_init(CwBulb::query()));
+    check("L516", &at_init(CwBulb::query()));
 }
 
 #[tokio::test]
@@ -754,11 +764,23 @@ async fn associations__has_many_associations__test_deleting_models_with_composit
 
 #[tokio::test]
 async fn associations__has_many_associations__test_sharded_deleting_models() {
-    // Rails L1308: has-many-delete-many
-    if gap("has-many-delete-many") {
-        return;
-    }
-    unreachable!("known gap: has-many-delete-many");
+    // Rails L1308: `blog_post.delete_comments.delete(first, second)` over the `(blog_id, blog_post_id)` key.
+    const BLOG: i32 = 969_142_904;
+    const POST: i64 = 357_271_355;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((BLOG, POST), &tx).await.unwrap();
+    check("L1312", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
+    let comments = blog_post.related(ShBlogPost::delete_comments).order_by(ShComment::id).all(&tx).await.unwrap();
+    let (_, sql) = capture(blog_post.assoc(ShBlogPost::delete_comments).delete_many(&comments[..2], &tx)).await;
+    let delete = sql.statements.iter().find(|s| s.starts_with("DELETE")).unwrap();
+    // Rails' pattern, with the redundant parentheses (`redundant-parentheses`) around each key term optional.
+    check_match(
+        "L1326",
+        delete,
+        r#"DELETE.*WHERE.* \(\(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)? OR \(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)?\)"#,
+    );
+    check("L1330", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -1233,6 +1255,29 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
 }
 
 #[tokio::test]
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Firm.has_many :developers_with_select, -> { select("id, name, first_name") }`: `size`
+    // counts the rows without reading them.
+    let firm = MgFirm::new().name("Firm").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        MgDeveloper::new()
+            .name("Developer")
+            .firm_id(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let same_firm = MgFirm::find(firm.id, &tx).await.unwrap();
+    check(
+        "L3033",
+        &(same_firm.related(MgFirm::developers_with_select).size(&tx).await.unwrap() as i64),
+    );
+}
+
+#[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
 ) {
     // The bulb's `after_save` hook reads the car's bulbs (`record.car.bulbs.load`) inside the
@@ -1338,11 +1383,34 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
 
 #[tokio::test]
 async fn associations__has_many_associations__test_async_load_has_many() {
-    // Rails L3295: async-load
-    if gap("async-load") {
-        return;
-    }
-    unreachable!("known gap: async-load");
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+        // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
+    // read the clients, and whether each ran for a `load_async` handle.
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
+    let mut loading = EgClient::query()
+        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
+        .order_by(EgClient::id)
+        .load_async(db);
+    loading.get().await.unwrap();
+    // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
+    let (rows, sql) = capture(async { loading.get().await.map(Clone::clone) }).await;
+    let rows = rows.unwrap();
+    check("L3307", &rows.len());
+    check("L3310", &sql.statements.len());
+    check("L3310/0:refute_nil", &rows.get(2).map(AsRails));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L3314", &seen.len());
+    check("L3315", &seen.first().copied());
 }
 
 #[tokio::test]

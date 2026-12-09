@@ -313,6 +313,15 @@ impl<M: Model> Saved<M> {
         super::assoc::link_changed::<R>(&names)
     }
 
+    /// Whether the write changed the polymorphic reference `field` (Rails
+    /// `author_previously_changed?`): its key columns or its kind column.
+    #[must_use]
+    pub fn morph_previously_changed<P: crate::model::Morph<Model = M>>(&self, _field: P) -> bool {
+        self.changes
+            .iter()
+            .any(|c| c.column.name == P::TYPE_COLUMN || P::ID_COLUMNS.contains(&c.column.name))
+    }
+
     /// The value the column held before the write (Rails `attribute_before_last_save`).
     /// A column the write left alone still holds it, so this is the current value then.
     #[must_use]

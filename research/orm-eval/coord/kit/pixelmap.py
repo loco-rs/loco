@@ -8,7 +8,8 @@ unit index (base 36, "-" when none). Codes:
   u untriaged
 Not-applicable rows are left out of the areas and returned as one list at the end.
 Unit assignments ("work" in coord/status-data.json) match rows by area:, file:,
-slug: (the known_gap slug in the test stub) or prefix: (slug prefix).
+slug: (the known_gap slug in the test stub), prefix: (slug prefix) or deferred:
+(the feature of a deferred(<feature>) row).
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,10 +29,11 @@ def code(r, res):
     ds = r.get("dialects") or O.DIALECTS
     return "d" if all(O.passed_on(r["id"], res.get(d, [])) for d in ds) else "o"
 
-def matches(m, area, file, slug):
+def matches(m, area, file, slug, feat=""):
     k, v = m.split(":", 1)
     return (k == "area" and area == v) or (k == "file" and file == v) or \
-           (k == "slug" and slug == v) or (k == "prefix" and slug.startswith(v))
+           (k == "slug" and slug == v) or (k == "prefix" and slug.startswith(v)) or \
+           (k == "deferred" and feat == v)
 
 def main(vdir, sdata):
     work = json.load(open(sdata)).get("work", [])
@@ -46,9 +48,11 @@ def main(vdir, sdata):
             na[f"{a} · {f}"] = na.get(f"{a} · {f}", 0) + 1; continue
         if c in "ou":
             s = slugs.get(r["id"], "")
+            st = O.parse_status(r["status"]) or ("",)
+            ft = st[1] if st[0] == "deferred" else ""
             for i, w in enumerate(work):
-                if any(matches(m, a, f, s) for m in w["now"]): c, u = "w", "0123456789abcdefghijklmnopqrstuvwxyz"[i]; break
-                if any(matches(m, a, f, s) for m in w["next"]): c, u = "x", "0123456789abcdefghijklmnopqrstuvwxyz"[i]; break
+                if any(matches(m, a, f, s, ft) for m in w["now"]): c, u = "w", "0123456789abcdefghijklmnopqrstuvwxyz"[i]; break
+                if any(matches(m, a, f, s, ft) for m in w["next"]): c, u = "x", "0123456789abcdefghijklmnopqrstuvwxyz"[i]; break
         out[a].setdefault(f, []).append(c + u)
     areas = [[a, [[f, "".join(sorted(cs, key=lambda p: ORDER.index(p[0])))] for f, cs in sorted(fs.items())]] for a, fs in out.items()]
     print(json.dumps({"areas": areas, "na": sorted(na.items()), "units": [w["unit"] for w in work]}, separators=(",", ":")))

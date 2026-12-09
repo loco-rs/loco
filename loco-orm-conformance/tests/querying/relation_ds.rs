@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::assoc::r5::RDeveloper;
 use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
 use loco_orm_conformance::models::Developer;
@@ -61,10 +62,18 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_nested_attributes() {
-    if gap("create-with-nested") {
-        return;
-    }
-    unreachable!("known gap: create-with-nested");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.create_with(projects_attributes: [{ name: "p1" }]).scoping { Developer.create!(name: "Aaron") }`.
+    let before = CwProject::query().count(&tx).await.unwrap();
+    let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
+    CwDeveloper::query()
+        .create_with_nested(CwDeveloper::projects, params)
+        .create(CwDeveloper::new().name("Aaron"), &tx)
+        .await
+        .unwrap();
+    let after = CwProject::query().count(&tx).await.unwrap();
+    check("L558/1:assert_equal", &(after - before));
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------
@@ -106,8 +115,11 @@ async fn dup__test_dup_with_default_scope() {
 
 #[tokio::test]
 async fn scoping__named_scoping__test_model_class_should_respond_to_extending() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::f1::Comment as F1Comment;
+    use loco_orm_conformance::ar::assoc::hb::OopsExtension;
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`
+    let outcome = F1Comment::query().extending().destroy_all(&tx).await;
+    check_err("L600", &outcome);
 }

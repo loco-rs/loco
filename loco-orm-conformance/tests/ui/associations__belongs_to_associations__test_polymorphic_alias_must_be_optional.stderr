@@ -1,0 +1,5 @@
+error: two `#[morph_to]` fields over one column pair must both be `Option`: the pair can be unset
+  --> tests/ui/associations__belongs_to_associations__test_polymorphic_alias_must_be_optional.rs:17:9
+   |
+17 |     pub thing: Thing,
+   |         ^^^^^

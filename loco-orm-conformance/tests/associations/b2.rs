@@ -1,5 +1,4 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
 use loco_orm_conformance::ar::assoc::Author;
@@ -568,22 +567,17 @@ async fn associations__belongs_to_associations__test_optional_relation() {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
-) {
-    // Loco sends the parent `UPDATE` when the parent row is gone; Rails sends none.
-    if gap("touch-relation") {
-        return;
-    }
-    unreachable!("known gap: touch-relation");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_new_record_with_foreign_key_but_no_object() {
-    // `Client.new("firm_id" => 1).firm_with_basic_id`: a record in hand is always stored.
-    if gap("draft-no-readers") {
-        return;
-    }
-    unreachable!("known gap: draft-no-readers");
+    // `Client.new("firm_id" => 1).firm_with_basic_id`: the draft's key reads the firm.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Client::new()
+        .firm_id(Id::new(1))
+        .related(Client::firm_with_basic_id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L950", &firm.as_ref().map(AsRails));
 }
 
 #[tokio::test]

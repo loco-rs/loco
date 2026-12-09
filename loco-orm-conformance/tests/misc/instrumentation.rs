@@ -500,11 +500,25 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
 
 #[tokio::test]
 async fn instrumentation__test_no_instantiation_notification_when_no_records() {
-    // `Db::on_instantiation` reports every result set, an empty one included (`Author`, `Book`
-    // with `record_count() == 0`); Rails sends no `instantiation.active_record` for no records.
-    if gap("instantiation-empty-set") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AsAuthor::new().name("David").create(&tx).await.unwrap();
+    let seen: Arc<Mutex<Vec<usize>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    cx.db().on_instantiation(move |event| {
+        sink.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(event.record_count());
+    });
+    let none = AsAuthor::query()
+        .filter(AsAuthor::id.eq(Id::new(0)))
+        .all(&tx)
+        .await
+        .unwrap();
+    let books = author.related(AsAuthor::books).all(&tx).await.unwrap();
+    drop((none, books));
+    let events = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    check("L210", &events);
 }
 
 /// `subscribe("sql.active_record")` for the statements of `Book.count`: the `payload[:transaction]` of

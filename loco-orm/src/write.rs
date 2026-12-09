@@ -16,7 +16,7 @@ pub use assoc::{
 pub(crate) use graph::validates as validates_children;
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
-    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
+    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, ScopedGraph,
     NestedParams, NestedRel,
 };
 pub mod callbacks;
@@ -245,7 +245,7 @@ where
 /// A row of a single-table-inheritance subtype writes its own discriminator unless the row
 /// set one (D116, D126).
 pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
-    if let Some((column, bind)) = M::__sti_default()
+    if let Some((column, bind)) = M::__sti_create_default().or_else(M::__sti_default)
         && !row.iter().any(|(name, _)| *name == column)
     {
         row.push((column, bind));
@@ -1875,6 +1875,12 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// Set a column by name to a bound value (`becomes_as_changes`, which knows the discriminator
+    /// column only as a name).
+    pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
+        self.set(column, Node::Bind(bind))
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
@@ -2309,6 +2315,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.changes()
             .iter()
             .any(|c| columns.contains(&c.column().name()))
+    }
+
+    /// Whether the changeset changes the polymorphic reference `field` (Rails
+    /// `author_changed?` of a `belongs_to :author, polymorphic: true`): its key columns or its
+    /// kind column. Moving to another model with the same key still changes the kind.
+    #[must_use]
+    pub fn morph_changed<P: crate::model::Morph<Model = M>>(&self, _field: P) -> bool {
+        self.changes().iter().any(|c| {
+            let name = c.column().name();
+            name == P::TYPE_COLUMN || P::ID_COLUMNS.contains(&name)
+        })
     }
 
     /// Drop every pending change (Rails `restore_attributes`).
