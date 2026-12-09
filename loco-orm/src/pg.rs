@@ -41,6 +41,7 @@ pub enum PgKind {
     Inet,
     Cidr,
     MacAddr,
+    Xml,
     Date,
     Timestamp,
     Timestamptz,
@@ -71,6 +72,7 @@ impl PgKind {
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
+            Self::Xml => "xml",
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -99,6 +101,7 @@ impl PgKind {
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
             Self::Interval => "interval columns",
+            Self::Xml => "xml columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
         }
@@ -116,6 +119,7 @@ impl PgKind {
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
+            Self::Xml => "xml",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -674,6 +678,37 @@ pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
     read_hstore(&mut c)
 });
 
+// ----- xml --------------------------------------------------------------------------------
+
+/// An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
+/// checks that it is well formed on write.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Xml(pub String);
+
+impl Xml {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The document text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Xml {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pg_type!(Xml, PgKind::Xml, "xml", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Xml)
+});
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -1103,7 +1138,7 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Xml;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
