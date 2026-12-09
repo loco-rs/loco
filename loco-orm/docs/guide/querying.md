@@ -6983,3 +6983,36 @@ quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
 `set_default` returns a `DefaultFilters` guard: dropping it restores the default filters set before.
 
 `Model::insert_select` builds an `InsertSelect`, an `INSERT … SELECT` waiting to run.
+
+## 173. Reference: batches, loaded rows, aliased joins and query flags
+
+**Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
+column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
+(`Post::id`) or a tuple of two to four. `start_at` and `finish_at` are `start:` and `finish:` (inclusive); `use_ranges`
+forces range batches (`key > a AND key <= b`) on a constrained query, or `false` forces `key IN (..)` on an unconstrained
+one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
+same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
+
+**Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
+Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
+rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
+
+**Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
+nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
+`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
+columns of the optional side are nullable in a projection. A `TableAlias` is a second name for a model's table, declared with
+`alias!`. `merge_joined_loading` is `merge_joined` that keeps the other query's loads, nested under the relation that joins it.
+
+**CTEs and select shape.** `cte_materialized` is `cte` with `AS MATERIALIZED (..)` (computed once) and `cte_not_materialized`
+is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
+(`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
+
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition stays
+as it is. `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
+through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
+equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).
+
+**Flags.** `readonly_value` (on `Query` and `ReadonlyQuery`) is Rails' `readonly_value`: `None` for a query that never said
+`readonly`, `Some(false)` after `writable`. `skips_query_cache` is `skip_query_cache_value`. `AggregateInfo` is Rails'
+`AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
+rows are `Readonly`; its terminals are `Query`'s, wrapped.

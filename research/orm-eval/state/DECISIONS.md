@@ -1817,3 +1817,4 @@ D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger
 | D853 | AH | guide coverage batch 4: exec/query_logs/raw/types/coded written into basics §21, 4 plumbing items #[doc(hidden)] (unguided 143 → 97) | decisions/D853.md |
 | D854 | AH | guide coverage batch 5: expr/filter/insert_select written into querying §172, 2 bound traits #[doc(hidden)] (unguided 97 → 79) | decisions/D854.md |
 | D855 | AH | guide coverage batch 6: upsert/integration/load/model/password/rails_time written into basics §22, 5 sealed-bound items #[doc(hidden)] (unguided 79 → 36, all query::) | decisions/D855.md |
+| D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
