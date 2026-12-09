@@ -20,9 +20,7 @@ class Membership < ActiveRecord::Base
   self.primary_key = [:conversation_id, :user_id]
 end
 class Message < ActiveRecord::Base; end
-class Reaction < ActiveRecord::Base
-  self.primary_key = [:message_id, :user_id, :emoji]
-end
+class Reaction < ActiveRecord::Base; end
 class Mention < ActiveRecord::Base
   self.primary_key = [:message_id, :user_id]
 end
@@ -148,6 +146,71 @@ STEPS["M16"] = lambda do
     convs += 1 if un > 0
   end
   { total: total, conversations: convs }
+end
+
+NOW = Time.utc(2026, 3, 1, 12, 0, 0)
+
+def reactions_of(msg_id, h)
+  rs = Reaction.where(message_id: msg_id).to_a.sort_by { |r| [r.emoji.codepoints, h[r.user_id]] }
+  rs.map do |r|
+    tokens = Device.where(user_id: r.user_id).pluck(:token).sort
+    { emoji: r.emoji, user: { handle: h[r.user_id], devices: tokens } }
+  end
+end
+
+STEPS["M06"] = lambda do
+  h = handles
+  ws = Workspace.find_by!(slug: "tiny")
+  convs = Conversation.where(workspace_id: ws.id).to_a.sort_by { |c| c.title.to_s.bytes }
+  { slug: ws.slug, conversations: convs.map do |c|
+    roots = Message.where(conversation_id: c.id, parent_id: nil, deleted_at: nil).order(:seq)
+    { title: c.title, messages: roots.map do |m|
+      replies = Message.where(parent_id: m.id).order(:seq).map do |r|
+        { seq: r.seq, sender: h[r.sender_id], body: r.body, reactions: reactions_of(r.id, h) }
+      end
+      { seq: m.seq, sender: h[m.sender_id], body: m.body, replies: replies, reactions: reactions_of(m.id, h) }
+    end }
+  end }
+end
+
+def inbox(handle)
+  user = User.find_by!(handle: handle)
+  ids = Mention.where(user_id: user.id).pluck(:message_id)
+  return [] if ids.empty?
+  Message.where(id: ids).order(created_at: :desc, seq: :desc, id: :asc).limit(20).map do |m|
+    { conversation: Conversation.find(m.conversation_id).title, seq: m.seq, body: m.body }
+  end
+end
+
+STEPS["M07"] = lambda { { tiny: inbox("tiny_a"), acme: inbox("alice") } }
+
+def like_contains(needle)
+  Message.where(conversation_id: a(204))
+    .where("body LIKE ? ESCAPE '\\'", "%#{Message.sanitize_sql_like(needle)}%")
+    .to_a.select { |m| m.body&.include?(needle) }.map(&:seq).sort
+end
+
+STEPS["M08"] = lambda { like_contains("Caf\u00e9") }
+STEPS["M09"] = lambda do
+  { percent_underscore: like_contains("50%_off"), backslash: like_contains("a\\b"), underscore: like_contains("_") }
+end
+
+STEPS["M13"] = lambda do
+  acme = Conversation.where(workspace_id: 2).pluck(:id)
+  Attachment.joins("JOIN messages ON messages.id = attachments.message_id")
+    .where("messages.conversation_id IN (?)", acme)
+    .where.not(metadata: nil).to_a
+    .select { |r| r.metadata.is_a?(Hash) && r.metadata["width"].is_a?(Numeric) && r.metadata["width"] >= 1000 }
+    .map(&:id).sort
+end
+
+STEPS["M15"] = lambda do
+  acme = Conversation.where(workspace_id: 2).pluck(:id)
+  rows = Message.where(conversation_id: acme)
+    .where("created_at >= ? AND created_at < ?", ts(NOW - 7 * 86400), ts(NOW))
+    .pluck(:conversation_id, :sender_id)
+  rows.group_by(&:first).map { |c, rs| [c, rs.map(&:last).uniq.size] }
+    .sort_by { |c, n| [-n, c] }.first(25).map { |c, n| { id: c, senders: n } }
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|
