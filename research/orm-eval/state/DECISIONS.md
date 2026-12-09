@@ -1745,3 +1745,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D860 | AG | R09 n–p re-triage: 2 persistence rows ported (destroyed?/persisted? as row presence); rest proposed to stay n/a(R09) | decisions/D860.md |
+D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a

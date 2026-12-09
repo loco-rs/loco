@@ -165,9 +165,8 @@ area = "associations"
 ruby = "test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
-tags = ["was:na(R18)"]
+status = "port"
+tags = ["was:na(R18)", "was:na(R09)"]
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_a_proc_which_returns_true_always_for_has_many"
