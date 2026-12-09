@@ -477,7 +477,7 @@ async fn associations__has_many_through_associations__test_through_association_w
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_association_with_through_scope_and_nested_where() {
     use loco_orm_conformance::ar::assoc::sx::{SxCompany, SxSpecialContract, SxSpecialDeveloper};
-    let cx = Cx::new(&["companies", "developers", "contracts"]).await;
+    let cx = Cx::new(&["companies", "developers"]).await;
     let tx = cx.tx().await;
     let company = SxCompany::new().name("special").create(&tx).await.unwrap();
     let developer = SxSpecialDeveloper::new().create(&tx).await.unwrap();
