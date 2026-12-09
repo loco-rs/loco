@@ -1648,14 +1648,9 @@
           "line": 183,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": {
-            "__opaque": "ActiveRecord::Reflection::AggregateReflection",
-            "serialize_error": "NoMethodError"
-          },
-          "value": {
-            "__opaque": "ActiveRecord::Reflection::AggregateReflection",
-            "serialize_error": "NoMethodError"
-          },
+          "expected": "ComposedOf",
+          "value": "DifferentName",
+          "typed": true,
           "inner": [
             {
               "kind": "refute",
@@ -1667,7 +1662,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",

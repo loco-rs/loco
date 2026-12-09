@@ -1,0 +1,31 @@
+[[equivalent]]
+test = "statement_invalid__test_statement_and_binds_are_set_on_select"
+key = "L42"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'"
+loco = 'SELECT "books"."id", "books"."author_id", "books"."format", "books"."format_record_id", "books"."format_record_type", "books"."name", "books"."status", "books"."last_read", "books"."nullable_status", "books"."language", "books"."author_visibility", "books"."illustrator_visibility", "books"."font_size", "books"."difficulty", "books"."rating", "books"."cover", "books"."symbol_status", "books"."isbn", "books"."external_id", "books"."original_name", "books"."published_on", "books"."boolean_status", "books"."tags_count", "books"."created_at", "books"."updated_at", "books"."updated_on" FROM "books" WHERE "books"."author_id" = ? AND "books"."cover" = ?'
+
+[[equivalent]]
+test = "statement_invalid__test_statement_and_binds_are_set_on_select"
+key = "L42"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'"
+loco = 'SELECT "books"."id", "books"."author_id", "books"."format", "books"."format_record_id", "books"."format_record_type", "books"."name", "books"."status", "books"."last_read", "books"."nullable_status", "books"."language", "books"."author_visibility", "books"."illustrator_visibility", "books"."font_size", "books"."difficulty", "books"."rating", "books"."cover", "books"."symbol_status", "books"."isbn", "books"."external_id", "books"."original_name", "books"."published_on", "books"."boolean_status", "books"."tags_count", "books"."created_at", "books"."updated_at", "books"."updated_on" FROM "books" WHERE "books"."author_id" = $1 AND "books"."cover" = $2'
+
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
+key = "L1744"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = 'SELECT "price_estimates".* FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = ? AND "treasures"."looter_type" = ? AND "price_estimates"."estimate_of_type" = ? /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT ?'
+loco = 'SELECT "price_estimates"."id", "price_estimates"."estimate_of_type", "price_estimates"."estimate_of_id", "price_estimates"."price", "price_estimates"."currency" FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = ? AND ("treasures"."looter_type" = ? AND "price_estimates"."estimate_of_type" = ?) /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
+key = "L1744"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = 'SELECT "price_estimates".* FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND "treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3 /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'
+loco = 'SELECT "price_estimates"."id", "price_estimates"."estimate_of_type", "price_estimates"."estimate_of_id", "price_estimates"."price", "price_estimates"."currency" FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND ("treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3) /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'

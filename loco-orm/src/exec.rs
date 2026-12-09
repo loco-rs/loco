@@ -433,6 +433,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
     #[doc(hidden)]
     fn __verified(&self, _key: String) {}
+    /// A statement that reads but is a write as far as the query cache goes
+    /// (`exec_query`) is about to be sent: forget every cached read. Only a `Cached`
+    /// executor has anything to forget.
+    #[doc(hidden)]
+    fn __dirty_cache(&self) {}
     /// The hooks shared by every executor of this pool: the schema cache lives there (D230).
     #[doc(hidden)]
     fn __hooks(&self) -> Option<&Arc<Hooks>> {

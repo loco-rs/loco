@@ -886,11 +886,36 @@ async fn associations__has_many_associations__test_restrict_with_error() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error_with_locale() {
-    // Rails L2009: i18n-messages
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    use loco_orm::messages::Messages;
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorMany as Firm;
+    use loco_orm_conformance::ar::assoc::f2::RestrictedChild;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `activerecord.attributes.restricted_with_error_firm.companies: "client companies"`
+    let messages = Messages::new().relation_name(Firm::companies, "client companies");
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    firm.assoc(Firm::companies)
+        .create(RestrictedChild::new().name("child"), &tx)
+        .await
+        .unwrap();
+    check("L2015/0:assert", &firm.related(Firm::companies).exists(&tx).await.unwrap());
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = messages.translate::<Firm>(destroyed.as_ref().err().and_then(Error::validation).unwrap());
+    check("L2019/0:assert", &!errors.full_messages().is_empty());
+    check("L2021", &errors.full_messages().first());
+    check(
+        "L2022",
+        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+    );
+    check(
+        "L2023",
+        &firm
+            .related(Firm::companies)
+            .filter(RestrictedChild::name.eq("child"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
