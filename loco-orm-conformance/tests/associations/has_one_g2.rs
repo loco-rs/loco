@@ -412,12 +412,3 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
     check("L757", &Ship::find(stored.id, &tx).await.unwrap().name);
 }
 
-#[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
-) {
-    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here (D252).
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
-}

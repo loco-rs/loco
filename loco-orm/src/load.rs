@@ -201,9 +201,9 @@ pub struct Many;
 
 impl Cardinality for One {
     const SINGLE: bool = true;
-    type Rows<M: Model> = Query<M>;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
-        query
+        query.with_loads(M::__default_loads())
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
@@ -223,9 +223,9 @@ impl Cardinality for One {
 
 impl Cardinality for OptionalOne {
     const SINGLE: bool = true;
-    type Rows<M: Model> = Query<M>;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
-        query
+        query.with_loads(M::__default_loads())
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
@@ -284,9 +284,9 @@ impl<C: SingleCard> SingleCard for Frozen<C> {}
 
 impl Cardinality for Many {
     const SINGLE: bool = false;
-    type Rows<M: Model> = Query<M>;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
-        query
+        query.with_loads(M::__default_loads())
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {

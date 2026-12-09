@@ -2522,6 +2522,13 @@ let cat: Cat = rex.becomes()?;                               // keeps kind = 'Do
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
+`(Dog, Cat)` (Rails `cat.kind_change`).
+
+A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
+(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
@@ -3256,6 +3263,9 @@ pub struct Topic { /* .. */ }
 
 // Topic.reset_counters(id, :replies, :unique_replies, touch: true)
 Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+
+// Topic.counter_cache_column?("replies_count")
+Topic::counter_cache_columns().contains(&"replies_count");
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the

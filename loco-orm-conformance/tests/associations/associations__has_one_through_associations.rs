@@ -9,7 +9,6 @@
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
 //! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
 //! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
@@ -498,18 +497,6 @@ async fn associations__has_one_through_associations__test_assigning_association_
     let club = NaClub::new().name("LRUG").create(&tx).await.unwrap();
     member.assoc(Na::club).set(&club, &tx).await.unwrap();
     check("L240", &member.related(Na::club).first(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
-) {
-    // `new_member.create_club` on a stored member leaves the through record unsaved in Rails
-    // (L58 records `id: nil`); `ThroughOneOf::create` stores the join row, and a built but
-    // unsaved through record has no value in loco-orm.
-    if gap("through-record-unsaved") {
-        return;
-    }
-    unreachable!("known gap: through-record-unsaved");
 }
 
 #[tokio::test]

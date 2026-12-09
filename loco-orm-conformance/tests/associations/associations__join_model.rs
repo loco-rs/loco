@@ -241,15 +241,6 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 }
 
 #[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins(
-) {
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}
-
-#[tokio::test]
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key(
 ) {
     let cx = Cx::new(FIXTURES).await;
@@ -882,10 +873,7 @@ async fn associations__join_model__test_has_many_through_uses_correct_attributes
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_join_table_with_no_id() {
-    // Rails inserts into a keyless table with no RETURNING; loco-orm answers the stored row.
-    if gap("keyless-insert-returning") {
-        return;
-    }
+    // Rails inserts into a keyless table with no RETURNING and reads nothing back: `insert`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(async {
@@ -894,7 +882,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
         Edge::new()
             .source_id(v1.id)
             .sink_id(v5.id)
-            .create(&tx)
+            .insert(&tx)
             .await
             .unwrap();
     })
@@ -1110,7 +1098,7 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
 
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    use crate::common::{gap, relation};
+    use crate::common::relation;
     use loco_orm_conformance::ar::assoc::t3::{
         Author, Category, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
     };

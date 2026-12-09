@@ -29,29 +29,88 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
 
 #[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save() {
-    // Rails L145: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    use loco_orm_conformance::ar::assoc::cb::{take_log, CbDeveloper, CbProject};
+    use loco_orm_conformance::ar::au::seed_next_id;
+    use loco_orm_conformance::fixtures::projects;
+    let cx = Cx::new(&["projects", "developers"]).await;
+    let tx = cx.tx().await;
+    // The recorder's `developers` sequence stood at 12 when the test ran.
+    seed_next_id(&tx, "developers", 12).await;
+    let ar = CbProject::query()
+        .find(Id::new(projects::ACTIVE_RECORD), &tx)
+        .await
+        .unwrap();
+    check("L147", &take_log());
+    // `ar.developers_with_callbacks << alice`: the callbacks fire, `after_add` on the saved row.
+    let alice = CbDeveloper::new().name("alice");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(alice, &tx)
+        .await
+        .unwrap();
+    check("L150", &take_log().last().cloned());
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(CbDeveloper::new().name("bob"), &tx)
+        .await
+        .unwrap();
+    check("L153", &take_log().last().cloned());
+    // `.build(name: "charlie")`: nothing is written, `after_add` sees a new record.
+    ar.assoc(CbProject::developers_with_callbacks)
+        .build_added(CbDeveloper::new().name("charlie"))
+        .unwrap();
+    check("L156", &take_log().last().cloned());
 }
+
+const PRECONFIGURED_FIXTURES: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "author_addresses",
+    "categories",
+    "categories_posts",
+];
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_habtm() {
-    // Rails L1124: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:david).posts_with_categories`, `-> { includes(:categories) }`: the posts come
+    // with their categories, and the reads inside `assert_no_queries` are on the loaded rows.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1127/0:assert_equal", &posts.len());
+    check("L1127/2:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many_and_habtm() {
-    // Rails L1133: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_with_comments_and_categories`, `-> { includes(:comments, :categories) }`.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_comments_and_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1136/0:assert_equal", &posts.len());
+    check("L1136/2:assert_equal", &one.comments().len());
+    check("L1136/4:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]
@@ -66,11 +125,27 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
 
 #[tokio::test]
 async fn associations__extension__test_extension_with_scopes() {
-    // Rails L36: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    use loco_orm_conformance::ar::assoc::hb::{CommentsQueryExtension, ExtPost};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["projects", "developers", "developers_projects", "comments", "posts"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    let offset_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .offset(1)
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L37", &offset_newest);
+    let scoped_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .not_again()
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L38", &scoped_newest);
 }
 
 #[tokio::test]

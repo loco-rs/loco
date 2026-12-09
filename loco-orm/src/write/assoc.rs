@@ -571,6 +571,17 @@ where
         Built::new(with_scope_defaults::<R>(values))
     }
 
+    /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
+    /// (`post.comments.build`): the callbacks see the record as new, nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let built = self.build(new);
+        let mut values = built.values.clone();
+        super::scope_defaults::<R::Target>(&mut values);
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(built)
+    }
+
     /// Insert a child of this owner (`post.comments.create(..)`): the shape plus the key.
     /// Validations, callbacks and counter caches of the child run.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
@@ -671,6 +682,52 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
+        Ok(taken.len() as u64)
+    }
+
+    /// Take each of `children` out of the collection as `dependent` says (Rails
+    /// `collection.delete(a, b)`), in one transaction. A child that is not a member is left
+    /// alone. Answers how many rows were taken out. For `dependent: :delete_all` (several
+    /// children, no counter cache to move) it is one `DELETE .. WHERE <owner's rows> AND
+    /// (<key> OR <key>)`, as Rails writes it, not a statement per child.
+    pub async fn delete_many<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+        if matches!(R::DEPENDENT, Some(Dependent::DeleteAll))
+            && keys.len() > 1
+            && !<R::Target as Model>::COUNTS
+            && owner_counter::<R>().is_none()
+        {
+            async fn run<R, E>(
+                owner: &R::Source,
+                key: &R::Key,
+                keys: &[<R::Target as Keyed>::Key],
+                db: &E,
+            ) -> Result<u64>
+            where
+                R: Owns,
+                R::Source: Keyed + Writable,
+                R::Target: Keyed + Writable,
+                E: Executor,
+            {
+                let found = members::<R, E>(key, Some(keys), db).await?;
+                for child in &found {
+                    super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                }
+                let mut ast = related_query::<R>(key).into_ast();
+                ast.and_filter(crate::model::keys_filter::<R::Target>(keys.iter()));
+                let deleted = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
+                for child in &found {
+                    super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                }
+                Ok(deleted)
+            }
+            let key = self.key();
+            return in_tx!(db, run::<R, _>; self.owner, &key, &keys);
+        }
+        let taken = self.take(db, Some(&keys), R::DEPENDENT).await?;
         Ok(taken.len() as u64)
     }
 
@@ -2474,6 +2531,16 @@ where
 {
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key")
+    }
+
+    /// A create shape for the target (`project.developers.build`) with the collection's
+    /// `before_add` / `after_add` callbacks run on it as a new record; nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let mut values = new.__partial();
+        extend_missing(&mut values, related_query::<R>(&self.key()).scope_for_create().into_values());
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(Built::new(values))
     }
 
     /// Insert the target (`developer.projects.create(..)`) and the join row that links it.

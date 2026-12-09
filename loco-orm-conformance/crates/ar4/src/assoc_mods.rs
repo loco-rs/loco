@@ -53,3 +53,7 @@ pub mod mp;
 /// Unit QR (D449c): rows that already carry loaded levels (`src/ar/assoc/pl.rs`).
 #[path = "../../../src/ar/assoc/pl.rs"]
 pub mod pl;
+
+/// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
+#[path = "../../../src/ar/assoc/cb.rs"]
+pub mod cb;

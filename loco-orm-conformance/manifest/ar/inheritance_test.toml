@@ -702,7 +702,7 @@ ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceComputeTypeTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D455"
 
 [[test]]
 id = "inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache"
@@ -722,7 +722,7 @@ ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceAttributeTest"
 kind = "def"
 status = "port"
-decision = "D165"
+decision = "D455"
 
 [[test]]
 id = "inheritance__test_sti_with_custom_type"
@@ -731,8 +731,9 @@ area = "persistence"
 ruby = "test_sti_with_custom_type"
 class = "InheritanceAttributeMappingTest"
 kind = "def"
-status = "port"
-decision = "D165"
+status = "na(R05)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "inheritance__test_polymorphic_associations_custom_type"
@@ -741,5 +742,6 @@ area = "persistence"
 ruby = "test_polymorphic_associations_custom_type"
 class = "InheritanceAttributeMappingTest"
 kind = "def"
-status = "port"
-decision = "D165"
+status = "na(R05)"
+decision = "D454"
+tags = ["was:port"]

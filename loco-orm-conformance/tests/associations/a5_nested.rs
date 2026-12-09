@@ -326,3 +326,60 @@ async fn nested_attributes__test_should_update_existing_records_with_non_standar
         .collect();
     check("L1044", &names);
 }
+
+// ---- a `has_many` declared in an STI subclass (autosave_association_test.rb:2419, D456) -----------
+//
+// `Agency < Firm` declares `has_many :projects, foreign_key: :firm_id` and
+// `accepts_nested_attributes_for :projects`: the relation and its nested attributes belong to the
+// subtype model, whose rows are the `companies` of its kind.
+
+/// The class names stored in `companies.type` for the agency hierarchy.
+#[db_enum]
+pub enum AgencyKind {
+    #[stored("Agency")]
+    Agency,
+}
+
+/// `Agency`: an STI subtype that declares its own `has_many :projects` with nested attributes.
+#[model(table = "companies", sti(column = type_, kinds = [AgencyKind::Agency]))]
+#[has_many(projects: AgencyProject, foreign_key = firm_id, nested)]
+pub struct Agency {
+    pub id: Id<Agency>,
+    #[column(name = "type")]
+    pub type_: AgencyKind,
+    pub name: Option<String>,
+}
+
+/// `Project` of an agency.
+#[model(table = "projects", params)]
+pub struct AgencyProject {
+    pub id: Id<AgencyProject>,
+    pub name: Option<String>,
+    pub firm_id: Option<Id<Agency>>,
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass()
+{
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let agency = Agency::new().name("Agency").create(&tx).await.unwrap();
+    let project = AgencyProject::new()
+        .name("Initial")
+        .firm_id(agency.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let params: AgencyProjectParams =
+        serde_json::from_str(&format!(r#"{{"id": {}, "name": "Updated"}}"#, project.id.get()))
+            .unwrap();
+    Graph::of(&agency)
+        .nested(Agency::projects, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2432",
+        &AgencyProject::find(project.id, &tx).await.unwrap().name,
+    );
+}

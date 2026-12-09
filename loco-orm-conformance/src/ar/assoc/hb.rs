@@ -497,6 +497,72 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
     }
 }
 
+/// The `find_most_recent` block and the `not_again` scope of `Post.comments`, on the relation the
+/// extension is called on (`comments.offset(1).find_most_recent`, `comments.not_again`): a trait
+/// for the query, so it follows the relation through `offset`/`where`/scopes.
+pub trait CommentsQueryExtension: Sized {
+    /// `scope :not_again, -> { where("comments.body NOT LIKE '%again%'") }`.
+    #[must_use]
+    fn not_again(self) -> Self;
+    /// `def find_most_recent; order("id DESC").first`.
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>>;
+}
+
+impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn not_again(self) -> Self {
+        self.filter(F1Comment::body.not_like("%again%"))
+    }
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>> {
+        self.order_by(F1Comment::id.desc()).first(db).await
+    }
+}
+
+/// `Project.all_as_method` / `scope :all_as_scope` (`project.rb:36-39`): class methods that answer
+/// `all`, reached through an association (`developer.projects.all_as_method`). A trait for the
+/// model's query, so a relation carries them like any scope.
+pub trait ProjectAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl ProjectAllAs for loco_orm::Query<h1::Project, h1::Project, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
+/// The same pair on `Comment` (`comment.rb:58-61`).
+pub trait CommentAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).
