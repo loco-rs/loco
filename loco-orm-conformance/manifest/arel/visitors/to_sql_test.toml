@@ -229,7 +229,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::NotEqual should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
@@ -457,7 +457,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Arel_Nodes_And"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or"
@@ -466,7 +466,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Arel_Nodes_Or"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_assignment"
@@ -647,7 +647,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::In is not preparable when an array"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect"
@@ -656,7 +656,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::In is preparable when a subselect"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_multiplication"
@@ -907,7 +907,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::NotIn is not preparable when an array"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect"
@@ -916,7 +916,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::NotIn is preparable when a subselect"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_true"

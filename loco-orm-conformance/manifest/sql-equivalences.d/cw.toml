@@ -15,3 +15,69 @@ dialect = "postgres"
 reason = "unqualified-column+bind-vs-literal+explicit-as"
 rails = "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%') bar"
 loco = 'SELECT "users"."id" FROM "users" INNER JOIN LATERAL (SELECT "users"."id" FROM "users" WHERE "users"."name" ILIKE $1) AS "bar" ON "bar"."id" = "users"."id"'
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_with_arel_join"
+key = "L95"
+dialect = "all"
+reason = "outer-join-spelling"
+rails = 'SELECT COUNT(*) FROM "authors" LEFT OUTER JOIN "posts" ON "posts"."author_id" = "authors"."id" LEFT OUTER JOIN "comments" ON "comments"."post_id" = "posts"."id"'
+loco = 'SELECT COUNT(*) FROM "authors" LEFT JOIN "posts" ON "posts"."author_id" = "authors"."id" LEFT JOIN "comments" ON "comments"."post_id" = "posts"."id"'
+
+# CW (D575): arel joins in inner_join_association_test are `join_as` / `join_on` with the condition written out.
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
+key = "L60"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" INNER JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" INNER JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
+key = "L60"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "people" "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" INNER JOIN "people" "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" INNER JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_deduplicate_joins"
+key = "L84"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors".* FROM "authors" INNER JOIN "posts" ON "posts"."author_id" = "authors"."id" INNER JOIN "author_addresses" ON "author_addresses"."id" = "authors"."author_address_id" WHERE "posts"."type" = ?'
+loco = 'SELECT "authors"."id", "authors"."name", "authors"."author_address_id", "authors"."author_address_extra_id", "authors"."organization_id", "authors"."owned_essay_id", "authors"."published_author_id" FROM "authors" INNER JOIN "posts" ON "posts"."author_id" = "authors"."id" INNER JOIN "author_addresses" ON "author_addresses"."id" = "authors"."author_address_id" WHERE "posts"."type" = ?'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_eager_load_with_arel_joins"
+key = "L101"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = 'SELECT COUNT(DISTINCT "people"."id") FROM "people" LEFT OUTER JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" LEFT OUTER JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+loco = 'SELECT COUNT(DISTINCT "people"."id") FROM "people" LEFT JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" LEFT JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_eager_load_with_arel_joins"
+key = "L101"
+dialect = "postgres"
+reason = "outer-join-spelling+explicit-as"
+rails = 'SELECT COUNT(DISTINCT "people"."id") FROM "people" LEFT OUTER JOIN "people" "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" LEFT OUTER JOIN "people" "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+loco = 'SELECT COUNT(DISTINCT "people"."id") FROM "people" LEFT JOIN "people" AS "agents_people_2" ON "agents_people_2"."primary_contact_id" = "people"."id" LEFT JOIN "people" AS "agents_people" ON "agents_people"."primary_contact_id" = "agents_people_2"."id" AND "agents_people"."id" > "agents_people_2"."id"'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
+key = "L60"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "people".* FROM "people" WHERE "people"."id" = ? LIMIT ?'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" WHERE "people"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_deduplicate_joins"
+key = "L84"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors".* FROM "authors" WHERE "authors"."id" = ? LIMIT ?'
+loco = 'SELECT "authors"."id", "authors"."name", "authors"."author_address_id", "authors"."author_address_extra_id", "authors"."organization_id", "authors"."owned_essay_id", "authors"."published_author_id" FROM "authors" WHERE "authors"."id" = ? LIMIT ?'

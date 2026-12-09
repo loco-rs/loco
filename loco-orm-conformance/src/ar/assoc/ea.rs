@@ -64,3 +64,37 @@ crate::ser_model!(EaReader);
 
 loco_orm::alias!(pub PrimaryContactsPeople = EaPerson as "primary_contacts_people");
 loco_orm::alias!(pub Number1FansPeople = EaPerson as "number1_fans_people");
+
+// ---- ships / ship_parts: `<<` stamps `updated_at`, `clear` does not (D128, D575) ----------------
+
+/// `Ship` with every column of `ships`: `has_many :parts, class_name: "ShipPart"`.
+#[model(table = "ships")]
+#[has_many(parts: EaShipPart, foreign_key = ship_id)]
+pub struct EaShip {
+    pub id: Id<EaShip>,
+    pub name: Option<String>,
+    pub pirate_id: Option<i32>,
+    pub developer_id: Option<i64>,
+    pub update_only_pirate_id: Option<i32>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(EaShip);
+
+/// `ShipPart` with `updated_at` managed (`belongs_to :ship`).
+#[model(table = "ship_parts")]
+#[belongs_to(ship: EaShip, foreign_key = ship_id)]
+pub struct EaShipPart {
+    pub id: Id<EaShipPart>,
+    pub name: Option<String>,
+    pub ship_id: Option<Id<EaShip>>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(EaShipPart);

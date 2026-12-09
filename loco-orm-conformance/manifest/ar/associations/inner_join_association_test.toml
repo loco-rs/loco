@@ -49,7 +49,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R06)", "t1e:was:port"]
 
@@ -70,7 +70,7 @@ area = "associations"
 ruby = "test_deduplicate_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -90,7 +90,7 @@ area = "associations"
 ruby = "test_eager_load_with_arel_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

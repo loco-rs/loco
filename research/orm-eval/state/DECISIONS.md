@@ -1697,6 +1697,7 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 ## D458
 
 See `research/orm-eval/state/decisions/D458.md`.
+| D581 | CW | R12 rows outside arel/relation/querying/calculations re-checked: `left_outer_joins_with_arel_join` and the inner_join `aliased_joins`, `deduplicate_joins`, `eager_load_with_arel_joins` rows are `port` (typed `join_as` / `join_on` / `left_join_as`; orig. D61/D337); the 14 reflection-internal, `references_values`, Arel-node-equality and column/schema-definition rows stay `na(R12)` with a reason each | decision |
 | D542 | HP | through-annotation-sql closed: keyed-star stage select (`Node::TableStar`, keys by name), `= ?` for one owner, annotation and polymorphic type term per stage, include-order planning | decisions/D542.md |
 | D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
@@ -1731,3 +1732,14 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D577 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D577.md |
 | D578 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
 | D660 | PY | D575 R10 schema reflection: 26 rows read; 1 ported (json_shared test_column via catalog), 25 proposed n/a | decisions/D660.md |
+| D580 | CW | D575 R07 triage: 44 rows re-read against bodies and traces; none flip — the ambient connection/pool/handler is each row's subject (D205); explicit-handle forms were already ported earlier | decisions/D577.md |
+| D568 | AR | closed-list reason `unbounded-limit`: Rails per-dialect "no limit" (`LIMIT -1`/`LIMIT 18446744073709551615`/none) vs loco bound `LIMIT ? = i64::MAX`; ports the 4 select_manager skip/offset rows |
+| D569 | AR | R12 batch 4: six arel/table_test rows (skip, having, left_join_as x2, group, where) ported with typed forms; empty-projection/outer-join-spelling/explicit-as/unbounded-limit equivalences in ar.toml; having port judges SQL only (SQLite rejects bare HAVING at run time) |
+| D476 | AH | join_model R03 rows ported (8): include/preload polymorphic has_many[_through], has_many_find_conditions, has_many_through_has_many finders; string incidental, typed order_by/eq | decisions/D476.md |
+| D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
+| D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |
+| D577 | IN | `HasOneOf::set_counted`: `set` that also answers the owner with its counter-cache columns moved in memory; join_model `test_set_polymorphic_has_one` L142 checked | decisions/D577.md |
+| D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
+| D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D577.md |
+| D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
+| D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |

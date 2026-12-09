@@ -371,3 +371,65 @@ async fn associations__inner_join_association__test_inner_joins_includes_all_nes
         &sql.only().contains("\"friendships\".\"follower_id\""),
     );
 }
+
+/// `Person.joins(:agents).joins(<arel join of agents_people on agents_people_2>)`: the explicit
+/// join is a `join_as` with the condition written out; the association keeps `agents_people_2`.
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id)
+                .eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        );
+    // `expected = people(:susan)` is a read of its own, before the query.
+    let (rows, sql) = capture(async {
+        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    let _ = rows.unwrap();
+    check_sql("L60", &sql);
+}
+
+/// `Author.joins(<arel join of posts>).joins(:author_address).merge(where("posts.type": ..))`:
+/// the explicit join is `join_on`; the association join follows it.
+#[tokio::test]
+async fn associations__inner_join_association__test_deduplicate_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Author::query()
+        .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+        .join(Author::author_address)
+        .filter(Post::type_.eq("SpecialPost"));
+    let (rows, sql) = capture(async {
+        Author::find(Id::<Author>::new(1), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    check("L84", &relation("Author", &rows));
+    check_sql("L84", &sql);
+}
+
+/// `Person.eager_load(:agents).joins(<arel outer join>).count`: the association is a
+/// `left_join_alias`, the explicit join a `left_join_as`; the count is of distinct people.
+#[tokio::test]
+async fn associations__inner_join_association__test_eager_load_with_arel_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .left_join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .left_join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id)
+                .eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .distinct();
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L101", &n.unwrap());
+    check_sql("L101", &sql);
+}
