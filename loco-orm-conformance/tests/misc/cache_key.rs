@@ -344,7 +344,9 @@ async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
     // reads `FROM developers AS omg_developers`; `from_alias` reads the table under that name.
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let developers = rich().from_alias("omg_developers");
+    let developers = rich()
+        .from_alias("omg_developers")
+        .order_by(Developer::legacy_updated_at.desc());
     relation_key(
         &tx,
         developers,
