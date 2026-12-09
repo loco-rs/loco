@@ -21,6 +21,7 @@ use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
 use loco_orm::sql::sum;
+use loco_orm_conformance::ar::au::{AuCourse, AuProfessor};
 use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
 use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
@@ -1643,13 +1644,17 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
     unreachable!("known gap: habtm");
 }
 
-/// `Professor`/`Course` live in the second test database (GAPS-PP `second-database`).
+/// `Professor`/`Course` are the second test database's tables, in the harness schema (D208).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {
-    if crate::common::gap("second-database") {
-        return;
-    }
-    unreachable!("known gap: second-database");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let professor = AuProfessor::new().name("Plum".to_owned()).create(&tx).await.unwrap();
+    let course = AuCourse::new().name("Forensics".to_owned()).create(&tx).await.unwrap();
+    check("L935", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
+    // `assert_nothing_raised { professor.courses << course }`: it is the `unwrap`.
+    professor.assoc(AuProfessor::courses).push(&course, &tx).await.unwrap();
+    check("L939", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
 }
 
 /// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).

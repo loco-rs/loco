@@ -6,8 +6,8 @@ use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::t1::Club;
 use loco_orm_conformance::ar::au::{
-    take_cb_log, AuAccount, AuAuthor, AuLoadedFirm, CbAuthor, CbParrot, CbPirate, CbPost,
-    CbTreasure, InvalidOwner, TouchPet,
+    take_cb_log, AuAccount, AuAuthor, AuLoadedFirm, AuRichPerson, AuTreasure, CbAuthor, CbParrot,
+    CbPirate, CbPost, CbTreasure, InvalidOwner, TouchPet,
 };
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -165,21 +165,29 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create(
 ) {
-    // associations/has_and_belongs_to_many_associations_test.rb:865: `treasure.rich_people << rich_person` on a new treasure, then `valid?` and `rich_people.size`: the row asserts the in-memory target and that the associated record's validation callbacks did not run.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // has_and_belongs_to_many_associations_test.rb:865: `treasure.rich_people << rich_person` on a new treasure, then `valid?`. The graph holds the treasure and the person as drafts: `validate` passes although the person has no `first_name` (`validate = false` on the relation), the relation holds one, and the draft's name stays unset.
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let graph =
+        Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, AuRichPerson::new());
+    graph.validate().expect("valid");
+    let targets = graph.targets(AuTreasure::rich_people);
+    check("L872", &targets.len());
+    check("L873", &targets[0].get(AuRichPerson::first_name));
 }
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update(
 ) {
-    // associations/has_and_belongs_to_many_associations_test.rb:876: `treasure.rich_people << rich_person` on a new treasure, then `valid?` and `rich_people.size`: the row asserts the in-memory target and that the associated record's validation callbacks did not run.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // has_and_belongs_to_many_associations_test.rb:876: the same with a stored person: `valid?` does not touch it, so its `first_name` is what it was.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let person = AuRichPerson::new().create(&tx).await.expect("saved");
+    check("L879", &person.first_name);
+    let graph = Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, Graph::of(&person));
+    graph.validate().expect("valid");
+    check("L885", &graph.targets(AuTreasure::rich_people).len());
+    check("L886", &person.first_name);
 }
 
 #[tokio::test]

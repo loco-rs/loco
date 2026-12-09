@@ -12,12 +12,3 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
     }
     unreachable!("known gap: custom-attribute-type");
 }
-
-#[tokio::test]
-async fn attribute_methods__test_attribute_names_with_a_custom_select() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
-}
-
