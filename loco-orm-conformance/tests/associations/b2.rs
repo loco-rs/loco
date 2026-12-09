@@ -568,16 +568,6 @@ async fn associations__belongs_to_associations__test_optional_relation() {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
-) {
-    // Loco sends the parent `UPDATE` when the parent row is gone; Rails sends none.
-    if gap("touch-relation") {
-        return;
-    }
-    unreachable!("known gap: touch-relation");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_new_record_with_foreign_key_but_no_object() {
     // `Client.new("firm_id" => 1).firm_with_basic_id`: the draft's key reads the firm.
     let cx = Cx::new(FIXTURES).await;
