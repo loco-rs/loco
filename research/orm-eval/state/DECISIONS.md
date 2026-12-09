@@ -1967,4 +1967,18 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
 | D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
 | D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
+| D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
+| D966 | RF | SUM over money columns | decisions/D966.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
+| D968 | RF | Citext column type | decisions/D968.md |
+| D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |
+| D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
+| D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
+| D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
+| D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
+| D955 | SA | PG enum DDL: `drop_enum_if_exists`, schema-qualified `table_exists`; create/drop/rename-value revert, qualified and search_path-scoped enums; tests/pg_enum_ddl.rs; statuses stay per D960 | decisions/D955.md |

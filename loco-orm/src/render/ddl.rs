@@ -1145,7 +1145,11 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("drop_type", dialect)?;
             vec![format!("DROP TYPE {}", quote_table(name))]
         }
-        DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote_table(name))],
+        DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
+            "DROP TYPE {}{}",
+            if *if_exists { "IF EXISTS " } else { "" },
+            quote_table(name)
+        )],
         DdlOp::AddEnumValue { name, value } if pg => vec![format!(
             "ALTER TYPE {} ADD VALUE {}",
             quote_table(name),
@@ -1176,6 +1180,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
             )]
         }
+        // An extension is unique per database, so a `schema.name` drops by its name.
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name.rsplit('.').next().unwrap_or(name)),
