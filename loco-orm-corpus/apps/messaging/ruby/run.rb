@@ -336,6 +336,130 @@ STEPS["M23"] = lambda do
   end
 end
 
+def make_import_conv(id)
+  now = NOW
+  Conversation.create!(id: id, workspace_id: 2, kind: "channel", title: "import", dm_key: nil,
+                       last_message_seq: 0, last_message_at: nil, message_count: 0, archived: false,
+                       created_at: now, updated_at: now)
+  Membership.create!(conversation_id: id, user_id: a(101), role: "owner", last_read_seq: 0,
+                     muted: false, joined_at: now)
+end
+
+def import_chunk(conv, id_base, from, to)
+  rows = (from..to).map do |i|
+    { id: u(id_base + i), conversation_id: conv, seq: i, sender_id: i.odd? ? a(102) : a(101),
+      body: "imported #{i}", reply_count: 0, created_at: ts(Time.utc(2025, 1, 1) + i) }
+  end
+  ActiveRecord::Base.transaction { Message.insert_all!(rows) }
+end
+
+def recount(conv)
+  ms = Message.where(conversation_id: conv)
+  last = ms.order(seq: :desc).first
+  Conversation.where(id: conv).update_all(message_count: ms.count, last_message_seq: last ? last.seq : 0,
+                                          last_message_at: last&.created_at)
+end
+
+def import_summary(conv)
+  ms = Message.where(conversation_id: conv)
+  c = Conversation.find(conv)
+  { count: ms.count, min_seq: ms.order(seq: :asc).first&.seq, max_seq: ms.order(seq: :desc).first&.seq,
+    last_message_at: c.last_message_at && iso(c.last_message_at), message_count: c.message_count }
+end
+
+STEPS["M24"] = lambda do
+  conv = u(0x10)
+  make_import_conv(conv)
+  10.times { |k| import_chunk(conv, 0x10_0000, k * 1000 + 1, (k + 1) * 1000) }
+  recount(conv)
+  import_summary(conv)
+end
+
+STEPS["M25"] = lambda do
+  now = NOW
+  tokens = (1..500).map { |i| format("dev-%04d", i) }
+  rows = tokens.map do |t|
+    { user_id: a(105), token: t, platform: "ios", last_seen_at: now, created_at: now, updated_at: now }
+  end
+  Device.upsert_all(rows, unique_by: :token, update_only: [:user_id, :platform, :last_seen_at, :updated_at],
+                    record_timestamps: false)
+  inserted = tokens.each_slice(250).sum { |c| Device.where(token: c, created_at: ts(now)).count }
+  { inserted: inserted, updated: 500 - inserted, erin_devices: Device.where(user_id: a(105)).count }
+end
+
+STEPS["M26"] = lambda do
+  conv, now = a(201), NOW
+  before = Membership.where(conversation_id: conv).count
+  users = User.where(workspace_id: 2, deactivated_at: nil, is_bot: false).order(:id).limit(1000).to_a
+  rows = users.map { |x| { conversation_id: conv, user_id: x.id, role: "member", last_read_seq: 0, muted: false, joined_at: now } }
+  Membership.insert_all(rows, unique_by: [:conversation_id, :user_id])
+  members = Membership.where(conversation_id: conv).count
+  { members: members, new_members: members - before,
+    owners: Membership.where(conversation_id: conv, role: "owner").count }
+end
+
+def alice_marks = alice_acme.to_h { |m, _| [m.conversation_id, m.last_read_seq] }
+
+STEPS["M27"] = lambda do
+  before = alice_marks
+  Membership.where(user_id: a(101), conversation_id: Conversation.where(workspace_id: 2).select(:id))
+            .update_all("last_read_seq = (SELECT last_message_seq FROM conversations WHERE conversations.id = memberships.conversation_id)")
+  after = alice_marks
+  { rows_changed: before.count { |k, v| after[k] != v }, unread_total_after: STEPS["M16"].call[:total] }
+end
+
+def promote_earliest(conv)
+  m = Membership.where(conversation_id: conv).order(:joined_at, :user_id).first
+  Membership.where(conversation_id: conv, user_id: m.user_id).update_all(role: "owner") if m
+end
+
+STEPS["M28"] = lambda do
+  conv = a(209)
+  ActiveRecord::Base.transaction do
+    Membership.where(conversation_id: conv, user_id: a(101)).delete_all
+    promote_earliest(conv)
+  end
+  h = handles
+  Membership.where(conversation_id: conv).to_a.map { |m| [h[m.user_id], m.role] }.sort
+            .map { |handle, role| { handle: handle, role: role } }
+end
+
+STEPS["M29"] = lambda do
+  dave, now = a(104), NOW
+  ActiveRecord::Base.transaction do
+    User.where(id: dave).update_all(deactivated_at: now, updated_at: now)
+    Device.where(user_id: dave).delete_all
+    mine = Membership.where(user_id: dave).to_a
+    Membership.where(user_id: dave).delete_all
+    mine.select { |m| m.role == "owner" }.each do |m|
+      promote_earliest(m.conversation_id) if Membership.where(conversation_id: m.conversation_id, role: "owner").count == 0
+    end
+  end
+  { devices: Device.where(user_id: dave).count, memberships: Membership.where(user_id: dave).count,
+    messages: Message.where(sender_id: dave).count }
+end
+
+STEPS["M30"] = lambda do
+  conv = a(206)
+  batches = 0
+  loop do
+    ids = Message.where(conversation_id: conv).order(:seq).limit(500).pluck(:id)
+    break if ids.empty?
+    batches += 1
+    ActiveRecord::Base.transaction do
+      MessageEdit.where(message_id: ids).delete_all
+      Attachment.where(message_id: ids).delete_all
+      Mention.where(message_id: ids).delete_all
+      Reaction.where(message_id: ids).delete_all
+      Message.where(id: ids).delete_all
+    end
+  end
+  Membership.where(conversation_id: conv).delete_all
+  Conversation.where(id: conv).delete_all
+  { batches: batches, messages_left: Message.where(conversation_id: conv).count,
+    conversation_exists: Conversation.where(id: conv).exists? }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
