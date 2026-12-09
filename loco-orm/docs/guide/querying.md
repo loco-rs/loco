@@ -7033,3 +7033,22 @@ let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
 a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
 `max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
 turns on `test_before_acquire`, which validates an idle connection when it is handed out.
+
+## 175. Structure dump, load and purge (ST, D1003)
+
+`structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
+`structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
+`StructureDump` takes `ignore_tables` (`IgnoreTable::Named` / `IgnoreTable::Prefix`), `schemas` and
+`extra_flags`. PostgreSQL shells out to `pg_dump -s -x -O` / `psql -v ON_ERROR_STOP=1`; the dump has
+the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite reads `sqlite_master`.
+`db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
+argument: nothing reads `DATABASE_URL` from the environment.
+
+## 176. SQLite connection config (ST, D1004)
+
+A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
+`ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
+(WAL, `synchronous=NORMAL`, `mmap_size`, `journal_size_limit`, `cache_size`); a pragma that is not
+plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens the file read only (no
+create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
+`preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
