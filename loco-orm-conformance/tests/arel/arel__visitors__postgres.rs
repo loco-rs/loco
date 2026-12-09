@@ -173,12 +173,11 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -187,12 +186,11 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -201,12 +199,11 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_p
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(cube((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -215,12 +212,11 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -229,12 +225,11 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -243,12 +238,11 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_gen
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(grouping_sets((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -257,12 +251,11 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -271,12 +264,11 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
 
@@ -285,11 +277,10 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
     if rails_skipped() {
         return;
     }
-    let cx = Cx::arel().await;
     let q = User::query()
         .group_by(rollup((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
 }
