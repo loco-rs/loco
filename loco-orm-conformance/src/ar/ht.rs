@@ -249,7 +249,8 @@ pub struct HtCommentWd {
 crate::ser_model!(HtCommentWd);
 
 fn live_comment(q: Query<HtCommentWd>) -> Query<HtCommentWd> {
-    q.filter(HtCommentWd::type_.eq("CommentOnPostWithWhereDefaultScope")).filter(HtCommentWd::deleted_at.is_null())
+    q.filter(HtCommentWd::type_.eq("CommentOnPostWithWhereDefaultScope"))
+        .filter(HtCommentWd::deleted_at.is_null())
 }
 
 // ---- users and families: a scoped link read twice ----------------------------------------------------

@@ -11,7 +11,9 @@ area = "persistence"
 ruby = "test_dup"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_not_readonly"
@@ -38,7 +40,9 @@ area = "persistence"
 ruby = "test_dup_not_persisted"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_not_previously_new_record"
@@ -47,7 +51,9 @@ area = "persistence"
 ruby = "test_dup_not_previously_new_record"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_not_destroyed"
@@ -56,7 +62,9 @@ area = "persistence"
 ruby = "test_dup_not_destroyed"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_has_no_id"
@@ -65,7 +73,9 @@ area = "persistence"
 ruby = "test_dup_has_no_id"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_with_modified_attributes"
@@ -74,7 +84,9 @@ area = "persistence"
 ruby = "test_dup_with_modified_attributes"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_with_changes"
@@ -101,7 +113,9 @@ area = "persistence"
 ruby = "test_dup_attributes_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_timestamps_are_cleared"

@@ -358,9 +358,10 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 /// [`normalise`] for an owned bind: only arrays and `Unencodable` need the borrowed path.
 pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     match b {
-        Bind::Array(..) | Bind::Null(LogicalType::Array(_)) | Bind::Unencodable(_) | Bind::Held(_) => {
-            normalise(&b, dialect)
-        }
+        Bind::Array(..)
+        | Bind::Null(LogicalType::Array(_))
+        | Bind::Unencodable(_)
+        | Bind::Held(_) => normalise(&b, dialect),
         other => Ok((other, None)),
     }
 }

@@ -46,11 +46,17 @@ fn snapshots() {
         r#"SELECT COUNT("ar_sales"."id") FROM "ar_sales" GROUP BY ROLLUP ("ar_sales"."region", "ar_sales"."product")"#
     );
     let sqlite = to_sql(rolled, Dialect::Sqlite);
-    assert!(sqlite.starts_with("error:") && sqlite.contains("ROLLUP"), "{sqlite}");
+    assert!(
+        sqlite.starts_with("error:") && sqlite.contains("ROLLUP"),
+        "{sqlite}"
+    );
 
     let cubed = |d| {
         Sale::query()
-            .group_by(cube((together((Sale::region,)), together((Sale::region, Sale::product)))))
+            .group_by(cube((
+                together((Sale::region,)),
+                together((Sale::region, Sale::product)),
+            )))
             .select(count_of(Sale::id))
             .to_sql(d)
     };
@@ -128,7 +134,11 @@ async fn postgres() -> Result<()> {
         ("north", "coffee"),
         ("south", "tea"),
     ] {
-        Sale::new().region(region).product(product).create(&db).await?;
+        Sale::new()
+            .region(region)
+            .product(product)
+            .create(&db)
+            .await?;
     }
     guide_page(&db).await?;
     raw::execute("DROP TABLE ar_sales").run(&db).await?;

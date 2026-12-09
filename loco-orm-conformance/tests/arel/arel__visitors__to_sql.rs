@@ -515,7 +515,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime()
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -524,7 +525,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -542,7 +544,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_and(16));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -551,7 +554,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_or(16));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -560,7 +564,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_left(4));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -569,7 +574,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_right(4));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -578,7 +584,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_not());
     let (rows, sql) = capture(q.all(cx.db())).await;

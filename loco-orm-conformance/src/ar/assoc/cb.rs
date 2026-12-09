@@ -4,8 +4,8 @@
 //! first (`take_log`), one entry per callback, as `"before_adding#{r.id || '<new>'}"`.
 #![allow(missing_docs)]
 
-use loco_orm::prelude::*;
 use loco_orm::__private::SqlType;
+use loco_orm::prelude::*;
 use loco_orm::{Keyed, Member, Owner};
 
 static LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -18,7 +18,11 @@ fn push(entry: String) {
 
 /// `project.developers_log`, cleared by the read.
 pub fn take_log() -> Vec<String> {
-    std::mem::take(&mut *LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    std::mem::take(
+        &mut *LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 fn logged(tag: &str, member: Member<'_, CbDeveloper>) -> String {

@@ -46,12 +46,22 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
 
     assert_eq!(Item::none().invert_where().delete_all(db).await?, 0);
     assert_eq!(
-        Item::none().invert_where().change().name("x").update_all(db).await?,
+        Item::none()
+            .invert_where()
+            .change()
+            .name("x")
+            .update_all(db)
+            .await?,
         0
     );
     assert_eq!(Item::none().unscope(Clause::Where).delete_all(db).await?, 0);
     assert_eq!(
-        Item::none().unscope(Clause::Where).change().name("x").update_all(db).await?,
+        Item::none()
+            .unscope(Clause::Where)
+            .change()
+            .name("x")
+            .update_all(db)
+            .await?,
         0
     );
     assert_eq!(Item::none().change().touch_all(None, db).await?, 0);
@@ -60,7 +70,12 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
     // Rails `return 0 if @none`: a shape a bulk write cannot express is still `0`.
     assert_eq!(Item::none().distinct().delete_all(db).await?, 0);
     assert_eq!(
-        Item::none().distinct().change().name("x").update_all(db).await?,
+        Item::none()
+            .distinct()
+            .change()
+            .name("x")
+            .update_all(db)
+            .await?,
         0
     );
     // `merge` carries the flag, `or` keeps it only when both sides have it.
@@ -80,13 +95,33 @@ async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
     let live = || Item::filter(Item::name.eq("a"));
 
     // touch_all and force_delete_all through invert_where / unscope(Where) / distinct.
-    assert_eq!(Item::none().invert_where().change().touch_all(None, db).await?, 0);
     assert_eq!(
-        Item::none().unscope(Clause::Where).change().touch_all(None, db).await?,
+        Item::none()
+            .invert_where()
+            .change()
+            .touch_all(None, db)
+            .await?,
         0
     );
-    assert_eq!(Item::none().unscope(Clause::Where).force_delete_all(db).await?, 0);
-    assert_eq!(Item::none().distinct().change().touch_all(None, db).await?, 0);
+    assert_eq!(
+        Item::none()
+            .unscope(Clause::Where)
+            .change()
+            .touch_all(None, db)
+            .await?,
+        0
+    );
+    assert_eq!(
+        Item::none()
+            .unscope(Clause::Where)
+            .force_delete_all(db)
+            .await?,
+        0
+    );
+    assert_eq!(
+        Item::none().distinct().change().touch_all(None, db).await?,
+        0
+    );
     assert_eq!(Item::none().distinct().force_delete_all(db).await?, 0);
     assert_eq!(Item::none().distinct().all(db).await?.len(), 0);
     assert_eq!(Item::none().invert_where().all(db).await?.len(), 0);
@@ -96,10 +131,21 @@ async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
     assert_eq!(Item::none().with_cte(&live()).all(db).await?.len(), 0);
     assert_eq!(Item::none().with_cte(&live()).delete_all(db).await?, 0);
     assert_eq!(
-        Item::none().with_cte(&live()).change().name("x").update_all(db).await?,
+        Item::none()
+            .with_cte(&live())
+            .change()
+            .name("x")
+            .update_all(db)
+            .await?,
         0
     );
-    assert!(Item::none().union(live()).change().name("x").update_all(db).await.is_err());
+    assert!(Item::none()
+        .union(live())
+        .change()
+        .name("x")
+        .update_all(db)
+        .await
+        .is_err());
     // loco-orm design decision (Rails has no Relation#union): a set operation is a fresh relation
     // built from both arms, so a live arm still reads and its bulk writes are Unsupported.
     assert_eq!(Item::none().union(live()).all(db).await?.len(), 1);

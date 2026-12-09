@@ -25,11 +25,11 @@ pub mod mig_rec;
 pub mod oracle;
 #[path = "../../../src/ser.rs"]
 pub mod ser;
-#[path = "../../../src/sql.rs"]
-pub mod sql;
 /// `Ser` impls for `loco_orm` types (orphan rule).
 #[path = "../../../src/ser_foreign.rs"]
 mod ser_foreign;
+#[path = "../../../src/sql.rs"]
+pub mod sql;
 
 /// One `#[model]` skeleton per table of the Rails test schema (no relations yet).
 #[allow(clippy::pedantic, clippy::nursery)] // generated
@@ -51,7 +51,9 @@ pub mod prelude {
     pub use crate::db::Cx;
     pub use crate::grouped;
     pub use crate::oracle::{
-        check, check_err, check_in_delta, check_instants, check_instant_set, check_random_differs, check_random_set, Instants, check_match, check_relation_sql, check_sql, check_sql_pinned, check_sql_tail, check_sql_head, check_unordered, known_gap, rails_skipped,
+        check, check_err, check_in_delta, check_instant_set, check_instants, check_match,
+        check_random_differs, check_random_set, check_relation_sql, check_sql, check_sql_head,
+        check_sql_pinned, check_sql_tail, check_unordered, known_gap, rails_skipped, Instants,
     };
     pub use crate::ser::Ser;
     pub use crate::sql::{capture, Sql};

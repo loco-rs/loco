@@ -5,11 +5,11 @@
 //! Rails' own (`join-alias-name` where the names differ).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t3::{Post as StiPost, SpecialComment, WhichComment};
+use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::ar::ij::{
     AgentsPeople, AgentsPeople2, AgentsPeople3, AgentsPeople4, Author, Category, CategoryPost,
     Friendship, Group, Person, Post, PrimaryContactsPeople, TaggedPost, WelcomePostsAuthors,
 };
-use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 
@@ -325,7 +325,11 @@ async fn associations__inner_join_association__test_joins_a_belongs_to_associati
         .await
         .unwrap();
     // `comments` is the fixture accessor with no names: every `Comment` fixture.
-    let comments = SComment::query().order_by(SComment::id).all(&tx).await.unwrap();
+    let comments = SComment::query()
+        .order_by(SComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L225", &comments);
     check("L226", &first_post_comments);
 }
@@ -382,8 +386,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
     let q = Person::query()
         .join_alias::<AgentsPeople2, _, _>(Person::agents)
         .join_as::<AgentsPeople, _, _>(
-            AgentsPeople::col(Person::primary_contact_id)
-                .eq(AgentsPeople2::col(Person::id))
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         );
     // `expected = people(:susan)` is a read of its own, before the query.
@@ -424,8 +427,7 @@ async fn associations__inner_join_association__test_eager_load_with_arel_joins()
     let q = Person::query()
         .left_join_alias::<AgentsPeople2, _, _>(Person::agents)
         .left_join_as::<AgentsPeople, _, _>(
-            AgentsPeople::col(Person::primary_contact_id)
-                .eq(AgentsPeople2::col(Person::id))
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         )
         .distinct();

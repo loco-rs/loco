@@ -398,15 +398,27 @@ async fn comment__test_schema_dump_omits_blank_comments() {
     let m = setup().await;
     let out = dump_table(&m, "blank_comments").await;
     check_match("L148", &out, r#"s\.create_table\("blank_comments""#);
-    check_match("L149", &out, r#"s\.create_table\("blank_comments", \|t\| \{\n\s+t\.comment"#);
+    check_match(
+        "L149",
+        &out,
+        r#"s\.create_table\("blank_comments", \|t\| \{\n\s+t\.comment"#,
+    );
     for (matches, absent, column) in [
         ("L151", "L152", "space_comment"),
         ("L154", "L155", "empty_comment"),
         ("L157", "L158", "nil_comment"),
         ("L160", "L161", "absent_comment"),
     ] {
-        check_match(matches, &out, &format!(r#"t\.string\("{column}"\)\.null\(\);"#));
-        check_match(absent, &out, &format!(r#"t\.string\("{column}"\)[^;\n]*\.comment"#));
+        check_match(
+            matches,
+            &out,
+            &format!(r#"t\.string\("{column}"\)\.null\(\);"#),
+        );
+        check_match(
+            absent,
+            &out,
+            &format!(r#"t\.string\("{column}"\)[^;\n]*\.comment"#),
+        );
     }
 }
 

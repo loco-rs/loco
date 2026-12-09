@@ -14,11 +14,24 @@ async fn associations__nested_error__test_index_in_association_order() {
     let tx = cx.tx().await;
     // `guitar.tuning_pegs.create!(pitch: 1)` twice, then `peg2.pitch = nil`
     let guitar = Guitar::new().create(&tx).await.unwrap();
-    let peg1 = TuningPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
-    let peg2 = TuningPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    let peg1 = TuningPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(1.0)
+        .create(&tx)
+        .await
+        .unwrap();
+    let peg2 = TuningPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(2.0)
+        .create(&tx)
+        .await
+        .unwrap();
     let graph = Graph::update(guitar.clone().change())
         .has_many(Guitar::tuning_pegs, Graph::update(peg1.change()))
-        .has_many(Guitar::tuning_pegs, Graph::update(peg2.change().pitch(None::<f64>)))
+        .has_many(
+            Guitar::tuning_pegs,
+            Graph::update(peg2.change().pitch(None::<f64>)),
+        )
         .index_errors();
     let errors = graph.validate().unwrap_err();
     let error = errors.nested(Guitar::tuning_pegs, &guitar).next().unwrap();
@@ -36,17 +49,27 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
     let tx = cx.tx().await;
     // `guitar.update(tuning_pegs_attributes: [{ id: peg2.id, pitch: nil }])`
     let guitar = ViGuitar::new().create(&tx).await.unwrap();
-    ViPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
-    let peg2 = ViPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    ViPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(1.0)
+        .create(&tx)
+        .await
+        .unwrap();
+    let peg2 = ViPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(2.0)
+        .create(&tx)
+        .await
+        .unwrap();
     let saved = Graph::of(&guitar)
-        .nested(
-            ViGuitar::tuning_pegs,
-            vec![nil_peg().id(peg2.id)],
-        )
+        .nested(ViGuitar::tuning_pegs, vec![nil_peg().id(peg2.id)])
         .save(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
-    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    let error = errors
+        .nested(ViGuitar::tuning_pegs, &guitar)
+        .next()
+        .unwrap();
     check("L51", &serde_json::json!({ "__class": error.class_name() }));
     check("L52", &error.inner_error());
     check("L53", &Sym::new(error.attribute()));
@@ -69,7 +92,10 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
         .save(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
-    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    let error = errors
+        .nested(ViGuitar::tuning_pegs, &guitar)
+        .next()
+        .unwrap();
     check("L71", &serde_json::json!({ "__class": error.class_name() }));
     check("L72", &Sym::new(error.attribute()));
     check("L73", &Sym::new(error.kind().code()));
@@ -121,7 +147,10 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
         .index_errors();
     let errors = graph.validate().unwrap_err();
     let error = errors.nested(SingularOwner::pet, &owner).next().unwrap();
-    check("L106", &serde_json::json!({ "__class": error.class_name() }));
+    check(
+        "L106",
+        &serde_json::json!({ "__class": error.class_name() }),
+    );
     check("L107", &error.inner_error());
     check("L108", &Sym::new(error.attribute()));
     check("L109", &Sym::new(error.kind().code()));
@@ -149,12 +178,25 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
         .unwrap();
     check("L298", &Some(AsRails(&account)));
     let destroyed = firm.clone().delete(&tx).await;
-    let errors = messages.translate::<Firm>(destroyed.as_ref().err().and_then(Error::validation).unwrap());
+    let errors = messages.translate::<Firm>(
+        destroyed
+            .as_ref()
+            .err()
+            .and_then(Error::validation)
+            .unwrap(),
+    );
     check("L302/0:assert", &!errors.full_messages().is_empty());
     check("L303", &errors.full_messages().first());
     check(
         "L304",
-        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+        &Firm::query()
+            .filter(Firm::name.eq("restrict"))
+            .exists(&tx)
+            .await
+            .unwrap(),
     );
-    check("L305", &firm.related(Firm::account).exists(&tx).await.unwrap());
+    check(
+        "L305",
+        &firm.related(Firm::account).exists(&tx).await.unwrap(),
+    );
 }
