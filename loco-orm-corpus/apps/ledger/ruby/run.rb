@@ -366,6 +366,73 @@ STEPS["G24"] = lambda do
   r.is_a?(Hash) ? r : "reversed"
 end
 
+def close_period(book, starts)
+  ActiveRecord::Base.transaction do
+    period = Period.find_by!(book_id: book, starts_on: starts)
+    if Journal.where(period_id: period.id, status: "pending").exists?
+      raise ValidationError, "pending_journals"
+    end
+    accts = accounts(book)
+    ls = lines(book, nil, period.ends_on).reject { |l| l[:account].is_header }
+    ls.group_by { |l| l[:account].id }.each do |aid, es|
+      BalanceSnapshot.create!(account_id: aid, as_of: period.ends_on, balance: es.sum(0.to_d) { |l| l[:amount] },
+                              entries_count: es.size)
+    end
+    period.update!(status: "closed", closed_at: NOW)
+    ls.map { |l| l[:account].id }.uniq.size
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+end
+
+STEPS["G25"] = lambda do
+  book = book_id("acme-us")
+  jan = close_period(book, "2026-01-01")
+  jan = { snapshots: jan, status: "closed" } unless jan.is_a?(Hash)
+  feb = close_period(book, "2026-02-01")
+  { jan: jan, feb: feb.is_a?(Hash) ? feb : "closed" }
+end
+
+def place_hold(book, code, reference, amount)
+  ActiveRecord::Base.transaction do
+    a = Account.where(book_id: book, code: code).lock.first
+    avail = display(a.kind, a.balance) - active_holds(a.id).sum(0.to_d, &:amount)
+    raise ValidationError, "insufficient_funds" if avail < amount
+    Hold.create!(reference: reference, account_id: a.id, amount: amount, status: "active",
+                 expires_at: NOW + 7 * 86_400)
+    { status: "active", available_after: dec(avail - amount, 4) }
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+end
+
+STEPS["G26"] = -> { place_hold(book_id("acme-us"), "W-BOB", "step-g26", d("50.0000")) }
+STEPS["G27"] = -> { place_hold(book_id("acme-us"), "W-ALICE", "step-g27", d("800.0000")) }
+
+STEPS["G28"] = lambda do
+  book = book_id("acme-us")
+  begin
+    ActiveRecord::Base.transaction do
+      hold = Hold.find_by!(reference: "H-1")
+      jid, = post(book, "capture:H-1", "2026-03-01", "capture", [["W-ALICE", d("200.0000")], ["4100", d("-200.0000")]])
+      hold.update!(status: "captured", journal_id: jid)
+    end
+  rescue ValidationError => e
+    return { error: "validation:#{e.message}" }
+  end
+  a = accounts(book).values.find { |x| x.code == "W-ALICE" }
+  disp = display(a.kind, a.balance)
+  { hold_status: Hold.find_by!(reference: "H-1").status, display: dec(disp, 4),
+    available: dec(disp - active_holds(a.id).sum(0.to_d, &:amount), 4) }
+end
+
+STEPS["G29"] = lambda do
+  due = Hold.where(status: "active").where("expires_at <= ?", NOW)
+  refs = due.pluck(:reference).sort
+  n = due.update_all(status: "expired")
+  { expired: n, references: refs }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   travel_to(NOW)

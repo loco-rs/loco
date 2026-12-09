@@ -1754,3 +1754,4 @@ D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
 D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
+D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
