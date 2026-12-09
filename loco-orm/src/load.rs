@@ -2064,6 +2064,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     type Output: Clone + Debug + Send + Sync + 'static;
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
+    /// `wrap` undone: the record and what is loaded next to it.
+    #[doc(hidden)]
+    fn unwrap(output: Self::Output) -> (M, Self::Values);
     #[doc(hidden)]
     fn load<E: Executor>(
         &self,
@@ -2134,6 +2137,9 @@ impl<M: Model> LoadSet<M> for () {
     fn wrap(model: M, _values: ()) -> M {
         model
     }
+    fn unwrap(output: M) -> (M, ()) {
+        (output, ())
+    }
     fn load<E: Executor>(
         &self,
         parents: &[M],
@@ -2195,6 +2201,9 @@ where
     type Output = M::Loaded<(H, T)>;
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
+    }
+    fn unwrap(output: Self::Output) -> (M, Self::Values) {
+        M::__unloaded::<(H, T)>(output)
     }
     fn load<E: Executor>(
         &self,
@@ -3919,6 +3928,13 @@ pub struct Preloader<M: Model, L: LoadSet<M> = ()> {
 }
 
 impl<M: Model> Preloader<M, ()> {
+    /// The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows
+    /// of which some already carry what is loaded (`Row::Loaded`).
+    #[must_use]
+    pub fn spec<P: Preload<M>>(preload: P) -> Preloader<M, (P::Spec, ())> {
+        Self::on(Vec::new()).with(preload)
+    }
+
     /// Preload for `rows`. The loaded rows come back in the order given.
     #[must_use]
     pub const fn on(rows: Vec<M>) -> Self {
@@ -3949,6 +3965,26 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
         self.plan(&mut plan);
         let fetched = plan.run(db).await?;
         self.fill(&fetched, db).await
+    }
+
+    /// Preload for `rows`, of which some already carry every relation of this preloader
+    /// (Rails' `Preloader` skips an association that is loaded on a record, D431). A
+    /// `Row::Loaded` comes back as it is, with no statement for it; a `Row::Plain` is loaded.
+    /// The rows come back in the order given, all of one type.
+    #[must_use]
+    pub fn over(self, rows: Vec<Row<M, L>>) -> OverRows<M, L> {
+        let mut plain = Vec::new();
+        let mut slots = Vec::with_capacity(rows.len());
+        for row in rows {
+            match row {
+                Row::Loaded(loaded) => slots.push(Some(L::unwrap(loaded))),
+                Row::Plain(model) => {
+                    plain.push(model);
+                    slots.push(None);
+                }
+            }
+        }
+        OverRows { plain, slots, loads: self.loads }
     }
 
     /// Load this preloader's relations together with another's: includes that read the same
@@ -3994,6 +4030,73 @@ impl<M: Model, L: LoadSet<M>> Participant for Preloader<M, L> {
                 .zip(values)
                 .map(|(row, values)| L::wrap(row, values))
                 .collect())
+        }
+    }
+}
+
+/// A row handed to [`Preloader::over`]: one that already carries the preloader's relations
+/// (the type a preloader returns, `post::With<(post::author,)>`), or a plain record.
+pub enum Row<M: Model, L: LoadSet<M>> {
+    /// Carries what the preloader loads; no statement is sent for it.
+    Loaded(L::Output),
+    /// A plain record, loaded as `Preloader::on` loads it.
+    Plain(M),
+}
+
+/// A [`Preloader`] over [`Row`]s, some of them loaded already.
+pub struct OverRows<M: Model, L: LoadSet<M>> {
+    plain: Vec<M>,
+    slots: Vec<Option<(M, L::Values)>>,
+    loads: L,
+}
+
+impl<M: Model, L: LoadSet<M>> OverRows<M, L> {
+    /// Load the plain rows; the loaded rows are returned untouched.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<L::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's (see [`Preloader::also`]).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group { first: self, second: other }
+    }
+}
+
+impl<M: Model, L: LoadSet<M>> Participant for OverRows<M, L> {
+    type Output = Vec<L::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.plain, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<L::Output>>> + Send {
+        async move {
+            let mut values = self.loads.load_planned(&self.plain, fetched, db).await?.into_iter();
+            let mut plain = self.plain.into_iter();
+            let mut out = Vec::with_capacity(self.slots.len());
+            for slot in self.slots {
+                let (model, values) = match slot {
+                    Some(carried) => carried,
+                    None => (
+                        plain.next().ok_or_else(|| Error::Configuration("a preloader lost a row".into()))?,
+                        values.next().ok_or_else(|| Error::Configuration("a preloader lost a row".into()))?,
+                    ),
+                };
+                out.push(L::wrap(model, values));
+            }
+            Ok(out)
         }
     }
 }

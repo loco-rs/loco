@@ -4851,6 +4851,10 @@ impl<'a> Generator<'a> {
                     #loaded { model, values }
                 }
 
+                fn __unloaded<L: #p::LoadSet<Self>>(loaded: #loaded<L>) -> (Self, L::Values) {
+                    (loaded.model, loaded.values)
+                }
+
                 fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
                     ::core::result::Result::Ok(Self { #(#decodes,)* #(#transient_defaults,)* })
                 }
