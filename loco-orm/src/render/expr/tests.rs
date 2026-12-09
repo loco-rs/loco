@@ -924,3 +924,17 @@ fn rtrim_renders_on_both_dialects() {
         assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
     }
 }
+
+#[test]
+fn ltrim_and_trim_render_on_both_dialects() {
+    for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
+        let filter = Node::Func(func, vec![Node::Column { table: "t", column: "a" }]);
+        for d in [Dialect::Sqlite, Dialect::Postgres] {
+            let sql = dml::delete(&delete_of("t", filter.clone().binary(BinOp::Eq, Node::Bind(Bind::Text("x".into())))), d)
+                .ok()
+                .unwrap()
+                .sql;
+            assert!(sql.contains(&format!("{name}(\"t\".\"a\") = ")), "{d:?}: {sql}");
+        }
+    }
+}

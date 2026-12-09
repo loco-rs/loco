@@ -2018,6 +2018,16 @@ pub fn rtrim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::RTrim, vec![expr.into_node()]))
 }
 
+/// `ltrim(expr)`: the text without its leading spaces.
+pub fn ltrim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
+    Expr::from_node(Node::Func(Func::LTrim, vec![expr.into_node()]))
+}
+
+/// `trim(expr)`: the text without leading or trailing spaces.
+pub fn trim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
+    Expr::from_node(Node::Func(Func::Trim, vec![expr.into_node()]))
+}
+
 /// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
 /// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
 /// argument.
