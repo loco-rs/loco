@@ -6,6 +6,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 |---|---|---|
 | D1062 | QR | advisory locks (`Connection::advisory_lock`); row-named ports of session-variable and deferred-constraint rows over D889 | decisions/D1062.md |
 | D1063 | QR | qr_virtual_column models use `id: i64` to match `t.id()`; qr_pg_interval moved to `Vec<PgInterval>` after the base merge | decisions/D1063.md |
+| D1064 | QR | typed advisory lock: `pg::try_advisory_lock` / `advisory_unlock` over `Func::Pg`; Connection methods use `select`; D1062 raw-SQL gap closed | decisions/D1064.md |
 | D1061 | QR | pg-interval rows (6), incl. `IntervalText` string read | decisions/D1061.md |
 | D1060 | QR | typed composite `create_type` / `drop_type` | decisions/D1060.md |
 | D1059 | QR | generated-columns rows (delta over D951) | decisions/D1059.md |
