@@ -1609,3 +1609,7 @@ Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a fu
 ## D480
 
 IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_test.rb:36 test_extension_with_scopes` ported. An extension that must reach a scoped relation (`offset(1)`, a named scope) is a trait implemented for the relation's `Query` (`CommentsQueryExtension` for `Query<F1Comment, F1Comment, ()>`), as `NamedExtension` already is; the proxy trait covers the unscoped call. The `association-extensions` gap row is removed.
+
+## D481
+
+IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_association_collection_method_missing_scoping_not_readonly` ported. A class method or scope reached through an association (`developer.projects.all_as_method`) is a trait implemented for the model's `Query` (`ProjectAllAs`, `CommentAllAs`), so it follows the relation. The not-readonly refutation is a type fact: a row read through a relation is a `Model`, a read-only row is `Readonly<T>`. The gap row is removed.
