@@ -29,6 +29,7 @@ pub enum PgKind {
     TsRange,
     TstzRange,
     Hstore,
+    Ltree,
     Point,
     Line,
     LSeg,
@@ -58,6 +59,7 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::Ltree => "ltree",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -90,6 +92,7 @@ impl PgKind {
             | Self::TsRange
             | Self::TstzRange => "range columns",
             Self::Hstore => "hstore columns",
+            Self::Ltree => "ltree columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -674,6 +677,52 @@ pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
     read_hstore(&mut c)
 });
 
+// ----- ltree -----------------------------------------------------------------------------
+
+/// An `ltree`: a dot-separated label path such as `1.2.3.4`. Each label is one or more of
+/// `A-Z`, `a-z`, `0-9`, `_`. The `ltree` extension must be enabled (`enable_extension`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Ltree(String);
+
+impl Ltree {
+    /// The label path `text`; `None` when a label is empty or has a character `ltree` rejects.
+    /// The empty path is valid.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let valid = text.is_empty()
+            || text.split('.').all(|label| {
+                !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            });
+        valid.then(|| Self(text.to_owned()))
+    }
+    /// The path as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// The labels of the path, root first.
+    pub fn labels(&self) -> impl Iterator<Item = &str> {
+        self.0.split('.').filter(|label| !label.is_empty())
+    }
+}
+
+impl fmt::Display for Ltree {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pg_type!(Ltree, PgKind::Ltree, "ltree", |v| v.0.clone(), |c| {
+    // The binary form is a version byte (1) followed by the text.
+    let version = c.take(1)?[0];
+    if version != 1 {
+        return Err(bad(c.index, c.what));
+    }
+    let rest = c.bytes.len() - c.at;
+    let text = text_of(&mut c, rest)?;
+    Ltree::parse(&text).ok_or_else(|| bad(c.index, c.what))
+});
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -1103,7 +1152,7 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
@@ -1256,6 +1305,26 @@ where
     }
 }
 impl<X: IntoExpr> HstoreOps for X where X::Type: HstoreType {}
+
+#[doc(hidden)]
+pub trait LtreeType: SqlType {}
+impl LtreeType for Ltree {}
+
+/// Operators of an `ltree` column. PostgreSQL only, with the `ltree` extension enabled.
+pub trait LtreeOps: IntoExpr
+where
+    Self::Type: LtreeType,
+{
+    /// `self @> other`: this path is an ancestor of `other` (or equal to it).
+    fn ancestor_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "@>", other)
+    }
+    /// `self <@ other`: this path is a descendant of `other` (or equal to it).
+    fn descendant_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "<@", other)
+    }
+}
+impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
 
 #[doc(hidden)]
 pub trait Geometric: SqlType {}

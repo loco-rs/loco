@@ -75,6 +75,8 @@ pub struct DbColumn {
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
     pub comment: Option<String>,
+    /// The column's collation when it is not the type's default (`"C"`, `NOCASE`, `en_US`).
+    pub collation: Option<String>,
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
@@ -599,6 +601,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.default_sql = default.clone();
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
+                c.collation = r.get_string(9)?;
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
@@ -622,6 +625,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_string(4)?.as_deref(),
                 );
                 c.default_sql = r.get_string(4)?;
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
                     && r.get_i64(7)?.unwrap_or(0) == 1
@@ -1587,10 +1593,50 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         primary_key: false,
         auto_increment: false,
         comment: None,
+        collation: None,
         generated: None,
         identity: false,
         default_sql: None,
     }
+}
+
+/// The `COLLATE` of a column in a SQLite `CREATE TABLE` text, which `pragma_table_xinfo`
+/// does not report. The column's definition runs from its name to the next top-level comma.
+fn sqlite_collation(sql: &str, column: &str) -> Option<String> {
+    let open = sql.find('(')?;
+    let body = &sql[open + 1..];
+    let mut depth = 0_i32;
+    let mut start = 0;
+    let mut defs = Vec::new();
+    for (i, ch) in body.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' if depth == 0 => {
+                defs.push(&body[start..i]);
+                break;
+            }
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                defs.push(&body[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let def = defs.into_iter().map(str::trim).find(|d| {
+        let name = d
+            .split_whitespace()
+            .next()
+            .map(|w| w.trim_matches(|c| matches!(c, '"' | '`' | '[' | ']' | '\'')));
+        name == Some(column)
+    })?;
+    let upper = def.to_ascii_uppercase();
+    let at = upper.find(" COLLATE ")? + " COLLATE ".len();
+    let word = def[at..].split_whitespace().next()?;
+    Some(
+        word.trim_matches(|c| matches!(c, '"' | '`' | '\'' | '[' | ']' | ','))
+            .to_owned(),
+    )
 }
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).

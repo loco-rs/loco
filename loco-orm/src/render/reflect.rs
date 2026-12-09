@@ -80,7 +80,10 @@ macro_rules! pg_columns {
             a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
             a.attgenerated::text, col_description(c.oid, a.attnum)::text, \
             EXISTS (SELECT 1 FROM pg_index ix WHERE ix.indrelid = a.attrelid \
-                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)) \
+                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)), \
+            CASE WHEN a.attcollation <> 0 \
+                  AND a.attcollation <> (SELECT t.typcollation FROM pg_type t WHERE t.oid = a.atttypid) \
+                 THEN (SELECT co.collname::text FROM pg_collation co WHERE co.oid = a.attcollation) END \
      FROM pg_attribute a \
      JOIN pg_class c ON c.oid = a.attrelid \
      JOIN pg_namespace n ON n.oid = c.relnamespace \

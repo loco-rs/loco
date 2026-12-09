@@ -299,6 +299,8 @@ column_types! {
     tstzrange => ColType::Pg(PgKind::TstzRange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
+    /// PostgreSQL `ltree` (needs the extension).
+    ltree => ColType::Pg(PgKind::Ltree);
     /// PostgreSQL `point`.
     point => ColType::Pg(PgKind::Point);
     /// PostgreSQL `line`.

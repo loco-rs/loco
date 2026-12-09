@@ -100,6 +100,8 @@ struct DumpColumn {
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
     pub comment: Option<String>,
+    /// A collation other than the type's default.
+    pub collation: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
 }
@@ -515,6 +517,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         primary_key: c.primary_key,
         identity: c.identity,
         comment: c.comment.clone(),
+        collation: c.collation.clone(),
         generated,
         default,
         ty,
@@ -648,6 +651,14 @@ impl DumpColumn {
         }
         if let Some(g) = &self.generated {
             let _ = write!(call, ".generated({})", rust_str(g));
+        }
+        if let Some(name) = &self.collation {
+            let collation = match name.as_str() {
+                "C" | "BINARY" => "Collation::Binary".to_owned(),
+                "NOCASE" => "Collation::NoCase".to_owned(),
+                other => format!("Collation::Named({}.into())", rust_str(other)),
+            };
+            let _ = write!(call, ".collation({collation})");
         }
         if let Some(c) = &self.comment {
             let _ = write!(call, ".comment({})", rust_str(c));
