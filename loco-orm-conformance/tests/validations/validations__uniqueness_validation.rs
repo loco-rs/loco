@@ -582,9 +582,9 @@ async fn validations__uniqueness_validation__test_uniqueness_validation_for_mode
         .await
         .unwrap();
     check("L850", &two.revision);
-    check("L852", &two.clone().change().validate_with(&tx).await.is_ok());
+    let before = two.clone().change().validate_with(&tx).await.is_ok();
     let taken = two.change().revision(one.revision).validate_with(&tx).await;
-    check("L852", &taken.is_ok());
+    check("L852", &serde_json::json!({ "from": before, "to": taken.is_ok() }));
 }
 
 #[tokio::test]
