@@ -6958,3 +6958,28 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. Case arms, grouping elements, row comparison and the rest of the expression kit
+
+`case_of(operand)` starts a `CASE operand` (a `CaseOfStart`, with no arm yet); adding an arm gives a `CaseOf`, which has at
+least one arm and is typed by what the arms return. `coalesce_of(a, b)` is `COALESCE(a, b)`: `a` unless it is NULL, else
+`b` (the fallback is an expression, possibly of another table).
+
+A `GROUP BY` that groups by several dimensions at once takes a `GroupingElement`, built by `cube`, `rollup` and
+`grouping_sets` (PostgreSQL's `CUBE`, `ROLLUP` and `GROUPING SETS`). Each is a `Dimension`: a column or expression, or a
+parenthesised group built by `together` (`Together`: several columns that form one dimension, `CUBE ((a, b), c)` rather than
+`CUBE (a, b, c)`).
+
+A tuple of two to four expressions is a `RowCompare` (Rails `where([:a, :b] => [[1, 2], [3, 4]])`), compared as one row:
+`(a, b) IN ((1, 2), (3, 4))`.
+
+`Text` gains the PostgreSQL regexp family: `regexp_ci` is `~*`, `not_regexp` is `!~` and `not_regexp_ci` is `!~*`. The
+operators of a `Json<T>` expression (`JsonDoc`) are PostgreSQL only (`jsonb`); on SQLite each is `Error::Unsupported`.
+
+Window frames: `Frame::range_from(start)` is `RANGE start` and `Frame::groups_from(start)` is `GROUPS start`, each running
+from `start` to the current row. `Window::named_unquoted(name)` is `Window::named` with the name written as given instead of
+quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
+
+`set_default` returns a `DefaultFilters` guard: dropping it restores the default filters set before.
+
+`Model::insert_select` builds an `InsertSelect`, an `INSERT … SELECT` waiting to run.

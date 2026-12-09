@@ -2419,6 +2419,7 @@ impl<T: RowCompare> Dimension for Together<T> {
 }
 
 /// A tuple of [`Dimension`]s.
+#[doc(hidden)]
 pub trait Dimensions {
     /// The tables the dimensions read.
     type Scope;
