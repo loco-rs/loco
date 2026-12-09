@@ -84,22 +84,19 @@ fn id<T: loco_orm::Model>(n: i64) -> Id<T> {
 
 #[tokio::test]
 async fn associations__join_model__test_has_many() {
-    // `assert_includes relation, record` records the relation's SQL text and one `SELECT 1 AS
-    // "one" .. LIMIT 1` probe; loco-orm's `exists` sends `SELECT 1` (no closed equivalence).
-    if gap("exists-probe-alias") {
-        return;
-    }
+    // `assert_includes relation, record` on an unloaded relation records the relation's SQL text
+    // (not comparable, so no value key) and sends the two fixture reads, then one `SELECT 1 AS one
+    // .. LIMIT` probe with the key bound: `contains` (Rails `include?`), compared as SQL.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
-    let general = Category::find(GENERAL_CATEGORY, &tx).await.unwrap();
-    let found = david
-        .related(Author::categories)
-        .filter(Category::id.eq(general.id))
-        .exists(&tx)
-        .await
-        .unwrap();
-    same(found, true);
+    let (found, sql) = capture(async {
+        let david = Author::find(DAVID, &tx).await?;
+        let general = Category::find(GENERAL_CATEGORY, &tx).await?;
+        david.related(Author::categories).contains(general.id, &tx).await
+    })
+    .await;
+    same(found.unwrap(), true);
+    check_sql("L29", &sql);
 }
 
 #[tokio::test]
