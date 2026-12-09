@@ -193,6 +193,7 @@ ruby = "test_migration_instance_has_connection"
 class = "MigrationTest"
 kind = "def"
 status = "na(R07)"
+decision = "D625"
 
 [[test]]
 id = "migration__test_method_missing_delegates_to_connection"
@@ -564,6 +565,7 @@ ruby = "test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_
 class = "MigrationTest"
 kind = "def"
 status = "na(R07)"
+decision = "D625"
 
 [[test]]
 id = "migration__test_drop_index_from_table_named_values"

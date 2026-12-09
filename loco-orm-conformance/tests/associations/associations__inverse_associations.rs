@@ -576,3 +576,55 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .unwrap();
     check("L608", &!proxy.collection().is_loaded());
 }
+
+// `created_human.interests.<combinator>.detect { .. }` must not hand the wrong parent to the
+// loaded interest: the typed `Query` carries no inverse instance, so `interest.human` is read
+// from its own key.
+async fn wrong_parent_interest(
+    tx: &Transaction<'_>,
+    combine: impl FnOnce(Query<Interest>) -> Query<Interest>,
+) -> Human {
+    let interest = Interest::find(636_861_409, tx).await.unwrap();
+    let created = Human::new().name("wrong human").create(tx).await.unwrap();
+    let found = combine(created.related(Human::interests))
+        .all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|i| i.id == interest.id)
+        .unwrap();
+    let found_human = found
+        .related(Interest::human)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    found_human
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = wrong_parent_interest(&tx, |q| q.unscope(Clause::Where)).await;
+    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
+    shown["attributes"]["add_callback_called"] = serde_json::json!(false);
+    check("L878", &shown);
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let interest = Interest::find(636_861_409, &tx).await.unwrap();
+    let human = interest
+        .related(Interest::human)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let human = wrong_parent_interest(&tx, |q| q.or(human.related(Human::interests))).await;
+    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
+    shown["attributes"]["add_callback_called"] = serde_json::json!(false);
+    check("L887", &shown);
+}

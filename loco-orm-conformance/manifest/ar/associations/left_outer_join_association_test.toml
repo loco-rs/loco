@@ -126,8 +126,9 @@ area = "associations"
 ruby = "test_left_outer_joins_with_string_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D840"
+tags = ["t1f:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_with_arel_join"

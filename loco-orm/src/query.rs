@@ -2937,14 +2937,6 @@ impl<M: Model> ScopeForCreate<M> {
     }
 }
 
-/// Whether the caller set `column` on the new row. A column the model starts with
-/// (`#[column(initial = f)]`) appears once, from `new()`, until the caller sets it again: that
-/// one entry is a default, so the query's scope values (Rails `scope_attributes`) win over it.
-fn set_by_caller<M: Model>(given: &[(&'static str, Bind)], column: &str) -> bool {
-    let count = given.iter().filter(|(name, _)| *name == column).count();
-    count > 1 || (count == 1 && !M::__initial().iter().any(|(name, _)| *name == column))
-}
-
 impl<M: Writable, S> Query<M, S, ()> {
     /// Values a row created through this query starts with (Rails `create_with`). Calls
     /// accumulate and a later value for a column replaces an earlier one; they take
@@ -3011,12 +3003,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         let mut given = new.__partial();
-        for (column, bind) in self.scope_for_create().values {
-            if !set_by_caller::<M>(&given, column) {
-                given.retain(|(name, _)| *name != column);
-                given.push((column, bind));
-            }
-        }
+        crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one (D126).
         crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
@@ -3032,12 +3019,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         rows.into_iter()
             .map(|new| {
                 let mut given = new.__partial();
-                for (column, bind) in &scope {
-                    if !set_by_caller::<M>(&given, column) {
-                        given.retain(|(name, _)| name != column);
-                        given.push((column, bind.clone()));
-                    }
-                }
+                crate::write::apply_scope::<M>(&mut given, &scope);
                 crate::write::Built::new(given)
             })
             .collect()

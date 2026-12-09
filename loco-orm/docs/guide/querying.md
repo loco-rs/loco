@@ -6616,6 +6616,19 @@ db.transaction::<_, _, Error>(async |tx| {
 Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
 (`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
 
+
+### Transaction state (D622)
+
+`commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
+
+```rust,ignore
+let tx = db.begin().await?;
+let handle = tx.handle();
+assert_eq!(handle.state(), TransactionState::Open);
+tx.rollback().await?;
+assert_eq!(handle.state(), TransactionState::RolledBack);
+```
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6818,6 +6831,25 @@ let cells = User::query()
 ```
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+
+```rust,ignore
+#[model(table = "companies", alias_attribute(new_name = "name"))]
+pub struct Company { /* .. */ #[transient] pub metadata: String }
+
+assert!(Company::has_attribute("name"));
+assert!(Company::has_attribute("new_name"));
+assert!(!Company::has_attribute("nope"));
+```
+
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+subselect or a self-join can name its own table.
+
+Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 158. Preloading a scope that reads the owner (AH, D448)
 

@@ -2875,12 +2875,10 @@ where
     }
 
     fn anticipate(&self, plan: &mut Plan) {
-        if self.joined
-            || R::DISABLE_JOINS
-            || R::OWNER_SCOPED
-            || R::LINK_OWNER_SCOPED
-            || self.hop_mode()
-        {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+            return;
+        }
+        if self.hop_mode() {
             return;
         }
         plan.expect(self.shape());
@@ -3425,7 +3423,11 @@ where
                     let statement = crate::render::select(&ast, db.dialect())?;
                     let mut taken = std::collections::HashSet::new();
                     for row in &db.__fetch(statement).await? {
-                        let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?)
+                        // The link table is read as `t.*` (D542): its keys are found by name.
+                        let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
+                        let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
+                        let (Some(m), Some(n)) =
+                            (decode_match(row, at_match)?, decode_next(row, at_next)?)
                         else {
                             continue;
                         };
@@ -3440,7 +3442,8 @@ where
                 }
             }
             let rest = hops[1..].to_vec();
-            let width = <R::Target as Model>::COLUMNS.len();
+            // The key sits where the target's own column is when it has one (D542).
+            let width = owner_slot::<R>(&rest);
             let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
                 Default::default();
             for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
@@ -3701,11 +3704,8 @@ where
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
     fn nests_planned(&self) -> bool {
-        !self.joined
-            && !R::DISABLE_JOINS
-            && !R::OWNER_SCOPED
-            && !R::LINK_OWNER_SCOPED
-            && !self.hop_mode()
+        // A hop-by-hop through nests too: the level below asks once the last stage is in (D449f).
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED
     }
 
     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
@@ -3857,7 +3857,7 @@ where
                     shared.push((at, binds));
                 }
                 let mut read: Vec<(Vec<usize>, Vec<(R::Target, Option<R::Key>)>)> = Vec::new();
-                let width = <R::Target as Model>::COLUMNS.len();
+                let width = owner_slot::<R>(&self.hops());
                 for (at, binds) in &shared {
                     let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
                     let members: Vec<usize> = (0..parents.len())

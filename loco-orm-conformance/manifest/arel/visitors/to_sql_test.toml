@@ -1023,7 +1023,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::BoundSqlLiteral quotes nested arrays"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
+status = "na(R12)"
 tags = ["t1e:was:port"]
 
 [[test]]

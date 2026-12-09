@@ -1028,3 +1028,54 @@ async fn calculations__test_ids_async_on_loaded_relation() {
     check("L1128#1", &from_loaded);
     check("L1128#1", &asked);
 }
+
+// `topics` read a second time as Rails' own join alias for `Topic.joins(:replies)`.
+loco_orm::alias!(RepliesTopics = Reply as "replies_topics");
+
+#[tokio::test]
+async fn calculations__test_pluck_with_hash_argument_with_multiple_tables() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails' three spellings of the table-keyed pluck are one typed select of columns
+    // from both sides of the join.
+    for line in [1060, 1061, 1062] {
+        let rows = Post::query()
+            .join(Post::comments)
+            .order_by((Post::id.asc(), Comment::id.asc()))
+            .limit(3)
+            .select((Post::id, Comment::id, Comment::body))
+            .all(&tx)
+            .await;
+        check(&format!("L{line}"), &rows);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_with_qualified_name_on_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `pluck("topics.id", "replies.id")` with and without the relation loaded: the typed
+    // select reads the same columns either way.
+    for line in [1318, 1323] {
+        let rows = Topic::query()
+            .join_alias::<RepliesTopics, _, _>(Topic::replies)
+            .order_by(Topic::id.asc())
+            .select((Topic::id, RepliesTopics::col(Reply::id)))
+            .all(&tx)
+            .await;
+        check(&format!("L{line}"), &rows);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_columns_with_same_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query()
+        .join_alias::<RepliesTopics, _, _>(Topic::replies)
+        .order_by(Topic::id.asc())
+        .select((Topic::title, RepliesTopics::col(Reply::title)))
+        .all(&tx)
+        .await;
+    check("L1330", &rows);
+}

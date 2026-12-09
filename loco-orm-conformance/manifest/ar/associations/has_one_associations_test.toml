@@ -397,9 +397,9 @@ area = "associations"
 ruby = "test_clearing_an_association_clears_the_associations_inverse"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_with_bang"
@@ -530,7 +530,9 @@ area = "associations"
 ruby = "test_finding_with_interpolated_condition"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D784"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "associations__has_one_associations__test_assignment_before_child_saved"

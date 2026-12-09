@@ -506,9 +506,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D578"
+tags = ["was:na(R18)", "t1e:was:port", "d578:was:na(R09)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_natural_assignment_to_nil_with_primary_key"
@@ -517,9 +517,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D784"
+tags = ["was:na(R09)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_with_different_class_name"
@@ -1137,9 +1137,9 @@ area = "associations"
 ruby = "test_clearing_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_destroying_child_with_unloaded_parent_and_foreign_key_and_touch_is_possible_with_has_many_inversing"

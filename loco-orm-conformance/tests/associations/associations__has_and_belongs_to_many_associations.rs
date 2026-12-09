@@ -1850,3 +1850,14 @@ async fn associations__has_and_belongs_to_many_associations__test_has_many_throu
     prices.dedup();
     check("L794", &serde_json::json!({ "__set": prices }));
 }
+
+/// `Developer.new(projects_attributes: {"0" => {}})` builds one blank project on the unsaved
+/// developer (D128): `devel.projects.size` reads the pending target, nothing is stored.
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_params(
+) {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let devel = Graph::create(Developer::new()).habtm(Developer::projects, Project::new());
+    check("L299", &devel.targets(Developer::projects).len());
+}

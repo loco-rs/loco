@@ -212,7 +212,7 @@ area = "arel"
 ruby = "test_Nodes::BindParam increments each bind param"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_array_arguments"
