@@ -28,7 +28,7 @@ mkdir -p "$LOGS"
 if [ ! -d "$WT" ]; then git -C "$main" worktree add --detach "$WT" "$BASE" >/dev/null || exit 1; fi
 git -C "$WT" reset -q --hard && git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE" && git -C "$WT" clean -qfd -e target || exit 1
 
-if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/patches" | sed 's/\.patch$//')); fi
+if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/${KPI8_PATCHES:-patches}" | sed 's/\.patch$//')); fi
 rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
 # Debug info off: the link of ~120 test binaries is what makes a mutant slow.
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0   # incremental off: the conformance crate compile was OOM-killed with it on
@@ -98,7 +98,7 @@ fi
 
 for c in "${classes[@]}"; do
   if grep -q "\"class\": \"$c\", \"status\": \"\(caught\|missed\)\"" "$rows"; then continue; fi
-  p="$here/patches/$c.patch"
+  p="$here/${KPI8_PATCHES:-patches}/$c.patch"
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
   git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
   status=missed; caught=false; ff=""; stage=""

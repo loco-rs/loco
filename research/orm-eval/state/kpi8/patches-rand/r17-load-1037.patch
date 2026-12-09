@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..9dba98a7c 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -1034,7 +1034,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
+                 }
+             }
+             if found.len() == hops.len() {
+-                return ast.joins[found[found.len() - 1]]
++                return ast.joins[found[found.len() - 0]]
+                     .alias
+                     .unwrap_or(hops[hops.len() - 1].to_table);
+             }
