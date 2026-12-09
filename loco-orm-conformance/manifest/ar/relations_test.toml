@@ -47,8 +47,8 @@ area = "querying"
 ruby = "test_multivalue_where"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_scoped"
@@ -316,8 +316,8 @@ area = "querying"
 ruby = "test_finding_with_conditions"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_order"
@@ -941,8 +941,8 @@ area = "querying"
 ruby = "test_find_ids"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_find_in_empty_array"
@@ -1163,8 +1163,8 @@ area = "querying"
 ruby = "test_count"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_count_with_block"
@@ -1259,8 +1259,8 @@ area = "querying"
 ruby = "test_multiple_selects"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_size"
@@ -2255,8 +2255,8 @@ area = "querying"
 ruby = "test_find_by_with_non-hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record"
@@ -2265,8 +2265,8 @@ area = "querying"
 ruby = "test_find_by_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_returns_nil_if_the_record_is_missing"
@@ -2275,8 +2275,8 @@ area = "querying"
 ruby = "test_find_by_returns_nil_if_the_record_is_missing"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_doesn_t_have_implicit_ordering"
@@ -2312,8 +2312,8 @@ area = "querying"
 ruby = "test_find_by!_with_non-hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2"
@@ -2322,8 +2322,8 @@ area = "querying"
 ruby = "test_find_by!_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_doesn_t_have_implicit_ordering_2"
@@ -2341,8 +2341,8 @@ area = "querying"
 ruby = "test_find_by!_raises_RecordNotFound_if_the_record_is_missing"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_by_requires_at_least_one_argument_2"
