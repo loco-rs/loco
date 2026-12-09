@@ -14,8 +14,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::r#gen::{digest, sha_hex};
 use crate::schema::{
-    Attachment, Author, Comment, CommentThread, Page, PageLineage, PageSubtree, PageVersion, Post,
-    RankedPost, Redirect, Tag, Tagging,
+    Attachment, Author, Comment, CommentThread, Page, PageSubtree, PageVersion, Post, RankedPost,
+    Redirect, Tag, Tagging,
 };
 use loco_orm::expr::{coalesce_of, JsonPath, RawKey};
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
@@ -157,27 +157,8 @@ async fn s01(db: &Db) -> Value {
 }
 
 async fn breadcrumb(db: &Db, id: i64) -> Vec<Value> {
-    let lineage = Query::<PageLineage>::recursive_cte(
-        Page::filter(Page::id.eq(Id::<Page>::new(id))).select((
-            Page::id,
-            Page::parent_id,
-            Page::path,
-            Page::title,
-            Page::depth,
-        )),
-        |line| {
-            line.join_on::<Page, _, _>(PageLineage::parent_id.eq(Page::id))
-                .select((
-                    Page::id,
-                    Page::parent_id,
-                    Page::path,
-                    Page::title,
-                    Page::depth,
-                ))
-        },
-    );
-    lineage
-        .order_by((PageLineage::depth, PageLineage::id))
+    Query::<Page>::ancestors_of(Page::id, Page::parent_id, Id::<Page>::new(id))
+        .order_by((Page::depth, Page::id))
         .all(db)
         .await
         .unwrap()
