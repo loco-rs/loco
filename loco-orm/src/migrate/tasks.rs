@@ -519,6 +519,7 @@ impl DatabaseTasks {
                         skip_cache: true,
                         asynchronous: false,
                         internal: false,
+                        label: None,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -534,6 +535,7 @@ impl DatabaseTasks {
                         skip_cache: true,
                         asynchronous: false,
                         internal: false,
+                        label: None,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -572,6 +574,7 @@ impl DatabaseTasks {
             skip_cache: true,
             asynchronous: false,
             internal: false,
+            label: None,
             reports: Vec::new(),
         };
         match db.dialect() {
@@ -715,6 +718,7 @@ impl DatabaseTasks {
                 skip_cache: true,
                 asynchronous: false,
                 internal: false,
+                label: None,
                 reports: Vec::new(),
             })
             .await;

@@ -32,7 +32,7 @@ ruby = "test_after_current_transaction_commit_multidb_nested_transactions"
 class = "TransactionCallbacksTests"
 kind = "def"
 status = "port"
-tags = ["t1e:was:na(R07)"]
+decision = "D395"
 
 [[test]]
 id = "transactions__test_transaction_after_commit_callback"

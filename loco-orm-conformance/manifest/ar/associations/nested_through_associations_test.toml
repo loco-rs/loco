@@ -478,7 +478,7 @@ ruby = "test_has_many_through_with_sti_on_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D393"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -489,7 +489,7 @@ ruby = "test_has_many_through_with_sti_on_nested_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D393"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]

@@ -75,7 +75,8 @@ pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
     Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, Operation, Primary,
-    NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
+    NoTouch, QueuesCommit, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
+    TransactionEvent, after_all_commit,
     TransactionKind, TransactionOutcome,
 };
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -103,7 +104,7 @@ pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Compos
 pub use present::{Attribute, Attributes};
 pub use coded::{Codec, Coded};
 pub use serializable::{to_json_list, Serializable, Spec};
-pub use serialized::{Serialized, SerializedBlob};
+pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
@@ -129,7 +130,7 @@ pub mod prelude {
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::coded::{Codec, Coded};
-    pub use crate::serialized::{Serialized, SerializedBlob};
+    pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;

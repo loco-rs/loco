@@ -205,6 +205,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: crate::ast::SqlText::from(sql.into()),
         binds,
     }

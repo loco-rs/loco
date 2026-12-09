@@ -55,6 +55,7 @@ impl RawExecute {
             skip_cache: false,
             asynchronous: false,
             internal: false,
+            label: None,
             sql: self.sql.into(),
             binds: self.binds,
         })
@@ -204,6 +205,7 @@ impl<T: FromRow> RawQuery<T> {
                 skip_cache: false,
                 asynchronous: false,
                 internal: false,
+                label: None,
                 sql: self.sql.into(),
                 binds: self.binds,
             })
@@ -413,6 +415,7 @@ impl SelectAll {
                 skip_cache: false,
                 asynchronous: false,
                 internal: false,
+                label: None,
                 sql: self.sql.into(),
                 binds: self.binds,
             })

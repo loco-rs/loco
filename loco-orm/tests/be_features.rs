@@ -48,6 +48,13 @@ pub struct Log {
     pub note: String,
 }
 
+/// `be_notes.body` as a document in a `text` column.
+#[model(table = "be_notes")]
+pub struct NoteDoc {
+    pub id: Id<NoteDoc>,
+    pub body: loco_orm::AsText<loco_orm::Json<Vec<i32>>>,
+}
+
 #[model(table = "be_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
@@ -218,6 +225,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(widened.iter().flatten().copied().max(), Some(9));
 
     statement_transaction_ids(db).await?;
+    after_all_commit_blocks(db).await?;
+    text_document_compare(db).await?;
     commit_hook_negatives(db).await
 }
 
@@ -249,6 +258,70 @@ async fn statement_transaction_ids(db: &Db) -> Result<()> {
     assert_eq!(seen[0].1, None);
     assert_eq!(started.len(), 1);
     assert_eq!(seen[1].1, Some(started[0]));
+    Ok(())
+}
+
+/// A `Json` document over a `text` column compares as text (`serialized-where-text`): on
+/// PostgreSQL a `jsonb` parameter would be `text = jsonb`.
+async fn text_document_compare(db: &Db) -> Result<()> {
+    use loco_orm::{AsText, Json};
+    NoteDoc::new()
+        .body(AsText(Json(vec![1, 2])))
+        .create(db)
+        .await?;
+    NoteDoc::new()
+        .body(AsText(Json(vec![3])))
+        .create(db)
+        .await?;
+    let found = NoteDoc::query()
+        .filter(NoteDoc::body.eq(AsText(Json(vec![1, 2]))))
+        .all(db)
+        .await?;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].body.0 .0, vec![1, 2]);
+    let either = NoteDoc::query()
+        .filter(NoteDoc::body.in_list([AsText(Json(vec![3])), AsText(Json(vec![9]))]))
+        .count(db)
+        .await?;
+    assert_eq!(either, 1);
+    Ok(())
+}
+
+/// `after_all_commit` runs once every named block committed; a rollback of any drops it, and
+/// with no block it runs at once.
+async fn after_all_commit_blocks(db: &Db) -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let n = Arc::new(AtomicUsize::new(0));
+    let bump = |n: &Arc<AtomicUsize>| {
+        let n = n.clone();
+        move || {
+            n.fetch_add(1, Ordering::SeqCst);
+        }
+    };
+    loco_orm::after_all_commit(&[], bump(&n));
+    assert_eq!(n.load(Ordering::SeqCst), 1);
+    let (mut inside, mut between) = (0, 0);
+    db.transaction::<_, _, loco_orm::Error>(async |outer| {
+        outer
+            .transaction::<_, _, loco_orm::Error>(async |sp| {
+                loco_orm::after_all_commit(&[outer, sp], bump(&n));
+                inside = n.load(Ordering::SeqCst);
+                Ok(())
+            })
+            .await?;
+        between = n.load(Ordering::SeqCst);
+        Ok(())
+    })
+    .await?;
+    assert_eq!((inside, between, n.load(Ordering::SeqCst)), (1, 1, 2));
+    db.transaction::<_, _, loco_orm::Error>(async |outer| {
+        loco_orm::after_all_commit(&[outer], bump(&n));
+        outer.set_rollback_only();
+        Ok(())
+    })
+    .await?;
+    assert_eq!(n.load(Ordering::SeqCst), 2);
     Ok(())
 }
 
