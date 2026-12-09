@@ -1036,7 +1036,7 @@ area = "querying"
 ruby = "test_count_with_no_parameters_isnt_deprecated"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_too_many_parameters_raises"
@@ -1250,7 +1250,7 @@ area = "querying"
 ruby = "test_from_option_with_specified_index"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R15)"
+status = "deferred(raw-from)"
 
 [[test]]
 id = "calculations__test_from_option_with_table_different_than_class"
