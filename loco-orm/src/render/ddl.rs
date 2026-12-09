@@ -845,26 +845,36 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
         None => quote(name),
     };
     let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
-    vec![
-        format!(
+    // PostgreSQL cuts identifiers at 63 bytes: a long table name makes `<to>_pkey`
+    // the table's own name, which cannot be taken twice, so that rename is skipped.
+    let new_pkey = format!("{to}_pkey");
+    let cut = (0..=63.min(new_pkey.len()))
+        .rev()
+        .find(|&i| new_pkey.is_char_boundary(i))
+        .unwrap_or(0);
+    let mut out = Vec::new();
+    if &new_pkey[..cut] != to {
+        out.push(format!(
             "ALTER INDEX IF EXISTS {} RENAME TO {}",
             in_schema(&format!("{from}_pkey")),
-            quote(&format!("{to}_pkey"))
-        ),
-        format!(
+            quote(&new_pkey)
+        ));
+    }
+    out.push(format!(
             "DO $$ DECLARE r record; BEGIN \
              FOR r IN SELECT s.relname AS seq, a.attname AS col FROM pg_depend d \
              JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
-             AND s.relname = {from_l} || '_' || a.attname || '_seq' LOOP \
+             AND s.relname = {from_l} || '_' || a.attname || '_seq' \
+             AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_l} LOOP \
              EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
             to_q = lit(&in_schema(to)),
             from_l = lit(from),
             to_l = lit(to),
-        ),
-    ]
+        ));
+    out
 }
 
 fn rename_table(from: &str, to: &str) -> String {
