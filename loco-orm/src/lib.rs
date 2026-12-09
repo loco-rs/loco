@@ -45,11 +45,15 @@ pub mod raw;
 pub mod statement_cache;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
-#[cfg(feature = "guide")]
+///
+/// Absent from trybuild's probe builds (`--cfg trybuild`): these models implement the column
+/// traits, so under `--all-features` rustc's "other types implement `X`" help list would name
+/// them and the recorded `.stderr` files would differ between feature sets (D605).
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 #[path = "scope/bookstore.rs"]
 pub mod guide_bookstore;
-#[cfg(feature = "guide")]
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 pub mod guide {
     pub use crate::guide_bookstore as bookstore;
