@@ -5,196 +5,196 @@
 2 Sqlite ERR configuration Configuration("function called without an argument")
 2 Postgres ERR configuration Configuration("function called without an argument")
 3 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-3 Postgres OK DELETE FROM "s"."t" WHERE ((right(("__k51" BETWEEN "we""ird"."title" AND (FALSE)) * (AVG(DISTINCT "we""ird"."c""d")), length($1)) = $2) || (CAST(("we""ird"."id" & $3) AS DOUBLE PRECISION) IS NULL)) NOT LIKE (CASE ("total" IS DISTINCT FROM "a"."b.c"."id") WHEN MIN($4 OVER (PARTITION BY LAG("s"."t"."title"), ("s"."t"."id" BETWEEN "a"."b.c"."c""d" AND $5) ROWS BETWEEN CURRENT ROW AND 0 FOLLOWING)) THEN (((TRUE) > (~(*))) >= ((~$6) NOT LIKE ("posts"."c""d" = $7))) ELSE "t"."n" END) | [Text("ü🦀"), Text("ü🦀"), I64(1), Bytes([1, 2, 3]), Time(14:05:06), I64(-8079375768771804904), I64(3)] | [] false
-4 Sqlite OK DELETE FROM "users" WHERE TRUE | [] | [] false
-4 Postgres OK DELETE FROM "users" WHERE TRUE | [] | [] false
-5 Sqlite OK DELETE FROM "we""ird" WHERE ~CAST((((NOT "we""ird") OR (? || "s"."t"."title")) >= (("posts"."id" IS NOT NULL) <> (? LIKE "we""ird"."title"))) AS DOUBLE PRECISION) | [I32(-284883833), I64(6)] | [] false
-5 Postgres OK DELETE FROM "we""ird" WHERE ~CAST((((NOT "we""ird") OR ($1 || "s"."t"."title")) >= (("posts"."id" IS NOT NULL) <> ($2 LIKE "we""ird"."title"))) AS DOUBLE PRECISION) | [I32(-284883833), I64(6)] | [] false
-6 Sqlite ERR configuration Configuration("function called without an argument")
-6 Postgres ERR configuration Configuration("function called without an argument")
-7 Sqlite OK DELETE FROM "posts" WHERE (? IS NULL) IS NULL | [I64(6)] | [] false
-7 Postgres OK DELETE FROM "posts" WHERE ($1 IS NULL) IS NULL | [I64(6)] | [] false
-8 Sqlite OK DELETE FROM "we""ird" WHERE CAST(((FALSE) / (substr("posts"."id" IN (?, "posts"."c""d"), ?, length(?)) = ?)) AS BIGINT) IS NULL | [Date(2020-02-29), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
-8 Postgres OK DELETE FROM "we""ird" WHERE CAST(((FALSE) / (left("posts"."id" IN ($1, "posts"."c""d"), length($2)) = $3)) AS BIGINT) IS NULL | [Date(2020-02-29), Text("ü🦀"), Text("ü🦀")] | [] false
-9 Sqlite ERR configuration Configuration("function called without an argument")
-9 Postgres ERR configuration Configuration("function called without an argument")
-10 Sqlite OK DELETE FROM "s"."t" WHERE COUNT(DISTINCT "we""ird") | [] | [] false
-10 Postgres OK DELETE FROM "s"."t" WHERE COUNT(DISTINCT "we""ird") | [] | [] false
-11 Sqlite OK DELETE FROM "a"."b.c" WHERE "posts"."title" | [] | [] false
-11 Postgres OK DELETE FROM "a"."b.c" WHERE "posts"."title" | [] | [] false
-12 Sqlite OK DELETE FROM "we""ird" WHERE (substr(?, ?, length(?)) = ?) BETWEEN (substr(("__k36" IS NULL) IS NULL, ? - length(?)) = ?) AND "posts"."title" | [I32(-1720285184), I32(1), Text("it's"), Text("it's"), I32(0), Text("a"), Text("a")] | [] false
-12 Postgres OK DELETE FROM "we""ird" WHERE (left($1, length($2)) = $3) BETWEEN (right(("__k36" IS NULL) IS NULL, length($4)) = $5) AND "posts"."title" | [I32(-1720285184), Text("it's"), Text("it's"), Text("a"), Text("a")] | [] false
-13 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-13 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-14 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-14 Postgres OK DELETE FROM "we""ird" WHERE CAST(((("s"."t"."id" @> "a"."b.c"."c""d") < $1) >= ("posts"."c""d" IS NULL)) AS TEXT) FILTER (WHERE ($2 = $3) ILIKE ("posts"."title" NOT IN ("posts"."n", $4)) ESCAPE $5 OVER (PARTITION BY (((CAST($6 AS integer[]) || (*)) BETWEEN $7 AND ("s"."t"."n" FILTER (WHERE $8))) >= (($9 >= $10) IS NULL)), (right("users"."title", length($11)) = $12) ORDER BY (($13 IS NOT NULL) >> ((*) NOT IN ($14)) = $15) DESC, ((right("we""ird", length($16)) = $17) << $18) ASC NULLS FIRST RANGE BETWEEN 0 PRECEDING AND 0 FOLLOWING)) | [Time(02:05:06), Uuid(00000000-0000-0000-aa68-d53bcf174b9c), I64(8), F64(-2.25), Text("\""), Text("{1,2}"), Decimal(-476.74), I32(1423373431), I64(4), NaiveDateTime(1974-11-22T13:11:04.000000005), Text("50%_"), Text("50%_"), I64(3), I32(-201573724), Json(Object {"a": Array [Number(1), Number(2)]}), Text("it's"), Text("it's"), Timestamp(2027-03-23T19:51:03Z)] | [] false
-15 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-15 Postgres ERR configuration Configuration("nope")
-16 Sqlite ERR configuration Configuration("nope")
-16 Postgres ERR configuration Configuration("nope")
-17 Sqlite OK DELETE FROM "t" WHERE "s"."t"."title" | [] | [] false
-17 Postgres OK DELETE FROM "t" WHERE "s"."t"."title" | [] | [] false
-18 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-18 Postgres OK DELETE FROM "s"."t" WHERE "posts"."c""d" > ((("users"."title" LIKE $1) IS NULL OVER (PARTITION BY ("we""ird"."n" NOT ILIKE "users"."id" ESCAPE $2) ORDER BY SUM($3) DESC NULLS FIRST, (("s"."t"."id" IS DISTINCT FROM $4) @> (CASE $5 WHEN "we""ird" THEN "posts"."c""d" WHEN "we""ird"."n" THEN "posts"."id" END)) DESC NULLS FIRST)) @> ((NOT ("users"."id" BETWEEN "we""ird"."c""d" AND "a"."b.c"."c""d")) IS DISTINCT FROM ((TRUE) NOT LIKE ("posts"."n" IS DISTINCT FROM "t"."n") ESCAPE $6))) | [I64(5), Text("\""), I64(4), Json(Object {"a": Array [Number(1), Number(2)]}), Date(2020-02-29), Text("\"")] | [] false
-19 Sqlite OK DELETE FROM "users" WHERE "s"."t"."title" | [] | [] false
-19 Postgres OK DELETE FROM "users" WHERE "s"."t"."title" | [] | [] false
-20 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-20 Postgres OK DELETE FROM "t" WHERE (SUM(DISTINCT left("a"."b.c"."title", length($1)) = $2)) + $3 OVER (PARTITION BY (((((*) || "we""ird"."c""d") IS NULL) & (~("s"."t"."n" IS NOT NULL))) < ((left((TRUE) NOT ILIKE $4 ESCAPE $5, length($6)) = $7) <> "a"."b.c"."title")), ("t"."title" OR (("we""ird"."c""d" IS DISTINCT FROM "a"."b.c"."n") OR $8 NOT IN ($9))) GROUPS BETWEEN 0 FOLLOWING AND 1 FOLLOWING) | [Text("a"), Text("a"), Json(Object {"a": Array [Number(1), Number(2)]}), I64(4), Text("!"), Text("ü🦀"), Text("ü🦀"), I64(7), Text("a")] | [] false
-21 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-21 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-22 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-22 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-23 Sqlite OK DELETE FROM "posts" WHERE CAST(? AS TEXT) | [I64(7)] | [] false
-23 Postgres OK DELETE FROM "posts" WHERE CAST($1 AS TEXT) | [I64(7)] | [] false
-24 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-24 Postgres ERR configuration Configuration("function called without an argument")
-25 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-25 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-26 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-26 Postgres ERR configuration Configuration("function called without an argument")
-27 Sqlite OK DELETE FROM "s"."t" WHERE MIN(CAST("users"."n" AS INTEGER)) | [] | [] false
-27 Postgres OK DELETE FROM "s"."t" WHERE MIN(CAST("users"."n" AS INTEGER)) | [] | [] false
-28 Sqlite OK DELETE FROM "posts" WHERE substr(~(? = ("s"."t"."c""d" IS NOT NULL)), ?, length(?)) = ? | [I64(0), I32(1), Text("it's"), Text("it's")] | [] false
-28 Postgres OK DELETE FROM "posts" WHERE left(~($1 = ("s"."t"."c""d" IS NOT NULL)), length($2)) = $3 | [I64(0), Text("it's"), Text("it's")] | [] false
-29 Sqlite OK DELETE FROM "a"."b.c" WHERE (substr(NOT "t"."c""d", ?, length(?)) = ?) - (FALSE) | [I32(1), Text("50%_"), Text("50%_")] | [] false
-29 Postgres OK DELETE FROM "a"."b.c" WHERE (left(NOT "t"."c""d", length($1)) = $2) - (FALSE) | [Text("50%_"), Text("50%_")] | [] false
-30 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-30 Postgres OK DELETE FROM "we""ird" WHERE CAST($1 AS text[]) | [Text("{\"a\\\"b\\\\c\",\"d\"}")] | [] false
-31 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-31 Postgres OK DELETE FROM "users" WHERE ((CASE (COUNT(*)) WHEN $1 THEN $2 WHEN "a"."b.c"."c""d" THEN CAST($3 AS text[]) END) <> (right("users"."id", length($4)) = $5) FILTER (WHERE "users"."id")) NOT LIKE (((("s"."t"."id" OVER (PARTITION BY (COUNT(*)), $6 ORDER BY "t"."c""d" ASC NULLS LAST, $7 ASC NULLS LAST GROUPS BETWEEN CURRENT ROW AND 3 PRECEDING)) BETWEEN "we""ird" AND CAST("users"."id" AS BIGINT)) IS NOT NULL) LIKE (strpos((1 = 0), $8) > $9 FILTER (WHERE $10)) ESCAPE $11) | [I64(7), F32(1.5), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("a"), Text("a"), Timestamp(1980-07-04T14:29:19Z), Json(Object {"a": Array [Number(1), Number(2)]}), Text("ü🦀"), I32(0), Text("ü🦀"), Text("\"")] | [] false
-32 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-32 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-33 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-33 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+3 Postgres OK DELETE FROM "t" WHERE ((right(("__k51" BETWEEN "we""ird"."title" AND (FALSE)) * (AVG(DISTINCT "we""ird"."c""d")), length($1)) = $2) || (CAST(("we""ird"."id" & $3) AS DOUBLE PRECISION) IS NULL)) NOT LIKE (CASE ("total" IS DISTINCT FROM "a"."b.c"."id") WHEN MIN($4 OVER (PARTITION BY LAG("s"."t"."title"), ("s"."t"."id" BETWEEN "a"."b.c"."c""d" AND $5) ROWS CURRENT ROW)) THEN "a"."b.c"."title" END) | [Text("ü🦀"), Text("ü🦀"), I64(1), Bytes([1, 2, 3]), Time(14:05:06)] | [] false
+4 Sqlite OK DELETE FROM "s"."t" WHERE (TRUE) > (NOT ((? || "s"."t"."title") IS NOT NULL) >= (("posts"."id" IS NOT NULL) <> (? LIKE "we""ird"."title"))) | [I32(-284883833), I64(6)] | [] false
+4 Postgres OK DELETE FROM "s"."t" WHERE (TRUE) > (NOT (($1 || "s"."t"."title") IS NOT NULL) >= (("posts"."id" IS NOT NULL) <> ($2 LIKE "we""ird"."title"))) | [I32(-284883833), I64(6)] | [] false
+5 Sqlite OK DELETE FROM "we""ird" WHERE CAST((substr(~(("t"."c""d" IS NULL) IS NULL), ?, length(?)) = ?) AS TEXT) | [I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
+5 Postgres OK DELETE FROM "we""ird" WHERE CAST((left(~(("t"."c""d" IS NULL) IS NULL), length($1)) = $2) AS TEXT) | [Text("ü🦀"), Text("ü🦀")] | [] false
+6 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+6 Postgres OK DELETE FROM "t" WHERE CAST(((FALSE) / (left(("posts"."n" FILTER (WHERE $1)) IN ($2 @> $3), length($4)) = $5)) AS BIGINT) | [I64(0), I64(4), I32(-767209140), Text("50%_"), Text("50%_")] | [] false
+7 Sqlite OK DELETE FROM "we""ird" WHERE COUNT(DISTINCT "we""ird") | [] | [] false
+7 Postgres OK DELETE FROM "we""ird" WHERE COUNT(DISTINCT "we""ird") | [] | [] false
+8 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+8 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+9 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+9 Postgres ERR configuration Configuration("nope")
+10 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+10 Postgres OK DELETE FROM "users" WHERE ((right("a"."b.c"."title" OR $1, length($2)) = $3) && CAST($4 AS DOUBLE PRECISION)) BETWEEN ((TRUE) IS NOT DISTINCT FROM ((("users"."title" | CAST($5 AS text[])) & ("users"."title" >> "s"."t"."c""d")) <= (NOT "users"."id" OVER ()))) AND ((right("we""ird", length($6)) = $7) << $8 IN (((CASE WHEN ("users"."id") THEN $9 END) IS NOT DISTINCT FROM ABS($10)) & (((COUNT(*)) IN ($11, "users"."id", $12)) + (FALSE)), FALSE, ("t"."c""d" & ("t"."n" IN ("s"."t"."n"))) BETWEEN (NOT ($13 & (TRUE))) AND (right(TRUE, length($14)) = $15))) | [Time(03:05:06), Text("ü🦀"), Text("ü🦀"), I64(6), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("it's"), Text("it's"), Timestamp(2027-03-23T19:51:03Z), I64(9), Bool(true), I64(4), I64(7), Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
+11 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+11 Postgres ERR configuration Configuration("function called without an argument")
+12 Sqlite ERR configuration Configuration("function called without an argument")
+12 Postgres ERR configuration Configuration("function called without an argument")
+13 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+13 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+14 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+14 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+15 Sqlite OK DELETE FROM "posts" WHERE CAST(? AS TEXT) | [I64(7)] | [] false
+15 Postgres OK DELETE FROM "posts" WHERE CAST($1 AS TEXT) | [I64(7)] | [] false
+16 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+16 Postgres ERR configuration Configuration("function called without an argument")
+17 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+17 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+18 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+18 Postgres ERR configuration Configuration("function called without an argument")
+19 Sqlite OK DELETE FROM "s"."t" WHERE MIN(CAST("users"."n" AS INTEGER)) | [] | [] false
+19 Postgres OK DELETE FROM "s"."t" WHERE MIN(CAST("users"."n" AS INTEGER)) | [] | [] false
+20 Sqlite OK DELETE FROM "posts" WHERE substr(~(? = ("s"."t"."c""d" IS NOT NULL)), ?, length(?)) = ? | [I64(0), I32(1), Text("it's"), Text("it's")] | [] false
+20 Postgres OK DELETE FROM "posts" WHERE left(~($1 = ("s"."t"."c""d" IS NOT NULL)), length($2)) = $3 | [I64(0), Text("it's"), Text("it's")] | [] false
+21 Sqlite OK DELETE FROM "a"."b.c" WHERE (substr(NOT "t"."c""d", ?, length(?)) = ?) - (FALSE) | [I32(1), Text("50%_"), Text("50%_")] | [] false
+21 Postgres OK DELETE FROM "a"."b.c" WHERE (left(NOT "t"."c""d", length($1)) = $2) - (FALSE) | [Text("50%_"), Text("50%_")] | [] false
+22 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+22 Postgres OK DELETE FROM "we""ird" WHERE CAST($1 AS text[]) | [Text("{\"a\\\"b\\\\c\",\"d\"}")] | [] false
+23 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+23 Postgres OK DELETE FROM "t" WHERE ((CASE (COUNT(*)) WHEN $1 THEN $2 WHEN "a"."b.c"."c""d" THEN CAST($3 AS text[]) END) <> (right("users"."id", length($4)) = $5) FILTER (WHERE "users"."id")) ILIKE (((("s"."t"."id" OVER (PARTITION BY (COUNT(*)), $6 ORDER BY "t"."c""d" ASC NULLS LAST, $7 ASC NULLS LAST GROUPS BETWEEN CURRENT ROW AND 1 PRECEDING)) BETWEEN (strpos($8, $9) > $10) AND LAG("posts"."title")) IS NOT NULL) LIKE (~("s"."t"."title" FILTER (WHERE "posts"."n") FILTER (WHERE length($11))))) ESCAPE $12 | [I64(7), F32(1.5), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("a"), Text("a"), Timestamp(1980-07-04T14:29:19Z), Json(Object {"a": Array [Number(1), Number(2)]}), Timestamp(1987-01-22T07:33:33Z), Text("ü🦀"), I32(0), Decimal(585.86), Text("\"")] | [] false
+24 Sqlite OK DELETE FROM "t" WHERE (FALSE) >= (((substr("__k85" BETWEEN (TRUE) AND "total", ?, length(?)) = ?) << (substr(substr("we""ird"."n", ? - length(?)) = ?, ?, length(?)) = ?)) & (COALESCE(substr(?, ?, length(?)) = ?) <> "__k59")) | [I32(1), Text("ü🦀"), Text("ü🦀"), I32(0), Text("it's"), Text("it's"), I32(1), Text("it's"), Text("it's"), Timestamp(1971-05-14T05:53:47Z), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
+24 Postgres OK DELETE FROM "t" WHERE (FALSE) >= (((left("__k85" BETWEEN (TRUE) AND "total", length($1)) = $2) << (left(right("we""ird"."n", length($3)) = $4, length($5)) = $6)) & (COALESCE(left($7, length($8)) = $9) <> "__k59")) | [Text("ü🦀"), Text("ü🦀"), Text("it's"), Text("it's"), Text("it's"), Text("it's"), Timestamp(1971-05-14T05:53:47Z), Text("ü🦀"), Text("ü🦀")] | [] false
+25 Sqlite OK DELETE FROM "posts" WHERE ((("we""ird"."c""d" FILTER (WHERE "total")) IS NOT NULL) IS NULL) & (instr(CAST((CASE ? WHEN "__k105" THEN "__k79" WHEN "we""ird"."n" THEN (*) END) AS INTEGER), ?) > ?) | [F32(1.5), Text("ü🦀"), I32(0)] | [] false
+25 Postgres OK DELETE FROM "posts" WHERE ((("we""ird"."c""d" FILTER (WHERE "total")) IS NOT NULL) IS NULL) & (strpos(CAST((CASE $1 WHEN "__k105" THEN "__k79" WHEN "we""ird"."n" THEN (*) END) AS INTEGER), $2) > $3) | [F32(1.5), Text("ü🦀"), I32(0)] | [] false
+26 Sqlite ERR configuration Configuration("nope")
+26 Postgres ERR configuration Configuration("nope")
+27 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+27 Postgres OK DELETE FROM "t" WHERE "users"."title" && ("__k37" OVER (PARTITION BY CAST($1 AS boolean[]) ORDER BY (((1 = 0)) >= ((TRUE) IS NULL)) DESC NULLS FIRST)) | [Text("{}")] | [] false
+28 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+28 Postgres OK DELETE FROM "t" WHERE ($1 * CAST(((TRUE) NOT ILIKE $2) AS DOUBLE PRECISION)) | CAST($3 AS boolean[]) | [I64(1), Text("a"), Null(Text)] | [] false
+29 Sqlite OK DELETE FROM "t" WHERE "t"."id" | [] | [] false
+29 Postgres OK DELETE FROM "t" WHERE "t"."id" | [] | [] false
+30 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+30 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+31 Sqlite OK DELETE FROM "s"."t" WHERE ROW_NUMBER() | [] | [] false
+31 Postgres OK DELETE FROM "s"."t" WHERE ROW_NUMBER() | [] | [] false
+32 Sqlite ERR configuration Configuration("function called without an argument")
+32 Postgres ERR configuration Configuration("function called without an argument")
+33 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+33 Postgres OK DELETE FROM "users" WHERE CAST($1 AS integer[]) | [Text("{1,2}")] | [] false
 34 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-34 Postgres OK DELETE FROM "we""ird" WHERE CAST($1 AS boolean[]) | [Text("{}")] | [] false
-35 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-35 Postgres OK DELETE FROM "s"."t" WHERE ((LEAD((COUNT(*)) BETWEEN "__k109" AND "t"."title") | ((CASE WHEN ("users"."c""d") THEN "posts"."c""d" ELSE "s"."t"."n" END) && ("users"."id" NOT LIKE (TRUE)))) IN ("a"."b.c"."n", right((1 = 1), length($1)) = $2)) > (*) | [Text("it's"), Text("it's")] | [] false
-36 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+34 Postgres OK DELETE FROM "posts" WHERE CAST($1 AS text[]) | [Text("{\"a\\\"b\\\\c\",\"d\"}")] | [] false
+35 Sqlite ERR configuration Configuration("function called without an argument")
+35 Postgres ERR configuration Configuration("function called without an argument")
+36 Sqlite ERR configuration Configuration("function called without an argument")
 36 Postgres ERR configuration Configuration("function called without an argument")
-37 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-37 Postgres OK DELETE FROM "posts" WHERE ($1 + (SUM(DISTINCT $2)) LIKE (TRUE) ESCAPE $3) NOT IN (((*) | "posts"."c""d") IS DISTINCT FROM ((FALSE) <> "we""ird"."id") FILTER (WHERE "s"."t"."c""d" IN (CAST($4 AS TEXT), CAST($5 AS integer[])))) OVER (PARTITION BY ((("s"."t"."n" = ANY($6)) >= ("users"."n" IS NOT NULL)) < (("a"."b.c"."c""d" IS NULL) > $7) AND ("we""ird"."id" IS NULL) < (~($8 OVER (ORDER BY (TRUE) DESC))))) | [I16(-25261), Timestamp(2026-07-24T18:05:43Z), Text("\""), F64(-2.25), Text("{1,2}"), F64(-2.25), I64(9), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+37 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+37 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 38 Sqlite ERR configuration Configuration("function called without an argument")
 38 Postgres ERR configuration Configuration("function called without an argument")
-39 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-39 Postgres OK DELETE FROM "a"."b.c" WHERE (((1 = 0)) @> (("users"."n" IN ("posts"."id")) LIKE (NOT "s"."t"."c""d"))) LIKE ($1 NOT IN (("users"."title" IS NULL) NOT LIKE ("t"."n" = ANY($2)))) OR $3 | [Text("50%_"), Text("ü🦀"), I64(5718864641771862699)] | [] false
-40 Sqlite OK DELETE FROM "we""ird" WHERE "users"."title" | [] | [] false
-40 Postgres OK DELETE FROM "we""ird" WHERE "users"."title" | [] | [] false
-41 Sqlite OK DELETE FROM "posts" WHERE TRUE FILTER (WHERE NOT "posts"."id") | [] | [] false
-41 Postgres OK DELETE FROM "posts" WHERE TRUE FILTER (WHERE NOT "posts"."id") | [] | [] false
-42 Sqlite OK DELETE FROM "a"."b.c" WHERE "posts"."n" | [] | [] false
-42 Postgres OK DELETE FROM "a"."b.c" WHERE "posts"."n" | [] | [] false
-43 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-43 Postgres OK DELETE FROM "t" WHERE (CASE WHEN (FALSE) THEN TRUE FILTER (WHERE left("s"."t"."n", length($1)) = $2) FILTER (WHERE CAST($3 AS integer[]) < "t"."n" FILTER (WHERE "posts"."title" = "users"."c""d")) END) | [Text("50%_"), Text("50%_"), Text("{1,2}")] | [] false
+39 Sqlite OK DELETE FROM "t" WHERE "a"."b.c"."n" | [] | [] false
+39 Postgres OK DELETE FROM "t" WHERE "a"."b.c"."n" | [] | [] false
+40 Sqlite OK DELETE FROM "a"."b.c" WHERE ? | [I64(5718864641771862699)] | [] false
+40 Postgres OK DELETE FROM "a"."b.c" WHERE $1 | [I64(5718864641771862699)] | [] false
+41 Sqlite OK DELETE FROM "we""ird" WHERE "users"."title" | [] | [] false
+41 Postgres OK DELETE FROM "we""ird" WHERE "users"."title" | [] | [] false
+42 Sqlite OK DELETE FROM "posts" WHERE TRUE FILTER (WHERE NOT "posts"."id") | [] | [] false
+42 Postgres OK DELETE FROM "posts" WHERE TRUE FILTER (WHERE NOT "posts"."id") | [] | [] false
+43 Sqlite OK DELETE FROM "a"."b.c" WHERE "posts"."n" | [] | [] false
+43 Postgres OK DELETE FROM "a"."b.c" WHERE "posts"."n" | [] | [] false
 44 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-44 Postgres OK DELETE FROM "we""ird" WHERE (right(((TRUE) = CAST($1 AS uuid[])) IS NULL, length($2)) = $3) IS NOT DISTINCT FROM (TRUE) | [Null(Text), Text("50%_"), Text("50%_")] | [] false
-45 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-45 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-46 Sqlite OK DELETE FROM "t" WHERE "users"."title" << ("a"."b.c"."title" <= (((? | "posts"."title") - (? & "posts"."title")) IS NOT NULL) + (LOWER(? IS NOT (COUNT(*))) LIKE LOWER(FALSE) ESCAPE ?)) | [Time(11:05:06), Time(11:05:06), I64(5), Text("\\")] | [] false
-46 Postgres OK DELETE FROM "t" WHERE "users"."title" << ("a"."b.c"."title" <= (($1 # "posts"."title") IS NOT NULL) + (($2 IS DISTINCT FROM (COUNT(*))) ILIKE (FALSE) ESCAPE $3)) | [Time(11:05:06), I64(5), Text("\\")] | [] false
-47 Sqlite OK DELETE FROM "posts" WHERE (1 = 0) | [] | [] false
-47 Postgres OK DELETE FROM "posts" WHERE (1 = 0) | [] | [] false
-48 Sqlite ERR configuration Configuration("nope")
+44 Postgres OK DELETE FROM "t" WHERE (CASE WHEN (FALSE) THEN TRUE FILTER (WHERE left("s"."t"."n", length($1)) = $2) FILTER (WHERE CAST($3 AS integer[]) < "t"."n" FILTER (WHERE "posts"."title" = "users"."c""d")) END) | [Text("50%_"), Text("50%_"), Text("{1,2}")] | [] false
+45 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+45 Postgres OK DELETE FROM "we""ird" WHERE (right(((TRUE) = CAST($1 AS uuid[])) IS NULL, length($2)) = $3) IS NOT DISTINCT FROM (TRUE) | [Null(Text), Text("50%_"), Text("50%_")] | [] false
+46 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+46 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+47 Sqlite OK DELETE FROM "t" WHERE "users"."title" << ("a"."b.c"."title" <= (((? | "posts"."title") - (? & "posts"."title")) IS NOT NULL) + (LOWER(? IS NOT (COUNT(*))) LIKE LOWER(FALSE) ESCAPE ?)) | [Time(11:05:06), Time(11:05:06), I64(5), Text("\\")] | [] false
+47 Postgres OK DELETE FROM "t" WHERE "users"."title" << ("a"."b.c"."title" <= (($1 # "posts"."title") IS NOT NULL) + (($2 IS DISTINCT FROM (COUNT(*))) ILIKE (FALSE) ESCAPE $3)) | [Time(11:05:06), I64(5), Text("\\")] | [] false
+48 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 48 Postgres ERR configuration Configuration("nope")
-49 Sqlite OK DELETE FROM "users" WHERE CAST((? BETWEEN CAST((TRUE) AS INTEGER) AND (COUNT("users"."c""d") LIKE "s"."t"."n")) AS INTEGER) | [I64(-8161358479172254508)] | [] false
-49 Postgres OK DELETE FROM "users" WHERE CAST(($1 BETWEEN CAST((TRUE) AS INTEGER) AND (COUNT("users"."c""d") LIKE "s"."t"."n")) AS INTEGER) | [I64(-8161358479172254508)] | [] false
-50 Sqlite OK DELETE FROM "we""ird" WHERE "total" | [] | [] false
-50 Postgres OK DELETE FROM "we""ird" WHERE "total" | [] | [] false
-51 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-51 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-52 Sqlite OK DELETE FROM "posts" WHERE ? | [I64(8)] | [] false
-52 Postgres OK DELETE FROM "posts" WHERE $1 | [I64(8)] | [] false
-53 Sqlite OK DELETE FROM "t" WHERE ? | [Timestamp(2009-05-15T19:54:18Z)] | [] false
-53 Postgres OK DELETE FROM "t" WHERE $1 | [Timestamp(2009-05-15T19:54:18Z)] | [] false
-54 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-54 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-55 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-55 Postgres OK DELETE FROM "posts" WHERE ((*) NOT IN (NOT ((FALSE) @> (FALSE)) LIKE ((TRUE) @> "s"."t"."title"), (($1 >= "users"."n") * (right(TRUE, length($2)) = $3)) BETWEEN ((CASE WHEN ("we""ird"."id") THEN "users"."c""d" ELSE $4 END) >= (strpos("users"."n", $5) > $6)) AND "users"."c""d")) IS DISTINCT FROM (~(LOWER(right(TRUE, length($7)) = $8) & (~($9 && CAST($10 AS boolean[]))))) | [I16(-27679), Text("ü🦀"), Text("ü🦀"), I64(-4707934972385952823), Text("50%_"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(3), Text("{}")] | [] false
-56 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-56 Postgres ERR configuration Configuration("function called without an argument")
-57 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-57 Postgres ERR configuration Configuration("function called without an argument")
-58 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-58 Postgres OK DELETE FROM "posts" WHERE COALESCE($1) >> (($2 NOT IN ("a"."b.c"."id" NOT IN ("__k25"), "s"."t"."n", $3 NOT ILIKE "t"."n")) NOT LIKE ((CAST($4 AS boolean[]) OVER (PARTITION BY ("users"."n" << $5) ORDER BY $6 DESC NULLS LAST, $7 ASC NULLS FIRST ROWS BETWEEN 0 FOLLOWING AND CURRENT ROW)) > (($8 FILTER (WHERE "posts"."n")) <> ROW_NUMBER()))) | [Text("a"), F32(1.5), Uuid(00000000-0000-0000-cea2-771f46c35394), Text("{}"), I64(9), I64(9), I32(532565180), Bool(true)] | [] false
+49 Sqlite OK DELETE FROM "posts" WHERE (((1 = 1)) NOT IN (CAST(("we""ird"."n" OVER ()) AS TEXT), (instr("posts"."id" IS NULL, ?) > ?) >> (substr("a"."b.c"."c""d", ? - length(?)) = ?))) BETWEEN ((((~"posts"."n") < (TRUE)) | ("s"."t"."id" IS NOT NULL)) - (((~"posts"."n") < (TRUE)) & ("s"."t"."id" IS NOT NULL))) AND (? - (substr("we""ird"."id" IS NOT NULL, ? - length(?)) = ?)) | [Text("ü🦀"), I32(0), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1), I32(0), Text("ü🦀"), Text("ü🦀")] | [] false
+49 Postgres OK DELETE FROM "posts" WHERE (((1 = 1)) NOT IN (CAST(("we""ird"."n" OVER ()) AS TEXT), (strpos("posts"."id" IS NULL, $1) > $2) >> (right("a"."b.c"."c""d", length($3)) = $4))) BETWEEN (((~"posts"."n") < (TRUE)) # ("s"."t"."id" IS NOT NULL)) AND ($5 - (right("we""ird"."id" IS NOT NULL, length($6)) = $7)) | [Text("ü🦀"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1), Text("ü🦀"), Text("ü🦀")] | [] false
+50 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+50 Postgres ERR configuration Configuration("function called without an argument")
+51 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+51 Postgres OK DELETE FROM "s"."t" WHERE CAST($1 AS text[]) | [Null(Text)] | [] false
+52 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+52 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+53 Sqlite OK DELETE FROM "we""ird" WHERE ~"a"."b.c"."title" | [] | [] false
+53 Postgres OK DELETE FROM "we""ird" WHERE ~"a"."b.c"."title" | [] | [] false
+54 Sqlite OK DELETE FROM "s"."t" WHERE "posts"."id" | [] | [] false
+54 Postgres OK DELETE FROM "s"."t" WHERE "posts"."id" | [] | [] false
+55 Sqlite ERR configuration Configuration("function called without an argument")
+55 Postgres ERR configuration Configuration("function called without an argument")
+56 Sqlite OK DELETE FROM "users" WHERE ? | [I64(8)] | [] false
+56 Postgres OK DELETE FROM "users" WHERE $1 | [I64(8)] | [] false
+57 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+57 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+58 Sqlite OK DELETE FROM "t" WHERE (FALSE) LIKE (? >> (("t"."c""d" OVER (PARTITION BY ?, "a"."b.c"."id" ORDER BY "posts"."id" DESC NULLS LAST, "t"."id" ASC NULLS LAST)) || (? BETWEEN "s"."t"."id" AND ?) FILTER (WHERE ?))) ESCAPE ? | [NaiveDateTime(2007-11-13T20:19:08.000000005), Time(06:05:06), Text("it's"), F32(NaN), F32(1.5), Text("\\")] | [] false
+58 Postgres OK DELETE FROM "t" WHERE (FALSE) LIKE ($1 >> (("t"."c""d" OVER (PARTITION BY $2, "a"."b.c"."id" ORDER BY "posts"."id" DESC NULLS LAST, "t"."id" ASC NULLS LAST)) || ($3 BETWEEN "s"."t"."id" AND $4) FILTER (WHERE $5))) ESCAPE $6 | [NaiveDateTime(2007-11-13T20:19:08.000000005), Time(06:05:06), Text("it's"), F32(NaN), F32(1.5), Text("\\")] | [] false
 59 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-59 Postgres OK DELETE FROM "a"."b.c" WHERE CAST((("we""ird" FILTER (WHERE $1)) >= ("t"."n" = ANY("posts"."c""d" @> ((*) = (FALSE))))) AS TEXT) | [I32(-534214261)] | [] false
-60 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-60 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-61 Sqlite ERR configuration Configuration("nope")
-61 Postgres ERR configuration Configuration("nope")
-62 Sqlite OK DELETE FROM "we""ird" WHERE substr((LOWER("we""ird"."n") NOT LIKE LOWER("t"."title" IS NULL) ESCAPE ?) = "s"."t"."n", ?, length(?)) = ? | [Text("!"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
-62 Postgres OK DELETE FROM "we""ird" WHERE left(("we""ird"."n" NOT ILIKE ("t"."title" IS NULL) ESCAPE $1) = "s"."t"."n", length($2)) = $3 | [Text("!"), Text("ü🦀"), Text("ü🦀")] | [] false
-63 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-63 Postgres OK DELETE FROM "t" WHERE "total" NOT IN ((($1 < ($2 IN ("posts"."n", CAST($3 AS text[]), FALSE))) ILIKE $4) NOT ILIKE ((strpos((FALSE) LIKE (*) ESCAPE $5, $6) > $7) IS NOT NULL) ESCAPE $8, COUNT(((strpos("s"."t"."title", $9) > $10) IS NOT DISTINCT FROM $11) = ANY(("a"."b.c"."title" IS NOT NULL) NOT LIKE "we""ird"."id")), ((("t"."c""d" LIKE (COUNT(*)) ESCAPE $12) IS NULL) = ANY(CAST(((COUNT(*)) && "posts"."id") AS INTEGER))) NOT ILIKE "t"."n") | [Null(Integer), Json(Object {"a": Array [Number(1), Number(2)]}), Text("{\"a\\\"b\\\\c\",\"d\"}"), Json(Object {"a": Array [Number(1), Number(2)]}), Text("\\"), Text("ü🦀"), I32(0), Text("!"), Text("it's"), I32(0), Decimal(-379.91), Text("!")] | [] false
-64 Sqlite OK DELETE FROM "users" WHERE substr(instr(("t"."title" / "users"."c""d") IS NOT NULL, ?) > ? FILTER (WHERE ("t"."n" IS NOT NULL) IS LOWER("__k87") OVER (PARTITION BY ((? LIKE ? ESCAPE ?) IS NOT NULL), (CASE ("posts"."title" BETWEEN "s"."t"."id" AND ?) WHEN (? + (TRUE)) THEN (substr(?, ? - length(?)) = ?) WHEN (* OVER (PARTITION BY (FALSE))) THEN (? IS ?) END))), ? - length(?)) = ? | [Text("it's"), I32(0), I64(6502518644220920092), F32(NaN), Text("\\"), I64(3), I64(7), I32(-2010059721), I32(0), Text("it's"), Text("it's"), I32(147848315), I64(6), I32(0), Text("50%_"), Text("50%_")] | [] false
-64 Postgres OK DELETE FROM "users" WHERE right(strpos(("t"."title" / "users"."c""d") IS NOT NULL, $1) > $2 FILTER (WHERE ("t"."n" IS NOT NULL) IS NOT DISTINCT FROM LOWER("__k87") OVER (PARTITION BY (($3 LIKE $4 ESCAPE $5) IS NOT NULL), (CASE ("posts"."title" BETWEEN "s"."t"."id" AND $6) WHEN ($7 + (TRUE)) THEN (right($8, length($9)) = $10) WHEN (* OVER (PARTITION BY (FALSE))) THEN ($11 IS NOT DISTINCT FROM $12) END))), length($13)) = $14 | [Text("it's"), I32(0), I64(6502518644220920092), F32(NaN), Text("\\"), I64(3), I64(7), I32(-2010059721), Text("it's"), Text("it's"), I32(147848315), I64(6), Text("50%_"), Text("50%_")] | [] false
+59 Postgres OK DELETE FROM "users" WHERE (FALSE) @> (strpos(CAST((*) AS BIGINT) NOT IN (left("a"."b.c"."id", length($1)) = $2, (FALSE) IS NULL, "users"."n" * "s"."t"."title") OR (CASE WHEN ("we""ird"."id") THEN "users"."c""d" ELSE $3 END) >= (strpos("users"."n", $4) > $5), $6) > $7) | [Text("it's"), Text("it's"), I64(-4707934972385952823), Text("50%_"), I32(0), Text("it's"), I32(0)] | [] false
+60 Sqlite OK DELETE FROM "users" WHERE NOT ? | [Date(2020-02-29)] | [] false
+60 Postgres OK DELETE FROM "users" WHERE NOT $1 | [Date(2020-02-29)] | [] false
+61 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+61 Postgres OK DELETE FROM "t" WHERE LOWER(right(CAST($1 AS double precision[]) >= ROW_NUMBER(), length($2)) = $3) | [Null(Text), Text("ü🦀"), Text("ü🦀")] | [] false
+62 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+62 Postgres OK DELETE FROM "t" WHERE LOWER($1) && ($2 @> (AVG(DISTINCT FALSE))) | [I16(19284), I64(8024295345943183999)] | [] false
+63 Sqlite OK DELETE FROM "a"."b.c" WHERE ? | [I32(1193799295)] | [] false
+63 Postgres OK DELETE FROM "a"."b.c" WHERE $1 | [I32(1193799295)] | [] false
+64 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+64 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 65 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-65 Postgres ERR configuration Configuration("function called without an argument")
-66 Sqlite ERR configuration Configuration("function called without an argument")
-66 Postgres ERR configuration Configuration("function called without an argument")
-67 Sqlite OK DELETE FROM "t" WHERE CAST(LOWER((TRUE) & (LOWER(~?) NOT LIKE LOWER(substr(?, ? - length(?)) = ?) ESCAPE ?)) AS INTEGER) | [Date(2020-02-29), F64(-2.25), I32(0), Text("it's"), Text("it's"), Text("!")] | [] false
-67 Postgres OK DELETE FROM "t" WHERE CAST(LOWER((TRUE) & ((~$1) NOT ILIKE (right($2, length($3)) = $4) ESCAPE $5)) AS INTEGER) | [Date(2020-02-29), F64(-2.25), Text("it's"), Text("it's"), Text("!")] | [] false
+65 Postgres OK DELETE FROM "users" WHERE (CASE ($1 >> ("we""ird"."id" NOT ILIKE "t"."title" ESCAPE $2)) WHEN (~("s"."t"."n" OR RANK())) THEN (FALSE) WHEN CAST($3 AS boolean[]) THEN ((~CAST($4 AS boolean[])) OR LOWER($5)) END) | (((strpos($6, $7) > $8) / ($9 IS NULL OR "a"."b.c"."id")) | (((1 = 1)) <= (("a"."b.c"."n" OVER (PARTITION BY $10, CAST($11 AS integer[]) ORDER BY $12 DESC, (FALSE) ASC)) LIKE "a"."b.c"."id"))) | [Text("a"), Text("\\"), Text("{}"), Text("{}"), I32(532565180), NaiveDateTime(2011-04-11T10:34:59.000000005), Text("a"), I32(0), Decimal(531.78), F32(NaN), Text("{1,2}"), Text("50%_")] | [] false
+66 Sqlite OK DELETE FROM "t" WHERE ~? | [I32(1149360885)] | [] false
+66 Postgres OK DELETE FROM "t" WHERE ~$1 | [I32(1149360885)] | [] false
+67 Sqlite OK DELETE FROM "posts" WHERE ~(("posts"."title" = ?) LIKE (substr(CAST("posts"."title" AS BIGINT), ?, length(?)) = ?)) | [Bytes([1, 2, 3]), I32(1), Text("50%_"), Text("50%_")] | [] false
+67 Postgres OK DELETE FROM "posts" WHERE ~(("posts"."title" = $1) LIKE (left(CAST("posts"."title" AS BIGINT), length($2)) = $3)) | [Bytes([1, 2, 3]), Text("50%_"), Text("50%_")] | [] false
 68 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-68 Postgres ERR configuration Configuration("nope")
-69 Sqlite OK DELETE FROM "a"."b.c" WHERE (instr((CASE WHEN (MIN("a"."b.c"."n")) THEN "posts"."n" ELSE "users"."title" END), ?) > ?) IS NOT NULL | [Text("it's"), I32(0)] | [] false
-69 Postgres OK DELETE FROM "a"."b.c" WHERE (strpos((CASE WHEN (MIN("a"."b.c"."n")) THEN "posts"."n" ELSE "users"."title" END), $1) > $2) IS NOT NULL | [Text("it's"), I32(0)] | [] false
-70 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-70 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-71 Sqlite OK DELETE FROM "posts" WHERE ? | [I64(9)] | [] false
-71 Postgres OK DELETE FROM "posts" WHERE $1 | [I64(9)] | [] false
-72 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-72 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-73 Sqlite OK DELETE FROM "posts" WHERE ("we""ird"."title" || ("t"."n" IS NOT (COUNT(*)) OR ? <= "t"."title") FILTER (WHERE TRUE)) LIKE ? ESCAPE ? | [I64(9), Timestamp(1973-11-27T17:49:01Z), Text("\\")] | [] false
-73 Postgres OK DELETE FROM "posts" WHERE ("we""ird"."title" || (("t"."n" IS DISTINCT FROM (COUNT(*))) OR $1 <= "t"."title") FILTER (WHERE TRUE)) LIKE $2 ESCAPE $3 | [I64(9), Timestamp(1973-11-27T17:49:01Z), Text("\\")] | [] false
+68 Postgres OK DELETE FROM "t" WHERE "we""ird"."c""d" = ANY((CASE WHEN ("we""ird"."n" || (~"a"."b.c"."id")) THEN (CASE WHEN ("posts"."n") THEN FALSE END) IS NOT NULL END) ILIKE (NOT "we""ird"."n" IN ((TRUE) <> "users"."c""d", $1 || "a"."b.c"."c""d", strpos("we""ird"."id", $2) > $3))) | [I64(7), Text("50%_"), I32(0)] | [] false
+69 Sqlite OK DELETE FROM "a"."b.c" WHERE AVG(RANK()) | [] | [] false
+69 Postgres OK DELETE FROM "a"."b.c" WHERE AVG(RANK()) | [] | [] false
+70 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+70 Postgres OK DELETE FROM "we""ird" WHERE ((($1 FILTER (WHERE $2)) = ANY("s"."t"."id" IS NULL)) IS NOT NULL) @> ((CASE WHEN ("we""ird"."n") THEN "we""ird"."c""d" WHEN (TRUE) THEN ("t"."id" ILIKE $3 ESCAPE $4) = (SUM(DISTINCT "__k68")) ELSE "we""ird"."n" ILIKE $5 ESCAPE $6 END) && ($7 NOT ILIKE ("total" >> "users"."c""d"))) | [F64(-2.25), Json(Object {"a": Array [Number(1), Number(2)]}), Timestamp(1988-07-05T11:28:48Z), Text("\""), Uuid(00000000-0000-0000-83be-74f68e23465f), Text("\""), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+71 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+71 Postgres OK DELETE FROM "t" WHERE (left((($1 & CAST($2 AS text[])) IN (CAST((COUNT(*)) AS TEXT))) && (~("we""ird"."id" IS NOT NULL)), length($3)) = $4) NOT IN (NOT (FALSE), "we""ird"."n", (NOT $5 >= SUM("users"."c""d")) IN (((TRUE) NOT LIKE "a"."b.c"."title" ESCAPE $6 FILTER (WHERE $7 LIKE "we""ird"."title")) BETWEEN (right(COUNT(*), length($8)) = $9 OVER (PARTITION BY "we""ird"."title", ("s"."t"."id" LIKE (FALSE) ESCAPE $10) ORDER BY AVG("posts"."title") DESC NULLS FIRST, ($11 FILTER (WHERE "t"."n")) ASC NULLS LAST GROUPS BETWEEN CURRENT ROW AND CURRENT ROW)) AND ($12 IS DISTINCT FROM "a"."b.c"."n" OVER (PARTITION BY CAST((TRUE) AS TEXT) ORDER BY ("a"."b.c"."title" NOT LIKE $13 ESCAPE $14) ASC NULLS LAST ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)), ((COUNT(*)) BETWEEN ($15 * $16) AND (TRUE)) NOT IN (NOT strpos("s"."t"."n", $17) > $18))) | [NaiveDateTime(1971-02-27T23:21:32.000000005), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("50%_"), Text("50%_"), Decimal(838.07), Text("\""), I64(6), Text("50%_"), Text("50%_"), Text("\\"), I64(3051452774149444869), I64(-3997871577056526311), I64(6502518644220920092), Text("\""), I64(8), I64(7), Text("ü🦀"), I32(0)] | [] false
+72 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+72 Postgres OK DELETE FROM "t" WHERE ($1 OVER (PARTITION BY ((CASE WHEN ("we""ird"."c""d" & "posts"."c""d") THEN ~(TRUE) END) IN (DENSE_RANK(), ("we""ird"."id" IS DISTINCT FROM "posts"."n") IS NOT DISTINCT FROM ("users"."id" AND $2))) ORDER BY ((1 = 0)) ASC NULLS LAST)) IS NULL | [I32(147848315), Bytes([1, 2, 3])] | [] false
+73 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+73 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
 74 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-74 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-75 Sqlite OK DELETE FROM "s"."t" WHERE * | [] | [] false
-75 Postgres OK DELETE FROM "s"."t" WHERE * | [] | [] false
-76 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-76 Postgres OK DELETE FROM "t" WHERE ((NOT (~$1) IS NOT NULL) @> AVG($2 / (right("users"."c""d", length($3)) = $4))) > ((($5 > CAST($6 AS boolean[])) >> CAST(("s"."t"."id" LIKE "users"."n" ESCAPE $7) AS BIGINT)) && (strpos(left(CAST((FALSE) AS BIGINT), length($8)) = $9, $10) > $11)) | [Text("ü🦀"), Null(Integer), Text("it's"), Text("it's"), I64(2), Null(Text), Text("\\"), Text("ü🦀"), Text("ü🦀"), Text("it's"), I32(0)] | [] false
-77 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-77 Postgres OK DELETE FROM "a"."b.c" WHERE (CASE WHEN ((FALSE) IS NOT DISTINCT FROM (right(($1 OVER (PARTITION BY "t"."id", (FALSE) ORDER BY (*) DESC, "a"."b.c"."c""d" DESC NULLS LAST)) LIKE (TRUE), length($2)) = $3)) THEN FALSE WHEN (CAST((left("posts"."title" @> "we""ird"."c""d", length($4)) = $5 AND ((CAST($6 AS boolean[]) LIKE "we""ird"."id") BETWEEN ($7 OVER ()) AND ("posts"."c""d" && "posts"."n"))) AS INTEGER)) THEN "t"."id" ELSE (((TRUE) IS NULL) NOT LIKE ($8 LIKE "a"."b.c"."n") / CAST($9 AS integer[])) IS NOT NULL END) | [F32(1.5), Text("it's"), Text("it's"), Text("ü🦀"), Text("ü🦀"), Text("{}"), Bool(false), I64(7672432083005237894), Text("{1,2}")] | [] false
-78 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-78 Postgres ERR configuration Configuration("function called without an argument")
-79 Sqlite OK DELETE FROM "posts" WHERE (TRUE) / (TRUE) | [] | [] false
-79 Postgres OK DELETE FROM "posts" WHERE (TRUE) / (TRUE) | [] | [] false
-80 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-80 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-81 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-81 Postgres ERR configuration Configuration("function called without an argument")
-82 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-82 Postgres OK DELETE FROM "users" WHERE ((($1 IS NOT NULL) NOT ILIKE ("a"."b.c"."id" IS NOT NULL)) <= $2) <= (((*) NOT ILIKE (($3 && $4) IS NOT NULL)) @> (TRUE)) | [Decimal(640.14), I64(4), I64(8), I64(9)] | [] false
-83 Sqlite OK DELETE FROM "we""ird" WHERE ? | [Timestamp(2008-05-25T00:30:40Z)] | [] false
-83 Postgres OK DELETE FROM "we""ird" WHERE $1 | [Timestamp(2008-05-25T00:30:40Z)] | [] false
-84 Sqlite OK DELETE FROM "users" WHERE NOT (TRUE) | [] | [] false
-84 Postgres OK DELETE FROM "users" WHERE NOT (TRUE) | [] | [] false
-85 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-85 Postgres ERR configuration Configuration("function called without an argument")
-86 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-86 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-87 Sqlite OK DELETE FROM "t" WHERE "posts"."id" | [] | [] false
-87 Postgres OK DELETE FROM "t" WHERE "posts"."id" | [] | [] false
-88 Sqlite ERR configuration Configuration("nope")
-88 Postgres ERR configuration Configuration("nope")
-89 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-89 Postgres OK DELETE FROM "t" WHERE AVG((right("users"."n", length($1)) = $2) < (("users"."id" - "t"."n") | ($3 >= $4))) = CAST($5 AS boolean[]) | [Text("it's"), Text("it's"), I64(4), I64(6), Text("{}")] | [] false
-90 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-90 Postgres OK DELETE FROM "posts" WHERE (CASE ("a"."b.c"."c""d" IS NULL) WHEN "s"."t"."n" THEN (strpos($1, $2) > $3 FILTER (WHERE "t"."c""d" * $4)) ELSE (strpos(CASE $5 WHEN "we""ird" THEN $6 ELSE "users"."id" END, $7) > $8) END) NOT ILIKE (($9 FILTER (WHERE $10 && "we""ird"."id")) IS NULL) | [I64(-1925760805934230255), Text("a"), I32(0), I16(27382), Bool(true), Null(Integer), Text("it's"), I32(0), Time(23:05:06), Text("ü🦀")] | [] false
-91 Sqlite OK DELETE FROM "we""ird" WHERE CAST((("__k8" OVER (ORDER BY ((FALSE) AND ?) ASC NULLS FIRST)) >> (NOT ?)) AS INTEGER) OVER (ORDER BY (FALSE) ASC NULLS FIRST, (~"users"."id" OVER (GROUPS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) DESC GROUPS BETWEEN 0 FOLLOWING AND 2 PRECEDING) | [I64(6), NaiveDateTime(1990-11-14T00:12:35.000000005)] | [] false
-91 Postgres OK DELETE FROM "we""ird" WHERE CAST((("__k8" OVER (ORDER BY ((FALSE) AND $1) ASC NULLS FIRST)) >> (NOT $2)) AS INTEGER) OVER (ORDER BY (FALSE) ASC NULLS FIRST, (~"users"."id" OVER (GROUPS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) DESC GROUPS BETWEEN 0 FOLLOWING AND 2 PRECEDING) | [I64(6), NaiveDateTime(1990-11-14T00:12:35.000000005)] | [] false
-92 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-92 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-93 Sqlite ERR configuration Configuration("function called without an argument")
-93 Postgres ERR configuration Configuration("function called without an argument")
-94 Sqlite ERR configuration Configuration("nope")
-94 Postgres ERR configuration Configuration("nope")
-95 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-95 Postgres OK DELETE FROM "a"."b.c" WHERE CAST($1 AS boolean[]) IN (FALSE, DENSE_RANK()) | [Text("{}")] | [] false
-96 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-96 Postgres OK DELETE FROM "we""ird" WHERE ((($1 >= $2) LIKE (* FILTER (WHERE COUNT(*)))) IS NOT DISTINCT FROM ((("posts"."id" << $3) + ("t"."id" FILTER (WHERE COUNT(*)))) IS NOT DISTINCT FROM CAST(("t"."id" NOT LIKE CAST($4 AS uuid[]) ESCAPE $5) AS BIGINT))) = ANY(("a"."b.c"."c""d" IS NOT NULL) LIKE "a"."b.c"."n") | [I64(4), I32(-1424472298), Date(2020-02-29), Null(Text), Text("\"")] | [] false
-97 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-97 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-98 Sqlite OK DELETE FROM "s"."t" WHERE ((TRUE) | ((instr(? LIKE "t"."n" ESCAPE ?, ?) > ?) & ((substr(substr(?, ? - length(?)) = ?, ? - length(?)) = ?) IS NULL))) - ((TRUE) & ((instr(? LIKE "t"."n" ESCAPE ?, ?) > ?) & ((substr(substr(?, ? - length(?)) = ?, ? - length(?)) = ?) IS NULL))) | [I64(2), Text("\""), Text("50%_"), I32(0), I64(2), I32(0), Text("ü🦀"), Text("ü🦀"), I32(0), Text("50%_"), Text("50%_"), I64(2), Text("\""), Text("50%_"), I32(0), I64(2), I32(0), Text("ü🦀"), Text("ü🦀"), I32(0), Text("50%_"), Text("50%_")] | [] false
-98 Postgres OK DELETE FROM "s"."t" WHERE (TRUE) # ((strpos($1 LIKE "t"."n" ESCAPE $2, $3) > $4) & ((right(right($5, length($6)) = $7, length($8)) = $9) IS NULL)) | [I64(2), Text("\""), Text("50%_"), I32(0), I64(2), Text("ü🦀"), Text("ü🦀"), Text("50%_"), Text("50%_")] | [] false
-99 Sqlite ERR configuration Configuration("function called without an argument")
-99 Postgres ERR configuration Configuration("function called without an argument")
+74 Postgres ERR configuration Configuration("nope")
+75 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+75 Postgres OK DELETE FROM "a"."b.c" WHERE MAX((NOT (($1 IS DISTINCT FROM "we""ird"."id") BETWEEN (left(TRUE, length($2)) = $3) AND DENSE_RANK())) NOT LIKE (strpos($4, $5) > $6) ESCAPE $7) | [I64(9), Text("a"), Text("a"), Text("it's"), Text("it's"), I32(0), Text("!")] | [] false
+76 Sqlite OK DELETE FROM "posts" WHERE ? | [Text("50%_")] | [] false
+76 Postgres OK DELETE FROM "posts" WHERE $1 | [Text("50%_")] | [] false
+77 Sqlite OK DELETE FROM "we""ird" WHERE "t"."title" | [] | [] false
+77 Postgres OK DELETE FROM "we""ird" WHERE "t"."title" | [] | [] false
+78 Sqlite OK DELETE FROM "users" WHERE CAST(LOWER((TRUE) & (LOWER(?) NOT LIKE LOWER(?))) AS DOUBLE PRECISION) NOT LIKE "t"."id" ESCAPE ? | [I16(31465), I32(-1702932592), Text("\"")] | [] false
+78 Postgres OK DELETE FROM "users" WHERE CAST(LOWER((TRUE) & ($1 NOT ILIKE $2)) AS DOUBLE PRECISION) NOT LIKE "t"."id" ESCAPE $3 | [I16(31465), I32(-1702932592), Text("\"")] | [] false
+79 Sqlite OK DELETE FROM "we""ird" WHERE (((CASE (NOT (COUNT(*))) WHEN (TRUE) THEN ((TRUE) BETWEEN ? AND ?) END) IS NOT (("we""ird"."n" <= (FALSE)) NOT LIKE (NOT (FALSE)))) IS ((TRUE) BETWEEN MIN(? IS ?) AND "posts"."n")) IS NULL | [I64(392730698650267342), Timestamp(2002-12-03T05:06:39Z), I64(8), Bytes([1, 2, 3])] | [] false
+79 Postgres OK DELETE FROM "we""ird" WHERE (((CASE (NOT (COUNT(*))) WHEN (TRUE) THEN ((TRUE) BETWEEN $1 AND $2) END) IS DISTINCT FROM (("we""ird"."n" <= (FALSE)) NOT LIKE (NOT (FALSE)))) IS NOT DISTINCT FROM ((TRUE) BETWEEN MIN($3 IS NOT DISTINCT FROM $4) AND "posts"."n")) IS NULL | [I64(392730698650267342), Timestamp(2002-12-03T05:06:39Z), I64(8), Bytes([1, 2, 3])] | [] false
+80 Sqlite OK DELETE FROM "we""ird" WHERE ~(FALSE) | [] | [] false
+80 Postgres OK DELETE FROM "we""ird" WHERE ~(FALSE) | [] | [] false
+81 Sqlite OK DELETE FROM "posts" WHERE ? | [I64(5)] | [] false
+81 Postgres OK DELETE FROM "posts" WHERE $1 | [I64(5)] | [] false
+82 Sqlite OK DELETE FROM "we""ird" WHERE ? IS NOT "s"."t"."n" | [Text("")] | [] false
+82 Postgres OK DELETE FROM "we""ird" WHERE $1 IS DISTINCT FROM "s"."t"."n" | [Text("")] | [] false
+83 Sqlite OK DELETE FROM "a"."b.c" WHERE (*) & (~(CASE WHEN (AVG((1 = 1))) THEN "t"."n" IS "a"."b.c"."title" ELSE ("t"."c""d" IN (?, "we""ird"."c""d", *)) = ("posts"."id" IS "users"."title") END)) | [Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+83 Postgres OK DELETE FROM "a"."b.c" WHERE (*) & (~(CASE WHEN (AVG((1 = 1))) THEN "t"."n" IS NOT DISTINCT FROM "a"."b.c"."title" ELSE ("t"."c""d" IN ($1, "we""ird"."c""d", *)) = ("posts"."id" IS NOT DISTINCT FROM "users"."title") END)) | [Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+84 Sqlite ERR configuration Configuration("function called without an argument")
+84 Postgres ERR configuration Configuration("function called without an argument")
+85 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+85 Postgres OK DELETE FROM "t" WHERE (CASE ((("users"."title" >= "s"."t"."n") * ($1 & "a"."b.c"."n")) >> (($2 >= "we""ird"."id") = ANY("s"."t"."title" LIKE (TRUE) ESCAPE $3))) WHEN (left("t"."n", length($4)) = $5) THEN ((left($6, length($7)) = $8) && (TRUE)) ELSE ABS("users"."title" IS DISTINCT FROM CAST($9 AS boolean[])) END) IN (ABS($10 >= $11 OVER (PARTITION BY ((*) * $12) ORDER BY (left(CAST($13 AS double precision[]), length($14)) = $15) ASC NULLS FIRST)), (($16 < (FALSE)) IS NOT NULL) IS NULL, *) | [I64(9), I64(1), Text("\\"), Text("50%_"), Text("50%_"), I64(1), Text("a"), Text("a"), Text("{}"), I64(-2485376694872067035), I64(9), I16(-20737), Null(Text), Text("ü🦀"), Text("ü🦀"), Text("50%_")] | [] false
+86 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+86 Postgres OK DELETE FROM "t" WHERE (CASE WHEN ((CASE WHEN ((*) BETWEEN ("t"."id" FILTER (WHERE $1)) AND $2) THEN (~"t"."c""d") - "t"."n" END)) THEN ~$3 WHEN (((CAST($4 AS integer[]) BETWEEN $5 AND "a"."b.c"."n") NOT ILIKE ("a"."b.c"."id" BETWEEN "a"."b.c"."n" AND "a"."b.c"."id") ESCAPE $6) ILIKE CAST((right("users"."c""d", length($7)) = $8) AS INTEGER)) THEN ((right($9, length($10)) = $11) > CAST($12 AS BIGINT)) BETWEEN CAST($13 AS integer[]) AND (strpos("__k48" >> "posts"."id", $14) > $15) ELSE $16 END) IS NULL | [I64(7), Null(Integer), NaiveDateTime(2026-06-12T09:36:08.000000005), Text("{1,2}"), I64(4), Text("\\"), Text("it's"), Text("it's"), I64(1), Text("50%_"), Text("50%_"), Date(2020-02-29), Text("{1,2}"), Text("50%_"), I32(0), Time(18:05:06)] | [] false
+87 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+87 Postgres OK DELETE FROM "t" WHERE ((((1 = 1)) && ("users"."n" NOT LIKE "t"."n")) | (((COUNT(*)) BETWEEN "users"."id" AND "t"."id") < ("t"."id" NOT ILIKE (FALSE)))) = "posts"."c""d" << CAST((~"s"."t"."title") AS TEXT) | [] | [] false
+88 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+88 Postgres OK DELETE FROM "t" WHERE CAST((left("posts"."title" @> "we""ird"."c""d", length($1)) = $2 AND ((CAST($3 AS boolean[]) LIKE "we""ird"."id") BETWEEN ($4 OVER ()) AND ("posts"."c""d" && "posts"."n"))) AS INTEGER) < $5 | [Text("ü🦀"), Text("ü🦀"), Text("{}"), Bool(false), I32(1555718289)] | [] false
+89 Sqlite ERR configuration Configuration("nope")
+89 Postgres ERR configuration Configuration("nope")
+90 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+90 Postgres OK DELETE FROM "a"."b.c" WHERE RANK() | [] | [] false
+91 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+91 Postgres OK DELETE FROM "users" WHERE (NOT strpos("__k11" IS NULL, $1) > $2) <> (("s"."t"."c""d" IS DISTINCT FROM (TRUE)) NOT ILIKE "we""ird"."title") - (("posts"."c""d" LIKE "we""ird"."n" ESCAPE $3) ILIKE ($4 @> (TRUE)) ESCAPE $5) | [Text("ü🦀"), I32(0), Text("!"), Decimal(-809.17), Text("\"")] | [] false
+92 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+92 Postgres ERR configuration Configuration("function called without an argument")
+93 Sqlite OK DELETE FROM "posts" WHERE (substr(?, ?, length(?)) = ?) = (TRUE) FILTER (WHERE (LOWER((NOT (TRUE)) | ?) NOT LIKE LOWER("we""ird"."title" + "t"."id" <= RANK())) * (substr("we""ird"."n", ? - length(?)) = ?)) | [Timestamp(2008-05-25T00:30:40Z), I32(1), Text("ü🦀"), Text("ü🦀"), Null(Text), I32(0), Text("ü🦀"), Text("ü🦀")] | [] false
+93 Postgres OK DELETE FROM "posts" WHERE (left($1, length($2)) = $3) = (TRUE) FILTER (WHERE (((NOT (TRUE)) | $4) NOT ILIKE ("we""ird"."title" + "t"."id" <= RANK())) * (right("we""ird"."n", length($5)) = $6)) | [Timestamp(2008-05-25T00:30:40Z), Text("ü🦀"), Text("ü🦀"), Null(Text), Text("ü🦀"), Text("ü🦀")] | [] false
+94 Sqlite ERR configuration Configuration("function called without an argument")
+94 Postgres ERR configuration Configuration("function called without an argument")
+95 Sqlite OK DELETE FROM "posts" WHERE (ROW_NUMBER() = (AVG(DISTINCT "we""ird"."id" >= "users"."id"))) IS NOT NULL FILTER (WHERE "users"."id") | [] | [] false
+95 Postgres OK DELETE FROM "posts" WHERE (ROW_NUMBER() = (AVG(DISTINCT "we""ird"."id" >= "users"."id"))) IS NOT NULL FILTER (WHERE "users"."id") | [] | [] false
+96 Sqlite OK DELETE FROM "users" WHERE ~(("t"."n" NOT IN (instr("s"."t"."c""d" FILTER (WHERE FALSE), ?) > ?, substr((TRUE) * (COUNT(*)), ?, length(?)) = ?)) >> (TRUE)) | [Text("ü🦀"), I32(0), I32(1), Text("it's"), Text("it's")] | [] false
+96 Postgres OK DELETE FROM "users" WHERE ~(("t"."n" NOT IN (strpos("s"."t"."c""d" FILTER (WHERE FALSE), $1) > $2, left((TRUE) * (COUNT(*)), length($3)) = $4)) >> (TRUE)) | [Text("ü🦀"), I32(0), Text("it's"), Text("it's")] | [] false
+97 Sqlite OK DELETE FROM "posts" WHERE substr((NOT "a"."b.c"."c""d") >= (substr("t"."c""d" IS NULL, ? - length(?)) = ?) OVER (PARTITION BY "we""ird"."title"), ?, length(?)) = ? | [I32(0), Text("it's"), Text("it's"), I32(1), Text("a"), Text("a")] | [] false
+97 Postgres OK DELETE FROM "posts" WHERE left((NOT "a"."b.c"."c""d") >= (right("t"."c""d" IS NULL, length($1)) = $2) OVER (PARTITION BY "we""ird"."title"), length($3)) = $4 | [Text("it's"), Text("it's"), Text("a"), Text("a")] | [] false
+98 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+98 Postgres OK DELETE FROM "a"."b.c" WHERE CAST($1 AS INTEGER) OVER (PARTITION BY (MIN(right(SUM(CAST($2 AS integer[])), length($3)) = $4) <= (CASE WHEN (((FALSE) BETWEEN $5 AND "s"."t"."c""d") && UPPER("posts"."n")) THEN strpos(NOT "users"."n", $6) > $7 WHEN ("a"."b.c"."id") THEN $8 = ANY("__k91") END)), ((left(UPPER(CAST($9 AS text[]) OR (FALSE)), length($10)) = $11) | CAST(((NOT (FALSE)) BETWEEN "a"."b.c"."id" AND (CAST($12 AS double precision[]) >= "t"."c""d")) AS TEXT)) ORDER BY length("posts"."n") ASC, (~(~((TRUE) && (*) FILTER (WHERE CASE $13 WHEN CAST($14 AS integer[]) THEN "posts"."n" END)))) ASC NULLS FIRST) | [I64(2), Text("{1,2}"), Text("50%_"), Text("50%_"), Time(05:05:06), Text("50%_"), I32(0), Timestamp(2030-04-30T02:27:53Z), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("ü🦀"), Text("ü🦀"), Null(Text), I64(1002141996082552784), Text("{1,2}")] | [] false
+99 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+99 Postgres OK DELETE FROM "posts" WHERE CAST($1 AS boolean[]) IN ((CASE (CAST($2 AS text[]) IS NULL) WHEN (right("we""ird"."c""d", length($3)) = $4) THEN ("we""ird"."title" FILTER (WHERE $5)) WHEN ("t"."c""d" * $6) THEN (FALSE) END) ILIKE ("a"."b.c"."id" * "a"."b.c"."c""d" * "s"."t"."title")) | [Text("{}"), Null(Text), Text("50%_"), Text("50%_"), Text("a"), I16(27382)] | [] false

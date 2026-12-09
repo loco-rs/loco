@@ -5,11 +5,14 @@
 //! string), loco-orm's is Rust's (`name: None`, a `Some(..)` wrapper), so the ports state what the Rails
 //! regexp means for the Rust text as the pattern; the oracle supplies the polarity and the counts.
 //! The marshal row is `na(R09)`.
+use crate::models::{
+    FilteredAccount as AdminAccount, FilteredAuthUser as User, FilteredUser as AdminUser,
+    UnfilteredAccount,
+};
 use loco_orm::filter::set_default;
 use loco_orm::{AttrFilter, Model};
 use loco_orm_conformance::fixtures::admin__users;
 use loco_orm_conformance::prelude::*;
-use crate::models::{FilteredAccount as AdminAccount, FilteredAuthUser as User, FilteredUser as AdminUser, UnfilteredAccount};
 
 /// `fixtures :"admin/users", :"admin/accounts"`.
 const FIXTURES: &[&str] = &["admin/users", "admin/accounts"];
@@ -100,7 +103,10 @@ async fn filter_attributes__test_proc_filter_attributes_are_accepted() {
     // `lambda { |key, value| value.reverse! if key == "name" }`: a typed rewrite of the shown text.
     let _default = set_default([AttrFilter::rewrite::<AdminAccount>(|column, text| {
         if column.name() == "name" {
-            format!("{:?}", text.trim_matches('"').chars().rev().collect::<String>())
+            format!(
+                "{:?}",
+                text.trim_matches('"').chars().rev().collect::<String>()
+            )
         } else {
             text
         }

@@ -61,8 +61,14 @@ async fn base__test_ignored_columns_are_not_present_in_columns_hash() {
 async fn base__test_ignored_columns_are_stored_as_an_array_of_string() {
     let _cx = Cx::new(&[]).await;
     // `Developer.ignored_columns = [:first_name, :last_name]` reads back as strings.
-    check("L1862", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
-    check("L1863", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
+    check(
+        "L1862",
+        &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec(),
+    );
+    check(
+        "L1863",
+        &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec(),
+    );
 }
 
 #[tokio::test]

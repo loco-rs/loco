@@ -247,7 +247,7 @@ area = "transactions"
 ruby = "test_break_from_transaction_commits"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "transactions__test_throw_from_transaction_commits"
@@ -266,7 +266,7 @@ area = "transactions"
 ruby = "test_return_from_transaction_commits"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "transactions__test_number_of_transactions_in_commit"
@@ -336,7 +336,9 @@ area = "transactions"
 ruby = "test_transaction_state_is_cleared_when_record_is_persisted"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure"

@@ -10,9 +10,18 @@ use loco_orm_conformance::schema::t::Topic;
 async fn relations__test_finding_with_arel_order() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topics = Topic::query().order_by(Topic::id.asc()).all(&tx).await.unwrap();
+    let topics = Topic::query()
+        .order_by(Topic::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L281", &topics.len());
-    let first = Topic::query().order_by(Topic::id.asc()).first(&tx).await.unwrap().unwrap();
+    let first = Topic::query()
+        .order_by(Topic::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L282", &first.title);
 }
 
@@ -34,6 +43,11 @@ async fn relations__test_reverse_arel_order_with_function() {
 async fn relations__test_finding_last_with_arel_order() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let last = Topic::query().order_by(Topic::id.asc()).last(&tx).await.unwrap().unwrap();
+    let last = Topic::query()
+        .order_by(Topic::id.asc())
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L425", &last.title);
 }

@@ -136,7 +136,7 @@ area = "associations"
 ruby = "test_left_outer_joins_with_arel_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_join_conditions_added_to_join_clause"

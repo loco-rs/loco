@@ -10,7 +10,7 @@
 //! `Proc` that stands for the block).
 
 use loco_orm::migrate::{
-    ColumnType, Deferral, DefaultValue, ForeignKeySpec, IndexSpec, OnDelete, RecordedOp, Schema,
+    ColumnType, DefaultValue, Deferral, ForeignKeySpec, IndexSpec, OnDelete, RecordedOp, Schema,
     TableSpec,
 };
 use serde_json::{json, Map, Value};
@@ -219,7 +219,11 @@ impl Rec {
             o.insert(":on_update".into(), opt_sym(action(a)));
         }
         if fk.if_exists {
-            let key = if adding { ":if_not_exists" } else { ":if_exists" };
+            let key = if adding {
+                ":if_not_exists"
+            } else {
+                ":if_exists"
+            };
             o.insert(key.into(), json!(true));
         }
         if !o.is_empty() {
@@ -296,9 +300,7 @@ impl Rec {
             RecordedOp::CreateSchema { name } => {
                 three("create_schema", vec![json!(name)], Value::Null)
             }
-            RecordedOp::DropSchema { name } => {
-                three("drop_schema", vec![json!(name)], Value::Null)
-            }
+            RecordedOp::DropSchema { name } => three("drop_schema", vec![json!(name)], Value::Null),
             RecordedOp::RenameIndex { table, from, to } => two(
                 "rename_index",
                 vec![self.n(table), self.n(from), self.n(to)],
@@ -308,7 +310,10 @@ impl Rec {
             }
             RecordedOp::RenameEnumValue { name, from, to } => two(
                 "rename_enum_value",
-                vec![self.n(name), json!({ ":from": self.n(from), ":to": self.n(to) })],
+                vec![
+                    self.n(name),
+                    json!({ ":from": self.n(from), ":to": self.n(to) }),
+                ],
             ),
             RecordedOp::RenameColumn { table, from, to } => two(
                 "rename_column",
@@ -321,7 +326,9 @@ impl Rec {
                 ..
             } => {
                 let skip = match op {
-                    RecordedOp::AddColumn { if_not_exists, .. } => (*if_not_exists, ":if_not_exists"),
+                    RecordedOp::AddColumn { if_not_exists, .. } => {
+                        (*if_not_exists, ":if_not_exists")
+                    }
                     RecordedOp::RemoveColumn { if_exists, .. } => (*if_exists, ":if_exists"),
                     _ => (false, ""),
                 };
