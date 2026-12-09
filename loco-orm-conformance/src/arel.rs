@@ -48,6 +48,7 @@ pub struct Product {
     pub price: Option<Decimal>,
     pub tags: Option<Vec<String>>,
     pub metadata: Option<Json<serde_json::Value>>,
+    pub bitmap: Option<i64>,
 }
 crate::ser_model!(Product);
 

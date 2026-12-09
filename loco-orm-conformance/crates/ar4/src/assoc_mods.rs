@@ -47,3 +47,25 @@ pub mod sr;
 /// Unit AG (D416): models whose hooks build children (`src/ar/assoc/bk.rs`).
 #[path = "../../../src/ar/assoc/bk.rs"]
 pub mod bk;
+/// Unit QR (D449): nested preloads under a polymorphic reference (`src/ar/assoc/mp.rs`).
+#[path = "../../../src/ar/assoc/mp.rs"]
+pub mod mp;
+/// Unit QR (D449c): rows that already carry loaded levels (`src/ar/assoc/pl.rs`).
+#[path = "../../../src/ar/assoc/pl.rs"]
+pub mod pl;
+
+/// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
+#[path = "../../../src/ar/assoc/cb.rs"]
+pub mod cb;
+
+/// Unit MG (D458): scopes that narrow the select list (`src/ar/assoc/mg.rs`).
+#[path = "../../../src/ar/assoc/mg.rs"]
+pub mod mg;
+
+/// Unit PY (D530): polymorphic change tracking and a column type hook (`src/ar/assoc/py.rs`).
+#[path = "../../../src/ar/assoc/py.rs"]
+pub mod py;
+
+/// Unit EA (D525-D529): aliased eager loads and association grouping (`src/ar/assoc/ea.rs`).
+#[path = "../../../src/ar/assoc/ea.rs"]
+pub mod ea;

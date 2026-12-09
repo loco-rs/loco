@@ -4,6 +4,7 @@
 use loco_orm_conformance::ar::inc::{
     InReader, PostWithIncludesDefaultScope, PostWithPreloadDefaultScope,
 };
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::oracle::known_gap;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -58,11 +59,19 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
 
 #[tokio::test]
 async fn relations__test_create_with_nested_attributes() {
-    if known_gap(OracleDialect::Sqlite, "create-with-nested-attributes")
-        || known_gap(OracleDialect::Postgres, "create-with-nested-attributes")
-    {
-        return;
-    }
+    // `Developer.where(name: "Aaron").create_with(projects_attributes: [{ name: "p1" }]).create!`.
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let before = CwProject::query().count(&tx).await.unwrap();
+    let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
+    CwDeveloper::query()
+        .filter(CwDeveloper::name.eq("Aaron"))
+        .create_with_nested(CwDeveloper::projects, params)
+        .create(CwDeveloper::new(), &tx)
+        .await
+        .unwrap();
+    let after = CwProject::query().count(&tx).await.unwrap();
+    check("L1755/1:assert_equal", &(after - before));
 }
 
 #[tokio::test]

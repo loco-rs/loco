@@ -550,7 +550,8 @@ ruby = "test_nested_has_many_through_with_conditions_on_source_associations"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+decision = "D448"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "ah:was:association-scope"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload"
@@ -602,9 +603,9 @@ area = "associations"
 ruby = "test_nested_has_many_through_should_not_be_autosaved"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D209"
-tags = ["was:na(R18)", "au:was:deferred(autosave)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "au:was:deferred(autosave)", "was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_polymorphic_has_many_through_when_through_association_has_not_loaded"

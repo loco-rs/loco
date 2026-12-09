@@ -15,6 +15,48 @@
 
 use loco_orm::prelude::*;
 
+// ---- `Post#people_with_callbacks` log (post.rb `log(:added, :before, reader.first_name)`) ----
+
+static PWC_LOG: std::sync::Mutex<Vec<(&'static str, &'static str, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// `Post.reset_log`.
+pub fn reset_pwc_log() {
+    PWC_LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+}
+
+/// `Post.log`.
+pub fn pwc_log() -> Vec<(&'static str, &'static str, String)> {
+    PWC_LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+}
+
+fn pwc(what: &'static str, when: &'static str, person: loco_orm::Member<'_, Person>) {
+    let name = match person {
+        loco_orm::Member::New(values) => values.get(Person::first_name),
+        loco_orm::Member::Stored(row) => Some(row.first_name.clone()),
+    };
+    PWC_LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push((what, when, name.unwrap_or_default()));
+}
+fn pwc_before_add(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
+    pwc("added", "before", p);
+    Ok(())
+}
+fn pwc_after_add(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
+    pwc("added", "after", p);
+    Ok(())
+}
+fn pwc_before_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
+    pwc("removed", "before", p);
+    Ok(())
+}
+fn pwc_after_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
+    pwc("removed", "after", p);
+    Ok(())
+}
+
 // ---- authors, posts, comments, categories --------------------------------------------
 
 /// `Author` (`author.rb`): `posts`, `comments through posts`, `categorizations`,
@@ -54,6 +96,9 @@ crate::ser_model!(AuthorFavorite);
 #[has_many(categorizations: Categorization, foreign_key = post_id)]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person)]
+#[has_many(people_with_callbacks: Person, through = readers, source = person,
+    before_add = pwc_before_add, after_add = pwc_after_add,
+    before_remove = pwc_before_remove, after_remove = pwc_after_remove)]
 #[has_many(single_people: Person, through = readers, source = person)]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]

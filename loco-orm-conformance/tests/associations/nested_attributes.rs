@@ -9,6 +9,7 @@
 //! nested attributes on `has_and_belongs_to_many` wait for H1.
 use loco_orm::load::inverse_of;
 use loco_orm_conformance::ar::assoc::n2::*;
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrChapterParams};
 use loco_orm_conformance::ar::hc;
 use loco_orm_conformance::ar::na;
 use loco_orm_conformance::mig::Sym;
@@ -1534,22 +1535,59 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
 #[tokio::test]
 async fn nested_attributes__test_should_not_create_duplicates_with_create_with() {
     // `Human.create_with(interests_attributes: [..]).find_or_create_by!(name: ..)`: the nested
-    // params ride on the relation's create shape; a relation holds columns, not a graph.
-    if gap("create-with-nested-attributes") {
-        return;
-    }
-    unreachable!("known gap: create-with-nested-attributes");
+    // params ride on the scoped create (`Query::create_with_nested`); a hit creates nothing.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = na::Interest::query().count(&tx).await.unwrap();
+    let params: Vec<na::InterestParams> =
+        serde_json::from_str(r#"[{"topic": "Pirate king"}]"#).unwrap();
+    na::Human::query()
+        .create_with_nested(na::Human::interests, params)
+        .find_or_create_by(
+            na::Human::name.eq("Monkey D. Luffy"),
+            na::Human::new().name("Monkey D. Luffy"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let after = na::Interest::query().count(&tx).await.unwrap();
+    check("L231/1:assert_equal", &(after - before));
 }
 
 #[tokio::test]
 async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() {
-    // `Cpk::Book.chapters` is a has_many over the composite foreign key `(author_id, book_id)`.
-    // Gap: `nested_key` (write/nested.rs) coerces scalar string ids only, not a composite
-    // `["1","2"]` key, and `CrBook::chapters` has no nested declaration.
-    if gap("ids-writer-string-keys") {
-        return;
-    }
-    unreachable!("known gap: ids-writer-string-keys");
+    // `Cpk::Book.chapters` is a has_many over the composite foreign key `(author_id, book_id)`;
+    // the nested `id` arrives as the strings `["1", "3"]` and is parsed onto the key's own types.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let params: NestedMany<CrChapterParams> =
+        serde_json::from_str(r#"{"id": ["1", "3"], "title": "New title"}"#).unwrap();
+    // Rails' recorded window holds the two creates as well: 2 inserts, the read of the named
+    // chapter by its composite key, and its one update.
+    let (book, sql) = capture(async {
+        let book = CrBook::new()
+            .author_id(Id::new(1))
+            .id(2)
+            .shop_id(3)
+            .create(&tx)
+            .await
+            .unwrap();
+        book.assoc(CrBook::chapters)
+            .create(CrChapter::new().author_id(Id::new(1)).id(3).title("Title"), &tx)
+            .await
+            .unwrap();
+        Graph::of(&book)
+            .nested(CrBook::chapters, params)
+            .save(&tx)
+            .await
+            .unwrap();
+        book
+    })
+    .await;
+    check("L244", &(sql.statements.len() as i64));
+    let chapters = book.related(CrBook::chapters).all(&tx).await.unwrap();
+    check("L247", &(chapters.len() as i64));
+    check("L248", &chapters[0].title);
 }
 
 #[tokio::test]
@@ -1712,16 +1750,6 @@ async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single
         "L991",
         &hc::Parrot::find(parrot.id, &tx).await.unwrap().name,
     );
-}
-
-#[tokio::test]
-async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_queries() {
-    // `ship.parts.build(..)` and `ship.treasures.build(looter: part)` hold the same unsaved
-    // part twice (ship -> part -> treasure -> part); a `Graph` is a tree.
-    if gap("circular-graph-save") {
-        return;
-    }
-    unreachable!("known gap: circular-graph-save");
 }
 
 /// What `Graph::save` answered when it failed validation: the attribute of each error, once,

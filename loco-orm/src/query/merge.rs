@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{Clause, Query};
+use super::{Clause, Query, Select};
 use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
@@ -233,6 +233,10 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     if other.offset.is_some() {
         ast.offset = other.offset;
     }
+    // Rails `readonly!(other.readonly_value) unless other.readonly_value.nil?`.
+    if other.readonly.is_some() {
+        ast.readonly = other.readonly;
+    }
     ast.distinct |= other.distinct;
     ast.skip_cache |= other.skip_cache;
     if ast.lock.is_none() {
@@ -379,6 +383,33 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// [`merge_joined`](Self::merge_joined) that keeps the other query's loads, nested under
+    /// the relation that joins it: `Comment::query().join(Comment::post)
+    /// .merge_joined_loading(Comment::post, Post::query().with(Post::readers))` loads
+    /// `comment.post.readers` (Rails: `Comment.joins(:post).merge(Post.preload(:readers))`).
+    pub fn merge_joined_loading<R, S2, L2, I>(
+        mut self,
+        _relation: R,
+        other: Query<R::Target, S2, L2>,
+    ) -> Query<M, S, (crate::load::Include<R, L2>, L)>
+    where
+        R: crate::load::Relation<Source = M>,
+        R::Target: Model + Within<S, I>,
+        L2: crate::load::LoadSet<R::Target>,
+    {
+        let loads = other.loads;
+        merge_ast(&mut self.ast, other.ast);
+        Query {
+            ast: self.ast,
+            loads: (
+                crate::load::Include::<R, ()>::new().with_loads(loads),
+                self.loads,
+            ),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Merge only the emptiness of a query over any model: when `other` matches nothing
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]
@@ -452,5 +483,23 @@ impl<M: Model, S, L> Query<M, S, L> {
         combine_checked(self, &other.ast, "or", |ast, other| {
             or_into(ast, other);
         })
+    }
+}
+
+impl<S, T: 'static> Select<S, T> {
+    /// Merge another projection into this one (Rails `posts.merge(comments.select(:body))`,
+    /// D458): `other`'s conditions, joins and order are merged as [`Query::merge`] does, and its
+    /// select list is appended to this one. A row is the pair of both projections' rows.
+    pub fn merge_select<S2, T2: 'static>(mut self, other: Select<S2, T2>) -> Select<S, (T, T2)> {
+        let mut other_ast = other.ast;
+        let columns = std::mem::take(&mut other_ast.columns);
+        merge_ast(&mut self.ast, other_ast);
+        self.ast.columns.extend(columns);
+        let (left, right) = (self.decode, other.decode);
+        Select {
+            ast: self.ast,
+            decode: std::sync::Arc::new(move |row, index| Ok((left(row, index)?, right(row, index)?))),
+            _marker: PhantomData,
+        }
     }
 }

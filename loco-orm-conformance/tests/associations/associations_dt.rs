@@ -1,6 +1,8 @@
 //! Unit DT (D235): polymorphic and inverse remainders of the associations area.
 use loco_orm_conformance::ar::dt::{DtCar, DtWheel};
-use crate::common::gap;
+use loco_orm_conformance::fixtures::{members, sponsors};
+use loco_orm_conformance::ser::record;
+
 use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
@@ -39,9 +41,42 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
 /// next to `belongs_to :sponsorable, polymorphic: true`: two association names over the same two columns.
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_foreign_type() {
-    // Rails L1411: `sponsor.thing = other` moves what `sponsor.sponsorable` reads (GAPS-PP polymorphic-alias)
-    if gap("polymorphic-alias") {
-        return;
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorableRecord, AgThing, AgThingRecord};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(&["sponsors", "members"]).await;
+    let tx = cx.tx().await;
+    let load = |tx| async move {
+        AgSponsor::query()
+            .with(AgSponsor::sponsorable)
+            .with(AgSponsor::thing)
+            .filter(AgSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
+            .first(tx)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let sponsor = load(&tx).await;
+    macro_rules! read {
+        ($sponsor:expr) => {{
+            let sponsorable = match $sponsor.sponsorable() {
+                Some(AgSponsorableRecord::AhMember(m)) => record(m),
+                None => unreachable!("sponsorable is set"),
+            };
+            let thing = match $sponsor.thing() {
+                Some(AgThingRecord::AhMember(m)) => record(m),
+                None => unreachable!("thing is set"),
+            };
+            (sponsorable, thing)
+        }};
     }
-    unreachable!("known gap: polymorphic-alias");
+    let (sponsorable, thing) = read!(sponsor);
+    check("L1416", &sponsorable);
+    check("L1417", &thing);
+    // `sponsor.thing = other`: the alias writes the pair `sponsorable` reads
+    let other = AhMember::find(members::SOME_OTHER_GUY, &tx).await.unwrap();
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id)).change().thing(AgThing::AhMember(other.id)).update_all(&tx).await.unwrap();
+    let sponsor = load(&tx).await;
+    let (sponsorable, thing) = read!(sponsor);
+    check("L1421", &sponsorable);
+    check("L1422", &thing);
 }

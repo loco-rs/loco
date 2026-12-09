@@ -861,7 +861,7 @@ method at run time; a Rust associated function already is one.
 
 A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::unscope_loads()` drop it, and a default scope may join through `requery` (D246). Soft delete is built in (§6.7).
 
-Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
+Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, the base's `sti(column = type_, default = Kind::A)` is the kind a create starts with when it names none (Rails' `inheritance_column` default, D455), `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
 
 Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending(Module)` is a pattern, not an API: a trait the application implements for `Query<M, S, L>`. A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
@@ -2386,7 +2386,7 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
 -> Option<Duration>` (time spent taking a pooled connection, measured when a hook listens, `None` on a held
 connection). `Db::on_instantiation(Fn(&InstantiationEvent))` is `instantiation.active_record`: `model()`
-and `record_count()` per result set (an eager-load JOIN counts every joined row). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
+and `record_count()` per non-empty result set (an eager-load JOIN counts every joined row; an empty one publishes nothing, as in Rails). `Model::counter_cache_columns()` lists the count columns the model's active `has_many(.., counter_cache = col)` keep (Rails `counter_cache_column?`, D450). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
 like the `no_touching` guards): nothing is ambient.
 
 **Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
@@ -2397,6 +2397,7 @@ reports `Started { id, kind }` when a transaction or savepoint materializes (its
 started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as an `AssociationUse` to
 `Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
 `Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
+`assoc(Rel).build_on(new, &db)` (has_one, belongs_to; D540) is `build` that first reports `MethodKind::Build` (`build_<name>`).
 `StatementEvent::transaction() -> Option<u64>` (D395, Rails `payload[:transaction]`) is the `id` of the
 `Started` event of the innermost open block (a savepoint that restarted its parent reports the parent's id),
 `None` outside a transaction; it is filled only while an `on_transaction` hook is registered.
@@ -3175,7 +3176,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `insert` without validations or callbacks | `insert`, `insert_only` | shipped | one row, the values as given, no callbacks; `insert_only` skips the read-back |
 | `insert_all returning: [:id]` | `Post::insert_many(rows).returning_keys(&db)` | shipped | keys in row order |
 | `create_with` / `scope.create_with(..)` | `rel.create_with(new, join, &db)`, `q.create_with(..)` | shipped | the scope's values seed the new row |
-| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as` | shipped | rows of one table read as a sibling model (D131) |
+| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as`, `becomes_as_changes` | shipped | rows of one table read as a sibling model (D131); `becomes_as_changes` keeps the discriminator change pending (D445) |
 | `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
 | `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |
@@ -3507,3 +3508,16 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 ### 4.9.2 Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_write_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.
+
+Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
+
+Scoped nested create (D495): `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
+`Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §169): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
+`Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.
+- Polymorphic change tracking (D530, guide §162): `change.morph_changed(Model::field)` and `saved.morph_previously_changed(Model::field)` answer Rails' `author_changed?` / `author_previously_changed?` over a `#[morph_to]` field's key and kind columns.
+`Query::reads_alias::<A>()` (EA, D525, guide §161) declares that the statement reads an auto-aliased second visit of an eager-loaded table as the `alias!` handle `A`, so `A::col(..)` may filter and order on it; it adds no join and fails the query when no eager join of that table carries the alias.
+`Query::group_by_relation(relation, db)` (EA, D526, guide §161) groups by the foreign key of a `belongs_to` (every column of a composite key) and answers `Vec<(Target, i64)>`: the grouped `COUNT(*)`, then the target records the keys name (Rails `Model.group(:association).count`); a `through` relation is `Unsupported`.
+### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
+
+`group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
+Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).

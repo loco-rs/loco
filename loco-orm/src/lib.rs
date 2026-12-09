@@ -88,7 +88,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, OverRows, Row, Relation,
+    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Extending, LoadedRow, JoinSet, OverRows, Row, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
@@ -163,6 +163,7 @@ pub mod sql {
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of, concat, greatest, least,
         count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, null,
         rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
+        cube, grouping_sets, rollup, together, GroupingElement,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -185,16 +186,16 @@ pub mod __private {
     pub use crate::exec::{Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction};
     pub use crate::query::Lockable;
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns, morph_key_part, split_key, morph_in_query, morph_is, morph_none,
+        arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns, morph_key_part, split_key, split_key_owned, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
         Present, Text, Value,
     };
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
-        association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, load_by_column, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
-        decode_key, first_last, owner_only_last, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
-        Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
+        association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, load_by_keys_scoped, load_by_column, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
+        decode_key, first_last, link_scope_ast, owner_only_last, LinkScope, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyField, Load, LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, Under, UnderSet,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,
     };
@@ -209,7 +210,7 @@ pub mod __private {
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
+        CompositeKey, decode_nullable, decode_required, decode_key_at, named_nullable, named_required, Bind, DbEnum,
         DbFloatEnum, DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};

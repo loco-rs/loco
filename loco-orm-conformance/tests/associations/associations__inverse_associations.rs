@@ -15,7 +15,7 @@ use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
     reflection, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human, Interest, MixedCaseMonkey, Post, Room,
-    Sponsor, User,
+    Sponsor, User, AdminAccount,
 };
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
@@ -49,12 +49,11 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_should_
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_model_in_module(
 ) {
-    // `Admin::Account` / `Admin::User`: a reflection names its class by the struct, not by the
-    // module path, so the recorded `Admin::User` has no spelling here.
-    if gap("inverse-of-reflection-namespace") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-reflection-namespace");
+    // `Admin::Account` / `Admin::User` are the structs `AdminAccount` / `AdminUser`; `reflection`
+    // spells the module as Rails does.
+    let _cx = Cx::new(&[]).await;
+    check("L50", &has_inverse(AdminAccount::users));
+    check("L51", &reflection(inverse_of(AdminAccount::users)));
 }
 
 #[tokio::test]
@@ -224,11 +223,16 @@ async fn associations__inverse_associations__test_associations_with_no_inverse_o
 
 #[tokio::test]
 async fn associations__inverse_associations__test_this_inverse_stuff() {
-    // `Project.reflect_on_association(:lead_developer)`: a scoped has_one (GAPS-PP).
-    if gap("inverse-of-through") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-through");
+    use loco_orm_conformance::ar::assoc::sx::{SxFirm, SxLeadDeveloper, SxProject};
+    let cx = Cx::new(&["companies", "developers", "projects"]).await;
+    let tx = cx.tx().await;
+    let firm = SxFirm::new().name("Adequate Holdings").create(&tx).await.unwrap();
+    SxProject::new().name("Project 1").firm_id(firm.id).create(&tx).await.unwrap();
+    SxLeadDeveloper::new().name("Gorbypuff").firm_id(firm.id).create(&tx).await.unwrap();
+    let new_project = SxProject::query().order_by(SxProject::id.desc()).first(&tx).await.unwrap().unwrap();
+    check("L319", &inverse_of(SxProject::lead_developer).is_some());
+    let lead = new_project.related(SxProject::lead_developer).first(&tx).await.unwrap();
+    check("L320", &lead.is_some());
 }
 
 // ---- InverseHasOneTests -------------------------------------------------------------------
@@ -421,17 +425,6 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
 }
 
 // ---- rows whose subject has no counterpart yet (GAPS-PP) ----
-
-#[tokio::test]
-async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
-) {
-    // Rails asserts only `book.association(:order).loaded?` after `author.save!` (the in-memory
-    // target state); the keys the save writes are ported in `belongs_to` L397-L398.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
 
 #[tokio::test]
 async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2(

@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::assoc::r5::RDeveloper;
 use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
 use loco_orm_conformance::models::Developer;
@@ -16,7 +17,6 @@ const JOIN_FIXTURES: &[&str] = &["developers", "projects", "developers_projects"
 fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
-
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
@@ -62,18 +62,18 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_nested_attributes() {
-    if gap("create-with-nested") {
-        return;
-    }
-    unreachable!("known gap: create-with-nested");
-}
-
-#[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
-    if gap("touch-default-scope") {
-        return;
-    }
-    unreachable!("known gap: touch-default-scope");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.create_with(projects_attributes: [{ name: "p1" }]).scoping { Developer.create!(name: "Aaron") }`.
+    let before = CwProject::query().count(&tx).await.unwrap();
+    let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
+    CwDeveloper::query()
+        .create_with_nested(CwDeveloper::projects, params)
+        .create(CwDeveloper::new().name("Aaron"), &tx)
+        .await
+        .unwrap();
+    let after = CwProject::query().count(&tx).await.unwrap();
+    check("L558/1:assert_equal", &(after - before));
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------

@@ -1597,10 +1597,21 @@ GAPS-PP L34 `no-touch` (with `returning-keys`, `schema-qualified-table`) was sta
 
 GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the named rows ported or na). Widened by the coordinator to every D413-audit STALE-CLOSE row still in GAPS-PP: 197 defining rows deleted (history rows stay), 11 slugs kept as doubtful. One line per deleted row and the kept list: `research/orm-eval/state/decisions/D438.md`.
 - D440: composite-FK belongs_to writers probed; already ported (H3), GAPS-PP `association-writers` row deleted, no code change. D438b: 4 more stale GAPS-PP rows deleted (`polymorphic-writer`, `create-many`, `replace-failure`, `autosave`). See decisions/D440.md, D438.md.
+- D447: `morph-target-primary-key` ported (no new attribute; L1473 SQL not compared, morph pair column order). Rest of the morph group awaits an API decision. See decisions/D447.md.
+- D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
+- D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
+- D447 item 2: a morph id column shared with an ordinary model field (`morph-shared-constraint`), `test_polymorphic_belongs_to_uses_parent_query_constraints` ported, GAPS-PP row narrowed. See decisions/D447.md.
+- D510: `polymorphic-record-attachment` ported (stored morph parent now linked by `belongs_to_morph`), GAPS-PP row deleted. See decisions/D510.md.
+- D511: `morph-second-relation` ported: `#[morph_to(.., scope = fn)]` applies a typed `fn(Query<T>) -> Query<T>` to the load of each target; an alias over the same columns gives the second relation. GAPS-PP row deleted. See decisions/D511.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
+| D461 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D461.md |
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+
+## D448
+
+See `research/orm-eval/state/decisions/D448.md` (AH): a preload of an owner-dependent scope (`scope_with`) reads one statement per distinct owner scope, also when the scoped relation is the first link of a `through` (3 statements, Rails' count); no new grammar. associations_test L945, L974, L995 ported; `eager_load`/`join`/`exists` of such a relation refuse with Rails' ArgumentError text.
 | D452 | coord | Push cadence (owner, 2026-12-09): push the base after a merge batch whose items each have a unit's green targeted verify plus a clean coordinator cargo check and manifest lint; the full base verify (V0-V4) runs every ~3 h and is the KPI/status record. A full-verify failure is fixed forward on the branch. | — |
 ## D452
 
@@ -1608,11 +1619,31 @@ Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a fu
 
 ## D480
 
+| D453 | coord | 25 typed-only divergence rows (OPEN-RANKED 3.1) marked na(R17): a record is a value, an association is a query; stub tests removed | decisions/D453.md |
+## D453
+
+Owner/coordinator ruling: the OPEN-RANKED.md section 3.1 rows assert an in-memory association target, collection proxy, mutable callback chain or attribute writer, which loco-orm does not have by design (SPEC 1.1). 25 rows are marked `na(R17)` and their stub tests removed; `destroy-returns-false` is left for BE to check against D407, and 9 rows whose tests are real ported checks stay as they are. See `research/orm-eval/state/decisions/D453.md`.
+
+| D454 | coord | Owner exclusions (OPEN-RANKED 4): 7 STI rows na(R05), 6 raw SQL / string join rows na(R03), 1 destroy_async row na(R13), 1 timing row na(R17); stub tests removed | decisions/D454.md |
+| D457 | coord | Fast loop: units verify only touched bins, report GREEN per slug without re-merging the base, start the next slug without waiting; coordinator merges and runs post-merge checks. Three new units MG (D458), CW (D459), CB (D460) split off AG/QR/BE queues | - |
+| D466 | coord | order_values (merging_test L281/L286) ruled na under D118/D247: both rows assert raw order-fragment text; Loco has no raw order term by design. Also: per-unit D ranges (SR D470-474, AH D475-479, IN D480-484, QR D464/D485-489, MG D490-494, CW D495-499, CB D500-504, BE D505-509, AG D510-514) | decision |
+## D454
+
+Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with their specific reason, not R17: STI (R05), raw SQL and string-join text (R03), async queueing (R13) and the wall-clock timing row (R17, no oracle value). 15 rows across 10 slugs, their stub tests removed, GAPS-PP rows closed; `cache-key-raw-select` (D443) and `async-load` (D406) were already done. See `research/orm-eval/state/decisions/D454.md`.
+
+## D457
+Owner asked for half the remaining time. Two changes. (1) Unit loop: per slug, failing test, implement, `verify.sh unit --through V4 --only <bins>`, push, GREEN, next slug at once; no base re-merge and re-verify on the unit (the coordinator merges and runs the post-merge checks, D452); doc tests only when docs change. (2) Three more Sonnet units on disjoint lanes: MG takes the query.rs merge/select/eager slugs from QR, CW the create_with/Built/touch slugs from AG, CB the association-callback and attribute-type slugs from BE. Guide sections 158-160.
+| D462 | SR | composite-key-large-to-sql closed: the 1500-key `to_sql` text is checked through `check_relation_sql`; no ORM change | decisions/D462.md |
+| D463 | SR | harness-schema-computers_developers closed (join row inserted, full Computer model, star-vs-columns entries); order_values candidate; fixture-date-postgres skipped (protected fixtures); D462 gains a redundant-parentheses entry | decisions/D463.md |
 IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_test.rb:36 test_extension_with_scopes` ported. An extension that must reach a scoped relation (`offset(1)`, a named scope) is a trait implemented for the relation's `Query` (`CommentsQueryExtension` for `Query<F1Comment, F1Comment, ()>`), as `NamedExtension` already is; the proxy trait covers the unscoped call. The `association-extensions` gap row is removed.
 
+## D466
+
+Coordinator ruling: `order_values` (merging_test L281, L286) asserts `order_values == ["title LIKE '%suffix'"]`, the text of a raw SQL order fragment. D118/D247 exclude raw string order terms by design, so these rows are na, not a missing feature (D205 does not apply: the feature is excluded, not absent). D-number collisions between parallel units (D462 used by SR and IN; IN renumbered to D480) are prevented by per-unit ranges listed in the row.
 ## D481
 
 IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_association_collection_method_missing_scoping_not_readonly` ported. A class method or scope reached through an association (`developer.projects.all_as_method`) is a trait implemented for the model's `Query` (`ProjectAllAs`, `CommentAllAs`), so it follows the relation. The not-readonly refutation is a type fact: a row read through a relation is a `Model`, a read-only row is `Readonly<T>`. The gap row is removed.
+| D470 | SR | deprecated-new-record-relation closed: a create shape without the link's key reads `fk IS NULL AND 1=0` (Rails' owner-less relation); no new public API | decisions/D470.md |
 
 ## D482
 
@@ -1621,19 +1652,56 @@ IN queue slug 3 prerequisite: oracle `[exceptions]` maps `OopsError` (comment.rb
 ## D483
 
 IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_with_default_scope` and `named_scoping_test.rb:600 test_model_class_should_respond_to_extending` ported. An extension that replaces an inherent method (`destroy_all`) cannot be a trait, so `extending(OopsExtension)` returns a wrapper relation (`OopsRelation`) whose own `destroy_all` is the override and which answers `Error::Configuration` for the raised `OopsError` (mapping D482). The gap row is removed.
+| D471 | SR | collection-for-new-record-owner-cpk closed: a composite owner-less relation binds the set key columns and IS NULLs the rest (`author_id = 1 AND book_id IS NULL AND (1=0)`); no new public API | decisions/D471.md |
 
 ## D484
 
 IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_extend_affects_nested_attributes` ported (D205: built, not kept as a closed gap). The association extension is a typed trait (`PostTreasuresExtension::build`) on the nested params type of a `SuperPirate` model (`has_many treasures, as: looter, nested`); it merges its defaults under the given attributes before they become the nested params, so the saved child carries `from extension`. The gap row is removed.
+| D472 | SR | association-scope-limit closed: gate was stale (scopes carry limit since K1); `Project.limited_developers` declared and `test_find_with_merged_options` ported; no new public API | decisions/D472.md |
+| D473 | SR | habtm-join-alias-name kept as a candidate with a written reason: needs a typed handle for the habtm link alias in a filter plus a raw group, both only to spell a generated alias by string (D214: no string table names) | decisions/D473.md |
+| D540 | `assoc(..).build_on(new, &db)` on has_one / belongs_to reports `MethodKind::Build` then builds; `deprecated-build` closed, 2 rows ported (HP) | `build` is a pure value with no handle to report to. See decisions/D540.md |
+| D541 | `inverse-of` closed: the existing planner already groups two `belongs_to` preloads over one table into one statement; stale gap call removed, no code change (HP) | `Plan` merges by `SelectAst` shape and unions keys; accessors read loaded rows | `decisions/D541.md` |
+| D550 | coord | habtm-join-alias-name (habtm test_join_table_alias, test_join_with_group) ruled na(R03) under D118/D247/D214: both only spell a generated join alias by string in a filter and a raw group | decision |
+| D551 | coord | touch-relation destroyed-parent row (belongs_to test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent) ruled na(R17): Rails skips the touch because it holds the parent in memory as destroyed; loco-orm destroy consumes the record by value, so no destroyed parent is held (D433 precedent) | decision |
+| D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
+| D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
+| D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
+| D575 | coord | n/a re-triage of feature-reason rows (R01 lazy load 50, R02 dynamic finder 48, R05 STI 7, R08 implicit tx 5, R10 schema reflection 34, R11 attribute API/serialized/store 71, R13 instrumentation/explain/cache/async 34, R18 autosave/nested 10): many were ruled before the feature landed. Under D205 a row whose feature now exists is not n/a. SR re-checks each against the current API; where a typed form exists the row flips to port with a passing test, citing the original D id; otherwise it stays. Units propose, coordinator rules. Root cause of the flattening curve: the port pool was nearly drained (~70 real rows left), while 2621 in-scope n/a rows were never revisited | decision |
 
 ## D515
 
+IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_load_has_many` ported with the existing `Query::load_async` (D130/D235), as the has_one and belongs_to ports do: `firm.related(clients).order_by(id).load_async(db)`, read twice (second read: no statement), and the statement subscriber sees one SELECT whose `is_async()` is true. `async_load_target` is the relation's `load_async`; no new API. The gap row is removed.
+
+## D550
+
+Coordinator ruling: the habtm rows `test_join_table_alias` and `test_join_with_group` assert the generated alias `developers_projects_projects_join` / `developers_projects_2` by writing it as a string, in a string condition and a raw `group`. D214 rules out string table names and D118/D247 rule out raw string terms, so the subject of both tests is excluded by design: na(R03), not a missing feature (D205 does not apply). SR's D473 written reason is superseded. The two gap tests and the GAPS-PP row are removed.
+
+## D551
+
+Coordinator ruling: belongs_to_associations_test.rb:887 `test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent` to na(R17). Rails sends no parent `UPDATE` only because the in-memory parent object is already `destroyed?`. In loco-orm a destroy takes the record by value, so no record can be held as destroyed, and the touch has no in-memory state to consult; matching the statement count would need an extra parent read that Rails does not send. This is an intentional divergence from the record-identity model (as D433 for touch-statement-count), not a missing feature. Raised by unit BE.
+| D535 | SX | `Query::filter_link` filters a joined link of a through relation (through-table-condition closed) | decisions/D535.md |
+| D536 | SX | `inverse_of` accepted on through relations via `InfoInverseOf` (inverse-of-through closed) | decisions/D536.md |
+| D474 | SR | relation-primary-key closed for the two eager polymorphic-writer tests (L1455, L1472) with no new API: compared SQL goes through the plain `schema::e::Essay` relation, the `with(writer)` read runs separately (Rails inverse-of sends no preload) | decisions/D474.md |
+| D520 | SR | relation-primary-key-through closed for nested_through `test_has_many_through_polymorphic_with_scope`: habtm categories, `Category#essays` (primary_key name, writer_type scope), `writer` belongs_to over authors.name, through scope name=Bob; no new API | decisions/D520.md |
+| D521 | SR | inverse-of-reflection-namespace closed with no new API: `AdminAccount`/`AdminUser` structs with explicit inverse_of, the conformance `reflection()` helper spells the `Admin` module prefix as `Admin::` for the recorded `active_record` (naming convention in src/, RelationInfo.model unchanged); L50/L51 compared. |
+| D522 | SR | set-ops (Arel intersect/except, 2 rows) ported with no new API: the builders already existed; equivalences star-vs-columns+redundant-parentheses+bind-vs-literal in sr.toml. |
 IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_load_has_many` ported with the existing `Query::load_async` (D130/D235), as the has_one and belongs_to ports do: `EgClient::query().filter(firm_id = 1).order_by(id).load_async(db)` (`MsClient` is too thin for Rails' Client record), read twice (second read: no statement), and the statement subscriber sees one SELECT whose `is_async()` is true. `async_load_target` is the relation's `load_async`; no new API. The gap row is removed.
 
 ## D516
 
 IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wait` now runs on SQLite. Two changes: (1) the harness gets `Cx::isolated_file` (opt-in SQLite file database with two connections; every other test keeps one in-memory connection), re-applied from the D405 attempt; (2) `TxOptions::deferred()` sends a plain `BEGIN` on SQLite where loco-orm otherwise sends `BEGIN IMMEDIATE` (the D405 finding: Rails' transactions are deferred, so the overlapping read-only transactions wait on each other only here). The port uses `transaction_with(TxOptions::new().deferred(), ..)`. The default stays `BEGIN IMMEDIATE`. The gap row is removed.
 
+## D458
+
+See `research/orm-eval/state/decisions/D458.md`.
+| D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
+| D530 | PY | polymorphic: `morph_changed` / `morph_previously_changed` over a `#[morph_to]` field (key or kind column changed); `test_tracking_polymorphic_changes` ported | decisions/D530.md |
+| D525 | EA | eager-load-alias-column ported: `Query::reads_alias::<A>()` names the auto-aliased second visit of a table in a filter/order (checked against the joins, no string alias); the limited-ids `DISTINCT` statement takes Rails' per-dialect shape (SQLite key only, Postgres `expr AS alias_N` before the key) | decisions/D525.md |
+| D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
+| D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
+| D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
+| D566 | AR | grouping-sets: `Node::Grouping`, `sql::{cube, rollup, grouping_sets, together}` for `group_by` (PostgreSQL; SQLite Unsupported) | decisions/D566.md |
 ## D517
 
 IN queue slug 7 `association-target-memory`, equivalences: `manifest/sql-equivalences.d/in.toml` gains two entries (`test_build_then_save_with_has_many_inverse` L381 and `..has_one_inverse` L390), reason `star-vs-columns+bind-vs-literal` from the closed list: Rails' recorded value is the unloaded relation `SELECT "people".* .. WHERE "readers"."post_id" = 2`; the port reads `post.related(people)` and sends the column list with a bind.
@@ -1645,3 +1713,4 @@ IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_
 ## D519
 
 IN queue slug 7 `association-target-memory`, design and first group (coordinator: build the 13 rows, D205): the pending-target slot is the existing `Graph` (`has_many`/`through` push a typed draft, `targets`/`attached` read it, `Attached::marked_for_destruction` is the flag); no hidden cache is added to a record. `first_or_initialize` is the lookup (`first`, nothing found) followed by `Graph::of(&owner).has_many(rel, draft)`; `test_first_or_initialize_adds_the_record_to_the_association` is ported that way (L2744 the count taken between lookup and draft, L2746 the draft's name). L2747 (the draft's whole attribute list: the owner key, the column defaults) is not checked: a draft has no typed read of the columns it does not set. Next groups: belongs_to `failing_create`, `marked_for_destruction`/nested, polymorphic has_one.
+| D527 | EA | eager-load-self-join closed: `eager_load` plus one `eager_load_as` per self-joined link under a limit over a has_many (no new API); L1020 limited-ids SQL compare waits on `oracle-join-alias-qualifier` | decisions/D527.md |

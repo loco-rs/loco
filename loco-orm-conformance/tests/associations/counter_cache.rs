@@ -1114,14 +1114,13 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
     touched(before, false, &tx).await;
 }
 
-/// `Person.counter_cache_column?("cars_count")`: a model does not list the count columns its
-/// children keep (`counter-cache-reflection`).
+/// `Person.counter_cache_column?("cars_count")` / `Car.counter_cache_column?("cars_count")`:
+/// `Model::counter_cache_columns()` lists the count columns a model keeps for its children.
 #[tokio::test]
 async fn counter_cache__test_counter_cache_column() {
-    if gap("counter-cache-reflection") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-reflection");
+    let _cx = Cx::new(&[]).await;
+    check("L473", &Person::counter_cache_columns().contains(&"cars_count"));
+    check("L474", &Car::counter_cache_columns().contains(&"cars_count"));
 }
 
 /// `counter_cache: { active: false }`: the column is kept (L482) but `size`, `count`, `empty?`,

@@ -115,14 +115,6 @@ async fn secure_token__test_token_on_callback() {
     check("L99", &present);
 }
 
-#[tokio::test]
-async fn secure_token__test_token_calls_the_setter_method() {
-    if gap("attribute-writer-override") {
-        return;
-    }
-    unreachable!("known gap: attribute-writer-override");
-}
-
 // ---- normalized_attribute_test.rb ----------------------------------------------------------
 
 const AIRCRAFT: &[&str] = &[];
@@ -656,22 +648,6 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 }
 
 #[tokio::test]
-async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
-async fn readonly__test_readonly_scoping() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
 async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
     use loco_orm_conformance::ar::assoc::hb::{CommentAllAs, ExtDeveloper, ExtPost, ProjectAllAs};
     // A row read through a relation is a plain model row: a read-only row would be a
@@ -724,7 +700,6 @@ async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     let after = invoice.reload(&tx).await.unwrap();
     check_instants("L84", Instants::NotEqual, time, stamp(after.updated_at));
 }
-
 
 #[tokio::test]
 async fn touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records()
