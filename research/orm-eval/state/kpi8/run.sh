@@ -31,7 +31,7 @@ git -C "$WT" reset -q --hard && git -C "$WT" checkout -q --detach "$BASE" && git
 if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/${KPI8_PATCHES:-patches}" | sed 's/\.patch$//')); fi
 rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
 # Debug info off: the link of ~120 test binaries is what makes a mutant slow.
-export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0   # incremental off: the conformance crate compile was OOM-killed with it on
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=${KPI8_INCR:-0}   # incremental off: the conformance crate compile was OOM-killed with it on
 
 first_fail() { # log -> "<test target>::<first failing test>" (or a TIMEOUT / panic marker)
   local f
@@ -138,6 +138,7 @@ for c in "${classes[@]}"; do
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 3 ]; then status=invalid; stage=loco-orm; ff="inconclusive: build did not finish"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
+  elif [ -n "${KPI8_NOCONF:-}" ]; then :   # loco-orm-only mode: lib + mu_features decide
   else
     ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; [ -n "${KPI8_FAST:-}" ] && unset STAGE_TIMEOUT; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"

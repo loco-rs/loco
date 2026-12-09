@@ -109,6 +109,43 @@ STEPS["A25"] = lambda do
   { distinct: scope.distinct.count(:path), first: scope.distinct.order(:path).limit(5).pluck(:path) }
 end
 
+def ts(t) = t&.utc&.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")
+
+# A12 visit_gaps.
+STEPS["A12"] = lambda do
+  prev = nil
+  Visit.where(visitor_id: 1).order(:started_at, :id).map do |v|
+    gap = prev && ((v.started_at - prev) * 1_000_000).round
+    prev = v.started_at
+    { visit_id: v.id, started_at: ts(v.started_at), gap_us: gap }
+  end
+end
+
+# A26 float_roundtrip.
+STEPS["A26"] = lambda do
+  Visitor.where(id: 1..6).order(:id).map { |v| { id: v.id, screen_scale: v.screen_scale } }
+end
+
+# A27 device_mix_with_nulls.
+STEPS["A27"] = lambda do
+  order = %w[desktop mobile tablet bot unknown]
+  ids = Visit.where(property_id: 1, started_at: R_START...NOW).select(:visitor_id)
+  m = Hash.new(0)
+  Visitor.where(id: ids).group(:device, :country_code).count.each do |(d, c), n|
+    m[[order.index(d), !c.nil?]] += n
+  end
+  m.sort_by { |(d, k), _| [d, k ? 1 : 0] }.map { |(d, k), n| { device: order[d], country_known: k, visitors: n } }
+end
+
+# A28 latest_event_per_visitor.
+STEPS["A28"] = lambda do
+  seen = {}
+  Event.where(property_id: 1).order(:visitor_id, occurred_at: :desc, id: :desc).pluck(:visitor_id, :id, :name).each do |v, id, name|
+    seen[v] ||= { visitor_id: v, event_id: id, name: name }
+  end
+  seen.values.first(20)
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

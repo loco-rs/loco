@@ -225,7 +225,7 @@ pub struct Visitor {
 pub struct Visit {
     pub id: Id<Visit>,
     pub property_id: i64,
-    pub visitor_id: i64,
+    pub visitor_id: Id<Visitor>,
     pub started_at: Timestamp,
     pub ended_at: Option<Timestamp>,
     pub referrer_host: Option<String>,
