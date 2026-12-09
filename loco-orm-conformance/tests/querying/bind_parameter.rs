@@ -58,8 +58,8 @@ async fn bind_parameter__test_binds_are_logged() {
     let tx = cx.tx().await;
     let seen = listen(&cx);
     let marker = match cx.dialect() {
-        Dialect::Sqlite => "?",
-        Dialect::Postgres => "$1",
+        loco_orm_conformance::oracle::Dialect::Sqlite => "?",
+        loco_orm_conformance::oracle::Dialect::Postgres => "$1",
     };
     let sql = format!("select * from topics where id = {marker}");
     loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
