@@ -59,7 +59,11 @@ pub struct Account {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
-crate::ser_model!(Account);
+impl crate::ser::Ser for Account {
+    fn ser(&self) -> serde_json::Value {
+        crate::ser::record_wide_null(self)
+    }
+}
 
 // ---- audit logs, developers ---------------------------------------------------------------------
 

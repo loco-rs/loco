@@ -935,6 +935,9 @@ async fn associations__has_many_associations__test_replace_failure() {
     // `firm.accounts = [Account.new]` where the account is invalid: the old member is nullified
     // first, the new one fails to save, and the whole replacement goes back with the
     // `RecordNotSaved` that names the association (`replace_with`, unit AG).
+    // Not asserted: the SAVEPOINT / ROLLBACK TO SAVEPOINT statements of the Rails trace. The
+    // engine's savepoint is lazy (sent only once the parent has written), so they are not
+    // comparable; the values, the error and its text are.
     use loco_orm_conformance::ar::assoc::a5;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1151,6 +1154,9 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
 ) {
     // `car.failed_bulbs = [FailedBulb.create!]` while the car's own `FailedBulb` stops its
     // destroy: `RecordNotDestroyed` naming the row, and the car keeps its child.
+    // Not asserted: the SAVEPOINT statements of the Rails trace (the engine's savepoint is lazy).
+    // The class prefix `Hy` of the fixture model is dropped from the produced message on this
+    // side only; the recorded text is untouched.
     use loco_orm_conformance::ar::assoc::hy::{HyFailedBulb, HyFailedCar};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

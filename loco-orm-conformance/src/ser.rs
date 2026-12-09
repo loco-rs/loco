@@ -324,6 +324,17 @@ pub fn bind(b: &Bind) -> Value {
 /// recorded for the diff only; the comparison looks at the attributes.
 #[must_use]
 pub fn record<M: Model>(m: &M) -> Value {
+    record_with(m, false)
+}
+
+/// [`record`] for a trimmed `accounts` model: also the always-NULL wide column the oracle's
+/// table has. Opt-in, so no other model's serialization changes.
+#[must_use]
+pub fn record_wide_null<M: Model>(m: &M) -> Value {
+    record_with(m, true)
+}
+
+fn record_with<M: Model>(m: &M, wide_null: bool) -> Value {
     let mut attrs = Map::new();
     for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
         // An integer enum attribute is its name, as Rails reads it.
@@ -353,8 +364,8 @@ pub fn record<M: Model>(m: &M) -> Value {
         };
         attrs.insert(name, value);
     }
-    // A trimmed `accounts` model leaves out the 64-letter column (63 on PostgreSQL), always NULL.
-    if M::TABLE == "accounts" && !attrs.keys().any(|k| k.starts_with("aaaa")) {
+    if wide_null {
+        // The 64-letter `accounts` column (63 on PostgreSQL) a trimmed model leaves out: NULL.
         let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) { 64 } else { 63 };
         attrs.insert("a".repeat(n), Value::Null);
     }
