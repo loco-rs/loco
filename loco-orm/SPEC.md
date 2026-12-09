@@ -3550,3 +3550,4 @@ Refusing writes (ST, D1000, guide section "PostgreSQL value types"): `db.prevent
 Connection URLs as values (ST, D1001, guide §173): `DatabaseUrl::parse` (adapter enum, percent-decoding, sqlite path forms, `user`/`password`/`dbname` query keys), `.over(base)` merge, `DatabaseConfigs::resolve(env, url)` with the URL passed as a value.
 Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails defaults; nil/false/0/-1 meanings; `pool` alias; Ambiguous-configuration errors), `max_threads()`, `max_queue()`, `apply(ConnectOptions)`.
 PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
+Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.

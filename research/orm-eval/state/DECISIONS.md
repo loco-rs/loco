@@ -1873,3 +1873,4 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
