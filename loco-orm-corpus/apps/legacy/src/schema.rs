@@ -101,7 +101,10 @@ impl Change for CreateLegacy {
             t.char("Rep", 3).null();
             t.string("EnteredBy").limit(10).null();
             t.check("order_type", "\"type\" IN ('S','R','Q')");
-            t.check("order_status", "\"status\" IN ('OP','BO','SH','IN','CX','HD')");
+            t.check(
+                "order_status",
+                "\"status\" IN ('OP','BO','SH','IN','CX','HD')",
+            );
             t.index(&["CustNo", "OrderDate"][..]).name("order_cust");
             t.index("OrderDate").name("order_date");
             t.index("status").name("order_status_idx");
@@ -119,7 +122,8 @@ impl Change for CreateLegacy {
             t.decimal("EXT", 13, 2);
             t.char("from", 3).null();
             t.primary_key(&["order_no", "LINE_NO"][..]);
-            t.foreign_key("order_no", "order", "order_no").on_delete(OnDelete::Cascade);
+            t.foreign_key("order_no", "order", "order_no")
+                .on_delete(OnDelete::Cascade);
             t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
             t.foreign_key("from", "WHSE", "WHSE");
         });
@@ -433,13 +437,13 @@ pub struct Order {
     pub order_date: Date,
     #[column(name = "ShipDate")]
     pub ship_date: Option<Date>,
-    #[column(name = "type")]
+    #[column(name = "type", default)]
     pub kind: String,
-    #[column(name = "status")]
+    #[column(name = "status", default)]
     pub status: String,
     #[column(name = "desc")]
     pub descr: Option<String>,
-    #[column(name = "total")]
+    #[column(name = "total", default)]
     pub total: Decimal,
     #[column(name = "Rep")]
     pub rep: Option<String>,
@@ -459,7 +463,7 @@ pub struct OrdLine {
     pub qty: Decimal,
     #[column(name = "PRICE")]
     pub price: Decimal,
-    #[column(name = "UOM")]
+    #[column(name = "UOM", default)]
     pub uom: String,
     #[column(name = "EXT")]
     pub ext: Decimal,
@@ -476,15 +480,15 @@ pub struct Item {
     pub descr: String,
     #[column(name = "group")]
     pub group_code: Option<String>,
-    #[column(name = "UNITCOST")]
+    #[column(name = "UNITCOST", default)]
     pub unitcost: Decimal,
-    #[column(name = "LISTPRICE")]
+    #[column(name = "LISTPRICE", default)]
     pub listprice: Decimal,
     #[column(name = "WEIGHT")]
     pub weight: Option<f64>,
-    #[column(name = "UOM")]
+    #[column(name = "UOM", default)]
     pub uom: String,
-    #[column(name = "ACTIVE")]
+    #[column(name = "ACTIVE", default)]
     pub active: String,
     #[column(name = "key")]
     pub key_text: Option<String>,
