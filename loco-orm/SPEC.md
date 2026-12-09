@@ -3555,3 +3555,5 @@ Range functions and set operators (RF, D963, guide section "Range functions and 
 Infinity and BC dates (RF, D965, guide section "Infinity and BC dates"): `Infinitable<Date | NaiveDateTime | Timestamp>` writes years before 1 as `... BC` (chrono year 0 is 1 BC); float infinities and NaN round-trip; `between`, `eq` and `update_all` take `Infinitable` values. PostgreSQL only.
 
 Money sums and defaults (RF, D966, guide section "Money sums and defaults"): `sum(col)` over a `Money` column returns `Option<Money>`; `t.money(..).default(Money(..))` renders a typed default. PostgreSQL only.
+
+Serial and identity columns (RF, D967, guide section "Serial and identity columns"): `t.integer(..).identity()` declares a non-key identity column (PostgreSQL; `Unsupported` on SQLite); schema reflection sets `DbColumn.serial` for `serial`/`bigserial` columns and leaves it false for `IDENTITY`.

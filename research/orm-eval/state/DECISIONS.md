@@ -1877,3 +1877,4 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D963 | RF | range functions and set operators | decisions/D963.md |
 | D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
 | D966 | RF | SUM over money columns | decisions/D966.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
