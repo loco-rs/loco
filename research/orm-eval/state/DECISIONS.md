@@ -1952,3 +1952,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D660 | SX | optimizer-hints: count over a limited/grouped query puts the hint on the outer COUNT select (Rails build_subquery); 5-row test | decisions/D660.md |
 | D661 | SX | disable-referential-integrity: already built (D1054), 5 PG rows re-verified live; SQLite test added | decisions/D661.md |
 | D662 | SX | multi-database: the 5 rows as explicit handles (courses/entrants/colleges), cross-handle associations and nested transactions; SQLite and PG test | decisions/D662.md |
+| D663 | SX | the 12 fixture rows beyond (a)-(e): `Fixtures::with_template` (ERB hook), `!binary` values, YAML merge keys; defaults/datetime/ignore verified; 6 tests | decisions/D663.md |

@@ -32,8 +32,11 @@
 //!   none, so two fixture files can name each other without knowing a number;
 //! * `refer(Post::author)` makes the key `author` a *label reference*: its value is a label and
 //!   the loader writes `author_id = identify(label)`;
-//! * `DEFAULTS` is merged under every row; `$LABEL` in a string is the row's label (there is no
-//!   ERB: a `<% %>` in a value is an error, not text);
+//! * `DEFAULTS` is merged under every row; `$LABEL` in a string is the row's label. ERB is
+//!   replaced by [`Fixtures::with_template`] (`<%= expression %>` tags answered by a Rust
+//!   closure); any other `<% %>` is an error, not text;
+//! * a column the row leaves out takes the database's `DEFAULT`; `!binary` values are base64;
+//!   `_fixture: { ignore: [..] }` drops YAML-anchor-only labels;
 //! * `created_at` / `updated_at` (every managed timestamp column) default to the load's clock;
 //! * every value is read as its column's type, so a bad one is an error naming the table, label
 //!   and column, before anything is written. A key that is no column is an error too.
@@ -133,6 +136,17 @@ pub struct Fixtures {
     now: Option<Timestamp>,
     chunking: Chunking,
     commit_hooks: Vec<CommitHook>,
+    template: Option<TemplateHook>,
+}
+
+/// The closure behind [`Fixtures::with_template`].
+#[derive(Clone)]
+struct TemplateHook(std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>);
+
+impl std::fmt::Debug for TemplateHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TemplateHook")
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -200,6 +214,22 @@ impl Fixtures {
         Ok(count)
     }
 
+    /// Rails runs fixture files through ERB before reading the YAML. Here, every
+    /// `<%= expression %>` tag of a file given to [`table`](Self::table) (and
+    /// [`table_in`](Self::table_in), [`table_file`](Self::table_file)) after this call is
+    /// replaced by what `hook` returns for the trimmed expression text; the result is then
+    /// read as YAML, so a tag may expand to a single value or to whole rows. There is no
+    /// scripting: `<% .. %>` (no `=`) is refused, and an error from `hook` fails the table.
+    /// `$LABEL` still works inside the values and is replaced per row.
+    #[must_use]
+    pub fn with_template(
+        mut self,
+        hook: impl Fn(&str) -> Result<String> + Send + Sync + 'static,
+    ) -> Self {
+        self.template = Some(TemplateHook(std::sync::Arc::new(hook)));
+        self
+    }
+
     /// Write at most `rows` rows per `INSERT` (see [`Chunking`]).
     #[must_use]
     pub fn chunk_rows(mut self, rows: usize) -> Self {
@@ -225,6 +255,14 @@ impl Fixtures {
     /// the YAML is the only thing done here; columns and values are checked at
     /// [`load`](Self::load).
     pub fn table<M: Model>(mut self, yaml: &str) -> Result<Self> {
+        let expanded;
+        let yaml = match &self.template {
+            Some(hook) => {
+                expanded = expand_template(M::TABLE, yaml, &*hook.0)?;
+                expanded.as_str()
+            }
+            None => yaml,
+        };
         let (rows, model_class) = parse(M::TABLE, yaml)?;
         if let Some(class) = model_class {
             let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
@@ -847,7 +885,11 @@ fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
     if yaml.trim().is_empty() {
         return Ok((Vec::new(), None));
     }
-    let doc: Yaml = serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
+    let mut doc: Yaml =
+        serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
+    // `<<: *anchor` merge keys, as Psych resolves them.
+    doc.apply_merge()
+        .map_err(|e| bad(format!("invalid YAML merge key: {e}")))?;
     let map = match doc {
         Yaml::Null => return Ok((Vec::new(), None)),
         Yaml::Mapping(map) => map,
@@ -1217,6 +1259,61 @@ fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec
     out
 }
 
+/// Replace each `<%= expression %>` with `hook(expression)`. `<% .. %>` without `=` is
+/// refused: the pass has no control flow.
+fn expand_template(
+    table: &str,
+    text: &str,
+    hook: &dyn Fn(&str) -> Result<String>,
+) -> Result<String> {
+    let bad = |m: String| Error::Configuration(format!("fixtures {table}: {m}"));
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("<%") {
+        out.push_str(&rest[..at]);
+        let tag = &rest[at + 2..];
+        let end = tag
+            .find("%>")
+            .ok_or_else(|| bad("an unclosed `<%` tag".into()))?;
+        let Some(expr) = tag[..end].strip_prefix('=') else {
+            return Err(bad(
+                "`<% .. %>` has no meaning here: only `<%= expression %>` is expanded".into(),
+            ));
+        };
+        out.push_str(&hook(expr.trim())?);
+        rest = &tag[end + 2..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+/// Standard base64 (padding optional, whitespace ignored), for `!binary` values.
+fn base64_decode(text: &str) -> std::result::Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in text
+        .bytes()
+        .filter(|c| !c.is_ascii_whitespace() && *c != b'=')
+    {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err(format!("`{}` is not base64", c as char)),
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Ok(out)
+}
+
 /// `$LABEL` replaced in a string; ERB tags refused.
 fn interpolate(value: &Yaml, label: &str) -> std::result::Result<Yaml, String> {
     match value {
@@ -1255,13 +1352,19 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
                 .map_err(|e| format!("{e}"))?,
         ),
         L::Text => Bind::Text(scalar_text(value).ok_or_else(|| wrong("text"))?),
-        L::Bytes => Bind::Bytes(
-            value
-                .as_str()
-                .ok_or_else(|| wrong("text"))?
-                .as_bytes()
-                .to_vec(),
-        ),
+        L::Bytes => match value {
+            // `!binary |` base64, as Rails' binary fixtures are written.
+            Yaml::Tagged(t) if t.tag == "!binary" || t.tag == "binary" => Bind::Bytes(
+                base64_decode(t.value.as_str().ok_or_else(|| wrong("base64 text"))?)?,
+            ),
+            _ => Bind::Bytes(
+                value
+                    .as_str()
+                    .ok_or_else(|| wrong("text or `!binary`"))?
+                    .as_bytes()
+                    .to_vec(),
+            ),
+        },
         L::Timestamp => {
             let text = value.as_str().ok_or_else(|| wrong("a timestamp"))?;
             Bind::Timestamp(parse_timestamp(text)?)
