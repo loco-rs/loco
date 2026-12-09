@@ -372,3 +372,15 @@ async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L15", &sql);
 }
+
+/// `Nodes::Lateral.new(subquery.as("bar"))`: `LATERAL (..) bar`.
+#[tokio::test]
+async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
+    let cx = Cx::arel().await;
+    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let q = User::query()
+        .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
+        .select(User::id);
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L15", &sql);
+}
