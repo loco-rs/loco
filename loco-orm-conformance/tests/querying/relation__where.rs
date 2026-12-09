@@ -575,11 +575,7 @@ mod rows {
 }
 
 /// `Cpk::Book.create!(id: [a, b])`.
-async fn book(
-    tx: &(impl Executor + loco_orm::Primary),
-    key: (i32, i32),
-    title: Option<&str>,
-) -> CpkBook {
+async fn book(tx: &(impl Executor + loco_orm::Primary), key: (i32, i32), title: Option<&str>) -> CpkBook {
     let new = CpkBook::new().author_id(key.0).id(key.1);
     match title {
         Some(title) => new.title(title).create(tx).await.unwrap(),
@@ -665,7 +661,13 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
     // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
     let tuple = || (KqBook::shop_id, KqBook::order_id).in_list([(1, 2)]);
     // `Cpk::Book.where([:shop_id, :order_id] => [[1, 2]], order: order)`.
-    let (rows, sql) = capture(order.related(KqOrder::books).filter(tuple()).all(&tx)).await;
+    let (rows, sql) = capture(
+        order
+            .related(KqOrder::books)
+            .filter(tuple())
+            .all(&tx),
+    )
+    .await;
     check("L146", &relation("Cpk::Book", &rows));
     check_sql("L146", &sql);
     // The same with the arguments reversed.

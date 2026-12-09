@@ -4,12 +4,12 @@
 //! A model has no `to_json`: the app derives `serde::Serialize` on it (SPEC §2) and a model loaded
 //! with `.with(Relation)` serializes as its fields plus one key per loaded relation. The Rails
 //! regexps are stated as the regexps that loco-orm's JSON text must match (`check_match`).
-use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
+use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::models::{AdminUser, Book};
-use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -421,11 +421,7 @@ async fn json_serialization__test_includes_fetches_second_level_associations() {
     check_match("L211", &json, r#""name":"David""#);
     check_match("L212", &json, r#""posts":\["#);
     check_match("L214", &json, r#""comments":\["#);
-    check_match(
-        "L215",
-        &json,
-        r#"\{"body":"Thank you again for the welcome"\}"#,
-    );
+    check_match("L215", &json, r#"\{"body":"Thank you again for the welcome"\}"#);
     check_match("L216", &json, r#"\{"body":"Don't think too hard"\}"#);
     check_match("L217", &json, r#""post_id":"#);
 }
@@ -473,12 +469,8 @@ async fn json_serialization__test_should_allow_only_option_for_list_of_authors()
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = david_and_mary(&tx).await;
-    let json = to_json_list(
-        &authors,
-        &Spec::<SrAuthor>::new().only(SrAuthor::name),
-        None,
-    )
-    .unwrap_or_else(|e| panic!("to_json: {e}"));
+    let json = to_json_list(&authors, &Spec::<SrAuthor>::new().only(SrAuthor::name), None)
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
     check("L262", &json);
 }
 
@@ -556,12 +548,8 @@ async fn json_serialization__test_should_be_able_to_encode_relation() {
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
-    let json = to_json_list(
-        &authors,
-        &Spec::<SrAuthor>::new().only(SrAuthor::name),
-        Some("author"),
-    )
-    .unwrap_or_else(|e| panic!("to_json: {e}"));
+    let json = to_json_list(&authors, &Spec::<SrAuthor>::new().only(SrAuthor::name), Some("author"))
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
     check("L307", &json);
 }
 

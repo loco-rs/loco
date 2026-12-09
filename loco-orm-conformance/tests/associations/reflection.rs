@@ -136,11 +136,7 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let hotel = Hotel::new().create(&tx).await.unwrap();
-    let department = Department::new()
-        .hotel_id(hotel.id)
-        .create(&tx)
-        .await
-        .unwrap();
+    let department = Department::new().hotel_id(hotel.id).create(&tx).await.unwrap();
     let drink = DrinkDesigner::new().create(&tx).await.unwrap();
     let chef = Chef::new()
         .employable(Employable::from(drink.id))
@@ -148,20 +144,11 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
         .create(&tx)
         .await
         .unwrap();
-    Recipe::new()
-        .chef_id(chef.id)
-        .hotel_id(hotel.id)
-        .create(&tx)
-        .await
-        .unwrap();
+    Recipe::new().chef_id(chef.id).hotel_id(hotel.id).create(&tx).await.unwrap();
     // The polymorphic `employable` scope of `drink_designers` is read first; the `recipes`
     // chain must not carry its `employable_type` condition.
     let hotel = hotel.reload(&tx).await.unwrap();
-    hotel
-        .related(Hotel::drink_designers)
-        .all(&tx)
-        .await
-        .unwrap();
+    hotel.related(Hotel::drink_designers).all(&tx).await.unwrap();
     let (_, sql) = capture(hotel.related(Hotel::recipes).all(&tx)).await;
     check_sql_tail("L431", &sql);
 }
@@ -213,20 +200,14 @@ async fn reflection__test_includes_accepts_symbols() {
 /// `Sharded::Comment.reflect_on_association(:blog).foreign_key` is the column, the composite
 /// `:blog_post` the columns in key order (`RelationInfo::foreign_key_columns`).
 #[tokio::test]
-async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key()
-{
+async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let blog = RelationInfo::foreign_key_columns(DtShComment::blog);
     let blog_post = RelationInfo::foreign_key_columns(DtShComment::blog_post);
     check(
         "L696",
-        &blog
-            .iter()
-            .map(|c| c.name())
-            .collect::<Vec<_>>()
-            .first()
-            .copied(),
+        &blog.iter().map(|c| c.name()).collect::<Vec<_>>().first().copied(),
     );
     check(
         "L697",
@@ -237,110 +218,40 @@ async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_co
 // ---- unit DT (D235): has_many through a polymorphic source ----------------------------------------------
 
 #[tokio::test]
-async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case_and_subclass_source(
-) {
+async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case_and_subclass_source() {
     use loco_orm_conformance::ar::dt::{DtHotel, DtMocktail};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let hotel = DtHotel::new().create(&tx).await.unwrap();
     let designer = DtMocktail::new().create(&tx).await.unwrap();
-    hotel
-        .assoc(DtHotel::mocktail_designers)
-        .push(&designer, &tx)
-        .await
-        .unwrap();
-    check(
-        "L391",
-        &hotel
-            .related(DtHotel::mocktail_designers)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L392",
-        &hotel
-            .related(DtHotel::mocktail_designers)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L393",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
-    );
-    check(
-        "L394",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
-    );
-    hotel
-        .assoc(DtHotel::mocktail_designers)
-        .replace(&[], &tx)
-        .await
-        .unwrap();
-    check(
-        "L398",
-        &hotel
-            .related(DtHotel::mocktail_designers)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L399",
-        &hotel
-            .related(DtHotel::mocktail_designers)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L400",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
-    );
-    check(
-        "L401",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
-    );
+    hotel.assoc(DtHotel::mocktail_designers).push(&designer, &tx).await.unwrap();
+    check("L391", &hotel.related(DtHotel::mocktail_designers).count(&tx).await.unwrap());
+    check("L392", &hotel.related(DtHotel::mocktail_designers).count(&tx).await.unwrap());
+    check("L393", &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap());
+    check("L394", &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap());
+    hotel.assoc(DtHotel::mocktail_designers).replace(&[], &tx).await.unwrap();
+    check("L398", &hotel.related(DtHotel::mocktail_designers).count(&tx).await.unwrap());
+    check("L399", &hotel.related(DtHotel::mocktail_designers).count(&tx).await.unwrap());
+    check("L400", &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap());
+    check("L401", &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
-async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2(
-) {
+async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2() {
     use crate::common::relation;
     use loco_orm_conformance::ar::dt::{DtAuthor, DtHardback};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = DtAuthor::new().name("John Doe").create(&tx).await.unwrap();
     let hardback = DtHardback::new().create(&tx).await.unwrap();
-    author
-        .assoc(DtAuthor::best_hardbacks)
-        .push(&hardback, &tx)
-        .await
-        .unwrap();
-    let held = author
-        .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
-        .all(&tx)
-        .await;
+    author.assoc(DtAuthor::best_hardbacks).push(&hardback, &tx).await.unwrap();
+    let held = author.related(DtAuthor::best_hardbacks).order_by(DtHardback::id).all(&tx).await;
     check("L409", &relation("BestHardback", &held));
     let author = author.reload(&tx).await.unwrap();
-    let held = author
-        .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
-        .all(&tx)
-        .await;
+    let held = author.related(DtAuthor::best_hardbacks).order_by(DtHardback::id).all(&tx).await;
     check("L410", &relation("BestHardback", &held));
-    author
-        .assoc(DtAuthor::best_hardbacks)
-        .replace(&[], &tx)
-        .await
-        .unwrap();
-    let held = author
-        .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
-        .all(&tx)
-        .await;
+    author.assoc(DtAuthor::best_hardbacks).replace(&[], &tx).await.unwrap();
+    let held = author.related(DtAuthor::best_hardbacks).order_by(DtHardback::id).all(&tx).await;
     check("L414", &relation("BestHardback", &held));
     let author = author.reload(&tx).await.unwrap();
     let (_, sql) = capture(author.related(DtAuthor::best_hardbacks).all(&tx)).await;
@@ -386,54 +297,27 @@ async fn reflection__test_default_association_validation() {
 async fn reflection__test_always_validate_association_if_explicit() {
     let _cx = Cx::new(&[]).await;
     // `{ validate: true }`.
-    check(
-        "L503",
-        &validates(&RelationInfo::describe(Firm::client_validate)),
-    );
-    check(
-        "L504",
-        &validates(&RelationInfo::describe(Firm::owner_validate)),
-    );
-    check(
-        "L505",
-        &validates(&RelationInfo::describe(Firm::clients_validate)),
-    );
+    check("L503", &validates(&RelationInfo::describe(Firm::client_validate)));
+    check("L504", &validates(&RelationInfo::describe(Firm::owner_validate)));
+    check("L505", &validates(&RelationInfo::describe(Firm::clients_validate)));
 }
 
 #[tokio::test]
 async fn reflection__test_validate_association_if_autosave() {
     let _cx = Cx::new(&[]).await;
     // `{ autosave: true }`.
-    check(
-        "L509",
-        &validates(&RelationInfo::describe(Firm::client_autosave)),
-    );
-    check(
-        "L510",
-        &validates(&RelationInfo::describe(Firm::owner_autosave)),
-    );
-    check(
-        "L511",
-        &validates(&RelationInfo::describe(Firm::clients_autosave)),
-    );
+    check("L509", &validates(&RelationInfo::describe(Firm::client_autosave)));
+    check("L510", &validates(&RelationInfo::describe(Firm::owner_autosave)));
+    check("L511", &validates(&RelationInfo::describe(Firm::clients_autosave)));
 }
 
 #[tokio::test]
 async fn reflection__test_never_validate_association_if_explicit() {
     let _cx = Cx::new(&[]).await;
     // `{ autosave: true, validate: false }`.
-    check(
-        "L515",
-        &!validates(&RelationInfo::describe(Firm::client_never)),
-    );
-    check(
-        "L516",
-        &!validates(&RelationInfo::describe(Firm::owner_never)),
-    );
-    check(
-        "L517",
-        &!validates(&RelationInfo::describe(Firm::clients_never)),
-    );
+    check("L515", &!validates(&RelationInfo::describe(Firm::client_never)));
+    check("L516", &!validates(&RelationInfo::describe(Firm::owner_never)));
+    check("L517", &!validates(&RelationInfo::describe(Firm::clients_never)));
 }
 
 #[tokio::test]

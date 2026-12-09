@@ -13,8 +13,8 @@
 
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::b::Book;
+use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
     "topics",
@@ -861,15 +861,11 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
     use loco_orm_conformance::ar::be::BeDestroyTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     let before = book_count(&tx).await;
     let status = first.clone().delete(&tx).await.is_ok();
     check("L677", &status);
-    BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     check("L679", &(before == book_count(&tx).await));
 }
 
@@ -878,9 +874,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     let before = book_count(&tx).await;
     let status = first
         .change()
@@ -889,9 +883,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .await
         .is_ok();
     check("L689", &status);
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     check("L690", &reloaded.author_name);
     check("L691", &(book_count(&tx).await - before));
 }
@@ -901,9 +893,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     let before = book_count(&tx).await;
     // `save!` raises RecordNotSaved when a before callback aborts; the Rails test rescues it and
     // records no value for it, so the raise itself is the check.
@@ -913,9 +903,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .update(&tx)
         .await;
     raised.expect_err("a before callback that aborts fails the write");
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
-        .await
-        .unwrap();
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     check("L705", &reloaded.author_name);
     check("L706", &(book_count(&tx).await - before));
 }
@@ -1065,11 +1053,7 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 {
-            "L1490".to_owned()
-        } else {
-            format!("L1490#{at}")
-        };
+        let key = if at == 0 { "L1490".to_owned() } else { format!("L1490#{at}") };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1105,11 +1089,7 @@ async fn transactions__test_nested_transactions_after_disable_lazy_transactions(
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 {
-            "L1526".to_owned()
-        } else {
-            format!("L1526#{at}")
-        };
+        let key = if at == 0 { "L1526".to_owned() } else { format!("L1526#{at}") };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1174,6 +1154,7 @@ async fn transactions__test_transactions_can_be_manually_materialized() {
         .count();
     check("L1581/1:assert_operator", &matching);
 }
+
 
 #[tokio::test]
 async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {

@@ -123,3 +123,4 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
             .association_changed(CrBook::order),
     );
 }
+

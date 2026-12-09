@@ -5,10 +5,10 @@
 //! that is the rows it loads.
 
 use loco_orm::sql::abs;
-use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
-use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::ar::ms::MsPopularPosts;
 use loco_orm_conformance::ar::rq::{RqPost, RqPostsWithComments, RqPostsWithTags};
+use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -667,10 +667,7 @@ async fn relation__merging__test_merging_relation_with_common_table_expression()
         .all(&tx)
         .await
         .unwrap();
-    check(
-        "L380",
-        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
-    );
+    check("L380", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
 }
 
 #[tokio::test]
@@ -695,10 +692,7 @@ async fn relation__merging__test_merging_multiple_relations_with_common_table_ex
         .all(&tx)
         .await
         .unwrap();
-    check(
-        "L389",
-        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
-    );
+    check("L389", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
 }
 
 #[tokio::test]
@@ -706,11 +700,7 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let columns = (
-        RqPost::id,
-        RqPost::tags_count,
-        RqPost::legacy_comments_count,
-    );
+    let columns = (RqPost::id, RqPost::tags_count, RqPost::legacy_comments_count);
     let posts_with_tags = RqPost::query().with_cte(&Query::<MsPopularPosts>::cte(
         RqPost::filter(RqPost::tags_count.gt(0)).select(columns),
     ));

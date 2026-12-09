@@ -611,10 +611,7 @@ mod r3 {
         let tx = cx.tx().await;
         let ((first, last), sql) = capture(async {
             let loaded = base().load(&tx).await.unwrap();
-            (
-                loaded.records().first().cloned(),
-                loaded.records().last().cloned(),
-            )
+            (loaded.records().first().cloned(), loaded.records().last().cloned())
         })
         .await;
         // asserted without an oracle key (D180): the loaded relation holds rows to read.

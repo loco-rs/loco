@@ -17,13 +17,13 @@
 //! `as: :writer`) is `relation-primary-key`.
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::ah::*;
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
 use loco_orm_conformance::fixtures::{
     categories, jobs, member_details, organizations, people, posts, references, sponsors,
 };
-use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :books, :posts, :subscriptions, :subscribers, :tags,
@@ -794,11 +794,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let tx = cx.tx().await;
     let nsa = Organization::find(organizations::NSA, &tx).await.unwrap();
     let general = Id::<Category>::new(categories::GENERAL);
-    let categories = nsa
-        .related(Organization::author_essay_categories)
-        .order_by(Category::id)
-        .all(&tx)
-        .await;
+    let categories = nsa.related(Organization::author_essay_categories).order_by(Category::id).all(&tx).await;
     check("L589", &relation("Category", &categories));
     let orgs = Organization::query()
         .join(Organization::author_essay_categories)
@@ -807,11 +803,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .all(&tx)
         .await;
     check("L593", &relation("Organization", &orgs));
-    let owned = nsa
-        .related(Organization::author_owned_essay_category)
-        .first(&tx)
-        .await
-        .unwrap();
+    let owned = nsa.related(Organization::author_owned_essay_category).first(&tx).await.unwrap();
     check("L595", &owned);
     let orgs = Organization::query()
         .join(Organization::author_owned_essay_category)

@@ -46,10 +46,7 @@ async fn null_relation__test_none() {
     .await;
     let (none, all_none) = rows;
     // No statement and no row: both are `0`.
-    check(
-        "L16",
-        &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()),
-    );
+    check("L16", &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()));
 }
 
 /// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`

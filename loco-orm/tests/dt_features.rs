@@ -97,29 +97,17 @@ fn scope_sql() {
 #[test]
 fn reflection() {
     assert_eq!(
-        Entry::DELEGATED
-            .iter()
-            .map(|d| (d.role, d.types))
-            .collect::<Vec<_>>(),
-        [
-            ("entryable", &["Message", "Comment"][..]),
-            ("thing", &["Post"][..])
-        ]
+        Entry::DELEGATED.iter().map(|d| (d.role, d.types)).collect::<Vec<_>>(),
+        [("entryable", &["Message", "Comment"][..]), ("thing", &["Post"][..])]
     );
     assert_eq!(Entry::DELEGATED[0].foreign_type, "entryable_type");
     assert_eq!(Entry::DELEGATED[0].foreign_key, "entryable_id");
     assert_eq!(
-        Entry::entryable_types()
-            .iter()
-            .map(|c| c.name())
-            .collect::<Vec<_>>(),
+        Entry::entryable_types().iter().map(|c| c.name()).collect::<Vec<_>>(),
         ["Message", "Comment"]
     );
     assert_eq!(
-        Entry::thing_types()
-            .iter()
-            .map(|c| c.name())
-            .collect::<Vec<_>>(),
+        Entry::thing_types().iter().map(|c| c.name()).collect::<Vec<_>>(),
         ["Post"]
     );
     assert_eq!(EntryEntryableClass::Message.singular(), "message");
@@ -198,11 +186,9 @@ async fn instrumentation(db: &Db) -> Result<()> {
     let statements: Arc<Mutex<Vec<(Operation, bool, bool)>>> = Arc::default();
     let sink = Arc::clone(&statements);
     db.on_statement(move |event| {
-        sink.lock().unwrap().push((
-            event.operation(),
-            event.is_async(),
-            event.lock_wait().is_some(),
-        ));
+        sink.lock()
+            .unwrap()
+            .push((event.operation(), event.is_async(), event.lock_wait().is_some()));
     });
     let instantiated: Arc<Mutex<Vec<(String, usize)>>> = Arc::default();
     let sink = Arc::clone(&instantiated);
@@ -226,19 +212,12 @@ async fn instrumentation(db: &Db) -> Result<()> {
     let mut loading = Message::query().load_async(db);
     loading.get().await?;
     assert_eq!(
-        statements
-            .lock()
-            .unwrap()
-            .last()
-            .map(|(op, asynchronous, _)| (*op, *asynchronous)),
+        statements.lock().unwrap().last().map(|(op, asynchronous, _)| (*op, *asynchronous)),
         Some((Operation::Select, true))
     );
     // A write is an `Insert`.
     Message::new().subject("one more").create(db).await?;
-    assert_eq!(
-        statements.lock().unwrap().last().map(|s| s.0),
-        Some(Operation::Insert)
-    );
+    assert_eq!(statements.lock().unwrap().last().map(|s| s.0), Some(Operation::Insert));
     Ok(())
 }
 
@@ -262,10 +241,7 @@ pub struct Kid {
 fn composite_link_columns() {
     // Rails `reflection.foreign_key` of `belongs_to :blog_post` over `[:blog_id, :blog_post_id]`.
     let columns = RelationInfo::foreign_key_columns(Kid::parent);
-    assert_eq!(
-        columns.iter().map(|c| c.name()).collect::<Vec<_>>(),
-        ["shop", "parent_id"]
-    );
+    assert_eq!(columns.iter().map(|c| c.name()).collect::<Vec<_>>(), ["shop", "parent_id"]);
     let one = RelationInfo::foreign_key_columns(Kid::shop_row);
     assert_eq!(one.iter().map(|c| c.name()).collect::<Vec<_>>(), ["shop"]);
 }

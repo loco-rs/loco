@@ -145,18 +145,9 @@ fn verbs(seen: &Mutex<Vec<String>>) -> Vec<String> {
         .into_iter()
         .filter_map(|sql| {
             let verb = sql.split_whitespace().next()?.to_owned();
-            let table = [
-                "hr_parents",
-                "hr_ships",
-                "hr_orders",
-                "hr_lines",
-                "hr_cats",
-                "hr_dogs",
-                "hr_opt_tags",
-                "hr_tags",
-            ]
-            .into_iter()
-            .find(|t| sql.contains(t))?;
+            let table = ["hr_parents", "hr_ships", "hr_orders", "hr_lines", "hr_cats", "hr_dogs", "hr_opt_tags", "hr_tags"]
+                .into_iter()
+                .find(|t| sql.contains(t))?;
             matches!(verb.as_str(), "SELECT" | "INSERT" | "UPDATE")
                 .then(|| format!("{verb} {table}"))
         })

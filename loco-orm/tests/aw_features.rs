@@ -29,10 +29,7 @@ pub struct Skipper {
 
 impl Callbacks for Skipper {
     fn after_commit(&self, _op: Op) {
-        COMMITTED
-            .lock()
-            .unwrap()
-            .push(format!("skipper {}", self.id));
+        COMMITTED.lock().unwrap().push(format!("skipper {}", self.id));
     }
 }
 
@@ -56,10 +53,7 @@ pub struct Mark {
 /// `before_destroy { raise unless ship.nil? }`: the hook reads the captain's ship.
 impl Callbacks for Captain {
     fn after_commit(&self, _op: Op) {
-        COMMITTED
-            .lock()
-            .unwrap()
-            .push(format!("captain {}", self.id));
+        COMMITTED.lock().unwrap().push(format!("captain {}", self.id));
     }
 
     async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
@@ -168,50 +162,31 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         1
     );
     // The hook sees rows written earlier in the same, uncommitted transaction.
-    let undone = db
-        .transaction(async |tx| {
-            let pending = Captain::new().name("Pending").create(tx).await?;
-            Ship::new()
-                .name("pending ship")
-                .captain_id(pending.id)
-                .create(tx)
-                .await?;
-            let refused = pending.clone().delete(tx).await;
-            assert!(
-                matches!(refused, Err(Error::Aborted { .. })),
-                "the hook reads the uncommitted ship: {refused:?}"
-            );
-            assert_eq!(
-                Captain::query()
-                    .filter(Captain::id.eq(pending.id))
-                    .count(tx)
-                    .await?,
-                1
-            );
-            // the block is rolled back: the probe leaves no row behind
-            tx.set_rollback_only();
-            Ok::<_, Error>(())
-        })
-        .await;
+    let undone = db.transaction(async |tx| {
+        let pending = Captain::new().name("Pending").create(tx).await?;
+        Ship::new().name("pending ship").captain_id(pending.id).create(tx).await?;
+        let refused = pending.clone().delete(tx).await;
+        assert!(
+            matches!(refused, Err(Error::Aborted { .. })),
+            "the hook reads the uncommitted ship: {refused:?}"
+        );
+        assert_eq!(
+            Captain::query().filter(Captain::id.eq(pending.id)).count(tx).await?,
+            1
+        );
+        // the block is rolled back: the probe leaves no row behind
+        tx.set_rollback_only();
+        Ok::<_, Error>(())
+    })
+    .await;
     undone?;
-    assert_eq!(
-        Captain::query()
-            .filter(Captain::name.eq("Pending"))
-            .count(db)
-            .await?,
-        0
-    );
+    assert_eq!(Captain::query().filter(Captain::name.eq("Pending")).count(db).await?, 0);
     // Two models over one table: each keeps its own commit callback for the same id.
     COMMITTED.lock().unwrap().clear();
     let both = Captain::new().name("Both").create(db).await?;
     COMMITTED.lock().unwrap().clear();
     db.transaction(async |tx| {
-        Captain::find(both.id, tx)
-            .await?
-            .change()
-            .name("one")
-            .update(tx)
-            .await?;
+        Captain::find(both.id, tx).await?.change().name("one").update(tx).await?;
         Skipper::find(Id::<Skipper>::new(both.id.get().to_owned()), tx)
             .await?
             .change()
@@ -243,23 +218,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A has_many counter and the child's polymorphic counter on one column count once.
     let post = Post::new().create(db).await?;
     post.assoc(Post::marks).create(Mark::new(), db).await?;
-    assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
-        Some(1),
-        "has_many create counts once"
-    );
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "has_many create counts once");
     let direct = Mark::new().markable(post.id).create(db).await?;
-    assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
-        Some(2),
-        "the child's own counter counts once"
-    );
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(2), "the child's own counter counts once");
     direct.delete(db).await?;
-    assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
-        Some(1),
-        "destroy moves it once"
-    );
+    assert_eq!(Post::find(post.id, db).await?.marks_count, Some(1), "destroy moves it once");
     Ok(())
 }
 
@@ -299,12 +262,7 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in [
-        "DROP TABLE aw_marks",
-        "DROP TABLE aw_posts",
-        "DROP TABLE aw_ships",
-        "DROP TABLE aw_captains",
-    ] {
+    for statement in ["DROP TABLE aw_marks", "DROP TABLE aw_posts", "DROP TABLE aw_ships", "DROP TABLE aw_captains"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

@@ -224,8 +224,7 @@ impl MessageVerifier {
             return Err("mismatched purpose");
         }
         if let Some(text) = inner.get("exp").and_then(serde_json::Value::as_str) {
-            let expires =
-                chrono::DateTime::parse_from_rfc3339(text).map_err(|_| "invalid message")?;
+            let expires = chrono::DateTime::parse_from_rfc3339(text).map_err(|_| "invalid message")?;
             if now > expires {
                 return Err("expired");
             }
@@ -335,14 +334,8 @@ impl MessageVerifiers {
         let root = root.as_ref();
         check_secret(root)?;
         Ok(Self {
-            signed_id: Some(Arc::new(MessageVerifier::new(sign(
-                root,
-                b"active_record/signed_id",
-            )?)?)),
-            token: Some(Arc::new(MessageVerifier::new(sign(
-                root,
-                b"active_record/token_for",
-            )?)?)),
+            signed_id: Some(Arc::new(MessageVerifier::new(sign(root, b"active_record/signed_id")?)?)),
+            token: Some(Arc::new(MessageVerifier::new(sign(root, b"active_record/token_for")?)?)),
             per_model: Vec::new(),
         })
     }
@@ -390,9 +383,7 @@ impl MessageVerifiers {
 
     pub(crate) fn token_for(&self) -> Result<Arc<MessageVerifier>> {
         self.token.clone().ok_or_else(|| {
-            Error::Configuration(
-                "You must set message verifiers to use generated tokens".to_owned(),
-            )
+            Error::Configuration("You must set message verifiers to use generated tokens".to_owned())
         })
     }
 }
@@ -417,10 +408,7 @@ mod tests {
         assert_eq!(base64url_decode("YR"), None);
         assert_eq!(base64url_decode("YWI"), Some(b"ab".to_vec()));
         assert_eq!(base64url_decode("YWJ"), None);
-        assert_eq!(
-            base64url_decode(&base64url_encode(b"any bytes \xff")),
-            Some(b"any bytes \xff".to_vec())
-        );
+        assert_eq!(base64url_decode(&base64url_encode(b"any bytes \xff")), Some(b"any bytes \xff".to_vec()));
     }
 
     #[test]

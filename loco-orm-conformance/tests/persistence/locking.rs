@@ -399,7 +399,12 @@ async fn locking__test_quote_value_passed_lock_col() {
     let tx = cx.tx().await;
     let p1 = Person::find(Id::new(1), &tx).await.unwrap();
     check("L36", &p1.lock_version);
-    let p1 = p1.change().first_name("anika2").update(&tx).await.unwrap();
+    let p1 = p1
+        .change()
+        .first_name("anika2")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L41", &p1.lock_version);
 }
 
@@ -568,12 +573,10 @@ async fn locking__test_update_counters_updates_name() {
 async fn locking__test_destroy_dependents() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    raw::execute(
-        "alter table people add column personal_legacy_things_count integer not null default 0",
-    )
-    .run(&tx)
-    .await
-    .unwrap();
+    raw::execute("alter table people add column personal_legacy_things_count integer not null default 0")
+        .run(&tx)
+        .await
+        .unwrap();
     let p1 = LtDependentPerson::new()
         .first_name("fjord")
         .create(&tx)
@@ -699,11 +702,7 @@ async fn locking__test_lock_sending_custom_lock_statement() {
     locked.unwrap();
     // Rails' window also holds the fixture load, so its statements are volatile; what the
     // assertion says is that one statement matches `/LIMIT \$?\d FOR SHARE NOWAIT/`.
-    check_match(
-        "L796",
-        &sql.statements.join("\n"),
-        r"LIMIT \$?\d+ FOR SHARE NOWAIT",
-    );
+    check_match("L796", &sql.statements.join("\n"), r"LIMIT \$?\d+ FOR SHARE NOWAIT");
 }
 
 #[tokio::test]
@@ -716,11 +715,7 @@ async fn locking__test_with_lock_locks_with_no_args() {
     let person = People::find(Id::new(1), &tx).await.unwrap();
     let (locked, sql) = capture(with_lock_person(&tx, &person)).await;
     locked.unwrap();
-    check_match(
-        "L812",
-        &sql.statements.join("\n"),
-        r"(?i)LIMIT \$?\d+ FOR UPDATE",
-    );
+    check_match("L812", &sql.statements.join("\n"), r"(?i)LIMIT \$?\d+ FOR UPDATE");
 }
 
 /// `Frog`'s `after_save { with_lock { } }`: `Callbacks::after_write_in` hands the hook a
@@ -730,16 +725,8 @@ async fn locking__test_locking_in_after_save_callback() {
     use loco_orm_conformance::ar::be::BeFrog;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let frog = BeFrog::new()
-        .name(Some("Old Frog".into()))
-        .create(&tx)
-        .await
-        .unwrap();
-    let saved = frog
-        .change()
-        .name(Some("New Frog".into()))
-        .update(&tx)
-        .await;
+    let frog = BeFrog::new().name(Some("Old Frog".into())).create(&tx).await.unwrap();
+    let saved = frog.change().name(Some("New Frog".into())).update(&tx).await;
     // `assert_nothing_raised`: neither save raised.
     check("L750", &saved.is_ok());
 }

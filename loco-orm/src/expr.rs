@@ -679,16 +679,7 @@ macro_rules! order_tuples {
     };
 }
 
-order_tuples!(
-    (O1, I1),
-    (O2, I2),
-    (O3, I3),
-    (O4, I4),
-    (O5, I5),
-    (O6, I6),
-    (O7, I7),
-    (O8, I8)
-);
+order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
@@ -1970,6 +1961,47 @@ where
     Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
 }
 
+/// The key of a polymorphic field as a node: its column, or the row of its columns when the
+/// key is composite (`id = (a, b)`).
+fn morph_id_node<P: Morph>() -> Node {
+    let table = <P::Model as Model>::TABLE;
+    match P::ID_COLUMNS {
+        [only] => Node::column(table, only),
+        columns => Node::Row(columns.iter().map(|column| Node::column(table, column)).collect()),
+    }
+}
+
+/// The key of a polymorphic reference split over the field's key columns: the bind itself
+/// for one column, the parts of a `Bind::Row` for a composite key (`id = (a, b)`).
+#[doc(hidden)]
+#[must_use]
+pub fn morph_id_columns<P: Morph>(id: Bind) -> Vec<(&'static str, Bind)> {
+    split_key(P::ID_COLUMNS, id)
+}
+
+/// [`morph_id_columns`] over the columns themselves.
+#[doc(hidden)]
+#[must_use]
+pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)> {
+    match (columns, id) {
+        ([only], id) => vec![(*only, id)],
+        (columns, Bind::Row(parts)) if columns.len() == parts.len() => {
+            columns.iter().copied().zip(parts).collect()
+        }
+        (columns, _) => unreachable!("a key of {} columns binds as a row of as many parts", columns.len()),
+    }
+}
+
+/// Part `at` of a composite key's bind (the value of its `at`-th column).
+#[doc(hidden)]
+#[must_use]
+pub fn morph_key_part(id: Bind, at: usize) -> Bind {
+    match id {
+        Bind::Row(mut parts) => parts.swap_remove(at),
+        other => other,
+    }
+}
+
 /// `id_column IS NULL`: the rows with no polymorphic reference (Rails `where(field: nil)`
 /// tests the key column only).
 #[doc(hidden)]
@@ -2018,8 +2050,7 @@ pub fn morph_is<P: Morph>(stored: &str) -> Cond<P::Model> {
 #[doc(hidden)]
 #[must_use]
 pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
-    let key =
-        Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN).binary(BinOp::Eq, Node::Bind(id));
+    let key = morph_id_node::<P>().binary(BinOp::Eq, Node::Bind(id));
     Cond::from_node(morph_kind::<P>(stored).and(key))
 }
 
@@ -2048,14 +2079,19 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
             None => groups.push((kind, id.into_iter().collect())),
         }
     }
-    let table = <P::Model as Model>::TABLE;
     let mut terms = groups.into_iter().map(|(stored, mut ids)| {
-        let key = Node::column(table, P::ID_COLUMN);
+        let key = morph_id_node::<P>();
         let Some(stored) = stored else {
             return Node::IsNull(Box::new(key));
         };
         let ids = if ids.len() == 1 {
             key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+        } else if P::ID_COLUMNS.len() > 1 {
+            // A row-value list is not portable (SQLite has none): one equality per key.
+            ids.into_iter()
+                .map(|id| morph_id_node::<P>().binary(BinOp::Eq, Node::Bind(id)))
+                .reduce(|all, next| all.or(next))
+                .expect("a group holds a key")
         } else {
             Node::In {
                 expr: Box::new(key),
@@ -2081,7 +2117,7 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
 #[doc(hidden)]
 #[must_use]
 pub fn morph_in_query<P: Morph>(stored: &str, query: crate::ast::SelectAst) -> Cond<P::Model> {
-    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN);
+    let key = morph_id_node::<P>();
     Cond::from_node(morph_kind::<P>(stored).and(Node::InQuery {
         expr: Box::new(key),
         query: Box::new(query),

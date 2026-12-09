@@ -178,24 +178,12 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert_eq!(
         sent,
         [
-            format!(
-                r#"SELECT "ck_post_tags"."blog_id", "ck_post_tags"."id", "ck_post_tags"."post_id", "ck_post_tags"."tag_id" FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3}"#
-            ),
-            format!(
-                r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-                ph(1),
-                ph(2)
-            ),
-            format!(
-                r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-                ph(1),
-                ph(2)
-            ),
+            format!(r#"SELECT "ck_post_tags"."blog_id", "ck_post_tags"."id", "ck_post_tags"."post_id", "ck_post_tags"."tag_id" FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3}"#),
+            format!(r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#, ph(1), ph(2)),
+            format!(r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#, ph(1), ph(2)),
             format!(
                 r#"INSERT INTO "ck_post_tags" ("blog_id", "post_id", "tag_id") VALUES ({}, {}, {}) RETURNING "blog_id", "id", "post_id", "tag_id""#,
-                ph(1),
-                ph(2),
-                ph(3)
+                ph(1), ph(2), ph(3)
             ),
         ]
     );
@@ -214,11 +202,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     let sent = take(&log);
     assert_eq!(
         sent[1],
-        format!(
-            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-            ph(1),
-            ph(2)
-        )
+        format!(r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#, ph(1), ph(2))
     );
     assert_eq!(post.related(Post::tags).count(db).await?, 0);
     post.assoc(Post::tags).push(&rails, db).await?;
@@ -227,27 +211,13 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     let sent = take(&log);
     assert_eq!(
         sent[1],
-        format!(
-            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-            ph(1),
-            ph(2)
-        )
+        format!(r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#, ph(1), ph(2))
     );
     // A join insert that fails rolls the whole `replace` back: the old link stays.
     post.assoc(Post::tags).push(&rails, db).await?;
     let bad = Tag::new().blog_id(7).id(999).name("bad").create(db).await?;
-    assert!(post
-        .assoc(Post::tags)
-        .replace(&[rust.clone(), bad], db)
-        .await
-        .is_err());
-    let names: Vec<String> = post
-        .related(Post::tags)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|t| t.name)
-        .collect();
+    assert!(post.assoc(Post::tags).replace(&[rust.clone(), bad], db).await.is_err());
+    let names: Vec<String> = post.related(Post::tags).all(db).await?.into_iter().map(|t| t.name).collect();
     assert_eq!(names, ["rails"]);
     post.assoc(Post::tags).clear(db).await?;
     assert_eq!(post.related(Post::tags).count(db).await?, 0);

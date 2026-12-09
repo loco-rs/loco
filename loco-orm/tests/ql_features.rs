@@ -62,11 +62,7 @@ fn listen(db: &Db) -> Seen {
 /// The statements seen since the last call, the driver's own transaction control left out (not commented).
 fn taken(seen: &Seen) -> Vec<String> {
     let mut all = std::mem::take(&mut *seen.lock().unwrap());
-    all.retain(|s| {
-        !["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"]
-            .iter()
-            .any(|p| s.starts_with(p))
-    });
+    all.retain(|s| !["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"].iter().any(|p| s.starts_with(p)));
     all
 }
 
@@ -95,10 +91,7 @@ fn escape_matches_rails() {
     // A leading `/*` (with `+` and one space) and a trailing `*/` are stripped; other
     // whitespace stays, as the Rails regexp leaves it.
     assert_eq!(escape_comment("/* hi */"), "hi");
-    assert_eq!(
-        escape_comment("/*+ MAX_EXECUTION_TIME(1) */"),
-        "MAX_EXECUTION_TIME(1)"
-    );
+    assert_eq!(escape_comment("/*+ MAX_EXECUTION_TIME(1) */"), "MAX_EXECUTION_TIME(1)");
     assert_eq!(escape_comment("  padded  "), "  padded  ");
 }
 
@@ -165,10 +158,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(updated, 2);
     let sql = taken(&seen);
-    assert!(
-        sql[0].starts_with("UPDATE \"ql_items\" SET \"body\" = "),
-        "{sql:?}"
-    );
+    assert!(sql[0].starts_with("UPDATE \"ql_items\" SET \"body\" = "), "{sql:?}");
     assert!(sql[0].ends_with(" /* foo */"), "{sql:?}");
     let deleted = Item::query()
         .annotate("a")
@@ -178,10 +168,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(deleted, 1);
     let sql = taken(&seen);
-    assert!(
-        sql[0].starts_with("DELETE FROM \"ql_items\" WHERE"),
-        "{sql:?}"
-    );
+    assert!(sql[0].starts_with("DELETE FROM \"ql_items\" WHERE"), "{sql:?}");
     assert!(sql[0].ends_with(" /* a */ /* * /b */"), "{sql:?}");
     Item::new().title("two").owner("o").create(db).await?;
     taken(&seen);
@@ -191,10 +178,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::query().all(db).await?;
     Item::new().title("three").create(db).await?;
     let sql = taken(&seen);
-    assert!(
-        sql.iter().all(|s| s.ends_with(" /*application:blog*/")),
-        "{sql:?}"
-    );
+    assert!(sql.iter().all(|s| s.ends_with(" /*application:blog*/")), "{sql:?}");
     assert!(sql.len() >= 2, "{sql:?}");
 
     // a handle carries a context; the original does not
@@ -214,10 +198,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         sql[0].starts_with("/*action:index,application:blog,controller:posts*/ SELECT "),
         "{sql:?}"
     );
-    assert!(
-        sql[1].starts_with("/*application:blog*/ SELECT "),
-        "{sql:?}"
-    );
+    assert!(sql[1].starts_with("/*application:blog*/ SELECT "), "{sql:?}");
 
     // a transaction taken from the handle keeps its context
     let tx = request.begin().await?;
@@ -233,13 +214,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // the cache: one build per handle, reset by a new handle or a new configuration
     let counter = Arc::new(AtomicI64::new(0));
     let count = counter.clone();
-    db.set_query_logs(
-        QueryLogs::new()
-            .cache(true)
-            .tag(Tag::call(COUNTER, move || {
-                Some(TagValue::Int(count.fetch_add(1, Ordering::Relaxed) + 1))
-            })),
-    );
+    db.set_query_logs(QueryLogs::new().cache(true).tag(Tag::call(COUNTER, move || {
+        Some(TagValue::Int(count.fetch_add(1, Ordering::Relaxed) + 1))
+    })));
     raw::execute("SELECT 1").run(db).await?;
     raw::execute("SELECT 1").run(db).await?;
     let fresh = db.with_query_context(QueryContext::new());
@@ -261,10 +238,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     taken(&seen);
     four.change().body("x").update(db).await?;
     let sql = taken(&seen);
-    assert!(
-        sql.iter().all(|s| s.ends_with("/*application:blog*/")),
-        "{sql:?}"
-    );
+    assert!(sql.iter().all(|s| s.ends_with("/*application:blog*/")), "{sql:?}");
 
     db.clear_query_logs();
     raw::execute("SELECT 1").run(db).await?;
@@ -283,33 +257,20 @@ async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let by_owner = StatementCache::<Item, (String,)>::new(|(owner,)| {
         Item::filter(Item::owner.eq(owner)).order_by(Item::id)
     });
-    assert_eq!(
-        by_owner.renders(),
-        0,
-        "nothing is rendered until the first call"
-    );
+    assert_eq!(by_owner.renders(), 0, "nothing is rendered until the first call");
     let x = by_owner.execute(("x".to_owned(),), db).await?;
     let y = by_owner.execute(("y".to_owned(),), db).await?;
     let x_again = by_owner.execute(("x".to_owned(),), db).await?;
     assert_eq!(
-        x.iter()
-            .map(|i| i.title.clone().unwrap())
-            .collect::<Vec<_>>(),
+        x.iter().map(|i| i.title.clone().unwrap()).collect::<Vec<_>>(),
         ["a", "c"]
     );
     assert_eq!(y.len(), 1);
-    assert_eq!(
-        x_again.len(),
-        2,
-        "the values of one call do not reach the next"
-    );
+    assert_eq!(x_again.len(), 2, "the values of one call do not reach the next");
     assert_eq!(by_owner.renders(), 1, "one render for three statements");
     let sql = taken(&seen);
     assert_eq!(sql.len(), 3);
-    assert!(
-        sql.windows(2).all(|w| w[0] == w[1]),
-        "the same text each time: {sql:?}"
-    );
+    assert!(sql.windows(2).all(|w| w[0] == w[1]), "the same text each time: {sql:?}");
 
     // a parameter may be used twice, and by several types
     let either = StatementCache::<Item, (String, Id<Item>)>::new(|(title, id)| {
@@ -348,11 +309,7 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 0);
     // changing the column, or a new record, still asks
-    let (_, count) = counted(
-        &seen,
-        one.clone().change().title("abc v2").validate_with(db),
-    )
-    .await;
+    let (_, count) = counted(&seen, one.clone().change().title("abc v2").validate_with(db)).await;
     assert_eq!(count, 1);
     let (_, count) = counted(&seen, Item::new().title("new").validate_with(db)).await;
     assert_eq!(count, 1);
@@ -398,24 +355,12 @@ async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = listen(db);
     let one = Item::new().title("abc").create(db).await?;
     let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
-    assert_eq!(
-        count, 1,
-        "no index yet: the check asks (and the empty index list is cached)"
-    );
-    let migrations =
-        loco_orm::migrate::prelude::Migrations::new().add(1, "add_title_index", AddTitleIndex);
-    loco_orm::migrate::Migrator::new(db, migrations)
-        .up()
-        .await?;
+    assert_eq!(count, 1, "no index yet: the check asks (and the empty index list is cached)");
+    let migrations = loco_orm::migrate::prelude::Migrations::new().add(1, "add_title_index", AddTitleIndex);
+    loco_orm::migrate::Migrator::new(db, migrations).up().await?;
     let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
-    assert_eq!(
-        count, 0,
-        "the migration cleared the cache; the unique index covers the rule"
-    );
-    raw::execute("DROP TABLE schema_migrations")
-        .run(db)
-        .await
-        .ok();
+    assert_eq!(count, 0, "the migration cleared the cache; the unique index covers the rule");
+    raw::execute("DROP TABLE schema_migrations").run(db).await.ok();
     Ok(())
 }
 
@@ -462,13 +407,9 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     cache_checks(&db, &POSTGRES_DDL).await?;
     unique_checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run(&db)
-        .await?;
+    raw::execute("DROP TABLE IF EXISTS schema_migrations").run(&db).await?;
     migration_checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run(&db)
-        .await?;
+    raw::execute("DROP TABLE IF EXISTS schema_migrations").run(&db).await?;
     raw::execute("DROP TABLE ql_items").run(&db).await?;
     Ok(())
 }

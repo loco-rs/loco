@@ -129,11 +129,7 @@ pub struct BeBeforeCommitTopic {
 
 impl Callbacks for BeBeforeCommitTopic {
     async fn before_commit_in(&self, _op: Op, db: &loco_orm::Transaction<'_>) -> Result<()> {
-        self.clone()
-            .change()
-            .title("before commit title")
-            .update(db)
-            .await?;
+        self.clone().change().title("before commit title").update(db).await?;
         Ok(())
     }
 }

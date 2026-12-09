@@ -2,12 +2,7 @@
 //! each row by position into a model or a tuple of column types; `raw::execute` returns the
 //! rows affected. Guide: `querying.md` §20. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::type_complexity
-)]
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::type_complexity)]
 
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
@@ -20,10 +15,8 @@ pub struct Book {
     pub note: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 1] = [
-    "CREATE TABLE frs_books (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     title TEXT NOT NULL, year INTEGER NOT NULL, note TEXT)",
-];
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE frs_books (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     title TEXT NOT NULL, year INTEGER NOT NULL, note TEXT)"];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS frs_books",
     "CREATE TABLE frs_books (id bigserial PRIMARY KEY, title text NOT NULL, year integer NOT NULL, note text)",
@@ -38,17 +31,8 @@ fn ph(db: &Db, n: u8) -> String {
 }
 
 async fn every_check(db: &Db) -> Result<()> {
-    for (title, year, note) in [
-        ("Dune", 1965, Some("sf")),
-        ("Emma", 1815, None),
-        ("Ubik", 1969, Some("sf")),
-    ] {
-        Book::new()
-            .title(title)
-            .year(year)
-            .note(note.map(str::to_owned))
-            .create(db)
-            .await?;
+    for (title, year, note) in [("Dune", 1965, Some("sf")), ("Emma", 1815, None), ("Ubik", 1969, Some("sf"))] {
+        Book::new().title(title).year(year).note(note.map(str::to_owned)).create(db).await?;
     }
 
     // Rows decode into the model, with a bound parameter.
@@ -91,9 +75,7 @@ async fn every_check(db: &Db) -> Result<()> {
     .await?;
     assert_eq!(n, 2);
     let first: Option<(String, i32)> =
-        raw::query("SELECT title, year FROM frs_books WHERE year > 3000")
-            .first(db)
-            .await?;
+        raw::query("SELECT title, year FROM frs_books WHERE year > 3000").first(db).await?;
     assert_eq!(first, None);
 
     // `execute` returns the rows affected; the typed API sees the change.
@@ -110,10 +92,7 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_eq!(Book::filter(Book::note.eq("classic")).count(db).await?, 3);
 
     // A mistake in the SQL is an `Error`, not a panic.
-    assert!(raw::query::<(i64,)>("SELECT nope FROM frs_books")
-        .all(db)
-        .await
-        .is_err());
+    assert!(raw::query::<(i64,)>("SELECT nope FROM frs_books").all(db).await.is_err());
     Ok(())
 }
 

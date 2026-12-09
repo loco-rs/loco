@@ -16,17 +16,17 @@
 //! A relation `assert_not_empty` / `assert_includes` records the relation with its SQL text, so
 //! those lines are asserted by their size or contents on the next line, not with a key.
 use crate::common::{gap, relation};
-use loco_orm::sql::sum;
 use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
-use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
+use loco_orm::sql::sum;
 use loco_orm_conformance::ar::au::{AuCourse, AuProfessor};
+use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
 use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
-use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::t::Tag;
+use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
 /// :projects, :developers_projects, :parrots, :pirates, :parrots_pirates, :treasures,
@@ -1547,14 +1547,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
         .all(&tx)
         .await
         .unwrap();
-    check(
-        "L679",
-        &(!rows.is_empty() && rows.iter().all(|(_, marker)| *marker == 1)),
-    );
-    check(
-        "L681",
-        &rows.first().is_some_and(|(_, marker)| *marker == 1),
-    );
+    check("L679", &(!rows.is_empty() && rows.iter().all(|(_, marker)| *marker == 1)));
+    check("L681", &rows.first().is_some_and(|(_, marker)| *marker == 1));
 }
 
 /// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
@@ -1594,9 +1588,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     check("L732", &groups.len());
     check(
         "L733",
-        &groups
-            .iter()
-            .all(|salary| salary.is_some_and(|total| total > 10000)),
+        &groups.iter().all(|salary| salary.is_some_and(|total| total > 10000)),
     );
 }
 
@@ -1641,38 +1633,12 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
 async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let professor = AuProfessor::new()
-        .name("Plum".to_owned())
-        .create(&tx)
-        .await
-        .unwrap();
-    let course = AuCourse::new()
-        .name("Forensics".to_owned())
-        .create(&tx)
-        .await
-        .unwrap();
-    check(
-        "L935",
-        &professor
-            .related(AuProfessor::courses)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
+    let professor = AuProfessor::new().name("Plum".to_owned()).create(&tx).await.unwrap();
+    let course = AuCourse::new().name("Forensics".to_owned()).create(&tx).await.unwrap();
+    check("L935", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
     // `assert_nothing_raised { professor.courses << course }`: it is the `unwrap`.
-    professor
-        .assoc(AuProfessor::courses)
-        .push(&course, &tx)
-        .await
-        .unwrap();
-    check(
-        "L939",
-        &professor
-            .related(AuProfessor::courses)
-            .count(&tx)
-            .await
-            .unwrap(),
-    );
+    professor.assoc(AuProfessor::courses).push(&course, &tx).await.unwrap();
+    check("L939", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
 }
 
 /// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -1682,29 +1648,11 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     // `assert_includes developer.sym_special_projects, sp` (the relation's own SQL is recorded).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = NqDeveloper::query()
-        .order_by(NqDeveloper::id)
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let sp = JsSpecialProject::new()
-        .name("omg")
-        .create(&tx)
-        .await
-        .unwrap();
-    developer
-        .assoc(NqDeveloper::sym_special_projects)
-        .push(&sp, &tx)
-        .await
-        .unwrap();
+    let developer = NqDeveloper::query().order_by(NqDeveloper::id).first(&tx).await.unwrap().unwrap();
+    let sp = JsSpecialProject::new().name("omg").create(&tx).await.unwrap();
+    developer.assoc(NqDeveloper::sym_special_projects).push(&sp, &tx).await.unwrap();
     let developer = developer.reload(&tx).await.unwrap();
-    let (projects, sql) = capture(
-        developer
-            .related(NqDeveloper::sym_special_projects)
-            .all(&tx),
-    )
-    .await;
+    let (projects, sql) = capture(developer.related(NqDeveloper::sym_special_projects).all(&tx)).await;
     check_relation_sql("L655", &sql);
     if !projects.unwrap().iter().any(|p| p.id == sp.id) {
         panic!("`developer.sym_special_projects` lacks the created project");
@@ -1713,18 +1661,13 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model(
-) {
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model() {
     // Rails L893: `magazine.articles << article`, `magazine.save`, `assert_includes magazine.articles, article`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let magazine = NqMagazine::new().create(&tx).await.unwrap();
     let article = NqArticle::new().create(&tx).await.unwrap();
-    magazine
-        .assoc(NqMagazine::articles)
-        .push(&article, &tx)
-        .await
-        .unwrap();
+    magazine.assoc(NqMagazine::articles).push(&article, &tx).await.unwrap();
     let (articles, sql) = capture(magazine.related(NqMagazine::articles).all(&tx)).await;
     check_relation_sql("L899", &sql);
     if !articles.unwrap().iter().any(|a| a.id == article.id) {
@@ -1734,18 +1677,13 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model(
-) {
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model() {
     // Rails L902: `article.tags << tag`, `article.save`, `assert_includes article.tags, tag`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let article = NqArticle::new().create(&tx).await.unwrap();
     let tag = Tag::new().create(&tx).await.unwrap();
-    article
-        .assoc(NqArticle::tags)
-        .push(&tag, &tx)
-        .await
-        .unwrap();
+    article.assoc(NqArticle::tags).push(&tag, &tx).await.unwrap();
     let (tags, sql) = capture(article.related(NqArticle::tags).all(&tx)).await;
     check_relation_sql("L908", &sql);
     if !tags.unwrap().iter().any(|t| t.id == tag.id) {
@@ -1755,8 +1693,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
 
 /// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures(
-) {
+async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures() {
     if crate::common::gap("harness-schema-computers_developers") {
         return;
     }
@@ -1775,17 +1712,13 @@ async fn associations__has_and_belongs_to_many_associations__test_custom_join_ta
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name(
-) {
+async fn associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name() {
     use loco_orm_conformance::ar::dj::habtm::{Job, User};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = User::new().create(&tx).await.unwrap();
     // `user.jobs_pool.clear` raises nothing and leaves the (empty) relation.
-    user.assoc(User::jobs_pool)
-        .clear(&tx)
-        .await
-        .expect("jobs_pool.clear");
+    user.assoc(User::jobs_pool).clear(&tx).await.expect("jobs_pool.clear");
     let rows = user.related(User::jobs_pool).all(&tx).await;
     check("L981", &crate::common::relation::<Job>("Job", &rows));
 }

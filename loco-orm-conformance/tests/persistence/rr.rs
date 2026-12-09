@@ -3,9 +3,9 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
-use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
 use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
@@ -709,14 +709,6 @@ async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     check_instants("L84", Instants::NotEqual, time, stamp(after.updated_at));
 }
 
-#[tokio::test]
-async fn touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records(
-) {
-    if gap("before-committed-all-records") {
-        return;
-    }
-    unreachable!("known gap: before-committed-all-records");
-}
 
 #[tokio::test]
 async fn touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records()

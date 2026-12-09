@@ -177,11 +177,7 @@ async fn main() -> ExitCode {
     // pass, for callgrind/perf. No JSON.
     if let Some(spec) = arg("--profile") {
         let p: Vec<&str> = spec.split(':').collect();
-        let (name, op, iters) = (
-            p[0],
-            p[1].parse::<usize>().unwrap_or(0),
-            p[2].parse::<usize>().unwrap_or(1000),
-        );
+        let (name, op, iters) = (p[0], p[1].parse::<usize>().unwrap_or(0), p[2].parse::<usize>().unwrap_or(1000));
         let dir = std::env::temp_dir().join(format!("loco-orm-prof-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let target = if std::env::args().any(|a| a == "--pg") {

@@ -38,17 +38,15 @@ use crate::error::{Dialect, Error, Result};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
+pub use files::{class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile};
 pub use dump::{DumpOptions, SchemaDump};
-pub use files::{
-    class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
-};
-pub use internal_metadata::InternalMetadata;
-pub use names::TableNames;
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,
     JoinTableSpec, MorphSpec, RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec, UniqueSpec,
 };
 pub use recorder::{JoinTable, MorphBuilder};
+pub use internal_metadata::InternalMetadata;
+pub use names::TableNames;
 pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,

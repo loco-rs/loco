@@ -423,11 +423,7 @@ async fn migration__index__test_rename_index_too_long() {
     check_err("L67", &r);
     // L70 matches Rails' message text, which is not loco-orm's: its own states the length
     // in bytes.
-    let message = r
-        .as_ref()
-        .err()
-        .map(ToString::to_string)
-        .unwrap_or_default();
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
     check_match(
         "L70",
         &message,

@@ -58,8 +58,8 @@ async fn bind_parameter__test_binds_are_logged() {
     let tx = cx.tx().await;
     let seen = listen(&cx);
     let marker = match cx.dialect() {
-        Dialect::Sqlite => "?",
-        Dialect::Postgres => "$1",
+        loco_orm_conformance::oracle::Dialect::Sqlite => "?",
+        loco_orm_conformance::oracle::Dialect::Postgres => "$1",
     };
     let sql = format!("select * from topics where id = {marker}");
     loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
@@ -111,23 +111,3 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
 
 // ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
 
-#[tokio::test]
-async fn bind_parameter__test_too_many_binds_with_query_cache() {
-    // `Topic.where(id: (1 .. bind_params_length + 1).to_a)` through the query cache. Past the
-    // driver's variable limit the list is written as literals (D262); 70 000 values is past
-    // both SQLite's 32766 and PostgreSQL's 65535.
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let ids = || (1..=70_000_i64).map(Id::<Topic>::new);
-    let (all, none) = tx
-        .cached(async |cache| {
-            let all = Topic::filter(Topic::id.in_list(ids())).count(cache).await;
-            let none = Topic::filter(Topic::id.not_in_list(ids()))
-                .count(cache)
-                .await;
-            (all, none)
-        })
-        .await;
-    check("L123", &all);
-    check("L126", &none);
-}

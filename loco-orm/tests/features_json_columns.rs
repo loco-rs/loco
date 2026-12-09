@@ -29,10 +29,8 @@ pub struct Profile {
     pub settings: Json<Settings>,
 }
 
-const SQLITE_DDL: [&str; 1] = [
-    "CREATE TABLE fjc_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     name TEXT NOT NULL, settings TEXT NOT NULL)",
-];
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE fjc_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     name TEXT NOT NULL, settings TEXT NOT NULL)"];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS fjc_profiles",
     "CREATE TABLE fjc_profiles (id bigserial PRIMARY KEY, name text NOT NULL, settings jsonb NOT NULL)",
@@ -66,11 +64,7 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     light.theme = "light".to_owned();
     light.limit = None;
     light.tags.clear();
-    let updated = found
-        .change()
-        .settings(Json(light.clone()))
-        .update(db)
-        .await?;
+    let updated = found.change().settings(Json(light.clone())).update(db).await?;
     assert_eq!(updated.settings.0, light);
     assert_eq!(Profile::find(created.id, db).await?.settings.0, light);
 

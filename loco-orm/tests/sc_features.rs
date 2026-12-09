@@ -113,22 +113,14 @@ fn unscope_keeps_the_rest_sql() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let noted = || Item::query().annotate("n").order_by(Item::id.asc());
         assert!(noted().to_sql(d).unwrap().contains("/* n */"));
-        assert!(!noted()
-            .only([Clause::Order])
-            .to_sql(d)
-            .unwrap()
-            .contains("/*"));
+        assert!(!noted().only([Clause::Order]).to_sql(d).unwrap().contains("/*"));
         assert!(noted()
             .only([Clause::Order, Clause::Annotate])
             .to_sql(d)
             .unwrap()
             .contains("/* n */"));
         // `unscope(Annotate)` removes the note from the statement.
-        assert!(!noted()
-            .unscope(Clause::Annotate)
-            .to_sql(d)
-            .unwrap()
-            .contains("/*"));
+        assert!(!noted().unscope(Clause::Annotate).to_sql(d).unwrap().contains("/*"));
     }
 }
 

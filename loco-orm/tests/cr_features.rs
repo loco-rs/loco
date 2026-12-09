@@ -145,41 +145,16 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     };
     let log = record(db);
 
-    let o1 = Purchase::new()
-        .shop_id(1)
-        .id(10)
-        .status("open")
-        .create(db)
-        .await?;
+    let o1 = Purchase::new().shop_id(1).id(10).status("open").create(db).await?;
     let o2 = Purchase::new().shop_id(1).id(11).create(db).await?;
     let o3 = Purchase::new().shop_id(2).id(10).create(db).await?;
-    let a = Item::new()
-        .shop_id(1)
-        .order_id(10)
-        .name("a")
-        .create(db)
-        .await?;
-    let b = Item::new()
-        .shop_id(1)
-        .order_id(10)
-        .name("b")
-        .create(db)
-        .await?;
+    let a = Item::new().shop_id(1).order_id(10).name("a").create(db).await?;
+    let b = Item::new().shop_id(1).order_id(10).name("b").create(db).await?;
     // Same order id, other shop: not o1's.
-    let c = Item::new()
-        .shop_id(2)
-        .order_id(10)
-        .name("c")
-        .create(db)
-        .await?;
+    let c = Item::new().shop_id(2).order_id(10).name("c").create(db).await?;
     // A null component: reaches no order.
     let orphan = Item::new().shop_id(1).name("orphan").create(db).await?;
-    Receipt::new()
-        .shop_id(1)
-        .order_id(11)
-        .total(5)
-        .create(db)
-        .await?;
+    Receipt::new().shop_id(1).order_id(11).total(5).create(db).await?;
     take(&log);
 
     // has_many: one statement, the whole key.
@@ -195,12 +170,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         sent[1],
         format!(
             r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name", "cr_items"."shop_id", "cr_items"."order_id" FROM "cr_items" WHERE ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {})"#,
-            ph(1),
-            ph(2),
-            ph(3),
-            ph(4),
-            ph(5),
-            ph(6)
+            ph(1), ph(2), ph(3), ph(4), ph(5), ph(6)
         )
     );
     let names: Vec<Vec<&str>> = loaded
@@ -225,7 +195,10 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .iter()
         .map(|i| i.order().map(|o| (o.shop_id, o.id)))
         .collect();
-    assert_eq!(orders, [Some((1, 10)), Some((1, 10)), Some((2, 10)), None]);
+    assert_eq!(
+        orders,
+        [Some((1, 10)), Some((1, 10)), Some((2, 10)), None]
+    );
     assert_eq!(items[3].name, "orphan");
 
     // has_one over the composite key.
@@ -244,11 +217,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 
     // The record's own query: both columns, the owner's key first.
     take(&log);
-    let own = o1
-        .related(Purchase::items)
-        .order_by(Item::id.asc())
-        .all(db)
-        .await?;
+    let own = o1.related(Purchase::items).order_by(Item::id.asc()).all(db).await?;
     assert_eq!(own.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
     assert_eq!(
         take(&log),
@@ -275,9 +244,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     );
     assert_eq!(
         take(&log),
-        [
-            r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name" FROM "cr_items" INNER JOIN "cr_orders" ON "cr_orders"."shop_id" = "cr_items"."shop_id" AND "cr_orders"."id" = "cr_items"."order_id" ORDER BY "cr_items"."id" ASC"#
-        ]
+        [r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name" FROM "cr_items" INNER JOIN "cr_orders" ON "cr_orders"."shop_id" = "cr_items"."shop_id" AND "cr_orders"."id" = "cr_items"."order_id" ORDER BY "cr_items"."id" ASC"#]
     );
     let owners = Purchase::query()
         .join(Purchase::items)
@@ -303,10 +270,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .all(db)
         .await?;
     assert_eq!(
-        with_items
-            .iter()
-            .map(|o| (o.shop_id, o.id))
-            .collect::<Vec<_>>(),
+        with_items.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>(),
         [(1, 10), (2, 10)]
     );
     let without = Purchase::query()
@@ -314,10 +278,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .all(db)
         .await?;
     assert_eq!(
-        without
-            .iter()
-            .map(|o| (o.shop_id, o.id))
-            .collect::<Vec<_>>(),
+        without.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>(),
         [(1, 11)]
     );
     let by_name = Purchase::query()
@@ -325,10 +286,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .all(db)
         .await?;
     assert_eq!(
-        by_name
-            .iter()
-            .map(|o| (o.shop_id, o.id))
-            .collect::<Vec<_>>(),
+        by_name.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>(),
         [(2, 10)]
     );
 
@@ -366,10 +324,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(
-        pooled
-            .iter()
-            .map(|i| i.order().map(|o| (o.shop_id, o.id)))
-            .collect::<Vec<_>>(),
+        pooled.iter().map(|i| i.order().map(|o| (o.shop_id, o.id))).collect::<Vec<_>>(),
         [Some((1, 10)), Some((1, 10))]
     );
     // A pool that holds only the order of another shop with the same `id` covers nothing.
@@ -379,9 +334,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .all(db)
         .await?;
     assert_eq!(take(&log).len(), 2);
-    assert!(uncovered
-        .iter()
-        .all(|i| i.order().map(|o| o.shop_id) == Some(1)));
+    assert!(uncovered.iter().all(|i| i.order().map(|o| o.shop_id) == Some(1)));
 
     // Writers. belongs_to assign sets both columns, clear nulls both.
     let moved = c.assoc(Item::order).set(&o2, db).await?;
@@ -418,24 +371,9 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // primary_key = (shop, code): the owner's own columns.
     let n1 = Note::new().shop(7).code("x").create(db).await?;
     let n2 = Note::new().shop(7).code("y").create(db).await?;
-    Tag::new()
-        .note_shop(7)
-        .note_code("x")
-        .label("t1")
-        .create(db)
-        .await?;
-    Tag::new()
-        .note_shop(7)
-        .note_code("x")
-        .label("t2")
-        .create(db)
-        .await?;
-    Tag::new()
-        .note_shop(8)
-        .note_code("x")
-        .label("other")
-        .create(db)
-        .await?;
+    Tag::new().note_shop(7).note_code("x").label("t1").create(db).await?;
+    Tag::new().note_shop(7).note_code("x").label("t2").create(db).await?;
+    Tag::new().note_shop(8).note_code("x").label("other").create(db).await?;
     let notes = Note::query()
         .order_by(Note::id.asc())
         .with(Note::tags)
@@ -486,28 +424,15 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .await?;
     let written = nested_owner.related(Purchase::nitems).all(db).await?;
     assert_eq!(written.len(), 1);
-    assert_eq!(
-        (written[0].shop_id, written[0].order_id),
-        (Some(5), Some(50))
-    );
+    assert_eq!((written[0].shop_id, written[0].order_id), (Some(5), Some(50)));
 
     // More owners than one statement takes: SQLite refuses an expression nested deeper than
     // 1000, so the preload reads the keys in chunks (D206).
     for n in 0..1200 {
         let owner = Purchase::new().shop_id(9).id(n).create(db).await?;
-        Item::new()
-            .shop_id(9)
-            .order_id(n)
-            .name("bulk")
-            .create(db)
-            .await?;
+        Item::new().shop_id(9).order_id(n).name("bulk").create(db).await?;
         if n % 400 == 0 {
-            Item::new()
-                .shop_id(9)
-                .order_id(n)
-                .name("bulk 2")
-                .create(db)
-                .await?;
+            Item::new().shop_id(9).order_id(n).name("bulk 2").create(db).await?;
         }
         let _ = owner;
     }
@@ -537,18 +462,8 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     guide_composite_relations(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
-    for table in [
-        "cr_gen",
-        "cr_nitems",
-        "cr_items",
-        "cr_receipts",
-        "cr_orders",
-        "cr_notes",
-        "cr_tags",
-    ] {
-        raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
-            .await?;
+    for table in ["cr_gen", "cr_nitems", "cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
+        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())
 }

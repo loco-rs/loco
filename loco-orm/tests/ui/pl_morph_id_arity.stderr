@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `target`: `id = (..)` names 2 columns, but a target has a different number of key columns
+  --> tests/ui/pl_morph_id_arity.rs:10:1
+   |
+10 | #[model(table = "pl_pins")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `pin::_` failed here

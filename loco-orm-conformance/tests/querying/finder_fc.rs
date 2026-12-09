@@ -1,15 +1,15 @@
 //! `finder_test.rb`: unit FC (D198) — the composite-key finders, the custom-select and
 //! eager-load rows, and the raw-connection reads of the remainder.
 
-use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::en::EnCompany;
+use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
 use loco_orm_conformance::ar::assoc::j1;
-use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::hm::HmTopic;
-use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::ar::vi::MercedesCar;
+use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::fixtures;
+use loco_orm::raw;
 use loco_orm_conformance::models::{CpkBook, Post, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -74,15 +74,17 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
     let ids = [FIRST_BOOK, SECOND_BOOK];
-    let (found, sql) = capture(CpkBook::filter(CpkBook::revision.eq(1)).find_many(ids, &tx)).await;
+    let (found, sql) = capture(
+        CpkBook::filter(CpkBook::revision.eq(1)).find_many(ids, &tx),
+    )
+    .await;
     let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
     check("L2094", &keys);
     check_sql_tail("L2094", &sql);
 }
 
 #[tokio::test]
-async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered(
-) {
+async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
     let ids = [FIRST_BOOK, SECOND_BOOK];
@@ -102,12 +104,7 @@ async fn finder__test_find_by_with_composite_primary_key() {
     // `Cpk::Review.find_by(book: book)`: `where(book:)` over the foreign key `(author_id, number)`.
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find(
-        (Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1),
-        &tx,
-    )
-    .await
-    .unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
     let review = CrReview::query()
         .filter(CrReview::book.is(&book).unwrap())
         .first(&tx)
@@ -120,12 +117,7 @@ async fn finder__test_find_by_with_composite_primary_key() {
 async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find(
-        (Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1),
-        &tx,
-    )
-    .await
-    .unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         let find = || async {
@@ -171,21 +163,10 @@ async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
     let tx = cx.tx().await;
     let (honda, tire, zyke, tire2) = two_tires(&tx).await;
     // `custom_find_by(id: id)` is `find_by` on the owner's scope.
-    let (first, sql) = capture(
-        honda
-            .related(Car::tires)
-            .filter(Tire::id.eq(tire.id))
-            .take(&tx),
-    )
-    .await;
+    let (first, sql) = capture(honda.related(Car::tires).filter(Tire::id.eq(tire.id)).take(&tx)).await;
     check("L2014", &first);
     check_sql_tail("L2014", &sql);
-    let (second, sql) = capture(
-        zyke.related(Car::tires)
-            .filter(Tire::id.eq(tire2.id))
-            .take(&tx),
-    )
-    .await;
+    let (second, sql) = capture(zyke.related(Car::tires).filter(Tire::id.eq(tire2.id)).take(&tx)).await;
     check("L2015", &second);
     check_sql("L2015", &sql);
 }
@@ -217,16 +198,10 @@ async fn finder__test_select_value() {
     check_sql("L1821", &sql);
     // `count_by_sql` is a one-column raw read.
     let count = |text: &'static str| raw::query::<(i64,)>(text).one(tx);
-    let (none, sql) = capture(count(
-        "SELECT COUNT(*) FROM companies WHERE name = 'Halliburton'",
-    ))
-    .await;
+    let (none, sql) = capture(count("SELECT COUNT(*) FROM companies WHERE name = 'Halliburton'")).await;
     check("L1823", &none.map(|(n,)| n));
     check_sql("L1823", &sql);
-    let (one, sql) = capture(count(
-        "SELECT COUNT(*) FROM companies WHERE name = '37signals'",
-    ))
-    .await;
+    let (one, sql) = capture(count("SELECT COUNT(*) FROM companies WHERE name = '37signals'")).await;
     check("L1824", &one.map(|(n,)| n));
     check_sql("L1824", &sql);
 }
@@ -240,11 +215,7 @@ async fn finder__test_select_values() {
     // `.map!(&:to_s)`
     check(
         "L1828",
-        &ids.map(|rows| {
-            rows.into_iter()
-                .map(|(id,)| id.to_string())
-                .collect::<Vec<_>>()
-        }),
+        &ids.map(|rows| rows.into_iter().map(|(id,)| id.to_string()).collect::<Vec<_>>()),
     );
     check_sql("L1828", &sql);
     let (names, sql) =
@@ -273,18 +244,14 @@ async fn finder__test_select_rows() {
         "L1833",
         &rows.map(|rows| {
             rows.into_iter()
-                .map(|(id, firm, client, name)| {
-                    vec![Some(id.to_string()), text(firm), text(client), Some(name)]
-                })
+                .map(|(id, firm, client, name)| vec![Some(id.to_string()), text(firm), text(client), Some(name)])
                 .collect::<Vec<_>>()
         }),
     );
     check_sql("L1833", &sql);
     let (pairs, sql) = capture(
-        raw::query::<(i64, String)>(
-            "SELECT id, name FROM companies WHERE id IN (1,2,3) ORDER BY id",
-        )
-        .all(&tx),
+        raw::query::<(i64, String)>("SELECT id, name FROM companies WHERE id IN (1,2,3) ORDER BY id")
+            .all(&tx),
     )
     .await;
     check(
@@ -310,10 +277,7 @@ fn without_order(sql: &Sql) -> Option<String> {
 fn found_without_order(found: &loco_orm::Result<Option<Post>>, sql: &Sql) -> Option<String> {
     match found {
         Ok(Some(_)) => without_order(sql),
-        other => Some(format!(
-            "find_by answered {:?}",
-            other.as_ref().map(|p| p.as_ref().map(|p| p.id))
-        )),
+        other => Some(format!("find_by answered {:?}", other.as_ref().map(|p| p.as_ref().map(|p| p.id)))),
     }
 }
 
@@ -354,13 +318,7 @@ async fn finder__test_find_by_doesn_t_have_implicit_ordering_2() {
 
 // ---- conditions, custom selects and eager loads ------------------------------------------------
 
-const J1_POSTS: &[&str] = &[
-    "posts",
-    "authors",
-    "author_addresses",
-    "comments",
-    "categorizations",
-];
+const J1_POSTS: &[&str] = &["posts", "authors", "author_addresses", "comments", "categorizations"];
 
 #[tokio::test]
 async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
@@ -398,10 +356,7 @@ async fn finder__test_with_limiting_with_custom_select() {
         .await
         .unwrap();
     check("L1882", &rows.len());
-    check(
-        "L1883",
-        &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>(),
-    );
+    check("L1883", &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>());
 }
 
 // ---- rows loco-orm answers differently by design, or cannot answer yet -------------------------
@@ -448,11 +403,7 @@ async fn finder__test_find_some_message_with_custom_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `model.find "Hello", "World!"`
-    let (found, sql) = capture(MercedesCar::find_many(
-        ["Hello".to_owned(), "World!".to_owned()],
-        &tx,
-    ))
-    .await;
+    let (found, sql) = capture(MercedesCar::find_many(["Hello".to_owned(), "World!".to_owned()], &tx)).await;
     check_err("L1928", &found);
     check_sql("L1928", &sql);
     check("L1931", &found.unwrap_err().to_string());

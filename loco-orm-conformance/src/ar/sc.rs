@@ -180,9 +180,7 @@ pub struct ScCategorization {
 }
 crate::ser_model!(ScCategorization);
 
-fn special_categorizations_only(
-    q: Query<ScSpecialCategorization>,
-) -> Query<ScSpecialCategorization> {
+fn special_categorizations_only(q: Query<ScSpecialCategorization>) -> Query<ScSpecialCategorization> {
     q.filter(ScSpecialCategorization::special.eq(true))
 }
 
