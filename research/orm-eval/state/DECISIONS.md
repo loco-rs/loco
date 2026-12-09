@@ -1912,6 +1912,12 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
 | D944 | SA | typed `date_trunc(TruncUnit, ts)` (hour/day/month/year buckets; PG `date_trunc`, SQLite `strftime`) for analytics.04 | decisions/D944.md |
 | D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
+| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
+| D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
+| D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
+| D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
@@ -1936,3 +1942,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
 | D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |

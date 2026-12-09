@@ -752,8 +752,11 @@ async fn a16(db: &Db) -> Value {
     Value::Array(out)
 }
 
-/// analytics.19 batch_scan_revenue. GAP(statement-timeout): the per-statement timeout is not set
-/// on the loco side; the scan is batched by `in_batches`.
+/// analytics.19 batch_scan_revenue. The 5 s per-statement timeout is typed in loco-orm
+/// (`ConnectOptions::statement_timeout` / `TxOptions::statement_timeout`, `Error::StatementTimeout`,
+/// tests in kpi15_faults.rs); it is PostgreSQL only and `Error::Unsupported` on SQLite, which has
+/// no per-statement timeout (Rails' SQLite adapter has none either), so this SQLite run sets none.
+/// The scan is batched by `in_batches`.
 async fn a19(db: &Db) -> Value {
     let mut rows = 0i64;
     let mut revenue = Decimal::ZERO;
