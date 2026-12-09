@@ -338,15 +338,21 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
     check_instants("L80", Instants::Equal, instant(&unloaded), instant(&loaded));
 }
 
+loco_orm::alias!(
+    /// `Developer.arel_table.alias("omg_developers")`.
+    OmgDevelopers = Developer as "omg_developers"
+);
+
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
-    // `ActiveRecord::Relation.create(Developer, table: arel_table.alias("omg_developers"))`
-    // reads `FROM developers AS omg_developers`; a loco query reads its model's table.
-    if known_gap(OracleDialect::Sqlite, "relation-table-alias")
-        || known_gap(OracleDialect::Postgres, "relation-table-alias")
-    {
-        return;
-    }
+    let cx = Cx::new(COLLECTION_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `ActiveRecord::Relation.create(Developer, table: table_alias)`: the model's table is read
+    // as `FROM "developers" AS "omg_developers"`, and the key still names `developers`.
+    let developers = rich()
+        .from_alias::<OmgDevelopers>()
+        .order_by(Developer::legacy_updated_at.desc());
+    relation_key(&tx, developers, ["L90", "L94", "L95", "L96"]).await;
 }
 
 #[tokio::test]

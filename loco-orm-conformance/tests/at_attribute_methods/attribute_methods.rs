@@ -464,6 +464,22 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
 }
 
 #[tokio::test]
+async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topic = Topic.select(:id).first; topic[:title] = "Hello!"`: the write adds the attribute.
+    let mut topic = AtTopic::query()
+        .order_by(AtTopic::id.asc())
+        .select_partial(AtTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("a topic");
+    topic.set(AtTopic::title, "Hello!".to_owned());
+    check("L443", &topic.get(AtTopic::title).expect("title was written"));
+}
+
+#[tokio::test]
 async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other(
 ) {
     let cx = Cx::new(FIXTURES).await;
