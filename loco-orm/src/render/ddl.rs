@@ -32,17 +32,53 @@ pub fn quote(ident: &str) -> String {
     out.as_sql().to_owned()
 }
 
-/// A table name, quoted per part: `schema.t` is `"schema"."t"`. Splits on the FIRST `.`
-/// only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is `"a"."b.c"`.
+/// A table name split into (schema, table), honouring pre-quoted parts as Rails'
+/// `Utils.extract_schema_qualified_name` does: `test_schema."things.table"` is
+/// `("test_schema", "things.table")`, `"table.name"` is `(None, "table.name")`. Unquoted names
+/// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
+/// `("a", "b.c")`.
+pub fn split_table_name(name: &str) -> (Option<String>, String) {
+    if !name.contains('"') {
+        return match name.split_once('.') {
+            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
+            None => (None, name.to_owned()),
+        };
+    }
+    let mut parts: Vec<String> = vec![String::new()];
+    let mut quoted = false;
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                chars.next();
+                parts.last_mut().map(|p| p.push('"'));
+            }
+            '"' => quoted = !quoted,
+            '.' if !quoted => parts.push(String::new()),
+            _ => {
+                parts.last_mut().map(|p| p.push(c));
+            }
+        }
+    }
+    if parts.len() == 1 {
+        return (None, parts.remove(0));
+    }
+    let schema = parts.remove(0);
+    (Some(schema), parts.join("."))
+}
+
+/// A table name, quoted per part: `schema.t` is `"schema"."t"`; parts already quoted are kept
+/// as one part (`schema."t.u"` is `"schema"."t.u"`, `"a.b"` is `"a.b"`); see
+/// [`split_table_name`].
 pub fn quote_table(name: &str) -> String {
     let mut out = SqlBuf::<Sqlite>::default();
-    match name.split_once('.') {
-        Some((schema, table)) => {
-            out.ident(schema);
+    match split_table_name(name) {
+        (Some(schema), table) => {
+            out.ident(&schema);
             out.push_char('.');
-            out.ident(table);
+            out.ident(&table);
         }
-        None => out.ident(name),
+        (None, table) => out.ident(&table),
     }
     out.as_sql().to_owned()
 }
@@ -800,14 +836,19 @@ fn drop_table(name: &str, if_exists: bool) -> String {
 /// after the table and the column (`<table>_<column>_seq`, a serial or identity key).
 /// Schema-qualified names are left alone (the objects are looked up by bare name).
 fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
-    if from.contains('.') || to.contains('.') {
-        return Vec::new();
-    }
+    // Rails renames the new name's table part inside the old table's schema.
+    let (schema, from) = split_table_name(from);
+    let (_, to) = split_table_name(to);
+    let (from, to) = (from.as_str(), to.as_str());
+    let in_schema = |name: &str| match &schema {
+        Some(schema) => format!("{}.{}", quote(schema), quote(name)),
+        None => quote(name),
+    };
     let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
     vec![
         format!(
             "ALTER INDEX IF EXISTS {} RENAME TO {}",
-            quote(&format!("{from}_pkey")),
+            in_schema(&format!("{from}_pkey")),
             quote(&format!("{to}_pkey"))
         ),
         format!(
@@ -819,7 +860,7 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
              AND s.relname = {from_l} || '_' || a.attname || '_seq' LOOP \
              EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
-            to_q = lit(&quote(to)),
+            to_q = lit(&in_schema(to)),
             from_l = lit(from),
             to_l = lit(to),
         ),
@@ -827,7 +868,9 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
 }
 
 fn rename_table(from: &str, to: &str) -> String {
-    format!("ALTER TABLE {} RENAME TO {}", quote(from), quote(to))
+    // The new name is the table part only: the table stays in its schema.
+    let (_, to) = split_table_name(to);
+    format!("ALTER TABLE {} RENAME TO {}", quote_table(from), quote(&to))
 }
 
 fn add_column(
@@ -1251,6 +1294,18 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quote_table_keeps_quoted_parts_whole() {
+        assert_eq!(super::quote_table("a.b"), r#""a"."b""#);
+        assert_eq!(
+            super::quote_table(r#"schema_name."table.name""#),
+            r#""schema_name"."table.name""#
+        );
+        assert_eq!(super::quote_table(r#""table.name""#), r#""table.name""#);
+        assert_eq!(super::quote_table(r#"s."Things""#), r#""s"."Things""#);
+        assert_eq!(super::split_table_name("t"), (None, "t".to_owned()));
+    }
+
     use super::{quote_table, render};
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
