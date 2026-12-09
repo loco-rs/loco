@@ -1075,11 +1075,17 @@ async fn alice_marks(db: &Db) -> HashMap<Uuid, i64> {
 /// M27 mark_all_read: one statement; changed rows counted before and after.
 async fn m27(db: &Db) -> Value {
     let before = alice_marks(db).await;
-    loco_orm::raw::execute(
+    // Raw text carries the dialect's own placeholder (`?` / `$1`).
+    let ph = if db.dialect() == loco_orm::Dialect::Postgres {
+        "$1"
+    } else {
+        "?"
+    };
+    loco_orm::raw::execute(&format!(
         "UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations \
-         WHERE conversations.id = memberships.conversation_id) WHERE user_id = ? AND \
-         conversation_id IN (SELECT id FROM conversations WHERE workspace_id = 2)",
-    )
+         WHERE conversations.id = memberships.conversation_id) WHERE user_id = {ph} AND \
+         conversation_id IN (SELECT id FROM conversations WHERE workspace_id = 2)"
+    ))
     .bind(uuid(&a(101)))
     .run(db)
     .await

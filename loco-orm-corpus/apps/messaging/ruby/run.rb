@@ -5,8 +5,8 @@ require "json"
 require "digest"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, timeout: 5000)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
 ActiveRecord.default_timezone = :utc
 
 # AR drops a zero fraction when it quotes a Time ("2026-03-01 12:00:00"); Loco and gen.rs always

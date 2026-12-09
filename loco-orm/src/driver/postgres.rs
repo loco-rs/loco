@@ -75,6 +75,27 @@ pub(super) async fn connect(
         .map_err(|e| translate(e, Dialect::Postgres))
 }
 
+/// A text parameter the server types from context (parameter type OID 0).
+struct Untyped(String);
+
+impl sqlx::Type<sqlx::Postgres> for Untyped {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
+    }
+    fn compatible(_: &sqlx::postgres::PgTypeInfo) -> bool {
+        true
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+    }
+}
+
 type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
@@ -115,6 +136,10 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
+            // `text` it is compared with the column's blanks stripped and never matches; sent
+            // untyped, the server takes the column's own type (`bpchar` ignores the padding).
+            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(v),

@@ -1213,11 +1213,22 @@ async fn s39(db: &Db) -> Value {
                                     .for_update()
                                     .one(sp)
                                     .await?;
-                                loco_orm::raw::execute(
+                                // Raw text carries the dialect's own placeholders (`?` / `$n`).
+                                let ph: Vec<String> = (1..=6)
+                                    .map(|n| {
+                                        if sp.dialect() == loco_orm::Dialect::Postgres {
+                                            format!("${n}")
+                                        } else {
+                                            "?".to_string()
+                                        }
+                                    })
+                                    .collect();
+                                loco_orm::raw::execute(&format!(
                                     "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
                                      reporter_id, lock_version, created_at, updated_at) \
-                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)",
-                                )
+                                     VALUES ({}, {}, {}, {}, 'open', 2, NULL, 0, {}, {})",
+                                    ph[0], ph[1], ph[2], ph[3], ph[4], ph[5]
+                                ))
                                 .bind(*project.account_id.get())
                                 .bind(*project.id.get())
                                 .bind(project.next_issue_number)
@@ -1371,7 +1382,15 @@ async fn s44(db: &Db) -> Value {
         .await;
         out.push(match r {
             Ok(v) => v,
-            Err(e) => json!({"issue_id": id, "error": e.label()}),
+            // PG rejects 9999.95 at the numeric(5,1) column (22003); AR reports the same
+            // overflow as its RangeError family, labelled `out_of_range` (D906).
+            Err(e) => {
+                let label = match e.label() {
+                    "value_out_of_range" => "out_of_range",
+                    other => other,
+                };
+                json!({"issue_id": id, "error": label})
+            }
         });
     }
     Value::Array(out)
@@ -1429,12 +1448,14 @@ async fn s46(db: &Db) -> Value {
         batches += 1;
         for i in &b {
             // saas.28 titles depend on task scheduling; their numbers do not
-            let title = if i.title.starts_with("Concurrent ") {
-                "Concurrent #"
+            // (so are their numbers per id on PG, where the race order is not fixed: the
+            // numbers still count in `sum_number`)
+            let (title, number) = if i.title.starts_with("Concurrent ") {
+                ("Concurrent #", "#".to_string())
             } else {
-                i.title.as_str()
+                (i.title.as_str(), i.number.to_string())
             };
-            hasher.update(format!("{}\t{}\t{}\n", i.id.get(), i.number, title).as_bytes());
+            hasher.update(format!("{}\t{}\t{}\n", i.id.get(), number, title).as_bytes());
             rows += 1;
             sum += i64::from(i.number);
             last = *i.id.get();

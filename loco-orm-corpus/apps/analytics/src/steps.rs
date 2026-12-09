@@ -796,9 +796,14 @@ pub static DB_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// (`mode=ro`) stands in for the replica; a typed write on it fails with `Error::ReadOnly`
 /// (a typed write on `db.replica()` does not compile: writes need `Primary`).
 async fn a22(_db: &Db) -> Value {
-    let ro = Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
-        .await
-        .unwrap();
+    let path = DB_PATH.get().unwrap();
+    // PG tier: a session with default_transaction_read_only stands in for the replica role.
+    let ro_url = if path.starts_with("postgres") {
+        format!("{path}?options=-c%20default_transaction_read_only%3Don")
+    } else {
+        format!("sqlite:{path}?mode=ro")
+    };
+    let ro = Db::connect(&ro_url).await.unwrap();
     let t = now();
     let r = Event::new()
         .property_id(1)

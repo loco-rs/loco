@@ -5,8 +5,8 @@ require "json"
 require "time"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 R_START = Time.utc(2024, 12, 1)
 NOW = Time.utc(2025, 1, 1, 0, 30, 0)

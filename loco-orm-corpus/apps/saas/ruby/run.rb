@@ -7,9 +7,8 @@ require "bigdecimal"
 
 ActiveRecord.default_timezone = :utc
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, pool: 40, timeout_ms: 5000)
 
 NOW = Time.utc(2025, 3, 10, 15, 30, 0)
 # SQLite timestamps are text. AR omits ".000000" when usec = 0; the corpus stores the fixed
@@ -413,7 +412,7 @@ def with_retry
   begin
     yield
   rescue ActiveRecord::Deadlocked, ActiveRecord::SerializationFailure, ActiveRecord::StatementTimeout,
-         ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+         ActiveRecord::LockWaitTimeout, (defined?(SQLite3::BusyException) ? SQLite3::BusyException : ActiveRecord::LockWaitTimeout)
     tries += 1
     retry if tries <= 3
     raise
@@ -428,7 +427,7 @@ def concurrently(n)
       latch.pop
       ActiveRecord::Base.connection_pool.with_connection do
         [:ok, with_retry { yield k }]
-      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, (defined?(SQLite3::BusyException) ? SQLite3::BusyException : ActiveRecord::LockWaitTimeout)
         [:err, "lock_timeout"]
       rescue StandardError => e
         [:err, err_label(e)]
@@ -627,8 +626,8 @@ STEPS["saas.46"] = lambda do
     break if b.empty?
     batches += 1
     b.each do |i|
-      title = i.title.start_with?("Concurrent ") ? "Concurrent #" : i.title # saas.28 titles depend on scheduling
-      d << "#{i.id}\t#{i.number}\t#{title}\n"
+      conc = i.title.start_with?("Concurrent ") # saas.28 titles and (on PG) numbers depend on scheduling
+      d << "#{i.id}\t#{conc ? '#' : i.number}\t#{conc ? 'Concurrent #' : i.title}\n"
       rows += 1
       sum += i.number
       last = i.id

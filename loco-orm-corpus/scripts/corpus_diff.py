@@ -64,7 +64,11 @@ SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("saas", "saas.28"): ["issues", "audit_events"]}
+
+# Seed rows the PG tier does not load: saas keeps a case-folding pair (JOSÉ@ / josé@) that SQLite's ASCII-only
+# lower() tells apart and PG's Unicode lower() cannot hold under the unique lower(email) index. No step reads row 101.
+PG_SKIP = {("saas", "users"): ("id", [101])}
 
 
 def _dump(path, unordered=()):
@@ -94,7 +98,7 @@ def pg_url(url, dbname):
     return re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
 
 
-def pg_load(url, sqlite_path):
+def pg_load(url, sqlite_path, app=None):
     """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
     Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
     src = sqlite3.connect(sqlite_path)
@@ -111,7 +115,8 @@ def pg_load(url, sqlite_path):
             ph = ",".join(f"%s::{u}" if u not in ("bool", "bytea") else "%s" for _, u in use)
             sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
             rows = []
-            for r in src.execute(f'select {sel} from "{t}"'):
+            skip = PG_SKIP.get((app, t))
+            for r in src.execute(f'select {sel} from "{t}"' + (f' where "{skip[0]}" not in ({",".join(map(str, skip[1]))})' if skip else '')):
                 # jsonb cannot hold U+0000 (the cms "json-nul" seed row); both engines load the same snapshot,
                 # so replace it with U+FFFD for the PG tier only.
                 rows.append([bool(v) if (u == "bool" and v is not None) else v.replace("\\u0000", "\\ufffd") if (u in ("json", "jsonb") and isinstance(v, str)) else v for v, (_, u) in zip(r, use)])
@@ -135,7 +140,7 @@ def pg_dump(url, unordered=()):
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
             if t in unordered:
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
-            res[t] = canon([[x for x in r] for r in rows])
+            res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[x for x in r] for r in rows]))
     return res
 
 
@@ -149,7 +154,7 @@ def main_pg(a, app_dir, exe, steps, wd):
         admin.execute(f'create database "{names["snap"]}"')
         snap = pg_url(a.pg, names["snap"])
         subprocess.run([exe, "schema", snap], check=True)
-        pg_load(snap, base)
+        pg_load(snap, base, a.app)
         for k in ("loco", "ar"):
             admin.execute(f'create database "{names[k]}" template "{names["snap"]}"')
         lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
