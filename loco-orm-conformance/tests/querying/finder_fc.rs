@@ -4,6 +4,7 @@
 use loco_orm_conformance::ar::assoc::en::EnCompany;
 use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
+use loco_orm_conformance::ar::assoc::ea::AuthorAddressesAuthors;
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::hm::HmTopic;
 use loco_orm_conformance::ar::vi::MercedesCar;
@@ -380,11 +381,35 @@ async fn finder__test_exists_with_eager_load() {
 #[tokio::test]
 async fn finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct(
 ) {
-    // `includes(authors: :author_address)..limit(2)` and then `includes(author: :author_address, authors: :author_address)`: the second statement reads `author_addresses` through two paths of one tree, under the alias `author_addresses_authors` (built, D248 r6), and filters and orders on that alias by name; a typed column names the first visit only, so the second visit is not addressable (GAPS-PP `eager-load-alias-column`).
-    if gap("eager-load-alias-column") {
-        return;
-    }
-    unreachable!("known gap: eager-load-alias-column");
+    // `includes(authors: :author_address)` filtered and ordered on `author_addresses`, then
+    // `includes(author: :author_address, authors: :author_address)`: the second statement reads
+    // `author_addresses` through two paths of one tree, under the alias `author_addresses_authors`.
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let (first, sql) = capture(
+        j1::Post::query()
+            .eager_load(j1::Post::authors.eager_load(j1::Author::author_address))
+            .filter(j1::AuthorAddress::id.is_not_null())
+            .order_by(j1::AuthorAddress::id.desc())
+            .limit(2)
+            .all(&tx),
+    )
+    .await;
+    check("L1843", &first.unwrap().len());
+    check_sql("L1843", &sql);
+    let (second, sql) = capture(
+        j1::Post::query()
+            .eager_load(j1::Post::author.eager_load(j1::Author::author_address))
+            .eager_load(j1::Post::authors.eager_load(j1::Author::author_address))
+            .reads_alias::<AuthorAddressesAuthors>()
+            .filter(AuthorAddressesAuthors::col(j1::AuthorAddress::id).is_not_null())
+            .order_by(AuthorAddressesAuthors::col(j1::AuthorAddress::id).desc())
+            .limit(3)
+            .all(&tx),
+    )
+    .await;
+    check("L1847", &second.unwrap().len());
+    check_sql("L1847", &sql);
 }
 
 #[tokio::test]

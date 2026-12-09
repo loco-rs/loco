@@ -51,3 +51,7 @@ pub mod bk;
 /// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
 #[path = "../../../src/ar/assoc/cb.rs"]
 pub mod cb;
+
+/// Unit EA (D525-D529): aliased eager loads and association grouping (`src/ar/assoc/ea.rs`).
+#[path = "../../../src/ar/assoc/ea.rs"]
+pub mod ea;
