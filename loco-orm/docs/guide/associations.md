@@ -277,6 +277,32 @@ impl Change for Migration {
 The workaround has one advantage worth knowing: when the join table later needs a
 column (a position, a timestamp, who added it), nothing has to be migrated.
 
+### 2.7 What `record.assoc(Rel)` answers
+
+`author.assoc(Author::books)` is the writer for a relation, and what it answers depends on the
+kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `BelongsToOf` for a
+`belongs_to`, `HabtmOf` for `has_and_belongs_to_many` and `ThroughOneOf` for a `has_one … through`
+over one plain link. The rows in memory are `as_slice()` (empty when not loaded). Beyond `push`,
+`create` and `clear`, each has the batch forms Rails gives its collection proxy:
+
+- `HasManyOf::delete_many(&children, db)` takes the given children out and answers how many rows
+  it removed (for `dependent: :delete_all` it is one `DELETE`, not a statement per child);
+  `replace_with(children, db)` makes the collection exactly these, removing the leavers and adding
+  the new ones in one transaction.
+- `HabtmOf::push_all(&targets, db)` is `developer.projects.concat(a, b)`: one join row each, one
+  statement; `delete_all_of(&targets, db)` unlinks every one of them.
+- `HasOneOf::set_counted(&target, db)` replaces the target of a `has_one` that has a counter cache,
+  moving the counters of the old and the new owner.
+
+Counters on the rows themselves (`update_counters`, `increment_counter`, `decrement_counter`,
+`reset_counters`) belong to the `CounterCache` trait, which every keyed model has, and
+`reset_counters` takes a `CounterReset`: a has-many relation that names its column with
+`counter_cache = col`, or a tuple of them.
+
+A child that fails validation is reported to its owner as a `NestedError`
+(`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
+child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
+
 ## 3. Choosing a relation
 
 ### 3.1 `belongs_to` or `has_one`

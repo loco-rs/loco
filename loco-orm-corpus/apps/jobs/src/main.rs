@@ -27,7 +27,12 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let db =
+                loco_orm::prelude::Db::connect_with(loco_orm::ConnectOptions::new(&url).clock(
+                    loco_orm::FixedClock("2026-03-01T12:00:00Z".parse().unwrap()),
+                ))
+                .await
+                .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
