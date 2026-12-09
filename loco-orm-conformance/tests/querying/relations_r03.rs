@@ -1,11 +1,12 @@
 //! `relations_test.rb`: rows whose SQL string is only incidental (`order("id ASC")`,
 //! `where("a = ?", x)`), spelled with the typed builder (unit PY, D662, L337).
 
+use loco_orm::sql::count_of;
 use loco_orm_conformance::models::{Author, Post, Topic};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::prelude::*;
 
-const FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "topics"];
+const FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "topics", "comments"];
 
 #[tokio::test]
 async fn relations__test_multivalue_where() {
@@ -88,4 +89,60 @@ async fn relations__test_find_by_raises_recordnotfound_if_the_record_is_missing(
     let tx = cx.tx().await;
     let found = Post::query().find_by(Post::id.is_null(), &tx).await;
     check_err("L2114", &found.required());
+}
+
+#[tokio::test]
+async fn relations__test_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1043", &Post::query().count(&tx).await.unwrap());
+    // `count(:all)` and `count(:id)`: `id` is never null, so the same count.
+    check("L1044", &Post::query().count(&tx).await.unwrap());
+    let by_id = Post::query()
+        .select(count_of(Post::id))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1045", &by_id);
+    let over_one = Post::query()
+        .filter(Post::legacy_comments_count.gt(1))
+        .count(&tx)
+        .await;
+    check("L1047", &over_one.unwrap());
+    let none = Post::query()
+        .filter(Post::legacy_comments_count.eq(0))
+        .count(&tx);
+    check("L1048", &none.await.unwrap());
+}
+
+#[tokio::test]
+async fn relations__test_multiple_selects() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query()
+        .select((Post::legacy_comments_count, Post::title))
+        .order_by(Post::id.asc())
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1123", &post.clone().map(|(_, title)| title));
+    check("L1124", &post.map(|(count, _)| count));
+}
+
+#[tokio::test]
+async fn relations__test_find_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ordered = || Author::query().order_by(Author::id.asc());
+    let results = ordered().find_many([1, 2], &tx).await.unwrap();
+    check("L826", &results.len());
+    check("L827", &results[0].name);
+    check("L828", &results[1].name);
+    check("L829", &ordered().find_many([1, 2], &tx).await.unwrap());
+    let missing = ordered()
+        .filter(Author::name.eq("lifo"))
+        .find_many([1, 42], &tx)
+        .await;
+    check_err("L831", &missing);
+    check_err("L832", &ordered().find_many([42, 43], &tx).await);
 }
