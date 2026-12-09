@@ -1367,6 +1367,22 @@ enum TableItem {
     Default(String, DefaultValue, DefaultValue),
 }
 
+static CREATE_UNLOGGED_TABLES: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `PostgreSQLAdapter.create_unlogged_tables = true`: every `create_table` that is
+/// not temporary writes `CREATE UNLOGGED TABLE` on PostgreSQL. `change_table` is not
+/// affected. Process-wide, like the Rails class attribute.
+pub fn set_create_unlogged_tables(on: bool) {
+    CREATE_UNLOGGED_TABLES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The `create_unlogged_tables` setting.
+#[must_use]
+pub fn create_unlogged_tables() -> bool {
+    CREATE_UNLOGGED_TABLES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The block of `create_table`, `create_join_table`, `drop_table_with` and
 /// `change_table` (`t`).
 #[derive(Clone, Debug)]
@@ -1385,12 +1401,28 @@ pub struct TableBuilder {
     morphs: Vec<MorphBuilder>,
     primary_key: Vec<String>,
     comment: Option<String>,
+    temporary: bool,
+    unlogged: bool,
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
 }
 
 impl TableBuilder {
+    /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
+    /// unlogged (PostgreSQL has no `CREATE TEMPORARY UNLOGGED TABLE`).
+    pub const fn temporary(&mut self) -> &mut Self {
+        self.temporary = true;
+        self
+    }
+
+    /// `create_table(.., options: "UNLOGGED")`: `CREATE UNLOGGED TABLE` on PostgreSQL
+    /// (ignored elsewhere). [`set_create_unlogged_tables`] makes it the default.
+    pub const fn unlogged(&mut self) -> &mut Self {
+        self.unlogged = true;
+        self
+    }
+
     fn new(name: &str, change: bool) -> Self {
         Self {
             key_prefix: PrimaryKeyPrefix::Id,
@@ -1408,6 +1440,8 @@ impl TableBuilder {
             morphs: Vec::new(),
             primary_key: Vec::new(),
             comment: None,
+            temporary: false,
+            unlogged: false,
             items: Vec::new(),
             errors: Vec::new(),
         }
@@ -1780,6 +1814,10 @@ impl TableBuilder {
             primary_key: self.primary_key.clone(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            temporary: self.temporary,
+            unlogged: !self.change
+                && !self.temporary
+                && (self.unlogged || create_unlogged_tables()),
         };
         let mut indexes = Vec::new();
         for item in &self.items {

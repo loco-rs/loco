@@ -477,7 +477,14 @@ fn create_table(
     }
     items.extend(inline);
     let mut statement = format!(
-        "CREATE TABLE {}{}",
+        "CREATE {}TABLE {}{}",
+        if def.temporary {
+            "TEMPORARY "
+        } else if def.unlogged && dialect == Dialect::Postgres {
+            "UNLOGGED "
+        } else {
+            ""
+        },
         if if_not_exists { "IF NOT EXISTS " } else { "" },
         quote_table(as_name)
     );
@@ -1175,6 +1182,8 @@ mod tests {
                 if_exists: false,
                 undo: false,
             }],
+            temporary: false,
+            unlogged: false,
         }
     }
 
@@ -1187,7 +1196,8 @@ mod tests {
             ],
             primary_key: vec!["post_id".to_owned(), "tag".to_owned()],
             foreign_keys: Vec::new(),
-            checks: Vec::new(),
+            checks: Vec::new(),            temporary: false,
+            unlogged: false,
         }
     }
 
@@ -1313,6 +1323,8 @@ mod tests {
             primary_key: Vec::new(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
         }
     }
 

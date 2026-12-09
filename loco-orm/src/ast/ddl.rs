@@ -203,6 +203,11 @@ pub struct TableDef {
     pub primary_key: Vec<String>,
     pub foreign_keys: Vec<ForeignKeyDef>,
     pub checks: Vec<CheckDef>,
+    /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`.
+    pub temporary: bool,
+    /// `create_table(.., options: "UNLOGGED")` or the `create_unlogged_tables` setting:
+    /// `CREATE UNLOGGED TABLE` on PostgreSQL; a temporary table is never also unlogged.
+    pub unlogged: bool,
 }
 
 impl TableDef {
