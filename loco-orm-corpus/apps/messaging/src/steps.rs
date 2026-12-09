@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 
 use crate::r#gen::{a, u};
 use crate::schema::{
-    Attachment, Conversation, Device, Membership, Mention, Message, Reaction, User, Workspace,
+    Attachment, Conversation, Device, Membership, Mention, Message, MessageEdit, Reaction, User,
+    Workspace,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -31,6 +32,13 @@ pub const ALL: &[(&str, Step)] = &[
     ("M14", |db| Box::pin(m14(db))),
     ("M15", |db| Box::pin(m15(db))),
     ("M16", |db| Box::pin(m16(db))),
+    ("M17", |db| Box::pin(m17(db))),
+    ("M18", |db| Box::pin(m18(db))),
+    ("M19", |db| Box::pin(m19(db))),
+    ("M20", |db| Box::pin(m20(db))),
+    ("M21", |db| Box::pin(m21(db))),
+    ("M22", |db| Box::pin(m22(db))),
+    ("M23", |db| Box::pin(m23(db))),
 ];
 
 fn uuid(s: &str) -> Uuid {
@@ -529,4 +537,334 @@ async fn m15(db: &Db) -> Value {
             .map(|(id, n)| json!({"id": id, "senders": n}))
             .collect(),
     )
+}
+
+fn iso(t: chrono::NaiveDateTime) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
+}
+
+/// R1 mentions: `@` + `[a-z0-9_]{1,32}` after start or a non-word character.
+fn mention_handles(body: &str) -> Vec<String> {
+    let b = body.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out = Vec::new();
+    for i in 0..b.len() {
+        if b[i] != b'@' || (i > 0 && word(b[i - 1])) {
+            continue;
+        }
+        let mut j = i + 1;
+        while j < b.len() && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'_') {
+            j += 1;
+        }
+        if (1..=32).contains(&(j - i - 1)) {
+            out.push(body[i + 1..j].to_string());
+        }
+    }
+    out
+}
+
+/// R1 + R2: send a message (id `id`) from `sender` to `conv`; returns the stored message and
+/// the mentioned handles ascending (empty when idempotently returned).
+async fn send(
+    db: &Db,
+    conv: Uuid,
+    sender: Uuid,
+    id: Uuid,
+    body: &str,
+    client_msg_id: &str,
+    parent: Option<Uuid>,
+) -> (Message, Vec<String>) {
+    db.transaction(async |tx| -> loco_orm::Result<(Message, Vec<String>)> {
+        if let Some(m) = Message::filter(Message::sender_id.eq(sender))
+            .filter(Message::client_msg_id.eq(client_msg_id))
+            .first(tx)
+            .await?
+        {
+            return Ok((m, vec![]));
+        }
+        let c = Conversation::find(conv, tx).await?;
+        let seq = c.last_message_seq + 1;
+        let now = crate::r#gen::now();
+        let m = Message::new()
+            .id(id)
+            .conversation_id(conv)
+            .seq(seq)
+            .sender_id(sender)
+            .parent_id(parent)
+            .body(body.to_string())
+            .client_msg_id(client_msg_id.to_string())
+            .reply_count(0)
+            .created_at(now)
+            .create(tx)
+            .await?;
+        Conversation::filter(Conversation::id.eq(conv))
+            .change()
+            .last_message_seq(seq)
+            .last_message_at(now)
+            .message_count(c.message_count + 1)
+            .updated_at(now)
+            .update_all(tx)
+            .await?;
+        if let Some(p) = parent {
+            let root = Message::find(p, tx).await?;
+            Message::filter(Message::id.eq(p))
+                .change()
+                .reply_count(root.reply_count + 1)
+                .update_all(tx)
+                .await?;
+        }
+        let mut handles = mention_handles(body);
+        handles.sort();
+        handles.dedup();
+        let mut mentioned = Vec::new();
+        if !handles.is_empty() {
+            let ws = c.workspace_id;
+            let members: Vec<Uuid> = Membership::filter(Membership::conversation_id.eq(conv))
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|m| m.user_id)
+                .collect();
+            let users = User::filter(User::workspace_id.eq(ws))
+                .filter(User::handle.in_list(handles))
+                .all(tx)
+                .await?;
+            for user in users {
+                if members.contains(&user.id) {
+                    Mention::new()
+                        .message_id(id)
+                        .user_id(user.id)
+                        .create(tx)
+                        .await?;
+                    mentioned.push(user.handle);
+                }
+            }
+            mentioned.sort();
+        }
+        Ok((m, mentioned))
+    })
+    .await
+    .unwrap()
+}
+
+async fn user_id(db: &Db, handle: &str) -> Uuid {
+    User::filter(User::handle.eq(handle))
+        .one(db)
+        .await
+        .unwrap()
+        .id
+}
+
+async fn conv_by_title(db: &Db, title: &str) -> Conversation {
+    Conversation::filter(Conversation::title.eq(title))
+        .one(db)
+        .await
+        .unwrap()
+}
+
+/// M17 send_message.
+async fn m17(db: &Db) -> Value {
+    let h = handles(db).await;
+    let conv = uuid(&a(201));
+    let (m, mentions) = send(
+        db,
+        conv,
+        uuid(&a(101)),
+        uuid(&u(1)),
+        "hi @bob and @nobody and @carol",
+        "m17",
+        None,
+    )
+    .await;
+    let c = Conversation::find(conv, db).await.unwrap();
+    json!({"message": shape(&m, &h),
+        "conversation": {"last_message_seq": c.last_message_seq, "message_count": c.message_count},
+        "mentions": mentions})
+}
+
+/// M18 send_idempotent.
+async fn m18(db: &Db) -> Value {
+    let h = handles(db).await;
+    let (conv, alice) = (uuid(&a(201)), uuid(&a(101)));
+    let (first, _) = send(db, conv, alice, uuid(&u(2)), "once", "m18", None).await;
+    let (second, _) = send(db, conv, alice, uuid(&u(3)), "once again", "m18", None).await;
+    let rows = Message::filter(Message::client_msg_id.eq("m18"))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"first": shape(&first, &h), "second": shape(&second, &h), "rows": rows})
+}
+
+/// M19 send_reply.
+async fn m19(db: &Db) -> Value {
+    let h = handles(db).await;
+    let root = uuid(&a(301));
+    let (reply, _) = send(
+        db,
+        uuid(&a(203)),
+        uuid(&a(102)),
+        uuid(&u(4)),
+        "ack",
+        "m19",
+        Some(root),
+    )
+    .await;
+    let r = Message::find(root, db).await.unwrap();
+    json!({"reply": shape(&reply, &h), "root_reply_count": r.reply_count})
+}
+
+async fn tiny_msg(db: &Db, seq: i64) -> Message {
+    Message::filter(Message::conversation_id.eq(uuid(&a(11))))
+        .filter(Message::seq.eq(seq))
+        .one(db)
+        .await
+        .unwrap()
+}
+
+/// M20 edit_twice.
+async fn m20(db: &Db) -> Value {
+    let h = handles(db).await;
+    let id = tiny_msg(db, 1).await.id;
+    let now = crate::r#gen::now();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        for (n, (body, at)) in [
+            ("hello all", now),
+            ("hello everyone", now + chrono::Duration::seconds(1)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let cur = Message::find(id, tx).await?;
+            MessageEdit::new()
+                .message_id(id)
+                .edit_no(i32::try_from(n).unwrap() + 1)
+                .previous_body(cur.body.clone().unwrap_or_default())
+                .edited_at(at)
+                .create(tx)
+                .await?;
+            Message::filter(Message::id.eq(id))
+                .change()
+                .body(body.to_string())
+                .edited_at(at)
+                .update_all(tx)
+                .await?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let m = Message::find(id, db).await.unwrap();
+    let mut edits = MessageEdit::filter(MessageEdit::message_id.eq(id))
+        .all(db)
+        .await
+        .unwrap();
+    edits.sort_by_key(|e| e.edit_no);
+    json!({"message": shape(&m, &h),
+        "edits": edits.iter().map(|e| json!({"edit_no": e.edit_no,
+            "previous_body": e.previous_body, "edited_at": iso(e.edited_at)})).collect::<Vec<_>>()})
+}
+
+/// M21 soft_delete (R5).
+async fn m21(db: &Db) -> Value {
+    let h = handles(db).await;
+    let id = tiny_msg(db, 1).await.id;
+    let now = crate::r#gen::now();
+    db.transaction(async |tx| -> loco_orm::Result<()> {
+        let m = Message::find(id, tx).await?;
+        Message::filter(Message::id.eq(id))
+            .change()
+            .deleted_at(now)
+            .body(None::<String>)
+            .update_all(tx)
+            .await?;
+        Mention::filter(Mention::message_id.eq(id))
+            .delete_all(tx)
+            .await?;
+        Reaction::filter(Reaction::message_id.eq(id))
+            .delete_all(tx)
+            .await?;
+        if let (Some(p), None) = (m.parent_id, m.deleted_at) {
+            let parent = Message::find(p, tx).await?;
+            Message::filter(Message::id.eq(p))
+                .change()
+                .reply_count(parent.reply_count - 1)
+                .update_all(tx)
+                .await?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let m = Message::find(id, db).await.unwrap();
+    let parent = match m.parent_id {
+        Some(p) => json!(Message::find(p, db).await.unwrap().reply_count),
+        None => Value::Null,
+    };
+    json!({"message": shape(&m, &h),
+        "reactions": Reaction::filter(Reaction::message_id.eq(id)).count(db).await.unwrap(),
+        "mentions": Mention::filter(Mention::message_id.eq(id)).count(db).await.unwrap(),
+        "attachments": Attachment::filter(Attachment::message_id.eq(id)).count(db).await.unwrap(),
+        "reply_count_of_parent": parent})
+}
+
+/// M22 reaction_toggle.
+async fn m22(db: &Db) -> Value {
+    let (msg, bob) = (tiny_msg(db, 4).await.id, uuid(&a(102)));
+    let now = crate::r#gen::now();
+    let count = || async {
+        Reaction::filter(Reaction::message_id.eq(msg))
+            .filter(Reaction::emoji.eq("\u{1f389}"))
+            .count(db)
+            .await
+            .unwrap()
+    };
+    let mut out = Vec::new();
+    for add in [true, true, false, false] {
+        if add {
+            Reaction::upsert_many([Reaction::new()
+                .message_id(msg)
+                .user_id(bob)
+                .emoji("\u{1f389}")
+                .created_at(now)])
+            .on_conflict((Reaction::message_id, Reaction::user_id, Reaction::emoji))
+            .ignore()
+            .run(db)
+            .await
+            .unwrap();
+        } else {
+            Reaction::filter(Reaction::message_id.eq(msg))
+                .filter(Reaction::user_id.eq(bob))
+                .filter(Reaction::emoji.eq("\u{1f389}"))
+                .delete_all(db)
+                .await
+                .unwrap();
+        }
+        out.push(count().await);
+    }
+    json!(out)
+}
+
+/// M23 mark_read_monotonic (R4): one conditional statement per call.
+async fn m23(db: &Db) -> Value {
+    let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
+    let mut out = Vec::new();
+    for n in [1040_i64, 500, 2000] {
+        let last = Conversation::find(conv, db).await.unwrap().last_message_seq;
+        let n = n.min(last);
+        Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .filter(Membership::last_read_seq.lt(n))
+            .change()
+            .last_read_seq(n)
+            .update_all(db)
+            .await
+            .unwrap();
+        let m = Membership::filter(Membership::conversation_id.eq(conv))
+            .filter(Membership::user_id.eq(alice))
+            .one(db)
+            .await
+            .unwrap();
+        out.push(m.last_read_seq);
+    }
+    json!(out)
 }

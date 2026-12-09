@@ -9,6 +9,18 @@ ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, time
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 ActiveRecord.default_timezone = :utc
 
+# AR drops a zero fraction when it quotes a Time ("2026-03-01 12:00:00"); Loco and gen.rs always
+# write six digits. Every write here happens at NOW (zero fraction), so the AR side pads to the
+# stored form. Harness normalisation, not a Loco defect (D663).
+module PadFraction
+  def quoted_date(value)
+    result = super
+    result.match?(/\.\d{6}\z/) ? result : "#{result}.000000"
+  end
+end
+ActiveRecord::ConnectionAdapters::Quoting.prepend(PadFraction)
+ActiveRecord::ConnectionAdapters::SQLite3::Quoting.prepend(PadFraction) rescue nil
+
 def a(n) = format("00000000-0000-4000-8000-%012x", 0x1_0000_0000 + n)
 def u(k) = format("00000000-0000-4000-8000-%012x", k)
 
@@ -211,6 +223,117 @@ STEPS["M15"] = lambda do
     .pluck(:conversation_id, :sender_id)
   rows.group_by(&:first).map { |c, rs| [c, rs.map(&:last).uniq.size] }
     .sort_by { |c, n| [-n, c] }.first(25).map { |c, n| { id: c, senders: n } }
+end
+
+def iso(t) = t.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")
+
+def mention_handles(body)
+  body.scan(/(?<![A-Za-z0-9_])@([a-z0-9_]+)/).flatten.select { |h| h.length <= 32 }
+end
+
+# R1 + R2.
+def send_message(conv, sender, id, body, client_msg_id, parent = nil)
+  ActiveRecord::Base.transaction do
+    existing = Message.find_by(sender_id: sender, client_msg_id: client_msg_id)
+    next [existing, []] if existing
+    c = Conversation.find(conv)
+    seq = c.last_message_seq + 1
+    m = Message.create!(id: id, conversation_id: conv, seq: seq, sender_id: sender, parent_id: parent,
+                        body: body, client_msg_id: client_msg_id, reply_count: 0, created_at: NOW)
+    c.update_columns(last_message_seq: seq, last_message_at: NOW, message_count: c.message_count + 1,
+                     updated_at: NOW)
+    Message.where(id: parent).update_all("reply_count = reply_count + 1") if parent
+    handles = mention_handles(body).uniq.sort
+    mentioned = []
+    unless handles.empty?
+      members = Membership.where(conversation_id: conv).pluck(:user_id)
+      User.where(workspace_id: c.workspace_id, handle: handles).each do |user|
+        next unless members.include?(user.id)
+        Mention.create!(message_id: id, user_id: user.id)
+        mentioned << user.handle
+      end
+    end
+    [m, mentioned.sort]
+  end
+end
+
+STEPS["M17"] = lambda do
+  h = handles
+  m, mentions = send_message(a(201), a(101), u(1), "hi @bob and @nobody and @carol", "m17")
+  c = Conversation.find(a(201))
+  { message: shape(m, h), conversation: { last_message_seq: c.last_message_seq, message_count: c.message_count },
+    mentions: mentions }
+end
+
+STEPS["M18"] = lambda do
+  h = handles
+  first, = send_message(a(201), a(101), u(2), "once", "m18")
+  second, = send_message(a(201), a(101), u(3), "once again", "m18")
+  { first: shape(first, h), second: shape(second, h), rows: Message.where(client_msg_id: "m18").count }
+end
+
+STEPS["M19"] = lambda do
+  h = handles
+  reply, = send_message(a(203), a(102), u(4), "ack", "m19", a(301))
+  { reply: shape(reply, h), root_reply_count: Message.find(a(301)).reply_count }
+end
+
+def tiny_msg(seq) = Message.find_by!(conversation_id: a(11), seq: seq)
+
+STEPS["M20"] = lambda do
+  h = handles
+  id = tiny_msg(1).id
+  ActiveRecord::Base.transaction do
+    [["hello all", NOW], ["hello everyone", NOW + 1]].each_with_index do |(body, at), n|
+      cur = Message.find(id)
+      MessageEdit.create!(message_id: id, edit_no: n + 1, previous_body: cur.body.to_s, edited_at: at)
+      Message.where(id: id).update_all(body: body, edited_at: at)
+    end
+  end
+  edits = MessageEdit.where(message_id: id).order(:edit_no)
+  { message: shape(Message.find(id), h),
+    edits: edits.map { |e| { edit_no: e.edit_no, previous_body: e.previous_body, edited_at: iso(e.edited_at) } } }
+end
+
+STEPS["M21"] = lambda do
+  h = handles
+  id = tiny_msg(1).id
+  ActiveRecord::Base.transaction do
+    m = Message.find(id)
+    Message.where(id: id).update_all(deleted_at: NOW, body: nil)
+    Mention.where(message_id: id).delete_all
+    Reaction.where(message_id: id).delete_all
+    Message.where(id: m.parent_id).update_all("reply_count = reply_count - 1") if m.parent_id && m.deleted_at.nil?
+  end
+  m = Message.find(id)
+  { message: shape(m, h), reactions: Reaction.where(message_id: id).count,
+    mentions: Mention.where(message_id: id).count, attachments: Attachment.where(message_id: id).count,
+    reply_count_of_parent: m.parent_id && Message.find(m.parent_id).reply_count }
+end
+
+STEPS["M22"] = lambda do
+  msg, bob = tiny_msg(4).id, a(102)
+  emoji = "\u{1f389}"
+  count = -> { Reaction.where(message_id: msg, emoji: emoji).count }
+  [true, true, false, false].map do |add|
+    if add
+      Reaction.insert_all([{ message_id: msg, user_id: bob, emoji: emoji, created_at: NOW }],
+                          unique_by: [:message_id, :user_id, :emoji])
+    else
+      Reaction.where(message_id: msg, user_id: bob, emoji: emoji).delete_all
+    end
+    count.call
+  end
+end
+
+STEPS["M23"] = lambda do
+  conv, alice = a(202), a(101)
+  [1040, 500, 2000].map do |n|
+    n = [n, Conversation.find(conv).last_message_seq].min
+    Membership.where(conversation_id: conv, user_id: alice).where("last_read_seq < ?", n)
+              .update_all(last_read_seq: n)
+    Membership.find_by!(conversation_id: conv, user_id: alice).last_read_seq
+  end
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|
