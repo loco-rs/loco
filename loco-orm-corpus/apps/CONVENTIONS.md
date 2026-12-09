@@ -202,3 +202,7 @@ Copy `apps/ledger` and replace its content. Layout: `apps/<app>/{SPEC.md,invaria
 - **SQLite copies:** corpus_diff copies via the backup API; never `cp` a database that may have a `-wal`.
 - **Build time:** first build of the crate ~2 min, incremental ~10 s. Run `cargo build -p loco-orm-corpus` once, then iterate on the binary.
 - **Reporting:** one D-doc per slice with step counts, ambiguities taken, and any classified DIFF.
+
+### 13.2 Typed-API rule (D587)
+
+The Loco side of every step uses the typed loco-orm API (query builder, associations, aggregates, preload, write API). `raw::query` is allowed only where Loco has no typed form; each use needs a gap line in the app's SPEC or D-doc (step id + missing feature), and that step counts as `deferred(<feature>)`, not agree. `gen.rs` is exempt (raw sqlx by design).
