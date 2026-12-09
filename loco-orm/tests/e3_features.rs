@@ -180,6 +180,19 @@ fn stamp(text: &str) -> NaiveDateTime {
     text.parse().unwrap()
 }
 
+/// A `has_one(touch)` touches the owned row at the end of the save (Rails `touch_later`), so a
+/// child the same graph save inserts is touched too: `INSERT` owner, `INSERT` child, `UPDATE` child.
+async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()> {
+    let saved = loco_orm::Graph::create(Club::new().name("oaks"))
+        .has_one(Club::member, Member::new())
+        .save(db)
+        .await?;
+    let member = Member::query().order_by(Member::id).all(db).await?.pop().unwrap();
+    assert_eq!(member.club_id, Some(*saved.id.get()));
+    assert_eq!(member.updated_at, Some(stamp("2026-01-01T00:00:00")));
+    Ok(())
+}
+
 /// `touch` moves `updated_at` on the touched row only, to the clock's time: an owner's update
 /// touches its `has_one` row, an item's update touches the category its `name` links to (not the
 /// category whose id equals that name), and `Model::touch` of the owner does the same.
@@ -297,6 +310,7 @@ async fn sqlite() -> Result<()> {
     guide_dependent_page(&db).await?;
     guide_primary_key_page(&db).await?;
     guide_touch_page(&db).await?;
+    touch_reaches_the_child_inserted_by_the_same_save(&db).await?;
     chunked_preload(
         &db,
         "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 10050) \
@@ -316,6 +330,7 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_dependent_page(&db).await?;
+    touch_reaches_the_child_inserted_by_the_same_save(&db).await?;
     chunked_preload(
         &db,
         "INSERT INTO e3_owners (name) SELECT 'many' FROM generate_series(1, 10050)",

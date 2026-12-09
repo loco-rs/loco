@@ -904,7 +904,11 @@ where
         return Ok(());
     };
     let filter = hop.to_eq(hop.to_table, key.to_bind());
-    touch_rows::<R::Target, E>(filter, db).await
+    // Rails `touch_later`s the owned row: inside a savepoint block the `UPDATE` waits for the
+    // block's end, so a child the same save inserts is touched too (it matches by the owner's
+    // key). A child with callbacks to run is touched at once.
+    let later = format!("{}:{}:{:?}", hop.to_table, hop.to_col, key.to_bind());
+    touch_rows_with::<R::Target, E>(filter, &[], Some(later), None, db).await
 }
 
 /// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):

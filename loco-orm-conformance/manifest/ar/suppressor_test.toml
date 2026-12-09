@@ -30,6 +30,7 @@ ruby = "test_suppresses_create_in_callback"
 class = "SuppressorTest"
 kind = "def"
 status = "port"
+decision = "D395"
 
 [[test]]
 id = "suppressor__test_resumes_saving_after_suppression_complete"
