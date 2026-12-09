@@ -37,8 +37,8 @@ pub fn execute(text: &str) -> RawExecute {
 impl RawExecute {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<T: SqlType>(mut self, value: T) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<T: crate::types::IntoBind>(mut self, value: T) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 
@@ -250,8 +250,8 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
 impl<T: FromRow> RawQuery<T> {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: SqlType>(mut self, value: V) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 
@@ -623,8 +623,8 @@ pub fn select_all(text: &str) -> SelectAll {
 impl SelectAll {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: SqlType>(mut self, value: V) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 
