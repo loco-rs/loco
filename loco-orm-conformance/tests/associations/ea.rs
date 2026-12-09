@@ -3,7 +3,9 @@
 //! (`Query::join(())`, `left_join(())`, `with(())`, D61) and joins or loads nothing.
 
 use loco_orm_conformance::ar::assoc::{Author as AssocAuthor, Post as AssocPost};
+use loco_orm_conformance::ar::assoc::ea::{EaShip, EaShipPart};
 use loco_orm_conformance::ar::ij::Author;
+use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const JOIN_FIXTURES: &[&str] = &[
@@ -79,4 +81,34 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .unwrap();
     check("L88", &authors.len());
     let _ = AssocPost::query();
+}
+
+/// `ship.parts << part` inside `travel(1.second)` re-stamps the part's `updated_at`.
+#[tokio::test]
+async fn associations__has_many_associations__test_add_record_to_collection_should_change_its_updated_at(
+) {
+    let cx = Cx::travelling(&[]).await;
+    let tx = cx.tx().await;
+    let ship = EaShip::new().name("dauntless").create(&tx).await.unwrap();
+    let part = EaShipPart::new().name("cockpit").create(&tx).await.unwrap();
+    let updated_at = part.updated_at;
+    cx.travel(chrono::Duration::seconds(1));
+    let part = ship.assoc(EaShip::parts).push(&part, &tx).await.unwrap();
+    check("L197", &EaShip::find(part.ship_id.unwrap(), &tx).await.unwrap());
+    check_instants("L198", Instants::NotEqual, part.updated_at.unwrap(), updated_at.unwrap());
+}
+
+/// `ship.parts.clear` nulls the foreign key with one `UPDATE` that leaves `updated_at` alone.
+#[tokio::test]
+async fn associations__has_many_associations__test_clear_collection_should_not_change_updated_at(
+) {
+    let cx = Cx::travelling(&[]).await;
+    let tx = cx.tx().await;
+    let ship = EaShip::new().name("dauntless").create(&tx).await.unwrap();
+    let part = EaShipPart::new().name("cockpit").ship_id(ship.id).create(&tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+    ship.assoc(EaShip::parts).clear(&tx).await.unwrap();
+    let reloaded = part.reload(&tx).await.unwrap();
+    check("L210", &reloaded.ship_id);
+    check("L211", &(reloaded.updated_at == part.updated_at));
 }
