@@ -1637,3 +1637,4 @@ Coordinator ruling: `order_values` (merging_test L281, L286) asserts `order_valu
 ## D481
 
 IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_association_collection_method_missing_scoping_not_readonly` ported. A class method or scope reached through an association (`developer.projects.all_as_method`) is a trait implemented for the model's `Query` (`ProjectAllAs`, `CommentAllAs`), so it follows the relation. The not-readonly refutation is a type fact: a row read through a relation is a `Model`, a read-only row is `Readonly<T>`. The gap row is removed.
+| D470 | SR | deprecated-new-record-relation closed: a create shape without the link's key reads `fk IS NULL AND 1=0` (Rails' owner-less relation); no new public API | decisions/D470.md |

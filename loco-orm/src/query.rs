@@ -1950,7 +1950,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
     for column in first.from_cols() {
         match owner.iter().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
-            _ => return Query::<R::Target>::new().none(),
+            _ => return unowned_related_query::<R>(&hops),
         }
     }
     let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
@@ -1960,6 +1960,35 @@ pub(crate) fn related_query_of_values<R: Relation>(
         Some(key) => related_query_over::<R>(&key, &hops),
         None => Query::<R::Target>::new().none(),
     }
+}
+
+/// The relation of an owner that has no key yet (Rails `Car.new.tires`): the link's column
+/// `IS NULL` and `1=0`, so it reads nothing and `to_sql` shows what Rails shows.
+fn unowned_related_query<R: Relation>(hops: &[crate::load::Hop]) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return Query::<R::Target>::new().none();
+    }
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
+    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+    ast.joins = chain.joins;
+    ast.pending = chain.pending;
+    if matches!(first, Node::Row(_)) {
+        return Query::<R::Target>::new().none();
+    }
+    ast.and_filter(Node::IsNull(Box::new(first)));
+    if let Some(scopes) = chain.filter {
+        ast.and_filter(scopes);
+    }
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+    .none()
 }
 
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
