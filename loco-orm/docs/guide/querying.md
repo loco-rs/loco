@@ -7284,7 +7284,7 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 ```rust,ignore
 // migration: price * qty is computed by the database
 t.big_integer("total").generated("price * qty");        // STORED, both dialects
-t.big_integer("total").generated_virtual("price * qty"); // VIRTUAL, SQLite
+t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
 
 #[model(table = "lines")]
 pub struct Line {
