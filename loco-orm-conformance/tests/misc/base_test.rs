@@ -8,6 +8,7 @@
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
 use loco_orm_conformance::ar::assoc::bm_a::*;
+use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
 use loco_orm_conformance::fixtures::{computers, developers, topics};
 use loco_orm_conformance::models::{
@@ -1167,6 +1168,71 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     check("L1918", &taken);
 }
 
+#[tokio::test]
+async fn base__test_equality() {
+    // `Topic.find(1) == Topic.find(2).topic`: topic 2 is a `Reply` whose parent is topic 1.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = t3::Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let reply = t3::Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+    let parent = t3::Topic::find(reply.parent_id.unwrap(), &tx)
+        .await
+        .unwrap();
+    check("L581", &first);
+    check("L581/0:assert", &(first == parent));
+}
+
+/// `DeveloperName < ActiveRecord::Type::String`: only `deserialize` is overridden, so a value is
+/// written as it is and read back with the prefix.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeveloperNameValue(pub String);
+
+pub struct DeveloperName;
+
+impl Codec for DeveloperName {
+    type Value = DeveloperNameValue;
+    fn dump(value: &DeveloperNameValue) -> Option<String> {
+        Some(value.0.clone())
+    }
+    fn load(text: Option<&str>) -> Result<DeveloperNameValue, String> {
+        Ok(DeveloperNameValue(format!(
+            "Developer: {}",
+            text.unwrap_or_default()
+        )))
+    }
+}
+
+/// `AttributedDeveloper`: `attribute :name, DeveloperName.new`; the column is also ignored, so
+/// the typed attribute is the only reader.
+#[model(table = "developers")]
+pub struct AttributedDeveloper {
+    pub id: Id<AttributedDeveloper>,
+    pub name: Option<Coded<DeveloperName>>,
+}
+
+#[tokio::test]
+async fn base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = AttributedDeveloper::new().create(&tx).await.unwrap();
+    // `update_column :name, "name"`: the raw write, no validation or callbacks.
+    AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
+        .change()
+        .name(Coded::<DeveloperName>(DeveloperNameValue(
+            "name".to_owned(),
+        )))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let loaded = AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let name = loaded.name.map(|n| n.0 .0);
+    check("L1882", &name);
+}
+
 // ---- clone / dup: a new record that starts from another record ------------------------------------
 // `developer.clone` of a new record is the draft again (`Draft::clone`), `developer.dup` of a stored
 // one is `BmDeveloper::new_from(&record)`; `salary` defaults to 70000, so a copy holding the default
@@ -1366,7 +1432,5 @@ known_gaps! {
     base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
     base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
     base__test_attribute_names => "virtual-attribute-names",
-    base__test_equality => "serialized-attribute",
-    base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type => "custom-attribute-type",
     base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
 }

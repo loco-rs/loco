@@ -5,6 +5,8 @@
 //! with `.with(Relation)` serializes as its fields plus one key per loaded relation. The Rails
 //! regexps are stated as the regexps that loco-orm's JSON text must match (`check_match`).
 use loco_orm_conformance::ar::assoc::bm_c::*;
+use loco_orm_conformance::ar::assoc::sr::*;
+use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::models::{AdminUser, Book};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
@@ -162,18 +164,21 @@ async fn json_serialization__test_includes_uses_association_name() {
     check_match("L192", &json, r#""body":"Like I hopefully always am""#);
 }
 
-/// `to_json(only: :id, include: :posts)`: the `only:` filter on the author has no counterpart
-/// (`serializable-hash`); what Rails asserts is that the included posts are not filtered by it.
+/// `to_json(only: :id, include: :posts)`: the author's `only` does not filter the included posts.
 #[tokio::test]
 async fn json_serialization__test_includes_doesnt_merge_opts_from_base() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = BmcAuthor::query()
-        .with(BmcAuthor::posts)
+    let david = SrAuthor::query()
+        .with(SrAuthor::posts)
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let json = to_json(&david);
+    let json = Serializable::<_, SrAuthor>::of(&david)
+        .only(SrAuthor::id)
+        .include(SrAuthor::posts, Spec::new())
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
     check_match("L247", &json, r#""title":"Welcome to the weblog""#);
 }
 
@@ -221,36 +226,340 @@ async fn coders__json__test_dump_does_not_html_escape() {
     );
 }
 
-// ---- deferred(serializable-hash): `only:` / `except:` / `include:` filters on serialization ----
+// ---- serializable_hash: `only:` / `except:` / `include:` (D396) ---------------------------------
+// `Serializable` (loco-orm) prunes the serde output with typed columns and relations; the ordered
+// text is what Rails' `to_json(only:, except:, include:)` writes.
 
-macro_rules! serializable_hash_gaps {
-    ($($name:ident),+ $(,)?) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "serializable-hash")
-                || known_gap(OracleDialect::Postgres, "serializable-hash")
-            {
-                return;
-            }
-        }
-    )+};
+/// `@contact` of `JsonSerializationTest#setup`.
+fn konata() -> BmcContact {
+    BmcContact {
+        name: Some("Konata Izumi".to_owned()),
+        age: Some(16),
+        avatar: Some(b"binarydata".to_vec()),
+        created_at: Some(at_2006_08_01()),
+        awesome: Some(true),
+        preferences: Some(Json(serde_json::json!({ "shows": "anime" }))),
+        ..blank_contact()
+    }
 }
 
-serializable_hash_gaps!(
-    serialization__test_serialize_should_allow_attribute_only_filtering,
-    serialization__test_serialize_should_allow_attribute_except_filtering,
-    json_serialization__test_should_allow_attribute_filtering_with_only,
-    json_serialization__test_should_allow_attribute_filtering_with_except,
-    json_serialization__test_does_not_include_inheritance_column_from_sti,
-    json_serialization__test_includes_uses_association_name_and_applies_attribute_filters,
-    json_serialization__test_includes_fetches_second_level_associations,
-    json_serialization__test_includes_fetches_nth_level_associations,
-    json_serialization__test_should_allow_only_option_for_list_of_authors,
-    json_serialization__test_should_allow_except_option_for_list_of_authors,
-    json_serialization__test_should_allow_includes_for_list_of_authors,
-    json_serialization__test_should_allow_options_for_hash_of_authors,
-    json_serialization__test_should_be_able_to_encode_relation,
-);
+/// `@contact_attributes` of `SerializationTest#setup`.
+fn aaron() -> BmcContact {
+    BmcContact {
+        name: Some("aaron stack".to_owned()),
+        age: Some(25),
+        avatar: Some(b"binarydata".to_vec()),
+        created_at: Some(at_2006_08_01()),
+        awesome: Some(false),
+        preferences: Some(Json(serde_json::json!({ "gem": "<strong>ruby</strong>" }))),
+        ..blank_contact()
+    }
+}
+
+fn regex_escape(text: &str) -> String {
+    text.chars()
+        .flat_map(|c| {
+            if "\\.+*?()|[]{}^$".contains(c) {
+                vec!['\\', c]
+            } else {
+                vec![c]
+            }
+        })
+        .collect()
+}
+
+fn read_back(json: &str) -> serde_json::Value {
+    serde_json::from_str(json).unwrap_or_else(|e| panic!("from_json: {e}"))
+}
+
+const TIME_JSON: &str = r#""created_at":"2006-08-01T00:00:00\.000Z""#;
+
+#[tokio::test]
+async fn serialization__test_serialize_should_allow_attribute_only_filtering() {
+    let cx = Cx::new(SER_FIXTURES).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&aaron())
+        .only(BmcContact::age)
+        .only(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    let back = read_back(&json);
+    check("L45", &back["name"].as_str());
+    check("L46", &back.get("avatar").map(|_| "present"));
+}
+
+#[tokio::test]
+async fn serialization__test_serialize_should_allow_attribute_except_filtering() {
+    let cx = Cx::new(SER_FIXTURES).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&aaron())
+        .except(BmcContact::age)
+        .except(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    let back = read_back(&json);
+    check("L54", &back.get("name").map(|_| "present"));
+    check("L55", &back.get("age").map(|_| "present"));
+    check("L56", &back["awesome"].as_bool());
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_attribute_filtering_with_only() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .only(BmcContact::name)
+        .only(BmcContact::age)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L74", &json, r#""name":"Konata Izumi""#);
+    check_match("L75", &json, r#""age":16"#);
+    check_match("L76", &json, r#""awesome":true"#);
+    check_match("L77", &json, TIME_JSON);
+    check_match("L78", &json, r#""preferences":\{"shows":"anime"\}"#);
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_attribute_filtering_with_except() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .except(BmcContact::name)
+        .except(BmcContact::age)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L84", &json, r#""name":"Konata Izumi""#);
+    check_match("L85", &json, r#""age":16"#);
+    check_match("L86", &json, r#""awesome":true"#);
+    check_match("L88", &json, r#""preferences":\{"shows":"anime"\}"#);
+    // Rails encodes a time with millisecond precision and a `Z`; the dump carries neither.
+    if known_gap(OracleDialect::Sqlite, "json-time-format")
+        || known_gap(OracleDialect::Postgres, "json-time-format")
+    {
+        return;
+    }
+    check_match("L87", &json, TIME_JSON);
+}
+
+fn konata_sti() -> ContactSti {
+    let c = konata();
+    ContactSti {
+        id: Id::new(0),
+        name: c.name,
+        age: c.age,
+        avatar: c.avatar,
+        created_at: c.created_at,
+        awesome: c.awesome,
+        preferences: c.preferences,
+        alternative_id: c.alternative_id,
+        type_: ContactStiKind::ContactSti,
+    }
+}
+
+#[tokio::test]
+async fn json_serialization__test_does_not_include_inheritance_column_from_sti() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata_sti();
+    // `assert_equal "ContactSti", @contact.type`: the column stores the class name.
+    check("L140", &read_back(&to_json(&contact))["type"].as_str());
+    let json = Serializable::new(&contact)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L143", &json, r#""name":"Konata Izumi""#);
+    check_match("L144", &json, "type");
+    check_match("L145", &json, "ContactSti");
+}
+
+#[tokio::test]
+async fn json_serialization__test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti(
+) {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata_sti();
+    check("L150", &read_back(&to_json(&contact))["type"].as_str());
+    // `super({ except: %w(age) }.merge!(options))`: the default `except` and the inheritance column.
+    let json = Serializable::new(&contact)
+        .except(ContactSti::age)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L157", &json, r#""name":"Konata Izumi""#);
+    check_match("L158", &json, "age");
+    check_match("L159", &json, "type");
+    check_match("L160", &json, "ContactSti");
+}
+
+#[tokio::test]
+async fn json_serialization__test_includes_uses_association_name_and_applies_attribute_filters() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = SrAuthor::query()
+        .with(SrAuthor::posts)
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let json = Serializable::<_, SrAuthor>::of(&david)
+        .include(SrAuthor::posts, Spec::new().only(SrPost::title))
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L198", &json, r#""name":"David""#);
+    check_match("L199", &json, r#""posts":\["#);
+    check_match("L201", &json, r#""title":"Welcome to the weblog""#);
+    check_match("L202", &json, r#""body":"Such a lovely day""#);
+    check_match("L204", &json, r#""title":"So I was thinking""#);
+    check_match("L205", &json, r#""body":"Like I hopefully always am""#);
+}
+
+#[tokio::test]
+async fn json_serialization__test_includes_fetches_second_level_associations() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = SrAuthor::query()
+        .with(SrAuthor::posts.with(SrPost::comments))
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let json = Serializable::<_, SrAuthor>::of(&david)
+        .include(
+            SrAuthor::posts,
+            Spec::new().include(SrPost::comments, Spec::new().only(SrComment::body)),
+        )
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L211", &json, r#""name":"David""#);
+    check_match("L212", &json, r#""posts":\["#);
+    check_match("L214", &json, r#""comments":\["#);
+    check_match("L215", &json, r#"\{"body":"Thank you again for the welcome"\}"#);
+    check_match("L216", &json, r#"\{"body":"Don't think too hard"\}"#);
+    check_match("L217", &json, r#""post_id":"#);
+}
+
+#[tokio::test]
+async fn json_serialization__test_includes_fetches_nth_level_associations() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = SrAuthor::query()
+        .with(SrAuthor::posts.with(SrPost::taggings.with(SrTagging::tag)))
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let json = Serializable::<_, SrAuthor>::of(&david)
+        .include(
+            SrAuthor::posts,
+            Spec::new().include(
+                SrPost::taggings,
+                Spec::new().include(SrTagging::tag, Spec::new().only(SrTag::name)),
+            ),
+        )
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L234", &json, r#""name":"David""#);
+    check_match("L235", &json, r#""posts":\["#);
+    check_match("L237", &json, r#""taggings":\["#);
+    check_match("L238", &json, r#""tag":\{"name":"General"\}"#);
+}
+
+/// `[@david, @mary]` read plain.
+async fn david_and_mary(tx: &impl Executor) -> Vec<SrAuthor> {
+    let mut out = Vec::new();
+    for id in [1, 2] {
+        out.push(
+            SrAuthor::find(Id::new(id), tx)
+                .await
+                .unwrap_or_else(|e| panic!("find: {e}")),
+        );
+    }
+    out
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_only_option_for_list_of_authors() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = david_and_mary(&tx).await;
+    let json = to_json_list(&authors, &Spec::<SrAuthor>::new().only(SrAuthor::name), None)
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L262", &json);
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_except_option_for_list_of_authors() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = david_and_mary(&tx).await;
+    let spec = Spec::<SrAuthor>::new()
+        .except(SrAuthor::name)
+        .except(SrAuthor::author_address_id)
+        .except(SrAuthor::author_address_extra_id)
+        .except(SrAuthor::organization_id)
+        .except(SrAuthor::owned_essay_id)
+        .except(SrAuthor::published_author_id);
+    let json = to_json_list(&authors, &spec, None).unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L273", &json);
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_includes_for_list_of_authors() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = SrAuthor::query()
+        .with(SrAuthor::posts)
+        .filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
+        .order_by(SrAuthor::id)
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("all: {e}"));
+    let spec = Spec::<SrAuthor>::new()
+        .only(SrAuthor::name)
+        .include(SrAuthor::posts, Spec::new().only(SrPost::id));
+    let json = to_json_list(&authors, &spec, None).unwrap_or_else(|e| panic!("to_json: {e}"));
+    for fragment in [
+        r#""name":"David""#,
+        r#""posts":["#,
+        r#"{"id":1}"#,
+        r#"{"id":2}"#,
+        r#"{"id":4}"#,
+        r#"{"id":5}"#,
+        r#"{"id":6}"#,
+        r#""name":"Mary""#,
+        r#""posts":["#,
+        r#"{"id":7}"#,
+        r#"{"id":9}"#,
+    ] {
+        check_match("L288", &json, &regex_escape(fragment));
+    }
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_allow_options_for_hash_of_authors() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = SrAuthor::find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    // `{ 1 => @david, 2 => @mary }` with `only: [1, :name]`: the hash's own key filter keeps
+    // key 1, and the value is encoded with the root and `only: :name`.
+    let value = Serializable::new(&david)
+        .only(SrAuthor::name)
+        .root("author")
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L298", &format!(r#"{{"1":{value}}}"#));
+}
+
+#[tokio::test]
+async fn json_serialization__test_should_be_able_to_encode_relation() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = SrAuthor::filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
+        .order_by(SrAuthor::id)
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("all: {e}"));
+    let json = to_json_list(&authors, &Spec::<SrAuthor>::new().only(SrAuthor::name), Some("author"))
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L307", &json);
+}
 
 // ---- json_shared_test_cases.rb ----------------------------------------------------------------
 // Rails runs this shared module inside the adapters' `json_test.rb` classes against a
@@ -622,9 +931,13 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
 
 #[tokio::test]
 async fn json_shared_test_cases__test_schema_dumping() {
-    if known_gap(OracleDialect::Sqlite, "schema-dump")
-        || known_gap(OracleDialect::Postgres, "schema-dump")
-    {
-        return;
-    }
+    let m = table().await;
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["json_data_type"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    // `t.json "settings"` is `t.json("settings")` in the migration DSL (`jsonb` is `json` there).
+    check_match("L45", &out, r#"t\.json\("settings"\)"#);
 }

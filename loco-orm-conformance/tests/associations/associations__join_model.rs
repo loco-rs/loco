@@ -818,13 +818,6 @@ async fn associations__join_model__test_self_referential_has_many_through() {
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_self_referential_has_many_through() {
-    // Rails' PostgreSQL recording took the sequence's next value after an earlier run (id 5).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-sequence-id",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let new_author = Author::new().name("Bob").create(&tx).await.unwrap();

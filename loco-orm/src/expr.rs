@@ -2080,7 +2080,7 @@ fn morph_kind<P: Morph>(stored: &str) -> Node {
 
 /// Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
 /// expressions is compared as one, `(a, b) IN ((1, 2), (3, 4))`. The columns may belong to
-/// different joined tables.
+/// different joined tables. One tuple is `a = ? AND b = ?` (D394).
 pub trait RowCompare: Sized {
     /// The tables the columns read.
     type Scope;
@@ -2091,22 +2091,49 @@ pub trait RowCompare: Sized {
     #[doc(hidden)]
     fn values_node(values: Self::Values) -> Node;
 
-    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing.
+    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing. One tuple is `a = ? AND b = ?`,
+    /// the shape Rails writes for it (D394).
     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
-        Cond::from_node(Node::In {
-            expr: Box::new(self.row_node()),
-            list: values.into_iter().map(Self::values_node).collect(),
-            negated: false,
-        })
+        let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
+        match one_tuple(self.row_node(), &mut list) {
+            Ok(all) => Cond::from_node(all),
+            Err(columns) => Cond::from_node(Node::In {
+                expr: Box::new(columns),
+                list,
+                negated: false,
+            }),
+        }
     }
 
-    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row.
+    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is
+    /// `NOT (a = ? AND b = ?)`, as Rails writes it (D394).
     fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
-        Cond::from_node(Node::In {
-            expr: Box::new(self.row_node()),
-            list: values.into_iter().map(Self::values_node).collect(),
-            negated: true,
-        })
+        let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
+        match one_tuple(self.row_node(), &mut list) {
+            Ok(all) => Cond::from_node(all.negate()),
+            Err(columns) => Cond::from_node(Node::In {
+                expr: Box::new(columns),
+                list,
+                negated: true,
+            }),
+        }
+    }
+}
+
+/// The columns of a row compared with exactly one tuple, as `a = ? AND b = ?`; any other
+/// list gives the columns back.
+fn one_tuple(columns: Node, list: &mut Vec<Node>) -> std::result::Result<Node, Node> {
+    if list.len() != 1 {
+        return Err(columns);
+    }
+    match (columns, list.pop()) {
+        (Node::Row(columns), Some(Node::Row(binds))) => Ok(columns
+            .into_iter()
+            .zip(binds)
+            .map(|(column, bind)| column.binary(BinOp::Eq, bind))
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .expect("a row has columns")),
+        _ => unreachable!("a row compares a row"),
     }
 }
 
