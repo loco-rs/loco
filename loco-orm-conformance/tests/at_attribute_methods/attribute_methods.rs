@@ -9,6 +9,7 @@
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
+use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
 use serde_json::Value;
@@ -516,4 +517,63 @@ async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_confl
     check("L1422", &second.attribute(ToBeLoadedSecond::subject));
     check("L1423", &second.attribute_change(ToBeLoadedSecond::subject));
     drop(cx);
+}
+
+/// `Time.current.utc.to_i` is the clock, so the trace's epoch values are volatile: the port compares
+/// each read-back against the timestamp it wrote. Zones are UTC only (SPEC 12.20), so the
+/// `in_time_zone "Pacific Time"` half of the Rails test is the same steps; the converter wrapper
+/// of L1013 has no equivalent, and the value is `NaiveDateTime` throughout.
+#[tokio::test]
+async fn attribute_methods__test_time_zone_aware_custom_attributes() {
+    use crate::models::AtEpoch;
+    use loco_orm::types::Attr;
+
+    let cx = Cx::new(&["minimalistics"]).await;
+    let tx = cx.tx().await;
+    let timestamp = chrono::Utc::now().timestamp();
+    let epoch = |row: &AtEpoch| row.expires_at.as_ref().map(|a| a.0.and_utc().timestamp());
+    let instant = |secs: i64| {
+        chrono::DateTime::from_timestamp(secs, 0)
+            .unwrap()
+            .naive_utc()
+    };
+    // L1002/L1006/L1007, then L1016/L1020/L1021 inside `in_time_zone`.
+    for keys in [["L1002", "L1006", "L1007"], ["L1016", "L1020", "L1021"]] {
+        // `create!(expires_at: timestamp)`
+        let record_1 = AtEpoch::new()
+            .expires_at(Attr::cast(timestamp).unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        let read_1 = epoch(&record_1).unwrap();
+        assert_eq!(read_1, timestamp);
+        check_instants(
+            keys[0],
+            Instants::Equal,
+            instant(read_1),
+            instant(timestamp),
+        );
+        // `insert!({ expires_at: timestamp })` then `model.last`.
+        AtEpoch::new()
+            .expires_at(Attr::cast(timestamp).unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        let record_2 = AtEpoch::last(&tx).await.unwrap().unwrap();
+        // `refute_equal record_1, record_2`: distinct records, compared by id.
+        check_instants(
+            keys[1],
+            Instants::NotEqual,
+            instant(*record_1.id.get()),
+            instant(*record_2.id.get()),
+        );
+        let read_2 = epoch(&record_2).unwrap();
+        assert_eq!(read_2, timestamp);
+        check_instants(
+            keys[2],
+            Instants::Equal,
+            instant(read_2),
+            instant(timestamp),
+        );
+    }
 }
