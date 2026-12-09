@@ -1824,3 +1824,8 @@ SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON c
 SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
+| D900 | CM | cms corpus app harness conventions: six-digit time patch in run.rb, blob rendering in corpus_diff.py canon, one step per diff run, raw-SQL steps | decisions/D900.md |
+| D901 | CM | SQLite ON DELETE RESTRICT refusal (code 1811) maps to ForeignKeyViolation; found by cms.28; test on both dialects | decisions/D901.md |
+| D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
+| D903 | CM | cms concurrency on SQLite: whole-unit retry (200x, short sleep) on deadlock/serialization_failure/busy and lock_timeout (SQLite busy codes map to lock_timeout; no BEGIN IMMEDIATE in TxOptions); scheduling-dependent ids of cms.37 taggings compared as multisets | decisions/D903.md |
+| D904 | CM | `update_all` bumps `#[lock_version]` by default (Rails hash form, matches the code); new `Changes::keep_version()` is the typed form of Rails' string `update_all("hits = hits + 1")` that leaves the version alone; SPEC 6.5 and basics.md corrected; test cm_update_all_expr on SQLite+PG | decisions/D904.md |

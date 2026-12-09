@@ -17,10 +17,17 @@ path = "apps/commerce/src/main.rs"
 name = "saas"
 path = "apps/saas/src/main.rs"
 
+[[bin]]
+name = "cms"
+path = "apps/cms/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
+unicode-normalization = "0.1"
+chrono-tz = "0.10"
+futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
-tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
