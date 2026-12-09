@@ -3,6 +3,7 @@
 
 #[path = "../gen.rs"]
 mod r#gen;
+mod posting;
 mod schema;
 mod steps;
 
@@ -27,7 +28,11 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let opts = loco_orm::ConnectOptions::new(url.clone())
+                .clock(loco_orm::FixedClock(posting::now()));
+            let db = loco_orm::prelude::Db::connect_with(opts)
+                .await
+                .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
