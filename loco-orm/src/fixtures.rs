@@ -181,16 +181,17 @@ impl Fixtures {
     }
 
     /// Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
-    /// `enum_names(Post::status_column, &[("active", Status::Active)])` lets a row say
-    /// `status: active` for the stored integer, as Rails' fixtures do for `enum`. `column` is
-    /// the column's name; an integer in the YAML still works.
+    /// `enum_names(Post::status, &[("active", Status::Active)])` lets a row say
+    /// `status: active` for the stored integer, as Rails' fixtures do for `enum`. The column
+    /// is the typed constant; an integer in the YAML still works.
     #[must_use]
-    pub fn enum_names<E: DbIntEnum>(
+    pub fn enum_names<C: crate::model::Column, E: DbIntEnum>(
         mut self,
-        table: &'static str,
-        column: &'static str,
+        _column: C,
         names: &[(&'static str, E)],
     ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
         let set = self
             .tables
             .iter_mut()

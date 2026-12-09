@@ -54,7 +54,7 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
-Integer enums: `enum_names("tickets", "status", &[("draft", Status::Draft), ("live",
+Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
 Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
 string enum needs nothing, since its stored text is the YAML value.
 
@@ -94,3 +94,6 @@ Not yet implemented, with the Rails behaviour they would match
 - Join-table fixture files (inline lists are built: section 2).
 - `omap` ordering and a binary-column file loader.
 - Resetting sequences after loading explicit ids.
+
+A model with a composite primary key gets its ids from `composite_identify(label, width)` (a `Vec<i64>`):
+the i-th key column is `(identify(label) << i) % MAX_ID`, as in Rails.

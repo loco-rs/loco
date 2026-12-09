@@ -317,7 +317,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let tickets = Fixtures::new()
         .table_file::<Ticket>(dir.join("blog/tickets.yml"))
         .unwrap()
-        .enum_names("fx_tickets", "status", &names);
+        .enum_names(Ticket::status, &names);
     assert_eq!(tickets.labels::<Ticket>().len(), 2);
     let tx = db.begin().await?;
     tickets.load(&tx).await?;
@@ -335,7 +335,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let e = Fixtures::new()
         .table::<Ticket>("x:\n  status: nope\n")
         .unwrap()
-        .enum_names("fx_tickets", "status", &names)
+        .enum_names(Ticket::status, &names)
         .load(&tx)
         .await
         .unwrap_err();

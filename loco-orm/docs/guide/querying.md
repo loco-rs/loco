@@ -7704,3 +7704,12 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Typed JSON reads, trimming, pinned values, raw conditions
+
+A `Json<T>` expression has `JsonPath` reads on both dialects: `text_at(path)`, `number_at(path)` and
+`bool_at`. `ltrim(expr)` and `rtrim(expr)` drop leading or trailing spaces; a `char(n)` column is
+blank-padded, so `rtrim(city).eq("SPRINGFIELD")` ignores the padding. `Query::where_values_hash()`
+returns the column values the conditions pin down (each top-level `AND`ed `column = value` or
+`IS NULL`; `IN`, ranges and `OR` pin nothing). A `RawCond`, built by `condition`, is a raw SQL
+fragment usable as a condition; each `?` outside a quoted string takes the next bound value.
