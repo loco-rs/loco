@@ -2203,7 +2203,8 @@ async fn associations__has_many_associations__test_finding_array_compatibility()
 /// block to the loaded rows (`Iterator::filter().count()`); `loaded?` (L2407/2447/2491) is a typed
 /// fact, the rows are the loaded value.
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_many_should_defer_to_collection_if_using_a_block() {
+async fn associations__has_many_associations__test_calling_many_should_defer_to_collection_if_using_a_block(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -2214,7 +2215,8 @@ async fn associations__has_many_associations__test_calling_many_should_defer_to_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_none_should_defer_to_collection_if_using_a_block() {
+async fn associations__has_many_associations__test_calling_none_should_defer_to_collection_if_using_a_block(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -2225,7 +2227,8 @@ async fn associations__has_many_associations__test_calling_none_should_defer_to_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_one_should_defer_to_collection_if_using_a_block() {
+async fn associations__has_many_associations__test_calling_one_should_defer_to_collection_if_using_a_block(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -2241,7 +2244,12 @@ async fn associations__has_many_associations__test_calling_one_should_defer_to_c
 async fn associations__has_many_associations__test_select_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::query().order_by(Post::id.asc()).first(&tx).await.unwrap().unwrap();
+    let post = Post::query()
+        .order_by(Post::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let ids: Vec<_> = post
         .related(Post::comments)
         .all(&tx)
