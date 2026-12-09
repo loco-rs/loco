@@ -1950,3 +1950,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |
 | D660 | SX | optimizer-hints: count over a limited/grouped query puts the hint on the outer COUNT select (Rails build_subquery); 5-row test | decisions/D660.md |
+| D661 | SX | disable-referential-integrity: already built (D1054), 5 PG rows re-verified live; SQLite test added | decisions/D661.md |
