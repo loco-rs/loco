@@ -382,6 +382,9 @@ struct StiArgs {
     kinds: Vec<Expr>,
     /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
     within: Vec<syn::Path>,
+    /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
+    /// discriminator (Rails' `inheritance_column` default, D455).
+    default: Option<Expr>,
 }
 
 fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
@@ -389,8 +392,12 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let mut column = None;
     let mut kinds = Vec::new();
     let mut within = Vec::new();
+    let mut default = None;
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("default") => {
+                default = Some(pair.value.clone());
+            }
             Meta::NameValue(pair) if pair.path.is_ident("within") => {
                 let Expr::Array(array) = &pair.value else {
                     return Err(Error::new(pair.value.span(), "`within = [Base, Parent]`"));
@@ -423,18 +430,27 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "expected `column = field` or `kinds = [Kind::A, ..]`",
+                    "expected `column = field`, `kinds = [Kind::A, ..]` or `default = Kind::A`",
                 ));
             }
         }
     }
     // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
     match column {
-        Some(column) => Ok(StiArgs {
-            column,
-            kinds,
-            within,
-        }),
+        Some(column) => {
+            if let (Some(default), false) = (&default, kinds.is_empty()) {
+                return Err(Error::new(
+                    default.span(),
+                    "`default = ..` belongs to the base of the hierarchy (no `kinds`)",
+                ));
+            }
+            Ok(StiArgs {
+                column,
+                kinds,
+                within,
+                default,
+            })
+        }
         None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
     }
 }
@@ -3038,6 +3054,7 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    sti_default: Option<Expr>,
     filter: Option<Vec<Expr>>,
     extras: Extras,
 }
@@ -3104,6 +3121,7 @@ impl<'a> Generator<'a> {
                 .as_ref()
                 .map(|s| s.within.clone())
                 .unwrap_or_default(),
+            sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
 
@@ -4770,6 +4788,16 @@ impl<'a> Generator<'a> {
                     .find(|f| f.ident == *column)
                     .map(|f| f.column.clone())
                     .unwrap_or_default();
+                let create_default = self.sti_default.as_ref().map(|kind| {
+                    quote! {
+                        fn __sti_create_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                            ::core::option::Option::Some((
+                                #column_name,
+                                #p::SqlType::to_bind(&#kind),
+                            ))
+                        }
+                    }
+                });
                 return quote! {
                     fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                         ::core::option::Option::Some((
@@ -4777,6 +4805,7 @@ impl<'a> Generator<'a> {
                             #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
                         ))
                     }
+                    #create_default
                 };
             }
             let own = &kinds[0];

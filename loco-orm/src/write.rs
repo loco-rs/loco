@@ -245,7 +245,7 @@ where
 /// A row of a single-table-inheritance subtype writes its own discriminator unless the row
 /// set one (D116, D126).
 pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
-    if let Some((column, bind)) = M::__sti_default()
+    if let Some((column, bind)) = M::__sti_create_default().or_else(M::__sti_default)
         && !row.iter().any(|(name, _)| *name == column)
     {
         row.push((column, bind));

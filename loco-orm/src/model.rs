@@ -454,6 +454,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The discriminator a create starts with when it names none: the base's
+    /// `sti(.., default = Kind::A)` (Rails' `inheritance_column` default, D455).
+    #[doc(hidden)]
+    fn __sti_create_default() -> Option<(&'static str, Bind)> {
+        None
+    }
+
     /// Read a record from named column values, the way another model's row holds them
     /// (`becomes`, D116). A column the row lacks is `Error::Decode`.
     #[doc(hidden)]

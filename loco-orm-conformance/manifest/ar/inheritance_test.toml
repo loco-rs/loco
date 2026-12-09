@@ -701,9 +701,8 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceComputeTypeTest"
 kind = "def"
-status = "na(R05)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D455"
 
 [[test]]
 id = "inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache"
@@ -722,9 +721,8 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceAttributeTest"
 kind = "def"
-status = "na(R05)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D455"
 
 [[test]]
 id = "inheritance__test_sti_with_custom_type"
