@@ -1742,3 +1742,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
 | D602 | AR | R12 batch 9: postgres bindparam_increments ported; distinct/distinct_on stay na(R12) (bare SelectCore, no typed form); repaired JoinAst literals after base merge (lateral/right) |
+| D603 | AR | R12 batch 10: select_manager where_sql x2 and from_chains ported (bind-vs-literal equivalences); rest stay na(R12) with reasons |
