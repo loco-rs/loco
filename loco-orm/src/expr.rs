@@ -1487,6 +1487,13 @@ pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
     Expr::from_node(Node::Bind(value.to_bind()))
 }
 
+/// A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the
+/// literal `NULL` (a bind of no value).
+#[must_use]
+pub fn null<T: SqlType>() -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Bind(Bind::Null(T::LOGICAL)))
+}
+
 /// `COUNT(*)`.
 #[must_use]
 pub fn count() -> Expr<Agg<()>, i64, NotNull> {

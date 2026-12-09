@@ -324,8 +324,14 @@ pub fn bind(b: &Bind) -> Value {
 /// recorded for the diff only; the comparison looks at the attributes.
 #[must_use]
 pub fn record<M: Model>(m: &M) -> Value {
+    record_of::<M>(m.__binds())
+}
+
+/// [`record`] of the column values themselves (an unsaved record holds no model).
+#[must_use]
+pub fn record_of<M: Model>(binds: Vec<Bind>) -> Value {
     let mut attrs = Map::new();
-    for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
+    for (col, b) in M::COLUMNS.iter().zip(binds) {
         // An integer enum attribute is its name, as Rails reads it.
         let stored = match b {
             Bind::I16(v) => Some(i64::from(v)),
@@ -346,6 +352,12 @@ pub fn record<M: Model>(m: &M) -> Value {
         attrs.insert(col.name.to_owned(), value);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
+}
+
+impl<M: Model> Ser for loco_orm::write::Unsaved<M> {
+    fn ser(&self) -> Value {
+        record_of::<M>(self.__binds())
+    }
 }
 
 /// Implement [`Ser`] for model types (a blanket impl would overlap the others).

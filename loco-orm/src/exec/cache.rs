@@ -420,6 +420,11 @@ impl<E: Executor> Executor for Cached<'_, E> {
         }
     }
 
+    fn __dirty_cache(&self) {
+        self.dirty();
+        self.inner.__dirty_cache();
+    }
+
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             self.dirty();
@@ -546,5 +551,9 @@ impl<E: Executor> Executor for Skipping<'_, E> {
 
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         self.0.__execute(statement)
+    }
+
+    fn __dirty_cache(&self) {
+        self.0.__dirty_cache();
     }
 }

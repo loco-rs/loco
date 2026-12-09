@@ -16,6 +16,7 @@ use loco_orm_conformance::models::{
 };
 use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm::NewRow;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -549,12 +550,15 @@ async fn base__test_connection_in_utc_time() {
 
 #[tokio::test]
 async fn base__test_equality_of_new_records() {
-    // `Topic.new` is an unsaved record held as a value; a create shape is not a record.
-    if known_gap(OracleDialect::Sqlite, "unsaved-record-equality")
-        || known_gap(OracleDialect::Postgres, "unsaved-record-equality")
-    {
-        return;
-    }
+    // `Topic.new` is an unsaved record held as a value (D403): `unsaved` reads the table's
+    // defaults, and two records with no key are not equal.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic`'s `after_initialize` fills the address, as `new_topic!` does.
+    let one = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let two = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    check("L602", &one);
+    check("L603", &(one == two));
 }
 
 #[tokio::test]
@@ -579,11 +583,11 @@ async fn base__test_equality_of_destroyed_records() {
 #[tokio::test]
 async fn base__test_equality_with_blank_ids() {
     // `Subscriber.new(id: "")` twice: two unsaved records with a blank, non-nil key.
-    if known_gap(OracleDialect::Sqlite, "unsaved-record-equality")
-        || known_gap(OracleDialect::Postgres, "unsaved-record-equality")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let one = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let _two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    check("L618", &one);
 }
 
 /// `{__relation: class, records}`: a Rails relation compared by its loaded records.
@@ -758,13 +762,11 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
         .map(|column| column.name)
         .collect();
     check("L791", &readonly);
-    // L793 (`assert_nothing_raised { .. .new(title: ..) }`) records the unsaved record the block
-    // returns; a create draft is not a record (GAPS-PP `unsaved-record-equality`).
-    if known_gap(OracleDialect::Sqlite, "unsaved-record-equality")
-        || known_gap(OracleDialect::Postgres, "unsaved-record-equality")
-    {
-        return;
-    }
+    let built = ReadonlyTitlePostWithAbstractParent::new()
+        .title("can change this until you save")
+        .unsaved(&_tx)
+        .await;
+    check("L793", &built);
 }
 
 // ---- weird column names -------------------------------------------------------------------------

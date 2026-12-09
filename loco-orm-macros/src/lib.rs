@@ -872,6 +872,9 @@ struct RelationDecl {
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
+    /// `default = path` on a `belongs_to` (D403, Rails `belongs_to :x, default: -> { .. }`): an
+    /// async fn that names the parent when the key is NULL before validation.
+    default: Option<syn::Path>,
     /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
     /// `valid_with(Relation.holding(..))`.
     size: Option<(Option<Expr>, Option<Expr>)>,
@@ -998,6 +1001,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         required: None,
+        default: None,
         size: None,
         callbacks: Vec::new(),
         nested: None,
@@ -1036,6 +1040,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(
                         other.span(),
                         "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
+            "default" if kind == RelationKind::BelongsTo => match value {
+                Expr::Path(path) => decl.default = Some(path.path.clone()),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`default` names an async fn: `default = path::to::fn`",
                     ))
                 }
             },
@@ -4012,6 +4025,41 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        // `belongs_to .. default = f` (D403): before validation, a NULL key takes what `f` names.
+        let defaults = {
+            let blocks: Vec<Tokens> = self
+                .relations
+                .iter()
+                .filter_map(|r| {
+                    let path = r.default.as_ref()?;
+                    let column = r.foreign_key.as_ref()?;
+                    Some(quote! {
+                        if !::core::matches!(
+                            __d.__effective(#krate::validate::column_name(Self::#column)),
+                            ::core::option::Option::Some(__b) if !::core::matches!(__b, #p::Bind::Null(_))
+                        ) {
+                            if let ::core::option::Option::Some(__v) = #path(&*__d, __db).await? {
+                                __d.set(Self::#column, __v);
+                            }
+                        }
+                    })
+                })
+                .collect();
+            (!blocks.is_empty()).then(|| {
+                quote! {
+                    const DEFAULTS: bool = true;
+                    fn __defaults<E: #p::Executor>(
+                        __d: &mut #p::Draft<'_, Self>,
+                        __db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        async move {
+                            #(#blocks)*
+                            ::core::result::Result::Ok(())
+                        }
+                    }
+                }
+            })
+        };
         let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
             let blocks_of = |query: bool| -> Vec<Tokens> {
@@ -4598,6 +4646,7 @@ impl<'a> Generator<'a> {
                 #sti_items
                 #hooked
                 #validated
+                #defaults
                 #generated_check
                 #normalized
                 #with_binds
