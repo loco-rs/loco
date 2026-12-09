@@ -1546,3 +1546,10 @@ n/a batch, see `research/orm-eval/state/decisions/D407.md`: 10 slugs (about 20 r
 ## D426
 
 Coordinator ruling on D424: `serialized_attribute__test_serialized_attribute_on_alias_attribute` (:53) to na(R19); its YamlSafeLoad run (`_2`, :659) carries the checked values. See `research/orm-eval/state/decisions/D426.md`.
+## D427
+
+Oracle re-record findings (has_one L905 fixture arithmetic, three migration__index rows, record_file.sh and checksum.sh commands); no oracle changes, see `research/orm-eval/state/decisions/D427.md`.
+
+## D428
+
+Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.
