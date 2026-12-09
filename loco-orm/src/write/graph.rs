@@ -996,7 +996,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             }
         };
         kids.__after(&saved, fresh, skip, db).await?;
-        Ok(saved)
+        let mut kept = Vec::new();
+        kids.__kept(&mut kept);
+        Ok(saved.__with_kept(kept))
     }
 }
 
@@ -1250,6 +1252,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The parents saved by `belongs_to` attachments (D205).
+    #[doc(hidden)]
+    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
     /// See [`Kid::__attach`].
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1414,6 +1419,11 @@ where
         self.0.__attach()
     }
 
+    fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
+        self.1.__kept(out);
+        self.0.__kept(out);
+    }
+
     fn __count(&self, name: &str) -> usize {
         self.0.__count(name) + self.1.__count(name)
     }
@@ -1476,6 +1486,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// See [`Kids::__kept`].
+    #[doc(hidden)]
+    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
     /// See [`Kids::__link_pending`].
     #[doc(hidden)]
     fn __link_pending(&self, _name: &str) -> bool {
@@ -1830,6 +1843,7 @@ where
 pub struct Belongs<R, G> {
     parent: Option<G>,
     destroy_after: Option<G>,
+    kept: Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -1838,6 +1852,7 @@ impl<R, G> Belongs<R, G> {
         Self {
             parent: Some(parent),
             destroy_after: None,
+            kept: None,
             _relation: PhantomData,
         }
     }
@@ -1852,6 +1867,12 @@ where
 {
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && name == R::NAME)
+    }
+
+    fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
+        if let Some(kept) = &self.kept {
+            out.push((R::NAME, kept.clone()));
+        }
     }
 
     fn __link_pending(&self, name: &str) -> bool {
@@ -1906,6 +1927,7 @@ where
                 // The owner takes the target column the link names (`primary_key = col`), else
                 // the target's key, component by component for a composite link.
                 values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
+                self.kept = Some(std::sync::Arc::new(saved));
                 Ok(())
             }
             Ok(None) => Ok(()),

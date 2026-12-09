@@ -439,9 +439,9 @@ area = "associations"
 ruby = "test_build_and_then_save_parent_should_not_reload_target"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R01)"
-decision = "D164"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D858"
+tags = ["was:na(R18)", "was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_validation_does_not_validate_stale_association_target"
