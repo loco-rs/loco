@@ -2500,6 +2500,24 @@ impl<M: Writable, S> Query<M, S, ()> {
         self
     }
 
+    /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
+    /// nested entries for the relation (D459). `create(new, db)` and
+    /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
+    #[must_use]
+    pub fn create_with_nested<R, N>(
+        self,
+        relation: R,
+        params: N,
+    ) -> crate::write::ScopedGraph<M, S, (crate::write::Nested<R>, ())>
+    where
+        M: Keyed,
+        R: crate::write::NestedRel<Source = M>,
+        R::Target: crate::write::NestedModel,
+        N: crate::write::IntoEntries<<R::Target as crate::write::NestedModel>::Params>,
+    {
+        crate::write::ScopedGraph::new(self).nested(relation, params)
+    }
+
     /// Forget every `create_with` value (Rails `create_with(nil)`).
     #[must_use]
     pub fn without_create_with(mut self) -> Self {
