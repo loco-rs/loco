@@ -1917,6 +1917,7 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D960 | RF | PG value types (range, hstore, geometric, money, network, infinity) as typed `loco_orm::pg` API with typed operators and `t.<type>` migration columns; Unsupported on SQLite; collation/generated/serial get both-dialect behaviour tests; manifest rows untouched | decisions/D960.md |
 | D964 | coord | layers.py: `pg_value` rank 1 (Row-only driver import), `pg_func`/fixtures/structure/pool_settings/database_url/integrity rank 6 | decisions/D964.md |
 | D1100 | coord | layers.py: `constraints` rank 6 (BK D889 module) | decisions/D1100.md |
+| D1103 | coord | layers.py: `crypto`, `encryption`, `encryption_case` rank 6 | decisions/D1103.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
