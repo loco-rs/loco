@@ -47,3 +47,7 @@ pub mod v1;
 /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
 #[path = "../../../src/ar/assoc/z1.rs"]
 pub mod z1;
+
+/// Unit SX: through-link conditions, inverse over a through, default-scope includes (`src/ar/assoc/sx.rs`).
+#[path = "../../../src/ar/assoc/sx.rs"]
+pub mod sx;

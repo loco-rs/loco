@@ -194,7 +194,7 @@ pub mod __private {
         check_inverse, check_single, check_through, check_through_morph, column_name,
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, load_by_keys_scoped, load_by_column, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
         decode_key, first_last, link_scope_ast, owner_only_last, LinkScope, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
-        Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, Under, UnderSet,
+        Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyField, Load, LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, Under, UnderSet,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,
     };

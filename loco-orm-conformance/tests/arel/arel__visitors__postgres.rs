@@ -131,3 +131,39 @@ async fn arel__visitors__postgres__test_nodes_infixoperation_should_handle_conta
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}

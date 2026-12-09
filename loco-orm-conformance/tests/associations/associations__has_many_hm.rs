@@ -18,6 +18,7 @@ use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::mg::{MgDeveloper, MgFirm};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
@@ -1251,6 +1252,29 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     check("L2941", &car.saved_change_to(AuCar::name));
     check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
     check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Firm.has_many :developers_with_select, -> { select("id, name, first_name") }`: `size`
+    // counts the rows without reading them.
+    let firm = MgFirm::new().name("Firm").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        MgDeveloper::new()
+            .name("Developer")
+            .firm_id(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let same_firm = MgFirm::find(firm.id, &tx).await.unwrap();
+    check(
+        "L3033",
+        &(same_firm.related(MgFirm::developers_with_select).size(&tx).await.unwrap() as i64),
+    );
 }
 
 #[tokio::test]

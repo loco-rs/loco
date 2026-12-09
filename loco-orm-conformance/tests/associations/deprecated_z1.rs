@@ -49,6 +49,11 @@ fn deprecated(
         .any(|u| u.association == association && u.model == model && u.context == context)
 }
 
+/// `assert_instance_of DATS::Car, x`: the class of the model a [`loco_orm::Built`] is a shape of.
+fn class_of<M: loco_orm::Model>(_built: &loco_orm::write::Built<M>) -> serde_json::Value {
+    serde_json::json!({ "__class": format!("DATS::{}", M::NAME) })
+}
+
 fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
     seen.iter()
         .any(|u| u.association == association && u.model == model)
@@ -146,10 +151,25 @@ async fn associations__belongs_to_associations__test_association_2() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_build_association() {
-    if gap("deprecated-build") {
-        return;
-    }
-    unreachable!("known gap: deprecated-build");
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).build_on(Car::new(), &tx).unwrap();
+    check("L2037", &reported(&drain(&uses), "Bulb", "car"));
+    let built: loco_orm::write::Built<Car> = bulb
+        .assoc(Bulb::deprecated_car)
+        .build_on(Car::new(), &tx)
+        .unwrap();
+    check(
+        "L2041",
+        &deprecated(
+            &drain(&uses),
+            "Bulb",
+            "deprecated_car",
+            UseContext::Method(loco_orm::MethodKind::Build),
+        ),
+    );
+    check("L2042", &class_of(&built));
 }
 
 #[tokio::test]
@@ -445,10 +465,26 @@ async fn associations__has_one_associations__test_association_2() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_build_association() {
-    if gap("deprecated-build") {
-        return;
-    }
-    unreachable!("known gap: deprecated-build");
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).build_on(Bulb::new(), &tx).unwrap();
+    check("L1130", &reported(&drain(&uses), "Car", "bulb"));
+    let built: loco_orm::write::Built<Bulb> = car
+        .assoc(Car::deprecated_bulb)
+        .build_on(Bulb::new(), &tx)
+        .unwrap();
+    check(
+        "L1134",
+        &deprecated(
+            &drain(&uses),
+            "Car",
+            "deprecated_bulb",
+            UseContext::Method(loco_orm::MethodKind::Build),
+        ),
+    );
+    check("L1135", &class_of(&built));
 }
 
 #[tokio::test]
