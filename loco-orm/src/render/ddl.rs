@@ -242,6 +242,13 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Uuid => "char(36)".to_owned(),
         ColType::Pg(kind) if pg => kind.cast().to_owned(),
         ColType::Pg(kind) => return Err(unsupported(kind.feature(), dialect)),
+        ColType::Bits { varying, length } if pg => {
+            let name = if *varying { "bit varying" } else { "bit" };
+            length.map_or_else(|| name.to_owned(), |n| format!("{name}({n})"))
+        }
+        ColType::Bits { .. } => {
+            return Err(unsupported(crate::pg::PgKind::Bits.feature(), dialect));
+        }
         ColType::Xml if pg => "xml".to_owned(),
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Json if pg => "jsonb".to_owned(),

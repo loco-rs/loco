@@ -44,6 +44,11 @@ pub enum ColType {
     /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
     /// on SQLite.
     Pg(crate::pg::PgKind),
+    /// PostgreSQL `bit(n)` / `bit varying(n)`; `Error::Unsupported` on SQLite.
+    Bits {
+        varying: bool,
+        length: Option<u32>,
+    },
 }
 
 /// Fractional-second digits of a `timestamp` / `datetime` / `time` column.

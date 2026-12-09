@@ -623,6 +623,13 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
                 .map_err(|e| format!("{e}"))?,
         ),
         L::Json => Bind::Json(serde_json::to_value(value).map_err(|e| e.to_string())?),
+        L::Pg(_) => {
+            return Err(
+                "a PostgreSQL-specific column type (range, network, geometric, ..) has no \
+                        fixture literal; insert the row with the model's create"
+                    .into(),
+            );
+        }
         L::Array(element) => {
             let Yaml::Sequence(items) = value else {
                 return Err(wrong("a list"));

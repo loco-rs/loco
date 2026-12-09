@@ -7212,6 +7212,39 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
 
+## 182. hstore arrays, citext and bit strings (BE, D1030)
+
+Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
+
+```rust,ignore
+#[model(table = "things")]
+pub struct Thing {
+    pub id: Id<Thing>,
+    pub payload: Option<HstoreArray>,   // hstore[]: Vec<Option<Hstore>>
+    pub label: Option<Citext>,          // citext (needs `CREATE EXTENSION citext`)
+    pub flags: Option<BitString>,       // bit(8) / bit varying(4)
+}
+
+s.enable_extension("citext");
+s.create_table("things", |t| {
+    t.id();
+    t.hstore_array("payload").null();
+    t.citext("label").null();
+    t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
+});
+
+Thing::new().label(Citext::new("Cased Text")).create(&db).await?;
+Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(&db).await?; // matches; no lower()
+BitString::parse("0101");                                  // None unless every char is 0 or 1
+```
+
+`Hstore` cycles every awkward string (quotes, commas, `=>`, backslashes, newlines, `NULL`, unicode)
+unchanged, and an `hstore[]` keeps `NULL` elements and the empty array. A `Citext` reads back in the
+case it was written; the database compares it case-insensitively, `eq_ignore_case` does the same in
+Rust. A bit string binds as `varbit`, so the column decides the type, and PostgreSQL rejects a value
+whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
+`HstoreTest`).
+
 ## 180. Structure dump, load and purge (ST, D1003)
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),

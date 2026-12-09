@@ -29,6 +29,9 @@ pub enum PgKind {
     TsRange,
     TstzRange,
     Hstore,
+    HstoreArray,
+    Citext,
+    Bits,
     Point,
     Line,
     LSeg,
@@ -57,6 +60,10 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::HstoreArray => "hstore[]",
+            Self::Citext => "citext",
+            // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
+            Self::Bits => "varbit",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -87,7 +94,9 @@ impl PgKind {
             | Self::DateRange
             | Self::TsRange
             | Self::TstzRange => "range columns",
-            Self::Hstore => "hstore columns",
+            Self::Hstore | Self::HstoreArray => "hstore columns",
+            Self::Citext => "citext columns",
+            Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -119,6 +128,8 @@ impl PgKind {
             Self::Path => "path",
             Self::Polygon => "polygon",
             Self::Circle => "circle",
+            Self::Bits => return ty == "bit" || ty == "bit varying",
+            Self::HstoreArray => return ty == "array",
             // Ranges and hstore are extension or non-base types.
             _ => return ty == "user-defined" || ty == self.cast(),
         };
@@ -127,7 +138,7 @@ impl PgKind {
 }
 
 fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
-    Bind::Pg(kind, Held::new(text, value))
+    Bind::Pg(kind, Held::by_text(text, value))
 }
 
 fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
@@ -571,6 +582,172 @@ pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
     read_hstore(&mut c)
 });
 
+/// An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct HstoreArray(pub Vec<Option<Hstore>>);
+
+impl HstoreArray {
+    /// An array of non-null stores.
+    #[must_use]
+    pub fn of(stores: impl IntoIterator<Item = Hstore>) -> Self {
+        Self(stores.into_iter().map(Some).collect())
+    }
+}
+
+fn hstore_array_text(array: &HstoreArray) -> String {
+    let mut out = String::from("{");
+    for (i, item) in array.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        match item {
+            Some(store) => quoted(&mut out, &hstore_text(store)),
+            None => out.push_str("NULL"),
+        }
+    }
+    out.push('}');
+    out
+}
+
+fn read_hstore_array(cur: &mut Cur<'_>) -> Result<HstoreArray> {
+    let dims = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _element_oid = cur.i32()?;
+    if dims == 0 {
+        return Ok(HstoreArray::default());
+    }
+    if dims != 1 {
+        return Err(bad(cur.index, cur.what));
+    }
+    let count = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let _lower_bound = cur.i32()?;
+    let mut items = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = cur.i32()?;
+        items.push(match usize::try_from(len) {
+            Ok(n) => {
+                let mut inner = Cur::new(cur.take(n)?, cur.index, cur.what);
+                let store = read_hstore(&mut inner)?;
+                inner.done()?;
+                Some(store)
+            }
+            Err(_) => None,
+        });
+    }
+    Ok(HstoreArray(items))
+}
+
+pg_type!(
+    HstoreArray,
+    PgKind::HstoreArray,
+    "hstore array",
+    |v| hstore_array_text(v),
+    |c| read_hstore_array(&mut c)
+);
+
+// ----- citext ----------------------------------------------------------------------------
+
+/// A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
+/// must be enabled (`enable_extension`). It reads back with the case it was written in.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Citext(pub String);
+
+impl Citext {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text, in the case it was written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// Whether two values are equal the way PostgreSQL compares `citext` (ignoring case).
+    #[must_use]
+    pub fn eq_ignore_case(&self, other: &Self) -> bool {
+        self.0.to_lowercase() == other.0.to_lowercase()
+    }
+}
+
+impl From<&str> for Citext {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+pg_type!(Citext, PgKind::Citext, "citext", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Citext)
+});
+
+// ----- bit strings -----------------------------------------------------------------------
+
+/// A `bit(n)` or `bit varying(n)` value: a string of bits, written `0` and `1`. The column
+/// decides the type; PostgreSQL rejects a value whose length a `bit(n)` column does not take.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct BitString(Vec<bool>);
+
+impl BitString {
+    /// From the bits, most significant first.
+    #[must_use]
+    pub fn from_bits(bits: impl Into<Vec<bool>>) -> Self {
+        Self(bits.into())
+    }
+    /// Parse `"0101"`; `None` when a character is not `0` or `1`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        text.chars()
+            .map(|ch| match ch {
+                '0' => Some(false),
+                '1' => Some(true),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(Self)
+    }
+    /// The bits, most significant first.
+    #[must_use]
+    pub fn bits(&self) -> &[bool] {
+        &self.0
+    }
+    /// The number of bits.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Whether there are no bits.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Display for BitString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|b| f.write_str(if *b { "1" } else { "0" }))
+    }
+}
+
+fn read_bits(cur: &mut Cur<'_>) -> Result<BitString> {
+    let n = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let bytes = cur.take(n.div_ceil(8))?;
+    let bits = (0..n)
+        .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)
+        .collect();
+    Ok(BitString(bits))
+}
+
+pg_type!(
+    BitString,
+    PgKind::Bits,
+    "bit string",
+    |v| v.to_string(),
+    |c| { read_bits(&mut c) }
+);
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -1000,7 +1177,7 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] Citext; [] BitString;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
