@@ -87,7 +87,10 @@ async fn suppressor__test_suppresses_create_in_callback() {
     // notification its callback creates is not.
     let quiet = tx.suppress::<RrNotification>();
     RrUserWithNotification::new().create(&quiet).await.unwrap();
-    check("L40/1:assert_equal", &(notifications(&tx).await - notifications_before));
+    check(
+        "L40/1:assert_equal",
+        &(notifications(&tx).await - notifications_before),
+    );
     check(
         "L40/4:assert_equal",
         &(RrUserWithNotification::query().count(&tx).await.unwrap() - users_before),

@@ -30,3 +30,22 @@ async fn arel__nodes__over__test_as_should_alias_the_expression() {
     rows.expect("query");
     check_sql("L9", &sql);
 }
+
+#[tokio::test]
+async fn arel__nodes__over__test_with_literal_should_reference_the_window_definition_by_name() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(count_of(User::id).over(Window::named("foo")));
+    // `foo` names no window the statement defines: compiled and captured only.
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__nodes__over__test_with_sql_literal_should_reference_the_window_definition_by_name() {
+    let cx = Cx::arel().await;
+    // `Arel.sql("foo")` is written as given, not quoted.
+    let q = User::query().select(count_of(User::id).over(Window::named_unquoted("foo")));
+    // `foo` names no window the statement defines: compiled and captured only.
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L27", &sql);
+}

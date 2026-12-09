@@ -217,7 +217,7 @@ area = "callbacks"
 ruby = "test_call_after_rollback_when_commit_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D163"
 tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)", "d2:was:deferred(transaction-callbacks)"]
 

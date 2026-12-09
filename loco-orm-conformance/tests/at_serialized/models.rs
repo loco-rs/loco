@@ -357,3 +357,96 @@ topic!(
     CoderTopic,
     Coded<MyCoder>
 );
+
+/// `store :content, coder: JSON`: the document is the column's JSON text. The `subtype` of
+/// `EncryptedType`.
+pub struct JsonText;
+
+impl loco_orm::types::AttributeType for JsonText {
+    type Value = Value;
+    type Db = String;
+    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<Value>> {
+        Ok(match input {
+            loco_orm::types::AttributeInput::Json(v) => Some(v),
+            _ => None,
+        })
+    }
+    fn deserialize(db: String) -> Value {
+        serde_json::from_str(&db).unwrap_or(Value::Null)
+    }
+    fn serialize(value: &Value) -> String {
+        value.to_string()
+    }
+}
+
+/// `EncryptedType` (`serialized_attribute_test.rb:471`), a decorator over a `subtype`:
+/// `serialize` encrypts what the subtype serializes and `deserialize` decrypts before the subtype
+/// deserializes. The cipher (a reversible byte shift) stands for `MessageEncryptor`.
+/// `attribute :content, :encrypted, subtype: type_for_attribute(:content)` and
+/// `decorate_attributes([:content]) { |_, type| EncryptedType.new(subtype: type) }` are both
+/// `Attr<Encrypted<JsonText>>`.
+pub struct Encrypted<T>(std::marker::PhantomData<T>);
+
+impl<T> Encrypted<T> {
+    fn shift(text: &str, by: i16) -> String {
+        text.chars()
+            .map(|c| char::from_u32((i32::from(c as u16) + i32::from(by)) as u32).unwrap_or(c))
+            .collect()
+    }
+}
+
+impl<T: loco_orm::types::AttributeType<Db = String>> loco_orm::types::AttributeType
+    for Encrypted<T>
+{
+    type Value = T::Value;
+    type Db = String;
+    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<T::Value>> {
+        T::cast(input)
+    }
+    fn deserialize(db: String) -> T::Value {
+        T::deserialize(Self::shift(&db, -1))
+    }
+    fn serialize(value: &T::Value) -> String {
+        Self::shift(&T::serialize(value), 1)
+    }
+}
+
+topic!(
+    /// `attribute :content, :encrypted, subtype: type_for_attribute(:content)`.
+    EncryptedTopic,
+    loco_orm::types::Attr<Encrypted<JsonText>>
+);
+
+/// `attribute :foo, type` + `serialize :foo, coder: coder` (`serialized_attribute_test.rb:534`):
+/// the type appends `" serialized"` and the coder `" encoded"`, each stripped on the way back.
+pub struct Layered;
+
+impl loco_orm::types::AttributeType for Layered {
+    type Value = String;
+    type Db = String;
+    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<String>> {
+        Ok(match input {
+            loco_orm::types::AttributeInput::Text(t) => Some(t),
+            _ => None,
+        })
+    }
+    fn deserialize(db: String) -> String {
+        db.replace(" encoded", "").replace(" serialized", "")
+    }
+    fn serialize(value: &String) -> String {
+        format!("{value} serialized encoded")
+    }
+}
+
+topic!(
+    /// The model of `test_mutation_detection_does_not_double_serialize`, on `content`.
+    LayeredTopic,
+    loco_orm::types::Attr<Layered>
+);
+
+topic!(
+    /// `Topic.serialize :content, type: Hash`, where a Hash keeps its insertion order: the
+    /// document is the list of its pairs.
+    OrderedTopic,
+    Json<Vec<(String, i64)>>
+);

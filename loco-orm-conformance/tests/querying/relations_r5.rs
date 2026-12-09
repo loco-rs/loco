@@ -1,5 +1,6 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
+use loco_orm::sql::{avg, count_of};
 use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::nq::NqCar;
 use loco_orm_conformance::ar::assoc::r3::RTopic;
@@ -8,7 +9,6 @@ use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber
 use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::ar::assoc::{e4, f1, t3};
 use loco_orm_conformance::ar::assoc::{Account, Company};
-use loco_orm::sql::{avg, count_of};
 use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
@@ -703,13 +703,13 @@ async fn relations__test_loading_with_one_association_with_non_preload() {
 async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.with_comments.with_tags.first`: the posts, then the comments, then the taggings
-    // (the tags are read through them, and the first post has none).
+    // `Post.with_comments.with_tags.first` (`with_tags` is `preload(:taggings)`): the posts, then
+    // the comments, then the taggings.
     let (post, sql) = capture(
         f1::Post::query()
             .order_by(f1::Post::id.asc())
             .with(f1::Post::comments)
-            .with(f1::Post::tags)
+            .with(f1::Post::taggings)
             .first(&tx),
     )
     .await;
@@ -852,7 +852,10 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
         .all(&tx)
         .await
         .unwrap();
-    let mut values: Vec<f64> = averages.iter().filter_map(|(_, average)| *average).collect();
+    let mut values: Vec<f64> = averages
+        .iter()
+        .filter_map(|(_, average)| *average)
+        .collect();
     values.sort_by(f64::total_cmp);
     check("L240", &values);
 }
@@ -876,6 +879,9 @@ async fn relations__test_blank_like_arguments_to_query_methods_dont_raise_errors
     check_relation_sql("L598", &Sql::of(&Topic::query().unscope(()), dialect));
     check_relation_sql("L599", &Sql::of(&Topic::query().join(()), dialect));
     check_relation_sql("L600", &Sql::of(&Topic::query().left_join(()), dialect));
-    check_relation_sql("L601", &Sql::of(&Topic::query().optimizer_hints(()), dialect));
+    check_relation_sql(
+        "L601",
+        &Sql::of(&Topic::query().optimizer_hints(()), dialect),
+    );
     check_relation_sql("L602", &Sql::of(&Topic::query().annotate(()), dialect));
 }

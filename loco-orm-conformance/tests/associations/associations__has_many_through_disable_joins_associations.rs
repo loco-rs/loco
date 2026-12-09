@@ -633,7 +633,13 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
         // is not stable, so the ids of the last statement's `IN` list come in the order the
         // database returned the tied rows (GAPS-PP `disable-joins-tie-order`). The first two
         // statements are compared.
-        check_sql_head("L164#0", &Sql { statements: sql.statements[..2].to_vec(), binds: sql.binds[..2].to_vec() });
+        check_sql_head(
+            "L164#0",
+            &Sql {
+                statements: sql.statements[..2].to_vec(),
+                binds: sql.binds[..2].to_vec(),
+            },
+        );
     } else {
         csql("L164#0", &sql);
     }

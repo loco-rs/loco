@@ -62,7 +62,7 @@ area = "arel"
 ruby = "test_encloses LATERAL queries in parens"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(lateral)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_produces_lateral_queries_with_alias"
@@ -71,7 +71,7 @@ area = "arel"
 ruby = "test_produces LATERAL queries with alias"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(lateral)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit"
@@ -158,7 +158,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive"
@@ -167,7 +167,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp can handle case insensitive"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries"
@@ -176,7 +176,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit"
@@ -185,7 +185,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive"
@@ -194,7 +194,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp can handle case insensitive"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries"
@@ -203,7 +203,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param"

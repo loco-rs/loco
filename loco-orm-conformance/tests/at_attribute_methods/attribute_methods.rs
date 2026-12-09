@@ -176,6 +176,23 @@ async fn attribute_methods__test_array_content() {
 }
 
 #[tokio::test]
+async fn attribute_methods__test_read_attribute_for_database() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: the column text the
+    // coder dumps. Typed form: write through the YAML-list coder, read the raw text back.
+    let saved = crate::models::YamlTopic::new()
+        .content(loco_orm::coded::Coded(vec!["ok".to_string()]))
+        .create(&tx)
+        .await
+        .unwrap();
+    let raw = AtTopic::find(Id::new(saved.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L314", &raw.content);
+}
+
+#[tokio::test]
 async fn attribute_methods__test_read_attribute_for_database_with_aliased_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`
@@ -368,7 +385,10 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
     let first = topic.clone().change().title("Hello!").update(&tx).await;
     check("L448", &(first.unwrap().title.as_deref() == Some("Hello!")));
     let second = topic.change().title("Hello!").update(&tx).await;
-    check("L449", &(second.unwrap().title.as_deref() == Some("Hello!")));
+    check(
+        "L449",
+        &(second.unwrap().title.as_deref() == Some("Hello!")),
+    );
 }
 
 #[tokio::test]
@@ -461,6 +481,26 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
     // `@target.column_names`: the table has more columns than the select named.
     let columns: Vec<&str> = AtTopic::COLUMNS.iter().map(|c| c.name).collect();
     check("L1357", &columns);
+}
+
+#[tokio::test]
+async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topic = Topic.select(:id).first; topic[:title] = "Hello!"`: the write adds the attribute.
+    let mut topic = AtTopic::query()
+        .order_by(AtTopic::id.asc())
+        .select_partial(AtTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("a topic");
+    topic.set(AtTopic::title, "Hello!".to_owned());
+    check(
+        "L443",
+        &topic.get(AtTopic::title).expect("title was written"),
+    );
 }
 
 #[tokio::test]

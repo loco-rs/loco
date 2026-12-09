@@ -185,9 +185,10 @@ fn window(rng: &mut Rng, depth: usize) -> WindowAst {
             (
                 rng.pick(&[FrameUnit::Rows, FrameUnit::Range, FrameUnit::Groups]),
                 bound(rng),
-                bound(rng),
+                rng.chance(80).then(|| bound(rng)),
             )
         }),
+        named: None,
     }
 }
 
@@ -326,10 +327,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0xe577_a912_21e4_5e18;
-const DIGEST_UPDATE: u64 = 0x856d_27a9_02e0_657c;
-const DIGEST_INSERT: u64 = 0xc0bc_191d_85d0_b5db;
-const DIGEST_INSERT_SELECT: u64 = 0x47c8_8313_8587_41ce;
+const DIGEST_DELETE: u64 = 0x9274_dfe7_62e3_c695;
+const DIGEST_UPDATE: u64 = 0x309f_6192_bcd7_3ddc;
+const DIGEST_INSERT: u64 = 0x8d23_7e0c_4b5c_926d;
+const DIGEST_INSERT_SELECT: u64 = 0x16c1_1c0d_13cd_f7d3;
 
 // ---- the prec table ----------------------------------------------------------------
 

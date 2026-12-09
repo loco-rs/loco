@@ -165,3 +165,24 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
     check("L127", &kids.first().map(|t| t.name.clone()));
     check("L128", &kids.get(1).map(|t| t.name.clone()));
 }
+
+#[tokio::test]
+async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_sti_inheritance_column(
+) {
+    use loco_orm_conformance::ar::assoc::t2::{AnyCompany, Company, WhichCompany};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    // `params = ProtectedParams.new(type: "Client"); params.permit!; Company.new(params)`: the
+    // permitted `type` picks the subclass. Typed, `type_` is a builder field of the base, and
+    // the row reads back as the `Client` variant of the family (D454 -> D575, STI exists, D455).
+    let made = Company::new()
+        .type_(WhichCompany::Client)
+        .create(&tx)
+        .await
+        .unwrap();
+    let class = match AnyCompany::from_base(Company::find(made.id, &tx).await.unwrap()).unwrap() {
+        AnyCompany::Client(_) => "Client",
+        _ => "other",
+    };
+    check("L39", &serde_json::json!({ "__class": class }));
+}

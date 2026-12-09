@@ -179,10 +179,7 @@ impl Pool {
 
     /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
     /// `payload[:lock_wait]`, D235). Only the statement-event path asks for it.
-    pub(crate) async fn fetch_waited(
-        &self,
-        statement: Statement,
-    ) -> Result<(Vec<Row>, Duration)> {
+    pub(crate) async fn fetch_waited(&self, statement: Statement) -> Result<(Vec<Row>, Duration)> {
         let started = std::time::Instant::now();
         match self {
             #[cfg(feature = "sqlite")]
@@ -362,17 +359,19 @@ impl Tx {
         match conn {
             #[cfg(feature = "sqlite")]
             Conn::Sqlite(conn) => {
-                let tx = sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let tx =
+                    sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
+                        .await
+                        .map_err(|e| translate(e, Dialect::Sqlite))?;
                 *self = Self::Sqlite(tx);
             }
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
                 let conn = conn.ok_or_else(gone)?;
-                let tx = sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let tx =
+                    sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
+                        .await
+                        .map_err(|e| translate(e, Dialect::Postgres))?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
         }
@@ -739,6 +738,11 @@ impl Row {
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
+    pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
+        self.column_names().iter().position(|column| column == name)
     }
 
     /// The column names, in order.

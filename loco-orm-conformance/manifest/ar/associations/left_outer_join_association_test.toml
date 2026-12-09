@@ -95,7 +95,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_hash"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -105,7 +106,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_array"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -134,7 +136,7 @@ area = "associations"
 ruby = "test_left_outer_joins_with_arel_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_join_conditions_added_to_join_clause"

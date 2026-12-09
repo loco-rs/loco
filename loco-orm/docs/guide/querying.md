@@ -6578,6 +6578,24 @@ Grouped preloads share one statement when they read the same table: `Preloader::
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
 
+A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
+
+```rust,ignore
+// 1. SELECT pirates.* ... LIMIT 1
+// 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
+// 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
+// no `price_estimates` read: the first hop found no treasure
+let pirate = SpacePirate::query()
+    .with(SpacePirate::treasure_estimates_with_annotation)
+    .with(SpacePirate::treasures)
+    .first(&tx)
+    .await?;
+```
+
+One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
+the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
+`t.*` and its keys are found by column name (`through-annotation-sql`, D542).
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6713,6 +6731,19 @@ let saved = assigned.update_saved(&db).await?;
 assert!(saved.morph_previously_changed(Comment::author));
 ```
 
+### A value the column type refuses (D531)
+
+A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
+`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
+value until then: it can be assigned again and read back, and only the write fails, with
+`Error::Configuration`, before anything is sent.
+
+```rust,ignore
+let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+assert!(note.create(&db).await.is_err());
+```
+
 When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
 `<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
 statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
@@ -6735,26 +6766,6 @@ let counts: Vec<(Shop, i64)> = Item::query()
 Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
 
-## 168. An extra value beside each record, with `eager_load` (AR, D567)
-
-`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
-`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
-joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
-
-```rust
-// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
-let rows = Shop::query()
-    .eager_load(Shop::items)
-    .order_by(Shop::id.asc())
-    .all_with(Shop::rank * 10_i64, &db)
-    .await?;
-for (shop, ten) in &rows {
-    println!("{} {} {}", shop.name, shop.items().len(), ten);
-}
-```
-
-Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
-A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
 ## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
 
 PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
@@ -6810,3 +6821,73 @@ let shops = Shop::query()
     .all(&tx)
     .await?;
 ```
+
+## 166. Date parts, `extract` (CW, D561)
+
+```rust,ignore
+use loco_orm::sql::{cast, extract, DatePart};
+
+let years = Event::query()
+    .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
+`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
+`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
+and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
+integer.
+
+## 170. Lateral joins, `join_lateral` (CW, D562)
+
+```rust,ignore
+let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
+let names = Owner::query()
+    .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
+    .select(Owner::name)
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Lateral` (`LATERAL (select) alias`). `join_lateral` is `join_derived` with the `LATERAL`
+keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table name of the shape `Bar`;
+`left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
+Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
+(`guide_lateral`).
+
+## 168. An extra value beside each record, with `eager_load` (AR, D567)
+
+`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
+joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
+
+```rust,ignore
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
+let rows = Shop::query()
+    .eager_load(Shop::items)
+    .order_by(Shop::id.asc())
+    .all_with(Shop::rank * 10_i64, &db)
+    .await?;
+for (shop, ten) in &rows {
+    println!("{} {} {}", shop.name, shop.items().len(), ten);
+}
+```
+
+Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
+A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
+
+## 171. Named windows
+
+```rust,ignore
+let rows = Order::query()
+    .select((Order::id, count_of(Order::id).over(Window::named("w"))))
+    .window("w", Window::new().partition_by(Order::customer_id).order_by(Order::id))
+    .all(&tx)
+    .await?;
+// SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
+```
+
+`window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
+only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.

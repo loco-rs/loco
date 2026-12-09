@@ -30,12 +30,16 @@ pub struct Unsaved<M: Model> {
 }
 
 impl<M: Model> Unsaved<M> {
-    pub(crate) async fn build<E: Executor>(values: Vec<(&'static str, Bind)>, db: &E) -> Result<Self> {
+    pub(crate) async fn build<E: Executor>(
+        values: Vec<(&'static str, Bind)>,
+        db: &E,
+    ) -> Result<Self> {
         let defaults = defaults::<M, E>(db).await?;
         let binds = M::COLUMNS
             .iter()
             .map(|column| {
-                if let Some((_, bind)) = values.iter().rev().find(|(name, _)| *name == column.name) {
+                if let Some((_, bind)) = values.iter().rev().find(|(name, _)| *name == column.name)
+                {
                     return bind.clone();
                 }
                 defaults
@@ -80,7 +84,10 @@ impl<M: Model> PartialEq for Unsaved<M> {
 
 /// The literal default of each column of the table that has one.
 async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, String)>>> {
-    if let Some(cached) = db.__hooks().and_then(|hooks| hooks.cached_defaults(M::TABLE)) {
+    if let Some(cached) = db
+        .__hooks()
+        .and_then(|hooks| hooks.cached_defaults(M::TABLE))
+    {
         return Ok(cached);
     }
     let read: Vec<(String, String)> = crate::migrate::reflect::SchemaReader::internal(db)

@@ -749,6 +749,18 @@ async fn enum__test_attribute_for_database() {
 }
 
 #[tokio::test]
+async fn enum__test_attributes_for_database() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await;
+    check("L434", &book.status.map(|s| s.as_int()));
+    let change = book
+        .change()
+        .status(BStatus::from_name("published").unwrap());
+    check("L438", &change.attribute(EBook::status).map(|s| s.as_int()));
+}
+
+#[tokio::test]
 async fn enum__test_validate_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1057,7 +1069,9 @@ async fn enum__test_enum_on_custom_attribute_with_default() {
     // `attribute :status, default: 2`: a new record already holds `published`.
     check(
         "L839",
-        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
+        &DefaultedBook::new()
+            .attribute(DefaultedBook::status)
+            .map(BStatus::name),
     );
 }
 
@@ -1067,7 +1081,9 @@ async fn enum__test_overloaded_default_by_default() {
     // `enum :status, .., default: :published`.
     check(
         "L848",
-        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
+        &DefaultedBook::new()
+            .attribute(DefaultedBook::status)
+            .map(BStatus::name),
     );
 }
 

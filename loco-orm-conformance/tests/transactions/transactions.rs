@@ -13,8 +13,8 @@
 
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::schema::b::Book;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::b::Book;
 
 const FIXTURES: &[&str] = &[
     "topics",
@@ -861,11 +861,15 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
     use loco_orm_conformance::ar::be::BeDestroyTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     let before = book_count(&tx).await;
     let status = first.clone().delete(&tx).await.is_ok();
     check("L677", &status);
-    BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     check("L679", &(before == book_count(&tx).await));
 }
 
@@ -874,7 +878,9 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     let before = book_count(&tx).await;
     let status = first
         .change()
@@ -883,7 +889,9 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .await
         .is_ok();
     check("L689", &status);
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     check("L690", &reloaded.author_name);
     check("L691", &(book_count(&tx).await - before));
 }
@@ -893,7 +901,9 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     let before = book_count(&tx).await;
     // `save!` raises RecordNotSaved when a before callback aborts; the Rails test rescues it and
     // records no value for it, so the raise itself is the check.
@@ -903,7 +913,9 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .update(&tx)
         .await;
     raised.expect_err("a before callback that aborts fails the write");
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+        .await
+        .unwrap();
     check("L705", &reloaded.author_name);
     check("L706", &(book_count(&tx).await - before));
 }
@@ -1053,7 +1065,11 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 { "L1490".to_owned() } else { format!("L1490#{at}") };
+        let key = if at == 0 {
+            "L1490".to_owned()
+        } else {
+            format!("L1490#{at}")
+        };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1089,7 +1105,11 @@ async fn transactions__test_nested_transactions_after_disable_lazy_transactions(
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 { "L1526".to_owned() } else { format!("L1526#{at}") };
+        let key = if at == 0 {
+            "L1526".to_owned()
+        } else {
+            format!("L1526#{at}")
+        };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1155,7 +1175,6 @@ async fn transactions__test_transactions_can_be_manually_materialized() {
     check("L1581/1:assert_operator", &matching);
 }
 
-
 #[tokio::test]
 async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     let cx = Cx::new(FIXTURES).await;
@@ -1211,4 +1230,39 @@ async fn transactions__test_after_current_transaction_commit_multidb_nested_tran
     check("L85", &inside);
     check("L87", &after_inner);
     check("L89", &seen(&called));
+}
+
+// `break` and `return` out of a transaction block (Rails 7.1+) commit the work done so
+// far. A block's value is its `Result`: leaving early is returning `Ok` before the dead
+// code, and the block commits (D575, was R09).
+#[tokio::test]
+async fn transactions__test_break_from_transaction_commits() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _block: Result<()> = tx
+        .transaction(async |sp| {
+            check("L501", &approved(sp, topics::FIRST).await.map(|a| !a));
+            set_approved(sp, topics::FIRST, true).await?;
+            // `break if true`: nothing after this runs.
+            Ok(())
+        })
+        .await;
+    check("L511", &approved(&tx, topics::FIRST).await);
+    check("L512", &approved(&tx, topics::SECOND).await);
+}
+
+#[tokio::test]
+async fn transactions__test_return_from_transaction_commits() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _block: Result<()> = tx
+        .transaction(async |sp| {
+            check("L534", &approved(sp, topics::FIRST).await.map(|a| !a));
+            set_approved(sp, topics::FIRST, true).await?;
+            // `return if true`.
+            Ok(())
+        })
+        .await;
+    check("L547", &approved(&tx, topics::FIRST).await);
+    check("L548", &approved(&tx, topics::SECOND).await);
 }

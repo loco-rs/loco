@@ -574,3 +574,62 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
         &saved.key_before_last_save(StoreUser::ENABLE_FRIEND_REQUESTS),
     );
 }
+
+#[tokio::test]
+async fn store__test_serialize_stored_nested_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let jamis = NestedStoreUser::new()
+        .name("Jamis")
+        .create(&tx)
+        .await
+        .unwrap();
+    let color = std::collections::BTreeMap::from([("jenny".to_owned(), "blue".to_owned())]);
+    let jamis = jamis
+        .change()
+        .settings(Json(NestedSettings {
+            color: Some(color),
+            homepage: Some("rails".to_owned()),
+        }))
+        .update(&tx)
+        .await
+        .unwrap();
+    let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();
+    let jenny = |d: &NestedSettings| d.color.as_ref().and_then(|c| c.get("jenny").cloned());
+    // L240: the document is a typed value, so the "indifferent hash" class check is that it
+    // reads back as the document that was written.
+    check("L240", &doc.color.is_some());
+    check("L241", &jenny(&doc));
+    check("L242", &jenny(&doc));
+}
+
+#[tokio::test]
+async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let jamis = NestedStoreUser::new()
+        .name("Jamis")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `update(settings: { homepage: "rails" }, homepage: "not rails")`: the accessor is a field
+    // of the document, so the one document write holds both, and the whole-store value wins.
+    let accessor = NestedSettings {
+        homepage: Some("not rails".to_owned()),
+        ..NestedSettings::default()
+    };
+    let store = NestedSettings {
+        homepage: Some("rails".to_owned()),
+        ..NestedSettings::default()
+    };
+    let jamis = jamis
+        .change()
+        .settings(Json(accessor))
+        .settings(Json(store))
+        .update(&tx)
+        .await
+        .unwrap();
+    let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();
+    check("L249", &doc.homepage);
+    check("L250", &doc.homepage);
+}
