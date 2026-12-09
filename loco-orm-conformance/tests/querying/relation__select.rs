@@ -216,7 +216,7 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
         .eager_load(Post::comments)
         .order_by(Post::id.asc())
         .limit(1)
-        .all_with(Post::id * 1.1_f64, &tx)
+        .all_with(loco_orm::sql::cast::<f64, _>(Post::id) * 1.1_f64, &tx)
         .await
         .unwrap();
     let foo = rows.first().map(|(_, foo)| *foo);

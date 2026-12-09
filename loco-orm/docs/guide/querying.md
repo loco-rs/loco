@@ -6760,11 +6760,11 @@ relation's key must be the target's key; a `through` relation is an `Unsupported
 joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
 
 ```rust
-// Shop.select("shops.id * 10 AS ten").eager_load(:items)
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
 let rows = Shop::query()
     .eager_load(Shop::items)
     .order_by(Shop::id.asc())
-    .all_with(Shop::id * 10_i64, &db)
+    .all_with(Shop::rank * 10_i64, &db)
     .await?;
 for (shop, ten) in &rows {
     println!("{} {} {}", shop.name, shop.items().len(), ten);

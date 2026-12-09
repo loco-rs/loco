@@ -14,6 +14,7 @@ use loco_orm::raw;
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
+    pub rank: i64,
 }
 
 #[model(table = "ar_sl_items")]
@@ -25,7 +26,7 @@ pub struct Item {
 }
 
 const SQLITE_DDL: [&str; 2] = [
-    "CREATE TABLE ar_sl_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE ar_sl_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, rank INTEGER NOT NULL)",
     "CREATE TABLE ar_sl_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES ar_sl_shops(id), name TEXT NOT NULL)",
 ];
@@ -33,7 +34,7 @@ const SQLITE_DDL: [&str; 2] = [
 const POSTGRES_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS ar_sl_items",
     "DROP TABLE IF EXISTS ar_sl_shops",
-    "CREATE TABLE ar_sl_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE ar_sl_shops (id bigserial PRIMARY KEY, name text NOT NULL, rank bigint NOT NULL)",
     "CREATE TABLE ar_sl_items (id bigserial PRIMARY KEY, \
      shop_id bigint NOT NULL REFERENCES ar_sl_shops(id), name text NOT NULL)",
 ];
@@ -42,8 +43,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().name("North").rank(1).create(db).await?;
+    let south = Shop::new().name("South").rank(2).create(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }
@@ -56,7 +57,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let rows = Shop::query()
         .eager_load(Shop::items)
         .order_by(Shop::id.asc())
-        .all_with(Shop::id * 10_i64, db)
+        .all_with(Shop::rank * 10_i64, db)
         .await?;
     let seen: Vec<(String, usize, i64)> = rows
         .iter()
@@ -77,7 +78,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .eager_load(Shop::items)
         .order_by(Shop::id.asc())
         .limit(1)
-        .all_with(Shop::id * 10_i64, db)
+        .all_with(Shop::rank * 10_i64, db)
         .await?;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0.items().len(), 2);
