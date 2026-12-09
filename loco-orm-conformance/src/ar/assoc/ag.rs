@@ -123,3 +123,25 @@ impl crate::ser::Ser for AgShParentRecord {
         }
     }
 }
+
+/// `Attachment` (`attachment.rb`): `belongs_to :record, polymorphic: true`, over `Author`.
+#[model(table = "attachments")]
+pub struct AgAttachment {
+    pub id: Id<AgAttachment>,
+    #[morph_to(crate::schema::a::Author = "Author", no_from)]
+    pub record: AgAttachmentRecordOf,
+}
+crate::ser_model!(AgAttachment);
+
+/// `Translation` (`translation.rb`): `belongs_to :attachment, autosave: true`.
+#[model(table = "translations")]
+#[belongs_to(attachment: AgAttachment, foreign_key = attachment_id, autosave)]
+pub struct AgTranslation {
+    pub id: Id<AgTranslation>,
+    pub locale: String,
+    #[column(name = "key")]
+    pub key_: String,
+    pub value: String,
+    pub attachment_id: Option<Id<AgAttachment>>,
+}
+crate::ser_model!(AgTranslation);

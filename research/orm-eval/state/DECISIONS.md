@@ -1597,6 +1597,7 @@ OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped
 - D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
 - D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
 - D447 item 2: a morph id column shared with an ordinary model field (`morph-shared-constraint`), `test_polymorphic_belongs_to_uses_parent_query_constraints` ported, GAPS-PP row narrowed. See decisions/D447.md.
+- D510: `polymorphic-record-attachment` ported (stored morph parent now linked by `belongs_to_morph`), GAPS-PP row deleted. See decisions/D510.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
 ## D431
 

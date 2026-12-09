@@ -408,10 +408,27 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
 
 #[tokio::test]
 async fn autosave_association__test_should_not_raise_error() {
-    if gap("polymorphic-record-attachment") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-record-attachment");
+    use loco_orm_conformance::ar::assoc::ag::{AgAttachment, AgTranslation};
+    use loco_orm_conformance::schema::a::Author;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let translation = AgTranslation::new()
+        .locale("fr")
+        .key_("bread")
+        .value("Baguette")
+        .create(&tx)
+        .await
+        .unwrap();
+    let author = Author::new().name("Dorian Marié").create(&tx).await.unwrap();
+    // `translation.build_attachment(record: author); translation.save!`
+    let saved = Graph::of(&translation)
+        .belongs_to(
+            AgTranslation::attachment,
+            Graph::create(AgAttachment::new()).belongs_to_morph(AgAttachment::record, Graph::of(&author)),
+        )
+        .save(&tx)
+        .await;
+    check("L2441", &saved.is_ok());
 }
 
 #[tokio::test]
