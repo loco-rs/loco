@@ -160,7 +160,6 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             Bind::Decimal(v) => query.bind(v.to_string()),
-            Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
