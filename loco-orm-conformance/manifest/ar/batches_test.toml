@@ -818,8 +818,9 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_start_missing_items"
 class = "EachTest"
 kind = "def"
-status = "na(R04)"
-decision = "D130"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:cursor-arity"]
 
 [[test]]
 id = "batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items"
