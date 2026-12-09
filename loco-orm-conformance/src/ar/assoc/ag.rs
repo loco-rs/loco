@@ -94,6 +94,28 @@ impl crate::ser::Ser for AgSponsorableRecord {
     }
 }
 
+/// `Sponsor` with `sponsorable` closed over `Member` and `Firm`, for the rows that move the
+/// reference's type (`sponsorable_type = "Firm"`): a typed write sets the pair together.
+#[model(table = "sponsors")]
+pub struct AgSponsorMf {
+    pub id: Id<AgSponsorMf>,
+    pub club_id: Option<i32>,
+    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", crate::ar::eg::EgFirm = "Firm", no_from)]
+    pub sponsorable: Option<AgSponsorMfTarget>,
+    pub sponsor_type: Option<String>,
+    pub sponsor_id: Option<i64>,
+}
+crate::ser_model!(AgSponsorMf);
+
+impl crate::ser::Ser for AgSponsorMfTargetRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+            Self::EgFirm(f) => f.ser(),
+        }
+    }
+}
+
 /// `-> { where name: "Ernie" }` on `sponsorable_with_conditions`.
 fn ernie(q: Query<crate::ar::assoc::ah::AhMember>) -> Query<crate::ar::assoc::ah::AhMember> {
     q.filter(crate::ar::assoc::ah::AhMember::name.eq("Ernie"))
