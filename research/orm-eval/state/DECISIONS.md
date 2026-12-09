@@ -1850,7 +1850,7 @@ KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` t
 | D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
 D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
-| D691 | EA | na(R03) n–z re-triage: 5 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
+| D691 | EA | na(R03) n–z re-triage: 7 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
 | D785 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D785.md |
 | D632 | HP | KPI 12: maturity/tools/report.py joins a test log with maturity/tags.toml and the applicable cells into traces, report and work queue (first report 1-way 31/303, 2-way 77/7650); kpi15_proxy tests get one table each | decisions/D632.md |
 
