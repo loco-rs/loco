@@ -30,6 +30,33 @@ pub const ALL: &[(&str, Step)] = &[
     ("14", |db| Box::pin(s14(db))),
     ("15", |db| Box::pin(s15(db))),
     ("16", |db| Box::pin(s16(db))),
+    ("17", |db| Box::pin(crate::writes::s17(db))),
+    ("18", |db| Box::pin(crate::writes::s18(db))),
+    ("19", |db| Box::pin(crate::writes::s19(db))),
+    ("20", |db| Box::pin(crate::writes::s20(db))),
+    ("21", |db| Box::pin(crate::writes::s21(db))),
+    ("22", |db| Box::pin(crate::writes::s22(db))),
+    ("23", |db| Box::pin(crate::writes::s23(db))),
+    ("24", |db| Box::pin(crate::writes::s24(db))),
+    ("25", |db| Box::pin(crate::writes::s25(db))),
+    ("26", |db| Box::pin(crate::writes::s26(db))),
+    ("27", |db| Box::pin(crate::writes::s27(db))),
+    ("28", |db| Box::pin(crate::writes::s28(db))),
+    ("29", |db| Box::pin(crate::writes::s29(db))),
+    ("30", |db| Box::pin(crate::writes::s30(db))),
+    ("32", |db| Box::pin(crate::writes::s32(db))),
+    ("34", |db| Box::pin(crate::writes::s34(db))),
+    ("35", |db| Box::pin(crate::writes::s35(db))),
+    ("36", |db| Box::pin(crate::writes::s36(db))),
+    ("37", |db| Box::pin(crate::writes::s37(db))),
+    ("38", |db| Box::pin(crate::writes::s38(db))),
+    ("39", |db| Box::pin(crate::writes::s39(db))),
+    ("40", |db| Box::pin(crate::writes::s40(db))),
+    ("41", |db| Box::pin(crate::writes::s41(db))),
+    ("42", |db| Box::pin(crate::writes::s42(db))),
+    ("43", |db| Box::pin(crate::writes::s43(db))),
+    ("44", |db| Box::pin(crate::writes::s44(db))),
+    ("45", |db| Box::pin(crate::writes::s45(db))),
 ];
 
 const CAPTURED: &str = "('paid','fulfilled','partially_refunded','refunded')";
@@ -57,7 +84,7 @@ fn now_ts() -> Timestamp {
 }
 
 /// Storage text of NOW minus `days`, the way gen.rs writes timestamps.
-fn ago(days: i64) -> String {
+pub fn ago(days: i64) -> String {
     crate::r#gen::ts(crate::r#gen::now() - chrono::Duration::days(days))
 }
 
