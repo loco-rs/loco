@@ -19,3 +19,20 @@ Probable, 5 (needs a look at the API): `result#to_a` and `each with block return
 No typed form, 28: `respond_to`/`not_respond_to`, `alias_attribute` override, the `Type::AdapterSpecificRegistry` and `TypeMap` tests, overridden-attribute reads, `inspect` and `pretty_print`, Marshal and YAML coders, `stub`-based tests (`cache_version`, rollback raising), encoding, `table_name=` cache clearing, `CommandRecorder` delegation, `ChangeTable#name`, `DatabaseTasks`, `current_transaction.isolation` (no ambient connection, D-banned), freezing a clone.
 
 Estimate: 7 firm (17%), up to 12 (30%) with the probable ones. Applied to the 575 non-association R09 rows: about 100 firm, up to 170. Associations (117) not sampled. Most flips are the persistence, serialization and querying areas; attributes, misc and migrations are almost all protocol-only.
+
+## R09 firm rows ported (D575)
+
+persistence delete/destroy/destroy_2, relations select_with_block, dirty dup-flag, transactions state_cleared: all pass on sqlite, sqlite-rev and Postgres (verify unit --through V4 --only persistence,querying,transactions; KPI 4 0 of 1871). The only V4 failures are 13 Postgres rows outside this diff (calculations distinct/order/limit/offset x11, inheritance eager_load pk quoting, relations size_with_distinct); the tree is base + tests/manifest only.
+
+## R09 rows with no typed form (left n/a, listed)
+
+- primary_keys primary_key_values_present (x2): a new record has no key value to ask; the builder has no `id` until insert.
+- yaml_serialization psych_roundtrip (x2): models are `Serialize` only, never `Deserialize` (a loaded row comes from the database, not the wire).
+- result_test (~10): `ActiveRecord::Result` is a raw, string-keyed result set; string column names are banned.
+- transaction_callbacks before_commit exception pops the transaction stack: no transaction stack to compare (transactions are scoped values).
+- named_scoping rand/sample: nondeterministic, no oracle value.
+- dup_test (19): no `dup`/copy-to-new API exists; adding one is a design decision, not a port. relation_ds already ported the one row whose point (values carry) holds without it.
+
+## Not classified
+
+a-m files not yet read row by row: attribute_methods (27), core (24), autosave (24), batches (10), dirty (7 more), json_serialization (7), attributes (7), message_pack/marshal (12), calculations (6), cache_key (5), finder (4+3), clone (4), asynchronous_queries (4), and 20 more singles. Projected by the 40-row sample at ~18% firm, ~35 flips.
