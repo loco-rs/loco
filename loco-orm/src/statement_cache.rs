@@ -27,6 +27,7 @@ use crate::types::{Bind, Id, NotNull, SqlType, Uuid};
 /// A value the statement is called with: a slot of the cached query, filled by
 /// [`StatementCache::execute`] (Rails `params.bind`). It stands where a value of `T` goes.
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Param<T> {
     slot: usize,
     _type: PhantomData<fn() -> T>,

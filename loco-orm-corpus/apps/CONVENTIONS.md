@@ -191,3 +191,20 @@ Copy `apps/ledger` and replace its content. Layout: `apps/<app>/{SPEC.md,invaria
 5. `ruby/run.rb`: the same steps with ActiveRecord, `STEPS["Gnn"] = lambda`, one `{step,value}` line each. No AR migrations, no writes under `oracle/`, no recorded traces (D586).
 6. Check: `cargo build -p loco-orm-corpus && python3 loco-orm-corpus/scripts/corpus_diff.py <app> [--steps G01,..]`. Exit 0 means step lines and the table dump agree. Any DIFF is classified (Loco defect, Ruby error, spec ambiguity, intentional divergence with a decision id) and recorded in a D-numbered doc.
 7. Binary contract: `<app> setup <db>` (migrate and seed), `<app> run <db> [steps]`. SQLite only until the PG tier is added to corpus_diff.
+
+### 13.1 Fan-out lessons (ledger, 15 of 43 steps agreeing, D864)
+
+- **Order of work:** schema+models → gen.rs → reads → single-connection writes → concurrency/PG. Land each batch of ~15 steps with `corpus_diff` at 0 differences before the next.
+- **Aggregates are typed on the Loco side (see 13.2):** the Ruby oracle may sum/group in app code, the Loco side may not. Push filters down and aggregate in the database with `group_by/having/select`, `sum/count_of/count_distinct`, `.filter(cond)` and `Window`. App code only does formatting, zero-filling and top-N where `Select` has no `limit`.
+- **Formatting helpers per side** (copy from ledger): `dec(x, scale)` half away from zero, fixed scale, no `-0`; `ts(t)` = `YYYY-MM-DDTHH:MM:SS.ffffffZ`; dates via `to_string`/`to_s`. Do all sorting in app code with a total order stated in the SPEC, never rely on DB collation.
+- **gen.rs:** keep money as integers in 1e-4 units, derive balances/counters/snapshots in memory from the generated rows so the SPEC invariants hold at seed; seeded LCG, no `rand`. Give paging/keyset steps enough rows to have a non-empty page 3 (net-zero filler journals work).
+- **Composite keys:** `#[model(key = (a, b))]` in Loco, `self.primary_key = %i[a b]` in AR. `Columns` is not implemented for tuples: use `&["a","b"][..]`.
+- **SQLite copies:** corpus_diff copies via the backup API; never `cp` a database that may have a `-wal`.
+- **Build time:** first build of the crate ~2 min, incremental ~10 s. Run `cargo build -p loco-orm-corpus` once, then iterate on the binary.
+- **Reporting:** one D-doc per slice with step counts, ambiguities taken, and any classified DIFF.
+
+### 13.2 Typed-API rule (D587)
+
+The Loco side of every step uses the typed loco-orm API (query builder, associations, aggregates, preload, write API). `raw::query` is allowed only where Loco has no typed form; each use needs a gap line in the app's SPEC or D-doc (step id + missing feature), and that step counts as `deferred(<feature>)`, not agree. `gen.rs` is exempt (raw sqlx by design).
+
+**Aggregate steps (D865).** Where the spec step is an aggregate (group/having/sum/window), loading rows and aggregating in app code on the Loco side bypasses the ORM exactly as raw SQL does, so it does not count as agree. Use `group_by`/`having`/`sum`/`count_*`/`Window`. App-side work is limited to formatting, zero-fill of empty groups, and bucketing the spec marks `[D]`. The Ruby side stays app-side (it is the oracle). A step that agrees only after app-side aggregation is `deferred(typed aggregate)`.
