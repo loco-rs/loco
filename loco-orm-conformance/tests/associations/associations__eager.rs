@@ -976,11 +976,28 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
 ) {
-    // Rails L395: morph-to-optional
-    if gap("morph-to-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-to-optional");
+    // Rails L395-L398: the comment's `author` is polymorphic and optional; the first comment
+    // without one names the post. The `author: :essays` third level has no target to load, and a
+    // polymorphic step has no typed sub-preload (the target is one of several types), so the
+    // preload stops at the optional author.
+    use loco_orm_conformance::ar::pl::{PlComment, PlPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comment = PlComment::filter(PlComment::author.none())
+        .order_by(PlComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post = PlPost::query()
+        .with(PlPost::comments.with(PlComment::author))
+        .filter(PlPost::id.eq(comment.post_id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L398", &post.ser());
+    let _ = gap("morph-nested-preload");
 }
 
 #[tokio::test]
