@@ -6559,3 +6559,26 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,ignore
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
+    .all(&tx)
+    .await?;
+```
+
+When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
+`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
+statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
+`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
+statement has no eager join of that table under that alias. A limit over the joined collection reads the
+distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).

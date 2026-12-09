@@ -1,0 +1,15 @@
+[[equivalent]]
+test = "finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
+key = "L1843"
+dialect = "sqlite"
+reason = "outer-join-spelling+unqualified-column"
+rails = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT OUTER JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT OUTER JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT OUTER JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . ID DESC LIMIT ?'
+loco = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . "id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
+key = "L1847"
+dialect = "sqlite"
+reason = "outer-join-spelling+unqualified-column"
+rails = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT OUTER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" LEFT OUTER JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" LEFT OUTER JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT OUTER JOIN "authors" AS "authors_posts" ON "authors_posts" . "id" = "categorizations" . "author_id" LEFT OUTER JOIN "author_addresses" AS "author_addresses_authors" ON "author_addresses_authors" . "id" = "authors_posts" . "author_address_id" WHERE "author_addresses_authors" . "id" IS NOT NULL ORDER BY "author_addresses_authors" . ID DESC LIMIT ?'
+loco = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT JOIN "authors" ON "authors" . "id" = "posts" . "author_id" LEFT JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" LEFT JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT JOIN "authors" AS "authors_posts" ON "authors_posts" . "id" = "categorizations" . "author_id" LEFT JOIN "author_addresses" AS "author_addresses_authors" ON "author_addresses_authors" . "id" = "authors_posts" . "author_address_id" WHERE "author_addresses_authors" . "id" IS NOT NULL ORDER BY "author_addresses_authors" . "id" DESC LIMIT ?'
