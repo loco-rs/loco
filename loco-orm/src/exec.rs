@@ -25,6 +25,8 @@ pub use explain::{
     IGNORED_NAMES,
 };
 mod instrument;
+mod log;
+pub use log::LOG_TARGET as SQL_LOG_TARGET;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
@@ -729,6 +731,7 @@ fn plain(sql: String) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -1058,6 +1061,25 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
+    /// `tracing` debug event on the `loco_orm::sql` target, so the subscriber's level and
+    /// filters decide whether anything is written. Binary binds show `<N bytes of binary
+    /// data>`; query-cache answers start with `CACHE`; schema and explain statements are
+    /// skipped.
+    pub fn log_statements(&self) {
+        self.inner.hooks.add_with_cached(Arc::new(log::log_event));
+    }
+
+    /// Like [`Db::on_statement`], but the hook also sees reads the query cache answered
+    /// (`event.cached()` is true; Rails' `sql.active_record` with `cached: true`). Plain
+    /// `on_statement` hooks never see those, so statement counters stay unchanged.
+    pub fn on_statement_with_cached<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_with_cached(Arc::new(hook));
+    }
+
     /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
     /// the model and the number of rows instantiated (D235).
     pub fn on_instantiation<F>(&self, hook: F)
@@ -1349,6 +1371,7 @@ impl Db {
             skip_cache: false,
             asynchronous: false,
             internal: false,
+            label: None,
             sql: "SELECT 1".into(),
             binds: Vec::new(),
         };
@@ -1771,6 +1794,7 @@ fn bare(sql: String) -> Statement {
         skip_cache: false,
         asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -2646,6 +2670,62 @@ impl Savepoint<'_> {
             .events
             .close(self.frame, TransactionOutcome::Rollback);
         Ok(())
+    }
+}
+
+/// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+pub trait QueuesCommit {
+    /// Run `f` after the work of this block is committed (dropped on a rollback).
+    #[doc(hidden)]
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>);
+}
+
+impl QueuesCommit for Transaction<'_> {
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        self.after_commit(f);
+    }
+}
+
+impl QueuesCommit for Savepoint<'_> {
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        self.after_commit(f);
+    }
+}
+
+/// Run `f` once every one of `blocks` has committed (Rails `ActiveRecord.after_all_transactions_commit`,
+/// which waits for the open transactions of every connection). The blocks are named, as there is no
+/// ambient connection to ask: they may belong to different [`Db`]s. A rollback of any of them drops `f`.
+pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommit], f: F) {
+    use std::sync::atomic::AtomicUsize;
+    let waiting = std::sync::Arc::new((
+        AtomicUsize::new(blocks.len()),
+        std::sync::Mutex::new(Some(f)),
+    ));
+    if blocks.is_empty() {
+        if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
+            f();
+        }
+        return;
+    }
+    for block in blocks {
+        let waiting = std::sync::Arc::clone(&waiting);
+        block.queue_after_commit(Box::new(move || {
+            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1 {
+                if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
+                    f();
+                }
+            }
+        }));
     }
 }
 

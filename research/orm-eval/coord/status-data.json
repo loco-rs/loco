@@ -1,6 +1,6 @@
 {
- "verify": 93,
- "asof": "2026-12-09 02:57 UTC",
+ "verify": 94,
+ "asof": "2026-12-09 03:30 UTC",
  "hist": [
   [
    16,
@@ -366,6 +366,11 @@
    93,
    4718,
    4872
+  ],
+  [
+   94,
+   4742,
+   4903
   ]
  ],
  "units": [
@@ -432,12 +437,12 @@
   [
    "AG",
    "Association writes (D392)",
-   "batch 4 merged v93; one-statement fix in progress"
+   "one-statement fix GREEN queued v95; params composite key in progress"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "GREEN queued v94; morph-optional in progress"
+   "merged v94; morph-optional in progress"
   ],
   [
    "QR",
@@ -447,7 +452,7 @@
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "bundle GREEN queued v94; D404 in progress"
+   "bundle merged v94; D404 in progress"
   ],
   [
    "SR",
@@ -457,7 +462,7 @@
   [
    "IN",
    "Instrumentation (D398)",
-   "D398 GREEN queued v94; D405 in progress"
+   "D398 merged v94; D405 in progress"
   ]
  ],
  "kpis": [
@@ -468,7 +473,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4718/4992 (94.5%); postgres 4872/5155 (94.5%)",
+   "sqlite 4742/5004 (94.8%); postgres 4903/5167 (94.9%)",
    "not met"
   ],
   [

@@ -22,6 +22,7 @@ ruby = "test_exclusion_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
 status = "port"
+decision = "D395"
 dialects = ["postgres"]
 
 [[test]]

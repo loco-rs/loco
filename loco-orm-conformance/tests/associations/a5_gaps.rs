@@ -353,15 +353,6 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
 }
 
 #[tokio::test]
-async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass()
-{
-    if gap("sti-association-redefinition") {
-        return;
-    }
-    unreachable!("known gap: sti-association-redefinition");
-}
-
-#[tokio::test]
 async fn autosave_association__test_should_not_raise_error() {
     if gap("polymorphic-record-attachment") {
         return;

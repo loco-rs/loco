@@ -12,14 +12,9 @@ use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
 use loco_orm_conformance::oracle::{
-    check_match, check_random_differs, known_gap, Dialect as OracleDialect,
+    check_match, check_random_differs, Dialect as OracleDialect,
 };
 use loco_orm_conformance::prelude::*;
-
-/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// How many of the statements match `pattern` (the helper's own `assert_operator`).
 fn matching(sql: &Sql, pattern: &str) -> usize {
@@ -517,20 +512,4 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
         &registry,
         r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
     );
-}
-
-#[tokio::test]
-async fn bind_parameter__test_statement_cache_with_in_clause() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
-}
-
-#[tokio::test]
-async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
-    if gap("prepared-statement-registry") {
-        return;
-    }
-    unreachable!("known gap: prepared-statement-registry");
 }

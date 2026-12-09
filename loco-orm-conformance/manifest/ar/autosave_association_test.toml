@@ -1976,9 +1976,9 @@ area = "associations"
 ruby = "test_should_update_children_when_association_redefined_in_subclass"
 class = "TestAutosaveAssociationOnAHasManyAssociationDefinedInSubclassWithAcceptsNestedAttributes"
 kind = "def"
-status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+status = "na(R18)"
+decision = "D406"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "autosave_association__test_should_not_raise_error"

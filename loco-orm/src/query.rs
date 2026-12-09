@@ -169,6 +169,7 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.columns = vec![Node::CountStar];
         ast.order.clear();
     }
+    ast.kind = crate::ast::StatementKind::Count;
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
@@ -205,6 +206,7 @@ pub(crate) async fn exists_rows<E: Executor>(
         ast.order.clear();
     }
     ast.cap(1);
+    ast.kind = crate::ast::StatementKind::Exists;
     let statement = crate::render::select(&ast, db.dialect())?;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
@@ -515,7 +517,11 @@ impl<M: Model> Query<M, M, ()> {
     #[must_use]
     pub fn raw() -> Self {
         let query = Self {
-            ast: SelectAst::new(M::TABLE, model_columns::<M>()),
+            ast: {
+                let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+                ast.model = Some(M::NAME);
+                ast
+            },
             loads: (),
             create_with: Vec::new(),
             _marker: PhantomData,
@@ -1126,6 +1132,10 @@ impl<M: Model, S, L> Query<M, S, L> {
                 reports: Vec::new(),
                 skip_cache: true,
                 internal: false,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Explain,
+                )),
                 asynchronous: false,
             })
             .await?;
@@ -1242,6 +1252,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut columns = model_columns::<M>();
         columns.extend(extra);
         self.ast.columns = columns;
+        self.ast.kind = crate::ast::StatementKind::EagerLoad;
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         db.__instantiated(M::NAME, rows.len());
@@ -1485,6 +1496,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             )];
             ast.distinct = false;
             ast.order.clear();
+            ast.kind = crate::ast::StatementKind::Count;
             let statement = crate::render::select(&ast, db.dialect())?;
             let rows = db.__fetch(statement).await?;
             return match rows.first() {
@@ -1851,6 +1863,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
         let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
+        ast.kind = crate::ast::StatementKind::Pluck;
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -2304,6 +2317,13 @@ impl<S, T> Select<S, T> {
         if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
         }
+        // `group(:status).count` is a `Count`; every other projection is a `pluck`.
+        self.ast.kind =
+            if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
+                crate::ast::StatementKind::Count
+            } else {
+                crate::ast::StatementKind::Pluck
+            };
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -2357,7 +2377,9 @@ impl<S, T> Select<S, T> {
         if self.ast.is_empty_set() {
             return Ok(0);
         }
-        let statement = crate::render::select(&self.ast.counted_values(), db.dialect())?;
+        let mut counted = self.ast.counted_values();
+        counted.kind = crate::ast::StatementKind::Count;
+        let statement = crate::render::select(&counted, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         match rows.first() {
             Some(row) => <i64 as SqlType>::decode(row, 0)?
@@ -2937,6 +2959,10 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 reports: Vec::new(),
                 skip_cache: true,
                 internal: false,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Explain,
+                )),
                 asynchronous: false,
             })
             .await?;
