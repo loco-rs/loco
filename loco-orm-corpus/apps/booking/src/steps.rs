@@ -11,7 +11,10 @@ use loco_orm::{Error, InTransaction, Primary};
 use serde_json::{json, Value};
 
 use crate::r#gen::{d, hm, local_of, slots, t10, t2, tz, GRID, NOW};
-use crate::schema::{Booking, BookingSlot, Closure, Customer, Location, Resource, Series, Service, WaitlistEntry, WeeklyHour};
+use crate::schema::{
+    Booking, BookingSlot, Closure, Customer, Location, Resource, Series, Service, WaitlistEntry,
+    WeeklyHour,
+};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -85,11 +88,19 @@ fn money(mut p: Decimal) -> String {
 }
 
 async fn location(db: &Db, name: &str) -> Location {
-    Location::filter(Location::name.eq(name)).first(db).await.unwrap().unwrap()
+    Location::filter(Location::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn resource(db: &Db, name: &str) -> (Resource, Tz) {
-    let r = Resource::filter(Resource::name.eq(name)).first(db).await.unwrap().unwrap();
+    let r = Resource::filter(Resource::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let l = Location::find(r.location_id, db).await.unwrap();
     let z = tz(&l.time_zone);
     (r, z)
@@ -104,7 +115,11 @@ async fn service(db: &Db, location_id: i64, name: &str) -> Service {
 }
 
 async fn customer(db: &Db, email: &str) -> Customer {
-    Customer::filter(Customer::email.eq(email)).first(db).await.unwrap().unwrap()
+    Customer::filter(Customer::email.eq(email))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 fn is_stale(b: &Booking) -> bool {
@@ -162,14 +177,24 @@ async fn blocking(db: &Db, resource_id: i64, lo: i64, hi: i64) -> Vec<(i64, i64)
     let lo_ts = chrono::DateTime::from_timestamp(lo - 86_400, 0).unwrap();
     let hi_ts = chrono::DateTime::from_timestamp(hi, 0).unwrap();
     let rows = Booking::filter(
-        Booking::resource_id.eq(resource_id) & Booking::starts_at.ge(lo_ts) & Booking::starts_at.lt(hi_ts),
+        Booking::resource_id.eq(resource_id)
+            & Booking::starts_at.ge(lo_ts)
+            & Booking::starts_at.lt(hi_ts),
     )
     .all(db)
     .await
     .unwrap();
     rows.iter()
-        .filter(|b| matches!(b.status.as_str(), "confirmed" | "completed" | "no_show") || (b.status == "held" && !is_stale(b)))
-        .map(|b| (secs(b.starts_at), secs(b.ends_at) + i64::from(svc[&b.service_id]) * 60))
+        .filter(|b| {
+            matches!(b.status.as_str(), "confirmed" | "completed" | "no_show")
+                || (b.status == "held" && !is_stale(b))
+        })
+        .map(|b| {
+            (
+                secs(b.starts_at),
+                secs(b.ends_at) + i64::from(svc[&b.service_id]) * 60,
+            )
+        })
         .collect()
 }
 
@@ -183,11 +208,12 @@ async fn availability(
     only: Option<NaiveTime>,
 ) -> (i64, Vec<String>) {
     let wd = date.weekday().number_from_monday() as i16;
-    let rows = WeeklyHour::filter(WeeklyHour::resource_id.eq(*res.id.get()) & WeeklyHour::weekday.eq(wd))
-        .order_by(WeeklyHour::opens_at)
-        .all(db)
-        .await
-        .unwrap();
+    let rows =
+        WeeklyHour::filter(WeeklyHour::resource_id.eq(*res.id.get()) & WeeklyHour::weekday.eq(wd))
+            .order_by(WeeklyHour::opens_at)
+            .all(db)
+            .await
+            .unwrap();
     let ivs: Vec<(i64, i64)> = rows
         .iter()
         .filter(|h| only.map_or(true, |c| h.closes_at == c))
@@ -223,7 +249,11 @@ fn offset_fmt(secs: i64) -> String {
 // ------------------------------------------------------------------------------------------
 
 async fn b01(db: &Db) -> Value {
-    let locs = Location::query().order_by(Location::name).all(db).await.unwrap();
+    let locs = Location::query()
+        .order_by(Location::name)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         locs.iter()
             .map(|l| {
@@ -310,20 +340,24 @@ async fn b07(db: &Db) -> Value {
     let ny = location(db, "New York").await;
     let z = tz(&ny.time_zone);
     let rids = location_resource_ids(db, *ny.id.get()).await;
-    let by_col = Booking::filter(Booking::resource_id.in_list(rids.clone()) & Booking::local_date.eq(d(2026, 3, 8)))
-        .order_by(Booking::starts_at)
-        .order_by(Booking::id)
-        .all(db)
-        .await
-        .unwrap();
+    let by_col = Booking::filter(
+        Booking::resource_id.in_list(rids.clone()) & Booking::local_date.eq(d(2026, 3, 8)),
+    )
+    .order_by(Booking::starts_at)
+    .order_by(Booking::id)
+    .all(db)
+    .await
+    .unwrap();
     let lo = chrono::DateTime::from_timestamp(t2(z, d(2026, 3, 8), hm(0, 0)), 0).unwrap();
     let hi = chrono::DateTime::from_timestamp(t2(z, d(2026, 3, 9), hm(0, 0)), 0).unwrap();
-    let by_rng = Booking::filter(Booking::resource_id.in_list(rids) & Booking::starts_at.ge(lo) & Booking::starts_at.lt(hi))
-        .order_by(Booking::starts_at)
-        .order_by(Booking::id)
-        .all(db)
-        .await
-        .unwrap();
+    let by_rng = Booking::filter(
+        Booking::resource_id.in_list(rids) & Booking::starts_at.ge(lo) & Booking::starts_at.lt(hi),
+    )
+    .order_by(Booking::starts_at)
+    .order_by(Booking::id)
+    .all(db)
+    .await
+    .unwrap();
     let (a, b) = (ids(&by_col), ids(&by_rng));
     json!({"by_column": a, "by_range": b, "equal": a == b})
 }
@@ -347,7 +381,11 @@ async fn b08(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-        let v: Vec<Value> = rows.iter().filter(|b| !is_stale(b)).map(|b| shape(b, z)).collect();
+        let v: Vec<Value> = rows
+            .iter()
+            .filter(|b| !is_stale(b))
+            .map(|b| shape(b, z))
+            .collect();
         out.insert(key.into(), Value::Array(v));
     }
     Value::Object(out)
@@ -367,7 +405,13 @@ async fn b09(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    let res: HashMap<i64, String> = Resource::query().all(db).await.unwrap().into_iter().map(|r| (*r.id.get(), r.name)).collect();
+    let res: HashMap<i64, String> = Resource::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (*r.id.get(), r.name))
+        .collect();
     Value::Array(
         rows.iter()
             .map(|b| {
@@ -395,10 +439,15 @@ async fn b10(db: &Db) -> Value {
         let hi = t2(z, d(2026, 3, 30), hm(0, 0));
         let lo_ts = chrono::DateTime::from_timestamp(lo - 86_400, 0).unwrap();
         let hi_ts = chrono::DateTime::from_timestamp(hi, 0).unwrap();
-        let rows = Booking::filter(Booking::resource_id.eq(*r.id.get()) & Booking::starts_at.ge(lo_ts) & Booking::starts_at.lt(hi_ts) & Booking::status.in_list(live_statuses()))
-            .all(db)
-            .await
-            .unwrap();
+        let rows = Booking::filter(
+            Booking::resource_id.eq(*r.id.get())
+                & Booking::starts_at.ge(lo_ts)
+                & Booking::starts_at.lt(hi_ts)
+                & Booking::status.in_list(live_statuses()),
+        )
+        .all(db)
+        .await
+        .unwrap();
         let mut booked = 0i64;
         for b in &rows {
             let (s, e) = (secs(b.starts_at), secs(b.ends_at));
@@ -437,8 +486,20 @@ async fn b11(db: &Db) -> Value {
 }
 
 async fn zones_by_resource(db: &Db) -> HashMap<i64, Tz> {
-    let locs: HashMap<i64, Tz> = Location::query().all(db).await.unwrap().into_iter().map(|l| (*l.id.get(), tz(&l.time_zone))).collect();
-    Resource::query().all(db).await.unwrap().into_iter().map(|r| (*r.id.get(), locs[&r.location_id])).collect()
+    let locs: HashMap<i64, Tz> = Location::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|l| (*l.id.get(), tz(&l.time_zone)))
+        .collect();
+    Resource::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (*r.id.get(), locs[&r.location_id]))
+        .collect()
 }
 
 async fn b12(db: &Db) -> Value {
@@ -497,20 +558,25 @@ fn expand(s: &Series) -> Vec<NaiveDate> {
 }
 
 async fn series_by_label(db: &Db, label: &str) -> Series {
-    Series::filter(Series::label.eq(label)).first(db).await.unwrap().unwrap()
+    Series::filter(Series::label.eq(label))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn b13(db: &Db) -> Value {
     let s = series_by_label(db, "anchor-weekly-ny").await;
     let zs = zones_by_resource(db).await;
     let z = zs[&s.resource_id];
-    let booked: HashSet<i64> = Booking::filter(Booking::series_id.eq(*s.id.get()) & Booking::status.ne("cancelled"))
-        .all(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|b| secs(b.starts_at))
-        .collect();
+    let booked: HashSet<i64> =
+        Booking::filter(Booking::series_id.eq(*s.id.get()) & Booking::status.ne("cancelled"))
+            .all(db)
+            .await
+            .unwrap()
+            .iter()
+            .map(|b| secs(b.starts_at))
+            .collect();
     Value::Array(
         expand(&s)
             .iter()
@@ -534,20 +600,24 @@ async fn b15(db: &Db) -> Value {
     let (sp, sz) = resource(db, "Sao Paulo Sala").await;
     let ss = service(db, sp.location_id, "Consult 60").await;
     let (_, sao) = availability(db, &sp, sz, &ss, d(2026, 3, 9), None).await;
-    let n = Closure::filter(Closure::location_id.eq(sp.location_id) & Closure::local_date.eq(d(2026, 3, 9)))
-        .count(db)
-        .await
-        .unwrap();
+    let n = Closure::filter(
+        Closure::location_id.eq(sp.location_id) & Closure::local_date.eq(d(2026, 3, 9)),
+    )
+    .count(db)
+    .await
+    .unwrap();
     json!({"kolkata": kol, "sao_paulo": sao, "sao_paulo_closures": n})
 }
 
 async fn b16(db: &Db) -> Value {
     let (r, _) = resource(db, "NY Chair 1").await;
-    let rows = WaitlistEntry::filter(WaitlistEntry::resource_id.eq(*r.id.get()) & WaitlistEntry::local_date.eq(d(2026, 3, 9)))
-        .order_by(WaitlistEntry::position)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = WaitlistEntry::filter(
+        WaitlistEntry::resource_id.eq(*r.id.get()) & WaitlistEntry::local_date.eq(d(2026, 3, 9)),
+    )
+    .order_by(WaitlistEntry::position)
+    .all(db)
+    .await
+    .unwrap();
     let mut out = Vec::new();
     for w in rows {
         let c = Customer::find(w.customer_id, db).await.unwrap();
@@ -562,10 +632,12 @@ async fn b16(db: &Db) -> Value {
 }
 
 async fn b17(db: &Db) -> Value {
-    let rows = Booking::filter(Booking::status.in_list(vec!["completed".to_string(), "no_show".to_string()]))
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Booking::filter(
+        Booking::status.in_list(vec!["completed".to_string(), "no_show".to_string()]),
+    )
+    .all(db)
+    .await
+    .unwrap();
     let mut agg: HashMap<i64, (i64, i64)> = HashMap::new();
     for b in &rows {
         let e = agg.entry(b.customer_id).or_default();
@@ -574,7 +646,13 @@ async fn b17(db: &Db) -> Value {
             e.1 += 1;
         }
     }
-    let emails: HashMap<i64, String> = Customer::query().all(db).await.unwrap().into_iter().map(|c| (*c.id.get(), c.email)).collect();
+    let emails: HashMap<i64, String> = Customer::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| (*c.id.get(), c.email))
+        .collect();
     let mut v: Vec<(i64, String, i64, i64)> = agg
         .into_iter()
         .filter(|(_, (t, _))| *t >= 5)
@@ -603,23 +681,54 @@ async fn b18(db: &Db) -> Value {
     for b in &rows {
         hours[chrono::Timelike::hour(&local_of(z, secs(b.starts_at))) as usize] += 1;
     }
-    Value::Array(hours.iter().enumerate().filter(|(_, c)| **c > 0).map(|(h, c)| json!({"hour": h, "count": c})).collect())
+    Value::Array(
+        hours
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| **c > 0)
+            .map(|(h, c)| json!({"hour": h, "count": c}))
+            .collect(),
+    )
 }
 
 async fn b19(db: &Db) -> Value {
     let rows = Booking::filter(
-        Booking::status.eq("completed") & Booking::local_date.ge(d(2026, 1, 1)) & Booking::local_date.le(d(2026, 3, 31)),
+        Booking::status.eq("completed")
+            & Booking::local_date.ge(d(2026, 1, 1))
+            & Booking::local_date.le(d(2026, 3, 31)),
     )
     .all(db)
     .await
     .unwrap();
-    let locs: HashMap<i64, String> = Location::query().all(db).await.unwrap().into_iter().map(|l| (*l.id.get(), l.name)).collect();
-    let res: HashMap<i64, i64> = Resource::query().all(db).await.unwrap().into_iter().map(|r| (*r.id.get(), r.location_id)).collect();
-    let svc: HashMap<i64, String> = Service::query().all(db).await.unwrap().into_iter().map(|s| (*s.id.get(), s.name)).collect();
+    let locs: HashMap<i64, String> = Location::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|l| (*l.id.get(), l.name))
+        .collect();
+    let res: HashMap<i64, i64> = Resource::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (*r.id.get(), r.location_id))
+        .collect();
+    let svc: HashMap<i64, String> = Service::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| (*s.id.get(), s.name))
+        .collect();
     let mut agg: HashMap<(String, String, i64), (i64, Decimal)> = HashMap::new();
     for b in &rows {
         let e = agg
-            .entry((locs[&res[&b.resource_id]].clone(), svc[&b.service_id].clone(), b.service_id))
+            .entry((
+                locs[&res[&b.resource_id]].clone(),
+                svc[&b.service_id].clone(),
+                b.service_id,
+            ))
             .or_insert((0, Decimal::ZERO));
         e.0 += 1;
         e.1 += b.price;
@@ -638,15 +747,21 @@ async fn b20(db: &Db) -> Value {
     let rids = location_resource_ids(db, *ldn.id.get()).await;
     let lo = chrono::DateTime::from_timestamp(1_735_689_600, 0).unwrap(); // 2025-01-01
     let hi = chrono::DateTime::from_timestamp(1_767_225_600, 0).unwrap(); // 2026-01-01
-    let rows = Booking::filter(Booking::resource_id.in_list(rids) & Booking::created_at.ge(lo) & Booking::created_at.lt(hi))
-        .all(db)
-        .await
-        .unwrap();
-    let sum: i64 = rows.iter().map(|b| (secs(b.starts_at) - secs(b.created_at)).div_euclid(86_400)).sum();
+    let rows = Booking::filter(
+        Booking::resource_id.in_list(rids)
+            & Booking::created_at.ge(lo)
+            & Booking::created_at.lt(hi),
+    )
+    .all(db)
+    .await
+    .unwrap();
+    let sum: i64 = rows
+        .iter()
+        .map(|b| (secs(b.starts_at) - secs(b.created_at)).div_euclid(86_400))
+        .sum();
     let n = rows.len() as i64;
     json!({"bookings": n, "avg_days": if n == 0 { 0 } else { sum.div_euclid(n) }})
 }
-
 
 // ------------------------------------------------------------------------------------------
 // writes
@@ -675,20 +790,34 @@ fn err_json(f: Fail) -> Value {
 
 async fn expire<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Result<(), Fail> {
     b.clone().change().status("expired").update(e).await?;
-    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get())).delete_all(e).await?;
+    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
+        .delete_all(e)
+        .await?;
     Ok(())
 }
 
 async fn cancel<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Result<(), Fail> {
-    b.clone().change().status("cancelled").cancelled_at(Some(ts(NOW))).update(e).await?;
-    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get())).delete_all(e).await?;
+    b.clone()
+        .change()
+        .status("cancelled")
+        .cancelled_at(Some(ts(NOW)))
+        .update(e)
+        .await?;
+    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
+        .delete_all(e)
+        .await?;
     Ok(())
 }
 
 /// T7: a writer that needs a slot owned by a stale hold expires that hold first.
-async fn claim<E: Executor + InTransaction + Primary>(e: &E, res_id: i64, needed: &[i64]) -> Result<(), Fail> {
+async fn claim<E: Executor + InTransaction + Primary>(
+    e: &E,
+    res_id: i64,
+    needed: &[i64],
+) -> Result<(), Fail> {
     let owned = BookingSlot::filter(
-        BookingSlot::resource_id.eq(res_id) & BookingSlot::slot_start.in_list(needed.iter().map(|s| ts(*s)).collect::<Vec<_>>()),
+        BookingSlot::resource_id.eq(res_id)
+            & BookingSlot::slot_start.in_list(needed.iter().map(|s| ts(*s)).collect::<Vec<_>>()),
     )
     .all(e)
     .await?;
@@ -711,7 +840,14 @@ struct Plan {
     slots: Vec<i64>,
 }
 
-async fn plan<E: Executor>(e: &E, res: &Resource, zone: Tz, svc: &Service, date: NaiveDate, time: NaiveTime) -> Result<Plan, Fail> {
+async fn plan<E: Executor>(
+    e: &E,
+    res: &Resource,
+    zone: Tz,
+    svc: &Service,
+    date: NaiveDate,
+    time: NaiveTime,
+) -> Result<Plan, Fail> {
     let start = t2(zone, date, time);
     let ends = start + i64::from(svc.duration_minutes) * 60;
     let occ_end = ends + i64::from(svc.buffer_minutes) * 60;
@@ -723,14 +859,32 @@ async fn plan<E: Executor>(e: &E, res: &Resource, zone: Tz, svc: &Service, date:
     if try_closed(e, res, local_date).await? {
         return Err(fail("validation:closed"));
     }
-    Ok(Plan { start, ends, local_date, slots: slots(start, occ_end) })
+    Ok(Plan {
+        start,
+        ends,
+        local_date,
+        slots: slots(start, occ_end),
+    })
 }
 
-async fn put_slots<E: Executor + InTransaction + Primary>(e: &E, res_id: i64, booking_id: i64, needed: &[i64]) -> Result<(), Fail> {
+async fn put_slots<E: Executor + InTransaction + Primary>(
+    e: &E,
+    res_id: i64,
+    booking_id: i64,
+    needed: &[i64],
+) -> Result<(), Fail> {
     for s in needed {
-        match BookingSlot::new().resource_id(res_id).slot_start(ts(*s)).booking_id(booking_id).create(e).await {
+        match BookingSlot::new()
+            .resource_id(res_id)
+            .slot_start(ts(*s))
+            .booking_id(booking_id)
+            .create(e)
+            .await
+        {
             Ok(_) => {}
-            Err(er) if er.label() == "unique_violation" => return Err(fail("validation:slot_taken")),
+            Err(er) if er.label() == "unique_violation" => {
+                return Err(fail("validation:slot_taken"))
+            }
             Err(er) => return Err(er.into()),
         }
     }
@@ -772,8 +926,27 @@ async fn book<E: Executor + InTransaction + Primary>(e: &E, r: Req<'_>) -> Resul
     Ok(b)
 }
 
-fn req<'a>(res: &'a Resource, zone: Tz, svc: &'a Service, customer_id: i64, date: NaiveDate, time: NaiveTime, ext: &str) -> Req<'a> {
-    Req { res, zone, svc, customer_id, date, time, ext: ext.to_string(), status: "confirmed", hold: None, series_id: None }
+fn req<'a>(
+    res: &'a Resource,
+    zone: Tz,
+    svc: &'a Service,
+    customer_id: i64,
+    date: NaiveDate,
+    time: NaiveTime,
+    ext: &str,
+) -> Req<'a> {
+    Req {
+        res,
+        zone,
+        svc,
+        customer_id,
+        date,
+        time,
+        ext: ext.to_string(),
+        status: "confirmed",
+        hold: None,
+        series_id: None,
+    }
 }
 
 async fn ctx(db: &Db, res: &str, svc: &str) -> (Resource, Tz, Service) {
@@ -783,7 +956,11 @@ async fn ctx(db: &Db, res: &str, svc: &str) -> (Resource, Tz, Service) {
 }
 
 async fn by_ext(db: &(impl Executor), ext: &str) -> Booking {
-    Booking::filter(Booking::external_calendar_id.eq(ext)).first(db).await.unwrap().unwrap()
+    Booking::filter(Booking::external_calendar_id.eq(ext))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn slot_instants(db: &Db, booking_id: i64) -> Vec<String> {
@@ -801,7 +978,15 @@ fn into_value(r: Result<Value, Fail>) -> Value {
     r.unwrap_or_else(err_json)
 }
 
-async fn simple_book(db: &Db, res: &str, svc: &str, who: &str, date: NaiveDate, time: NaiveTime, ext: &str) -> Value {
+async fn simple_book(
+    db: &Db,
+    res: &str,
+    svc: &str,
+    who: &str,
+    date: NaiveDate,
+    time: NaiveTime,
+    ext: &str,
+) -> Value {
     let (r, z, s) = ctx(db, res, svc).await;
     let c = customer(db, who).await;
     into_value(
@@ -818,7 +1003,19 @@ async fn b21(db: &Db) -> Value {
     let c = customer(db, "alice@example.com").await;
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            let b = book(tx, req(&r, z, &s, *c.id.get(), d(2026, 3, 10), hm(10, 0), "step-b21")).await?;
+            let b = book(
+                tx,
+                req(
+                    &r,
+                    z,
+                    &s,
+                    *c.id.get(),
+                    d(2026, 3, 10),
+                    hm(10, 0),
+                    "step-b21",
+                ),
+            )
+            .await?;
             Ok(json!({"booking": shape(&b, z), "slots": slot_instants_tx(tx, *b.id.get()).await}))
         })
         .await;
@@ -837,19 +1034,55 @@ async fn slot_instants_tx(db: &(impl Executor), booking_id: i64) -> Vec<String> 
 }
 
 async fn b22(db: &Db) -> Value {
-    simple_book(db, "NY Chair 1", "Quick 15", "bob@example.com", d(2026, 3, 9), hm(10, 30), "step-b22").await
+    simple_book(
+        db,
+        "NY Chair 1",
+        "Quick 15",
+        "bob@example.com",
+        d(2026, 3, 9),
+        hm(10, 30),
+        "step-b22",
+    )
+    .await
 }
 
 async fn b23(db: &Db) -> Value {
-    simple_book(db, "NY Chair 1", "Quick 15", "bob@example.com", d(2026, 3, 9), hm(11, 0), "step-b23").await
+    simple_book(
+        db,
+        "NY Chair 1",
+        "Quick 15",
+        "bob@example.com",
+        d(2026, 3, 9),
+        hm(11, 0),
+        "step-b23",
+    )
+    .await
 }
 
 async fn b24(db: &Db) -> Value {
-    simple_book(db, "NY Chair 1", "Haircut 45", "bob@example.com", d(2026, 3, 9), hm(11, 30), "step-b24").await
+    simple_book(
+        db,
+        "NY Chair 1",
+        "Haircut 45",
+        "bob@example.com",
+        d(2026, 3, 9),
+        hm(11, 30),
+        "step-b24",
+    )
+    .await
 }
 
 async fn b25(db: &Db) -> Value {
-    simple_book(db, "NY Night Desk", "Consult 60", "bob@example.com", d(2026, 3, 8), hm(2, 30), "step-b25").await
+    simple_book(
+        db,
+        "NY Night Desk",
+        "Consult 60",
+        "bob@example.com",
+        d(2026, 3, 8),
+        hm(2, 30),
+        "step-b25",
+    )
+    .await
 }
 
 async fn b26(db: &Db) -> Value {
@@ -857,7 +1090,19 @@ async fn b26(db: &Db) -> Value {
     let c = customer(db, "alice@example.com").await;
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            let b = book(tx, req(&r, z, &s, *c.id.get(), d(2026, 11, 1), hm(0, 15), "step-b26")).await?;
+            let b = book(
+                tx,
+                req(
+                    &r,
+                    z,
+                    &s,
+                    *c.id.get(),
+                    d(2026, 11, 1),
+                    hm(0, 15),
+                    "step-b26",
+                ),
+            )
+            .await?;
             Ok(json!({"booking": shape(&b, z), "ends_local": t10(z, secs(b.ends_at))}))
         })
         .await;
@@ -869,7 +1114,19 @@ async fn b27(db: &Db) -> Value {
     let c = customer(db, "alice@example.com").await;
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            let b = book(tx, req(&r, z, &s, *c.id.get(), d(2026, 3, 10), hm(14, 0), "step-b27")).await?;
+            let b = book(
+                tx,
+                req(
+                    &r,
+                    z,
+                    &s,
+                    *c.id.get(),
+                    d(2026, 3, 10),
+                    hm(14, 0),
+                    "step-b27",
+                ),
+            )
+            .await?;
             let stale = by_ext(tx, "anchor:ny-stale-hold").await;
             Ok(json!({"booking": shape(&b, z), "stale_status": stale.status}))
         })
@@ -878,7 +1135,16 @@ async fn b27(db: &Db) -> Value {
 }
 
 async fn b28(db: &Db) -> Value {
-    simple_book(db, "NY Chair 1", "Quick 15", "alice@example.com", d(2026, 3, 10), hm(15, 0), "step-b28").await
+    simple_book(
+        db,
+        "NY Chair 1",
+        "Quick 15",
+        "alice@example.com",
+        d(2026, 3, 10),
+        hm(15, 0),
+        "step-b28",
+    )
+    .await
 }
 
 async fn b29(db: &Db) -> Value {
@@ -886,12 +1152,25 @@ async fn b29(db: &Db) -> Value {
     let c = customer(db, "bob@example.com").await;
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            let mut rq = req(&r, z, &s, *c.id.get(), d(2026, 3, 12), hm(16, 0), "step-b29");
+            let mut rq = req(
+                &r,
+                z,
+                &s,
+                *c.id.get(),
+                d(2026, 3, 12),
+                hm(16, 0),
+                "step-b29",
+            );
             rq.status = "held";
             rq.hold = Some(NOW + 600);
             let b = book(tx, rq).await?;
             let first = shape(&b, z);
-            let b = b.change().status("confirmed").hold_expires_at(None::<Timestamp>).update(tx).await?;
+            let b = b
+                .change()
+                .status("confirmed")
+                .hold_expires_at(None::<Timestamp>)
+                .update(tx)
+                .await?;
             Ok(json!([first, shape(&b, z)]))
         })
         .await;
@@ -901,10 +1180,11 @@ async fn b29(db: &Db) -> Value {
 async fn b30(db: &Db) -> Value {
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            let rows = Booking::filter(Booking::status.eq("held") & Booking::hold_expires_at.le(ts(NOW)))
-                .order_by(Booking::id)
-                .all(tx)
-                .await?;
+            let rows =
+                Booking::filter(Booking::status.eq("held") & Booking::hold_expires_at.le(ts(NOW)))
+                    .order_by(Booking::id)
+                    .all(tx)
+                    .await?;
             for b in &rows {
                 expire(tx, b).await?;
             }
@@ -928,7 +1208,11 @@ async fn b31(db: &Db) -> Value {
             let old = by_ext(tx, "anchor:ny-cancel-me").await;
             let at = local_of(z, secs(old.starts_at)).time();
             cancel(tx, &old).await?;
-            let nb = book(tx, req(&r, z, &s, *c.id.get(), old.local_date, at, "step-b31")).await?;
+            let nb = book(
+                tx,
+                req(&r, z, &s, *c.id.get(), old.local_date, at, "step-b31"),
+            )
+            .await?;
             let old = Booking::find(*old.id.get(), tx).await?;
             Ok(json!({"cancelled": shape(&old, z), "rebooked": shape(&nb, z)}))
         })
@@ -946,9 +1230,17 @@ async fn reschedule<E: Executor + InTransaction + Primary>(
     time: NaiveTime,
 ) -> Result<Booking, Fail> {
     let p = plan(e, res, zone, svc, date, time).await?;
-    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get())).delete_all(e).await?;
+    BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
+        .delete_all(e)
+        .await?;
     claim(e, *res.id.get(), &p.slots).await?;
-    let b = b.change().starts_at(ts(p.start)).ends_at(ts(p.ends)).local_date(p.local_date).update(e).await?;
+    let b = b
+        .change()
+        .starts_at(ts(p.start))
+        .ends_at(ts(p.ends))
+        .local_date(p.local_date)
+        .update(e)
+        .await?;
     put_slots(e, *res.id.get(), *b.id.get(), &p.slots).await?;
     Ok(b)
 }
@@ -970,13 +1262,19 @@ async fn b32(db: &Db) -> Value {
     let first: Result<Value, Fail> = db
         .transaction(async |tx| {
             let cur = Booking::find(id, tx).await?;
-            Ok(shape(&reschedule(tx, cur, &r, z, &s, d(2026, 3, 9), hm(14, 0)).await?, z))
+            Ok(shape(
+                &reschedule(tx, cur, &r, z, &s, d(2026, 3, 9), hm(14, 0)).await?,
+                z,
+            ))
         })
         .await;
     let second: Result<Value, Fail> = db
         .transaction(async |tx| {
             let cur = Booking::find(id, tx).await?;
-            Ok(shape(&reschedule(tx, cur, &r, z, &s, d(2026, 3, 10), hm(15, 0)).await?, z))
+            Ok(shape(
+                &reschedule(tx, cur, &r, z, &s, d(2026, 3, 10), hm(15, 0)).await?,
+                z,
+            ))
         })
         .await;
     let after = Booking::find(id, db).await.unwrap();
@@ -989,9 +1287,19 @@ async fn b33(db: &Db) -> Value {
     let id = *b.id.get();
     let mine = Booking::find(id, db).await.unwrap();
     // someone else wrote the row after `mine` was read
-    Booking::filter(Booking::id.eq(mine.id.clone())).change().status(mine.status.clone()).update_all(db).await.unwrap();
+    Booking::filter(Booking::id.eq(mine.id.clone()))
+        .change()
+        .status(mine.status.clone())
+        .update_all(db)
+        .await
+        .unwrap();
     let out: Result<Value, Fail> = db
-        .transaction(async |tx| Ok(shape(&reschedule(tx, mine, &r, z, &s, d(2026, 3, 9), hm(14, 0)).await?, z)))
+        .transaction(async |tx| {
+            Ok(shape(
+                &reschedule(tx, mine, &r, z, &s, d(2026, 3, 9), hm(14, 0)).await?,
+                z,
+            ))
+        })
         .await;
     into_value(out)
 }
@@ -1009,9 +1317,18 @@ async fn materialise(db: &Db, label: &str) -> (Vec<(NaiveDate, Booking)>, Vec<Na
             let mut booked = Vec::new();
             let mut skipped = Vec::new();
             for date in expand(&s) {
-                let mut rq = req(&r, z, &svc, s.customer_id, date, s.local_start_time, &format!("series:{label}:{date}"));
+                let mut rq = req(
+                    &r,
+                    z,
+                    &svc,
+                    s.customer_id,
+                    date,
+                    s.local_start_time,
+                    &format!("series:{label}:{date}"),
+                );
                 rq.series_id = Some(*s.id.get());
-                let one: Result<Booking, Fail> = tx.transaction(async |sp| book(sp, rq).await).await;
+                let one: Result<Booking, Fail> =
+                    tx.transaction(async |sp| book(sp, rq).await).await;
                 match one {
                     Ok(b) => booked.push((date, b)),
                     Err(Fail(l)) if l == "validation:slot_taken" => skipped.push(date),
@@ -1035,7 +1352,10 @@ async fn b34(db: &Db) -> Value {
 
 async fn b35(db: &Db) -> Value {
     let (booked, _, z) = materialise(db, "anchor-daily-lordhowe").await;
-    let mut v: Vec<(i64, Value)> = booked.iter().map(|(_, b)| (secs(b.starts_at), shape(b, z))).collect();
+    let mut v: Vec<(i64, Value)> = booked
+        .iter()
+        .map(|(_, b)| (secs(b.starts_at), shape(b, z)))
+        .collect();
     v.sort_by_key(|x| x.0);
     Value::Array(v.into_iter().map(|x| x.1).collect())
 }
@@ -1045,7 +1365,12 @@ async fn b36(db: &Db) -> Value {
     let rids = location_resource_ids(db, *ldn.id.get()).await;
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
-            Closure::new().location_id(*ldn.id.get()).local_date(d(2026, 4, 3)).reason("Good Friday").create(tx).await?;
+            Closure::new()
+                .location_id(*ldn.id.get())
+                .local_date(d(2026, 4, 3))
+                .reason("Good Friday")
+                .create(tx)
+                .await?;
             let rows = Booking::filter(
                 Booking::resource_id.in_list(rids.clone())
                     & Booking::local_date.eq(d(2026, 4, 3))
@@ -1057,7 +1382,10 @@ async fn b36(db: &Db) -> Value {
             for b in &rows {
                 cancel(tx, b).await?;
             }
-            let mut exts: Vec<String> = rows.iter().filter_map(|b| b.external_calendar_id.clone()).collect();
+            let mut exts: Vec<String> = rows
+                .iter()
+                .filter_map(|b| b.external_calendar_id.clone())
+                .collect();
             exts.sort();
             Ok(json!({"closure_added": true, "cancelled": exts}))
         })
@@ -1076,12 +1404,21 @@ async fn b37(db: &Db) -> Value {
             let at = local_of(z, secs(old.starts_at)).time();
             let freed = os.duration_minutes + os.buffer_minutes;
             cancel(tx, &old).await?;
-            let scope = || WaitlistEntry::resource_id.eq(*r.id.get()) & WaitlistEntry::local_date.eq(old.local_date);
-            let entries = WaitlistEntry::filter(scope()).order_by(WaitlistEntry::position).all(tx).await?;
+            let scope = || {
+                WaitlistEntry::resource_id.eq(*r.id.get())
+                    & WaitlistEntry::local_date.eq(old.local_date)
+            };
+            let entries = WaitlistEntry::filter(scope())
+                .order_by(WaitlistEntry::position)
+                .all(tx)
+                .await?;
             let mut pick = None;
             for w in entries {
                 let sv = Service::find(w.service_id, tx).await?;
-                if w.earliest <= at && at <= w.latest && sv.duration_minutes + sv.buffer_minutes <= freed {
+                if w.earliest <= at
+                    && at <= w.latest
+                    && sv.duration_minutes + sv.buffer_minutes <= freed
+                {
                     pick = Some((w, sv));
                     break;
                 }
@@ -1089,7 +1426,19 @@ async fn b37(db: &Db) -> Value {
             let mut booked_email = Value::Null;
             if let Some((w, sv)) = pick {
                 let c = Customer::find(w.customer_id, tx).await?;
-                book(tx, req(&r, z, &sv, *c.id.get(), old.local_date, at, &format!("wait:{}", c.email))).await?;
+                book(
+                    tx,
+                    req(
+                        &r,
+                        z,
+                        &sv,
+                        *c.id.get(),
+                        old.local_date,
+                        at,
+                        &format!("wait:{}", c.email),
+                    ),
+                )
+                .await?;
                 booked_email = json!(c.email);
                 let pos = w.position;
                 w.delete(tx).await?;
@@ -1103,7 +1452,11 @@ async fn b37(db: &Db) -> Value {
                 }
             }
             let mut list = Vec::new();
-            for w in WaitlistEntry::filter(scope()).order_by(WaitlistEntry::position).all(tx).await? {
+            for w in WaitlistEntry::filter(scope())
+                .order_by(WaitlistEntry::position)
+                .all(tx)
+                .await?
+            {
                 let c = Customer::find(w.customer_id, tx).await?;
                 list.push(json!({"position": w.position, "email": c.email}));
             }
@@ -1114,14 +1467,23 @@ async fn b37(db: &Db) -> Value {
 }
 
 async fn b38(db: &Db) -> Value {
-    match Customer::new().email("Alice@Example.COM".to_lowercase()).name("Alice Again").create(db).await {
+    match Customer::new()
+        .email("Alice@Example.COM".to_lowercase())
+        .name("Alice Again")
+        .create(db)
+        .await
+    {
         Ok(_) => json!({"error": "should_collide"}),
         Err(e) => json!({"error": e.label()}),
     }
 }
 
 async fn b39(db: &Db) -> Value {
-    let rows = Customer::filter(Customer::name.eq("Zo\u{eb}")).order_by(Customer::email).all(db).await.unwrap();
+    let rows = Customer::filter(Customer::name.eq("Zo\u{eb}"))
+        .order_by(Customer::email)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows.iter().map(|c| c.email.clone()).collect::<Vec<_>>())
 }
 

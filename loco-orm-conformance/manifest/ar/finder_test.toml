@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_find_by_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder__test_find_by_title_and_id_with_hash"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_find_by_title_and_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder__test_find"
@@ -167,8 +171,9 @@ area = "querying"
 ruby = "test_exists"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D784"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_exists_with_scope"
@@ -205,8 +210,9 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "deferred(fixture-post-taggings-comment)"
+decision = "D784"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_exists_with_string"

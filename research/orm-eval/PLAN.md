@@ -531,7 +531,7 @@ Each app is a directory `apps/<name>/` with:
 
 **Schema ownership.** Loco's migrations create the schema. ActiveRecord connects to that database and declares models only. This exercises Loco's migrations on 12 real schemas and removes schema drift between the two sides.
 
-**Diff procedure** (`scripts/orm/corpus_diff.py`):
+**Diff procedure** (`loco-orm-corpus/scripts/corpus_diff.py`):
 - Read-only steps: both sides run on the same database snapshot.
 - Writing steps: each side runs on its own clone (Postgres template database; SQLite file copy; MySQL dump and restore). Then the step outputs and a canonical dump of every table are compared.
 - Rows are compared as multisets unless the step declares a total order.
@@ -690,7 +690,7 @@ Rounds start once W5 has passed its gate. Before that, the same instruments run 
 | `maturity/bugs.jsonl`, `friction.jsonl`, `regressions/` | Defect log, usability findings, shrunk cases |
 | `scripts/orm/taxonomy_features.py` | Regenerates axis F from the API index |
 | `scripts/orm/coverage.py` | KPI 12 |
-| `scripts/orm/corpus_diff.py` | KPI 13 |
+| `loco-orm-corpus/scripts/corpus_diff.py` | KPI 13 |
 | `scripts/orm/round.sh`, `curve.py` | Runs a round; KPIs 14 to 16, residual estimate |
 | `E/state/maturity/{coverage.json, curve.jsonl, round-N/}` | Results, committed after each round |
 

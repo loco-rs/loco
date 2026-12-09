@@ -22,7 +22,8 @@ impl Change for CreateBooking {
             t.string("kind").limit(16);
             t.boolean("active").default(true);
             t.timestamps();
-            t.unique(&["location_id", "name"][..]).name("ux_resources_name");
+            t.unique(&["location_id", "name"][..])
+                .name("ux_resources_name");
             t.foreign_key("location_id", "locations", "id");
             t.check("chk_resources_kind", "kind IN ('room','staff','equipment')");
         });
@@ -34,7 +35,8 @@ impl Change for CreateBooking {
             t.integer("buffer_minutes").default(0);
             t.decimal("price", 10, 2);
             t.boolean("active").default(true);
-            t.unique(&["location_id", "name"][..]).name("ux_services_name");
+            t.unique(&["location_id", "name"][..])
+                .name("ux_services_name");
             t.foreign_key("location_id", "locations", "id");
             t.check(
                 "chk_services_duration",
@@ -64,7 +66,8 @@ impl Change for CreateBooking {
             t.big_integer("resource_id").null();
             t.date("local_date");
             t.string("reason").limit(200);
-            t.index(&["location_id", "local_date"][..]).name("ix_closures");
+            t.index(&["location_id", "local_date"][..])
+                .name("ix_closures");
             t.foreign_key("location_id", "locations", "id");
             t.foreign_key("resource_id", "resources", "id");
         });

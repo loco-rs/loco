@@ -1820,9 +1820,10 @@ matched is `Error::Stale { model, key }` whether the row changed or vanished (Ra
 `StaleObjectError`). A changeset with no changes sends nothing and does not bump the
 version. The field has no changeset setter (the database moves it); the create shape
 may set it, as Rails allows. `touch` and `touch_columns` check and bump the version
-as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
-counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
-`lock_version = lock_version + 1`. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
+as `update` does. `update_all` sets `lock_version = lock_version + 1` besides its SET, with a column
+expression or a value alike (Rails' hash form; D904); `.keep_version()` on the changeset
+leaves the lock column out (Rails' string form). `.bump_lock_version()` is kept for
+generated code and changes nothing. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
 Upserts do not check or bump the lock.
 
 The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
@@ -2333,7 +2334,10 @@ PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Uns
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
-(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
+is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
+statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
+outcome is unknown; `StatementTimeout { by: Client }` is not used, because a silent peer is a lost connection, not a slow
+statement) and discards the connection. `Query::timeout` (per-query override) is not built (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 
@@ -3541,3 +3545,6 @@ Lateral joins (D562): `Query::join_lateral::<N>(select, cond)` / `left_join_late
 
 `group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
 Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).
+Refusing writes (ST, D1000, guide §172): `db.preventing_writes()` wraps an executor in `PreventWrites`; any statement whose first keyword is not a read word (`SELECT`/`WITH`/`EXPLAIN`/`SHOW`/`PRAGMA`/transaction words/`SET`, after comments and parens) is `Error::ReadOnly`; `is_preventing_writes()`, `is_read_statement(sql)`.
+Connection URLs as values (ST, D1001, guide §173): `DatabaseUrl::parse` (adapter enum, percent-decoding, sqlite path forms, `user`/`password`/`dbname` query keys), `.over(base)` merge, `DatabaseConfigs::resolve(env, url)` with the URL passed as a value.
+Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails defaults; nil/false/0/-1 meanings; `pool` alias; Ambiguous-configuration errors), `max_threads()`, `max_queue()`, `apply(ConnectOptions)`.
