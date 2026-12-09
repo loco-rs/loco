@@ -1,5 +1,5 @@
-//! Library (integrated library system), Loco side. `library setup <sqlite-path>` migrates and seeds;
-//! `library schema <pg-url>` migrates only (PG tier); `library run <db> [L01 ..]` prints one
+//! Clinic schedule, Loco side. `clinic setup <sqlite-path>` migrates and seeds;
+//! `clinic schema <pg-url>` migrates only (PG tier); `clinic run <db> [C01 ..]` prints one
 //! `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
@@ -12,7 +12,7 @@ async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (cmd, path) = (args.first().map(String::as_str), args.get(1));
     let (Some(cmd), Some(path)) = (cmd, path) else {
-        eprintln!("usage: library setup|schema|run <db> [steps..]");
+        eprintln!("usage: clinic setup|schema|run <db> [steps..]");
         std::process::exit(2);
     };
     let url = if path.starts_with("postgres") {
