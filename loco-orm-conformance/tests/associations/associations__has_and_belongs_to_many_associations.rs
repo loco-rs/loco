@@ -862,11 +862,17 @@ async fn associations__has_and_belongs_to_many_associations__test_include_return
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_with_merged_options() {
-    // `limited_developers` is `-> { limit 1 }`: a scope carries no limit.
-    if gap("association-scope-limit") {
-        return;
-    }
-    unreachable!("known gap: association-scope-limit");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let active_record = Project::find(1, &tx).await.unwrap();
+    let limited = || active_record.related(Project::limited_developers);
+    check("L569", &limited().count(&tx).await.unwrap());
+    check("L570", &limited().all(&tx).await.unwrap().len());
+    // `.limit(nil)` drops the scope's limit: the relation without one.
+    check(
+        "L571",
+        &active_record.related(Project::non_unique_developers).all(&tx).await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
