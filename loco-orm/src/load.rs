@@ -2066,6 +2066,29 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     #[doc(hidden)]
     fn plan(&self, parents: &[M], plan: &mut Plan);
+    /// How many relations this set loads.
+    #[doc(hidden)]
+    fn size(&self) -> usize;
+    /// Load every member of a set of two or more through one [`Plan`], so that members whose
+    /// statements (and filter binds) are equal send one (Rails' `Preloader` groups by shape, D422).
+    /// A set of one, and any member that plans nothing (an owner-scoped, `disable_joins` or joined
+    /// include), keeps its own path.
+    #[doc(hidden)]
+    fn load_together<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            if self.size() < 2 {
+                return self.load(parents, db).await;
+            }
+            let mut plan = Plan::default();
+            self.plan(parents, &mut plan);
+            let fetched = plan.run(db).await?;
+            self.load_planned(parents, &fetched, db).await
+        }
+    }
     #[doc(hidden)]
     fn load_planned<E: Executor>(
         &self,
@@ -2105,6 +2128,9 @@ impl<M: Model> LoadSet<M> for () {
         async move { Ok(vec![(); n]) }
     }
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    fn size(&self) -> usize {
+        0
+    }
     fn load_planned<E: Executor>(
         &self,
         parents: &[M],
@@ -2159,6 +2185,9 @@ where
     fn plan(&self, parents: &[M], plan: &mut Plan) {
         self.0.plan(parents, plan);
         self.1.plan(parents, plan);
+    }
+    fn size(&self) -> usize {
+        1 + self.1.size()
     }
     fn load_planned<E: Executor>(
         &self,
