@@ -1665,7 +1665,7 @@ impl MorphInfo {
 
 enum FieldKind {
     Plain,
-    Morph(MorphInfo),
+    Morph(Box<MorphInfo>),
 }
 
 /// The pairs a morph write sets for its key: every key column, less the ones an ordinary field
@@ -2760,13 +2760,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(secure_token)]` is for a plain `String` column that does not also say `generate`",
         ));
     }
-    if matches!(generate, Some(Generate::Callback)) {
-        if nullable {
-            return Err(Error::new(
-                field.ty.span(),
-                "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
-            ));
-        }
+    if matches!(generate, Some(Generate::Callback)) && nullable {
+        return Err(Error::new(
+            field.ty.span(),
+            "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
+        ));
     }
     if let Some(digits) = precision {
         if normalize.is_some() {
@@ -2785,7 +2783,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     }
     let kind = match morph_attr {
         // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).
-        Some(attr) => FieldKind::Morph(parse_morph(&attr, &ty)?),
+        Some(attr) => FieldKind::Morph(Box::new(parse_morph(&attr, &ty)?)),
         None => FieldKind::Plain,
     };
     Ok(FieldInfo {
@@ -3147,13 +3145,15 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generator = Generator::new(
         &item,
         &args,
-        &fields,
-        &transients,
-        &relations,
-        &delegated,
-        key,
-        composite,
-        args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        Parts {
+            fields: &fields,
+            transients: &transients,
+            relations: &relations,
+            delegated: &delegated,
+            key,
+            composite,
+            sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        },
     );
     let generated = generator.generate()?;
     Ok(quote! {
@@ -3241,18 +3241,28 @@ struct Generator<'a> {
     extras: Extras,
 }
 
+/// What `Generator::new` takes from the parsed struct besides the item and its arguments.
+struct Parts<'a> {
+    fields: &'a [FieldInfo],
+    transients: &'a [FieldInfo],
+    relations: &'a [RelationDecl],
+    delegated: &'a [DelegatedDecl],
+    key: Option<&'a FieldInfo>,
+    composite: Vec<&'a FieldInfo>,
+    sti: Option<(&'a Ident, &'a [Expr])>,
+}
+
 impl<'a> Generator<'a> {
-    fn new(
-        item: &'a ItemStruct,
-        args: &ModelArgs,
-        fields: &'a [FieldInfo],
-        transients: &'a [FieldInfo],
-        relations: &'a [RelationDecl],
-        delegated: &'a [DelegatedDecl],
-        key: Option<&'a FieldInfo>,
-        composite: Vec<&'a FieldInfo>,
-        sti: Option<(&'a Ident, &'a [Expr])>,
-    ) -> Self {
+    fn new(item: &'a ItemStruct, args: &ModelArgs, parts: Parts<'a>) -> Self {
+        let Parts {
+            fields,
+            transients,
+            relations,
+            delegated,
+            key,
+            composite,
+            sti,
+        } = parts;
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
@@ -3638,11 +3648,11 @@ impl<'a> Generator<'a> {
                     }
                 }
                 FieldKind::Morph(morph) => {
-                    let (type_column, id_column) = morph.columns(&column);
+                    let (type_column, id_column) = morph.columns(column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
                     let id_logical = morph.logical(&p, first);
-                    let id_columns = morph.key_columns(&column);
+                    let id_columns = morph.key_columns(column);
                     // An alias reads the pair its primary stores and owns no column (D447).
                     let alias = field.alias_of.is_some();
                     let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
@@ -3725,7 +3735,7 @@ impl<'a> Generator<'a> {
                                 &p,
                                 target,
                                 quote!(start + #id_offset),
-                                &model_name,
+                                model_name,
                                 &id_column,
                             ),
                         };
@@ -5533,10 +5543,11 @@ impl<'a> Generator<'a> {
                 use #p::{KeyProbe, ViaKeyed, ViaNone};
                 (&KeyProbe::<#target>::new()).key_column()
             }};
-            if relation.kind == RelationKind::BelongsTo && relation.through.is_none() {
-                if let Some(pk) = &relation.primary_key {
-                    assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
-                }
+            if relation.kind == RelationKind::BelongsTo
+                && relation.through.is_none()
+                && let Some(pk) = &relation.primary_key
+            {
+                assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
             }
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
@@ -8317,26 +8328,6 @@ impl<'a> Generator<'a> {
                 quote! { let _ = context; self.check() },
             )
         };
-        let (record_check_in, shape_check_in) = if self.has_rules() {
-            (
-                quote! {
-                    let mask = context.map_or(0, #ctx_enum::__mask_of);
-                    #p::valid_record_in(self, mask)
-                },
-                quote! {
-                    let mut values = Self::__generated(self.values.clone());
-                    if let ::core::option::Option::Some(name) = context {
-                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
-                    }
-                    #p::validate_new::<#model>(&values)
-                },
-            )
-        } else {
-            (
-                quote! { let _ = context; #krate::Record::valid(self) },
-                quote! { let _ = context; self.check() },
-            )
-        };
         let validate_children_in = self.has_rules().then(|| {
             quote! {
                 /// [`validate_children`](Self::validate_children) in a named context (Rails
@@ -9320,7 +9311,7 @@ impl<'a> Generator<'a> {
             accessors.push(accessor);
         }
         for field in self.fields {
-            if let FieldKind::Morph(morph) = &field.kind {
+            if let FieldKind::Morph(_) = &field.kind {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
                 accessors.push(quote! {
