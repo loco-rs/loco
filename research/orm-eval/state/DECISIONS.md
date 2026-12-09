@@ -1750,3 +1750,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
 | D847 | AH | typed `%` / Rem operator in the expression DSL; calculations L402 ported | decisions/D847.md |
+| D848 | AH | KPI 6 no-Ruby-idioms scan: 0 leaks/dyn-any/ambient/unwrap; rulings needed for MorphLoaded Deref, 10 str-name, 12 expect | decisions/D848.md |
