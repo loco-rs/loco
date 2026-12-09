@@ -6,6 +6,8 @@ mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
+mod unsaved;
+pub use unsaved::Unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
     BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
@@ -1539,6 +1541,15 @@ pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
     fn __values(self) -> Vec<(&'static str, Bind)>;
+
+    /// The record `Model.new(..)` is in Rails, held as a value (D403): every column as the
+    /// shape sets it, else the table's own default, else NULL. See [`Unsaved`].
+    fn unsaved<E: Executor>(self, db: &E) -> impl Future<Output = Result<Unsaved<M>>> + Send
+    where
+        Self: Sized + Send,
+    {
+        async move { Unsaved::build(self.__values(), db).await }
+    }
 }
 
 /// A whole record is a row to insert: every column as the record holds it, its key and

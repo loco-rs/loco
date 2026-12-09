@@ -76,6 +76,9 @@ pub struct Hooks {
     query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
     /// The column lists of a table's unique, non-partial, non-expression indexes.
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
+    /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
+    /// literal default text, per table (D403).
+    default_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<(String, String)>>>>,
     /// The pool's signing verifiers (D241).
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
@@ -137,6 +140,20 @@ impl Hooks {
             Ok(map) => map.get(table).cloned(),
             Err(poisoned) => poisoned.into_inner().get(table).cloned(),
         }
+    }
+
+    pub fn cached_defaults(&self, table: &str) -> Option<Arc<Vec<(String, String)>>> {
+        match self.default_cache.lock() {
+            Ok(map) => map.get(table).cloned(),
+            Err(poisoned) => poisoned.into_inner().get(table).cloned(),
+        }
+    }
+
+    pub fn store_defaults(&self, table: &str, defaults: Arc<Vec<(String, String)>>) {
+        match self.default_cache.lock() {
+            Ok(mut map) => map.insert(table.to_owned(), defaults),
+            Err(poisoned) => poisoned.into_inner().insert(table.to_owned(), defaults),
+        };
     }
 
     pub fn store_indexes(&self, table: &str, indexes: Arc<Vec<Vec<String>>>) {
@@ -210,6 +227,10 @@ impl Hooks {
 
     /// Rails' `schema_cache.clear!`.
     pub fn clear_schema_cache(&self) {
+        match self.default_cache.lock() {
+            Ok(mut map) => map.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
         match self.index_cache.lock() {
             Ok(mut map) => map.clear(),
             Err(poisoned) => poisoned.into_inner().clear(),
