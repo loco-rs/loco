@@ -113,6 +113,9 @@ def pg_val(v, u):
         if isinstance(v, float) and v in (float("inf"), float("-inf")):
             return "1e400" if v > 0 else "-1e400"
         return repr(v) if isinstance(v, float) else str(v)
+    if u in ("json", "jsonb") and isinstance(v, str):
+        # jsonb cannot hold U+0000 (the cms "json-nul" seed row); replace it for the PG tier only.
+        return v.replace("\\u0000", "\\ufffd")
     return v
 
 
@@ -233,6 +236,7 @@ def main():
     ap.add_argument("--steps", default="")
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
+    ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
@@ -259,6 +263,7 @@ def main():
         else:
             print(f"ok   {s}")
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
+    un += [t for t in a.unordered.split(",") if t]
     racy, mask = RACY.get(a.app, (set(), {}))
     mask = mask if racy & set(steps or list(loco)) else {}
     dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)

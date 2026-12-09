@@ -11,7 +11,7 @@ publish = false
 default = ["sqlite", "postgres"]
 # The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
 guide = []
-sqlite = ["sqlx/sqlite"]
+sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]
 postgres = ["sqlx/postgres", "sqlx/bigdecimal", "dep:bigdecimal"]
 
 [lints.rust]
@@ -20,6 +20,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(trybuild)'] }
 [dependencies]
 tracing = { workspace = true }
 loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }
+loco-orm-sqlite-ffi = { path = "../loco-orm-sqlite-ffi", version = "0.1.0", optional = true }
 sqlx = { version = "0.9.1", default-features = false, features = [
     "runtime-tokio",
     "chrono",
@@ -31,7 +32,7 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 bigdecimal = { version = "0.4", default-features = false, optional = true }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
-uuid = { version = "1.29.3", features = ["serde", "v4"] }
+uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.154" }
 # D802: fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).

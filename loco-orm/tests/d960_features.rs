@@ -42,16 +42,20 @@ fn d(y: i32, m: u32, day: u32) -> Date {
     Date::from_ymd_opt(y, m, day).unwrap()
 }
 
-async fn db() -> Option<Db> {
+static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The tests share one table; the guard serialises them.
+async fn db() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("d960_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };
+    let guard = LOCK.lock().await;
     let db = Db::connect(&url).await.unwrap();
     for statement in DDL {
         raw::execute(statement).run(&db).await.unwrap();
     }
-    Some(db)
+    Some((db, guard))
 }
 
 #[tokio::test]
@@ -79,7 +83,9 @@ async fn sqlite_refuses() -> Result<()> {
 
 #[tokio::test]
 async fn range_round_trip() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     let t = Thing::new()
         .name("r")
         .r4(PgRange::from(1..5))
@@ -97,7 +103,9 @@ async fn range_round_trip() -> Result<()> {
 
 #[tokio::test]
 async fn range_edges() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     let empty = Thing::new()
         .name("e")
         .r4(PgRange::empty())
@@ -144,7 +152,9 @@ async fn range_edges() -> Result<()> {
 
 #[tokio::test]
 async fn geometric_round_trip() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     let t = Thing::new()
         .name("p")
         .pt(Point::new(1.5, -2.25))
@@ -177,7 +187,9 @@ async fn geometric_round_trip() -> Result<()> {
 
 #[tokio::test]
 async fn money_round_trip() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     for (name, amount) in [
         ("a", "12.34"),
         ("neg", "-0.05"),
@@ -193,7 +205,9 @@ async fn money_round_trip() -> Result<()> {
 
 #[tokio::test]
 async fn network_round_trip() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     let v4 = Inet::host(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 5)));
     let v6 = Inet {
         addr: IpAddr::V6(Ipv6Addr::LOCALHOST),
@@ -221,7 +235,9 @@ async fn network_round_trip() -> Result<()> {
 
 #[tokio::test]
 async fn infinity_round_trip() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     for (name, value) in [
         ("pos", Infinitable::Infinity),
         ("neg", Infinitable::NegInfinity),
@@ -252,10 +268,13 @@ pub struct Shape {
     pub tz: Option<Infinitable<Timestamp>>,
 }
 
-async fn shapes() -> Option<Db> {
+static SHAPES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn shapes() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         return None;
     };
+    let guard = SHAPES.lock().await;
     let db = Db::connect(&url).await.unwrap();
     for statement in [
         "DROP TABLE IF EXISTS d960_shapes",
@@ -265,7 +284,7 @@ async fn shapes() -> Option<Db> {
     ] {
         raw::execute(statement).run(&db).await.unwrap();
     }
-    Some(db)
+    Some((db, guard))
 }
 
 fn at(y: i32, m: u32, day: u32, h: u32) -> NaiveDateTime {
@@ -274,7 +293,7 @@ fn at(y: i32, m: u32, day: u32, h: u32) -> NaiveDateTime {
 
 #[tokio::test]
 async fn timestamp_and_numeric_ranges() -> Result<()> {
-    let Some(db) = shapes().await else {
+    let Some((db, _guard)) = shapes().await else {
         return Ok(());
     };
     let tsr = PgRange::new(
@@ -310,7 +329,7 @@ async fn timestamp_and_numeric_ranges() -> Result<()> {
 
 #[tokio::test]
 async fn every_geometric_type() -> Result<()> {
-    let Some(db) = shapes().await else {
+    let Some((db, _guard)) = shapes().await else {
         return Ok(());
     };
     let p = |x, y| Point::new(x, y);
@@ -388,7 +407,7 @@ async fn every_geometric_type() -> Result<()> {
 
 #[tokio::test]
 async fn timestamp_infinity() -> Result<()> {
-    let Some(db) = shapes().await else {
+    let Some((db, _guard)) = shapes().await else {
         return Ok(());
     };
     for (name, ts, tz) in [
@@ -425,7 +444,9 @@ async fn timestamp_infinity() -> Result<()> {
 
 #[tokio::test]
 async fn range_operators() -> Result<()> {
-    let Some(db) = db().await else { return Ok(()) };
+    let Some((db, _guard)) = db().await else {
+        return Ok(());
+    };
     for (name, r) in [("a", 1..5), ("b", 3..8), ("c", 10..20)] {
         Thing::new()
             .name(name)
@@ -481,7 +502,7 @@ async fn range_operators() -> Result<()> {
 
 #[tokio::test]
 async fn geometric_and_network_operators() -> Result<()> {
-    let Some(db) = shapes().await else {
+    let Some((db, _guard)) = shapes().await else {
         return Ok(());
     };
     let poly = Polygon {
@@ -547,7 +568,7 @@ async fn geometric_and_network_operators() -> Result<()> {
         .count(&db)
         .await?;
     assert_eq!(far, 0);
-    let db = db_things().await;
+    let (db, _guard) = db_things().await;
     let net = Cidr {
         addr: IpAddr::V4(Ipv4Addr::new(10, 0, 0, 0)),
         prefix: 8,
@@ -576,7 +597,7 @@ async fn geometric_and_network_operators() -> Result<()> {
     Ok(())
 }
 
-async fn db_things() -> Db {
+async fn db_things() -> (Db, tokio::sync::MutexGuard<'static, ()>) {
     db().await.unwrap()
 }
 

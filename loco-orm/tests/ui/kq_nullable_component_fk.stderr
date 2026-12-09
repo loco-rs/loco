@@ -1,12 +1,18 @@
-error[E0308]: mismatched types
+error[E0277]: `belongs_to(post: ..)`: foreign key column `blog_id` is `i32`, but component 0 of the key of the target is `Option<i32>`
+  --> tests/ui/kq_nullable_component_fk.rs:12:41
+   |
+12 | #[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+   |                                         ^^^^^^^ `blog_id` cannot hold `Option<i32>`
+   |
+   = help: the trait `loco_orm::load::KeyField<Option<i32>>` is not implemented for `i32`
+help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+  --> src/load.rs
+   |
+   | impl<K: Clone> KeyField<K> for Option<K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required for `i32` to implement `<comment::post as Relation>::source_key::{closure#0}::__Component<Option<i32>>`
   --> tests/ui/kq_nullable_component_fk.rs:11:1
    |
 11 | #[model(table = "ui_comments")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   | |
-   | expected `Option<CompositeKey<(Option<i32>, i64)>>`, found `Option<CompositeKey<(i32, _)>>`
-   | expected `Option<CompositeKey<(Option<i32>, i64)>>` because of return type
-   |
-   = note: expected enum `Option<CompositeKey<(Option<i32>, i64)>>`
-              found enum `Option<CompositeKey<(i32, _)>>`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

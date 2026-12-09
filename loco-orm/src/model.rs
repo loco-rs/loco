@@ -37,7 +37,7 @@ pub struct ColumnInfo {
     pub primary_key: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`).
     pub readonly: bool,
-    /// `#[column(generated)]`: the database computes it; never written.
+    /// The database computes the column (`#[column(generated)]`): no insert or update names it.
     pub generated: bool,
 }
 

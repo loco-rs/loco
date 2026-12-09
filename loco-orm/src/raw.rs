@@ -4,7 +4,7 @@
 //!
 //! Like the typed API, a raw statement is built first and ends in a terminal that
 //! takes the executor: `run` for a statement, `all` / `first` / `one` for rows.
-// TODO(spec §4.12): raw fragments inside typed conditions, `#[derive(Row)]`, `stream`.
+// TODO(spec §4.12): `#[derive(Row)]`, `stream`.
 // Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
 use std::marker::PhantomData;
@@ -80,8 +80,8 @@ impl RawExecute {
 /// numbers each `?` as `$1`, `$2`, .... A `?` inside a single-quoted string, a double-quoted
 /// identifier or a `--` comment is left alone, and `??` is a literal `?` (the JSON operators).
 #[must_use]
-pub fn portable_sql(text: &str, dialect: crate::Dialect) -> String {
-    if dialect != crate::Dialect::Postgres {
+pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
+    if dialect != crate::error::Dialect::Postgres {
         return text.to_owned();
     }
     let mut out = String::with_capacity(text.len() + 8);
@@ -682,10 +682,50 @@ impl SelectAll {
     }
 }
 
+/// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
+/// Each `?` outside a quoted string takes the next bound value.
+#[derive(Clone, Debug)]
+pub struct RawCond {
+    text: String,
+    binds: Vec<Bind>,
+}
+
+/// Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`.
+#[must_use]
+pub fn condition(text: &str) -> RawCond {
+    RawCond {
+        text: text.into(),
+        binds: Vec::new(),
+    }
+}
+
+impl RawCond {
+    /// Bind the next `?`.
+    #[allow(clippy::needless_pass_by_value)]
+    #[must_use]
+    pub fn bind<T: SqlType>(mut self, value: T) -> Self {
+        self.binds.push(value.to_bind());
+        self
+    }
+
+    pub(crate) fn into_node(self) -> crate::ast::Node {
+        crate::ast::Node::Fragment {
+            text: self.text,
+            binds: self.binds,
+        }
+    }
+
+    /// The condition as a [`Cond`](crate::expr::Cond) of scope `S`, to combine with `&` / `|`.
+    #[must_use]
+    pub fn cond<S>(self) -> crate::expr::Cond<S> {
+        crate::expr::Cond::from_node(self.into_node())
+    }
+}
+
 #[cfg(test)]
 mod portable_tests {
     use super::portable_sql;
-    use crate::Dialect;
+    use crate::error::Dialect;
 
     #[test]
     fn sqlite_is_unchanged() {

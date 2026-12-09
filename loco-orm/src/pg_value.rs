@@ -1,0 +1,1989 @@
+//! PostgreSQL value types (D960, rank 1: the values only; the operators over them are in `pg_func`): ranges, `hstore`, geometric types, `money`, network
+//! addresses and dates that may be `infinity`.
+//!
+//! A value goes out as its text form under a cast (`$1::int4range`), as arrays do, and comes
+//! back in PostgreSQL's binary format, parsed here. The driver only hands over the raw bytes
+//! (`Row::get_raw`), so no driver code is needed per type. Every type is PostgreSQL only: on
+//! SQLite a statement that binds one is `Error::Unsupported`.
+
+use std::collections::BTreeMap;
+use std::fmt::{self, Write as _};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::ops::{Bound, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo};
+
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
+
+use crate::driver::Row;
+use crate::error::{Error, Result};
+use crate::types::{Bind, Date, Decimal, Held, LogicalType, SqlType, Timestamp};
+
+/// The PostgreSQL type of a [`Bind::Pg`] value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub enum PgKind {
+    Int4Range,
+    Int8Range,
+    NumRange,
+    DateRange,
+    TsRange,
+    TstzRange,
+    Hstore,
+    HstoreArray,
+    Citext,
+    Bits,
+    Point,
+    Line,
+    LSeg,
+    Box,
+    Path,
+    Polygon,
+    Circle,
+    Money,
+    Oid,
+    Interval,
+    Inet,
+    Cidr,
+    MacAddr,
+    Xml,
+    /// A user-defined composite type, by name (`CREATE TYPE name AS (..)`).
+    Composite(&'static str),
+    Date,
+    Timestamp,
+    Timestamptz,
+    /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
+    Array(&'static PgKind),
+}
+
+impl PgKind {
+    /// The cast a text bind of this kind is sent under.
+    #[must_use]
+    pub const fn cast(self) -> &'static str {
+        match self {
+            Self::Int4Range => "int4range",
+            Self::Int8Range => "int8range",
+            Self::NumRange => "numrange",
+            Self::DateRange => "daterange",
+            Self::TsRange => "tsrange",
+            Self::TstzRange => "tstzrange",
+            Self::Hstore => "hstore",
+            Self::HstoreArray => "hstore[]",
+            Self::Citext => "citext",
+            // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
+            Self::Bits => "varbit",
+            Self::Point => "point",
+            Self::Line => "line",
+            Self::LSeg => "lseg",
+            Self::Box => "box",
+            Self::Path => "path",
+            Self::Polygon => "polygon",
+            Self::Circle => "circle",
+            // Sent as `CAST(CAST($n AS numeric) AS money)`: `money` parses text by `lc_monetary`.
+            Self::Money => "money",
+            Self::Oid => "oid",
+            Self::Interval => "interval",
+            Self::Inet => "inet",
+            Self::Cidr => "cidr",
+            Self::MacAddr => "macaddr",
+            Self::Xml => "xml",
+            Self::Composite(name) => name,
+            Self::Date => "date",
+            Self::Timestamp => "timestamp",
+            Self::Timestamptz => "timestamptz",
+            Self::Array(inner) => match inner {
+                Self::Point => "point[]",
+                Self::Line => "line[]",
+                Self::LSeg => "lseg[]",
+                Self::Box => "box[]",
+                Self::Path => "path[]",
+                Self::Polygon => "polygon[]",
+                Self::Circle => "circle[]",
+                Self::Interval => "interval[]",
+                Self::Inet => "inet[]",
+                Self::Cidr => "cidr[]",
+                Self::MacAddr => "macaddr[]",
+                _ => "text[]",
+            },
+        }
+    }
+}
+
+impl PgKind {
+    /// The name `Error::Unsupported` reports for this kind on SQLite.
+    #[must_use]
+    pub const fn feature(self) -> &'static str {
+        match self {
+            Self::Int4Range
+            | Self::Int8Range
+            | Self::NumRange
+            | Self::DateRange
+            | Self::TsRange
+            | Self::TstzRange => "range columns",
+            Self::Hstore | Self::HstoreArray => "hstore columns",
+            Self::Citext => "citext columns",
+            Self::Bits => "bit string columns",
+            Self::Point
+            | Self::Line
+            | Self::LSeg
+            | Self::Box
+            | Self::Path
+            | Self::Polygon
+            | Self::Circle => "geometric columns",
+            Self::Money => "money columns",
+            Self::Oid => "oid columns",
+            Self::Interval => "interval columns",
+            Self::Xml => "xml columns",
+            Self::Composite(_) => "composite columns",
+            Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
+            Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
+            Self::Array(inner) => inner.feature(),
+        }
+    }
+
+    /// Whether a reflected `information_schema` type name is this kind's column.
+    #[must_use]
+    pub fn reflects(self, ty: &str) -> bool {
+        let want = match self {
+            Self::Array(_) => "ARRAY",
+            Self::Date => "date",
+            Self::Timestamp => "timestamp without time zone",
+            Self::Timestamptz => "timestamp with time zone",
+            Self::Money => "money",
+            Self::Oid => "oid",
+            Self::Xml => "xml",
+            Self::Interval => "interval",
+            Self::Inet => "inet",
+            Self::Cidr => "cidr",
+            Self::MacAddr => "macaddr",
+            Self::Point => "point",
+            Self::Line => "line",
+            Self::LSeg => "lseg",
+            Self::Box => "box",
+            Self::Path => "path",
+            Self::Polygon => "polygon",
+            Self::Circle => "circle",
+            Self::Bits => return ty == "bit" || ty == "bit varying",
+            Self::HstoreArray => return ty == "array",
+            // Ranges and hstore are extension or non-base types.
+            _ => return ty == "user-defined" || ty == self.cast(),
+        };
+        ty == want
+    }
+}
+
+fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
+    Bind::Pg(kind, Held::by_text(text, value))
+}
+
+fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
+where
+    T: Clone,
+{
+    match bind {
+        Bind::Pg(kind, held) if *kind == want => held.get::<T>().cloned(),
+        _ => None,
+    }
+}
+
+fn raw(row: &Row, index: usize) -> Result<Option<Vec<u8>>> {
+    row.get_raw(index)
+}
+
+fn bad(index: usize, what: &str) -> Error {
+    Error::decode(index, format!("malformed binary {what}"))
+}
+
+/// A cursor over a binary value.
+struct Cur<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    index: usize,
+    what: &'static str,
+}
+
+impl<'a> Cur<'a> {
+    const fn new(bytes: &'a [u8], index: usize, what: &'static str) -> Self {
+        Self {
+            bytes,
+            at: 0,
+            index,
+            what,
+        }
+    }
+    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+        let end = self.at + n;
+        let slice = self
+            .bytes
+            .get(self.at..end)
+            .ok_or_else(|| bad(self.index, self.what))?;
+        self.at = end;
+        Ok(slice)
+    }
+    fn u8(&mut self) -> Result<u8> {
+        Ok(self.take(1)?[0])
+    }
+    fn i32(&mut self) -> Result<i32> {
+        let b = self.take(4)?;
+        Ok(i32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+    }
+    fn f64(&mut self) -> Result<f64> {
+        let b = self.take(8)?;
+        Ok(f64::from_be_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
+    }
+    fn done(&self) -> Result<()> {
+        if self.at == self.bytes.len() {
+            Ok(())
+        } else {
+            Err(bad(self.index, self.what))
+        }
+    }
+}
+
+/// A value read from one binary value (a column, or an array element).
+trait PgElem: Sized {
+    fn read(bytes: &[u8], index: usize) -> Result<Self>;
+}
+
+macro_rules! pg_type {
+    ($t:ty, $kind:expr, $what:literal, |$text:ident| $fmt:expr, |$cur:ident| $parse:expr) => {
+        impl PgElem for $t {
+            fn read(bytes: &[u8], index: usize) -> Result<Self> {
+                let mut $cur = Cur::new(bytes, index, $what);
+                let value: Self = $parse?;
+                $cur.done()?;
+                Ok(value)
+            }
+        }
+        impl SqlType for $t {
+            const LOGICAL: LogicalType = LogicalType::Pg($kind);
+            fn to_bind(&self) -> Bind {
+                let $text = self;
+                bind($kind, $fmt, self.clone())
+            }
+            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                let Some(bytes) = raw(row, index)? else {
+                    return Ok(None);
+                };
+                Ok(Some(<$t as PgElem>::read(&bytes, index)?))
+            }
+            fn from_bind(bind: &Bind) -> Option<Self> {
+                typed(bind, $kind)
+            }
+        }
+    };
+}
+
+/// Read a one-dimensional binary array of non-null elements.
+fn read_array<T: PgElem>(bytes: &[u8], index: usize) -> Result<Vec<T>> {
+    let mut cur = Cur::new(bytes, index, "array");
+    let ndim = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _oid = cur.i32()?;
+    if ndim == 0 {
+        cur.done()?;
+        return Ok(Vec::new());
+    }
+    if ndim != 1 {
+        return Err(bad(index, "array of more than one dimension"));
+    }
+    let len = cur.i32()?;
+    let _lower = cur.i32()?;
+    let mut out = Vec::new();
+    for _ in 0..len {
+        let n = cur.i32()?;
+        let n = usize::try_from(n).map_err(|_| bad(index, "array with a null element"))?;
+        out.push(T::read(cur.take(n)?, index)?);
+    }
+    cur.done()?;
+    Ok(out)
+}
+
+/// `{"a","b"}`: an array literal of the elements' text, quoted.
+fn array_text(items: impl IntoIterator<Item = String>) -> String {
+    let mut out = String::from("{");
+    for (i, item) in items.into_iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        for c in item.chars() {
+            if c == '"' || c == '\\' {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+        out.push('"');
+    }
+    out.push('}');
+    out
+}
+
+/// `Vec<T>` of a value type is an array column (`point[]`, `inet[]`).
+macro_rules! pg_array {
+    ($($t:ty, $kind:expr;)+) => {$(
+        impl SqlType for Vec<$t> {
+            const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&$kind));
+            fn to_bind(&self) -> Bind {
+                // `box[]` separates its elements with `;`, the others with `,`; quoting each
+                // element and joining with `,` is read by both because the quotes delimit.
+                let text = array_text(self.iter().map(|v| match v.to_bind() {
+                    Bind::Pg(_, held) => held.message().to_owned(),
+                    _ => String::new(),
+                }));
+                Bind::Pg(
+                    PgKind::Array(&$kind),
+                    Held::new(text, self.clone()),
+                )
+            }
+            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                let Some(bytes) = raw(row, index)? else {
+                    return Ok(None);
+                };
+                Ok(Some(read_array::<$t>(&bytes, index)?))
+            }
+            fn from_bind(bind: &Bind) -> Option<Self> {
+                typed(bind, PgKind::Array(&$kind))
+            }
+        }
+    )+};
+}
+
+// ----- geometric types -------------------------------------------------------------------
+
+/// A `point`.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Point {
+    /// The x coordinate.
+    pub x: f64,
+    /// The y coordinate.
+    pub y: f64,
+}
+
+impl Point {
+    /// A point.
+    #[must_use]
+    pub const fn new(x: f64, y: f64) -> Self {
+        Self { x, y }
+    }
+    fn read(cur: &mut Cur<'_>) -> Result<Self> {
+        Ok(Self::new(cur.f64()?, cur.f64()?))
+    }
+}
+
+impl fmt::Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({},{})", self.x, self.y)
+    }
+}
+
+/// A `line`, the infinite line `a*x + b*y + c = 0`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    /// The x coefficient.
+    pub a: f64,
+    /// The y coefficient.
+    pub b: f64,
+    /// The constant.
+    pub c: f64,
+}
+
+/// An `lseg`, a line segment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LSeg {
+    /// One end.
+    pub start: Point,
+    /// The other end.
+    pub end: Point,
+}
+
+/// A `box`, stored by PostgreSQL as its upper-right and lower-left corners.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Box2D {
+    /// The upper-right corner.
+    pub upper_right: Point,
+    /// The lower-left corner.
+    pub lower_left: Point,
+}
+
+/// A `path`, open or closed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Path {
+    /// Closed paths are written `((..))`, open ones `[(..)]`.
+    pub closed: bool,
+    /// The vertices.
+    pub points: Vec<Point>,
+}
+
+/// A `polygon`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Polygon {
+    /// The vertices.
+    pub points: Vec<Point>,
+}
+
+/// A `circle`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Circle {
+    /// The centre.
+    pub center: Point,
+    /// The radius.
+    pub radius: f64,
+}
+
+fn points(list: &[Point]) -> String {
+    list.iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn read_points(cur: &mut Cur<'_>) -> Result<Vec<Point>> {
+    let n = cur.i32()?;
+    (0..n).map(|_| Point::read(cur)).collect()
+}
+
+pg_type!(Point, PgKind::Point, "point", |v| v.to_string(), |c| {
+    Point::read(&mut c)
+});
+pg_type!(
+    Line,
+    PgKind::Line,
+    "line",
+    |v| format!("{{{},{},{}}}", v.a, v.b, v.c),
+    |c| Ok::<_, Error>(Line {
+        a: c.f64()?,
+        b: c.f64()?,
+        c: c.f64()?
+    })
+);
+pg_type!(
+    LSeg,
+    PgKind::LSeg,
+    "lseg",
+    |v| format!("[{},{}]", v.start, v.end),
+    |c| Ok::<_, Error>(LSeg {
+        start: Point::read(&mut c)?,
+        end: Point::read(&mut c)?
+    })
+);
+pg_type!(
+    Box2D,
+    PgKind::Box,
+    "box",
+    |v| format!("{},{}", v.upper_right, v.lower_left),
+    |c| Ok::<_, Error>(Box2D {
+        upper_right: Point::read(&mut c)?,
+        lower_left: Point::read(&mut c)?
+    })
+);
+pg_type!(
+    Path,
+    PgKind::Path,
+    "path",
+    |v| if v.closed {
+        format!("({})", points(&v.points))
+    } else {
+        format!("[{}]", points(&v.points))
+    },
+    |c| {
+        let closed = c.u8()? != 0;
+        Ok::<_, Error>(Path {
+            closed,
+            points: read_points(&mut c)?,
+        })
+    }
+);
+pg_type!(
+    Polygon,
+    PgKind::Polygon,
+    "polygon",
+    |v| format!("({})", points(&v.points)),
+    |c| Ok::<_, Error>(Polygon {
+        points: read_points(&mut c)?
+    })
+);
+pg_type!(
+    Circle,
+    PgKind::Circle,
+    "circle",
+    |v| format!("<{},{}>", v.center, v.radius),
+    |c| Ok::<_, Error>(Circle {
+        center: Point::read(&mut c)?,
+        radius: c.f64()?
+    })
+);
+
+// ----- money -----------------------------------------------------------------------------
+
+/// A `money` amount. PostgreSQL stores whole cents; the fractional digits are the database's
+/// `lc_monetary` (two for the usual locales).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Money(pub Decimal);
+
+pg_type!(Money, PgKind::Money, "money", |v| v.0.to_string(), |c| {
+    let b = c.take(8)?;
+    let cents = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+    Ok::<_, Error>(Money(Decimal::new(cents, 2)))
+});
+
+// ----- oid --------------------------------------------------------------------------------
+
+/// An `oid`: PostgreSQL's unsigned 32-bit object identifier (Rails' `:oid`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Oid(pub u32);
+
+pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
+    let b = c.take(4)?;
+    Ok::<_, Error>(Oid(u32::from_be_bytes([b[0], b[1], b[2], b[3]])))
+});
+// ----- interval --------------------------------------------------------------------------
+
+/// An `interval`, PostgreSQL's three-part duration: months, days and microseconds. The parts
+/// are kept apart because a month or a day has no fixed length (daylight saving, 28-31 day
+/// months); `PgInterval::days(1)` is not `hours(24)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct PgInterval {
+    /// Whole months (a year is twelve).
+    pub months: i32,
+    /// Whole days.
+    pub days: i32,
+    /// Microseconds below a day.
+    pub micros: i64,
+}
+
+impl PgInterval {
+    /// An interval of the three parts.
+    #[must_use]
+    pub const fn new(months: i32, days: i32, micros: i64) -> Self {
+        Self {
+            months,
+            days,
+            micros,
+        }
+    }
+    /// `n` months.
+    #[must_use]
+    pub const fn months(n: i32) -> Self {
+        Self::new(n, 0, 0)
+    }
+    /// `n` years.
+    #[must_use]
+    pub const fn years(n: i32) -> Self {
+        Self::new(n * 12, 0, 0)
+    }
+    /// `n` days.
+    #[must_use]
+    pub const fn days(n: i32) -> Self {
+        Self::new(0, n, 0)
+    }
+    /// `n` hours.
+    #[must_use]
+    pub const fn hours(n: i64) -> Self {
+        Self::new(0, 0, n * 3_600_000_000)
+    }
+    /// `n` minutes.
+    #[must_use]
+    pub const fn minutes(n: i64) -> Self {
+        Self::new(0, 0, n * 60_000_000)
+    }
+    /// `n` seconds.
+    #[must_use]
+    pub const fn seconds(n: i64) -> Self {
+        Self::new(0, 0, n * 1_000_000)
+    }
+    /// The sum of two intervals, part by part.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        Self::new(
+            self.months + other.months,
+            self.days + other.days,
+            self.micros + other.micros,
+        )
+    }
+    /// The microsecond part as a `chrono::Duration`.
+    #[must_use]
+    pub fn time(self) -> Duration {
+        Duration::microseconds(self.micros)
+    }
+}
+
+impl From<Duration> for PgInterval {
+    /// A duration is time only: it lands in the microsecond part.
+    fn from(d: Duration) -> Self {
+        Self::new(0, 0, d.num_microseconds().unwrap_or(i64::MAX))
+    }
+}
+
+pg_type!(
+    PgInterval,
+    PgKind::Interval,
+    "interval",
+    |v| format!(
+        "{} months {} days {} microseconds",
+        v.months, v.days, v.micros
+    ),
+    |c| {
+        let b = c.take(8)?;
+        let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let days = c.i32()?;
+        let months = c.i32()?;
+        Ok::<_, Error>(PgInterval {
+            months,
+            days,
+            micros,
+        })
+    }
+);
+
+// ----- network addresses -----------------------------------------------------------------
+
+/// An `inet`: a host address with an optional netmask length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Inet {
+    /// The address.
+    pub addr: IpAddr,
+    /// The netmask length; the whole address (32 or 128) for a host.
+    pub prefix: u8,
+}
+
+/// A `cidr`: a network, whose host bits are zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Cidr {
+    /// The network address.
+    pub addr: IpAddr,
+    /// The netmask length.
+    pub prefix: u8,
+}
+
+/// A `macaddr`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MacAddr(pub [u8; 6]);
+
+impl Inet {
+    /// A host address (`/32` or `/128`).
+    #[must_use]
+    pub const fn host(addr: IpAddr) -> Self {
+        let prefix = if addr.is_ipv4() { 32 } else { 128 };
+        Self { addr, prefix }
+    }
+}
+
+impl fmt::Display for Inet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.addr, self.prefix)
+    }
+}
+impl fmt::Display for Cidr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.addr, self.prefix)
+    }
+}
+impl fmt::Display for MacAddr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let [a, b, c, d, e, g] = self.0;
+        write!(f, "{a:02x}:{b:02x}:{c:02x}:{d:02x}:{e:02x}:{g:02x}")
+    }
+}
+
+fn read_net(cur: &mut Cur<'_>) -> Result<(IpAddr, u8)> {
+    let family = cur.u8()?;
+    let prefix = cur.u8()?;
+    let _is_cidr = cur.u8()?;
+    let len = cur.u8()?;
+    let addr = match (family, len) {
+        (2, 4) => {
+            let b = cur.take(4)?;
+            IpAddr::V4(Ipv4Addr::new(b[0], b[1], b[2], b[3]))
+        }
+        (3, 16) => {
+            let b = cur.take(16)?;
+            let mut octets = [0u8; 16];
+            octets.copy_from_slice(b);
+            IpAddr::V6(Ipv6Addr::from(octets))
+        }
+        _ => return Err(bad(cur.index, cur.what)),
+    };
+    Ok((addr, prefix))
+}
+
+pg_type!(Inet, PgKind::Inet, "inet", |v| v.to_string(), |c| read_net(
+    &mut c
+)
+.map(|(addr, prefix)| Inet { addr, prefix }));
+pg_type!(Cidr, PgKind::Cidr, "cidr", |v| v.to_string(), |c| read_net(
+    &mut c
+)
+.map(|(addr, prefix)| Cidr { addr, prefix }));
+pg_type!(
+    MacAddr,
+    PgKind::MacAddr,
+    "macaddr",
+    |v| v.to_string(),
+    |c| {
+        let b = c.take(6)?;
+        Ok::<_, Error>(MacAddr([b[0], b[1], b[2], b[3], b[4], b[5]]))
+    }
+);
+
+// ----- hstore ----------------------------------------------------------------------------
+
+/// An `hstore`: text keys, each with a text value or `NULL`. The `hstore` extension must be
+/// enabled (`enable_extension`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Hstore(pub BTreeMap<String, Option<String>>);
+
+impl Hstore {
+    /// An empty store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set a key to a value.
+    #[must_use]
+    pub fn with(mut self, key: &str, value: &str) -> Self {
+        self.0.insert(key.to_owned(), Some(value.to_owned()));
+        self
+    }
+    /// Set a key to `NULL`.
+    #[must_use]
+    pub fn with_null(mut self, key: &str) -> Self {
+        self.0.insert(key.to_owned(), None);
+        self
+    }
+    /// The value of a key; `None` when the key is absent or its value is `NULL`.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).and_then(|v| v.as_deref())
+    }
+    /// Whether the key is present (its value may be `NULL`).
+    #[must_use]
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.0.contains_key(key)
+    }
+    /// The number of keys.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Whether there are no keys.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    /// The store without a key.
+    #[must_use]
+    pub fn without(mut self, key: &str) -> Self {
+        self.0.remove(key);
+        self
+    }
+    /// The keys of `other` added over this store's.
+    #[must_use]
+    pub fn merge(mut self, other: Self) -> Self {
+        self.0.extend(other.0);
+        self
+    }
+}
+
+impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Hstore {
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(pairs: I) -> Self {
+        Self(
+            pairs
+                .into_iter()
+                .map(|(k, v)| (k.into(), Some(v.into())))
+                .collect(),
+        )
+    }
+}
+
+fn quoted(out: &mut String, text: &str) {
+    out.push('"');
+    for ch in text.chars() {
+        if ch == '"' || ch == '\\' {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('"');
+}
+
+fn hstore_text(store: &Hstore) -> String {
+    let mut out = String::new();
+    for (i, (key, value)) in store.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        quoted(&mut out, key);
+        out.push_str("=>");
+        match value {
+            Some(v) => quoted(&mut out, v),
+            None => out.push_str("NULL"),
+        }
+    }
+    out
+}
+
+fn text_of(cur: &mut Cur<'_>, len: usize) -> Result<String> {
+    String::from_utf8(cur.take(len)?.to_vec()).map_err(|_| bad(cur.index, cur.what))
+}
+
+fn read_hstore(cur: &mut Cur<'_>) -> Result<Hstore> {
+    let count = cur.i32()?;
+    let mut map = BTreeMap::new();
+    for _ in 0..count {
+        let klen = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+        let key = text_of(cur, klen)?;
+        let vlen = cur.i32()?;
+        let value = match usize::try_from(vlen) {
+            Ok(n) => Some(text_of(cur, n)?),
+            Err(_) => None,
+        };
+        map.insert(key, value);
+    }
+    Ok(Hstore(map))
+}
+
+pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
+    read_hstore(&mut c)
+});
+
+/// An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct HstoreArray(pub Vec<Option<Hstore>>);
+
+impl HstoreArray {
+    /// An array of non-null stores.
+    #[must_use]
+    pub fn of(stores: impl IntoIterator<Item = Hstore>) -> Self {
+        Self(stores.into_iter().map(Some).collect())
+    }
+}
+
+fn hstore_array_text(array: &HstoreArray) -> String {
+    let mut out = String::from("{");
+    for (i, item) in array.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        match item {
+            Some(store) => quoted(&mut out, &hstore_text(store)),
+            None => out.push_str("NULL"),
+        }
+    }
+    out.push('}');
+    out
+}
+
+fn read_hstore_array(cur: &mut Cur<'_>) -> Result<HstoreArray> {
+    let dims = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _element_oid = cur.i32()?;
+    if dims == 0 {
+        return Ok(HstoreArray::default());
+    }
+    if dims != 1 {
+        return Err(bad(cur.index, cur.what));
+    }
+    let count = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let _lower_bound = cur.i32()?;
+    let mut items = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = cur.i32()?;
+        items.push(match usize::try_from(len) {
+            Ok(n) => {
+                let mut inner = Cur::new(cur.take(n)?, cur.index, cur.what);
+                let store = read_hstore(&mut inner)?;
+                inner.done()?;
+                Some(store)
+            }
+            Err(_) => None,
+        });
+    }
+    Ok(HstoreArray(items))
+}
+
+pg_type!(
+    HstoreArray,
+    PgKind::HstoreArray,
+    "hstore array",
+    |v| hstore_array_text(v),
+    |c| read_hstore_array(&mut c)
+);
+
+// ----- citext ----------------------------------------------------------------------------
+
+/// A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
+/// must be enabled (`enable_extension`). It reads back with the case it was written in.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Citext(pub String);
+
+impl Citext {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text, in the case it was written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// Whether two values are equal the way PostgreSQL compares `citext` (ignoring case).
+    #[must_use]
+    pub fn eq_ignore_case(&self, other: &Self) -> bool {
+        self.0.to_lowercase() == other.0.to_lowercase()
+    }
+}
+
+impl From<&str> for Citext {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+pg_type!(Citext, PgKind::Citext, "citext", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Citext)
+});
+
+// ----- bit strings -----------------------------------------------------------------------
+
+/// A `bit(n)` or `bit varying(n)` value: a string of bits, written `0` and `1`. The column
+/// decides the type; PostgreSQL rejects a value whose length a `bit(n)` column does not take.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct BitString(Vec<bool>);
+
+impl BitString {
+    /// From the bits, most significant first.
+    #[must_use]
+    pub fn from_bits(bits: impl Into<Vec<bool>>) -> Self {
+        Self(bits.into())
+    }
+    /// Parse `"0101"`; `None` when a character is not `0` or `1`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        text.chars()
+            .map(|ch| match ch {
+                '0' => Some(false),
+                '1' => Some(true),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(Self)
+    }
+    /// The bits, most significant first.
+    #[must_use]
+    pub fn bits(&self) -> &[bool] {
+        &self.0
+    }
+    /// The number of bits.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Whether there are no bits.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Display for BitString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|b| f.write_str(if *b { "1" } else { "0" }))
+    }
+}
+
+fn read_bits(cur: &mut Cur<'_>) -> Result<BitString> {
+    let n = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let bytes = cur.take(n.div_ceil(8))?;
+    let bits = (0..n)
+        .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)
+        .collect();
+    Ok(BitString(bits))
+}
+
+pg_type!(
+    BitString,
+    PgKind::Bits,
+    "bit string",
+    |v| v.to_string(),
+    |c| { read_bits(&mut c) }
+);
+
+// ----- xml --------------------------------------------------------------------------------
+
+/// An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
+/// checks that it is well formed on write.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Xml(pub String);
+
+impl Xml {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The document text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Xml {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pg_type!(Xml, PgKind::Xml, "xml", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Xml)
+});
+
+// ----- composite types -------------------------------------------------------------------
+
+/// How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
+/// AS (city varchar(90), street varchar(90))`), Rails' `type_map.register_type "full_address"`.
+pub trait CompositeType: Send + Sync + 'static {
+    /// The type's name as the database knows it; the bind is sent under a cast to it.
+    const NAME: &'static str;
+    /// The Rust value the column holds.
+    type Value: Clone + Send + Sync + 'static;
+    /// The composite literal for a value, as the database parses it: `(Paris,"Rue Basse")`.
+    fn dump(value: &Self::Value) -> String;
+    /// The value for the fields of a row of this type, text fields as UTF-8 text.
+    ///
+    /// # Errors
+    /// A message when the fields are not a value of this type.
+    fn load(fields: &[Option<String>]) -> std::result::Result<Self::Value, String>;
+}
+
+/// A column of the composite type `C`; the value is `.0`.
+pub struct Composite<C: CompositeType>(pub C::Value);
+
+impl<C: CompositeType> Clone for Composite<C> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<C: CompositeType> fmt::Debug for Composite<C>
+where
+    C::Value: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Composite").field(&self.0).finish()
+    }
+}
+
+impl<C: CompositeType> PartialEq for Composite<C>
+where
+    C::Value: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+/// The composite literal PostgreSQL writes for these fields (`record_out`): a field is quoted when
+/// it is empty or holds a quote, backslash, parenthesis, comma or space; NULL is nothing.
+#[must_use]
+pub fn composite_text(fields: &[Option<String>]) -> String {
+    let mut out = String::from("(");
+    for (i, field) in fields.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let Some(text) = field else { continue };
+        let plain = !text.is_empty()
+            && !text
+                .chars()
+                .any(|c| matches!(c, '"' | '\\' | '(' | ')' | ',') || c.is_whitespace());
+        if plain {
+            out.push_str(text);
+        } else {
+            out.push('"');
+            for c in text.chars() {
+                if c == '"' || c == '\\' {
+                    out.push(c);
+                }
+                out.push(c);
+            }
+            out.push('"');
+        }
+    }
+    out.push(')');
+    out
+}
+
+impl<C: CompositeType> SqlType for Composite<C> {
+    const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Composite(C::NAME));
+    fn to_bind(&self) -> Bind {
+        bind(PgKind::Composite(C::NAME), C::dump(&self.0), self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        let mut c = Cur::new(&bytes, index, "composite");
+        let count = usize::try_from(c.i32()?).map_err(|_| bad(index, "composite"))?;
+        let mut fields = Vec::with_capacity(count);
+        for _ in 0..count {
+            let _oid = c.i32()?;
+            let field = match usize::try_from(c.i32()?) {
+                Ok(len) => Some(text_of(&mut c, len)?),
+                Err(_) => None,
+            };
+            fields.push(field);
+        }
+        c.done()?;
+        C::load(&fields)
+            .map(|v| Some(Self(v)))
+            .map_err(|m| Error::decode(index, m))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed::<C::Value>(b, PgKind::Composite(C::NAME)).map(Self)
+    }
+}
+
+// ----- infinity --------------------------------------------------------------------------
+
+/// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
+/// `Infinitable<Date>`, `Infinitable<NaiveDateTime>` and `Infinitable<Timestamp>` are columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Infinitable<T> {
+    /// `-infinity`, before every date.
+    NegInfinity,
+    /// An ordinary value.
+    Finite(T),
+    /// `infinity`, after every date.
+    Infinity,
+}
+
+impl<T> Infinitable<T> {
+    /// The finite value, when there is one.
+    pub const fn finite(&self) -> Option<&T> {
+        match self {
+            Self::Finite(v) => Some(v),
+            _ => None,
+        }
+    }
+    /// Whether this is `infinity` or `-infinity`.
+    pub const fn is_infinite(&self) -> bool {
+        !matches!(self, Self::Finite(_))
+    }
+}
+
+impl<T> From<T> for Infinitable<T> {
+    fn from(value: T) -> Self {
+        Self::Finite(value)
+    }
+}
+
+fn epoch() -> NaiveDate {
+    NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or(NaiveDate::MIN)
+}
+
+/// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
+fn date_text(d: &Date) -> String {
+    let year = d.year();
+    if year >= 1 {
+        d.format("%Y-%m-%d").to_string()
+    } else {
+        format!("{:04}-{} BC", 1 - year, d.format("%m-%d"))
+    }
+}
+fn clock_text(year: i32, rest: String) -> String {
+    if year >= 1 {
+        rest
+    } else {
+        format!("{rest} BC")
+    }
+}
+fn naive_text(d: &NaiveDateTime) -> String {
+    let date = date_text(&d.date());
+    let (day, bc) = date
+        .split_once(" BC")
+        .map_or((date.as_str(), false), |(a, _)| (a, true));
+    clock_text(
+        if bc { 0 } else { 1 },
+        format!("{day} {}", d.format("%H:%M:%S%.6f")),
+    )
+}
+fn tz_text(d: &Timestamp) -> String {
+    let naive = naive_text(&d.naive_utc());
+    match naive.strip_suffix(" BC") {
+        Some(head) => format!("{head}+00 BC"),
+        None => format!("{naive}+00"),
+    }
+}
+
+fn pg_date(days: i32) -> Option<Date> {
+    epoch().checked_add_signed(Duration::days(i64::from(days)))
+}
+fn pg_naive(micros: i64) -> Option<NaiveDateTime> {
+    epoch()
+        .and_hms_opt(0, 0, 0)?
+        .checked_add_signed(Duration::microseconds(micros))
+}
+fn pg_tz(micros: i64) -> Option<Timestamp> {
+    pg_naive(micros).map(|n| n.and_utc())
+}
+
+macro_rules! infinitable {
+    ($t:ty, $kind:expr, $what:literal, $fmt:ident, |$c:ident| $read:expr) => {
+        pg_type!(
+            Infinitable<$t>,
+            $kind,
+            $what,
+            |v| match v {
+                Infinitable::NegInfinity => "-infinity".to_owned(),
+                Infinitable::Infinity => "infinity".to_owned(),
+                Infinitable::Finite(x) => $fmt(x),
+            },
+            |$c| $read
+        );
+    };
+}
+
+infinitable!(Date, PgKind::Date, "date", date_text, |c| {
+    match c.i32()? {
+        i32::MIN => Ok(Infinitable::NegInfinity),
+        i32::MAX => Ok(Infinitable::Infinity),
+        days => pg_date(days)
+            .map(Infinitable::Finite)
+            .ok_or_else(|| bad(c.index, c.what)),
+    }
+});
+
+fn read_micros(c: &mut Cur<'_>) -> Result<i64> {
+    let b = c.take(8)?;
+    Ok(i64::from_be_bytes([
+        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+    ]))
+}
+
+infinitable!(
+    NaiveDateTime,
+    PgKind::Timestamp,
+    "timestamp",
+    naive_text,
+    |c| {
+        match read_micros(&mut c)? {
+            i64::MIN => Ok(Infinitable::NegInfinity),
+            i64::MAX => Ok(Infinitable::Infinity),
+            us => pg_naive(us)
+                .map(Infinitable::Finite)
+                .ok_or_else(|| bad(c.index, c.what)),
+        }
+    }
+);
+infinitable!(
+    Timestamp,
+    PgKind::Timestamptz,
+    "timestamptz",
+    tz_text,
+    |c| {
+        match read_micros(&mut c)? {
+            i64::MIN => Ok(Infinitable::NegInfinity),
+            i64::MAX => Ok(Infinitable::Infinity),
+            us => pg_tz(us)
+                .map(Infinitable::Finite)
+                .ok_or_else(|| bad(c.index, c.what)),
+        }
+    }
+);
+
+// ----- ranges ----------------------------------------------------------------------------
+
+/// A PostgreSQL range of `T`: `int4range` (`PgRange<i32>`), `int8range` (`i64`), `numrange`
+/// ([`Decimal`]), `daterange` ([`Date`]), `tsrange` ([`NaiveDateTime`]) and `tstzrange`
+/// ([`Timestamp`]).
+///
+/// PostgreSQL canonicalises discrete ranges to `[lower, upper)`: `PgRange::from(1..=5)` reads
+/// back as `1..6`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PgRange<T> {
+    /// The empty range.
+    Empty,
+    /// A range with a bound at each end.
+    Bounded {
+        /// The lower bound.
+        lower: Bound<T>,
+        /// The upper bound.
+        upper: Bound<T>,
+    },
+}
+
+impl<T> PgRange<T> {
+    /// A range from its two bounds.
+    #[must_use]
+    pub const fn new(lower: Bound<T>, upper: Bound<T>) -> Self {
+        Self::Bounded { lower, upper }
+    }
+    /// The empty range.
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self::Empty
+    }
+    /// The lower bound, when the range is not empty.
+    #[must_use]
+    pub const fn lower(&self) -> Option<&Bound<T>> {
+        match self {
+            Self::Bounded { lower, .. } => Some(lower),
+            Self::Empty => None,
+        }
+    }
+    /// The upper bound, when the range is not empty.
+    #[must_use]
+    pub const fn upper(&self) -> Option<&Bound<T>> {
+        match self {
+            Self::Bounded { upper, .. } => Some(upper),
+            Self::Empty => None,
+        }
+    }
+    /// Whether this is the empty range.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+}
+
+impl<T> From<Range<T>> for PgRange<T> {
+    fn from(r: Range<T>) -> Self {
+        Self::new(Bound::Included(r.start), Bound::Excluded(r.end))
+    }
+}
+impl<T> From<RangeInclusive<T>> for PgRange<T> {
+    fn from(r: RangeInclusive<T>) -> Self {
+        let (a, b) = r.into_inner();
+        Self::new(Bound::Included(a), Bound::Included(b))
+    }
+}
+impl<T> From<RangeFrom<T>> for PgRange<T> {
+    fn from(r: RangeFrom<T>) -> Self {
+        Self::new(Bound::Included(r.start), Bound::Unbounded)
+    }
+}
+impl<T> From<RangeTo<T>> for PgRange<T> {
+    fn from(r: RangeTo<T>) -> Self {
+        Self::new(Bound::Unbounded, Bound::Excluded(r.end))
+    }
+}
+impl<T> From<RangeFull> for PgRange<T> {
+    fn from(_: RangeFull) -> Self {
+        Self::new(Bound::Unbounded, Bound::Unbounded)
+    }
+}
+
+/// What a range of `T` needs from its element type.
+#[doc(hidden)]
+pub trait RangeBound: Clone + Send + Sync + 'static {
+    /// The range type over this element.
+    const RANGE: PgKind;
+    /// The bound as PostgreSQL text.
+    fn text(&self) -> String;
+    /// A bound from its binary form.
+    fn read(bytes: &[u8], index: usize) -> Result<Self>;
+}
+
+fn fixed<const N: usize>(bytes: &[u8], index: usize, what: &str) -> Result<[u8; N]> {
+    bytes.try_into().map_err(|_| bad(index, what))
+}
+
+impl RangeBound for i32 {
+    const RANGE: PgKind = PgKind::Int4Range;
+    fn text(&self) -> String {
+        self.to_string()
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        Ok(Self::from_be_bytes(fixed(bytes, index, "int4range")?))
+    }
+}
+impl RangeBound for i64 {
+    const RANGE: PgKind = PgKind::Int8Range;
+    fn text(&self) -> String {
+        self.to_string()
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        Ok(Self::from_be_bytes(fixed(bytes, index, "int8range")?))
+    }
+}
+impl RangeBound for Date {
+    const RANGE: PgKind = PgKind::DateRange;
+    fn text(&self) -> String {
+        date_text(self)
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        pg_date(i32::from_be_bytes(fixed(bytes, index, "daterange")?))
+            .ok_or_else(|| bad(index, "daterange"))
+    }
+}
+impl RangeBound for NaiveDateTime {
+    const RANGE: PgKind = PgKind::TsRange;
+    fn text(&self) -> String {
+        naive_text(self)
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        pg_naive(i64::from_be_bytes(fixed(bytes, index, "tsrange")?))
+            .ok_or_else(|| bad(index, "tsrange"))
+    }
+}
+impl RangeBound for Timestamp {
+    const RANGE: PgKind = PgKind::TstzRange;
+    fn text(&self) -> String {
+        tz_text(self)
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        pg_tz(i64::from_be_bytes(fixed(bytes, index, "tstzrange")?))
+            .ok_or_else(|| bad(index, "tstzrange"))
+    }
+}
+impl RangeBound for Decimal {
+    const RANGE: PgKind = PgKind::NumRange;
+    fn text(&self) -> String {
+        self.to_string()
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        numeric(bytes, index)
+    }
+}
+
+/// A binary `numeric` as a [`Decimal`].
+fn numeric(bytes: &[u8], index: usize) -> Result<Decimal> {
+    let mut c = Cur::new(bytes, index, "numrange");
+    let ndigits = usize::try_from(i16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?))
+        .map_err(|_| bad(index, "numrange"))?;
+    let weight = i32::from(i16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?));
+    let sign = u16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?);
+    let dscale = usize::try_from(i16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?))
+        .map_err(|_| bad(index, "numrange"))?;
+    if sign == 0xC000 {
+        return Err(Error::decode(index, "a NaN numeric is not a Decimal"));
+    }
+    let mut digits = Vec::with_capacity(ndigits);
+    for _ in 0..ndigits {
+        digits.push(i16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?));
+    }
+    c.done()?;
+    let mut text = String::new();
+    if sign == 0x4000 {
+        text.push('-');
+    }
+    let group = |i: i32| -> i16 {
+        usize::try_from(i)
+            .ok()
+            .and_then(|i| digits.get(i).copied())
+            .unwrap_or(0)
+    };
+    if weight < 0 {
+        text.push('0');
+    } else {
+        for i in 0..=weight {
+            let g = group(i);
+            if i == 0 {
+                let _ = write!(text, "{g}");
+            } else {
+                let _ = write!(text, "{g:04}");
+            }
+        }
+    }
+    if dscale > 0 {
+        text.push('.');
+        let mut frac = String::new();
+        let mut i = weight + 1;
+        while frac.len() < dscale {
+            // Groups before the first stored one are zero.
+            let _ = write!(frac, "{:04}", group(i));
+            i += 1;
+        }
+        frac.truncate(dscale);
+        text.push_str(&frac);
+    }
+    text.parse::<Decimal>()
+        .map_err(|e| Error::decode(index, e.to_string()))
+}
+
+fn bound_text(out: &mut String, text: &str) {
+    quoted(out, text);
+}
+
+fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
+    let PgRange::Bounded { lower, upper } = range else {
+        return "empty".to_owned();
+    };
+    let mut out = String::new();
+    out.push(if matches!(lower, Bound::Included(_)) {
+        '['
+    } else {
+        '('
+    });
+    if let Bound::Included(v) | Bound::Excluded(v) = lower {
+        bound_text(&mut out, &v.text());
+    }
+    out.push(',');
+    if let Bound::Included(v) | Bound::Excluded(v) = upper {
+        bound_text(&mut out, &v.text());
+    }
+    out.push(if matches!(upper, Bound::Included(_)) {
+        ']'
+    } else {
+        ')'
+    });
+    out
+}
+
+impl<T: RangeBound> SqlType for PgRange<T> {
+    const LOGICAL: LogicalType = LogicalType::Pg(T::RANGE);
+    fn to_bind(&self) -> Bind {
+        bind(T::RANGE, range_text(self), self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        let mut c = Cur::new(&bytes, index, "range");
+        let flags = c.u8()?;
+        if flags & 0x01 != 0 {
+            c.done()?;
+            return Ok(Some(Self::Empty));
+        }
+        let mut side = |present: bool, inclusive: bool, infinite: bool| -> Result<Bound<T>> {
+            if infinite || !present {
+                return Ok(Bound::Unbounded);
+            }
+            let len = usize::try_from(c.i32()?).map_err(|_| bad(index, "range"))?;
+            let value = T::read(c.take(len)?, index)?;
+            Ok(if inclusive {
+                Bound::Included(value)
+            } else {
+                Bound::Excluded(value)
+            })
+        };
+        let lower = side(true, flags & 0x02 != 0, flags & 0x08 != 0)?;
+        let upper = side(true, flags & 0x04 != 0, flags & 0x10 != 0)?;
+        c.done()?;
+        Ok(Some(Self::Bounded { lower, upper }))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed(b, T::RANGE)
+    }
+}
+
+pg_array! {
+    Point, PgKind::Point; Line, PgKind::Line; LSeg, PgKind::LSeg; Box2D, PgKind::Box;
+    Path, PgKind::Path; Polygon, PgKind::Polygon; Circle, PgKind::Circle;
+    PgInterval, PgKind::Interval; Inet, PgKind::Inet; Cidr, PgKind::Cidr;
+    MacAddr, PgKind::MacAddr;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bc_text_forms() {
+        let d = NaiveDate::from_ymd_opt(0, 2, 29).unwrap();
+        assert_eq!(date_text(&d), "0001-02-29 BC");
+        assert_eq!(
+            naive_text(&d.and_hms_opt(1, 2, 3).unwrap()),
+            "0001-02-29 01:02:03.000000 BC"
+        );
+        assert_eq!(
+            tz_text(&d.and_hms_opt(1, 2, 3).unwrap().and_utc()),
+            "0001-02-29 01:02:03.000000+00 BC"
+        );
+        let ad = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        assert_eq!(date_text(&ad), "2024-01-02");
+    }
+
+    fn wire(entries: &[(&str, Option<&str>)]) -> Vec<u8> {
+        let mut out = i32::try_from(entries.len()).unwrap().to_be_bytes().to_vec();
+        for (key, value) in entries {
+            out.extend(i32::try_from(key.len()).unwrap().to_be_bytes());
+            out.extend(key.as_bytes());
+            match value {
+                Some(v) => {
+                    out.extend(i32::try_from(v.len()).unwrap().to_be_bytes());
+                    out.extend(v.as_bytes());
+                }
+                None => out.extend((-1_i32).to_be_bytes()),
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn hstore_binary_reads_values_nulls_and_empties() {
+        let bytes = wire(&[
+            ("a", Some("1")),
+            ("b", None),
+            ("", Some("")),
+            ("é", Some("ü")),
+        ]);
+        let mut cur = Cur::new(&bytes, 0, "hstore");
+        let store = read_hstore(&mut cur).unwrap();
+        assert_eq!(store.get("a"), Some("1"));
+        assert_eq!(store.get("b"), None);
+        assert!(store.0.contains_key("b"));
+        assert_eq!(store.get(""), Some(""));
+        assert_eq!(store.get("é"), Some("ü"));
+        let empty = wire(&[]);
+        assert_eq!(
+            read_hstore(&mut Cur::new(&empty, 0, "hstore")).unwrap(),
+            Hstore::new()
+        );
+    }
+
+    #[test]
+    fn hstore_binary_rejects_truncated_input() {
+        let mut bytes = wire(&[("key", Some("value"))]);
+        bytes.truncate(bytes.len() - 2);
+        assert!(read_hstore(&mut Cur::new(&bytes, 0, "hstore")).is_err());
+    }
+
+    #[test]
+    fn hstore_text_quotes_and_nulls() {
+        let store = Hstore::new()
+            .with("k\"q", "v\\b")
+            .with_null("n")
+            .with("sp ace", "a=>b");
+        assert_eq!(
+            hstore_text(&store),
+            r#""k\"q"=>"v\\b","n"=>NULL,"sp ace"=>"a=>b""#
+        );
+        assert_eq!(hstore_text(&Hstore::new()), "");
+    }
+}
+
+// ----- parsing text forms (D792) ---------------------------------------------------------
+
+/// A text form that is not a value of the type: `"nonsense".parse::<Point>()`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParseError {
+    /// The type that was asked for (`point`, `inet`, ...).
+    pub kind: &'static str,
+    /// The text that was refused.
+    pub input: String,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid input syntax for type {}: \"{}\"",
+            self.kind, self.input
+        )
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+fn refused(kind: &'static str, input: &str) -> ParseError {
+    ParseError {
+        kind,
+        input: input.to_owned(),
+    }
+}
+
+/// `parse` that reads a blank string as no value, the way Rails reads `""` for a column.
+///
+/// ```
+/// use loco_orm::pg::{parse_blank_as_none, Point};
+/// assert_eq!(parse_blank_as_none::<Point>("  ").unwrap(), None);
+/// assert_eq!(parse_blank_as_none::<Point>("1,2").unwrap(), Some(Point::new(1.0, 2.0)));
+/// ```
+///
+/// # Errors
+/// The text is not blank and not a value of `T`.
+pub fn parse_blank_as_none<T: std::str::FromStr<Err = ParseError>>(
+    s: &str,
+) -> std::result::Result<Option<T>, ParseError> {
+    if s.trim().is_empty() {
+        Ok(None)
+    } else {
+        s.parse().map(Some)
+    }
+}
+
+/// Every number in a geometric literal, whichever brackets surround it (`(1,2)`, `[(1,2)]`,
+/// `{1,2,3}`, `<(1,2),3>`, `1,2`).
+fn numbers(kind: &'static str, s: &str) -> std::result::Result<Vec<f64>, ParseError> {
+    let body = s.trim();
+    if body.is_empty() {
+        return Err(refused(kind, s));
+    }
+    body.split(|c: char| {
+        matches!(c, '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | ',') || c.is_whitespace()
+    })
+    .filter(|t| !t.is_empty())
+    .map(|t| {
+        t.parse::<f64>()
+            .ok()
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| refused(kind, s))
+    })
+    .collect()
+}
+
+fn pairs(kind: &'static str, s: &str) -> std::result::Result<Vec<Point>, ParseError> {
+    let n = numbers(kind, s)?;
+    if n.is_empty() || n.len() % 2 != 0 {
+        return Err(refused(kind, s));
+    }
+    Ok(n.chunks(2).map(|p| Point::new(p[0], p[1])).collect())
+}
+
+impl std::str::FromStr for Point {
+    type Err = ParseError;
+    /// `(1,2)`, `1,2` or `[1,2]`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match numbers("point", s)?.as_slice() {
+            [x, y] => Ok(Self::new(*x, *y)),
+            _ => Err(refused("point", s)),
+        }
+    }
+}
+
+impl From<(f64, f64)> for Point {
+    fn from((x, y): (f64, f64)) -> Self {
+        Self::new(x, y)
+    }
+}
+
+impl From<[f64; 2]> for Point {
+    fn from([x, y]: [f64; 2]) -> Self {
+        Self::new(x, y)
+    }
+}
+
+impl Line {
+    /// The line through two points, as PostgreSQL builds it (`[(0,0),(1,1)]` is `{1,-1,0}`).
+    ///
+    /// # Errors
+    /// The points are the same point.
+    pub fn through(p: Point, q: Point) -> std::result::Result<Self, ParseError> {
+        if p == q {
+            return Err(refused("line", &format!("[{p},{q}]")));
+        }
+        Ok(if p.x == q.x {
+            Self {
+                a: -1.0,
+                b: 0.0,
+                c: p.x,
+            }
+        } else if p.y == q.y {
+            Self {
+                a: 0.0,
+                b: -1.0,
+                c: p.y,
+            }
+        } else {
+            let m = (q.y - p.y) / (q.x - p.x);
+            Self {
+                a: m,
+                b: -1.0,
+                c: p.y - m * p.x,
+            }
+        })
+    }
+}
+
+impl std::str::FromStr for Line {
+    type Err = ParseError;
+    /// `{a,b,c}`, or two points (`[(0,0),(1,1)]`, `(0,0),(1,1)`, `0,0,1,1`).
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let n = numbers("line", s)?;
+        match (s.trim_start().starts_with('{'), n.as_slice()) {
+            (true, [a, b, c]) if *a != 0.0 || *b != 0.0 => Ok(Self {
+                a: *a,
+                b: *b,
+                c: *c,
+            }),
+            (false, [x1, y1, x2, y2]) => Self::through(Point::new(*x1, *y1), Point::new(*x2, *y2))
+                .map_err(|_| refused("line", s)),
+            _ => Err(refused("line", s)),
+        }
+    }
+}
+
+impl std::str::FromStr for LSeg {
+    type Err = ParseError;
+    /// `[(1,2),(3,4)]`, `((1,2),(3,4))`, `(1,2),(3,4)` or `1,2,3,4`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match pairs("lseg", s)?.as_slice() {
+            [start, end] => Ok(Self {
+                start: *start,
+                end: *end,
+            }),
+            _ => Err(refused("lseg", s)),
+        }
+    }
+}
+
+impl Box2D {
+    /// The box with two opposite corners, kept as PostgreSQL keeps it: upper right, lower left.
+    #[must_use]
+    pub fn from_corners(p: Point, q: Point) -> Self {
+        Self {
+            upper_right: Point::new(p.x.max(q.x), p.y.max(q.y)),
+            lower_left: Point::new(p.x.min(q.x), p.y.min(q.y)),
+        }
+    }
+}
+
+impl std::str::FromStr for Box2D {
+    type Err = ParseError;
+    /// Two opposite corners in any order: `(1,2),(3,4)`, `((1,2),(3,4))` or `1,2,3,4`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match pairs("box", s)?.as_slice() {
+            [p, q] => Ok(Self::from_corners(*p, *q)),
+            _ => Err(refused("box", s)),
+        }
+    }
+}
+
+impl std::str::FromStr for Path {
+    type Err = ParseError;
+    /// `[(1,2),(3,4)]` is open; `((1,2),(3,4))`, `(1,2),(3,4)` and `1,2,3,4` are closed.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        Ok(Self {
+            closed: !s.trim_start().starts_with('['),
+            points: pairs("path", s)?,
+        })
+    }
+}
+
+impl std::str::FromStr for Polygon {
+    type Err = ParseError;
+    /// `((1,2),(3,4),(5,6))`, `(1,2),(3,4),(5,6)` or `1,2,3,4,5,6`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        Ok(Self {
+            points: pairs("polygon", s)?,
+        })
+    }
+}
+
+impl std::str::FromStr for Circle {
+    type Err = ParseError;
+    /// `<(1,2),3>`, `((1,2),3)`, `(1,2),3` or `1,2,3`; the radius cannot be negative.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match numbers("circle", s)?.as_slice() {
+            [x, y, r] if *r >= 0.0 => Ok(Self {
+                center: Point::new(*x, *y),
+                radius: *r,
+            }),
+            _ => Err(refused("circle", s)),
+        }
+    }
+}
+
+fn parse_addr(kind: &'static str, s: &str) -> std::result::Result<(IpAddr, u8, bool), ParseError> {
+    let (host, mask) = match s.trim().split_once('/') {
+        Some((h, m)) => (h, Some(m)),
+        None => (s.trim(), None),
+    };
+    let addr: IpAddr = host.parse().map_err(|_| refused(kind, s))?;
+    let max = if addr.is_ipv4() { 32 } else { 128 };
+    let prefix = match mask {
+        Some(m) => m
+            .parse::<u8>()
+            .ok()
+            .filter(|p| *p <= max)
+            .ok_or_else(|| refused(kind, s))?,
+        None => max,
+    };
+    Ok((addr, prefix, mask.is_some()))
+}
+
+/// `addr` with every bit past `prefix` cleared.
+fn masked(addr: IpAddr, prefix: u8) -> IpAddr {
+    match addr {
+        IpAddr::V4(a) => {
+            let bits = u32::from(a);
+            let keep = u32::MAX.checked_shl(32 - u32::from(prefix)).unwrap_or(0);
+            IpAddr::V4(Ipv4Addr::from(bits & keep))
+        }
+        IpAddr::V6(a) => {
+            let bits = u128::from(a);
+            let keep = u128::MAX.checked_shl(128 - u32::from(prefix)).unwrap_or(0);
+            IpAddr::V6(Ipv6Addr::from(bits & keep))
+        }
+    }
+}
+
+impl std::str::FromStr for Inet {
+    type Err = ParseError;
+    /// `192.168.0.1`, `192.168.0.1/24` or an IPv6 address, with or without `/n`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let (addr, prefix, _) = parse_addr("inet", s)?;
+        Ok(Self { addr, prefix })
+    }
+}
+
+impl From<IpAddr> for Inet {
+    /// A host address (`/32` or `/128`).
+    fn from(addr: IpAddr) -> Self {
+        Self::host(addr)
+    }
+}
+
+impl Cidr {
+    /// The network of `addr` under `prefix`: host bits are cleared (`192.168.1.7/24` is
+    /// `192.168.1.0/24`), the way Ruby's `IPAddr` masks a network.
+    #[must_use]
+    pub fn masked(addr: IpAddr, prefix: u8) -> Self {
+        let prefix = prefix.min(if addr.is_ipv4() { 32 } else { 128 });
+        Self {
+            addr: masked(addr, prefix),
+            prefix,
+        }
+    }
+}
+
+impl std::str::FromStr for Cidr {
+    type Err = ParseError;
+    /// `192.168.0.0/24`. PostgreSQL refuses host bits past the mask, so does this.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let (addr, prefix, _) = parse_addr("cidr", s)?;
+        if masked(addr, prefix) != addr {
+            return Err(refused("cidr", s));
+        }
+        Ok(Self { addr, prefix })
+    }
+}
+
+impl From<IpAddr> for Cidr {
+    /// The host network (`/32` or `/128`).
+    fn from(addr: IpAddr) -> Self {
+        let Inet { addr, prefix } = Inet::host(addr);
+        Self { addr, prefix }
+    }
+}
+
+impl std::str::FromStr for MacAddr {
+    type Err = ParseError;
+    /// `08:00:2b:01:02:03`, `08-00-2b-01-02-03`, `0800.2b01.0203` or `08002b010203`, in either
+    /// case, so `08:00:2B:01:02:03` is the same address.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let hex: String = s
+            .trim()
+            .chars()
+            .filter(|c| !matches!(c, ':' | '-' | '.'))
+            .collect();
+        if hex.len() != 12 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(refused("macaddr", s));
+        }
+        let mut bytes = [0u8; 6];
+        for (i, b) in bytes.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16)
+                .map_err(|_| refused("macaddr", s))?;
+        }
+        Ok(Self(bytes))
+    }
+}

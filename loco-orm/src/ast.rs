@@ -63,6 +63,8 @@ pub enum Func {
     Trim,
     Length,
     Abs,
+    /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
+    Round,
     /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
     /// as a number (NULL unless it is a JSON number).
     JsonNumberAt,
@@ -70,8 +72,6 @@ pub enum Func {
     JsonTextAt,
     /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
     JsonBoolAt,
-    /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
-    Round,
     /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
     Date,
     RowNumber,
@@ -90,6 +90,8 @@ pub enum Func {
     SecondsBetween,
     /// A date moved by a whole number of days (D948).
     AddDays(i32),
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
@@ -174,6 +176,12 @@ pub enum Node {
     /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
     /// so a statement printed with `to_sql` still shows the other conditions (D246).
     NoRows,
+    /// A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
+    /// `where("a = ?", v)`). Rendered with the dialect's own placeholders.
+    Fragment {
+        text: String,
+        binds: Vec<Bind>,
+    },
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -830,6 +838,8 @@ pub enum Clause {
     Annotate,
     /// The `WITH` common table expressions.
     With,
+    /// The `optimizer_hints` comment.
+    OptimizerHints,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.

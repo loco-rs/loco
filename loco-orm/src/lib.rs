@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod constraints;
 pub mod crypto;
 pub mod database_url;
 pub mod encryption;
@@ -37,11 +38,18 @@ pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
+pub mod integrity;
 pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
-pub mod pg;
+mod pg_func;
+mod pg_value;
+/// PostgreSQL value types and their operators (D960).
+pub mod pg {
+    pub use crate::pg_func::*;
+    pub use crate::pg_value::*;
+}
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -92,8 +100,9 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
-    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -121,10 +130,10 @@ pub use query::{
     ConvertNil, Part, Writes,
 };
 pub use query::{
-    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
-    Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked, OrNew, Page, Partial,
-    PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
-    Unscope,
+    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
+    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
+    Select, TableAlias, Unscope,
 };
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
@@ -178,7 +187,9 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
-    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
+    pub use crate::pg::{
+        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+    };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;
@@ -226,11 +237,11 @@ pub mod __private {
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
         uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here, Hop, HopScope, Include,
-        InfoInverseOf, Inverse, InverseOf, KeyField, KeyProbe, LinkScope, Load, LoadSet, LoadedRow,
-        Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
-        OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet, ViaKeyed,
-        ViaNone, With,
+        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LinkScope, Load,
+        LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
+        NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet,
+        ViaKeyed, ViaNone, With,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -254,7 +265,7 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
-        ChildCheck, ContextName, Valid, ValidationContext, Validator, CONTEXT,
+        ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};

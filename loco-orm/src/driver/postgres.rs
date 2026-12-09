@@ -29,11 +29,35 @@ pub(super) async fn connect(
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
+    for (name, _) in &config.session_variables {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return Err(Error::Configuration(format!(
+                "session variable name `{name}` must be letters, digits, `_` or `.`"
+            )));
+        }
+    }
+    let variables = config.session_variables.clone();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
         .options(startup);
     PgPoolOptions::new()
+        .after_connect(move |conn, _meta| {
+            let variables = variables.clone();
+            Box::pin(async move {
+                for (name, rhs) in &variables {
+                    let sql = format!("SET {name} TO {rhs}");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *conn)
+                        .await?;
+                }
+                Ok(())
+            })
+        })
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
         .before_acquire(|conn, meta| {
