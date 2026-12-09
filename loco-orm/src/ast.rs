@@ -90,6 +90,8 @@ pub enum Func {
     JsonText,
     /// Whole seconds from the second argument to the first (D947).
     SecondsBetween,
+    /// A date moved by a whole number of days (D948).
+    AddDays(i32),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.

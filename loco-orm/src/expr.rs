@@ -2131,6 +2131,13 @@ pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
     Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
 }
 
+/// A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on
+/// SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. NULL for a NULL argument. The
+/// step of a recursive day series (`Query::recursive_cte`).
+pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null> {
+    Expr::from_node(Node::Func(Func::AddDays(days), vec![expr.into_node()]))
+}
+
 /// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
 /// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
 /// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.

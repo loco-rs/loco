@@ -864,34 +864,42 @@ async fn a22(_db: &Db) -> Value {
     json!({"error": r.unwrap_err().label()})
 }
 
-/// analytics.03 gap_filled_series. GAP(recursive-cte-day-series): the day series is generated in
-/// the application (no typed day arithmetic inside a recursive CTE), then merged with the typed
-/// per-day counts; the output is the same as the SQL `LEFT JOIN` + `COALESCE`.
+/// One row of the generated day series (a recursive CTE shape).
+#[model(table = "day_series", key = none)]
+pub struct DaySeries {
+    pub day: Date,
+}
+
+/// analytics.03 gap_filled_series: a typed recursive CTE generates the days (`add_days`, D948),
+/// LEFT JOINed to the events with the filters in the ON clause; empty days give 0.
 async fn a03(db: &Db) -> Value {
-    let rows: Vec<(Date, i64, i64)> = events_in_r()
-        .filter(Event::name.eq("pageview"))
-        .group_by(date(Event::occurred_at))
-        .select((
-            date(Event::occurred_at),
-            count(),
-            count_distinct(Event::visitor_id),
-        ))
+    let days = Query::<DaySeries>::recursive_cte(
+        select(val(r_start().date_naive())),
+        |d| {
+            d.filter(DaySeries::day.lt(now().date_naive()))
+                .select(add_days(DaySeries::day, 1))
+        },
+    );
+    let rows: Vec<(Date, i64, i64)> = days
+        .left_join_on::<Event, _, _>(
+            date(Event::occurred_at).eq(DaySeries::day)
+                & Event::property_id.eq(1)
+                & Event::is_bot.eq(false)
+                & Event::name.eq("pageview")
+                & Event::occurred_at.ge(r_start())
+                & Event::occurred_at.lt(now()),
+        )
+        .order_by(DaySeries::day)
+        .group_by(DaySeries::day)
+        .select((DaySeries::day, count_of(Event::id), count_distinct(Event::visitor_id)))
         .all(db)
         .await
         .unwrap();
-    let counts: std::collections::HashMap<String, (i64, i64)> = rows
-        .into_iter()
-        .map(|(d, pv, v)| (d.to_string(), (pv, v)))
-        .collect();
-    let mut day = r_start().date_naive();
-    let last = now().date_naive();
-    let mut out = Vec::new();
-    while day <= last {
-        let (pv, v) = counts.get(&day.to_string()).copied().unwrap_or((0, 0));
-        out.push(json!({"day": day.to_string(), "pageviews": pv, "visitors": v}));
-        day = day.succ_opt().unwrap();
-    }
-    Value::Array(out)
+    Value::Array(
+        rows.into_iter()
+            .map(|(d, pv, v)| json!({"day": d.to_string(), "pageviews": pv, "visitors": v}))
+            .collect(),
+    )
 }
 
 /// analytics.04 hourly_buckets: grouped by UTC day and hour (`date_trunc` hour bucket).

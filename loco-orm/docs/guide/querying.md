@@ -7630,3 +7630,32 @@ let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]
 ```
 
 Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
+
+## Generate a day series with a recursive CTE (SA, D948)
+
+A report that shows every day, including days with no rows, needs the days themselves. Build them with a recursive CTE
+over a one-column shape and `add_days`, then LEFT JOIN the facts on the day. Put the fact filters in the ON clause, so a
+day with no matching row stays in the result with zero counts.
+
+```rust
+#[model(table = "days", key = none)]
+pub struct Day {
+    pub day: Date,
+}
+
+let days = Query::<Day>::recursive_cte(select(val(first)), |days| {
+    days.filter(Day::day.lt(last)).select(add_days(Day::day, 1))
+});
+let rows: Vec<(Date, i64, i64)> = days
+    .left_join_on::<Hit, _, _>(date(Hit::at).eq(Day::day))
+    .order_by(Day::day)
+    .group_by(Day::day)
+    .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
+    .all(db)
+    .await?;
+```
+
+`select(expr)` is a table-less `SELECT` used as the base case. `add_days(date, n)` moves a date by a whole number of days
+(negative moves back): `date(x, '+1 day')` on SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. Use
+`count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
+before `group_by`.

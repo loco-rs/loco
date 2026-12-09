@@ -1206,6 +1206,24 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         }
         return Ok(());
     }
+    if let Func::AddDays(days) = func {
+        let Some(date) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("date(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(", '{days:+} day')"));
+            }
+            Dialect::Postgres => {
+                out.push("CAST(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(" + INTERVAL '{days} day' AS DATE)"));
+            }
+        }
+        return Ok(());
+    }
     if func == Func::SecondsBetween {
         let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
             return Err(missing());
@@ -1307,7 +1325,8 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::DateTrunc(_)
         | Func::JsonText
         | Func::DaysBetween
-        | Func::SecondsBetween => {
+        | Func::SecondsBetween
+        | Func::AddDays(_) => {
             unreachable!("rendered above")
         }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
