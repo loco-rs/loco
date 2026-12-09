@@ -1922,3 +1922,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
 | D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
+| D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
+| D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
+| D905 | CM | `JsonPath::bool_at` (JSON boolean at a path; NULL unless `true`/`false`; SQLite json_type guard, PG jsonb_typeof boolean); cms.09 featured flag; test cm_json_bool on SQLite+PG | decisions/D905.md |
+| D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |

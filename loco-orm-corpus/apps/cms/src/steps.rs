@@ -1014,9 +1014,9 @@ async fn s43(db: &Db) -> Value {
             let moved = relocate(tx, 2, None, Some("about-us"), None).await?;
             let mut repointed = 0u64;
             for m in &moved {
-                repointed += Redirect::filter(Redirect::to_path.eq(m.old.as_str()))
+                repointed += Redirect::filter(Redirect::to_path.eq(m.old.clone()))
                     .change()
-                    .to_path(m.new.as_str())
+                    .to_path(m.new.clone())
                     .updated_at(now())
                     .update_all(tx)
                     .await?;
