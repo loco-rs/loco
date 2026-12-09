@@ -1,0 +1,13 @@
+   Compiling rust_decimal v1.43.0
+   Compiling chrono v0.4.45
+   Compiling base64 v0.22.1
+   Compiling aho-corasick v1.1.5
+error: failed to build archive at `/home/user/wt96/target/debug/deps/libchrono-4e503e8279a01721.rlib`: No space left on device (os error 28)
+
+error: could not compile `chrono` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not compile `aho-corasick` (lib)
+
+Caused by:
+  process didn't exit successfully: `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name aho_corasick --edition=2021 /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/aho-corasick-1.1.5/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --cfg 'feature="perf-literal"' --cfg 'feature="std"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "logging", "perf-literal", "std"))' -C metadata=4ab24723069ab750 -C extra-filename=-4c2622e1ad826281 --out-dir /home/user/wt96/target/debug/deps -C strip=debuginfo -L dependency=/home/user/wt96/target/debug/deps --extern memchr=/home/user/wt96/target/debug/deps/libmemchr-640419478aa39927.rmeta --cap-lints allow -C link-arg=-fuse-ld=lld` (exit status: 101)

@@ -1,0 +1,236 @@
+   Compiling stable_deref_trait v1.2.1
+   Compiling zerofrom v0.1.8
+   Compiling libc v0.2.191
+   Compiling yoke v0.8.4
+   Compiling typenum v1.20.1
+   Compiling hybrid-array v0.4.15
+   Compiling zerovec v0.11.9
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.230
+   Compiling crypto-common v0.2.2
+   Compiling tinystr v0.8.5
+   Compiling utf_types v1.0.0
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling smallvec v1.16.6
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling num-traits v0.2.19
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling futures-core v0.3.34
+   Compiling cmov v0.5.4
+   Compiling pin-project-lite v0.2.19
+   Compiling icu_provider v2.4.0
+   Compiling ctutils v0.4.9
+   Compiling icu_collections v2.4.0
+   Compiling block-buffer v0.12.2
+   Compiling const-oid v0.10.3
+   Compiling rand_core v0.10.1
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling digest v0.11.3
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling futures-sink v0.3.34
+   Compiling memchr v2.8.4
+   Compiling icu_properties v2.4.0
+   Compiling serde v1.0.230
+   Compiling icu_normalizer v2.4.0
+   Compiling getrandom v0.4.4
+   Compiling equivalent v1.0.3
+   Compiling cpufeatures v0.3.1
+   Compiling idna_adapter v1.2.2
+   Compiling zmij v1.0.23
+   Compiling parking_lot_core v0.9.12
+   Compiling num-integer v0.1.47
+   Compiling mio v1.2.5
+   Compiling socket2 v0.6.5
+   Compiling bytes v1.12.2
+   Compiling foldhash v0.2.0
+   Compiling percent-encoding v2.3.2
+   Compiling rust_decimal v1.43.0
+   Compiling allocator-api2 v0.2.22
+   Compiling itoa v1.0.19
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling once_cell v1.21.4
+   Compiling slab v0.4.12
+   Compiling tracing-core v0.1.36
+   Compiling futures-util v0.3.34
+   Compiling serde_json v1.0.157
+   Compiling hashbrown v0.16.1
+   Compiling form_urlencoded v1.2.3
+   Compiling tokio v1.54.1
+   Compiling num-bigint v0.4.8
+   Compiling parking_lot v0.12.5
+   Compiling idna v1.1.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling libm v0.2.16
+   Compiling iana-time-zone v0.1.65
+   Compiling arrayvec v0.7.9
+   Compiling parking v2.2.1
+   Compiling crc-catalog v2.5.0
+   Compiling hashbrown v0.17.2
+   Compiling log v0.4.35
+   Compiling tracing v0.1.44
+   Compiling indexmap v2.14.2
+   Compiling tokio-stream v0.1.19
+   Compiling crc v3.4.0
+   Compiling event-listener v5.4.2
+   Compiling chrono v0.4.45
+   Compiling thiserror v2.0.21
+   Compiling bigdecimal v0.4.11
+   Compiling crossbeam-queue v0.3.14
+   Compiling url v2.5.9
+   Compiling futures-intrusive v0.5.0
+   Compiling hashlink v0.11.1
+   Compiling sha2 v0.11.3
+   Compiling uuid v1.29.3
+   Compiling byteorder v1.5.1
+   Compiling base64 v0.22.1
+   Compiling either v1.19.0
+   Compiling tinyvec v1.13.3
+   Compiling sqlx-core v0.9.1
+   Compiling unicode-normalization v0.1.26
+   Compiling chacha20 v0.10.2
+   Compiling futures-channel v0.3.34
+   Compiling hmac v0.13.0
+   Compiling spin v0.9.9
+   Compiling atoi v2.0.0
+   Compiling inout v0.2.6
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling stringprep v0.1.5
+   Compiling cipher v0.5.2
+   Compiling flume v0.12.0
+   Compiling hkdf v0.13.0
+   Compiling rand v0.10.5
+   Compiling libsqlite3-sys v0.40.0
+   Compiling futures-executor v0.3.34
+   Compiling md-5 v0.11.0
+   Compiling whoami v2.1.3
+   Compiling hex v0.4.3
+   Compiling bitflags v2.13.2
+   Compiling dotenvy v0.15.7
+   Compiling winnow v1.0.5
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx-sqlite v0.9.1
+   Compiling blowfish v0.10.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling subtle v2.6.1
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling base64 v0.23.1
+   Compiling bcrypt v0.19.3
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling sqlx v0.9.1
+   Compiling target-tuple v1.0.2
+warning: unused variable: `record_check_in`
+    --> loco-orm-macros/src/lib.rs:7955:14
+     |
+7955 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> loco-orm-macros/src/lib.rs:7955:31
+     |
+7955 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:8978:37
+     |
+8978 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros` to apply 3 suggestions)
+   Compiling glob v0.3.4
+   Compiling termcolor v1.4.1
+   Compiling trybuild v1.0.126
+   Compiling loco-orm v0.1.0 (/home/user/wt96/loco-orm)
+warning: unused import: `decode_row`
+ --> loco-orm/src/query/compose.rs:6:13
+  |
+6 | use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `SqlType`
+  --> loco-orm/src/write/counters.rs:15:39
+   |
+15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+   |                                       ^^^^^^^
+
+warning: type `ContextSlot` is more private than the item `Hooks::tag`
+   --> loco-orm/src/exec/instrument.rs:223:5
+    |
+223 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+    |
+note: but type `ContextSlot` is only usable at visibility `pub(crate)`
+   --> loco-orm/src/query_logs.rs:376:1
+    |
+376 | pub(crate) struct ContextSlot {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: function `redundant_wrapper` is never used
+  --> loco-orm/src/render/select.rs:29:15
+   |
+29 | pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
+   |               ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `merge` is never used
+   --> loco-orm/src/load.rs:483:8
+    |
+470 | impl HopScope {
+    | ------------- method in this implementation
+...
+483 |     fn merge(&mut self, other: Self) {
+    |        ^^^^^
+
+warning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+   --> loco-orm/src/load.rs:367:5
+    |
+346 | #[derive(Clone, Debug, PartialEq)]
+    |                        --------- in this derive macro expansion
+...
+367 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: the address of the same function can vary between different codegen units
+    = note: furthermore, different functions could have the same address after being merged together
+    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+
+warning: `loco-orm` (lib test) generated 6 warnings (6 duplicates)
+warning: `loco-orm` (lib) generated 6 warnings (run `cargo fix --lib -p loco-orm` to apply 2 suggestions)
+warning: field `p2` is never read
+   --> loco-orm/tests/a1_features.rs:374:5
+    |
+370 | struct Seed {
+    |        ---- field in this struct
+...
+374 |     p2: Post,
+    |     ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "a1_features") generated 1 warning
+rustc-LLVM ERROerror: linking with `cc` failed: exit status: 1
+  |
+  = note:  "cc" "-m64" "/home/user/wt96/target/debug/deps/rustcgb9Rzp/symbols.o" "<17 object files omitted>" "-Wl,--as-needed" "-Wl,-Bstatic" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libtest-*,libgetopts-*,librustc_std_workspace_std-*}.rlib" "/home/user/wt96/target/debug/deps/{libloco_orm-e4e81c271daf0644,libbcrypt-12fae1d317241d19,libsubtle-69081187cf2ffad2,libblowfish-6975df5890b3c109,libcipher-d4030a86bf85ca6b,libinout-05640ab158586cf0,libbase64-e9a0a2ea2006aaef,libsqlx-4abd6ae0fd315fae,libsqlx_sqlite-e2b08b4f2e4f3c18,libfutures_executor-54d234fcb4f5214b,libflume-93a9afed17bf870d,libspin-872cda9f9b2b9092,libfutures_intrusive-4b9b1e63ab8932cb,libparking_lot-94ede636f707becb,libparking_lot_core-f4ebe09e99f38be9,liblock_api-2d04234fca734059,libscopeguard-5af876568db9314d,liblibsqlite3_sys-70a6e4f91f998954,libsqlx_postgres-eacfc25173b391fb,libwhoami-637ecfa98d999d12,libhex-db2f4ed2a75a190c,libbitflags-0fa22fd734075505,libmd5-f080a4260e547540,libbyteorder-56c62d4094f761a7,libatoi-0470d763ae9f336f,libfutures_channel-d2222095551bfe62,librand-9c7d7a7857cb8b37,libchacha20-ebebeb37a9cbac99,libstringprep-718e597e9cc94bc1,libunicode_properties-83254c05fc29dc9a,libunicode_normalization-a99170f0e5aede19,libtinyvec-32a6fe2d87677a35,libunicode_bidi-2108d63958eb022e,libhkdf-d670b2ca64415c87,libhmac-5206d0c61eafde4a,libsqlx_core-fc275b6ba526029d,libthiserror-9e27eef6239417b8,libindexmap-d90dacbbc044c9e4,libhashbrown-d353d1a5885f4912,libbase64-cf829683f6387234,libsha2-40c7aeaac637e4dd,libcpufeatures-399c1e8d911dc9f5,libdigest-b0b4e7c18254fe18,libctutils-ee9adb5ced8015a0,libcmov-3dd268401d757cd8,libconst_oid-7b43d965f9477d54,libcrypto_common-54f93dcd32d566fc,libblock_buffer-63ce640629f17e84,libhybrid_array-d20b2d314b59ae3b,libtypenum-b0e945ae7344eef0,libtokio-a306c0de52fa3918,libsocket2-33bb60e33f2f43b0,libmio-9410e1e88f52ad6d,libbytes-82d0fe04d7bd60d9,libhashlink-f6fafbca1fa1976f,libhashbrown-a637283d32951e42,libequivalent-f5838fea7b89ec56,liballocator_api2-1cdc98f9745cf30b,libfoldhash-2a728e3e9ab1bac6,librust_decimal-0c3016a823dc7ac7,libarrayvec-e604918748f6cd84,libbigdecimal-966953ba17874ba2,liblibm-5d5fb240c14b7e23,libnum_bigint-cfe56fe4ec97969d,libnum_integer-4a4fd2ed9934b3da,libuuid-dc712280c2534fab,libgetrandom-15efaf7194fe145b,liblibc-09ddc8baf9f8f65c,librand_core-778c50b665b09900,libcfg_if-599d5d7e7434716d,libserde_json-efabc3e9ebb19a86,libitoa-aca1d774f0aec13d,libzmij-151602e0de96bcd6,liburl-5fef2566acdf48ed,libidna-313bcf05849a14cd,libidna_adapter-4435ba6822023982,libicu_properties-542e7405546332c5,libicu_properties_data-e83527cef7ed415f,libicu_normalizer-02b7094e28f91eb8,libsmallvec-41510d9e912b0135,libicu_normalizer_data-4331f9748187f4f0,libicu_collections-04035280edff85bf,libutf8_iter-a20e000369da3c07,libutf_types-ed8738452775860c,libpotential_utf-aff23a052eded262,libicu_provider-4c38c02f3ca28956,libicu_locale_core-a857f98bdeadc064,libtinystr-8736faab7f2f9fcf,liblitemap-f5e54648e4a16ff8,libwriteable-e8d5de3d81c20ea7,libzerovec-f60fd3d5faa401be,libzerotrie-e24495b7539199bb,libyoke-9f77525347128255,libstable_deref_trait-21c546726196f1ea,libzerofrom-d7a2268f2b5262db,libform_urlencoded-354405e888a0e238,libpercent_encoding-2c290cfc980fba83,libtracing-56f34588088bc75e,liblog-294647a70c9240a7,libtracing_core-91df95c763f11883,libonce_cell-2ddee9d069f850e8,libcrossbeam_queue-beaa4a54da119477,libcrossbeam_utils-c0fe3a849dbe3c69,libeither-8af8a575a00256d1,libevent_listener-c1efcc82f2d37e64,libparking-618f1cfef25f1d9a,libfutures_util-da203a376efb9b17,libmemchr-640419478aa39927,libfutures_io-ecc018153e714710,libslab-e492ebd56e9ba878,libpin_project_lite-1c8d29b88e15a3ee,libfutures_sink-36f843dda3e209de,libfutures_task-d46894d169c295dc,libfutures_core-4ee78164fd51f9e6,libchrono-ecb1531eddb40834,libiana_time_zone-24cabbb083bf6805,libnum_traits-5c43314de2d1cc76,libserde-3d8a55353d1270e3,libserde_core-100199f25675426b}.rlib" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libstd-*,libpanic_unwind-*,libobject-*,libmemchr-*,libaddr2line-*,libgimli-*,libcfg_if-*,librustc_demangle-*,libstd_detect-*,libhashbrown-*,librustc_std_workspace_alloc-*,libminiz_oxide-*,libadler2-*,libunwind-*,liblibc-*,librustc_std_workspace_core-*,liballoc-*,libcore-*,libcompiler_builtins-*}.rlib" "-Wl,-Bdynamic" "-lgcc_s" "-lutil" "-lrt" "-lpthread" "-lm" "-ldl" "-lc" "-L" "/home/user/wt96/target/debug/deps/rustcgb9Rzp/raw-dylibs" "-B<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld" "-fuse-ld=lld" "-Wl,--eh-frame-hdr" "-Wl,-z,noexecstack" "-L" "/home/user/wt96/target/debug/build/libsqlite3-sys-0df84876507a59a8/out" "-L" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib" "-o" "/home/user/wt96/target/debug/deps/rr_features-c166b9fa56b66856" "-Wl,--gc-sections" "-pie" "-Wl,-z,relro,-z,now" "-Wl,--strip-debug" "-nodefaultlibs" "-fuse-ld=lld"
+  = note: some arguments are omitted. use `--verbose` to show all linker arguments
+  = note: PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and instructions to reproduce the bug.
+          LLVM ERROR: IO failure on output stream: No space left on device
+          collect2: error: ld returned 1 exit status
+          
+
+error: could not compile `loco-orm` (test "rr_features") due to 1 previous error
