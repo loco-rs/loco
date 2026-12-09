@@ -1,6 +1,6 @@
 {
- "verify": 90,
- "asof": "2026-12-09 01:35 UTC: verify 90 green (SR coded/serializable, QR batch 2 merged); AG GREEN queued for 91; QR, SR, AH, BE, IN verifying",
+ "verify": 91,
+ "asof": "2026-12-09 02:05 UTC: verify 91 green (AG batch 3 merged); QR GREEN queued for 92; SR, AH, BE, AG, IN verifying",
  "hist": [
   [
    16,
@@ -351,6 +351,11 @@
    90,
    4702,
    4856
+  ],
+  [
+   91,
+   4707,
+   4861
   ]
  ],
  "units": [
@@ -417,7 +422,7 @@
   [
    "AG",
    "Association writes (D392)",
-   "Batch 3 GREEN, queued for v91; next: unjudged rows"
+   "Batch 3 merged (v91); batch 4 accepted, verifying"
   ],
   [
    "AH",
@@ -427,7 +432,7 @@
   [
    "QR",
    "Relation and query (D394)",
-   "Batch 2 merged (v90); addendum 3 accepted, verifying"
+   "Addendum 3 GREEN, queued for v92; next: custom-attribute-type"
   ],
   [
    "BE",
@@ -453,7 +458,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,702/5,005 SQLite, 4,856/5,168 Postgres (98% target)",
+   "4,707/5,005 SQLite, 4,861/5,168 Postgres (98% target)",
    "not met"
   ],
   [
