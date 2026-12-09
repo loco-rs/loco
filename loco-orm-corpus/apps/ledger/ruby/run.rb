@@ -15,7 +15,6 @@ IS_PG = DIALECT == :postgres
 
 class Book < ActiveRecord::Base; end
 class Account < ActiveRecord::Base
-  self.locking_column = nil
 end
 class Period < ActiveRecord::Base; end
 class Journal < ActiveRecord::Base; end
@@ -432,6 +431,20 @@ STEPS["G29"] = lambda do
   refs = due.pluck(:reference).sort
   n = due.update_all(status: "expired")
   { expired: n, references: refs }
+end
+
+STEPS["G30"] = lambda do
+  book = book_id("acme-us")
+  copies = [Account.find_by!(book_id: book, code: "5100"), Account.find_by!(book_id: book, code: "5100")]
+  copies.map do |copy|
+    outcome = begin
+      copy.update!(name: "Cost centre A (North)")
+      "updated"
+    rescue ActiveRecord::StaleObjectError
+      { error: "stale" }
+    end
+    { outcome: outcome, name: Account.find_by!(book_id: book, code: "5100").name }
+  end
 end
 
 STEPS.each do |id, f|

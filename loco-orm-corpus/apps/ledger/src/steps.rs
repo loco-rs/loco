@@ -44,6 +44,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("G27", |db| Box::pin(g27(db))),
     ("G28", |db| Box::pin(g28(db))),
     ("G29", |db| Box::pin(g29(db))),
+    ("G30", |db| Box::pin(g30(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -902,4 +903,28 @@ async fn g29(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"expired": n, "references": refs})
+}
+
+/// G30 rename_account_optimistic: two copies read at version 0; the second write is stale.
+async fn g30(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let find = || Account::filter(Account::book_id.eq(book) & Account::code.eq("5100"));
+    let first = find().first(db).await.unwrap().unwrap();
+    let second = find().first(db).await.unwrap().unwrap();
+    let mut out = Vec::new();
+    for copy in [first, second] {
+        let outcome = match copy
+            .change()
+            .name("Cost centre A (North)".to_string())
+            .update(db)
+            .await
+        {
+            Ok(_) => json!("updated"),
+            Err(Error::Stale { .. }) => json!({"error": "stale"}),
+            Err(e) => panic!("{e}"),
+        };
+        let name = find().first(db).await.unwrap().unwrap().name;
+        out.push(json!({"outcome": outcome, "name": name}));
+    }
+    Value::Array(out)
 }
