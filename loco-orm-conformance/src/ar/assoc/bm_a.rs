@@ -423,6 +423,14 @@ crate::ser_model!(ReadonlyTitlePostWithAbstractParent);
 pub struct BmComputer {
     pub id: Id<BmComputer>,
     pub system: Option<String>,
+    pub developer: i32,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i32,
+    pub timezone: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(none)]
+    pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(BmComputer);
 

@@ -26,7 +26,7 @@ use serde::Deserialize;
 use super::assoc::{
     habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
 };
-use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget};
+use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget, Sized};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::load::Hop;
@@ -221,6 +221,24 @@ where
                 .map(Some)
                 .map_err(D::Error::custom)
         }
+        // A composite key arrives as a list (`["1", "2"]` from a form): each element is coerced the
+        // way a scalar key is, so the strings land on the key's own column types.
+        Some(Value::Array(items)) => {
+            let items = items
+                .into_iter()
+                .map(|item| match item {
+                    Value::String(text) => text
+                        .trim()
+                        .parse::<i64>()
+                        .map(Value::from)
+                        .unwrap_or(Value::String(text)),
+                    other => other,
+                })
+                .collect();
+            serde_json::from_value::<T>(Value::Array(items))
+                .map(Some)
+                .map_err(D::Error::custom)
+        }
         Some(other) => serde_json::from_value::<T>(other)
             .map(Some)
             .map_err(D::Error::custom),
@@ -391,13 +409,22 @@ where
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(
-                <R::Target as Model>::TABLE,
-                <R::Target as Keyed>::KEY_COLUMN,
-            )),
-            list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
-            negated: false,
+        ast.and_filter(if <R::Target as Keyed>::KEY_COLUMNS.len() == 1 {
+            Node::In {
+                expr: Box::new(Node::column(
+                    <R::Target as Model>::TABLE,
+                    <R::Target as Keyed>::KEY_COLUMNS[0],
+                )),
+                list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
+                negated: false,
+            }
+        } else {
+            // A composite key: `(a = ? AND b = ?) OR (..)`, the text Rails writes.
+            crate::load::balanced_or(
+                ids.iter()
+                    .map(|b| crate::model::key_filter_bind::<R::Target>(b.clone()))
+                    .collect(),
+            )
         });
         fetch_models::<R::Target, E>(ast, db).await
     }
@@ -563,13 +590,7 @@ where
         let parent_ast = || {
             fk.as_ref().map(|key| {
                 let mut ast = crate::query::Query::<R::Target>::new().into_ast();
-                ast.and_filter(
-                    Node::column(
-                        <R::Target as Model>::TABLE,
-                        <R::Target as Keyed>::KEY_COLUMN,
-                    )
-                    .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
-                );
+                ast.and_filter(crate::model::key_filter_bind::<R::Target>(key.to_bind()));
                 ast
             })
         };
@@ -643,6 +664,36 @@ where
 {
     fn __reads(&self) -> bool {
         true
+    }
+
+    /// `size(..)` over the entries: one that is marked for destruction does not count.
+    fn __sizes(&self, out: &mut Vec<Sized>) {
+        if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
+            out.extend(
+                self.drafts
+                    .iter()
+                    .map(|d| (R::NAME, R::SIZE_MIN, R::SIZE_MAX, !d.marked)),
+            );
+        }
+    }
+
+    /// For a stored owner: the rows the table holds, and the entries that name one of them.
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        if R::KIND == "belongs_to" || (R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none()) {
+            return Ok(());
+        }
+        let Some(key) = R::source_key(owner) else {
+            return Ok(());
+        };
+        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
+        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        Ok(())
     }
 
     fn __precheck(&self) -> Result<()> {

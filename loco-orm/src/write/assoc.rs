@@ -95,6 +95,36 @@ impl<M: Model> Built<M> {
             .and_then(|(_, bind)| <C::Type as SqlType>::from_bind(bind))
     }
 
+    /// The value the unsaved row reads for the column, as Rails reads an attribute of a record
+    /// from `new`: the value the shape sets, else, for a `NOT NULL` column the database
+    /// defaults (`#[column(default)]`), the zero of its type (`0`, `0.0`, `false`, `""`); else
+    /// `None`. The schema's literal default is not carried, so a non-zero default reads `None`
+    /// here until the row is inserted.
+    #[must_use]
+    pub fn read<C: crate::model::Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        if let Some(set) = self.get(column) {
+            return Some(set);
+        }
+        if self.values.iter().any(|(name, _)| *name == C::NAME) {
+            return None;
+        }
+        let info = M::COLUMNS.iter().find(|c| c.name == C::NAME)?;
+        if info.nullable || !info.has_default {
+            return None;
+        }
+        let zero = match <C::Type as SqlType>::LOGICAL {
+            crate::types::LogicalType::Bool => Bind::Bool(false),
+            crate::types::LogicalType::SmallInt => Bind::I16(0),
+            crate::types::LogicalType::Integer => Bind::I32(0),
+            crate::types::LogicalType::BigInt => Bind::I64(0),
+            crate::types::LogicalType::Real => Bind::F32(0.0),
+            crate::types::LogicalType::Double => Bind::F64(0.0),
+            crate::types::LogicalType::Text => Bind::Text(String::new()),
+            _ => return None,
+        };
+        <C::Type as SqlType>::from_bind(&zero)
+    }
+
     /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
     /// new record); rules that need a query (`unique`) are not run.
     ///

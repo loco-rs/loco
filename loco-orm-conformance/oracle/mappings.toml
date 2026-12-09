@@ -72,6 +72,8 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::SubclassNotFound" = "Error::Decode"
 "ArgumentError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
+# D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
+"OopsError" = "Error::Configuration"
 # An anonymous `Class.new(StandardError)` raised by the test itself (recorded as a null class).
 "" = "Error::Configuration"
 "ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"

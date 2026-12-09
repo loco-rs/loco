@@ -2522,6 +2522,13 @@ let cat: Cat = rex.becomes()?;                               // keeps kind = 'Do
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
+`(Dog, Cat)` (Rails `cat.kind_change`).
+
+A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
+(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
@@ -3256,6 +3263,9 @@ pub struct Topic { /* .. */ }
 
 // Topic.reset_counters(id, :replies, :unique_replies, touch: true)
 Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+
+// Topic.counter_cache_column?("replies_count")
+Topic::counter_cache_columns().contains(&"replies_count");
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
@@ -6549,6 +6559,20 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 159. Reading a built row (`Built::read`, CW, D459)
+
+```rust,ignore
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
+```
+
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 

@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{Clause, Query};
+use super::{Clause, Query, Select};
 use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
@@ -232,6 +232,10 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     if other.offset.is_some() {
         ast.offset = other.offset;
+    }
+    // Rails `readonly!(other.readonly_value) unless other.readonly_value.nil?`.
+    if other.readonly.is_some() {
+        ast.readonly = other.readonly;
     }
     ast.distinct |= other.distinct;
     ast.skip_cache |= other.skip_cache;
@@ -479,5 +483,23 @@ impl<M: Model, S, L> Query<M, S, L> {
         combine_checked(self, &other.ast, "or", |ast, other| {
             or_into(ast, other);
         })
+    }
+}
+
+impl<S, T: 'static> Select<S, T> {
+    /// Merge another projection into this one (Rails `posts.merge(comments.select(:body))`,
+    /// D458): `other`'s conditions, joins and order are merged as [`Query::merge`] does, and its
+    /// select list is appended to this one. A row is the pair of both projections' rows.
+    pub fn merge_select<S2, T2: 'static>(mut self, other: Select<S2, T2>) -> Select<S, (T, T2)> {
+        let mut other_ast = other.ast;
+        let columns = std::mem::take(&mut other_ast.columns);
+        merge_ast(&mut self.ast, other_ast);
+        self.ast.columns.extend(columns);
+        let (left, right) = (self.decode, other.decode);
+        Select {
+            ast: self.ast,
+            decode: std::sync::Arc::new(move |row, index| Ok((left(row, index)?, right(row, index)?))),
+            _marker: PhantomData,
+        }
     }
 }
