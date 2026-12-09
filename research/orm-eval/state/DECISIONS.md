@@ -1748,3 +1748,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D683 | EA | 88 PG type rows -> deferred(oracle-trace); ar/encryption triage: 211 deferred(encryption), 8 na | decisions/D683.md |
 | D684 | EA | connection/adapter slice 1 triage: adapter, prevent_writes, pool, selector, database_configurations (286 rows) | decisions/D684.md |
 | D685 | EA | connection/adapter slice 2 triage: connection_adapters/*, sqlite3 adapter/rake/prevent_writes (296 rows) | decisions/D685.md |
+| D686 | EA | connection/adapter slice 3 triage: PG adapter/rake/schema/connection + MySQL family na(R15) (443 rows) | decisions/D686.md |
