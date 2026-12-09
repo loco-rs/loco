@@ -590,7 +590,7 @@ area = "persistence"
 ruby = "test_build"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D93"
 
 [[test]]
@@ -600,7 +600,7 @@ area = "persistence"
 ruby = "test_build_many"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D93"
 
 [[test]]
