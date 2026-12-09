@@ -208,6 +208,10 @@ pub trait ThroughJoin: Relation {
     type Via;
     /// The join model.
     type Join: Joined;
+    /// The relation that leads to the join model (`has_many :pet_treasures`): its add
+    /// callbacks run on the join row a through attach writes (D460).
+    #[doc(hidden)]
+    type JoinRel: Relation<Source = Self::Source, Target = Self::Join>;
     /// The name of the relation that leads to the join model (`categorizations`).
     #[doc(hidden)]
     const JOIN_NAME: &'static str;
@@ -598,7 +602,20 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(with_scope_defaults::<R>(values))
+        let values = with_scope_defaults::<R>(values);
+        run_after_build::<R::Target>(&values);
+        Built::new(values)
+    }
+
+    /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
+    /// (`post.comments.build`): the callbacks see the record as new, nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let built = self.build(new);
+        let mut values = built.values.clone();
+        super::scope_defaults::<R::Target>(&mut values);
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(built)
     }
 
     /// Insert a child of this owner (`post.comments.create(..)`): the shape plus the key.
@@ -1042,7 +1059,9 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(with_scope_defaults::<R>(values))
+        let values = with_scope_defaults::<R>(values);
+        run_after_build::<R::Target>(&values);
+        Built::new(values)
     }
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
@@ -1580,6 +1599,23 @@ where
         R::source_key(self.owner).expect("an owner has a key")
     }
 
+    /// A create shape for the target (`post.people.build`) with the relation's `before_add` /
+    /// `after_add` callbacks run on it as a new record; nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let values = new.__partial();
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(Built::new(values))
+    }
+
+    /// Drop a record [`build_added`](Self::build_added) shaped (`post.people = [..]` replacing
+    /// an unsaved member): the relation's `before_remove` / `after_remove` run on it as a new
+    /// record; nothing is written (D460).
+    pub fn discard_built(&self, built: &Built<R::Target>) -> Result<()> {
+        super::graph::before_remove::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(built.values())))?;
+        super::graph::after_remove::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(built.values())))
+    }
+
     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
     /// the target.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
@@ -1603,7 +1639,9 @@ where
             super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?);
-            insert_in::<R::Join, E>(join, db).await?;
+            super::graph::before_add::<R::JoinRel>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&join)))?;
+            insert_in::<R::Join, E>(join.clone(), db).await?;
+            super::graph::after_add::<R::JoinRel>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&join)))?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
         }
@@ -1648,11 +1686,13 @@ where
         {
             super::graph::before_add::<R>(owner, super::graph::Member::Stored(target))?;
             super::scope_defaults::<R::Join>(&mut values);
-            let joined = insert_in::<R::Join, E>(values, db).await?;
+            super::graph::before_add::<R::JoinRel>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            let joined = insert_in::<R::Join, E>(values.clone(), db).await?;
+            super::graph::after_add::<R::JoinRel>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
             Ok(joined)
         }
-        if R::AFTER_ADD.is_empty() {
+        if R::AFTER_ADD.is_empty() && <R::JoinRel as Relation>::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, target, values, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, target, values)
@@ -2552,6 +2592,16 @@ where
         R::source_key(self.owner).expect("an owner has a key")
     }
 
+    /// A create shape for the target (`project.developers.build`) with the collection's
+    /// `before_add` / `after_add` callbacks run on it as a new record; nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let mut values = new.__partial();
+        extend_missing(&mut values, related_query::<R>(&self.key()).scope_for_create().into_values());
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(Built::new(values))
+    }
+
     /// Insert the target (`developer.projects.create(..)`) and the join row that links it.
     /// The relation's scope conditions that are equalities (`-> { where(title: "x") }`) fill
     /// the columns `new` leaves out, as Rails' `build` does.
@@ -2958,5 +3008,12 @@ fn key_text(bind: &crate::types::Bind) -> String {
         Bind::Text(v) => v.clone(),
         Bind::Uuid(v) => v.to_string(),
         other => format!("{other:?}"),
+    }
+}
+
+/// The target's `after_build` callbacks, once the owner's key is set on its values.
+fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
+    if let Some(chain) = M::__chain() {
+        chain.__built(values);
     }
 }

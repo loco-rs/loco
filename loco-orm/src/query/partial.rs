@@ -129,10 +129,9 @@ partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7), (C8, v8));
 
-fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row) -> Result<Partial<M>> {
+fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row, index: &mut usize) -> Result<Partial<M>> {
     let mut cells = Vec::new();
-    let mut index = 0;
-    P::decode(row, &mut index, &mut cells)?;
+    P::decode(row, index, &mut cells)?;
     Ok(Partial {
         cells,
         _marker: PhantomData,
@@ -153,7 +152,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_partial::<M, P>,
+            decode: {
+                let f: fn(&Row, &mut usize) -> Result<Partial<M>> = decode_partial::<M, P>;
+                std::sync::Arc::new(f)
+            },
             _marker: PhantomData,
         }
     }

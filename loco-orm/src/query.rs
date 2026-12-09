@@ -1073,7 +1073,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -1950,7 +1950,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
     for column in first.from_cols() {
         match owner.iter().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
-            _ => return Query::<R::Target>::new().none(),
+            _ => return unowned_related_query::<R>(&hops, owner),
         }
     }
     let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
@@ -1960,6 +1960,52 @@ pub(crate) fn related_query_of_values<R: Relation>(
         Some(key) => related_query_over::<R>(&key, &hops),
         None => Query::<R::Target>::new().none(),
     }
+}
+
+/// The relation of an owner that has no key yet (Rails `Car.new.tires`): the link's column
+/// `IS NULL` and `1=0`, so it reads nothing and `to_sql` shows what Rails shows. A composite link
+/// binds the columns the draft sets and `IS NULL`s the others (`author_id = 1 AND book_id IS NULL`).
+fn unowned_related_query<R: Relation>(
+    hops: &[crate::load::Hop],
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return Query::<R::Target>::new().none();
+    }
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
+    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+    ast.joins = chain.joins;
+    ast.pending = chain.pending;
+    let names = hops.first().map(|hop| hop.from_cols()).unwrap_or_default();
+    let items = match first {
+        Node::Row(items) if items.len() == names.len() => items,
+        Node::Row(_) => return Query::<R::Target>::new().none(),
+        one => vec![one],
+    };
+    let key_terms = items.into_iter().enumerate().map(|(at, item)| {
+        match names.get(at).and_then(|n| owner.iter().find(|(name, _)| name == n)) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => {
+                item.binary(BinOp::Eq, Node::Bind(bind.clone()))
+            }
+            _ => Node::IsNull(Box::new(item)),
+        }
+    });
+    if let Some(key) = key_terms.reduce(Node::and) {
+        ast.and_filter(key);
+    }
+    if let Some(scopes) = chain.filter {
+        ast.and_filter(scopes);
+    }
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+    .none()
 }
 
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
@@ -2041,7 +2087,7 @@ fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> R
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
-    type Output;
+    type Output: 'static;
     #[doc(hidden)]
     fn nodes(self, out: &mut Vec<Node>);
     #[doc(hidden)]
@@ -2116,9 +2162,13 @@ macro_rules! projection_tuples {
 
 projection_tuples!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8), (P9, I9), (P10, I10), (P11, I11), (P12, I12), (P13, I13), (P14, I14), (P15, I15), (P16, I16));
 
-fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
-    let mut index = 0;
-    P::decode(row, &mut index)
+fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
+    let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
+    std::sync::Arc::new(f)
+}
+
+fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
+    P::decode(row, index)
 }
 
 /// A grouped query waiting for its projection.
@@ -2220,16 +2270,19 @@ impl<S, M> Grouped<S, M> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
 }
 
+/// How a [`Select`] reads one row.
+pub(crate) type DecodeFn<T> = std::sync::Arc<dyn Fn(&Row, &mut usize) -> Result<T> + Send + Sync>;
+
 /// A query returning typed rows that are not whole records.
 pub struct Select<S, T> {
     ast: SelectAst,
-    decode: fn(&Row) -> Result<T>,
+    decode: DecodeFn<T>,
     _marker: PhantomData<fn() -> S>,
 }
 
@@ -2237,7 +2290,7 @@ impl<S, T> Clone for Select<S, T> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
-            decode: self.decode,
+            decode: self.decode.clone(),
             _marker: PhantomData,
         }
     }
@@ -2259,7 +2312,7 @@ impl<S, T> Select<S, T> {
         }
         Select {
             ast,
-            decode: decode_row::<S, I, P>,
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -2328,7 +2381,7 @@ impl<S, T> Select<S, T> {
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
-            out.push((self.decode)(row)?);
+            out.push((self.decode)(row, &mut 0)?);
         }
         Ok(out)
     }

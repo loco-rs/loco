@@ -56,6 +56,12 @@ impl crate::ser::Ser for Developer {
     join_table = "developers_projects",
     scope = |q| q.filter(Developer::name.eq("David")).distinct()
 )]
+// `-> { limit 1 }`
+#[has_and_belongs_to_many(
+    limited_developers: Developer,
+    join_table = "developers_projects",
+    scope = |q| q.limit(1)
+)]
 // `-> { where "salary > 0" }`
 #[has_and_belongs_to_many(
     salaried_developers: Developer,

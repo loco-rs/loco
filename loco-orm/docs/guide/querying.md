@@ -2522,6 +2522,13 @@ let cat: Cat = rex.becomes()?;                               // keeps kind = 'Do
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
+`(Dog, Cat)` (Rails `cat.kind_change`).
+
+A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
+(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
@@ -3256,6 +3263,9 @@ pub struct Topic { /* .. */ }
 
 // Topic.reset_counters(id, :replies, :unique_replies, touch: true)
 Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+
+// Topic.counter_cache_column?("replies_count")
+Topic::counter_cache_columns().contains(&"replies_count");
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
@@ -6583,3 +6593,34 @@ relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGr
 relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
 saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
 a hit saves nothing and returns `(row, false)`.
+
+## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
+
+```rust,ignore
+#[has_many(people: Person, through = readers, source = person,
+           before_add = log_add, after_add = log_added,
+           before_remove = log_remove, after_remove = log_removed)]
+
+let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
+post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
+
+impl Callbacks for Bulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
+    }
+}
+```
+
+`build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
+not stored, as `Member::New(NewValues)`; nothing is written. `discard_built` is the matching
+`before_remove` / `after_remove`. Rails: `collection.build` fires the add callbacks and `collection.delete` of a
+built record fires the remove ones.
+
+A `through` association's `create` / `linked` also fires the callbacks of the **join** association
+(`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
+target already stored (Rails: the child is visible to the join model's add callbacks).
+
+`Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
+`car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
+reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
+itself still runs, without the key, when the builder is created.

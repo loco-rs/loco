@@ -140,11 +140,18 @@ async fn inheritance__test_class_with_blank_sti_name() {
 
 #[tokio::test]
 async fn inheritance__test_becomes_and_change_tracking_for_inheritance_columns() {
-    if gap("becomes-dirty") {
-        return;
-    }
+    use loco_orm::__private::DbEnum;
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `cucumber = Vegetable.find(1); cabbage = cucumber.becomes!(Cabbage)`
+    let cucumber = Vegetable::find(Id::new(1), &tx).await.unwrap();
+    let cabbage = cucumber.becomes_as_changes::<Cabbage>().unwrap();
+    // `cabbage.custom_type_change`
+    let (was, now) = cabbage.attribute_change(Cabbage::custom_type).unwrap();
+    check(
+        "L237",
+        &[was.unwrap().as_db(), now.unwrap().as_db()].to_vec(),
+    );
 }
 
 /// A `companies` record as Rails prints it: the `metadata` attribute no column backs is `nil`.
@@ -405,3 +412,164 @@ async fn inheritance__test_different_namespace_subclass_should_load_correctly_wi
     check("L120", &company_record(&sub));
 }
 
+// `change_column_default :companies, :type, "Firm"` is the base's `sti(.., default = Kind::Firm)`:
+// a new row starts as that kind unless it names one (D455). Each hierarchy here is its own model
+// family over `companies`, so the default does not leak into the other rows.
+
+/// The kinds of the `Company` whose `type` defaults to `Firm`.
+#[db_enum]
+pub enum DefaultedKind {
+    #[stored("Firm")]
+    Firm,
+    #[stored("Client")]
+    Client,
+}
+
+#[model(table = "companies", sti(column = type_, default = DefaultedKind::Firm))]
+pub struct DefaultedCompany {
+    pub id: Id<DefaultedCompany>,
+    #[column(name = "type")]
+    pub type_: Option<DefaultedKind>,
+    pub firm_name: Option<String>,
+}
+
+#[model(table = "companies", sti(column = type_, kinds = [DefaultedKind::Firm]))]
+pub struct DefaultedFirm {
+    pub id: Id<DefaultedFirm>,
+    #[column(name = "type")]
+    pub type_: DefaultedKind,
+    pub firm_name: Option<String>,
+}
+
+#[model(table = "companies", sti(column = type_, kinds = [DefaultedKind::Client]))]
+pub struct DefaultedClient {
+    pub id: Id<DefaultedClient>,
+    #[column(name = "type")]
+    pub type_: DefaultedKind,
+    pub firm_name: Option<String>,
+}
+
+/// `Company.new` answers the class its `type` names.
+#[sti_enum(base = DefaultedCompany, kind = DefaultedKind, column = type_)]
+pub enum DefaultedAny {
+    #[base]
+    Company(DefaultedCompany),
+    Firm(DefaultedFirm),
+    Client(DefaultedClient),
+}
+
+/// `[firm.type, firm.class]` of a `DefaultedCompany` the create wrote.
+fn defaulted(row: DefaultedCompany) -> (Value, Value) {
+    let kind = row.type_.map(|k| loco_orm::__private::DbEnum::as_db(&k));
+    let class = match DefaultedAny::from_base(row).unwrap().kind() {
+        None => "Company",
+        Some(k) => loco_orm::__private::DbEnum::as_db(&k),
+    };
+    (json!(kind), json!({ "__class": class }))
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass_as_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Company.new` without arguments, and with them: the default kind either way.
+    let (ty, class) = defaulted(DefaultedCompany::new().create(&tx).await.unwrap());
+    check("L550", &ty);
+    check("L551", &class);
+    let (ty, class) = defaulted(
+        DefaultedCompany::new()
+            .firm_name("Shri Hans Plastic")
+            .create(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L554", &ty);
+    check("L555", &class);
+    // `Client.new` is a client; `Company.new(type: "Client")` overwrites the default.
+    let (ty, class) = defaulted(
+        DefaultedClient::new()
+            .create(&tx)
+            .await
+            .unwrap()
+            .becomes()
+            .unwrap(),
+    );
+    check("L558", &ty);
+    check("L559", &class);
+    let (ty, class) = defaulted(
+        DefaultedCompany::new()
+            .type_(Some(DefaultedKind::Client))
+            .create(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L562", &ty);
+    check("L563", &class);
+}
+
+/// The kinds of the `Company` that declares `attribute :type, default: "..Startup"`.
+#[db_enum]
+pub enum StartupKind {
+    #[stored("InheritanceAttributeTest::Startup")]
+    Startup,
+    #[stored("InheritanceAttributeTest::Empire")]
+    Empire,
+}
+
+#[model(table = "companies", sti(column = type_, default = StartupKind::Startup))]
+pub struct StartupCompany {
+    pub id: Id<StartupCompany>,
+    #[column(name = "type")]
+    pub type_: Option<StartupKind>,
+}
+
+#[model(table = "companies", sti(column = type_, kinds = [StartupKind::Startup]))]
+pub struct Startup {
+    pub id: Id<Startup>,
+    #[column(name = "type")]
+    pub type_: StartupKind,
+}
+
+#[model(table = "companies", sti(column = type_, kinds = [StartupKind::Empire]))]
+pub struct Empire {
+    pub id: Id<Empire>,
+    #[column(name = "type")]
+    pub type_: StartupKind,
+}
+
+#[sti_enum(base = StartupCompany, kind = StartupKind, column = type_)]
+pub enum StartupAny {
+    #[base]
+    Company(StartupCompany),
+    Startup(Startup),
+    Empire(Empire),
+}
+
+fn startup(row: StartupCompany) -> (Value, Value) {
+    let kind = row.type_.map(|k| loco_orm::__private::DbEnum::as_db(&k));
+    let class = match StartupAny::from_base(row).unwrap().kind() {
+        None => "Company",
+        Some(StartupKind::Startup) => "InheritanceAttributeTest::Startup",
+        Some(StartupKind::Empire) => "InheritanceAttributeTest::Empire",
+    };
+    (json!(kind), json!({ "__class": class }))
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `attribute :type, :string, default: "..Startup"`: `Company.new` is a startup.
+    let (ty, class) = startup(StartupCompany::new().create(&tx).await.unwrap());
+    check("L596", &ty);
+    check("L597", &class);
+    let (ty, class) = startup(
+        StartupCompany::new()
+            .type_(Some(StartupKind::Empire))
+            .create(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L600", &ty);
+    check("L601", &class);
+}

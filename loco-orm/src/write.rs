@@ -245,7 +245,7 @@ where
 /// A row of a single-table-inheritance subtype writes its own discriminator unless the row
 /// set one (D116, D126).
 pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
-    if let Some((column, bind)) = M::__sti_default()
+    if let Some((column, bind)) = M::__sti_create_default().or_else(M::__sti_default)
         && !row.iter().any(|(name, _)| *name == column)
     {
         row.push((column, bind));
@@ -1873,6 +1873,12 @@ impl<M: Model, T> Changes<M, T> {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
         self
+    }
+
+    /// Set a column by name to a bound value (`becomes_as_changes`, which knows the discriminator
+    /// column only as a name).
+    pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
+        self.set(column, Node::Bind(bind))
     }
 
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write

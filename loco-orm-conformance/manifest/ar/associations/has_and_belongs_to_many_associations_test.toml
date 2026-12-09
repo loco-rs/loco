@@ -566,7 +566,8 @@ area = "associations"
 ruby = "test_join_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D550"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_with_group"
@@ -575,7 +576,8 @@ area = "associations"
 ruby = "test_join_with_group"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D550"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_grouped"
