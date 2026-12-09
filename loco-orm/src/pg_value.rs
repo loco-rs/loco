@@ -29,6 +29,7 @@ pub enum PgKind {
     TsRange,
     TstzRange,
     Hstore,
+    Citext,
     Point,
     Line,
     LSeg,
@@ -58,6 +59,7 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::Citext => "citext",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -90,6 +92,7 @@ impl PgKind {
             | Self::TsRange
             | Self::TstzRange => "range columns",
             Self::Hstore => "hstore columns",
+            Self::Citext => "citext columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -590,6 +593,32 @@ pg_type!(
         Ok::<_, Error>(MacAddr([b[0], b[1], b[2], b[3], b[4], b[5]]))
     }
 );
+
+// ----- citext ----------------------------------------------------------------------------
+
+/// A `citext`: text that compares case-insensitively (`=`, `<`, `LIKE`, unique indexes). The
+/// `citext` extension must be enabled (`enable_extension`). Reads keep the stored case.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Citext(pub String);
+
+impl Citext {
+    /// A value.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+}
+
+impl From<&str> for Citext {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+pg_type!(Citext, PgKind::Citext, "citext", |v| v.0.clone(), |c| {
+    let n = c.bytes.len();
+    Ok::<_, Error>(Citext(text_of(&mut c, n)?))
+});
 
 // ----- hstore ----------------------------------------------------------------------------
 

@@ -3557,3 +3557,5 @@ Infinity and BC dates (RF, D965, guide section "Infinity and BC dates"): `Infini
 Money sums and defaults (RF, D966, guide section "Money sums and defaults"): `sum(col)` over a `Money` column returns `Option<Money>`; `t.money(..).default(Money(..))` renders a typed default. PostgreSQL only.
 
 Serial and identity columns (RF, D967, guide section "Serial and identity columns"): `t.integer(..).identity()` declares a non-key identity column (PostgreSQL; `Unsupported` on SQLite); schema reflection sets `DbColumn.serial` for `serial`/`bigserial` columns and leaves it false for `IDENTITY`.
+
+Citext (RF, D968, guide section "Citext"): `pg::Citext` and `t.citext(..)` give case-insensitive text; `eq` and unique indexes ignore case, reads keep the stored case. Needs the extension; PostgreSQL only.

@@ -7302,3 +7302,15 @@ assert!(col.identity && !col.serial);        // `serial` is true only for serial
 ```
 
 PostgreSQL only; SQLite errors on a non-key identity column.
+
+## Citext (RF, D968)
+
+`Citext` is text that compares case-insensitively in the database. Enable the extension once, declare the column with `t.citext`, and use the value like a string.
+
+```rust
+s.enable_extension("citext");
+t.citext("email").unique();
+User::query().filter(User::email.eq(Citext::new("ADA@EXAMPLE.COM"))).all(&db).await?; // finds Ada@Example.com
+```
+
+The stored case is kept on read. PostgreSQL only.

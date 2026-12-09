@@ -299,6 +299,8 @@ column_types! {
     tstzrange => ColType::Pg(PgKind::TstzRange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
+    /// PostgreSQL `citext`: case-insensitive text (needs the extension).
+    citext => ColType::Pg(PgKind::Citext);
     /// PostgreSQL `point`.
     point => ColType::Pg(PgKind::Point);
     /// PostgreSQL `line`.
