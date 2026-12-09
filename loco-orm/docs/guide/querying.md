@@ -6559,3 +6559,19 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
