@@ -1,0 +1,8 @@
+error[E0599]: no method named `contracts` found for struct `Developer` in the current scope
+  --> tests/ui/associations_strict_loading__test_strict_loading_violation_raises_by_default.rs:37:17
+   |
+10 | pub struct Developer {
+   | -------------------- method `contracts` not found for this struct
+...
+37 |     let _ = dev.contracts();
+   |                 ^^^^^^^^^ method not found in `Developer`

@@ -776,7 +776,8 @@ area = "querying"
 ruby = "test_find_by_id_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_on_relation_with_large_number"
@@ -2110,7 +2111,8 @@ area = "querying"
 ruby = "test_find_by_one_missing_attribute"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_invalid_method_syntax"
@@ -2119,7 +2121,8 @@ area = "querying"
 ruby = "test_find_by_invalid_method_syntax"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_two_attributes"
@@ -2139,7 +2142,8 @@ area = "querying"
 ruby = "test_find_by_two_attributes_but_passing_only_one"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_nil_attribute"
