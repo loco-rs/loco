@@ -1498,3 +1498,7 @@ Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subs
 ## D398
 
 Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber rows ported; `StatementEvent::{name, kind, cached, log_line}`, `Db::log_statements()` (tracing target `loco_orm::sql`). See `research/orm-eval/state/decisions/D398.md`.
+
+## D405
+
+Unit IN (wave 2, batch 2): first-pass triage of ~20 connection/statement/query-cache/rendering gap rows (build / port / n/a-candidate, nothing marked n/a). See `research/orm-eval/state/decisions/D405.md`.
