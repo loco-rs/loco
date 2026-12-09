@@ -69,3 +69,35 @@ dialect = "all"
 reason = "on-term-order"
 rails = "SELECT COUNT ( * ) FROM \"posts\" INNER JOIN \"categories_posts\" ON \"categories_posts\" . \"post_id\" = \"posts\" . \"id\" INNER JOIN \"categories\" ON \"categories\" . \"id\" = \"categories_posts\" . \"category_id\" INNER JOIN \"essays\" ON \"essays\" . \"writer_type\" = ? AND \"essays\" . \"category_id\" = \"categories\" . \"name\" INNER JOIN \"authors\" ON \"authors\" . \"name\" = ? AND \"authors\" . \"name\" = \"essays\" . \"writer_id\""
 loco = "SELECT COUNT ( * ) FROM \"posts\" INNER JOIN \"categories_posts\" ON \"categories_posts\" . \"post_id\" = \"posts\" . \"id\" INNER JOIN \"categories\" ON \"categories\" . \"id\" = \"categories_posts\" . \"category_id\" INNER JOIN \"essays\" ON \"essays\" . \"category_id\" = \"categories\" . \"name\" AND \"essays\" . \"writer_type\" = ? INNER JOIN \"authors\" ON \"authors\" . \"name\" = \"essays\" . \"writer_id\" AND \"authors\" . \"name\" = ?"
+
+[[equivalent]]
+test = "arel__select_manager__test_intersect_should_intersect_two_managers"
+key = "L287"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > ? INTERSECT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_intersect_should_intersect_two_managers"
+key = "L287"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $1 INTERSECT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $2)'
+
+[[equivalent]]
+test = "arel__select_manager__test_except_should_except_two_managers"
+key = "L311"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ? EXCEPT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_except_should_except_two_managers"
+key = "L311"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $1 AND $2 EXCEPT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $3 AND $4)'
