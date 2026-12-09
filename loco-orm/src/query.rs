@@ -112,6 +112,12 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     mut ast: SelectAst,
     db: &E,
 ) -> Result<Vec<M>> {
+    if ast.narrowed {
+        return Err(Error::Configuration(
+            "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
+                .to_owned(),
+        ));
+    }
     let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
     if ast.is_empty_set() {
         return Ok(Vec::new());
@@ -166,7 +172,14 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
         ast = ast.wrapped("__counted", vec![Node::CountStar]);
     } else {
-        ast.columns = vec![Node::CountStar];
+        // A select list narrowed to one column counts that column (Rails `count` over
+        // `select(:name)`: `COUNT("t"."name")`); any other list counts rows.
+        let counted = match (ast.narrowed, ast.columns.as_slice()) {
+            (true, [only]) => Node::Func(crate::ast::Func::Count, vec![only.clone()]),
+            _ => Node::CountStar,
+        };
+        ast.columns = vec![counted];
+        ast.narrowed = false;
         ast.order.clear();
     }
     ast.kind = crate::ast::StatementKind::Count;
@@ -757,20 +770,6 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Replace the select list of a whole-row query (Rails `reselect`); `()` keeps it.
-    #[must_use]
-    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
-    where
-        P: Projection<S, I>,
-        M: Model,
-    {
-        let mut selected = self.select(projection);
-        if selected.ast.columns.is_empty() {
-            selected.ast.columns = model_columns::<M>();
-        }
-        selected
-    }
-
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
     /// [`unscope`](Self::unscope)`(Clause::Having)` takes it off again.
     #[must_use]
@@ -1080,7 +1079,49 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Select expressions instead of whole rows.
+    /// Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
+    /// relation scope `-> { select(:id, :name) }`): the query stays a query of `M`, so a
+    /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
+    /// `all` and `first` report an error; `select` adds to the list, `reselect` replaces it,
+    /// `count` and `size` count its column, and a merge or a join ignores it.
+    #[must_use]
+    pub fn narrow_select<P, I>(mut self, projection: P) -> Self
+    where
+        P: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        if !self.ast.narrowed {
+            self.ast.columns.clear();
+        }
+        self.ast.columns.extend(nodes);
+        self.ast.narrowed = true;
+        self
+    }
+
+    /// Replace the select list (Rails `reselect`), a scope's included.
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+        M: Model,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        if nodes.is_empty() {
+            nodes = model_columns::<M>();
+        }
+        ast.columns = nodes;
+        ast.narrowed = false;
+        Select {
+            ast,
+            decode: decoder::<S, I, P>(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
+    /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
@@ -1088,6 +1129,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        if ast.narrowed {
+            ast.columns.extend(nodes);
+            ast.narrowed = false;
+            return Select {
+                ast,
+                decode: decoder::<S, I, P>(),
+                _marker: PhantomData,
+            };
+        }
         ast.columns = nodes;
         Select {
             ast,
@@ -2311,6 +2361,47 @@ impl<S, T> Clone for Select<S, T> {
             decode: self.decode.clone(),
             _marker: PhantomData,
         }
+    }
+}
+
+impl<S, T> Select<S, T> {
+    /// `LEFT JOIN` the target of a relation under a projection (Rails
+    /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
+    /// record to hold the loaded target, so the join only joins: the target's columns join the
+    /// scope, nullable, for conditions and order, and the rows are the projection's.
+    #[must_use]
+    pub fn eager_load<E, I>(mut self, spec: E) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
+    where
+        E: crate::load::EagerSpec,
+        <E::Rel as Relation>::Source: Within<S, I>,
+        S: Scope,
+    {
+        let (deleted, unsupported) = spec.__spec();
+        if unsupported {
+            self.ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted, None, None);
+        Select {
+            ast: self.ast,
+            decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Preload a relation under a projection (Rails `Post.select("UPPER(title) AS title")
+    /// .preload(:comments)`, D458). A projection row is a value, not a record, so there is nothing
+    /// to attach the loaded rows to and no statement is sent; the call keeps a query's shape
+    /// when the same chain reads records elsewhere.
+    #[must_use]
+    pub fn with<R, I>(self, _relation: R) -> Self
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+    {
+        self
     }
 }
 

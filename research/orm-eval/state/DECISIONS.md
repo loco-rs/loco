@@ -1684,3 +1684,7 @@ IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_loa
 ## D516
 
 IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wait` now runs on SQLite. Two changes: (1) the harness gets `Cx::isolated_file` (opt-in SQLite file database with two connections; every other test keeps one in-memory connection), re-applied from the D405 attempt; (2) `TxOptions::deferred()` sends a plain `BEGIN` on SQLite where loco-orm otherwise sends `BEGIN IMMEDIATE` (the D405 finding: Rails' transactions are deferred, so the overlapping read-only transactions wait on each other only here). The port uses `transaction_with(TxOptions::new().deferred(), ..)`. The default stays `BEGIN IMMEDIATE`. The gap row is removed.
+
+## D458
+
+See `research/orm-eval/state/decisions/D458.md`.

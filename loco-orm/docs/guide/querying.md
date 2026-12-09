@@ -6658,3 +6658,26 @@ let rows = company
 
 A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
 back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
+
+Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
+`fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
+
+```rust
+fn names_only(q: Query<Shop>) -> Query<Shop> {
+    q.narrow_select(Shop::name)
+}
+// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
+let n = names_only(Shop::query()).count(db).await?; // counts the name column
+```
+
+`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+(`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
+`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
+
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
