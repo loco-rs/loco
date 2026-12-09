@@ -1707,7 +1707,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_na
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to(
 ) {
     use loco_orm_conformance::ar::assoc::hs::{HsKitchen, HsSink, HsSource};
-    let cx = Cx::new(&["kitchens", "sinks", "humans", "edges"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Sink.create! kitchen: Kitchen.new, sources: [Source.new]`: the kitchen first (the sink's
     // `belongs_to`), then the sink, then the source and its `edges` row.
