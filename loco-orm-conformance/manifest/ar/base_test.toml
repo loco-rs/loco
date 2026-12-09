@@ -659,8 +659,9 @@ area = "misc"
 ruby = "test_comparison_with_different_objects"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "base__test_comparison_with_different_objects_in_array"
