@@ -119,6 +119,7 @@ def pg_val(v, u):
 def pg_load(url, sqlite_path):
     """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
     Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
+    import psycopg
     src = sqlite3.connect(sqlite_path)
     with pg_conn(url) as pg:
         pg.execute("set session_replication_role = replica")
@@ -136,8 +137,19 @@ def pg_load(url, sqlite_path):
             for r in src.execute(f'select {sel} from "{t}"'):
                 rows.append([pg_val(v, u) for v, (_, u) in zip(r, use)])
             if rows:
-                with pg.cursor() as cur:
-                    cur.executemany(sql, rows)
+                try:
+                    with pg.transaction(), pg.cursor() as cur:
+                        cur.executemany(sql, rows)
+                except psycopg.errors.UniqueViolation:
+                    # A seed row the SQLite snapshot allows but PG's unique index refuses (e.g. saas
+                    # users JOSE/jose: SQLite lower() is ASCII-only, SPEC section 8). Load row by row
+                    # and skip those, as the SPEC's "insert the second only on SQLite" resolution says.
+                    for r in rows:
+                        try:
+                            with pg.transaction():
+                                pg.execute(sql, r)
+                        except psycopg.errors.UniqueViolation as e:
+                            print(f"pg_load: skipped {t} row {r[0]!r}: {e.diag.constraint_name}", file=sys.stderr)
             for c, _ in use:
                 seq = pg.execute("select pg_get_serial_sequence(%s, %s)", (f'"{t}"', c)).fetchone()[0]
                 if seq:
@@ -153,7 +165,7 @@ def pg_dump(url):
             cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-            res[t] = canon([[x for x in r] for r in rows])
+            res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[x for x in r] for r in rows]))
     return res
 
 

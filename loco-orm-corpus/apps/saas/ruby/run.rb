@@ -7,18 +7,21 @@ require "bigdecimal"
 
 ActiveRecord.default_timezone = :utc
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
+IS_PG = DIALECT == :postgres
+BUSY_ERROR = IS_PG ? ActiveRecord::LockWaitTimeout : SQLite3::BusyException
 
 NOW = Time.utc(2025, 3, 10, 15, 30, 0)
 # SQLite timestamps are text. AR omits ".000000" when usec = 0; the corpus stores the fixed
 # 6-digit form (gen.rs, CONVENTIONS section 13.3) and text comparison needs the same form.
-module ActiveRecord::ConnectionAdapters::Quoting
-  def quoted_date(value)
-    value = value.getutc if value.acts_like?(:time) && !value.utc?
-    result = value.to_fs(:db)
-    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+unless IS_PG
+  module ActiveRecord::ConnectionAdapters::Quoting
+    def quoted_date(value)
+      value = value.getutc if value.acts_like?(:time) && !value.utc?
+      result = value.to_fs(:db)
+      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+    end
   end
 end
 # Every timestamp a step writes is NOW (CONVENTIONS section 2).
@@ -413,7 +416,7 @@ def with_retry
   begin
     yield
   rescue ActiveRecord::Deadlocked, ActiveRecord::SerializationFailure, ActiveRecord::StatementTimeout,
-         ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+         ActiveRecord::LockWaitTimeout, BUSY_ERROR
     tries += 1
     retry if tries <= 3
     raise
@@ -428,7 +431,7 @@ def concurrently(n)
       latch.pop
       ActiveRecord::Base.connection_pool.with_connection do
         [:ok, with_retry { yield k }]
-      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, BUSY_ERROR
         [:err, "lock_timeout"]
       rescue StandardError => e
         [:err, err_label(e)]
