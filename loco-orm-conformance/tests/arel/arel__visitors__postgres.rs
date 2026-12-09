@@ -175,7 +175,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(cube((User::name, User::bool)))
+        .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -189,7 +189,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(cube((User::name, User::bool)))
+        .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -203,7 +203,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_p
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+        .group_by(cube((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -217,7 +217,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(grouping_sets((User::name, User::bool)))
+        .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -231,7 +231,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(grouping_sets((User::name, User::bool)))
+        .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -245,7 +245,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_gen
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(grouping_sets((together((User::name,)), together((User::bool, User::created_at)))))
+        .group_by(grouping_sets((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -259,7 +259,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(rollup((User::name, User::bool)))
+        .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -273,7 +273,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(rollup((User::name, User::bool)))
+        .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -287,7 +287,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
     }
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(rollup((together((User::name,)), together((User::bool, User::created_at)))))
+        .group_by(rollup((together((User::name,)), together((User::bool_, User::created_at)))))
         .select(count_of(User::id));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");

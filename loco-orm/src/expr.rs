@@ -2219,6 +2219,7 @@ macro_rules! row_compare {
         }
     };
 }
+row_compare!((A, a, 0));
 row_compare!((A, a, 0), (B, b, 1));
 row_compare!((A, a, 0), (B, b, 1), (C, c, 2));
 row_compare!((A, a, 0), (B, b, 1), (C, c, 2), (D, d, 3));
