@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_binary_columns_are_limitless_the_upper_limit_is_one_gb"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_binary_columns_are_limitless_the_upper_limit_is_one_GB"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_type_cast_binary_converts_the_encoding"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_type_cast_binary_converts_the_encoding"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_type_cast_binary_value"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_type_cast_binary_value"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_type_case_nil"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_type_case_nil"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_read_value"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_read_value"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_read_nil_value"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_read_nil_value"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_write_value"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_write_value"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_via_to_sql"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_write_binary"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_write_nil"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_write_nil"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_serialize"

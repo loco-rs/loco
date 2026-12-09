@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_defaults"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_enum_defaults"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_mapping"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_enum_mapping"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_invalid_enum_update"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_invalid_enum_update"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_no_oid_warning"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_enum_type_cast"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_assigning_enum_to_nil"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_assigning_enum_to_nil"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_works_with_activerecord_enum"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_type_scoped_to_schemas"
