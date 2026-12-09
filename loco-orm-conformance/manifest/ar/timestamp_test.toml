@@ -42,7 +42,7 @@ class = "TimestampTest"
 kind = "def"
 status = "port"
 decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port", "d575:was:na(R05)"]
 
 [[test]]
 id = "timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"

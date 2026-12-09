@@ -592,3 +592,75 @@ async fn timestamp__test_all_timestamp_attributes_in_model() {
         .collect();
     check("L571", &all);
 }
+
+/// `DeveloperCalledJamis`: `developers` with the aliased stamp columns and
+/// `default_scope { where(name: "Jamis") }`.
+#[model(table = "developers", default_scope = jamis_only)]
+pub struct JamisDeveloper {
+    pub id: Id<JamisDeveloper>,
+    pub name: Option<String>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+fn jamis_only(q: Query<JamisDeveloper>) -> Query<JamisDeveloper> {
+    q.filter(JamisDeveloper::name.eq("Jamis"))
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    // `update_columns` of both stamps: a plain save would restamp `updated_on` with the clock.
+    let first = TouchDeveloper::first(&tx).await.unwrap().unwrap();
+    let stale = first
+        .change()
+        .legacy_updated_at(Some(earlier()))
+        .legacy_updated_on(Some(earlier()))
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(stale.legacy_updated_at);
+    // `@developer.becomes(DeveloperCalledJamis)`: the same row read through the scoped model,
+    // which its default scope excludes (the row is not Jamis).
+    let developer = JamisDeveloper::unscoped()
+        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let touched = developer.touch_saved(&tx).await.unwrap();
+    check_instants(
+        "L59",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(touched.legacy_updated_at),
+    );
+    check("L61", &touched.has_saved_changes());
+    let mut keys: Vec<&str> = touched
+        .saved_changes()
+        .iter()
+        .map(|c| c.column().name())
+        .collect();
+    keys.sort_unstable();
+    check("L62", &keys);
+    check("L60", &!touched.into_record().change().is_changed());
+    let reloaded = JamisDeveloper::unscoped()
+        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_instants(
+        "L65",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(reloaded.legacy_updated_at),
+    );
+}

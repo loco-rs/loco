@@ -4,7 +4,7 @@
 //! another one is read. [`Query::select_partial`] reads the same way: the rows are
 //! [`Partial<M>`] values that know which columns they carry ([`attribute_names`](Partial::attribute_names),
 //! [`has`](Partial::has)) and read one at its own type ([`get`](Partial::get)); a column that was
-//! not selected is [`Error::MissingAttribute`], not a `None`. A `Partial` has no write API.
+//! not selected is [`Error::MissingAttribute`], not a `None`. [`set`](Partial::set) writes one in memory, selected or not (Rails `topic[:title] = ..`); it never touches the database.
 
 use std::marker::PhantomData;
 
@@ -45,6 +45,17 @@ impl<M: Model> Partial<M> {
     #[must_use]
     pub fn has<C: Column<Model = M>>(&self, _column: C) -> bool {
         self.cells.iter().any(|(name, _)| *name == C::NAME)
+    }
+
+    /// Rails `write_attribute` on a partial record: store `value` for the column, whether or not
+    /// the query selected it (no `MissingAttributeError` on a write). The row now carries the
+    /// column. In memory only.
+    pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: C::Type) {
+        let bind = Some(<C::Type as SqlType>::to_bind(&value));
+        match self.cells.iter_mut().find(|(name, _)| *name == C::NAME) {
+            Some(cell) => cell.1 = bind,
+            None => self.cells.push((C::NAME, bind)),
+        }
     }
 
     /// The value of a selected column, at the column's own type (`Option<T>` for a nullable
@@ -129,10 +140,9 @@ partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7), (C8, v8));
 
-fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row) -> Result<Partial<M>> {
+fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row, index: &mut usize) -> Result<Partial<M>> {
     let mut cells = Vec::new();
-    let mut index = 0;
-    P::decode(row, &mut index, &mut cells)?;
+    P::decode(row, index, &mut cells)?;
     Ok(Partial {
         cells,
         _marker: PhantomData,
@@ -153,7 +163,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decode_partial::<M, P>,
+            decode: {
+                let f: fn(&Row, &mut usize) -> Result<Partial<M>> = decode_partial::<M, P>;
+                std::sync::Arc::new(f)
+            },
             _marker: PhantomData,
         }
     }

@@ -749,6 +749,18 @@ async fn enum__test_attribute_for_database() {
 }
 
 #[tokio::test]
+async fn enum__test_attributes_for_database() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await;
+    check("L434", &book.status.map(|s| s.as_int()));
+    let change = book
+        .change()
+        .status(BStatus::from_name("published").unwrap());
+    check("L438", &change.attribute(EBook::status).map(|s| s.as_int()));
+}
+
+#[tokio::test]
 async fn enum__test_validate_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1069,4 +1081,29 @@ async fn enum__test_overloaded_default_by_default() {
         "L848",
         &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
     );
+}
+
+/// `Book.type_for_attribute(col).type`: the symbol of the column's database type.
+async fn column_type(cx: &Cx, column: &str) -> loco_orm_conformance::mig::Sym {
+    use loco_orm::reflect::Reflect;
+    let col = cx
+        .db()
+        .schema()
+        .column("books", column)
+        .await
+        .unwrap()
+        .unwrap_or_else(|| panic!("no column {column}"));
+    loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(col.ty))
+}
+
+#[tokio::test]
+async fn enum__test_data_type_of_enum_type() {
+    let cx = Cx::new(FIXTURES).await;
+    check("L829", &column_type(&cx, "status").await);
+}
+
+#[tokio::test]
+async fn enum__test_supports_attributes_declared_with_a_explicit_type() {
+    let cx = Cx::new(FIXTURES).await;
+    check("L1154", &column_type(&cx, "language").await);
 }

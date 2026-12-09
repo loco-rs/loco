@@ -181,7 +181,7 @@ area = "persistence"
 ruby = "test_lock_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R11)", "t1e:was:port"]
 
@@ -248,7 +248,7 @@ area = "persistence"
 ruby = "test_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -258,7 +258,7 @@ area = "persistence"
 ruby = "test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -268,7 +268,7 @@ area = "persistence"
 ruby = "test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -287,7 +287,7 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R11)", "t1e:was:port"]
 
@@ -298,7 +298,7 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -418,7 +418,7 @@ area = "persistence"
 ruby = "test_destroy_existing_object_with_locking_column_value_null_in_the_database"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

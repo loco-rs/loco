@@ -1,7 +1,9 @@
 //! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
 //! `*`, which a typed query cannot spell; the ports here select a column.
 
-use loco_orm_conformance::arel::{name_matches, Answer, Comment, Reply, User, Users2, UsersTop};
+use loco_orm_conformance::arel::{
+    name_matches, Answer, Comment, Reply, User, Users2, UsersTop, Windowed,
+};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -97,6 +99,24 @@ async fn arel__select_manager__test_union_should_union_two_managers() {
 }
 
 #[tokio::test]
+async fn arel__select_manager__test_intersect_should_intersect_two_managers() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.gt(18)).intersect(User::filter(User::age.lt(99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L287", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_except_should_except_two_managers() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.between(18, 60)).except(User::filter(User::age.between(40, 99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L311", &sql);
+}
+
+#[tokio::test]
 async fn arel__select_manager__test_union_should_union_all() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.lt(18)).union_all(User::filter(User::age.gt(99)));
@@ -135,6 +155,18 @@ async fn arel__select_manager__test_with_should_support_with_recursive() {
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L354", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_join_takes_the_full_outer_join_class() {
+    let cx = Cx::arel().await;
+    // Rails projects nothing (`SELECT FROM`); a typed select names a column of the table.
+    let q = User::query()
+        .full_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L572", &sql);
 }
 
 #[tokio::test]
@@ -220,4 +252,167 @@ async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_q
     .await;
     rows.expect("query");
     check_sql("L1232", &sql);
+}
+
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_can_be_empty() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new());
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L734", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_an_order() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().order_by(Windowed::foo));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L744", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().order_by((Windowed::foo.asc(), Windowed::bar.desc())));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L754", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_partition() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().partition_by(Windowed::bar));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L764", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_partition_and_an_order() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().partition_by(Windowed::foo).order_by(Windowed::foo));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L774", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().partition_by((Windowed::bar, Windowed::baz)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L785", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows_from(Bound::UnboundedPreceding)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L795", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows_from(Bound::Preceding(5))));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L805", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows_from(Bound::UnboundedFollowing)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L815", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows_from(Bound::Following(5))));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L825", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_current_row() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows_from(Bound::CurrentRow)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L835", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::rows(Bound::UnboundedPreceding, Bound::CurrentRow)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L852", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range_from(Bound::UnboundedPreceding)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L862", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range_from(Bound::Preceding(5))));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L872", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range_from(Bound::UnboundedFollowing)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L882", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range_from(Bound::Following(5))));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L892", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_current_row() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range_from(Bound::CurrentRow)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L902", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters() {
+    let cx = Cx::arel().await;
+    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range(Bound::UnboundedPreceding, Bound::CurrentRow)));
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L919", &sql);
 }

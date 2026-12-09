@@ -339,8 +339,9 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_with_no_associations"

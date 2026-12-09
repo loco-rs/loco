@@ -115,11 +115,32 @@ fn where_chain_parentheses_are_pinned() {
 }
 
 #[test]
-fn join_on_chain_parentheses_are_pinned() {
+fn full_join_is_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
         source: None,
         left: false,
+        lateral: false,
+        full: true,
+        assoc: None,
+        table: "users",
+        alias: Some("u"),
+        on: eq(col("u", "id"), col("posts", "user_id")),
+    });
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" FULL JOIN "users" AS "u" ON "u"."id" = "posts"."user_id""#,
+    );
+}
+
+#[test]
+fn join_on_chain_parentheses_are_pinned() {
+    let mut ast = posts();
+    ast.joins.push(JoinAst {
+        lateral: false,
+        source: None,
+        left: false,
+        full: false,
         assoc: None,
         table: "comments",
         alias: None,
@@ -134,8 +155,10 @@ fn join_on_chain_parentheses_are_pinned() {
         ),
     });
     ast.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left: true,
+        full: false,
         assoc: None,
         table: "s.users",
         alias: Some("u"),
@@ -331,12 +354,36 @@ fn compound_arms_and_wrapping_are_pinned() {
 }
 
 #[test]
+fn materialized_ctes_are_pinned() {
+    let mut ast = posts();
+    let mut cte = CteAst {
+        name: "c",
+        columns: vec![],
+        query: posts(),
+        recursive: false,
+        materialized: Some(true),
+    };
+    ast.ctes.push(cte.clone());
+    golden(
+        &ast,
+        r#"WITH "c" AS MATERIALIZED (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
+    );
+    cte.materialized = Some(false);
+    ast.ctes = vec![cte];
+    golden(
+        &ast,
+        r#"WITH "c" AS NOT MATERIALIZED (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
+    );
+}
+
+#[test]
 fn with_clauses_are_pinned() {
     let cte = |name, columns: Vec<&'static str>, query, recursive| CteAst {
         name,
         columns,
         query,
         recursive,
+        materialized: None,
     };
     let mut one = posts();
     one.ctes.push(cte("c", vec![], posts(), false));
@@ -386,8 +433,10 @@ fn row_locks_are_pinned() {
     );
     let mut joined = locked(posts(), LockWait::Nowait);
     joined.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left: true,
+        full: false,
         assoc: None,
         table: "users",
         alias: None,
@@ -539,6 +588,7 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
                 columns,
                 query,
                 recursive: rng.chance(30),
+                materialized: None,
             });
         }
     }
@@ -585,8 +635,10 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     }
     for _ in 0..rng.below(3) {
         ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: rng.chance(50),
+            full: false,
             assoc: None,
             table: rng.pick(&TABLES),
             alias: rng.chance(40).then(|| rng.pick(&COLUMNS)),
@@ -710,6 +762,7 @@ fn annotations_on_compound_cte_and_derived_selects_write_one_note() {
         columns: vec![],
         query: posts(),
         recursive: false,
+        materialized: None,
     });
     cte.annotate("note");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
@@ -855,6 +908,7 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
         columns: vec![],
         query: body,
         recursive: false,
+        materialized: None,
     });
     let mut inner = posts();
     inner.annotate("inner");

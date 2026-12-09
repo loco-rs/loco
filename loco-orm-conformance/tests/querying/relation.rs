@@ -27,14 +27,26 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-/// `relation.readonly(false)` and its merge in both directions: a query has no `readonly` state
-/// (`merge-readonly`).
+/// `relation.readonly(false)` and its merge in both directions: `readonly(false)` is
+/// `readonly().writable()`, which records `Some(false)`; a merge takes the merged query's value
+/// when it has one, so both directions read `false`.
 #[tokio::test]
 async fn relation__test_merging_readonly_false() {
-    if gap("merge-readonly") {
-        return;
-    }
-    unreachable!("known gap: merge-readonly");
+    let _cx = Cx::new(FIXTURES).await;
+    let relation = Post::query();
+    let readonly_false = Post::query().readonly().writable();
+    check(
+        "L233",
+        &relation
+            .clone()
+            .merge(readonly_false.clone())
+            .readonly_value()
+            .unwrap(),
+    );
+    check(
+        "L234",
+        &readonly_false.merge(relation).readonly_value().unwrap(),
+    );
 }
 
 /// `authors(:david).posts.merge(Post.group("posts.id").joins(:special_comments).merge(SpecialComment
@@ -208,15 +220,6 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
         "L293",
         &relation.select(Post::id).all(&tx).await.unwrap().len(),
     );
-}
-
-#[tokio::test]
-async fn relation__test_relation_merging_with_merged_joins_as_strings() {
-    // `joins("LEFT OUTER JOIN ratings ON ...")` over `SpecialComment` rows, grouped.
-    if gap("merge-special-comment") {
-        return;
-    }
-    unreachable!("known gap: merge-special-comment");
 }
 
 #[tokio::test]

@@ -25,12 +25,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{
-    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind,
-    one_hop, Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
+    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind, one_hop,
+    Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
 };
 use super::{
-    callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules,
-    Changes, OneRow, Saved, Writable, SKIP_VALIDATION,
+    callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules, Changes, OneRow, Saved, Writable,
+    SKIP_VALIDATION,
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
@@ -70,7 +70,7 @@ pub(crate) fn validates<R: Relation>() -> bool {
 
 /// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not
 /// marked for destruction).
-type Sized = (&'static str, Option<usize>, Option<usize>, bool);
+pub(crate) type Sized = (&'static str, Option<usize>, Option<usize>, bool);
 
 /// A `belongs_to` relation (emitted by `#[model]`).
 pub trait Parent: Relation {}
@@ -163,8 +163,7 @@ impl<'a, T> Attached<'a, T> {
     /// NULL, or the target is a stored record (a stored target has no draft values to read).
     #[must_use]
     pub fn get<C: Column<Model = T>>(&self, column: C) -> Option<C::Type> {
-        self.shape
-            .and_then(|values| NewValues::<T>::of(values).get(column))
+        self.shape.and_then(|values| NewValues::<T>::of(values).get(column))
     }
 }
 
@@ -270,28 +269,16 @@ fn fire<R: Relation>(
 }
 
 /// The four association callbacks of a collection (D209).
-pub(super) fn before_add<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
+pub(super) fn before_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
     fire::<R>(R::BEFORE_ADD, Owner::Stored(owner), member)
 }
-pub(super) fn after_add<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
+pub(super) fn after_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
     fire::<R>(R::AFTER_ADD, Owner::Stored(owner), member)
 }
-pub(super) fn before_remove<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
+pub(super) fn before_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
     fire::<R>(R::BEFORE_REMOVE, Owner::Stored(owner), member)
 }
-pub(super) fn after_remove<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
+pub(super) fn after_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
     fire::<R>(R::AFTER_REMOVE, Owner::Stored(owner), member)
 }
 
@@ -329,6 +316,21 @@ pub trait Pending<T: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __shape(&self) -> Option<&[(&'static str, Bind)]> {
         None
+    }
+    /// Whether the record's own `size(..)` rules need the database (a stored record's children
+    /// are not all attached: the rest are counted from the table).
+    #[doc(hidden)]
+    fn __deferred(&self) -> bool {
+        false
+    }
+    /// Reads what the record's rules need and files their failures into `errors`.
+    #[doc(hidden)]
+    fn __resolve<E: Executor>(
+        &mut self,
+        _errors: &mut ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
     /// Save it: `inject` is the key of the owner, `mode` what the relation saves. Answers the
     /// stored row when one was written.
@@ -474,6 +476,17 @@ impl<M: Keyed + Writable> Graph<M, ()> {
         }
     }
 
+    /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
+    pub(crate) fn unshaped() -> Self {
+        Self {
+            root: Root::New(Vec::new()),
+            kids: (),
+            skip: false,
+            indexed: false,
+            marked: false,
+        }
+    }
+
     /// A stored record with changes: `Graph::update(post.change().title("x"))`.
     pub fn update(changes: impl Into<Changes<M, OneRow>>) -> Self {
         Self {
@@ -498,6 +511,14 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     /// `Destroy(record)` is the same for a stored record.
     pub const fn mark_for_destruction(mut self) -> Self {
         self.marked = true;
+        self
+    }
+
+    /// The graph with the create shape of its new record replaced (a stored record is kept).
+    pub(crate) fn reshaped(mut self, shape: Vec<(&'static str, Bind)>) -> Self {
+        if matches!(self.root, Root::New(_)) {
+            self.root = Root::New(shape);
+        }
         self
     }
 
@@ -662,6 +683,13 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// # Errors
     /// The failures, the associated ones filed under their relation.
     pub fn validate(&self) -> Result<(), ValidationErrors> {
+        self.check(true)
+    }
+
+    /// The rules on the owner and the attached records; `sized` adds the `size(..)` rules over
+    /// the attached records only (a stored owner's are counted against the table instead,
+    /// see [`Graph::size_failures`]).
+    fn check(&self, sized: bool) -> Result<(), ValidationErrors> {
         let mut errors = ValidationErrors::new();
         if let Root::New(values) = &self.root {
             if let Err(own) = validate_new_rules::<M>(values) {
@@ -675,6 +703,21 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids
             .__validate(&mut errors, self.indexed, &mut Vec::new());
         // `size(min, max)` over the records attached to a relation (D221).
+        if sized {
+            errors.nest_flat(&self.size_failures(&[]));
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// The `size(..)` failures of the attached records. `rest` is, per relation, the rows the
+    /// table holds for a stored owner and how many of them are attached (a stored child the
+    /// graph names is already among the attached ones).
+    fn size_failures(&self, rest: &[(&'static str, usize, usize)]) -> ValidationErrors {
+        let mut errors = ValidationErrors::new();
         let mut sizes = Vec::new();
         self.kids.__sizes(&mut sizes);
         let mut done: Vec<&'static str> = Vec::new();
@@ -683,21 +726,27 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 continue;
             }
             done.push(name);
-            let len = sizes
-                .iter()
-                .filter(|(n, _, _, counted)| n == name && *counted)
-                .count();
+            let attached = sizes.iter().filter(|(n, _, _, counted)| n == name && *counted).count();
+            let stored = rest.iter().find(|(n, _, _)| n == name).map_or(0, |(_, total, _)| *total);
+            let named: usize = rest.iter().filter(|(n, _, _)| n == name).map(|(_, _, named)| *named).sum();
+            let len = attached + stored.saturating_sub(named);
             if let Some(count) = min.filter(|c| len < *c) {
                 errors.push_named(name, ErrorKind::TooShort { count });
             } else if let Some(count) = max.filter(|c| len > *c) {
                 errors.push_named(name, ErrorKind::TooLong { count });
             }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
+        errors
+    }
+
+    /// Whether a stored owner has `size(..)` rules to count against the table.
+    fn sizes_deferred(&self) -> bool {
+        if !matches!(self.root, Root::Existing(_)) {
+            return false;
         }
+        let mut sizes = Vec::new();
+        self.kids.__sizes(&mut sizes);
+        !sizes.is_empty()
     }
 
     /// Take back a record that was attached as a create shape and not saved yet (Rails
@@ -733,15 +782,8 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// `validates_presence_of :relation` over what is attached: a record marked for destruction
     /// does not count (Rails' `PresenceValidator` skips them), so only marked ones is `Blank`
     /// under the relation (D264).
-    pub fn validate_presence_of<R: Relation<Source = M>>(
-        &self,
-        relation: R,
-    ) -> Result<(), ValidationErrors> {
-        if self
-            .targets(relation)
-            .iter()
-            .any(|t| !t.marked_for_destruction())
-        {
+    pub fn validate_presence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
+        if self.targets(relation).iter().any(|t| !t.marked_for_destruction()) {
             return Ok(());
         }
         let mut errors = ValidationErrors::default();
@@ -751,15 +793,8 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// `validates_absence_of :relation` over what is attached: a record marked for destruction
     /// does not count, one that is not marked files `Present` once however many there are (D264).
-    pub fn validate_absence_of<R: Relation<Source = M>>(
-        &self,
-        relation: R,
-    ) -> Result<(), ValidationErrors> {
-        if self
-            .targets(relation)
-            .iter()
-            .all(|t| t.marked_for_destruction())
-        {
+    pub fn validate_absence_of<R: Relation<Source = M>>(&self, relation: R) -> Result<(), ValidationErrors> {
+        if self.targets(relation).iter().all(|t| t.marked_for_destruction()) {
             return Ok(());
         }
         let mut errors = ValidationErrors::default();
@@ -820,7 +855,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
         self.kids.__precheck()?;
-        if !self.skip && !self.kids.__reads() {
+        if !self.skip && !self.kids.__reads() && !self.sizes_deferred() {
             // Nothing to read: a failure is known before a transaction is opened.
             self.validate().map_err(Error::Validation)?;
         }
@@ -834,7 +869,8 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// write. Nothing is written before every failure is known.
     async fn checked<E: Executor>(mut self, db: &E) -> Result<Saved<M>> {
         let skip = self.skip;
-        let mut errors = match self.validate() {
+        let deferred = self.sizes_deferred();
+        let mut errors = match self.check(!deferred) {
             Err(errors) if !skip => errors,
             _ => ValidationErrors::new(),
         };
@@ -842,6 +878,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::Existing(changes) => (changes.__record().cloned(), false),
             Root::New(_) => (None, true),
         };
+        if let (true, Some(record)) = (deferred, current.as_ref()) {
+            let mut rest = Vec::new();
+            self.kids.__rest(record, db, &mut rest).await?;
+            errors.nest_flat(&self.size_failures(&rest));
+        }
         self.kids
             .__resolve(current.as_ref(), fresh, &mut errors, db)
             .await?;
@@ -926,9 +967,27 @@ where
     K: Kids<M>,
 {
     fn __validate(&self, errors: &mut ValidationErrors) {
-        if let Err(own) = self.validate() {
+        // A stored record's `size(..)` rules count the table too: `__resolve` files them.
+        if let Err(own) = self.check(!self.sizes_deferred()) {
             errors.nest_flat(&own);
         }
+    }
+
+    fn __deferred(&self) -> bool {
+        self.sizes_deferred() || self.kids.__reads()
+    }
+
+    async fn __resolve<E: Executor>(&mut self, errors: &mut ValidationErrors, db: &E) -> Result<()> {
+        let (current, fresh) = match &self.root {
+            Root::Existing(changes) => (changes.__record().cloned(), false),
+            Root::New(_) => (None, true),
+        };
+        if let (true, Some(record)) = (self.sizes_deferred(), current.as_ref()) {
+            let mut rest = Vec::new();
+            self.kids.__rest(record, db, &mut rest).await?;
+            errors.nest_flat(&self.size_failures(&rest));
+        }
+        self.kids.__resolve(current.as_ref(), fresh, errors, db).await
     }
 
     fn __marked(&self) -> bool {
@@ -1007,13 +1066,7 @@ impl ValidationErrors {
     /// `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
     /// outside `min..=max` files `too_short` / `too_long` under the relation (Rails counts the
     /// association target, built records included).
-    pub fn size_of<R: Relation>(
-        &mut self,
-        _relation: R,
-        len: usize,
-        min: Option<usize>,
-        max: Option<usize>,
-    ) {
+    pub fn size_of<R: Relation>(&mut self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>) {
         if let Some(count) = min.filter(|c| len < *c) {
             self.push_named(R::NAME, ErrorKind::TooShort { count });
         } else if let Some(count) = max.filter(|c| len > *c) {
@@ -1035,34 +1088,24 @@ impl ValidationErrors {
     /// `errors.objects.select { |e| e.is_a?(NestedError) }`, D249): each is a child's error filed
     /// as `relation[i].column` or `relation.column`. `owner` is the record the errors belong to,
     /// which the caller holds; [`NestedError::base`] hands it back.
-    pub fn nested<'a, R: Relation, B: ?std::marker::Sized>(
+    pub fn nested<'a, R: Relation>(
         &'a self,
         _relation: R,
-        owner: &'a B,
-    ) -> impl Iterator<Item = NestedError<'a, R, B>> + 'a {
+        owner: &'a R::Source,
+    ) -> impl Iterator<Item = NestedError<'a, R>> + 'a {
         self.details().filter_map(move |(name, kind, message)| {
             let rest = name.strip_prefix(R::NAME)?;
             let (index, column) = rest.split_once('.')?;
             let index = if index.is_empty() {
                 None
             } else {
-                Some(
-                    index
-                        .strip_prefix('[')?
-                        .strip_suffix(']')?
-                        .parse::<usize>()
-                        .ok()?,
-                )
+                Some(index.strip_prefix('[')?.strip_suffix(']')?.parse::<usize>().ok()?)
             };
             Some(NestedError {
                 owner,
                 attribute: name,
                 index,
-                inner: InnerError {
-                    attribute: column,
-                    kind,
-                    message,
-                },
+                inner: InnerError { attribute: column, kind, message },
                 _relation: std::marker::PhantomData,
             })
         })
@@ -1170,6 +1213,17 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
     #[doc(hidden)]
     fn __sizes(&self, _out: &mut Vec<Sized>) {}
+    /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
+    /// of them this attachment names (they are counted among the attached ones).
+    #[doc(hidden)]
+    fn __rest<E: Executor>(
+        &mut self,
+        _owner: &M,
+        _db: &E,
+        _out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -1259,6 +1313,15 @@ where
     fn __sizes(&self, out: &mut Vec<Sized>) {
         self.1.__sizes(out);
         self.0.__sizes(out);
+    }
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        self.1.__rest(owner, db, out).await?;
+        self.0.__rest(owner, db, out).await
     }
     fn __precheck(&self) -> Result<()> {
         self.1.__precheck()?;
@@ -1383,6 +1446,17 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// One entry for a relation with `size(..)`: name, min, max (D221).
     #[doc(hidden)]
     fn __sizes(&self, _out: &mut Vec<Sized>) {}
+    /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
+    /// of them this attachment names (they are counted among the attached ones).
+    #[doc(hidden)]
+    fn __rest<E: Executor>(
+        &mut self,
+        _owner: &M,
+        _db: &E,
+        _out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -1435,6 +1509,12 @@ where
     }
     let mut own = ValidationErrors::new();
     child.__validate(&mut own);
+    file_child::<R>(errors, own, index);
+}
+
+/// File a child's failures under its relation: nested by name when the relation autosaves, else
+/// one `invalid` (Rails' `validate_associated_records`).
+fn file_child<R: Relation>(errors: &mut ValidationErrors, mut own: ValidationErrors, index: Option<usize>) {
     // The owner gives a has_many / has_one child its foreign key when it saves it, so the
     // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
     if R::KIND != "belongs_to" && !R::THROUGH {
@@ -1520,11 +1600,46 @@ where
             out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted));
         }
     }
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        if R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none() {
+            return Ok(());
+        }
+        let Some(key) = R::source_key(owner) else {
+            return Ok(());
+        };
+        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let named = usize::from(self.child.as_ref().is_some_and(|c| c.__stored().is_some()));
+        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        Ok(())
+    }
+    fn __reads(&self) -> bool {
+        self.child.as_ref().is_some_and(|c| c.__deferred())
+    }
+    async fn __resolve<E: Executor>(
+        &mut self,
+        _current: Option<&M>,
+        _fresh: bool,
+        errors: &mut ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        let Some(child) = self.child.as_mut() else {
+            return Ok(());
+        };
+        if !child.__deferred() || child.__marked() || !validates::<R>() {
+            return Ok(());
+        }
+        let mut own = ValidationErrors::new();
+        child.__resolve(&mut own, db).await?;
+        file_child::<R>(errors, own, None);
+        Ok(())
+    }
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME);
         if matches {
             self.child = None;
@@ -1610,13 +1725,10 @@ where
         };
         let inject = link_values::<R>(&one_hop::<R>(), &key);
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> =
-            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         let mode_ = owned_mode::<R>(fresh);
         if child.__marked() {
-            if mode_ == MODE_ON
-                && let Some(row) = &before
-            {
+            if mode_ == MODE_ON && let Some(row) = &before {
                 before_remove::<R>(record, Member::Stored(row))?;
                 child.__persist(inject, mode_, skip, db).await?;
                 return after_remove::<R>(record, Member::Stored(row));
@@ -1859,10 +1971,7 @@ where
             None => stored,
         };
         if let Some(key) = key {
-            values.push((
-                F::TYPE_COLUMN,
-                Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned()),
-            ));
+            values.push((F::TYPE_COLUMN, Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned())));
             values.extend(crate::expr::morph_id_columns::<F>(key));
         }
         Ok(())
@@ -1899,10 +2008,7 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME);
         if matches {
             self.child = None;
@@ -1984,8 +2090,7 @@ where
         };
         let stored = child.__key();
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> =
-            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
             // A habtm destroys the join row only.
             let Some(target) = stored else {
@@ -2050,10 +2155,7 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
+        let matches = self.child.as_ref().is_some_and(|child| child.__shape() == Some(shape))
             && (name == R::NAME || name == R::JOIN_NAME);
         if matches {
             self.child = None;
@@ -2062,9 +2164,7 @@ where
     }
 
     fn __count(&self, name: &str) -> usize {
-        usize::from(
-            self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
-        )
+        usize::from(self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME))
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -2150,8 +2250,7 @@ where
             return Ok(());
         };
         let before = child.__stored().cloned();
-        let shape: Vec<(&'static str, Bind)> =
-            child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+        let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
             // As a habtm, a destroy takes the join rows out and leaves the target.
             let Some(target) = before else {
@@ -2258,15 +2357,15 @@ pub struct InnerError<'a> {
 }
 
 /// A child's failure seen from its owner (Rails `ActiveRecord::Associations::NestedError`).
-pub struct NestedError<'a, R: Relation, B: ?std::marker::Sized = <R as Relation>::Source> {
-    owner: &'a B,
+pub struct NestedError<'a, R: Relation> {
+    owner: &'a R::Source,
     attribute: &'a str,
     index: Option<usize>,
     inner: InnerError<'a>,
     _relation: std::marker::PhantomData<R>,
 }
 
-impl<'a, R: Relation, B: ?std::marker::Sized> NestedError<'a, R, B> {
+impl<'a, R: Relation> NestedError<'a, R> {
     /// The class Rails answers for this object.
     #[must_use]
     pub const fn class_name(&self) -> &'static str {
@@ -2275,7 +2374,7 @@ impl<'a, R: Relation, B: ?std::marker::Sized> NestedError<'a, R, B> {
 
     /// The owner the failure is about (Rails `error.base`).
     #[must_use]
-    pub const fn base(&self) -> &'a B {
+    pub const fn base(&self) -> &'a R::Source {
         self.owner
     }
 

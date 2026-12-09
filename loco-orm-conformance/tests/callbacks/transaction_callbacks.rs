@@ -23,7 +23,6 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
@@ -401,18 +400,6 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
         .await
         .unwrap();
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
-}
-
-/// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
-/// built once from `Callbacks::callbacks` and never changes (`callback-chain-mutation`).
-#[tokio::test]
-async fn transaction_callbacks__test_set_callback_with_on() {
-    if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")
-        || known_gap(OracleDialect::Postgres, "callback-chain-mutation")
-    {
-        return;
-    }
-    unreachable!("no run-time callback mutation");
 }
 
 // ---- rollback callbacks (unit D2, D163) ---------------------------------------------------------

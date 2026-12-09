@@ -7,6 +7,7 @@
 //! class-constrained `NULL` as `{}`; the helpers of `models.rs` render the Rust value that way.
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
 use loco_orm::raw;
+use loco_orm::types::Attr;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
@@ -816,6 +817,58 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
     check("L737", &!change.will_save_change_to(HashTopic::content));
     let change = topic.change().content(Serialized(Hash::new()));
     check("L740", &change.will_save_change_to(HashTopic::content));
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_decorated_type_with_type_for_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = EncryptedTopic::new()
+        .content(Attr::<Encrypted<JsonText>>(json!({"trial": true})))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L516", &topic.content.map(|c| c.0));
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_decorated_type_with_decorator_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = EncryptedTopic::new()
+        .content(Attr::<Encrypted<JsonText>>(json!({"trial": true})))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = EncryptedTopic::find(topic.id, &tx).await.unwrap();
+    check("L531", &found.content.map(|c| c.0));
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_mutation_detection_does_not_double_serialize() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = LayeredTopic::new()
+        .content(Attr::<Layered>("bar".to_owned()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let held = topic.content.clone();
+    let change = topic.change().content(held);
+    check("L564", &!change.will_save_change_to(LayeredTopic::content));
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_changed_in_place_compare_serialized_representation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ab = || Json(vec![("a".to_owned(), 1_i64), ("b".to_owned(), 2)]);
+    let topic = OrderedTopic::new().content(ab()).create(&tx).await.unwrap();
+    let change = topic.clone().change().content(ab());
+    check("L723", &!change.will_save_change_to(OrderedTopic::content));
+    let ba = Json(vec![("b".to_owned(), 2_i64), ("a".to_owned(), 1)]);
+    let change = topic.change().content(ba);
+    check("L726", &change.will_save_change_to(OrderedTopic::content));
 }
 
 // ---- rows loco-orm cannot pass yet (research/orm-eval/state/GAPS-PP.md) -----------------------------

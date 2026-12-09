@@ -11,8 +11,9 @@ area = "associations"
 ruby = "test_should_generate_valid_sql"
 class = "HasManyAssociationsTestForReorderWithJoinDependency"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R03)"
+decision = "D454"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_custom_primary_key_on_new_record_should_fetch_with_query"
@@ -116,9 +117,9 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_build_with_options"
@@ -550,8 +551,9 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
+status = "na(R03)"
+decision = "D466"
+tags = ["t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_dynamic_find_should_respect_association_order"
@@ -2046,9 +2048,9 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(callback-chain)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "h3:was:deferred(callback-chain)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_transactions_when_replacing_on_new_record"
@@ -3245,9 +3247,9 @@ area = "associations"
 ruby = "test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["h3:was:deferred(dependent-destroy-async)"]
+status = "na(R13)"
+decision = "D454"
+tags = ["h3:was:deferred(dependent-destroy-async)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_composite_primary_key_malformed_association_class"

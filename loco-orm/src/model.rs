@@ -365,6 +365,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const COUNTS: bool = false;
 
+    /// The count columns this model keeps for its children: each active
+    /// `has_many(.., counter_cache = col)` names one (Rails `counter_cache_column?`, D450).
+    fn counter_cache_columns() -> Vec<&'static str> {
+        Vec::new()
+    }
+
     /// `(parent table, count column)` of each `belongs_to(.., counter_cache = field)`: the
     /// counters this model already moves, so a `has_many` that names the same column does not
     /// count the row twice (Rails `inverse_updates_counter_cache?`).
@@ -448,6 +454,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The discriminator a create starts with when it names none: the base's
+    /// `sti(.., default = Kind::A)` (Rails' `inheritance_column` default, D455).
+    #[doc(hidden)]
+    fn __sti_create_default() -> Option<(&'static str, Bind)> {
+        None
+    }
+
     /// Read a record from named column values, the way another model's row holds them
     /// (`becomes`, D116). A column the row lacks is `Error::Decode`.
     #[doc(hidden)]
@@ -487,6 +500,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
                 .position(|c| c.name == name)
                 .and_then(|at| binds.get(at).cloned())
         })
+    }
+
+    /// Rails `becomes!` with its change tracking: the target read from this row, the source's
+    /// discriminator still the stored value and the target's own discriminator pending, so
+    /// `attribute_change(Target::kind)` reads `(source, target)` (`cabbage.custom_type_change`).
+    /// A target without `sti(..)` is `Error::Configuration`, as for `becomes`.
+    fn becomes_as_changes<T: Writable + Keyed>(&self) -> Result<T::Changes<OneRow>> {
+        let Some((column, value)) = T::__sti_default() else {
+            return Err(Error::Configuration(
+                "`becomes_as_changes` needs a target that declares `sti(..)`".to_string(),
+            ));
+        };
+        let record: T = self.becomes()?;
+        Ok(Changes::for_record(record).set_named(column, value).into())
     }
 
     /// The record together with the relations `L` loaded (SPEC §5.3).
@@ -1191,8 +1218,13 @@ fn find_statement<M: Keyed>(
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
 /// same rows as `(a, b) = (?, ?)`), so a condition on one key column still reads as one.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
+    key_filter_bind::<M>(key.to_bind())
+}
+
+/// `key_filter` over a key already turned into its bind (a `Bind::Row` for a composite key).
+pub(crate) fn key_filter_bind<M: Keyed>(bind: Bind) -> Node {
     use crate::ast::BinOp;
-    match key.to_bind() {
+    match bind {
         Bind::Row(items) => M::KEY_COLUMNS
             .iter()
             .zip(items)

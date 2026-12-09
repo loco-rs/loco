@@ -1,6 +1,10 @@
 //! Unit Q3 (D162): rows whose Rails behaviour loco-orm cannot yet express. Each is a `known_gap`
 //! with a GAPS-PP.md row; the KPIs count it as not passing.
 
+use loco_orm_conformance::ar::inc::{
+    InReader, PostWithIncludesDefaultScope, PostWithPreloadDefaultScope,
+};
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::oracle::known_gap;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -8,20 +12,66 @@ use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn relations__test_preloading_with_associations_default_scopes_and_merges() {
-    if known_gap(OracleDialect::Sqlite, "preload-default-scope-merge")
-        || known_gap(OracleDialect::Postgres, "preload-default-scope-merge")
-    {
-        return;
-    }
+    let cx = Cx::new(&["authors", "author_addresses", "topics", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `post = Post.create! title: "Uhuu", body: "body"`, `reader = Reader.create! post_id:, person_id: 1`.
+    let post = PostWithPreloadDefaultScope::new()
+        .title("Uhuu")
+        .body("body")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reader = InReader::new()
+        .post_id(i32::try_from(*post.id.get()).unwrap())
+        .person_id(1)
+        .create(&tx)
+        .await
+        .unwrap();
+
+    // `PostWithPreloadDefaultScope.all.merge(preload(:readers).joins(:readers).where(title: "Uhuu"))`.
+    let rel = PostWithPreloadDefaultScope::query()
+        .join(PostWithPreloadDefaultScope::readers)
+        .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
+        // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)`
+        // is one load. A typed list names each relation once, so the receiver's list is the one.
+        .unscope_loads();
+    let result = PostWithPreloadDefaultScope::query()
+        .merge(rel)
+        .all(&tx)
+        .await
+        .unwrap();
+    // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`: `readers()` is
+    // there only because the load list carried through the merge.
+    check("L744/0:assert_equal", &result[0].readers().to_vec());
+    let _ = &reader;
+
+    // `PostWithIncludesDefaultScope.all.merge(includes(:readers).where(title: "Uhuu"))`.
+    let rel = PostWithIncludesDefaultScope::query()
+        .filter(PostWithIncludesDefaultScope::title.eq("Uhuu"))
+        .unscope_loads();
+    let result = PostWithIncludesDefaultScope::query()
+        .merge(rel)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L751/0:assert_equal", &result[0].readers().to_vec());
 }
 
 #[tokio::test]
 async fn relations__test_create_with_nested_attributes() {
-    if known_gap(OracleDialect::Sqlite, "create-with-nested-attributes")
-        || known_gap(OracleDialect::Postgres, "create-with-nested-attributes")
-    {
-        return;
-    }
+    // `Developer.where(name: "Aaron").create_with(projects_attributes: [{ name: "p1" }]).create!`.
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let before = CwProject::query().count(&tx).await.unwrap();
+    let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
+    CwDeveloper::query()
+        .filter(CwDeveloper::name.eq("Aaron"))
+        .create_with_nested(CwDeveloper::projects, params)
+        .create(CwDeveloper::new(), &tx)
+        .await
+        .unwrap();
+    let after = CwProject::query().count(&tx).await.unwrap();
+    check("L1755/1:assert_equal", &(after - before));
 }
 
 #[tokio::test]

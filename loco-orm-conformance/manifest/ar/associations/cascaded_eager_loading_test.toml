@@ -87,7 +87,8 @@ area = "associations"
 ruby = "test_eager_association_loading_with_nil_associations"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_two_has_many_associations"

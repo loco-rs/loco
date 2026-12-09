@@ -38,16 +38,14 @@ Of the ~790 GAPS-PP rows, only the rows whose slug is a carrier below are open. 
 | 3 | `association-scope` | 4 | both | loco-orm-macros (relation `filter =`), loco-orm/src/load.rs | M | 1.33 | AH | typed condition on a relation; also unlocks merge-through-proc-scope |
 | 4 | `morph-string-key` | 3 | both | loco-orm-macros morph, loco-orm/src/write/assoc.rs | M | 1.00 | AG | string-keyed id column on `#[morph_to]`; shares code with morph-primary-key, morph-target-primary-key |
 | 5 | `collection-for-new-record-owner-cpk` | 1 | both | loco-orm/src/load.rs | S | 1.00 | AH | render a false predicate for a draft owner, needs `(1=0)` equivalence check |
-| 6 | `counter-cache-reflection` | 1 | both | loco-orm-macros Model | S | 1.00 | BE | `Model::counter_cache_columns()` |
 | 7 | `draft-no-readers` | 1 | both | loco-orm-macros create shape | S | 1.00 | AG | `NewX::attribute(col)` |
 | 8 | `has-many-delete-many` | 1 | both | loco-orm/src/write/assoc.rs | S | 1.00 | AG | `delete_many(&[child])` |
 | 9 | `ids-writer-string-keys` | 1 | both | loco-orm/src/write/nested.rs, macros params | S | 1.00 | SR | composite key list coercion (D400 tried) |
-| 10 | `instantiation-empty-set` | 1 | both | loco-orm/src/db.rs (Hooks::instantiated) | S | 1.00 | BE | skip the call when record_count == 0 |
 | 11 | `inverse-of-reflection-namespace` | 1 | both | loco-orm-macros RelationInfo | S | 1.00 | AH | RelationInfo.model as the module path |
 | 12 | `merge-readonly` | 1 | both | loco-orm/src/query.rs | S | 1.00 | QR | `Query::readonly(bool)` |
 | 13 | `relation-primary-key-through` | 1 | both | loco-orm/src/load.rs | S | 1.00 | AH | `ids_by(column)` |
 | 14 | `association-callbacks-build` | 2 | both | loco-orm/src/write/graph (callbacks) | M | 0.67 | BE | before_add/after_add at attach time on a Graph |
-| 15 | `association-scope-includes` | 2 | both | loco-orm/src/model.rs + macros | M | 0.67 | AH | model-level default load list; same API as default-scope-includes, preload-default-scope-merge |
+| 15 | `association-scope-includes` | 2 | both | loco-orm/src/model.rs + macros | M | 0.67 | AH | CLOSED (D451): model-level default load list; ported eager_test L1124/L1133 |
 | 16 | `create-with-nested-attributes` | 2 | both/po/sq | loco-orm/src/write/nested.rs, query.rs | M | 0.67 | AG | `Query::create_with_graph`; also covers create-with-nested |
 | 17 | `merge-through-scope` | 2 | both | loco-orm/src/load.rs (`related` scope) | M | 0.67 | QR | related of a through chain should carry the chain tables |
 | 18 | `select-with-loads` | 2 | both | loco-orm/src/query.rs | M | 0.67 | QR | `Select` keeps the loads |
@@ -56,7 +54,6 @@ Of the ~790 GAPS-PP rows, only the rows whose slug is a carrier below are open. 
 | 21 | `after-initialize-association-attrs` | 1 | both | loco-orm/src/write/assoc.rs | M | 0.33 | BE | assoc build runs after_initialize with the owner key set |
 | 22 | `association-callbacks` | 1 | both | loco-orm-macros | M | 0.33 | BE | `#[has_many(.., before_add = f)]` |
 | 23 | `association-scope-owner-preload` | 1 | both | loco-orm/src/load.rs | M | 0.33 | QR | owner-taking scope in the preloader |
-| 24 | `becomes-dirty` | 1 | both | loco-orm/src/write | M | 0.33 | BE | changeset carrying the discriminator change |
 | 25 | `built-record-value` | 1 | both | loco-orm/src/write/assoc.rs (`Built`) | M | 0.33 | AG | a Built reading as a record with column defaults |
 | 26 | `create-with` | 1 | both | loco-orm/src/query.rs | M | 0.33 | AG | `first_or_build` answering a Built |
 | 27 | `create-with-nested` | 1 | both | loco-orm/src/query.rs | M | 0.33 | AG | same API as create-with-nested-attributes |
@@ -97,7 +94,7 @@ Total buildable: 58 slugs, 79 rows.
 ### Groups that share one API (build together, flips more than the slug rows alone)
 
 - **Morph keys and scopes** (M): `morph-string-key` (3), `morph-primary-key`, `morph-target-primary-key`, `morph-second-relation`, `morph-shared-constraint`, `polymorphic-alias`, `polymorphic-record-attachment`: 9 rows in `loco-orm-macros` morph plus `write/assoc.rs`.
-- **Model default load list** (M): `association-scope-includes` (2), `default-scope-includes`, `preload-default-scope-merge`: 4 rows, one associated type on `Model`.
+- **Model default load list** (M): built in D451. `association-scope-includes` (2) and `preload-default-scope-merge` (1) are ported; `default-scope-includes` stays a gap (the `Club.eager_load(:category)` default widens the scope type).
 - **Relation filter** (M): `association-scope` (4) plus `merge-through-proc-scope`: 5 rows.
 - **`eager_load`** (M): `eager-load-join`, `eager-load-self-join`, `eager-load-alias-column`: 3 rows.
 - **`create_with` over a Graph** (M): `create-with-nested-attributes` (2), `create-with-nested`, `create-with`: 4 rows.
@@ -113,7 +110,6 @@ Total buildable: 58 slugs, 79 rows.
 | `association-extension-methods` | 1 | - | - | AH | extension blocks; SPEC closed gap |
 | `sqlite-bigint-declared-type` | 1 | loco-orm/src/migrate | S | SR | SPEC choice: declare SQLite integer keys as `integer`; changes every sqlite DDL trace |
 | `keyless-insert-returning` | 1 | loco-orm/src/write | S | AG | needs a closed SQL equivalence (protected sql-equivalences) or skip RETURNING |
-| `nested-error-objects` | 1 | loco-orm/src/error.rs | L | AG | needs dyn Any (D249 gapped with reason) |
 | `relation-extending` | 1 | - | - | AH | SPEC closed gap |
 | `deprecated-new-record-relation` | 1 | - | - | AG | unsaved owner relation |
 | `nested-destroy-validation` | 1 | loco-orm/src/validate.rs | M | AG | rule that sees the graph's resulting children |
@@ -146,6 +142,49 @@ Total buildable: 58 slugs, 79 rows.
 | `owner-save-destroyed-child` | 1 | AG | Graph holds no loaded children; propose na(R17) |
 
 38 rows.
+
+### 3.1 The 38 rows by manifest id
+
+| slug | manifest id
+|---|---|
+| `association-target-memory` | `associations__has_many_through_associations__test_build_then_save_with_has_many_inverse` |
+| `association-target-memory` | `associations__has_many_through_associations__test_build_then_save_with_has_one_inverse` |
+| `association-target-memory` | `associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors` |
+| `association-target-memory` | `associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child` |
+| `association-target-memory` | `associations__join_model__test_set_polymorphic_has_one` |
+| `association-target-memory` | `associations__join_model__test_set_polymorphic_has_one_on_new_record` |
+| `association-target-memory` | `associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved` |
+| `association-target-memory` | `associations__test_assign_composite_foreign_key_belongs_to_association` |
+| `association-target-memory` | `associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_not_called_for_destroy_assignment_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_not_loaded` |
+| `association-writers-memory` | `associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner` |
+| `association-writers-memory` | `associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations` |
+| `habtm` | `associations__has_and_belongs_to_many_associations__test_redefine_habtm` |
+| `habtm` | `associations__has_and_belongs_to_many_associations__test_symbols_as_keys` |
+| `autosave` | `associations__belongs_to_associations__test_tracking_change_from_nil_to_new_record` |
+| `autosave` | `associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_new_record` |
+| `attribute-writer-override` | `secure_token__test_token_calls_the_setter_method` |
+| `hook-writes` | `persistence__reload_association_cache__test_reload_sets_correct_owner_for_association_cache` |
+| `callback-chain-mutation` | `transaction_callbacks__test_set_callback_with_on` |
+| `default-scope-lambda-sql` | `associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached` |
+| `scope-after-initialize` | `associations__has_one_associations__test_build_and_create_should_not_happen_within_scope` |
+| `collection-proxy` | `associations__extension__test_extension_with_dirty_target` |
+| `merge-through-proxy` | `associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy` |
+| `relation-to-sql-value` | `associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions` |
+| `circular-graph-save` | `nested_attributes__test_circular_references_do_not_perform_unnecessary_queries` |
+| `default-scope-closure-state` | `associations__has_many_associations__test_default_scope_on_relations_is_not_cached` |
+| `callback-chain` | `associations__has_many_associations__test_transactions_when_replacing_on_persisted` |
+| `destroy-returns-false` | `associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy` |
+| `association-write-statement-count` | `associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed` |
+| `through-record-unsaved` | `associations__has_one_through_associations__test_association_create_constructor_creates_through_record` |
+| `shared-new-target` | `associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records` |
+| `touch-statement-count` | `associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works` |
+| `owner-save-destroyed-child` | `autosave_association__test_should_not_resave_destroyed_association` |
 
 ## 4. Owner-excluded (coordinator marks n/a; I do not mark rows)
 

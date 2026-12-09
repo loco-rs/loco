@@ -90,3 +90,34 @@ impl AtCpkOrder {
     /// `alias_attribute :id_value, :id` of a composite-key model.
     pub const id_value: at_cpk_order::id = at_cpk_order::id;
 }
+
+/// `Topic` whose `content` is `serialize :content, coder: YAML` over an array: the same `topics`
+/// row as `AtTopic`, with the column read and written through a YAML-list `Codec`.
+pub struct YamlList;
+
+impl loco_orm::coded::Codec for YamlList {
+    type Value = Vec<String>;
+    fn dump(value: &Self::Value) -> Option<String> {
+        let mut out = String::from("---\n");
+        for item in value {
+            out.push_str(&format!("- {item}\n"));
+        }
+        Some(out)
+    }
+    fn load(text: Option<&str>) -> Result<Self::Value, String> {
+        Ok(text
+            .map(|t| {
+                t.lines()
+                    .filter_map(|l| l.strip_prefix("- "))
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+}
+
+#[model(table = "topics")]
+pub struct YamlTopic {
+    pub id: Id<YamlTopic>,
+    pub content: Option<loco_orm::coded::Coded<YamlList>>,
+}

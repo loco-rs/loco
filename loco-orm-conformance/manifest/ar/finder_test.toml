@@ -1415,7 +1415,9 @@ area = "querying"
 ruby = "test_last_with_irreversible_order_value"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "finder__test_last_on_relation_with_limit_and_offset"
@@ -1972,7 +1974,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_bang"
@@ -1981,7 +1985,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_bang"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_on_attribute_that_is_a_reserved_word"
@@ -1990,7 +1996,9 @@ area = "querying"
 ruby = "test_find_by_on_attribute_that_is_a_reserved_word"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_alias"
@@ -1999,7 +2007,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_alias"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_bang_with_blank_defined"
@@ -2017,7 +2027,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_with_conditions"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_aggregate"
@@ -2062,7 +2074,9 @@ area = "querying"
 ruby = "test_dynamic_finder_on_one_attribute_with_conditions_returns_same_results_after_caching"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_with_several_options"
@@ -2071,7 +2085,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_with_several_options"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_missing_attribute"
@@ -2098,7 +2114,9 @@ area = "querying"
 ruby = "test_find_by_two_attributes"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_two_attributes_but_passing_only_one"
@@ -2116,7 +2134,9 @@ area = "querying"
 ruby = "test_find_by_nil_attribute"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_nil_and_not_nil_attributes"
@@ -2125,7 +2145,9 @@ area = "querying"
 ruby = "test_find_by_nil_and_not_nil_attributes"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_with_bad_sql"

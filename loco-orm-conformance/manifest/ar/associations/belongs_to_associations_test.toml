@@ -187,9 +187,9 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_proxy_assignment"
@@ -757,7 +757,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D551"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -1329,8 +1330,9 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_should_set_foreign_key_on_save"

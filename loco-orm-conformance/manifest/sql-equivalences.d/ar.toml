@@ -1,0 +1,89 @@
+# AR unit (D565): equivalences for the ported is-distinct-from rows.
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NULL"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '("products"."bitmap" & 16)'
+loco = 'SELECT "products"."bitmap" & ? FROM "products"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '("products"."bitmap" | 16)'
+loco = 'SELECT "products"."bitmap" | ? FROM "products"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '("products"."bitmap" << 4)'
+loco = 'SELECT "products"."bitmap" << ? FROM "products"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '("products"."bitmap" >> 4)'
+loco = 'SELECT "products"."bitmap" >> ? FROM "products"'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the_whole_expression"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "NOT ( \"users\" . \"id\" = 10 AND \"users\" . \"id\" = 11 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE NOT ( \"users\" . \"id\" = ? AND \"users\" . \"id\" = ? )"

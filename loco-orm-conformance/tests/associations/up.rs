@@ -1,15 +1,5 @@
-//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap.
+//! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`.
 #![allow(non_snake_case)]
-
-use loco_orm_conformance::oracle::{known_gap, Dialect};
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
-// `test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises`
-// (Rails L1660 `assert_raises`): a typo'd nested relation does not compile, so the row is the
-// compile-fail probe `tests/ui/associations__eager__test_preloading_..._still_raises.rs` (D546).
 
 // ---- real ports (D212) ---------------------------------------------------------------------------
 

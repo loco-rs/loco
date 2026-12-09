@@ -11,7 +11,7 @@ help: the following other types implement trait `__has_looter<I>`
 16 | #[model(table = "treasures")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
-   | `(LooterNested<N0>, T)`
+   | `(MorphWith<treasure::looter, N>, T)`
    | `(looter_optional, T)`
    | `(treasure::looter, T)`
 note: required by a bound in `LoadedTreasure::<L>::looter`
@@ -37,7 +37,7 @@ help: the following other types implement trait `__has_looter<I>`
 16 | #[model(table = "treasures")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
-   | `(LooterNested<N0>, T)`
+   | `(MorphWith<treasure::looter, N>, T)`
    | `(looter_optional, T)`
    | `(treasure::looter, T)`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

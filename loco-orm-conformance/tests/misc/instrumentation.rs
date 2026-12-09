@@ -500,11 +500,25 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
 
 #[tokio::test]
 async fn instrumentation__test_no_instantiation_notification_when_no_records() {
-    // `Db::on_instantiation` reports every result set, an empty one included (`Author`, `Book`
-    // with `record_count() == 0`); Rails sends no `instantiation.active_record` for no records.
-    if gap("instantiation-empty-set") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AsAuthor::new().name("David").create(&tx).await.unwrap();
+    let seen: Arc<Mutex<Vec<usize>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    cx.db().on_instantiation(move |event| {
+        sink.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(event.record_count());
+    });
+    let none = AsAuthor::query()
+        .filter(AsAuthor::id.eq(Id::new(0)))
+        .all(&tx)
+        .await
+        .unwrap();
+    let books = author.related(AsAuthor::books).all(&tx).await.unwrap();
+    drop((none, books));
+    let events = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    check("L210", &events);
 }
 
 /// `subscribe("sql.active_record")` for the statements of `Book.count`: the `payload[:transaction]` of
@@ -514,7 +528,9 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
     let sink = Arc::clone(&seen);
     db.on_statement(move |event| {
         if event.operation() == Operation::Select && event.sql().contains("COUNT(*)") {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(event.transaction());
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(event.transaction());
         }
     });
     seen
@@ -524,8 +540,14 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
 async fn instrumentation__test_payload_without_an_open_transaction() {
     let cx = Cx::isolated(&[]).await;
     let counted = count_transactions(cx.db());
-    Book::query().count(cx.db()).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    Book::query()
+        .count(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_nil event.payload.fetch(:transaction)` runs once, for "Book Count".
     for transaction in &counted {
         check("L223", transaction);
@@ -541,19 +563,30 @@ async fn instrumentation__test_payload_with_an_open_transaction() {
     let sink = Arc::clone(&started);
     cx.db().on_transaction(move |event| {
         if let loco_orm::TransactionEvent::Started { id, .. } = event {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(*id);
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(*id);
         }
     });
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| Book::query().count(tx).await)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let started = started.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let started = started
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_same expected_transaction, event.payload.fetch(:transaction)`: the statement
     // names the transaction that started for it.
     for transaction in &counted {
-        check("L241/0:assert", &(transaction.is_some() && started.first() == transaction.as_ref()));
+        check(
+            "L241/0:assert",
+            &(transaction.is_some() && started.first() == transaction.as_ref()),
+        );
     }
     check("L251", &!counted.is_empty());
 }
@@ -900,4 +933,50 @@ async fn log_subscriber__test_binary_data_hash() {
         &debugs(&lines).join(""),
         r"<(6|7) bytes of binary data>",
     );
+}
+
+// ---- log_subscriber_test.rb: the statements Rails fabricates an `Event` for (D397) ------------
+
+/// `logger.sql(Event.new(0.9, sql: "hi mom!"))`, then with `name: "foo"`, then `name: "SCHEMA"`:
+/// real statements stand in for the fabricated events. A raw statement (no model name), a model
+/// statement, and introspection (`SCHEMA`); the subscriber writes a line for the first two only.
+#[tokio::test]
+async fn log_subscriber__test_schema_statements_are_ignored() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    check("L64", &debugs(&lines).len());
+
+    loco_orm::raw::query::<(i64,)>("SELECT 1")
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check("L67", &debugs(&lines).len());
+
+    DevH1::query()
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check("L70", &debugs(&lines).len());
+
+    tx.schema()
+        .tables()
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    check("L73", &debugs(&lines).len());
+}
+
+/// `logger.sql(Event.new(0.9, sql: "ruby   rails"))`: the statement text is logged as sent,
+/// runs of spaces intact.
+#[tokio::test]
+async fn log_subscriber__test_sql_statements_are_not_squeezed() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    loco_orm::raw::query::<(i64,)>("SELECT   1   AS  ruby   ")
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let first = debugs(&lines).first().cloned().unwrap_or_default();
+    check_match("L79", &first, "SELECT   1   AS  ruby   ");
 }

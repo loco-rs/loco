@@ -1,12 +1,58 @@
-// eager_test.rb:1660 `test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_
-// association_still_raises`: Rails raises `ActiveRecord::AssociationNotFoundError` for
-// `preload(sponsorable: :typo)`. The nested include under a polymorphic variant is a typed
-// relation, so a name that is not a relation of the variant's model does not compile (D546).
+// eager_test.rb:1658 `Sponsor.preload(sponsorable: [{ post: :fist_comment }, :membership])` raises
+// `AssociationNotFoundError` ("Association named 'fist_comment' was not found on Post") when the
+// query runs. The nested step is `Post::fist_comment`, an associated item of `Post`: one the model
+// does not declare is not a name, under a polymorphic reference as anywhere (D449).
 
 use loco_orm::prelude::*;
-use loco_orm_conformance::ar::assoc::ag::{AgNestedAuthor, AgNestedSponsor};
 
-fn main() {
-    let _ = AgNestedSponsor::query()
-        .with(AgNestedSponsor::sponsorable.on_ag_nested_author(AgNestedAuthor::typo));
+#[model(table = "sponsors")]
+pub struct Sponsor {
+    pub id: Id<Sponsor>,
+    #[morph_to(Author, Member)]
+    pub sponsorable: Option<SponsorSponsorable>,
 }
+
+#[model(table = "authors")]
+#[has_one(post: Post, foreign_key = author_id)]
+pub struct Author {
+    pub id: Id<Author>,
+}
+
+#[model(table = "members")]
+#[has_one(membership: Membership, foreign_key = member_id)]
+pub struct Member {
+    pub id: Id<Member>,
+}
+
+#[model(table = "memberships")]
+pub struct Membership {
+    pub id: Id<Membership>,
+    pub member_id: Option<Id<Member>>,
+}
+
+#[model(table = "posts")]
+#[has_one(first_comment: Comment, foreign_key = post_id)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Option<Id<Author>>,
+}
+
+#[model(table = "comments")]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub post_id: Id<Post>,
+}
+
+async fn load(db: &Db) -> Result<Vec<Sponsor>> {
+    Sponsor::query()
+        .with(
+            Sponsor::sponsorable
+                .under::<Author, _>(Author::post.with(Post::fist_comment))
+                .under::<Member, _>(Member::membership),
+        )
+        .all(db)
+        .await
+}
+
+fn main() {}
+// probe-expects: E0599

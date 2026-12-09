@@ -338,15 +338,21 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
     check_instants("L80", Instants::Equal, instant(&unloaded), instant(&loaded));
 }
 
+loco_orm::alias!(
+    /// `Developer.arel_table.alias("omg_developers")`.
+    OmgDevelopers = Developer as "omg_developers"
+);
+
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
-    // `ActiveRecord::Relation.create(Developer, table: arel_table.alias("omg_developers"))`
-    // reads `FROM developers AS omg_developers`; a loco query reads its model's table.
-    if known_gap(OracleDialect::Sqlite, "relation-table-alias")
-        || known_gap(OracleDialect::Postgres, "relation-table-alias")
-    {
-        return;
-    }
+    let cx = Cx::new(COLLECTION_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `ActiveRecord::Relation.create(Developer, table: table_alias)`: the model's table is read
+    // as `FROM "developers" AS "omg_developers"`, and the key still names `developers`.
+    let developers = rich()
+        .from_alias::<OmgDevelopers>()
+        .order_by(Developer::legacy_updated_at.desc());
+    relation_key(&tx, developers, ["L90", "L94", "L95", "L96"]).await;
 }
 
 #[tokio::test]
@@ -1300,20 +1306,6 @@ async fn secure_password__test_authenticate_by_does_not_authenticate_when_passwo
         )
         .await;
     check("L24", &tx_err("authenticate_by", found));
-}
-
-#[tokio::test]
-async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
-) {
-    // Rails times 1000 runs of each lookup and asserts the two averages are within 0.5 ms. The
-    // oracle records no observable value for that, only a wall-clock property, so no check here
-    // can fail on the feature. The equal bcrypt work is pinned by the loco-orm unit test
-    // `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
-    if known_gap(OracleDialect::Sqlite, "timing-oracle")
-        || known_gap(OracleDialect::Postgres, "timing-oracle")
-    {
-        return;
-    }
 }
 
 #[tokio::test]

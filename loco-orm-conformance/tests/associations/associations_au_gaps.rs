@@ -1,6 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (associations); see GAPS-PP.
 #![allow(non_snake_case)]
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::h1::select_all;
@@ -344,16 +344,6 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
         .await
         .unwrap();
     check("L153", &owner);
-}
-
-#[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
-) {
-    // associations/nested_through_associations_test.rb:602: `c.post_taggings.to_a` on a new `Categorization` reads a through from the in-memory `author` target of an unsaved record.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

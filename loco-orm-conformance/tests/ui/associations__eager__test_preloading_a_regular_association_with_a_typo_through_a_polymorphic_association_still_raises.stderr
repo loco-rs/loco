@@ -1,5 +1,13 @@
-error[E0599]: no associated function or constant named `typo` found for struct `loco_orm_conformance::ar::assoc::ag::AgNestedAuthor` in the current scope
-  --> tests/ui/associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises.rs:11:80
+error[E0599]: no associated function or constant named `fist_comment` found for struct `Post` in the current scope
+  --> tests/ui/associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises.rs:50:61
    |
-11 |         .with(AgNestedSponsor::sponsorable.on_ag_nested_author(AgNestedAuthor::typo));
-   |                                                                                ^^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::ag::AgNestedAuthor`
+35 | pub struct Post {
+   | --------------- associated function or constant `fist_comment` not found for this struct
+...
+50 |                 .under::<Author, _>(Author::post.with(Post::fist_comment))
+   |                                                             ^^^^^^^^^^^^ associated function or constant not found in `Post`
+   |
+help: there is an associated constant `first_comment` with a similar name
+   |
+50 |                 .under::<Author, _>(Author::post.with(Post::first_comment))
+   |                                                               +

@@ -4,8 +4,8 @@
 
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::sr::{SrDeveloper, SrShipDefault, SrShipDefaultFirst};
+use loco_orm_conformance::ar::assoc::sx::SxMember;
 use loco_orm_conformance::prelude::*;
-
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_default() {
@@ -34,14 +34,6 @@ async fn associations__belongs_to_associations__test_default_with_lambda() {
 
     let ship = SrShipDefaultFirst::new().developer_id(jamis.id).create(&tx).await.unwrap();
     check("L232", &ship.related(SrShipDefaultFirst::developer).first(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached() {
-    if gap("default-scope-lambda-sql") {
-        return;
-    }
-    unreachable!("known gap: default-scope-lambda-sql");
 }
 
 #[tokio::test]
@@ -164,26 +156,26 @@ async fn associations__eager__test_eager_with_default_scope_as_callable() {
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    // Rails loops `[:includes, :preload, :joins, :eager_load]`, replacing `Club.default_scopes`
+    // each time. `includes`/`preload` are `default_load = [category]` (D246); a default scope that
+    // joins widens the query's table scope, which `default_scope` cannot (D451), so the
+    // `joins`/`eager_load` passes have no counterpart (D537).
+    let cx = Cx::new(&["categories", "clubs", "members", "memberships"]).await;
+    let tx = cx.tx().await;
+    let groucho = SxMember::find(1, &tx).await.unwrap();
+    check("L404", &groucho.related(SxMember::club_category).first(&tx).await);
+    check("L404#1", &groucho.related(SxMember::club_category).first(&tx).await);
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_build_and_create_should_not_happen_within_scope() {
-    if gap("scope-after-initialize") {
-        return;
-    }
-    unreachable!("known gap: scope-after-initialize");
-}
-
-#[tokio::test]
-async fn associations__extension__test_extension_with_dirty_target() {
-    if gap("collection-proxy") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
+async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope() {
+    let cx = Cx::new(&["members", "clubs", "memberships"]).await;
+    let tx = cx.tx().await;
+    // `members(:groucho).selected_club`: the join model's default scope narrows its select
+    // list; the join reads `clubs.*` and the scope's condition only.
+    let groucho = MgMember::find(1, &tx).await.unwrap();
+    let club = groucho.related(MgMember::selected_club).first(&tx).await.unwrap();
+    check("L421", &club);
 }
 
 #[tokio::test]
@@ -268,6 +260,7 @@ async fn associations__left_outer_join_association__test_the_default_scope_of_th
 
 // ---- ported rows ---------------------------------------------------------------------------------
 
+use loco_orm_conformance::ar::assoc::mg::MgMember;
 use loco_orm_conformance::ar::assoc::t4::LazyReader;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::ar::assoc::q3::Relation;
@@ -409,8 +402,16 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
 
 #[tokio::test]
 async fn associations__extension__test_association_with_default_scope() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::hb::{ExtPost, OopsExtension};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    // `assert_raises(OopsError) { posts(:welcome).comments.destroy_all }`
+    let outcome = welcome
+        .assoc(ExtPost::comments)
+        .extending()
+        .destroy_all(&tx)
+        .await;
+    check_err("L84", &outcome);
 }
