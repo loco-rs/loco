@@ -506,9 +506,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
+status = "na(R09)"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R18)", "t1e:was:port"]
+tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_natural_assignment_to_nil_with_primary_key"
@@ -517,9 +517,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
+status = "na(R09)"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R18)", "t1e:was:port"]
+tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_with_different_class_name"
