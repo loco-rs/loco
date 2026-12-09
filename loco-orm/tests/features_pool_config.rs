@@ -14,7 +14,9 @@ async fn every_check(url: &str) -> Result<()> {
         .min_connections(0)
         .acquire_timeout(Duration::from_millis(300));
     let db = Db::connect_with(options).await?;
-    raw::execute("CREATE TABLE IF NOT EXISTS fpc_t (n INTEGER)").run(&db).await?;
+    raw::execute("CREATE TABLE IF NOT EXISTS fpc_t (n INTEGER)")
+        .run(&db)
+        .await?;
 
     let first = db.acquire().await?;
     let second = db.acquire().await?;
@@ -27,8 +29,16 @@ async fn every_check(url: &str) -> Result<()> {
         matches!(refused, Err(Error::PoolTimeout)),
         "a third connection came out of a pool of two"
     );
-    assert!(started.elapsed() >= Duration::from_millis(250), "{:?}", started.elapsed());
-    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() >= Duration::from_millis(250),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
 
     // Returning one connection lets the next borrower in.
     drop(first);

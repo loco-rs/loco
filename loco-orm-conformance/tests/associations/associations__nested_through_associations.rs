@@ -790,7 +790,11 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let tx = cx.tx().await;
     let nsa = Organization::find(organizations::NSA, &tx).await.unwrap();
     let general = Id::<Category>::new(categories::GENERAL);
-    let categories = nsa.related(Organization::author_essay_categories).order_by(Category::id).all(&tx).await;
+    let categories = nsa
+        .related(Organization::author_essay_categories)
+        .order_by(Category::id)
+        .all(&tx)
+        .await;
     check("L589", &relation("Category", &categories));
     let orgs = Organization::query()
         .join(Organization::author_essay_categories)
@@ -799,7 +803,11 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .all(&tx)
         .await;
     check("L593", &relation("Organization", &orgs));
-    let owned = nsa.related(Organization::author_owned_essay_category).first(&tx).await.unwrap();
+    let owned = nsa
+        .related(Organization::author_owned_essay_category)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L595", &owned);
     let orgs = Organization::query()
         .join(Organization::author_owned_essay_category)
@@ -963,7 +971,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
 
 /// `misc_post_first_blue_tags_2`: the through relation own scope filters `posts.title`, a table of an intermediate link (GAPS-PP `association-scope-link`).
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload() {
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload(
+) {
     if crate::common::gap("association-scope-link") {
         return;
     }
@@ -972,7 +981,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 
 /// `misc_post_first_blue_tags_2` preloaded beside `posts: :first_blue_tags_2` (GAPS-PP `association-scope-link`).
 #[tokio::test]
-async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded() {
+async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded(
+) {
     if crate::common::gap("association-scope-link") {
         return;
     }
@@ -981,7 +991,8 @@ async fn associations__nested_through_associations__test_through_association_pre
 
 /// `misc_post_first_blue_tags_2` joined: a scope on an intermediate link table (GAPS-PP `association-scope-link`).
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins() {
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins(
+) {
     if crate::common::gap("association-scope-link") {
         return;
     }

@@ -23,9 +23,14 @@ pub struct Num {
 }
 
 async fn nums(db: &Db) -> Num {
-    raw::execute("DROP TABLE IF EXISTS d262_nums").run(db).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS d262_nums")
+        .run(db)
+        .await
+        .unwrap();
     let ddl = match db.dialect() {
-        Dialect::Sqlite => "CREATE TABLE d262_nums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+        Dialect::Sqlite => {
+            "CREATE TABLE d262_nums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"
+        }
         _ => "CREATE TABLE d262_nums (id bigserial PRIMARY KEY, name text NOT NULL)",
     };
     raw::execute(ddl).run(db).await.unwrap();
@@ -40,7 +45,11 @@ async fn nums(db: &Db) -> Num {
 
 /// The driver's limit for `dialect`.
 fn limit(dialect: Dialect) -> usize {
-    if dialect == Dialect::Postgres { 65_535 } else { 32_766 }
+    if dialect == Dialect::Postgres {
+        65_535
+    } else {
+        32_766
+    }
 }
 
 #[tokio::test]
@@ -49,16 +58,45 @@ async fn long_in_list_is_written_as_literals() {
         nums(&db).await;
         let n = limit(db.dialect()) + 4_000;
         let ids = move || (1..=n as i64).map(Id::<Num>::new);
-        assert_eq!(Num::filter(Num::id.in_list(ids())).count(&db).await.unwrap(), 3);
-        assert_eq!(Num::filter(Num::id.not_in_list(ids())).count(&db).await.unwrap(), 0);
+        assert_eq!(
+            Num::filter(Num::id.in_list(ids()))
+                .count(&db)
+                .await
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            Num::filter(Num::id.not_in_list(ids()))
+                .count(&db)
+                .await
+                .unwrap(),
+            0
+        );
         // A short list still binds.
-        let short = Num::filter(Num::id.in_list(ids().take(2))).to_sql(db.dialect()).unwrap();
-        assert!(short.contains("IN (") && !short.contains("IN (1, 2)"), "{short}");
-        let long = Num::filter(Num::id.in_list(ids())).to_sql(db.dialect()).unwrap();
-        assert!(long.contains("IN (1, 2, 3, 4"), "{}", &long[..120.min(long.len())]);
+        let short = Num::filter(Num::id.in_list(ids().take(2)))
+            .to_sql(db.dialect())
+            .unwrap();
+        assert!(
+            short.contains("IN (") && !short.contains("IN (1, 2)"),
+            "{short}"
+        );
+        let long = Num::filter(Num::id.in_list(ids()))
+            .to_sql(db.dialect())
+            .unwrap();
+        assert!(
+            long.contains("IN (1, 2, 3, 4"),
+            "{}",
+            &long[..120.min(long.len())]
+        );
         // `NOT IN` is written as literals too.
-        let not_in = Num::filter(Num::id.not_in_list(ids())).to_sql(db.dialect()).unwrap();
-        assert!(not_in.contains("NOT IN (1, 2, 3, 4"), "{}", &not_in[..120.min(not_in.len())]);
+        let not_in = Num::filter(Num::id.not_in_list(ids()))
+            .to_sql(db.dialect())
+            .unwrap();
+        assert!(
+            not_in.contains("NOT IN (1, 2, 3, 4"),
+            "{}",
+            &not_in[..120.min(not_in.len())]
+        );
     }
 }
 
@@ -86,14 +124,22 @@ async fn text_literals_are_quoted() {
         Num::new().name("o'brien").create(&db).await.unwrap();
         let n = limit(db.dialect()) + 10;
         let names = move || {
-            std::iter::once("o'brien".to_owned())
-                .chain((0..n).map(|i| format!("missing {i}")))
+            std::iter::once("o'brien".to_owned()).chain((0..n).map(|i| format!("missing {i}")))
         };
-        let found = Num::filter(Num::name.in_list(names())).all(&db).await.unwrap();
+        let found = Num::filter(Num::name.in_list(names()))
+            .all(&db)
+            .await
+            .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "o'brien");
-        let sql = Num::filter(Num::name.in_list(names())).to_sql(db.dialect()).unwrap();
-        assert!(sql.contains("IN ('o''brien', 'missing 0'"), "{}", &sql[..160.min(sql.len())]);
+        let sql = Num::filter(Num::name.in_list(names()))
+            .to_sql(db.dialect())
+            .unwrap();
+        assert!(
+            sql.contains("IN ('o''brien', 'missing 0'"),
+            "{}",
+            &sql[..160.min(sql.len())]
+        );
     }
 }
 
@@ -101,8 +147,8 @@ async fn text_literals_are_quoted() {
 
 #[tokio::test]
 async fn unbounded_decimal_column_declares_numeric() {
-    use loco_orm::migrate::{Direction, Migrations, Migrator};
     use loco_orm::migrate::prelude::*;
+    use loco_orm::migrate::{Direction, Migrations, Migrator};
     struct Big;
     impl Change for Big {
         fn change(&self, s: &mut Schema) {
@@ -122,7 +168,10 @@ async fn unbounded_decimal_column_declares_numeric() {
         } else {
             ("\"value_of_e\" decimal", "\"bank_balance\" decimal(10, 2)")
         };
-        assert!(plan.contains(sql_unbounded) && plan.contains(sql_bounded), "{plan}");
+        assert!(
+            plan.contains(sql_unbounded) && plan.contains(sql_bounded),
+            "{plan}"
+        );
     }
 }
 
@@ -219,7 +268,15 @@ async fn parent_touches_in_a_transaction_are_one_update() {
 
         // Touches that name different columns are one `UPDATE` with their union, stamped once.
         let before_union = board_updates();
-        let last_sql = || seen.lock().unwrap().iter().rev().find(|s| s.starts_with("UPDATE \"d262_boards\"")).cloned().unwrap();
+        let last_sql = || {
+            seen.lock()
+                .unwrap()
+                .iter()
+                .rev()
+                .find(|s| s.starts_with("UPDATE \"d262_boards\""))
+                .cloned()
+                .unwrap()
+        };
         db.transaction(async |tx| {
             one.touch(tx).await?;
             pin.touch(tx).await?;
@@ -227,9 +284,16 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         })
         .await
         .unwrap();
-        assert_eq!(board_updates(), before_union + 1, "one UPDATE for both columns");
+        assert_eq!(
+            board_updates(),
+            before_union + 1,
+            "one UPDATE for both columns"
+        );
         let sql = last_sql();
-        assert!(sql.contains("\"pinned_at\"") && sql.contains("\"updated_at\""), "{sql}");
+        assert!(
+            sql.contains("\"pinned_at\"") && sql.contains("\"updated_at\""),
+            "{sql}"
+        );
 
         // A parent deleted in the transaction is not touched at its end.
         let before_delete = board_updates();
@@ -243,7 +307,11 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         })
         .await
         .unwrap();
-        assert_eq!(board_updates(), before_delete, "no UPDATE of a deleted parent");
+        assert_eq!(
+            board_updates(),
+            before_delete,
+            "no UPDATE of a deleted parent"
+        );
 
         // Without a transaction each touch is its own `UPDATE`.
         let before_plain = board_updates();
@@ -333,7 +401,11 @@ async fn counter_and_touch_are_one_update() {
         let moved = reply.change().topic_id(b.id).update(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 2, "{sent:?}");
-        assert!(sent.iter().all(|s| s.contains("updated_at") && s.contains("replies_count")), "{sent:?}");
+        assert!(
+            sent.iter()
+                .all(|s| s.contains("updated_at") && s.contains("replies_count")),
+            "{sent:?}"
+        );
         assert_eq!(state(a.id).await, (0, 3));
         assert_eq!(state(b.id).await, (1, 1));
 
@@ -341,7 +413,11 @@ async fn counter_and_touch_are_one_update() {
         moved.delete(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
-        assert!(sent[0].contains("updated_at") && sent[0].contains("replies_count"), "{}", sent[0]);
+        assert!(
+            sent[0].contains("updated_at") && sent[0].contains("replies_count"),
+            "{}",
+            sent[0]
+        );
         assert_eq!(state(b.id).await, (0, 2));
     }
 }

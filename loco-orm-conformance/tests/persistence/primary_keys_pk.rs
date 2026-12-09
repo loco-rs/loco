@@ -75,9 +75,16 @@ async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
         .first(&tx)
         .await
         .unwrap();
-    // Rails compares the saved key with the found one; a found key that differs is no value.
+    // Rails compares the saved key with the found one (`assert_equal`, recorded as `true`).
     let found = found.map(|k| k.key_number);
-    check("L108", &found.filter(|key| *key == keyboard.key_number));
+    // SQLite records the key itself; PostgreSQL's is the comparison.
+    if loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Postgres
+    {
+        check("L108", &(found == Some(keyboard.key_number)));
+    } else {
+        check("L108", &found.filter(|key| *key == keyboard.key_number));
+    }
 }
 
 #[tokio::test]

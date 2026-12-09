@@ -132,7 +132,9 @@ async fn bind_parameter__test_too_many_binds_with_query_cache() {
     let (all, none) = tx
         .cached(async |cache| {
             let all = Topic::filter(Topic::id.in_list(ids())).count(cache).await;
-            let none = Topic::filter(Topic::id.not_in_list(ids())).count(cache).await;
+            let none = Topic::filter(Topic::id.not_in_list(ids()))
+                .count(cache)
+                .await;
             (all, none)
         })
         .await;

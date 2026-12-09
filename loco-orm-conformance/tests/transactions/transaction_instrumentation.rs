@@ -126,7 +126,9 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch(t1).await?;
@@ -147,7 +149,9 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch(t1).await?;

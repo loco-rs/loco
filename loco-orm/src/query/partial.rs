@@ -57,14 +57,12 @@ impl<M: Model> Partial<M> {
         &self,
         _column: C,
     ) -> Result<<C::Null as Nullability>::Wrap<C::Type>> {
-        let cell = self
-            .cells
-            .iter()
-            .find(|(name, _)| *name == C::NAME)
-            .ok_or(Error::MissingAttribute {
+        let cell = self.cells.iter().find(|(name, _)| *name == C::NAME).ok_or(
+            Error::MissingAttribute {
                 model: M::NAME,
                 column: C::NAME,
-            })?;
+            },
+        )?;
         let value = cell.1.as_ref().and_then(<C::Type as SqlType>::from_bind);
         <C::Null as Nullability>::wrap(value).ok_or_else(|| Error::Decode {
             model: M::NAME,
@@ -80,10 +78,18 @@ pub trait PartialColumns<M: Model> {
     #[doc(hidden)]
     fn nodes(self, out: &mut Vec<Node>);
     #[doc(hidden)]
-    fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()>;
+    fn decode(
+        row: &Row,
+        index: &mut usize,
+        out: &mut Vec<(&'static str, Option<Bind>)>,
+    ) -> Result<()>;
 }
 
-fn one<C: Column>(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+fn one<C: Column>(
+    row: &Row,
+    index: &mut usize,
+    out: &mut Vec<(&'static str, Option<Bind>)>,
+) -> Result<()> {
     let value = <C::Type as SqlType>::decode(row, *index)?;
     *index += 1;
     out.push((C::NAME, value.map(|v| v.to_bind())));
@@ -101,7 +107,11 @@ impl<M: Model, C: Column<Model = M>> PartialColumns<M> for C {
     fn nodes(self, out: &mut Vec<Node>) {
         out.push(node::<C>());
     }
-    fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
+    fn decode(
+        row: &Row,
+        index: &mut usize,
+        out: &mut Vec<(&'static str, Option<Bind>)>,
+    ) -> Result<()> {
         one::<C>(row, index, out)
     }
 }
@@ -126,8 +136,25 @@ partial_columns!((C1, v1), (C2, v2), (C3, v3));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5));
 partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6));
-partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7));
-partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6), (C7, v7), (C8, v8));
+partial_columns!(
+    (C1, v1),
+    (C2, v2),
+    (C3, v3),
+    (C4, v4),
+    (C5, v5),
+    (C6, v6),
+    (C7, v7)
+);
+partial_columns!(
+    (C1, v1),
+    (C2, v2),
+    (C3, v3),
+    (C4, v4),
+    (C5, v5),
+    (C6, v6),
+    (C7, v7),
+    (C8, v8)
+);
 
 fn decode_partial<M: Model, P: PartialColumns<M>>(row: &Row) -> Result<Partial<M>> {
     let mut cells = Vec::new();

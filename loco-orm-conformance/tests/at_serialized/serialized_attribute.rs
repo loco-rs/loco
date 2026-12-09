@@ -27,12 +27,9 @@ fn mine() -> MyObject {
     MyObject("value1".to_owned(), "value2".to_owned())
 }
 
-
 /// The members of a `MyObject` Struct, as Rails' oracle keeps them (`["value1", "value2"]`).
 fn members(content: &Option<Json<MyObject>>) -> Option<[String; 2]> {
-    content
-        .as_ref()
-        .map(|o| [o.0 .0.clone(), o.0 .1.clone()])
+    content.as_ref().map(|o| [o.0 .0.clone(), o.0 .1.clone()])
 }
 
 #[tokio::test]

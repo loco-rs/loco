@@ -14,7 +14,6 @@ type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
 type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
 
-
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,7 +109,8 @@ impl Hooks {
     }
 
     pub fn error_on_ignored_order(&self) -> bool {
-        self.error_on_ignored_order.load(std::sync::atomic::Ordering::Relaxed)
+        self.error_on_ignored_order
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn set_error_on_ignored_order(&self, on: bool) {
@@ -163,7 +163,10 @@ impl Hooks {
 
     /// Note that `sql` is being sent: it becomes the most recently used entry.
     pub fn note_prepared(&self, sql: &str) {
-        let cap = self.prepared_capacity.0.load(std::sync::atomic::Ordering::Relaxed);
+        let cap = self
+            .prepared_capacity
+            .0
+            .load(std::sync::atomic::Ordering::Relaxed);
         // A pool with no statement cache (`statement_cache_capacity(0)`) remembers nothing.
         if cap == 0 {
             return;

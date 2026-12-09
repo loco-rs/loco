@@ -77,9 +77,13 @@ async fn read_deprecated_tires(tx: &Transaction<'_>) -> Result<Vec<Tire>> {
 async fn associations__deprecation__test_report_warns_in_warn_mode() {
     // Rails ran this test, but the one recorded value is the warning line with its timestamp and process id, volatile: the oracle holds no value to
     // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
         return;
     }
     unreachable!("known gap: oracle-opaque-value");
@@ -89,9 +93,13 @@ async fn associations__deprecation__test_report_warns_in_warn_mode() {
 async fn associations__deprecation__test_report_warns_in_warn_mode_2() {
     // Rails ran this test, but the recorded values are the warning line with its timestamp and process id, volatile: the oracle holds no value to
     // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "oracle-opaque-value",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-opaque-value",
+    ) {
         return;
     }
     unreachable!("known gap: oracle-opaque-value");

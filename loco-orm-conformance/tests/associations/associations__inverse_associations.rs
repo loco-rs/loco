@@ -14,17 +14,20 @@
 use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
-    reflection, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human, Interest, MixedCaseMonkey, Post, Room,
-    Sponsor, User,
+    reflection, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human, Interest,
+    MixedCaseMonkey, Post, Room, Sponsor, User,
 };
-use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
+use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
 fn cpk_reflection(info: Option<RelationInfo>) -> serde_json::Value {
     let mut value = reflection(info);
-    if let Some(name) = value["active_record"].as_str().map(|n| n.replacen("Cr", "Cpk::", 1)) {
+    if let Some(name) = value["active_record"]
+        .as_str()
+        .map(|n| n.replacen("Cr", "Cpk::", 1))
+    {
         value["active_record"] = serde_json::Value::String(name);
     }
     value
@@ -140,7 +143,10 @@ async fn associations__inverse_associations__test_polymorphic_and_has_many_throu
 async fn associations__inverse_associations__test_polymorphic_has_one_should_find_inverse_automatically(
 ) {
     let _cx = Cx::new(&[]).await;
-    check("L228", &has_inverse(Human::polymorphic_face_without_inverse));
+    check(
+        "L228",
+        &has_inverse(Human::polymorphic_face_without_inverse),
+    );
 }
 
 #[tokio::test]
@@ -457,7 +463,10 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         .await
         .unwrap()
         .unwrap();
-    check("L932", &human.polymorphic_face().as_ref().unwrap().description);
+    check(
+        "L932",
+        &human.polymorphic_face().as_ref().unwrap().description,
+    );
 }
 
 #[tokio::test]
@@ -484,7 +493,10 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .await
         .unwrap()
         .unwrap();
-    check("L942", &human.polymorphic_face().as_ref().unwrap().description);
+    check(
+        "L942",
+        &human.polymorphic_face().as_ref().unwrap().description,
+    );
 }
 
 #[tokio::test]

@@ -91,7 +91,11 @@ fn is_statement(op: &Operation) -> bool {
 }
 
 async fn make_book(db: &loco_orm::Transaction<'_>, name: &str) -> Book {
-    Book::new().name(name).create(db).await.unwrap_or_else(|e| panic!("instrumentation: {e}"))
+    Book::new()
+        .name(name)
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"))
 }
 
 #[tokio::test]
@@ -100,7 +104,9 @@ async fn instrumentation__test_payload_name_on_load() {
     let tx = cx.tx().await;
     make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    Book::first(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::first(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Select).map(payload_name::<Book>);
     check("L22", &name);
@@ -128,7 +134,11 @@ async fn instrumentation__test_payload_name_on_update() {
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let log = subscribe(cx.db());
-    book.change().format("ebook").update(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    book.change()
+        .format("ebook")
+        .update(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Update).map(payload_name::<Book>);
     check("L38", &name);
@@ -154,7 +164,9 @@ async fn instrumentation__test_payload_name_on_destroy() {
     let tx = cx.tx().await;
     let book = make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    book.delete(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    book.delete(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     let name = first_of(&seen, Operation::Delete).map(payload_name::<Book>);
     check("L60", &name);
@@ -261,7 +273,10 @@ async fn instrumentation__test_payload_affected_rows() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().name(n));
-    Book::insert_many(rows).run(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::insert_many(rows)
+        .run(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .select(Book::id)
@@ -301,13 +316,21 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    let lesson = HbLesson::new().name("Algebra").create(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let lesson = HbLesson::new()
+        .name("Algebra")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     lesson
         .assoc(HbLesson::students)
         .create(HbStudent::new().name("Jim"), &tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    HbStudent::query().all_rows().delete_all(&tx).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    HbStudent::query()
+        .all_rows()
+        .delete_all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
         .into_iter()
         .filter(|s| is_statement(&s.operation))
@@ -333,7 +356,9 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
     let sink = Arc::clone(&seen);
     db.on_statement(move |event| {
         if event.operation() == Operation::Select && event.sql().contains("COUNT(*)") {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(event.transaction());
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(event.transaction());
         }
     });
     seen
@@ -343,8 +368,14 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
 async fn instrumentation__test_payload_without_an_open_transaction() {
     let cx = Cx::isolated(&[]).await;
     let counted = count_transactions(cx.db());
-    Book::query().count(cx.db()).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    Book::query()
+        .count(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_nil event.payload.fetch(:transaction)` runs once, for "Book Count".
     for transaction in &counted {
         check("L223", transaction);
@@ -360,19 +391,30 @@ async fn instrumentation__test_payload_with_an_open_transaction() {
     let sink = Arc::clone(&started);
     cx.db().on_transaction(move |event| {
         if let loco_orm::TransactionEvent::Started { id, .. } = event {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(*id);
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(*id);
         }
     });
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| Book::query().count(tx).await)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let started = started.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let started = started
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_same expected_transaction, event.payload.fetch(:transaction)`: the statement
     // names the transaction that started for it.
     for transaction in &counted {
-        check("L241/0:assert", &(transaction.is_some() && started.first() == transaction.as_ref()));
+        check(
+            "L241/0:assert",
+            &(transaction.is_some() && started.first() == transaction.as_ref()),
+        );
     }
     check("L251", &!counted.is_empty());
 }
@@ -424,7 +466,10 @@ async fn structured_event_subscriber__test_async_query() {
     let log = subscribe(cx.db());
     // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
     let mut loading = DevH1::query().load_async(&tx);
-    loading.get().await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    loading
+        .get()
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
     check(
         "L69",
