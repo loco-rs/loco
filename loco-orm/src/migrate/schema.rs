@@ -3544,6 +3544,17 @@ impl Schema {
         self.push(enum_op(name, values, false));
     }
 
+    /// `DROP TYPE IF EXISTS` (Rails `drop_enum name, if_exists: true`): nothing happens when
+    /// the type is not there. Inverse `create_enum`.
+    pub fn drop_enum_if_exists<I>(&mut self, name: &str, values: I)
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        let values: Vec<String> = values.into_iter().map(Into::into).collect();
+        self.push(enum_op_with(name, values, false, true));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -3781,6 +3792,10 @@ impl Schema {
 }
 
 fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
+    enum_op_with(name, values, create, false)
+}
+
+fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) -> Op {
     let recorded_create = RecordedOp::CreateEnum {
         name: name.to_owned(),
         values: values.clone(),
@@ -3795,6 +3810,7 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
     };
     let dropped = DdlOp::DropEnum {
         name: name.to_owned(),
+        if_exists,
     };
     if create {
         Op::new(
@@ -3917,7 +3933,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DropTableCascade { name }
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
-        | DdlOp::DropEnum { name }
+        | DdlOp::DropEnum { name, .. }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),

@@ -407,6 +407,8 @@ pub enum DdlOp {
     },
     DropEnum {
         name: String,
+        /// `DROP TYPE IF EXISTS`.
+        if_exists: bool,
     },
     AddEnumValue {
         name: String,

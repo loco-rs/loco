@@ -54,6 +54,9 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
+    /// PostgreSQL only: one row when the table exists in the named schema. Binds: the schema,
+    /// then the table.
+    HasTableIn,
     /// PostgreSQL only: `(foreign_table)` in the current schema, by name.
     ForeignTables,
     /// PostgreSQL only: one row when the named foreign table exists. Bind: the name.
@@ -233,6 +236,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
              AND table_name = $1::text"
         }
+        Reflect::HasTableIn => {
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
+             AND table_type = 'BASE TABLE' AND table_name = $2::text"
+        }
         Reflect::ForeignTables => {
             "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
              WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
@@ -327,7 +334,8 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::ForeignTables
+        Reflect::HasTableIn
+        | Reflect::ForeignTables
         | Reflect::HasForeignTable
         | Reflect::Extensions
         | Reflect::Enums
