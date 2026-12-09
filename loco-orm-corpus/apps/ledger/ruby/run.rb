@@ -447,6 +447,89 @@ STEPS["G30"] = lambda do
   end
 end
 
+STEPS["G31"] = lambda do
+  book = book_id("acme-us")
+  accepted = []
+  rejected = []
+  ActiveRecord::Base.transaction do
+    period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+    (1..20).each do |i|
+      ext = i == 12 ? "anchor-j-1" : "imp-#{i}"
+      debit = BigDecimal("#{i}.00")
+      credit = [4, 9, 16].include?(i) ? debit - BigDecimal("0.01") : debit
+      begin
+        ActiveRecord::Base.transaction(requires_new: true) do
+          cash = Account.find_by!(book_id: book, code: "1000")
+          rev = Account.find_by!(book_id: book, code: "4000")
+          j = Journal.create!(book_id: book, period_id: period.id, external_ref: ext, description: "import",
+                              effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+          Entry.create!(journal_id: j.id, line_no: 1, account_id: cash.id, amount: debit, currency: cash.currency)
+          Entry.create!(journal_id: j.id, line_no: 2, account_id: rev.id, amount: -credit, currency: rev.currency)
+          sums = Entry.where(journal_id: j.id).group(:currency).sum(:amount)
+          raise ValidationError, "unbalanced" if sums.values.any? { |v| !v.zero? }
+          cash.update!(balance: cash.balance + debit, entries_count: cash.entries_count + 1)
+          rev.update!(balance: rev.balance - credit, entries_count: rev.entries_count + 1)
+        end
+        accepted << ext
+      rescue ValidationError => e
+        rejected << { ref: ext, error: "validation:#{e.message}" }
+      rescue ActiveRecord::RecordNotUnique
+        rejected << { ref: ext, error: "unique_violation" }
+      end
+    end
+  end
+  { accepted: accepted, rejected: rejected }
+end
+
+STEPS["G32"] = lambda do
+  book = book_id("acme-us")
+  conn = ActiveRecord::Base.connection
+  conn.begin_transaction(joinable: false)
+  begin
+    sp = %w[s1 s2 s3 s4 s5]
+    (1..5).each do |n|
+      conn.create_savepoint(sp[n - 1])
+      post(book, "nest-#{n}", "2026-03-01", "nest",
+           [["9000", BigDecimal("#{n}.0000")], ["3000", -BigDecimal("#{n}.0000")]])
+    end
+    j5 = Journal.find_by!(book_id: book, external_ref: "nest-5")
+    begin
+      Entry.create!(journal_id: j5.id, line_no: 3, account_id: -1, amount: 1, currency: "USD")
+      raise "expected foreign key violation"
+    rescue ActiveRecord::InvalidForeignKey
+      nil
+    end
+    conn.rollback_to_savepoint("s5")
+    conn.release_savepoint("s5")
+    conn.rollback_to_savepoint("s4")
+    conn.release_savepoint("s4")
+    %w[s3 s2 s1].each { |s| conn.release_savepoint(s) }
+    conn.commit_transaction
+  rescue StandardError
+    conn.rollback_transaction
+    raise
+  end
+  refs = Journal.where(book_id: book).where("external_ref LIKE 'nest-%'").pluck(:external_ref).sort
+  { refs: refs, suspense_balance: dec(Account.find_by!(book_id: book, code: "9000").balance, 4) }
+end
+
+STEPS["G33"] = lambda do
+  book = book_id("acme-us")
+  before = Account.find_by!(book_id: book, code: "1000").balance
+  begin
+    ActiveRecord::Base.transaction do
+      (1..3).each do |n|
+        post(book, "rb-#{n}", "2026-03-01", "rollback", [["1000", d("1.00")], ["4000", d("-1.00")]])
+      end
+      raise ValidationError, "application_error"
+    end
+  rescue ValidationError
+    nil
+  end
+  { journals: Journal.where(book_id: book).where("external_ref LIKE 'rb-%'").count,
+    cash_balance_unchanged: before == Account.find_by!(book_id: book, code: "1000").balance }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   travel_to(NOW)
