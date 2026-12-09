@@ -201,7 +201,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Equality should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -365,7 +365,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should apply Not to the whole expression"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_as"
@@ -754,7 +754,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "port"
+status = "na(R17)"
+decision = "D79"
 tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]

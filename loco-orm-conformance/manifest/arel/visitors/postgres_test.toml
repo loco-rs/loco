@@ -62,7 +62,7 @@ area = "arel"
 ruby = "test_encloses LATERAL queries in parens"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(lateral)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_produces_lateral_queries_with_alias"
@@ -71,7 +71,7 @@ area = "arel"
 ruby = "test_produces LATERAL queries with alias"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(lateral)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit"
@@ -158,7 +158,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive"
@@ -167,7 +167,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp can handle case insensitive"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries"
@@ -176,7 +176,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit"
@@ -185,7 +185,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive"
@@ -194,7 +194,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp can handle case insensitive"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries"
@@ -203,7 +203,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(regexp-match)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param"
@@ -221,8 +221,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument"
@@ -231,8 +231,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -241,8 +241,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments"
@@ -251,8 +251,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument"
@@ -261,8 +261,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -271,8 +271,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments"
@@ -281,8 +281,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument"
@@ -291,8 +291,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -301,8 +301,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(grouping-sets)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ar:was:deferred(grouping-sets)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"

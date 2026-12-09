@@ -28,6 +28,7 @@ mod calculations_c3;
 mod calculations_fc;
 mod finder_fc;
 mod finder_ep;
+mod finder_qr;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
@@ -93,6 +94,7 @@ mod relation__update_all_r4;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_q3;
+mod relations_r12;
 mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;

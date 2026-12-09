@@ -415,3 +415,20 @@ mod sti {
         );
     }
 }
+
+/// `CoolCar.order("id DESC").scoping { CoolCar.all.merge!(order: "id asc").first }`: the scope
+/// is a `Scoped` value; `all()` reads through it and the inner `order` is re-ordered (D162, D131;
+/// was `na(R17)`).
+#[tokio::test]
+async fn relations__test_order_using_scoping() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let scope = CoolCar::query().order_by(CoolCar::id.desc()).scoping();
+    let car1 = scope
+        .all()
+        .order_by(CoolCar::id.asc())
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1820", &car1.and_then(|c| c.name));
+}

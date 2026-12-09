@@ -35,6 +35,10 @@ fn chunk_of(width: usize) -> usize {
 pub struct Plan {
     entries: Vec<PlanEntry>,
     followers: Vec<Follower>,
+    /// Shapes a later round will ask for again (the leaf of a nested level): an entry of such a
+    /// shape waits while other statements are pending, so the later ask joins it (Rails'
+    /// `Preloader::Batch` holds a loader back while another can still load its class, D449e).
+    expected: Vec<SelectAst>,
 }
 
 /// Called after each round of statements with everything fetched so far; adds the next
@@ -84,6 +88,13 @@ impl Plan {
         }
     }
 
+    /// Note that a later round will ask for `shape` again: see [`Plan::expected`].
+    pub(crate) fn expect(&mut self, shape: SelectAst) {
+        if !self.expected.contains(&shape) {
+            self.expected.push(shape);
+        }
+    }
+
     /// Run `follow` after every round (it must be idempotent past its last stage).
     pub(crate) fn follow(&mut self, follow: Follower) {
         self.followers.push(follow);
@@ -94,8 +105,18 @@ impl Plan {
         let mut out: Vec<(SelectAst, Vec<crate::driver::Row>)> = Vec::new();
         loop {
             let mut sent = false;
-            for entry in &mut self.entries {
-                if entry.ran {
+            // An entry of an expected shape waits while any other statement is pending.
+            let others = self
+                .entries
+                .iter()
+                .any(|entry| !entry.ran && !self.expected.contains(&entry.shape));
+            let held: Vec<bool> = self
+                .entries
+                .iter()
+                .map(|entry| others && self.expected.contains(&entry.shape))
+                .collect();
+            for (entry, held) in self.entries.iter_mut().zip(held) {
+                if entry.ran || held {
                     continue;
                 }
                 entry.ran = true;
@@ -111,7 +132,13 @@ impl Plan {
                 }
                 out.push((entry.shape.clone(), rows));
             }
-            if !sent || self.followers.is_empty() {
+            if !sent {
+                break;
+            }
+            if self.followers.is_empty() {
+                if self.entries.iter().any(|entry| !entry.ran) {
+                    continue;
+                }
                 break;
             }
             let fetched = Fetched { entries: std::mem::take(&mut out) };
@@ -125,7 +152,7 @@ impl Plan {
             self.followers = followers;
             self.followers.extend(added);
             out = fetched.entries;
-            if self.entries.len() == before {
+            if self.entries.len() == before && !self.entries.iter().any(|entry| !entry.ran) {
                 break;
             }
         }
@@ -1036,8 +1063,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
             hop.on_as(from_name, name)
         });
         ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left,
+            full: false,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
@@ -1411,8 +1440,10 @@ pub(crate) fn chain_select_in(
     for j in (1..hops.len()).rev() {
         let hop = &hops[j];
         ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
@@ -2050,6 +2081,9 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// its own statements.
     #[doc(hidden)]
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    /// Note the statements a later round of this load will ask for (see [`Plan::expect`]).
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
     /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
@@ -2116,6 +2150,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     #[doc(hidden)]
     fn plan(&self, parents: &[M], plan: &mut Plan);
+    /// Note the statements a later round of these loads will ask for.
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
@@ -2261,14 +2298,20 @@ where
         self.0.plan(parents, plan);
         self.1.plan(parents, plan);
     }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
+        self.1.anticipate(plan);
+    }
     fn size(&self) -> usize {
         1 + self.1.size()
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
+        // Oldest include first: the set nests the newest `with` at the head, and Rails reads in
+        // the order the includes were written (D542).
+        self.1.plan_grouped(parents, plan);
         if self.0.groups() {
             self.0.plan(parents, plan);
         }
-        self.1.plan_grouped(parents, plan);
     }
     fn load_grouped<E: Executor>(
         &self,
@@ -2391,6 +2434,9 @@ where
     }
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
         self.0.plan(parents, plan);
+    }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
     }
     fn groups(&self) -> bool {
         self.0.groups()
@@ -2737,7 +2783,17 @@ where
     }
 
     fn groups(&self) -> bool {
-        !self.hop_mode()
+        !self.hop_mode() || self.hop_planned()
+    }
+
+    fn anticipate(&self, plan: &mut Plan) {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED || self.hop_mode() {
+            return;
+        }
+        plan.expect(self.shape());
+        if self.nests_planned() {
+            self.nested.anticipate(plan);
+        }
     }
 
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
@@ -2746,7 +2802,7 @@ where
             return;
         }
         if self.hop_mode() {
-            self.plan_hops(parents, plan);
+            self.plan_hops(parents, plan, self.nests_planned());
             return;
         }
         let (_, to_read) = self.split_pool(parents);
@@ -2868,8 +2924,7 @@ where
 /// Whether a link is read by a plain statement of its own table: no polymorphic type, no
 /// composite key, no scope part a single-table statement cannot hold, a key decoder stamped.
 fn hop_walkable(hop: &Hop) -> bool {
-    hop.extra.is_none()
-        && hop.rest.is_empty()
+    hop.rest.is_empty()
         && hop.key.is_some()
         && hop.scope.pending.is_none()
         && hop.scope.limit.is_none()
@@ -2886,21 +2941,63 @@ fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> S
     let matched = Node::column(table, hop.to_col);
     let columns = if k + 1 == hops.len() {
         let mut columns = model_columns::<R::Target>();
-        columns.push(matched.clone());
+        // The key is read from the model's own column when the target has it (Rails: `t.*`).
+        if target_slot::<R>(table, hop.to_col).is_none() {
+            columns.push(matched.clone());
+        }
         columns
     } else {
-        vec![matched.clone(), Node::column(table, hops[k + 1].from_col)]
+        // A middle table has no model here: `t.*`, and the keys are found by name (D542).
+        vec![Node::TableStar(table)]
     };
     let mut ast = SelectAst::new(table, columns);
+    // A polymorphic link tests the type column of the table it holds: the reached table here,
+    // the table this stage reads when the next link starts from it (D542).
+    if let Some(extra) = hop.extra.filter(|extra| extra.0 == hop.to_table) {
+        ast.and_filter(extra_node(extra));
+    }
+    if let Some(next) = hops.get(k + 1)
+        && let Some(extra) = next.extra.filter(|extra| extra.0 != next.to_table)
+    {
+        ast.and_filter(extra_node(extra));
+    }
     // The shape (no keys) carries no key term: an empty `IN ()` would hide the scope's own terms.
     if let Some(keys) = keys {
-        ast.and_filter(in_keys(matched, keys.iter().cloned()));
+        ast.and_filter(match keys {
+            // One owner reads `= ?` (Rails: `where(key => [id])`).
+            [key] => eq_key(matched, key.clone()),
+            _ => in_keys(matched, keys.iter().cloned()),
+        });
     }
     if let Some(filter) = &hop.scope.filter {
         ast.and_filter(filter.clone());
     }
     ast.order.extend(hop.scope.order.iter().cloned());
+    // The relation's own `annotate` comment rides every stage it reads (D542).
+    if let Some(last) = hops.last() {
+        for note in &last.scope.annotations {
+            ast.annotate(note);
+        }
+    }
     ast
+}
+
+/// Where the target's own column `column` of `table` sits in a statement that reads the target's
+/// columns first: the owner key of a preload needs no column of its own when the target has it.
+fn target_slot<R: Relation>(table: &str, column: &str) -> Option<usize> {
+    if table != <R::Target as Model>::TABLE {
+        return None;
+    }
+    <R::Target as Model>::COLUMNS.iter().position(|c| c.name == column)
+}
+
+/// The position of a preload statement's owner key in its row.
+fn owner_slot<R: Relation>(hops: &[Hop]) -> usize {
+    match hops {
+        [hop] if hop.rest.is_empty() => target_slot::<R>(hop.to_table, hop.to_col),
+        _ => None,
+    }
+    .unwrap_or(<R::Target as Model>::COLUMNS.len())
 }
 
 fn no_decoder() -> Error {
@@ -2927,8 +3024,20 @@ fn walk_stages<R: Relation>(
         let mut next: Vec<Bind> = Vec::new();
         let mut seen = std::collections::HashSet::new();
         let mut taken = std::collections::HashSet::new();
+        // The middle table is read as `t.*`: its keys are found by name, once per stage.
+        let mut slots: Option<(usize, usize)> = None;
         for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
-            let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?) else {
+            let (at_match, at_next) = match slots {
+                Some(slots) => slots,
+                None => {
+                    let found = (
+                        row.index_of(hops[k].to_col).ok_or_else(no_decoder)?,
+                        row.index_of(hops[k + 1].from_col).ok_or_else(no_decoder)?,
+                    );
+                    *slots.insert(found)
+                }
+            };
+            let (Some(m), Some(n)) = (decode_match(row, at_match)?, decode_next(row, at_next)?) else {
                 continue;
             };
             if wanted.contains(&format!("{m:?}")) {
@@ -2962,9 +3071,14 @@ fn select_of<R: Relation>(
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) =
         chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
-    columns.extend(flat_columns(first.clone()));
+    if owner_slot::<R>(&base) == <R::Target as Model>::COLUMNS.len() {
+        columns.extend(flat_columns(first.clone()));
+    }
     ast.columns = columns;
-    ast.and_filter(in_keys(first, chunk.iter().cloned()));
+    ast.and_filter(match chunk {
+        [key] => eq_key(first, key.clone()),
+        _ => in_keys(first, chunk.iter().cloned()),
+    });
     if let Some(filter) = filter {
         ast.and_filter(filter.clone());
     }
@@ -3009,6 +3123,15 @@ where
             && self.filter.is_none()
             && self.order.is_empty()
             && hops.iter().all(hop_walkable)
+            // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
+            // statement, not hop by hop (`nested_through_associations_test`, D542).
+            && (hops.iter().all(|h| h.extra.is_none()) || hops.iter().all(|h| h.scope.filter.is_none()))
+    }
+
+    /// A hop-by-hop include whose stages carry a polymorphic type term or an `annotate` comment
+    /// of their own: it joins the batch's plan, so its statements come in include order (D542).
+    fn hop_planned(&self) -> bool {
+        self.hop_mode() && R::hops().iter().any(|h| h.extra.is_some() || !h.scope.annotations.is_empty())
     }
 
     /// The pool row of `key` on the last link (the target's column the link compares).
@@ -3040,6 +3163,26 @@ where
             && scope.limit.is_none()
             && scope.offset.is_none()
             && scope.joins.is_empty()
+    }
+
+    /// The stage a loaded middle record lets the walk start after, with the keys it reads, when
+    /// every owner carries one (a partly loaded batch reads the chain as usual).
+    fn middle_start(&self, owners: &[Bind]) -> Option<(usize, Vec<Bind>)> {
+        let (at, pairs) = self.middle.as_ref()?;
+        let covered = owners
+            .iter()
+            .all(|o| pairs.iter().any(|(k, _)| format!("{k:?}") == format!("{o:?}")));
+        if !covered {
+            return None;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let keys = pairs
+            .iter()
+            .filter(|(k, _)| owners.iter().any(|o| format!("{o:?}") == format!("{k:?}")))
+            .filter(|(_, n)| seen.insert(format!("{n:?}")))
+            .map(|(_, n)| n.clone())
+            .collect();
+        Some((*at + 1, keys))
     }
 
     /// Wraps each owner's `targets` (nested loads, inverse) the way every preload path ends.
@@ -3202,28 +3345,8 @@ where
         }
     }
 
-    /// The stage a loaded middle record lets the walk start after, with the keys it reads, when
-    /// every owner carries one (a partly loaded batch reads the chain as usual).
-    fn middle_start(&self, owners: &[Bind]) -> Option<(usize, Vec<Bind>)> {
-        let (at, pairs) = self.middle.as_ref()?;
-        let covered = owners
-            .iter()
-            .all(|o| pairs.iter().any(|(k, _)| format!("{k:?}") == format!("{o:?}")));
-        if !covered {
-            return None;
-        }
-        let mut seen = std::collections::HashSet::new();
-        let keys = pairs
-            .iter()
-            .filter(|(k, _)| owners.iter().any(|o| format!("{o:?}") == format!("{k:?}")))
-            .filter(|(_, n)| seen.insert(format!("{n:?}")))
-            .map(|(_, n)| n.clone())
-            .collect();
-        Some((*at + 1, keys))
-    }
-
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
-    fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
+    fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
@@ -3285,7 +3408,47 @@ where
             }
         };
         ask(None, plan);
+        let asked = stage.clone();
+        let last_stage = hops.len();
         plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        if nested {
+            // The relations nested under this one are asked for once the last stage is in
+            // (Rails' `Preloader` takes the levels below a through together).
+            self.nested.anticipate(plan);
+            let this = self.clone();
+            let owners = parents.to_vec();
+            let armed = std::sync::atomic::AtomicBool::new(false);
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst) || asked.load(Ordering::SeqCst) < last_stage {
+                    return;
+                }
+                // The call that finds every stage asked is the round that fetched the last one
+                // only on the call after it.
+                if !armed.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                if let Ok(mut rows) = this.hop_targets(&owners, fetched) {
+                    let targets: Vec<R::Target> = rows.drain(..).map(|(target, _)| target).collect();
+                    this.nested.plan(&targets, plan);
+                }
+            }));
+        }
+    }
+
+    /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
+    fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<Vec<(R::Target, Option<R::Key>)>> {
+        let (pooled, _) = self.split_pool(parents);
+        let mut rows: Vec<(R::Target, Option<R::Key>)> =
+            pooled.into_iter().map(|(key, target)| (target, Some(key))).collect();
+        rows.extend(self.hop_rows(parents, fetched)?);
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
+        Ok(rows)
     }
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
@@ -3315,7 +3478,8 @@ where
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
         let (levels, _) = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-        let width = <R::Target as Model>::COLUMNS.len();
+        let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
+            .unwrap_or(<R::Target as Model>::COLUMNS.len());
         let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
         for row in fetched.rows(&stage_select::<R>(&hops, last, None)) {
             if let Some(key) = decode_last(row, width)? {
@@ -3401,7 +3565,7 @@ where
         fetched: &Fetched,
     ) -> Result<Vec<(R::Target, Option<R::Key>)>> {
         let (pooled, unique) = self.split_pool(parents);
-        let width = <R::Target as Model>::COLUMNS.len();
+        let width = owner_slot::<R>(&self.hops());
         let mut rows: Vec<(R::Target, Option<R::Key>)> =
             pooled.into_iter().map(|(key, target)| (target, Some(key))).collect();
         let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
@@ -3605,7 +3769,7 @@ where
             let planned = fetched;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
-            let width = <R::Target as Model>::COLUMNS.len();
+            let width = owner_slot::<R>(&self.hops());
             let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
@@ -3615,10 +3779,11 @@ where
             let own = if fetched.is_none()
                 && !R::DISABLE_JOINS
                 && self.hop_mode()
-                && R::hops().split_last().is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
+                && (R::hops().split_last().is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
+                    || self.hop_planned())
             {
                 let mut plan = Plan::default();
-                self.plan_hops(parents, &mut plan);
+                self.plan_hops(parents, &mut plan, false);
                 Some(plan.run(db).await?)
             } else {
                 None
@@ -5009,8 +5174,10 @@ mod scope_join_tests {
     fn joined_hop(filter: Node, assoc: &'static str) -> Hop {
         let mut hop = hop(filter);
         hop.scope.joins = vec![JoinAst {
+            lateral: false,
             source: None,
             left: true,
+            full: false,
             assoc: Some(assoc),
             table: "shops",
             alias: None,

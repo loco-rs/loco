@@ -38,11 +38,9 @@ Of the ~790 GAPS-PP rows, only the rows whose slug is a carrier below are open. 
 | 3 | `association-scope` | 4 | both | loco-orm-macros (relation `filter =`), loco-orm/src/load.rs | M | 1.33 | AH | typed condition on a relation; also unlocks merge-through-proc-scope |
 | 4 | `morph-string-key` | 3 | both | loco-orm-macros morph, loco-orm/src/write/assoc.rs | M | 1.00 | AG | string-keyed id column on `#[morph_to]`; shares code with morph-primary-key, morph-target-primary-key |
 | 5 | `collection-for-new-record-owner-cpk` | 1 | both | loco-orm/src/load.rs | S | 1.00 | AH | render a false predicate for a draft owner, needs `(1=0)` equivalence check |
-| 6 | `counter-cache-reflection` | 1 | both | loco-orm-macros Model | S | 1.00 | BE | `Model::counter_cache_columns()` |
 | 7 | `draft-no-readers` | 1 | both | loco-orm-macros create shape | S | 1.00 | AG | `NewX::attribute(col)` |
 | 8 | `has-many-delete-many` | 1 | both | loco-orm/src/write/assoc.rs | S | 1.00 | AG | `delete_many(&[child])` |
 | 9 | `ids-writer-string-keys` | 1 | both | loco-orm/src/write/nested.rs, macros params | S | 1.00 | SR | composite key list coercion (D400 tried) |
-| 10 | `instantiation-empty-set` | 1 | both | loco-orm/src/db.rs (Hooks::instantiated) | S | 1.00 | BE | skip the call when record_count == 0 |
 | 11 | `inverse-of-reflection-namespace` | 1 | both | loco-orm-macros RelationInfo | S | 1.00 | AH | RelationInfo.model as the module path |
 | 12 | `merge-readonly` | 1 | both | loco-orm/src/query.rs | S | 1.00 | QR | `Query::readonly(bool)` |
 | 13 | `relation-primary-key-through` | 1 | both | loco-orm/src/load.rs | S | 1.00 | AH | `ids_by(column)` |
@@ -56,7 +54,6 @@ Of the ~790 GAPS-PP rows, only the rows whose slug is a carrier below are open. 
 | 21 | `after-initialize-association-attrs` | 1 | both | loco-orm/src/write/assoc.rs | M | 0.33 | BE | assoc build runs after_initialize with the owner key set |
 | 22 | `association-callbacks` | 1 | both | loco-orm-macros | M | 0.33 | BE | `#[has_many(.., before_add = f)]` |
 | 23 | `association-scope-owner-preload` | 1 | both | loco-orm/src/load.rs | M | 0.33 | QR | owner-taking scope in the preloader |
-| 24 | `becomes-dirty` | 1 | both | loco-orm/src/write | M | 0.33 | BE | changeset carrying the discriminator change |
 | 25 | `built-record-value` | 1 | both | loco-orm/src/write/assoc.rs (`Built`) | M | 0.33 | AG | a Built reading as a record with column defaults |
 | 26 | `create-with` | 1 | both | loco-orm/src/query.rs | M | 0.33 | AG | `first_or_build` answering a Built |
 | 27 | `create-with-nested` | 1 | both | loco-orm/src/query.rs | M | 0.33 | AG | same API as create-with-nested-attributes |
@@ -113,7 +110,6 @@ Total buildable: 58 slugs, 79 rows.
 | `association-extension-methods` | 1 | - | - | AH | extension blocks; SPEC closed gap |
 | `sqlite-bigint-declared-type` | 1 | loco-orm/src/migrate | S | SR | SPEC choice: declare SQLite integer keys as `integer`; changes every sqlite DDL trace |
 | `keyless-insert-returning` | 1 | loco-orm/src/write | S | AG | needs a closed SQL equivalence (protected sql-equivalences) or skip RETURNING |
-| `nested-error-objects` | 1 | loco-orm/src/error.rs | L | AG | needs dyn Any (D249 gapped with reason) |
 | `relation-extending` | 1 | - | - | AH | SPEC closed gap |
 | `deprecated-new-record-relation` | 1 | - | - | AG | unsaved owner relation |
 | `nested-destroy-validation` | 1 | loco-orm/src/validate.rs | M | AG | rule that sees the graph's resulting children |

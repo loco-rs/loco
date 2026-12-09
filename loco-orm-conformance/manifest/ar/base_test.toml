@@ -1486,7 +1486,7 @@ area = "misc"
 ruby = "test_attribute_names_on_table_not_exists"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1656,7 +1656,7 @@ area = "misc"
 ruby = "test_ignored_columns_are_not_present_in_columns_hash"
 class = "BasicsTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1716,7 +1716,7 @@ area = "misc"
 ruby = "test_ignored_columns_are_stored_as_an_array_of_string"
 class = "BasicsTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1746,7 +1746,7 @@ area = "misc"
 ruby = "test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"
 class = "BasicsTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
 decision = "D255"
 
 [[test]]

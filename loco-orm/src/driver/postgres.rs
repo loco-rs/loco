@@ -133,6 +133,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 }
             }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
                 return Err(Error::Configuration(
                     "a row value reached the driver unflattened".to_owned(),

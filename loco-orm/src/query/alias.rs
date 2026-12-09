@@ -49,6 +49,16 @@ macro_rules! alias {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// Read the model's table under the alias's name (Rails
+    /// `Relation.create(Model, table: Model.arel_table.alias("omg"))`): `FROM "developers" AS
+    /// "omg_developers"`, and every column of the statement, whatever the order the calls were
+    /// made in, is read through it. The alias must name this model's own table.
+    #[must_use]
+    pub fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+        self.ast.alias = Some(A::NAME);
+        self
+    }
+
     /// `INNER JOIN <table> AS <alias> ON <condition>`: join the table of the
     /// alias's model under the alias's name. The condition may read the tables
     /// already in scope and the alias.
@@ -59,8 +69,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -78,8 +90,31 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: true,
+            full: false,
+            assoc: None,
+            table: <A::Model as Model>::TABLE,
+            alias: Some(A::NAME),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+        });
+        self.rescope()
+    }
+
+    /// `FULL JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
+    /// sides are kept, so the alias's columns are nullable in a projection.
+    pub fn full_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        A: TableAlias,
+        S: Scope,
+        T: Within<S::Plus<A>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: None,
+            left: false,
+            lateral: false,
+            full: true,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -236,8 +271,10 @@ fn alias_join<R: Relation>(
         return;
     }
     ast.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left,
+        full: false,
         assoc: None,
         table: hop.to_table,
         alias: Some(to),
