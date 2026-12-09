@@ -3135,7 +3135,13 @@ async fn associations__eager__test_preloading_has_many_with_cpk_and_explicit_sel
         &serde_json::json!({"__record": "Cpk::Order", "attributes": {
             "id": loaded.id, "shop_id": loaded.shop_id, "status": status}}),
     );
-    check("L1765", &relation("Cpk::OrderAgreement", &Ok::<_, loco_orm::Error>(loaded.order_agreements().to_vec())));
+    check(
+        "L1765",
+        &relation(
+            "Cpk::OrderAgreement",
+            &Ok::<_, loco_orm::Error>(loaded.order_agreements().to_vec()),
+        ),
+    );
     let _ = agreement;
 }
 
