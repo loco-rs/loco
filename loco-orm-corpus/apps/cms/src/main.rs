@@ -28,7 +28,9 @@ async fn main() {
         }
         "run" => {
             let db = loco_orm::prelude::Db::connect_with(
-                loco_orm::ConnectOptions::new(url.clone()).max_connections(40),
+                loco_orm::ConnectOptions::new(url.clone())
+                    .max_connections(40)
+                    .clock(loco_orm::FixedClock(steps::now())),
             )
             .await
             .expect("connect");

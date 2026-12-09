@@ -227,7 +227,11 @@ pub struct Page {
     pub published_at: Option<Timestamp>,
     pub author_id: Option<i64>,
     pub current_version_id: Option<i64>,
+    pub template: String,
+    #[lock_version]
     pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -291,6 +295,10 @@ pub struct PageVersion {
     pub version_number: i32,
     pub title: String,
     pub body: String,
+    pub body_format: String,
+    pub author_id: Option<i64>,
+    pub change_note: Option<String>,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -302,6 +310,9 @@ pub struct Redirect {
     pub to_path: String,
     pub status_code: i16,
     pub hits: i64,
+    pub last_hit_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 /// The ancestors walk of cms.02: a page and every page above it (a recursive CTE, not a table).
@@ -324,4 +335,13 @@ pub struct RankedPost {
     pub slug: String,
     pub view_count: i64,
     pub rn: i64,
+}
+
+/// The subtree walk of cms.26/43: a page and every page below it (a recursive CTE).
+#[model(table = "page_subtree")]
+pub struct PageSubtree {
+    #[key]
+    pub id: Id<Page>,
+    pub path: String,
+    pub depth: i32,
 }
