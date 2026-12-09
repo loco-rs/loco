@@ -6598,6 +6598,18 @@ let drifted = User::filter(
 .await?;
 ```
 
+The first `n` rows of each group (`limit_per`, HP, D1022): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
+the rows are still the model's and preloads still apply:
+
+```rust,ignore
+// the three newest likes of each of three posts, newest first, with their users
+let likes = Like::filter(Like::post_id.in_list(post_ids))
+    .with(Like::user)
+    .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
+    .all(&db)
+    .await?;
+```
+
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
