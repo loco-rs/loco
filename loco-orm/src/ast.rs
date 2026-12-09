@@ -191,6 +191,84 @@ pub enum Node {
 }
 
 impl Node {
+    /// Every column of `from` read under the name `to`, in place. A subquery is left as it is.
+    pub(crate) fn rename_table(&mut self, from: &str, to: &'static str) {
+        let mut go = |n: &mut Self| n.rename_table(from, to);
+        match self {
+            Self::Column { table, .. } if *table == from => *table = to,
+            Self::Column { .. }
+            | Self::Bind(_)
+            | Self::Const(_)
+            | Self::NoRows
+            | Self::CountStar
+            | Self::Key(_)
+            | Self::AliasRef(_)
+            | Self::Star
+            | Self::Exists { .. }
+            | Self::Scalar(_) => {}
+            Self::Binary(l, _, r) => {
+                go(l);
+                go(r);
+            }
+            Self::Not(e)
+            | Self::BitNot(e)
+            | Self::IsNull(e)
+            | Self::IsNotNull(e)
+            | Self::Cast(e, _)
+            | Self::Keyed(e, _)
+            | Self::Aliased(e, _)
+            | Self::StartsWith { expr: e, .. }
+            | Self::EndsWith { expr: e, .. }
+            | Self::Contains { expr: e, .. }
+            | Self::InQuery { expr: e, .. } => go(e),
+            Self::In { expr, list, .. } => {
+                go(expr);
+                list.iter_mut().for_each(go);
+            }
+            Self::Between { expr, low, high } => {
+                go(expr);
+                go(low);
+                go(high);
+            }
+            Self::Like { expr, pattern, .. } => {
+                go(expr);
+                go(pattern);
+            }
+            Self::Distinct { left, right, .. } => {
+                go(left);
+                go(right);
+            }
+            Self::Case {
+                operand,
+                arms,
+                otherwise,
+            } => {
+                if let Some(o) = operand {
+                    go(o);
+                }
+                for (c, v) in arms {
+                    go(c);
+                    go(v);
+                }
+                if let Some(o) = otherwise {
+                    go(o);
+                }
+            }
+            Self::Func(_, args) | Self::Row(args) => args.iter_mut().for_each(go),
+            Self::Over { func, window } => {
+                go(func);
+                window.partition.iter_mut().for_each(&mut go);
+                for o in &mut window.order {
+                    go(&mut o.expr);
+                }
+            }
+            Self::Filter { aggregate, cond } => {
+                go(aggregate);
+                go(cond);
+            }
+        }
+    }
+
     /// An aggregate call (not a window function), possibly cast, named or filtered.
     #[must_use]
     pub fn is_aggregate(&self) -> bool {
@@ -637,6 +715,10 @@ pub struct SelectAst {
     /// query still reads its model, but not whole rows; `all`/`first` report an error, the
     /// aggregates count the one column, `select`/`reselect` read it as Rails does.
     pub narrowed: bool,
+    /// The root table is read under this name (`FROM "developers" AS "omg_developers"`, Rails
+    /// `Relation.create(Developer, table: arel_table.alias(..))`, D458). Typed columns still name
+    /// the model's table; rendering reads them under the alias.
+    pub root_alias: Option<&'static str>,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
@@ -718,6 +800,7 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            root_alias: None,
             columns,
             joins: Vec::new(),
             filter: None,
@@ -843,6 +926,27 @@ impl SelectAst {
             "__counted",
             vec![Node::Func(Func::Count, vec![Node::Key(0)])],
         )
+    }
+
+    /// This select with its root table read under `root_alias` (see the field): the columns of
+    /// the model's table in every clause are renamed and `FROM` names the table `AS` the alias.
+    #[must_use]
+    pub fn under_root_alias(&self) -> Self {
+        let mut out = self.clone();
+        let Some(alias) = out.root_alias.take() else {
+            return out;
+        };
+        let table = out.table;
+        let go = |n: &mut Node| n.rename_table(table, alias);
+        out.columns.iter_mut().for_each(go);
+        out.filter.iter_mut().for_each(go);
+        out.group_by.iter_mut().for_each(go);
+        out.having.iter_mut().for_each(go);
+        out.order.iter_mut().for_each(|o| go(&mut o.expr));
+        out.joins.iter_mut().for_each(|j| go(&mut j.on));
+        out.from_table = Some(table);
+        out.table = alias;
+        out
     }
 
     /// `SELECT <columns> FROM (self) AS <alias>`.

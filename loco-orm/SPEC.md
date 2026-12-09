@@ -3510,3 +3510,4 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 
 `Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §158): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
 `Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.
+`Query::from_alias` (D458): the root table is read `AS` an alias in every clause, aggregate and cache key (`SelectAst::root_alias`, rewritten when rendered).

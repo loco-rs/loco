@@ -744,6 +744,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the model's table under another name (Rails
+    /// `Relation.create(Developer, table: Developer.arel_table.alias("omg_developers"))`):
+    /// `FROM "developers" AS "omg_developers"`, with the columns of every clause, the cache key
+    /// and the aggregates read under the alias (D458).
+    #[must_use]
+    pub fn from_alias(mut self, alias: &'static str) -> Self {
+        self.ast.root_alias = Some(alias);
+        self
+    }
+
     /// Name a table the query refers to (Rails `references`). Loading here is explicit
     /// (`with` preloads, `eager_load` joins), so no table is promoted from a string and
     /// this changes nothing; `()` is the empty list, as in Rails `references([])`.

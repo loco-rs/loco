@@ -103,6 +103,9 @@ pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
 
 /// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
 pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
+    if ast.root_alias.is_some() {
+        return statement::<D, S>(&ast.under_root_alias(), cleared, out);
+    }
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
     }

@@ -341,12 +341,16 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
     // `ActiveRecord::Relation.create(Developer, table: arel_table.alias("omg_developers"))`
-    // reads `FROM developers AS omg_developers`; a loco query reads its model's table.
-    if known_gap(OracleDialect::Sqlite, "relation-table-alias")
-        || known_gap(OracleDialect::Postgres, "relation-table-alias")
-    {
-        return;
-    }
+    // reads `FROM developers AS omg_developers`; `from_alias` reads the table under that name.
+    let cx = Cx::new(COLLECTION_FIXTURES).await;
+    let tx = cx.tx().await;
+    let developers = rich().from_alias("omg_developers");
+    relation_key(
+        &tx,
+        developers,
+        ["L90", "L94", "L95", "L96"],
+    )
+    .await;
 }
 
 #[tokio::test]

@@ -6582,3 +6582,9 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
 joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+
+**from_alias** reads the model's table under another name (Rails
+`Relation.create(Developer, table: Developer.arel_table.alias("omg_developers"))`):
+`Shop::query().from_alias("north").filter(Shop::name.eq("North"))` is
+`SELECT "north"."id", .. FROM "mg_shops" AS "north" WHERE "north"."name" = ?`; the columns, aggregates and
+cache key read the alias too. `tests/mg_features.rs` runs it (`guide_alias_and_loads`).
