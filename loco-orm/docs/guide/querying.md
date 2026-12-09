@@ -6642,3 +6642,19 @@ target already stored (Rails: the child is visible to the join model's add callb
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.

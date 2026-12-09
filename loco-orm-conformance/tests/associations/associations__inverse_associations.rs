@@ -224,11 +224,16 @@ async fn associations__inverse_associations__test_associations_with_no_inverse_o
 
 #[tokio::test]
 async fn associations__inverse_associations__test_this_inverse_stuff() {
-    // `Project.reflect_on_association(:lead_developer)`: a scoped has_one (GAPS-PP).
-    if gap("inverse-of-through") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-through");
+    use loco_orm_conformance::ar::assoc::sx::{SxFirm, SxLeadDeveloper, SxProject};
+    let cx = Cx::new(&["companies", "developers", "projects"]).await;
+    let tx = cx.tx().await;
+    let firm = SxFirm::new().name("Adequate Holdings").create(&tx).await.unwrap();
+    SxProject::new().name("Project 1").firm_id(firm.id).create(&tx).await.unwrap();
+    SxLeadDeveloper::new().name("Gorbypuff").firm_id(firm.id).create(&tx).await.unwrap();
+    let new_project = SxProject::query().order_by(SxProject::id.desc()).first(&tx).await.unwrap().unwrap();
+    check("L319", &inverse_of(SxProject::lead_developer).is_some());
+    let lead = new_project.related(SxProject::lead_developer).first(&tx).await.unwrap();
+    check("L320", &lead.is_some());
 }
 
 // ---- InverseHasOneTests -------------------------------------------------------------------

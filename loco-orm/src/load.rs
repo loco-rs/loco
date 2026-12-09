@@ -1655,6 +1655,25 @@ where
     }
 }
 
+/// `inverse_of = I` on a `through` relation (SX, D536): a declaration only. A through relation
+/// has no single row to hand back, so nothing is seeded; `has_inverse` and `inverse_of` answer.
+#[doc(hidden)]
+pub struct InfoInverseOf<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for InfoInverseOf<I>
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    fn info() -> Option<RelationInfo> {
+        Some(RelationInfo::of::<I>())
+    }
+}
+
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). It is filled by the loader; nothing builds it by hand.
 #[doc(hidden)]

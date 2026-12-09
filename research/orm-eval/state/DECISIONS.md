@@ -1673,3 +1673,5 @@ Coordinator ruling: the habtm rows `test_join_table_alias` and `test_join_with_g
 ## D551
 
 Coordinator ruling: belongs_to_associations_test.rb:887 `test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent` to na(R17). Rails sends no parent `UPDATE` only because the in-memory parent object is already `destroyed?`. In loco-orm a destroy takes the record by value, so no record can be held as destroyed, and the touch has no in-memory state to consult; matching the statement count would need an extra parent read that Rails does not send. This is an intentional divergence from the record-identity model (as D433 for touch-statement-count), not a missing feature. Raised by unit BE.
+| D535 | SX | `Query::filter_link` filters a joined link of a through relation (through-table-condition closed) | decisions/D535.md |
+| D536 | SX | `inverse_of` accepted on through relations via `InfoInverseOf` (inverse-of-through closed) | decisions/D536.md |

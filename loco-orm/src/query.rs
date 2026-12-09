@@ -704,6 +704,24 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Keep the rows whose join-model row matches a condition on a table the relation's links
+    /// already joined (Rails `company.special_developers.where.not("contracts.id": nil)`, SX D535).
+    /// `K` is a link model of the relation this query came from (`record.related(..)` of a
+    /// `through`); the condition reads `K`'s columns, which a plain `filter` over the target cannot.
+    ///
+    /// # Panics
+    /// When no join of the query reads `K`'s table: the query did not come from a relation
+    /// that passes through `K`.
+    #[must_use]
+    pub fn filter_link<K: Model>(mut self, condition: Cond<K>) -> Self {
+        assert!(
+            self.ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == K::TABLE),
+            "`filter_link` names a model no link of the relation joins"
+        );
+        self.ast.and_filter(condition.node());
+        self
+    }
+
     /// Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
     /// column (`Post::title`). The default scope is part of the query, so it goes too
     /// (Rails `unscope`, D109). A tuple removes several.
