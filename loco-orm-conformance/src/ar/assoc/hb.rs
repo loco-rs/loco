@@ -523,6 +523,46 @@ impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
     }
 }
 
+/// `Project.all_as_method` / `scope :all_as_scope` (`project.rb:36-39`): class methods that answer
+/// `all`, reached through an association (`developer.projects.all_as_method`). A trait for the
+/// model's query, so a relation carries them like any scope.
+pub trait ProjectAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl ProjectAllAs for loco_orm::Query<h1::Project, h1::Project, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
+/// The same pair on `Comment` (`comment.rb:58-61`).
+pub trait CommentAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).

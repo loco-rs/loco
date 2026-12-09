@@ -1633,3 +1633,6 @@ IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_te
 ## D466
 
 Coordinator ruling: `order_values` (merging_test L281, L286) asserts `order_values == ["title LIKE '%suffix'"]`, the text of a raw SQL order fragment. D118/D247 exclude raw string order terms by design, so these rows are na, not a missing feature (D205 does not apply: the feature is excluded, not absent). D-number collisions between parallel units (D462 used by SR and IN; IN renumbered to D480) are prevented by per-unit ranges listed in the row.
+## D481
+
+IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_association_collection_method_missing_scoping_not_readonly` ported. A class method or scope reached through an association (`developer.projects.all_as_method`) is a trait implemented for the model's `Query` (`ProjectAllAs`, `CommentAllAs`), so it follows the relation. The not-readonly refutation is a type fact: a row read through a relation is a `Model`, a read-only row is `Readonly<T>`. The gap row is removed.

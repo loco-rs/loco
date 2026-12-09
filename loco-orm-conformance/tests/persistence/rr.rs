@@ -649,10 +649,26 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 
 #[tokio::test]
 async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
-    if gap("association-extension-methods") {
-        return;
+    use loco_orm_conformance::ar::assoc::hb::{CommentAllAs, ExtDeveloper, ExtPost, ProjectAllAs};
+    // A row read through a relation is a plain model row: a read-only row would be a
+    // `Readonly<T>`, which is not a `Model`. So the bound is the `refute_predicate`.
+    fn not_readonly<T: loco_orm::Model>(_row: &T) -> bool {
+        true
     }
-    unreachable!("known gap: association-extension-methods");
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let developer = ExtDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let post = ExtPost::find(Id::new(1), &tx).await.unwrap();
+    let projects = || developer.assoc(ExtDeveloper::projects).query();
+    let comments = || post.assoc(ExtPost::comments).query();
+    let via_method = projects().all_as_method().first(&tx).await.unwrap().unwrap();
+    check("L152", &not_readonly(&via_method));
+    let via_scope = projects().all_as_scope().first(&tx).await.unwrap().unwrap();
+    check("L153", &not_readonly(&via_scope));
+    let comment_method = comments().all_as_method().first(&tx).await.unwrap().unwrap();
+    check("L155", &not_readonly(&comment_method));
+    let comment_scope = comments().all_as_scope().first(&tx).await.unwrap().unwrap();
+    check("L156", &not_readonly(&comment_scope));
 }
 
 // ---- gaps of the touch family --------------------------------------------------------------
