@@ -110,7 +110,6 @@ Total buildable: 58 slugs, 79 rows.
 | `association-extension-methods` | 1 | - | - | AH | extension blocks; SPEC closed gap |
 | `sqlite-bigint-declared-type` | 1 | loco-orm/src/migrate | S | SR | SPEC choice: declare SQLite integer keys as `integer`; changes every sqlite DDL trace |
 | `keyless-insert-returning` | 1 | loco-orm/src/write | S | AG | needs a closed SQL equivalence (protected sql-equivalences) or skip RETURNING |
-| `nested-error-objects` | 1 | loco-orm/src/error.rs | L | AG | needs dyn Any (D249 gapped with reason) |
 | `relation-extending` | 1 | - | - | AH | SPEC closed gap |
 | `deprecated-new-record-relation` | 1 | - | - | AG | unsaved owner relation |
 | `nested-destroy-validation` | 1 | loco-orm/src/validate.rs | M | AG | rule that sees the graph's resulting children |

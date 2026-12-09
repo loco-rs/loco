@@ -1,16 +1,12 @@
 //! Unit VA (D221): validation rows of the associations area that wait on a framework feature.
-//! Each is a stub with its slug in `GAPS-PP.md`.
+//! The nested-error rows are ported (BE, D507).
 
 use loco_orm::Graph;
 use loco_orm_conformance::ar::ab::{Guitar, TuningPeg};
 use loco_orm_conformance::ar::vi::{nil_peg, validation_of, ViGuitar, ViPeg, ViPegParams};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
+use loco_orm_conformance::ser::Ser;
 
 #[tokio::test]
 async fn associations__nested_error__test_index_in_association_order() {
@@ -81,12 +77,58 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
     check("L75", error.base());
 }
 
+/// `Owner` of `AssociationsNestedErrorWithSingularAssociationTest`: `has_one :pet`,
+/// `accepts_nested_attributes_for :pet`.
+#[model(table = "owners")]
+#[has_one(pet: SingularPet, foreign_key = owner_id, autosave)]
+pub struct SingularOwner {
+    #[key]
+    pub owner_id: Id<SingularOwner>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<chrono::NaiveDateTime>,
+    pub happy_at: Option<chrono::NaiveDateTime>,
+    pub essay_id: Option<String>,
+}
+loco_orm_conformance::ser_model!(SingularOwner);
+
+/// Its `Pet`: `validates_presence_of :name`.
+#[model(table = "pets")]
+pub struct SingularPet {
+    #[key]
+    pub pet_id: Id<SingularPet>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub owner_id: Option<Id<SingularOwner>>,
+    #[column(name = "integer")]
+    pub integer_: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: chrono::NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: chrono::NaiveDateTime,
+}
+loco_orm_conformance::ser_model!(SingularPet);
+
 #[tokio::test]
 async fn associations__nested_error__test_no_index_when_singular_association() {
-    if gap("nested-error-objects") {
-        return;
-    }
-    unreachable!("known gap: nested-error-objects");
+    let cx = Cx::new(&["owners", "pets"]).await;
+    let tx = cx.tx().await;
+    // `Owner.new(pet_attributes: { name: nil })` with `index_nested_attribute_errors = true`: a
+    // singular association is never indexed. The owner is unsaved, so `error.base` has no key.
+    let owner = SingularOwner::new().create(&tx).await.unwrap();
+    let graph = Graph::create(SingularOwner::new())
+        .has_one(SingularOwner::pet, SingularPet::new().name(None::<String>))
+        .index_errors();
+    let errors = graph.validate().unwrap_err();
+    let error = errors.nested(SingularOwner::pet, &owner).next().unwrap();
+    check("L106", &serde_json::json!({ "__class": error.class_name() }));
+    check("L107", &error.inner_error());
+    check("L108", &Sym::new(error.attribute()));
+    check("L109", &Sym::new(error.kind().code()));
+    check("L110", &error.message());
+    let mut base = error.base().ser();
+    base["attributes"]["owner_id"] = serde_json::Value::Null;
+    check("L111", &base);
 }
 
 #[tokio::test]
