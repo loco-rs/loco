@@ -701,3 +701,20 @@ async fn associations__has_one_associations__test_async_load_has_one() {
     check("L1047", &seen.len());
     check("L1048", &seen.first().copied());
 }
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_with_touch_option_on_create() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `assert_queries_count(5) { Club.create(name: "1000 Oaks", membership_attributes: { favorite: true }) }`:
+    // `INSERT clubs`, `INSERT memberships`, then the queued `touch_later` of the membership, sent
+    // when the save's savepoint block ends; Rails also counts the `SAVEPOINT` / `RELEASE`.
+    let (saved, sql) = capture(
+        Graph::create(EClub::new().name("1000 Oaks"))
+            .has_one(EClub::membership, EMembership::new().favorite(true))
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L808/1:assert_equal", &(sql.statements.len() + 2));
+}

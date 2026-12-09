@@ -1901,6 +1901,12 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
     Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
 }
 
+/// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
+/// argument's.
+pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
+    Expr::from_node(Node::Cast(Box::new(expr.into_node()), T::LOGICAL))
+}
+
 /// `length(expr)` in characters.
 pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Null> {
     Expr::from_node(Node::Cast(

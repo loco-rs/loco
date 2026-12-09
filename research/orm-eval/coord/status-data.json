@@ -1,6 +1,6 @@
 {
- "verify": 87,
- "asof": "2026-12-08 23:29 UTC: verify 87 green (BE batch 2, AH batch merged); AG and BE GREEN queued for verify 88; QR, IN, SR, AH in progress",
+ "verify": 89,
+ "asof": "2026-12-09 00:55 UTC: verify 89 green (BE sti + statement-transaction merged); QR, SR, AG, IN, BE bundle accepted and verifying",
  "hist": [
   [
    16,
@@ -336,6 +336,16 @@
    87,
    4662,
    4813
+  ],
+  [
+   88,
+   4666,
+   4817
+  ],
+  [
+   89,
+   4671,
+   4822
   ]
  ],
  "units": [
@@ -402,7 +412,7 @@
   [
    "AG",
    "Association writes (D392)",
-   "Batch 2 GREEN, queued for v88"
+   "Batch 3 accepted, verifying"
   ],
   [
    "AH",
@@ -412,22 +422,22 @@
   [
    "QR",
    "Relation and query (D394)",
-   "Batch 3 accepted, verifying"
+   "Batch 3 GREEN pending merge; addendum 3 accepted, verifying"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "Batch 2 merged (v87); batch 3 GREEN queued for v88"
+   "STI batch merged (v89); bundle (after-commit, AsText, schema reflect) accepted, verifying"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "Verifying"
+   "Accepted, verifying; next batch (ids-writer, readonly, table prefix) building"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "Fixing review (fmt churn)"
+   "Accepted, verifying"
   ]
  ],
  "kpis": [
@@ -438,7 +448,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,662/4,987 SQLite, 4,813/5,150 Postgres (98% target)",
+   "4,671/4,989 SQLite, 4,822/5,152 Postgres (98% target)",
    "not met"
   ],
   [

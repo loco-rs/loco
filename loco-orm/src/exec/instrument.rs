@@ -355,6 +355,7 @@ impl Hooks {
             started: Instant::now(),
             asynchronous: statement.asynchronous,
             lock_wait: None,
+            transaction: None,
         })
     }
 
@@ -372,6 +373,7 @@ impl Hooks {
             started: Instant::now(),
             asynchronous: false,
             lock_wait: None,
+            transaction: None,
         })
     }
 }
@@ -385,9 +387,17 @@ pub struct Pending {
     started: Instant,
     asynchronous: bool,
     lock_wait: Option<Duration>,
+    transaction: Option<u64>,
 }
 
 impl Pending {
+    /// The transaction the statement runs in (see [`StatementEvent::transaction`]).
+    #[must_use]
+    pub const fn in_transaction(mut self, id: Option<u64>) -> Self {
+        self.transaction = id;
+        self
+    }
+
     /// How long the statement waited for a pooled connection before it was sent.
     #[must_use]
     pub const fn with_lock_wait(mut self, wait: Duration) -> Self {
@@ -403,6 +413,7 @@ impl Pending {
             elapsed: self.started.elapsed(),
             asynchronous: self.asynchronous,
             lock_wait: self.lock_wait,
+            transaction: self.transaction,
             outcome,
         };
         for hook in self.hooks.snapshot() {
@@ -499,6 +510,7 @@ pub struct StatementEvent<'a> {
     elapsed: Duration,
     asynchronous: bool,
     lock_wait: Option<Duration>,
+    transaction: Option<u64>,
     outcome: Outcome<'a>,
 }
 
@@ -576,6 +588,16 @@ impl StatementEvent<'_> {
     #[must_use]
     pub const fn lock_wait(&self) -> Option<Duration> {
         self.lock_wait
+    }
+
+    /// The transaction the statement ran in (Rails `payload[:transaction]`): the `id` of the
+    /// [`TransactionEvent::Started`] of the innermost open block, `None` outside a transaction.
+    /// A nested block that sent nothing before this statement shares its parent's id, as in
+    /// Rails. Carried only while an [`on_transaction`](crate::exec::Db::on_transaction) hook is
+    /// registered (the ids come from that tracking), `None` otherwise.
+    #[must_use]
+    pub const fn transaction(&self) -> Option<u64> {
+        self.transaction
     }
 
     /// The SQL text, with the dialect's placeholders (`?` or `$n`).
@@ -808,6 +830,21 @@ impl TxEvents {
                 top.dirty = true;
             }
         });
+    }
+
+    /// The id of the transaction event a statement sent now belongs to: the innermost open
+    /// block, or the block it restarts. Call it after [`statement`](Self::statement).
+    pub fn current(&self) -> Option<u64> {
+        let track = self.track.as_ref()?;
+        let guard = match track.frames.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        let mut at = guard.stack.len().checked_sub(1)?;
+        while let Some(parent) = guard.stack[at].restart_of {
+            at = parent;
+        }
+        Some(guard.stack[at].id)
     }
 
     /// A savepoint opened. Rails does not create a second one when the block it nests

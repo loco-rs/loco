@@ -6309,6 +6309,28 @@ An `order_by` with no limit on `update_all`/`delete_all` stays in the key subsel
 
 A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 
+## 152. Nested entries as targets, and their add callbacks (AG, D392)
+
+`Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
+`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
+key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
+`marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
+loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
+
+```rust,ignore
+let graph = Graph::of(&pirate).nested(Pirate::birds, params);
+for bird in graph.targets(Pirate::birds) {
+    if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
+}
+graph.save(db).await?;
+```
+
+`before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
+destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
+inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
+save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+
 ## 150. Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
@@ -6332,6 +6354,8 @@ pub struct Category2 { pub id: Id<Category2> }
 
 There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
 
+`cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
+
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore
@@ -6341,6 +6365,9 @@ async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op,
 }
 ```
 
-
-
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
+
+
+A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
+
+A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
