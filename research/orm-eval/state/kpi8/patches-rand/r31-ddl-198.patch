@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/render/ddl.rs b/loco-orm/src/render/ddl.rs
+index 7a11bb72a..9d95996ef 100644
+--- a/loco-orm/src/render/ddl.rs
++++ b/loco-orm/src/render/ddl.rs
+@@ -195,7 +195,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
+                 "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+                 match (ty, pg) {
+                     (ColType::Time, _) => "time",
+-                    (_, true) => "timestamp",
++                    (_, false) => "timestamp",
+                     (_, false) => "datetime",
+                 }
+             )));

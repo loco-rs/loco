@@ -368,6 +368,9 @@ pub struct ColumnInfo {
 `#[transient]` fields, each in declaration order (Rails `attribute_names`). `Model::COLUMNS` stays
 columns-only.
 
+`#[model(alias_attribute(new_name = "column"))]` records a second spelling in `Model::ALIASES: &[(alias, column)]`;
+`Model::has_attribute(name)` is true for an attribute or an alias (Rails `has_attribute?`, D700).
+
 ## 3. Conditions and expressions
 
 ### 3.1 Expressions
