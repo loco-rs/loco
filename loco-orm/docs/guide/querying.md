@@ -5238,7 +5238,7 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 **Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
 `s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
-named `my_schema.values`; its indexes live in that schema. The dump writes `s.enable_extension(..)`.
+named `my_schema.values`, and so is a constraint added to it (`s.add_check("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
 ```rust,ignore
 s.enable_extension("citext");

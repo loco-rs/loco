@@ -1102,7 +1102,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::render;
+    use super::{quote_table, render};
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
     };
@@ -1367,5 +1367,14 @@ mod tests {
         assert!(show(&op, Dialect::Postgres).contains(
             r#"CONSTRAINT "fk1" FOREIGN KEY ("user_id") REFERENCES "s"."r" ("id") ON DELETE CASCADE"#
         ));
+    }
+
+    /// A `schema.table` name is quoted per part (Rails' `"test_schema.trades"`, D395 / the
+    /// `reflect-schema-qualified` rows); the split is on the first dot only.
+    #[test]
+    fn schema_qualified_table_names_quote_per_part() {
+        assert_eq!(quote_table("trades"), "\"trades\"");
+        assert_eq!(quote_table("test_schema.trades"), "\"test_schema\".\"trades\"");
+        assert_eq!(quote_table("a.b.c"), "\"a\".\"b.c\"");
     }
 }
