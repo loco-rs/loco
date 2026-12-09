@@ -15,8 +15,13 @@ async fn main() {
         eprintln!("usage: commerce setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg { path.clone() } else { format!("sqlite:{path}") };
     match cmd {
+        "schema" => {
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
@@ -38,6 +43,10 @@ async fn main() {
                 .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
+                // 31 and 33 need row locks and a deadlock detector: PostgreSQL only.
+                if !pg && matches!(*id, "31" | "33") {
+                    continue;
+                }
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
                     println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
                 }

@@ -914,6 +914,100 @@ pub async fn s30(db: &Db) -> Value {
 
 // ---------------------------------------------------------------- 32-45
 
+/// 31 (PostgreSQL): two transactions take levels 3 and 5 in opposite order; the deadlock victim
+/// is retried whole (CONVENTIONS section 9). Only the first attempt waits at the barrier.
+pub async fn s31(db: &Db) -> Value {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let barrier = Arc::new(Barrier::new(2));
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let results = tokio::task::LocalSet::new()
+        .run_until(async {
+            let mut tasks = Vec::new();
+            for (first, second) in [(3i64, 5i64), (5, 3)] {
+                let (db, barrier, attempts) = (db.clone(), barrier.clone(), attempts.clone());
+                tasks.push(tokio::task::spawn_local(async move {
+                    let tries = AtomicUsize::new(0);
+                    let r: R<()> = db
+                        .transaction_with(retry(), async |tx| {
+                            let n = tries.fetch_add(1, Ordering::SeqCst);
+                            attempts.fetch_add(1, Ordering::SeqCst);
+                            for (k, level) in [first, second].into_iter().enumerate() {
+                                InventoryLevel::filter(InventoryLevel::id.eq(Id::new(level)))
+                                    .change()
+                                    .on_hand(InventoryLevel::on_hand + 1)
+                                    .update_all(tx)
+                                    .await?;
+                                if k == 0 && n == 0 {
+                                    barrier.wait().await;
+                                }
+                            }
+                            Ok(())
+                        })
+                        .await;
+                    r
+                }));
+            }
+            let mut out = Vec::new();
+            for t in tasks {
+                out.push(t.await.unwrap());
+            }
+            out
+        })
+        .await;
+    let committed = results.iter().filter(|r| r.is_ok()).count();
+    // The four adjust movements are written after the race, in a fixed order: their ids must not
+    // depend on which transaction was the deadlock victim.
+    for level in [3, 3, 5, 5] {
+        movement(db, level, 1, "adjust", None).await.ok();
+    }
+    json!({"committed": committed, "deadlocks_observed": attempts.load(Ordering::SeqCst) - 2})
+}
+
+/// 33 (PostgreSQL): T1 holds `FOR UPDATE` on level 1; T2's `FOR UPDATE NOWAIT` fails at once.
+pub async fn s33(db: &Db) -> Value {
+    let (ready_tx, ready_rx) = tokio::sync::oneshot::channel::<()>();
+    let (done_tx, done_rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let holder = {
+                let db = db.clone();
+                tokio::task::spawn_local(async move {
+                    let (ready_tx, done_rx) = (std::sync::Mutex::new(Some(ready_tx)), std::sync::Mutex::new(Some(done_rx)));
+                    db.transaction(async |tx| {
+                        InventoryLevel::query().for_update().find(Id::new(1), tx).await?;
+                        if let Some(t) = ready_tx.lock().unwrap().take() {
+                            let _ = t.send(());
+                        }
+                        let rx = done_rx.lock().unwrap().take();
+                        if let Some(rx) = rx {
+                            let _ = rx.await;
+                        }
+                        Ok::<_, Fail>(())
+                    })
+                    .await
+                })
+            };
+            ready_rx.await.unwrap();
+            let t2: R<_> = db
+                .transaction(async |tx| {
+                    Ok(InventoryLevel::query()
+                        .for_update()
+                        .nowait()
+                        .find(Id::new(1), tx)
+                        .await?)
+                })
+                .await;
+            let _ = done_tx.send(());
+            holder.await.unwrap().ok();
+            match t2 {
+                Ok(_) => json!({"t2": "locked"}),
+                Err(Fail::Db(e)) => json!({"t2": {"error": e.label()}}),
+                Err(e) => json!({"t2": e.json()}),
+            }
+        })
+        .await
+}
+
 pub async fn s32(db: &Db) -> Value {
     let r: R<(i64, i64)> = db
         .transaction_with(retry(), async |tx| {
