@@ -324,21 +324,16 @@ async fn serialized_attribute__test_serialized_attribute_with_class_constraint()
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column
-    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
-    if known_gap(Dialect::Postgres, "serialized-where-text") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings: Array = vec![json!({ "color": "green" })];
-    ArrayTopic::new()
-        .content(Json(settings.clone()))
+    TextArrayTopic::new()
+        .content(AsText(Json(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
-    let topic = ArrayTopic::query()
-        .filter(ArrayTopic::content.eq(Json(settings)))
+    let topic = TextArrayTopic::query()
+        .filter(TextArrayTopic::content.eq(AsText(Json(settings))))
         .first(&tx)
         .await
         .unwrap();
@@ -347,21 +342,16 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column
-    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
-    if known_gap(Dialect::Postgres, "serialized-where-text") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
-    BinaryArrayHashTopic::new()
-        .content(Serialized(settings.clone()))
+    TextHashTopic::new()
+        .content(AsText(Serialized(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
-    let topic = BinaryArrayHashTopic::query()
-        .filter(BinaryArrayHashTopic::content.eq(Serialized(settings)))
+    let topic = TextHashTopic::query()
+        .filter(TextHashTopic::content.eq(AsText(Serialized(settings))))
         .first(&tx)
         .await
         .unwrap();
@@ -370,22 +360,17 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
 
 #[tokio::test]
 async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_array() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column
-    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
-    if known_gap(Dialect::Postgres, "serialized-where-text") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
-    BinaryArrayHashTopic::new()
-        .content(Serialized(settings.clone()))
+    TextHashTopic::new()
+        .content(AsText(Serialized(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
     let other = hash_of([("herring", json!("red"))]);
-    let topic = BinaryArrayHashTopic::query()
-        .filter(BinaryArrayHashTopic::content.in_list([Serialized(settings), Serialized(other)]))
+    let topic = TextHashTopic::query()
+        .filter(TextHashTopic::content.in_list([AsText(Serialized(settings)), AsText(Serialized(other))]))
         .first(&tx)
         .await
         .unwrap();
@@ -621,28 +606,23 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes() {
-    // PostgreSQL: a `Json` value does not compare with the `text` column
-    // (`serialized-where-text`, research/orm-eval/state/GAPS-PP.md).
-    if known_gap(Dialect::Postgres, "serialized-where-text") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let foo = hash_of([("foo", json!(1))]);
-    AbstractSubTopic::new()
-        .content(Json(foo.clone()))
+    TextAbstractSubTopic::new()
+        .content(AsText(Json(foo.clone())))
         .create(&tx)
         .await
         .unwrap();
-    let topics = AbstractSubTopic::query()
-        .filter(AbstractSubTopic::content.eq(Json(foo)))
-        .order_by(AbstractSubTopic::id.asc())
+    let topics = TextAbstractSubTopic::query()
+        .filter(TextAbstractSubTopic::content.eq(AsText(Json(foo))))
+        .order_by(TextAbstractSubTopic::id.asc())
         .all(&tx)
         .await
         .unwrap();
     let topics: Vec<Value> = topics
         .iter()
-        .map(|t| view(t.ser(), &[("content", sym_hash(&t.content, false))]))
+        .map(|t| view(t.ser(), &[("content", sym_hash(&t.content.clone().map(|c| c.0), false))]))
         .collect();
     check("L460", &topics);
 }

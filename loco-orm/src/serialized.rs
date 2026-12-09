@@ -112,3 +112,54 @@ macro_rules! serialized_operands {
 serialized_operands!(Serialized, SerializedBlob);
 
 impl<T> JsonType for Serialized<T> where Self: SqlType {}
+
+/// A typed document stored in a `text` (or `varchar`) column: `serialize :content, coder: JSON`
+/// on a `text` column. `AsText<Json<T>>` / `AsText<Serialized<T>>` read as the inner type does and
+/// bind as the document's JSON *text*, so `content.eq(AsText(Json(doc)))` compares
+/// `"content" = $1` with a `text` parameter; a bare `Json<T>` binds `jsonb`, which PostgreSQL
+/// does not compare with `text` (D395, `serialized-where-text`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct AsText<T>(pub T);
+
+impl<T: SqlType> SqlType for AsText<T> {
+    const LOGICAL: LogicalType = LogicalType::Text;
+    fn to_bind(&self) -> Bind {
+        match self.0.to_bind() {
+            Bind::Json(value) => Bind::Text(value.to_string()),
+            other => other,
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode(row, index).map(|v| v.map(Self))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Text(text) => serde_json::from_str(text)
+                .ok()
+                .and_then(|v| T::from_bind(&Bind::Json(v)))
+                .map(Self),
+            other => T::from_bind(other).map(Self),
+        }
+    }
+}
+
+impl<X, T> Operand<X, Self> for AsText<T>
+where
+    Self: SqlType,
+    X: IntoExpr<Type = Self>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T> Value<X, Self> for AsText<T>
+where
+    Self: SqlType,
+{
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+impl<X, U> Present<X, AsText<U>> for AsText<U> {}
