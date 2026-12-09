@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_uuid_column_default"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_change_column_default"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_change_column_default"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_null_true_and_default_nil"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_add_column_with_null_true_and_default_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_default_array"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_add_column_with_default_array"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_data_type_of_uuid_types"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_uuid_primary_key"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_custom_default"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_custom_default"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_default"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_id_allows_default_override_via_nil"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil"
 class = "PostgresqlUUIDTestNilDefault"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration"
 class = "PostgresqlUUIDTestNilDefault"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_collection_association_with_uuid"

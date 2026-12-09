@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_not_compatible_with_serialize_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "adapters__postgresql__array__test_array_with_serialized_attributes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_array_with_serialized_attributes"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "adapters__postgresql__array__test_default"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_column_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_from_non_array_to_array"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_column_from_non_array_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_cant_make_non_array_column_to_array"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_change_column_cant_make_non_array_column_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_default_with_array"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_change_column_default_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__array__test_type_cast_array"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__array__test_select_with_strings"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_attribute_for_inspect_for_array_field"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__postgresql__array__test_attribute_for_inspect_for_array_field_for_large_array"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_attribute_for_inspect_for_array_field_for_large_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__postgresql__array__test_escaping"

@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_via_to_sql"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_via_to_sql_with_complicating_connection"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_via_to_sql_with_complicating_connection"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_write_binary"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_serialize"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_schema_dumping"
@@ -128,4 +128,4 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
