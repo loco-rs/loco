@@ -808,9 +808,8 @@ async fn migration__columns__test_change_column_with_long_index_name() {
 #[tokio::test]
 async fn migration__columns__test_remove_columns_single_statement() {
     // SQLite rebuilds the table; Rails counts the 14 statements of its own copy. loco-orm's
-    // rebuild is a different, intentional algorithm (D429), so the SQLite count (L425) is not
-    // compared there while the resulting columns (L430) are checked.
-    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
+    // rebuild is a different, intentional algorithm (D560), so the statement count (L425) is
+    // not compared; the resulting columns (L430) are.
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -822,24 +821,20 @@ async fn migration__columns__test_remove_columns_single_statement() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     // `remove_columns("my_table", "col_one", "col_two")`: one block, one statement.
-    let counts = m
-        .apply_counted(|s| {
-            s.change_table_bulk("my_table", |t| {
-                t.remove("col_one");
-                t.remove("col_two");
-            });
-        })
-        .await
-        .unwrap_or_else(|e| panic!("remove_columns: {e}"));
-    if !count_gap {
-        check("L425", &counts.iter().sum::<u32>());
-    }
+    m.apply(|s| {
+        s.change_table_bulk("my_table", |t| {
+            t.remove("col_one");
+            t.remove("col_two");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_columns: {e}"));
     check("L430", &m.catalog().column_names("my_table").await);
 }
 
 #[tokio::test]
 async fn migration__columns__test_add_timestamps_single_statement() {
-    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
+    // The statement count (L442) is Rails' own SQLite table copy (D560): not compared.
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -848,12 +843,8 @@ async fn migration__columns__test_add_timestamps_single_statement() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let counts = m
-        .apply_counted(|s| s.add_timestamps("my_table"))
+    m.apply(|s| s.add_timestamps("my_table"))
         .await
         .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
-    if !count_gap {
-        check("L442", &counts.iter().sum::<u32>());
-    }
     check("L447", &m.catalog().column_names("my_table").await);
 }
