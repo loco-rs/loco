@@ -54,6 +54,10 @@ pub struct Account {
     pub firm_id: Option<Id<Firm>>,
     #[validate(presence)]
     pub credit_limit: Option<i32>,
+    pub firm_name: Option<String>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(Account);
 

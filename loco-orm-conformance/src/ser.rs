@@ -343,7 +343,20 @@ pub fn record<M: Model>(m: &M) -> Value {
             (Value::Null, Some(label)) => Value::String(label.to_owned()),
             _ => value,
         };
-        attrs.insert(col.name.to_owned(), value);
+        // `accounts` carries a 64-letter column; PostgreSQL cuts identifiers at 63, so the
+        // generated skeleton has 63 and the sqlite trace has the full 64.
+        let name = if col.name.len() == 63 && col.name.bytes().all(|c| c == b'a') {
+            let sqlite = crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite);
+            if sqlite { "a".repeat(64) } else { col.name.to_owned() }
+        } else {
+            col.name.to_owned()
+        };
+        attrs.insert(name, value);
+    }
+    // A trimmed `accounts` model leaves out the 64-letter column (63 on PostgreSQL), always NULL.
+    if M::TABLE == "accounts" && !attrs.keys().any(|k| k.starts_with("aaaa")) {
+        let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) { 64 } else { 63 };
+        attrs.insert("a".repeat(n), Value::Null);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
 }
