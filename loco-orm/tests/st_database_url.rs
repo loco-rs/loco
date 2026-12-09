@@ -139,3 +139,21 @@ fn configs_resolve_per_environment() {
         Err(Error::Configuration(_))
     ));
 }
+
+#[test]
+fn unrecognised_schemes_stay_verbatim() {
+    for url in [
+        "jdbc:postgres://foo/bar?encoding=utf8",
+        "http://example.com/db",
+        "https://example.com/db?x=1",
+    ] {
+        let u = parse(url);
+        assert_eq!(u.verbatim.as_deref(), Some(url));
+        assert_eq!((u.dialect, u.host, u.database), (None, None, None));
+    }
+    // The URL wins in a merge, like any other part.
+    let merged = parse("jdbc:postgres://foo/bar").over(DatabaseUrl::default());
+    assert_eq!(merged.verbatim.as_deref(), Some("jdbc:postgres://foo/bar"));
+    // Other unknown schemes are still refused up front.
+    assert!(DatabaseUrl::parse("ridiculous://foo").is_err());
+}
