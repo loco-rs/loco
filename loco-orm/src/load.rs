@@ -4115,6 +4115,16 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     db: &E,
 ) -> Result<HashMap<M::Key, M>> {
+    load_by_keys_scoped::<M, E>(keys, |q| q, db).await
+}
+
+/// [`load_by_keys`] through a `#[morph_to(.., scope = f)]` scope on the target query.
+#[doc(hidden)]
+pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
+    keys: Vec<M::Key>,
+    scope: fn(Query<M>) -> Query<M>,
+    db: &E,
+) -> Result<HashMap<M::Key, M>> {
     let mut unique: Vec<M::Key> = Vec::new();
     {
         let mut seen = crate::error::fx::FxHashSet::default();
@@ -4129,7 +4139,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
         return Ok(out);
     }
     for chunk in unique.chunks(chunk_of(M::KEY_COLUMNS.len())) {
-        let mut ast = Query::<M>::new().into_ast();
+        let mut ast = scope(Query::<M>::new()).into_ast();
         ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
         for row in fetch_models::<M, E>(ast, db).await? {
             out.insert(row.key(), row);
