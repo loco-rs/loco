@@ -174,6 +174,9 @@ run_pkg() {
     b="${u#*/}"
     case "$b" in lib) sel+=(--lib) ;; doc) doc=1 ;; *) sel+=(--test "$b") ;; esac
   done
+  # D418: a doc-only run (allsel --doc, e.g. the guide doctests) keeps only the planned doctests;
+  # otherwise the planned test binaries would run again under its features (ui under `guide`).
+  [ "$allsel" = --doc ] && sel=()
   [ ${#sel[@]} -eq 0 ] && [ $doc -eq 0 ] && return 0  # nothing of this crate in this slice
   : >"$out"
   if [ ${#sel[@]} -gt 0 ]; then
