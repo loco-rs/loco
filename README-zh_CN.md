@@ -20,31 +20,31 @@
 
 ## 什么是 Loco？
 
-`Loco` 深受 Rails 启发。如果你熟悉 Rails 和 Rust，使用 Loco 会得心应手。如果你熟悉 Rails 但刚接触 Rust，Loco 也会让你耳目一新。使用 Loco 并不要求你预先了解 Rails。
+`Loco` 深受 Rails 启发。如果你熟悉 Rails 和 Rust，会感到非常亲切；如果你只了解 Rails、刚接触 Rust，也会觉得 Loco 耳目一新。你不需要事先了解 Rails 就能使用 Loco。
 
-深入了解 Loco 的工作原理，包括详细指南、示例和 API 参考，请访问我们的[文档网站](https://loco.rs)。
+想深入了解 Loco 的工作原理，包括详细指南、示例和 API Reference，请访问我们的[文档网站](https://loco.rs)。
 
 ## Loco 的特性
 
-* `约定优于配置：` 与 Ruby on Rails 类似，Loco 注重简洁与开发效率，尽量减少样板代码。它提供合理的默认配置，让开发者把精力放在业务逻辑上，而非繁琐的配置工作上。
+* `Convention over Configuration：` 与 Ruby on Rails 类似，Loco 强调简洁与开发效率，通过减少 Boilerplate Code 来降低开发成本。它提供合理的默认配置，让开发者专注于编写 Business Logic，而不是把时间花在配置上。
 
-* `快速开发：` Loco 通过减少样板代码和提供直观的 API 来提高开发效率，使开发者能够快速迭代，并以更少的工作量构建原型。
+* `Rapid Development：` 以提升 Developer Productivity 为目标，Loco 通过减少 Boilerplate Code 并提供直观的 API，让开发者能够快速迭代，用更少的工作量构建 Prototype。
 
-* `ORM 集成：` 使用可靠的实体模型描述业务，无需编写 SQL。可以直接在实体上定义关系、验证规则和自定义逻辑，从而提升可维护性和可扩展性。
+* `ORM Integration：` 使用功能完善的 Entity 描述业务，无需编写 SQL。你可以直接在 Entity 上定义 Relationships、Validations 和 Custom Logic，让代码更易于维护和扩展。
 
-* `控制器（Controllers）：` 处理 Web 请求参数、请求体和验证，并渲染与内容类型相匹配的响应。我们使用 Axum，以获得最佳的性能、简洁性和可扩展性。控制器还让你能够轻松构建中间件，在请求传递给主要的控制器处理函数之前，加入身份验证、日志记录或错误处理等逻辑。
+* `Controllers：` 处理 Web Request 的 Parameters、Body 和 Validation，并根据内容类型渲染合适的 Response。Loco 基于 Axum，在性能、简洁性和可扩展性上都有出色表现。Controllers 还能让你轻松编写 Middleware，在请求到达主要的 Controller Action 之前，加入 Authentication、Logging 或 Error Handling 等逻辑。
 
-* `视图（Views）：` Loco 可以与模板引擎集成，根据模板生成动态 HTML 内容。
+* `Views：` Loco 可以与 Template Engine 集成，通过模板生成动态 HTML 内容。
 
-* `后台作业（Background Jobs）：` 借助 Redis 支持的队列或线程，在后台执行计算密集型或 I/O 密集型作业。要实现一个 worker，只需为 `Worker` trait 实现 `perform` 函数。
+* `Background Jobs：` 通过基于 Redis 的 Queue 或 Threads，在后台执行计算密集型或 I/O 密集型任务。实现一个 Worker 很简单，只需为 `Worker` Trait 实现 `perform` 函数。
 
-* `调度器（Scheduler）：` 简化传统而繁琐的 crontab 系统，让任务或 shell 脚本的定时执行更简单、更优雅。
+* `Scheduler：` 简化传统而繁琐的 crontab 系统，让定时执行 Task 或 Shell Script 更简单、更优雅。
 
-* `邮件（Mailers）：` mailer 会利用 Loco 现有的后台 worker 基础设施，在后台发送电子邮件，整个过程都能无缝完成。
+* `Mailers：` Mailer 复用 Loco 现有的 Background Worker 基础设施，在后台发送邮件，整个过程无需额外处理。
 
-* `存储（Storage）：` Loco Storage 提供多种文件操作，简化文件处理。文件可以存储在内存或磁盘中，也可以使用 AWS S3、GCP 和 Azure 等云服务。
+* `Storage：` Loco Storage 提供多种文件操作，简化文件处理。文件可以存储在 Memory 或 Disk 中，也可以使用 AWS S3、GCP 和 Azure 等云服务。
 
-* `缓存（Cache）：` Loco 提供缓存层，通过存储频繁访问的数据来提升应用性能。
+* `Cache：` Loco 提供 Cache Layer，通过缓存频繁访问的数据来提升应用性能。
 
 了解 Loco 的更多特性，请访问我们的[文档网站](https://loco.rs/docs/getting-started/tour/)。
 
@@ -102,10 +102,10 @@ listening on port 5150
 ```
 <!-- </snip> -->
 
-## 由 Loco 驱动的应用
+## 使用 Loco 构建的项目
 
-* [SpectralOps](https://spectralops.io) - 多项服务由 Loco 框架驱动
-* [Nativish](https://nativi.sh) - 应用后端由 Loco 框架驱动
+* [SpectralOps](https://spectralops.io) - 多项服务基于 Loco Framework 构建
+* [Nativish](https://nativi.sh) - 应用 Backend 基于 Loco Framework 构建
 
 ## 贡献者 ✨
 
