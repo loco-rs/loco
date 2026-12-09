@@ -97,6 +97,9 @@ pub enum Node {
     },
     Bind(Bind),
     Const(bool),
+    /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
+    /// so a statement printed with `to_sql` still shows the other conditions (D246).
+    NoRows,
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -246,9 +249,16 @@ impl Node {
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
             Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
-            Self::In { expr, list, negated } => Self::In {
+            Self::In {
+                expr,
+                list,
+                negated,
+            } => Self::In {
                 expr: sub(expr)?,
-                list: list.iter().map(|n| n.retable(from, to)).collect::<Option<_>>()?,
+                list: list
+                    .iter()
+                    .map(|n| n.retable(from, to))
+                    .collect::<Option<_>>()?,
                 negated: *negated,
             },
             Self::Between { expr, low, high } => Self::Between {
@@ -256,16 +266,31 @@ impl Node {
                 low: sub(low)?,
                 high: sub(high)?,
             },
-            Self::Like { expr, pattern, negated, case_insensitive, escape } => Self::Like {
+            Self::Like {
+                expr,
+                pattern,
+                negated,
+                case_insensitive,
+                escape,
+            } => Self::Like {
                 expr: sub(expr)?,
                 pattern: sub(pattern)?,
                 negated: *negated,
                 case_insensitive: *case_insensitive,
                 escape: *escape,
             },
-            Self::StartsWith { expr, literal } => Self::StartsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::EndsWith { expr, literal } => Self::EndsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::Contains { expr, literal } => Self::Contains { expr: sub(expr)?, literal: literal.clone() },
+            Self::StartsWith { expr, literal } => Self::StartsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::EndsWith { expr, literal } => Self::EndsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::Contains { expr, literal } => Self::Contains {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
             _ => return None,
         })
     }
@@ -293,7 +318,10 @@ impl Node {
     fn tests_column(&self, table: &str, column: &str) -> bool {
         fn is_col(node: &Node, table: &str, column: &str) -> bool {
             match node {
-                Node::Column { table: t, column: c } => *t == table && *c == column,
+                Node::Column {
+                    table: t,
+                    column: c,
+                } => *t == table && *c == column,
                 Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
                 _ => false,
             }
@@ -449,6 +477,19 @@ impl Node {
         }
     }
 
+    /// True when one of the `AND`ed terms is a constant false or [`Node::NoRows`]: the statement
+    /// returns nothing whatever the other terms say.
+    #[must_use]
+    pub fn matches_nothing(&self) -> bool {
+        match self {
+            Self::Const(false) | Self::NoRows => true,
+            Self::Binary(left, BinOp::And, right) => {
+                left.matches_nothing() || right.matches_nothing()
+            }
+            _ => self.truth() == Some(false),
+        }
+    }
+
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
@@ -484,6 +525,9 @@ pub struct JoinAst {
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
+    /// A select joined as a derived table (`JOIN (select) AS alias`, D247): `alias` names it and
+    /// `table` is unused.
+    pub source: Option<Box<SelectAst>>,
     /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
     /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
     pub assoc: Option<&'static str>,
@@ -536,8 +580,15 @@ pub struct CteAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectAst {
     pub table: &'static str,
+    /// The model the select reads for, so its statement is named for it (`Book Load`).
+    pub model: Option<&'static str>,
+    /// The verb the statement is named with (`Load` unless a terminal says otherwise).
+    pub kind: StatementKind,
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
+    /// When set (and `from` is not), the rows come from this table (a common table) read under
+    /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
+    pub from_table: Option<&'static str>,
     pub columns: Vec<Node>,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
@@ -562,9 +613,16 @@ pub struct SelectAst {
     pub pending: Option<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
+    /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
+    /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
+    /// carries it, `or` keeps it only when both sides have it.
+    pub none: bool,
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
+    /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
+    /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
+    pub joins_collection: bool,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
     pub skip_cache: bool,
     /// Deprecated associations the query joins or reads through.
@@ -572,6 +630,9 @@ pub struct SelectAst {
     /// `annotate` comments (Rails `annotate_values`): written as `/* .. */` after the
     /// select's own clauses, before `ORDER BY`, in the order given and without repeats.
     pub annotations: Vec<&'static str>,
+    /// `optimizer_hints` (Rails `optimizer_hints_values`): written as `/*+ .. */` right after
+    /// `SELECT`, in the order given and without repeats (D240).
+    pub optimizer_hints: Vec<&'static str>,
     /// The select list was narrowed by a scope (Rails `default_scope { select(:id) }`): the
     /// query still reads its model, but not whole rows; `all`/`first` report an error, the
     /// aggregates count the one column, `select`/`reselect` read it as Rails does.
@@ -584,6 +645,38 @@ pub struct SelectAst {
     /// The `(table, column)` pairs whose conditions `unscope(column)` took off: a relation's
     /// scope applies them to the target's default scope (Rails `unscope(where: :name)`, D201).
     pub unscoped_columns: Vec<(&'static str, &'static str)>,
+    /// A `through` relation read without a join (`disable_joins`, D231): the links before the
+    /// last are read one statement each when the query runs, and the last becomes this
+    /// query's `WHERE <key> IN (<ids>)`.
+    pub disabled: Option<Box<DisabledJoins>>,
+}
+
+/// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
+/// the link before it produced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DisabledLink {
+    pub table: &'static str,
+    /// The columns compared with the ids (the link's `to` side).
+    pub key_cols: Vec<&'static str>,
+    /// The columns read for the next link (its `from` side); empty on the last link.
+    pub next_cols: Vec<&'static str>,
+    /// The polymorphic type tests and the relation scope's condition, in the order Rails writes.
+    pub filter: Option<Node>,
+    /// The scope's order: applied to the statement that reads this link.
+    pub order: Vec<OrderAst>,
+    pub distinct: bool,
+}
+
+/// The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DisabledJoins {
+    pub links: Vec<DisabledLink>,
+    /// The owner's value of the first link's column.
+    pub owner: Bind,
+    /// The link before the last is ordered and the last is not: the last statement has no order,
+    /// limit or offset and the rows are put in the order of the ids in memory (Rails'
+    /// `DisableJoinsAssociationRelation`).
+    pub memory_order: bool,
 }
 
 /// A clause of a query that [`Query::unscope`] can remove (D109).
@@ -605,6 +698,8 @@ pub enum Clause {
     Having,
     /// The `annotate` comments.
     Annotate,
+    /// The `WITH` common table expressions.
+    With,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -619,7 +714,10 @@ impl SelectAst {
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
             table,
+            model: None,
+            kind: StatementKind::Load,
             from: None,
+            from_table: None,
             columns,
             joins: Vec::new(),
             filter: None,
@@ -638,13 +736,22 @@ impl SelectAst {
             narrowed: false,
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
+            disabled: None,
             pending: None,
             reordering: false,
+            none: false,
             invalid: None,
+            joins_collection: false,
             skip_cache: false,
             reports: Vec::new(),
             annotations: Vec::new(),
+            optimizer_hints: Vec::new(),
         }
+    }
+
+    /// Add an `optimizer_hints` entry unless it is there already.
+    pub fn optimizer_hint(&mut self, hint: &'static str) {
+        add_note(&mut self.optimizer_hints, hint);
     }
 
     /// Add an `annotate` note unless it is there already.
@@ -671,16 +778,17 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
-        self.limit == Some(0)
-            || (self.set_ops.is_empty()
-                && self.filter.as_ref().and_then(Node::truth) == Some(false))
+        self.none
+            || self.limit == Some(0)
+            || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
     /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
     /// operation and no limit of zero: the statement returns exactly one row whatever the
     /// filter (`SELECT COUNT(*) .. WHERE 1=0` is `0`), so an empty set must still be sent.
     pub fn is_aggregate_row(&self) -> bool {
-        self.limit != Some(0)
+        !self.none
+            && self.limit != Some(0)
             && self.group_by.is_empty()
             && self.having.is_none()
             && self.set_ops.is_empty()
@@ -741,6 +849,7 @@ impl SelectAst {
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
         outer.skip_cache = self.skip_cache;
+        outer.model = self.model;
         outer.from = Some(Box::new(self));
         outer
     }
@@ -777,6 +886,8 @@ pub struct InsertAst {
     pub rows: Vec<Vec<Bind>>,
     pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
+    /// Expressions after the `returning` columns (`RETURNING "id", UPPER("name")`).
+    pub returning_exprs: Vec<Node>,
 }
 
 /// `ON CONFLICT [(target) [WHERE target_where]] action`.
@@ -785,6 +896,9 @@ pub struct ConflictAst {
     /// The columns of the unique index that decides a conflict; empty is any
     /// constraint (`DO NOTHING` only).
     pub target: Vec<&'static str>,
+    /// Expressions of an expression index, after the `target` columns
+    /// (`ON CONFLICT (lower("external_id"))`).
+    pub target_exprs: Vec<Node>,
     /// The predicate of a partial unique index.
     pub target_where: Option<Node>,
     pub action: ConflictAction,
@@ -796,6 +910,7 @@ impl ConflictAst {
     pub const fn ignore() -> Self {
         Self {
             target: Vec::new(),
+            target_exprs: Vec::new(),
             target_where: None,
             action: ConflictAction::Nothing,
         }
@@ -952,8 +1067,80 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
+    /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
+    pub asynchronous: bool,
     /// An internal read (the schema cache behind a validation, D230): it is neither
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.
     pub internal: bool,
+    /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
+    /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
+    pub label: Option<&'static Label>,
+}
+
+/// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
+/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StatementKind {
+    /// A read of records.
+    Load,
+    /// An association preload (`Eager Load`).
+    EagerLoad,
+    /// `exists?`.
+    Exists,
+    /// `count` and the other aggregates.
+    Count,
+    /// `pluck` and `ids`.
+    Pluck,
+    /// An insert.
+    Create,
+    /// A single-record update.
+    Update,
+    /// A single-record delete.
+    Destroy,
+    /// `update_all`.
+    UpdateAll,
+    /// `delete_all`.
+    DeleteAll,
+    /// Schema introspection (Rails' `SCHEMA` name).
+    Schema,
+    /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
+    Explain,
+}
+
+/// A statement's model and verb: Rails' `payload[:name]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Label {
+    /// The model's `NAME`.
+    pub model: &'static str,
+    /// What the statement does.
+    pub kind: StatementKind,
+}
+
+impl Statement {
+    /// The statement, named for `model` and `kind`.
+    #[must_use]
+    pub fn labelled(mut self, model: &'static str, kind: StatementKind) -> Self {
+        self.label = Some(Label::new(model, kind));
+        self
+    }
+}
+
+impl Label {
+    /// `kind` on `model`: one shared, interned label per pair, so a statement carries a thin
+    /// pointer (a statement is copied through many futures; its size is stack depth).
+    #[must_use]
+    pub fn new(model: &'static str, kind: StatementKind) -> &'static Self {
+        use std::collections::HashMap;
+        use std::sync::{Mutex, OnceLock, PoisonError};
+        static LABELS: OnceLock<Mutex<HashMap<(&'static str, StatementKind), &'static Label>>> =
+            OnceLock::new();
+        let mut labels = LABELS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        labels
+            .entry((model, kind))
+            .or_insert_with(|| Box::leak(Box::new(Self { model, kind })))
+    }
 }

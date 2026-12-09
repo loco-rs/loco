@@ -19,7 +19,7 @@
 
 use base64::Engine as _;
 use loco_orm::__private::{Bind, Model};
-use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+use loco_orm::{AsText, Date, Decimal, Id, Json, NaiveDateTime, Serialized, SerializedBlob, Time, Timestamp, Uuid};
 use serde_json::{json, Map, Value};
 
 /// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
@@ -51,6 +51,29 @@ macro_rules! ser_int {
 }
 // `u8` is left out: `Vec<u8>` and `[u8]` are bytes, as in Ruby.
 ser_int!(i8, i16, i32, i64, u16, u32, u64, usize, isize);
+
+impl Ser for loco_orm::raw::Cast {
+    fn ser(&self) -> Value {
+        match self {
+            Self::Null => Value::Null,
+            Self::Int(i) => json!(i),
+            Self::Float(f) => f.ser(),
+            Self::Text(t) => json!(t),
+        }
+    }
+}
+
+impl Ser for loco_orm::raw::CastType {
+    /// The Rails type class a cast type stands for.
+    fn ser(&self) -> Value {
+        let class = match self {
+            Self::Integer => "ActiveModel::Type::Integer",
+            Self::Float => "ActiveModel::Type::Float",
+            Self::Identity => "ActiveModel::Type::Value",
+        };
+        json!({ "__class": class })
+    }
+}
 
 impl Ser for bool {
     fn ser(&self) -> Value {
@@ -156,9 +179,33 @@ impl<M, K: Ser> Ser for Id<M, K> {
     }
 }
 
+/// A document as JSON. A value that does not serialize is shown as an error marker, which no oracle value
+/// equals, so the check fails loudly instead of reading as `null`.
+fn document<T: serde::Serialize>(doc: &T) -> Value {
+    serde_json::to_value(doc).unwrap_or_else(|e| json!({ "__ser_error": e.to_string() }))
+}
+
 impl<T: serde::Serialize> Ser for Json<T> {
     fn ser(&self) -> Value {
-        serde_json::to_value(&self.0).unwrap_or(Value::Null)
+        document(&self.0)
+    }
+}
+
+impl<T: serde::Serialize> Ser for Serialized<T> {
+    fn ser(&self) -> Value {
+        document(&self.0)
+    }
+}
+
+impl<T: Ser> Ser for AsText<T> {
+    fn ser(&self) -> Value {
+        self.0.ser()
+    }
+}
+
+impl<T: serde::Serialize> Ser for SerializedBlob<T> {
+    fn ser(&self) -> Value {
+        document(&self.0)
     }
 }
 
@@ -266,6 +313,7 @@ pub fn bind(b: &Bind) -> Value {
         Bind::Time(v) => v.ser(),
         Bind::Uuid(v) => v.ser(),
         Bind::Decimal(v) => v.ser(),
+        Bind::Numeric(v) => json!(v),
         Bind::Json(v) => v.clone(),
         Bind::Unencodable(v) => json!({ "__opaque": "unencodable", "value": v }),
         // `Bind::Null` and any variant added later
@@ -277,8 +325,25 @@ pub fn bind(b: &Bind) -> Value {
 /// recorded for the diff only; the comparison looks at the attributes.
 #[must_use]
 pub fn record<M: Model>(m: &M) -> Value {
+    record_of::<M>(m.__binds())
+}
+
+/// [`record`] for a trimmed `accounts` model: also the always-NULL wide column the oracle's
+/// table has. Opt-in, so no other model's serialization changes.
+#[must_use]
+pub fn record_wide_null<M: Model>(m: &M) -> Value {
+    record_with::<M>(m.__binds(), true)
+}
+
+/// [`record`] of the column values themselves (an unsaved record holds no model).
+#[must_use]
+pub fn record_of<M: Model>(binds: Vec<Bind>) -> Value {
+    record_with::<M>(binds, false)
+}
+
+fn record_with<M: Model>(binds: Vec<Bind>, wide_null: bool) -> Value {
     let mut attrs = Map::new();
-    for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
+    for (col, b) in M::COLUMNS.iter().zip(binds) {
         // An integer enum attribute is its name, as Rails reads it.
         let stored = match b {
             Bind::I16(v) => Some(i64::from(v)),
@@ -291,9 +356,33 @@ pub fn record<M: Model>(m: &M) -> Value {
         let value = stored
             .and_then(|n| crate::int_enums::enum_name(M::TABLE, col.name, n))
             .map_or_else(|| bind(&b), |name| Value::String(name.to_owned()));
-        attrs.insert(col.name.to_owned(), value);
+        // `enum :last_read, { forgotten: nil }`: NULL is printed as its label.
+        let value = match (&value, crate::int_enums::null_label(M::TABLE, col.name)) {
+            (Value::Null, Some(label)) => Value::String(label.to_owned()),
+            _ => value,
+        };
+        // `accounts` carries a 64-letter column; PostgreSQL cuts identifiers at 63, so the
+        // generated skeleton has 63 and the sqlite trace has the full 64.
+        let name = if col.name.len() == 63 && col.name.bytes().all(|c| c == b'a') {
+            let sqlite = crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite);
+            if sqlite { "a".repeat(64) } else { col.name.to_owned() }
+        } else {
+            col.name.to_owned()
+        };
+        attrs.insert(name, value);
+    }
+    if wide_null {
+        // The 64-letter `accounts` column (63 on PostgreSQL) a trimmed model leaves out: NULL.
+        let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) { 64 } else { 63 };
+        attrs.insert("a".repeat(n), Value::Null);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
+}
+
+impl<M: Model> Ser for loco_orm::write::Unsaved<M> {
+    fn ser(&self) -> Value {
+        record_of::<M>(self.__binds())
+    }
 }
 
 /// Implement [`Ser`] for model types (a blanket impl would overlap the others).

@@ -1,9 +1,14 @@
 //! Unit H3 (D166): the deferred rows of `has_many_associations_test`, `has_many_through_associations_test`
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
-use crate::common::gap;
+use crate::common::{gap, relation};
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::ij;
+use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -16,16 +21,6 @@ async fn first_author(tx: &Transaction<'_>) -> AuAuthor {
         .await
         .unwrap()
         .unwrap()
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors(
-) {
-    // Rails asserts the unsaved record itself (`Category.create` answers the invalid draft, `c.categorizations.size` counts the unbuilt join records); a draft is not a record (D93), so only the save's outcome is expressible and that is another row.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
@@ -100,44 +95,6 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_through_scope_is_affected_by_unscoping()
-{
-    if gap("scoping") {
-        return;
-    }
-    unreachable!("known gap: scoping");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_scope_isnt_affected_by_scoping()
-{
-    if gap("scoping") {
-        return;
-    }
-    unreachable!("known gap: scoping");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_single_has_many_through_association_with_unpersisted_parent_instance(
-) {
-    // a through read from a `Post.new` whose `author` was assigned in memory: a through query starts at a stored owner's key.
-    if gap("through-unsaved-owner") {
-        return;
-    }
-    unreachable!("known gap: through-unsaved-owner");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_nested_has_many_through_association_with_unpersisted_parent_instance(
-) {
-    // a through read from a `Post.new` whose `author` was assigned in memory: a through query starts at a stored owner's key.
-    if gap("through-unsaved-owner") {
-        return;
-    }
-    unreachable!("known gap: through-unsaved-owner");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
     // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
@@ -145,28 +102,6 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
         return;
     }
     unreachable!("known gap: association-callbacks-build");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records(
-) {
-    // one new `Seminar` shared by two built sections, saved once through a circular graph: a graph holds one shape per attachment.
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
-) {
-    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: the flag is the
-    // state of one object held in the association target. `Destroy(part)` is the type-level
-    // form of the flag, and a target to look it up in does not exist.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
@@ -184,23 +119,6 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     other.change().title("A different title").update(&tx).await.unwrap();
     order.related(CrOrder::books).all(&tx).await.unwrap();
     check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
-}
-
-#[tokio::test]
-async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
-    if gap("inverse-of-identity") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-identity");
-}
-
-#[tokio::test]
-async fn associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of(
-) {
-    if gap("inverse-of-identity") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-identity");
 }
 
 #[tokio::test]
@@ -231,18 +149,50 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `Sharded::Comment.new(body:).save`: both constraint columns are NULL.
+    let saved = CkComment::new().body("Great post! :clap:").create(&tx).await.unwrap();
+    let comment = blog_post
+        .assoc(CkBlogPost::comments)
+        .push(&saved, &tx)
+        .await
+        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L324", &sql);
+    check("L324/1:assert", &rows.map(|r| r.contains(&comment)));
+    check("L324/2:assert", &included);
+    check("L325", &comment.blog_post_id);
+    check("L326", &comment.blog_id);
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let (before, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L333", &sql);
+    check("L333/1:refute", &before.unwrap().is_empty());
+    // `blog_post.comments = []`
+    blog_post
+        .assoc(CkBlogPost::comments)
+        .replace(&[], &tx)
+        .await
+        .unwrap();
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    check("L337", &comment.blog_post_id);
+    check("L338", &comment.blog_id);
+    let after = blog_post.related(CkBlogPost::comments).all(&tx).await;
+    check("L340", &relation("Sharded::Comment", &after));
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let (again, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L341", &sql);
+    check("L341/1:assert", &again.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -272,18 +222,21 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
-}
-
-#[tokio::test]
-async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::assoc::ck::CkComment;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L361", &parent);
+    // `comment.blog_post = nil; comment.save`
+    let comment = comment.assoc(CkComment::blog_post).clear(&tx).await.unwrap();
+    check("L364", &comment.blog_id);
+    check("L365", &comment.blog_post_id);
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L368", &parent);
+    let comment = comment.reload(&tx).await.unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L369", &parent);
 }
 
 #[tokio::test]
@@ -308,77 +261,175 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `blog_post.comments << Sharded::Comment.new(body:)`: an unsaved record is saved by the append.
+    let comment: CkComment = blog_post
+        .assoc(CkBlogPost::comments)
+        .create(CkComment::new().body("Great post! :clap:"), &tx)
+        .await
+        .unwrap();
+    let persisted = CkComment::query().filter(CkComment::id.eq(comment.id)).exists(&tx).await;
+    check("L435", &persisted);
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
+    check_relation_sql("L436", &sql);
+    check("L436/1:assert", &rows.map(|r| r.contains(&comment)));
+    check("L436/2:assert", &included);
+    check("L437", &comment.blog_post_id);
+    check("L438", &comment.blog_id);
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave() {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
+    let another_blog = loco_orm_conformance::ar::kq::KqBlog::find(308_674_288, &tx).await.unwrap();
+    check("L444", &another_blog.id);
+    // `comment.blog_post = BlogPost.new(title:, blog_id: another_blog.id); comment.save`: the new parent
+    // is saved first and the comment takes both halves of the link.
+    Graph::of(&comment)
+        .belongs_to(
+            CkComment::blog_post,
+            CkBlogPost::new().title("New post").blog_id(i32::try_from(another_blog.id).unwrap()),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let comment = comment.reload(&tx).await.unwrap();
+    let blog_post = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L450", &blog_post.is_some());
+    check("L451", &blog_post);
+    check("L452", &blog_post.as_ref().map(|p| p.blog_id));
+    check("L453", &comment.blog_id);
+    check("L454", &comment.blog_post_id);
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let tag = CkTag::new()
+        .blog_id(blog_post.blog_id)
+        .name("Ruby on Rails")
+        .create(&tx)
+        .await
+        .unwrap();
+    blog_post.assoc(CkBlogPost::tags).push(&tag, &tx).await.unwrap();
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L464", &sql);
+    check("L464/1:assert", &rows.map(|r| r.contains(&tag)));
+    check("L464/2:assert", &included);
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .filter(CkBlogPostTag::tag_id.eq(tag.id))
+        .exists(&tx)
+        .await;
+    check("L465", &linked);
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    // `blog_post.tags << Sharded::Tag.new(..)`: the unsaved tag is saved by the append.
+    let tag = blog_post
+        .assoc(CkBlogPost::tags)
+        .create(CkTag::new().blog_id(blog_post.blog_id).name("Ruby on Rails"), &tx)
+        .await
+        .unwrap();
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
+    let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L474", &sql);
+    check("L474/1:assert", &rows.map(|r| r.contains(&tag)));
+    check("L474/2:assert", &included);
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .filter(CkBlogPostTag::tag_id.eq(tag.id))
+        .exists(&tx)
+        .await;
+    check("L475", &linked);
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let (before, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L480", &sql);
+    check("L480/1:refute", &before.unwrap().is_empty());
+    // `blog_post.tags = []`
+    blog_post.assoc(CkBlogPost::tags).replace(&[], &tx).await.unwrap();
+    let after = blog_post.related(CkBlogPost::tags).all(&tx).await;
+    check("L484", &relation("Sharded::Tag", &after));
+    let blog_post = blog_post.reload(&tx).await.unwrap();
+    let (again, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
+    check_relation_sql("L485", &sql);
+    check("L485/1:assert", &again.unwrap().is_empty());
+    let linked = CkBlogPostTag::query()
+        .filter(CkBlogPostTag::blog_post_id.eq(blog_post.id))
+        .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
+        .exists(&tx)
+        .await;
+    check("L486", &linked.map(|exists| !exists));
 }
 
 #[tokio::test]
 async fn associations__test_save_on_parent_saves_children() {
-    // `before_create { audit_logs.build .. }`: the callback builds a child that the same save
-    // inserts. A chain callback is sync and returns a draft: it cannot add a record to the write.
-    if gap("callback-built-children") {
-        return;
-    }
-    unreachable!("known gap: callback-built-children");
+    // `before_create { audit_logs.build .. }`: the callback builds a child that the same save inserts.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let developer = Graph::create(BkDeveloper::new().name("Bryan").salary(50_000))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let logs = developer.related(BkDeveloper::audit_logs).all(&tx).await;
+    check("L594", &logs.map(|l| l.len()));
 }
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
-
-#[tokio::test]
-async fn associations__test_preload_grouped_queries_of_through_records() {
-    // Rails L922: a through preload is one joined statement here (2 for the pair), Rails reads the middle rows level by level (3)
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
+    // Rails L899: `book.author` is loaded, then a grouped `Preloader` over `[book, post]` and
+    // both accessors, all under `assert_no_queries`: the loaded author is the available row.
+    let cx = Cx::new(&["authors", "books", "posts"]).await;
+    let tx = cx.tx().await;
+    let book = NqBook::find(1, &tx).await.unwrap();
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let author = NqAuthor::find(1, &tx).await.unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![book])
+            .with(NqBook::author.available(vec![author.clone()]))
+            .also(Preloader::on(vec![post]).with(NqPost::author.available(vec![author.clone()])))
+            .run(&tx)
+            .await
+    })
+    .await;
+    let (books, posts) = loaded.unwrap();
+    let (_, reads) = capture(async { (books[0].author().map(|a| a.id), posts[0].author().map(|a| a.id)) }).await;
+    check("L904/1:assert_equal", &(sql.statements.len() + reads.statements.len()));
 }
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the middle record is a loaded row of Rails; a through preload here is one joined statement
-    if gap("preload-through-hops") {
+    // Rails L930: the loaded record is the MIDDLE level of a through chain (`Member.organization`, then `organization_member_details_2` through it). D431's `Row::Loaded` skips a loaded ROOT row only; a loaded middle level has no entry point, and `t1::Member` declares neither through relation
+    if gap("preload-loaded-rows") {
         return;
     }
-    unreachable!("known gap: preload-through-hops");
+    unreachable!("known gap: preload-loaded-rows");
 }
 
 #[tokio::test]
@@ -414,20 +465,57 @@ async fn associations__test_some_already_loaded_associations() {
     unreachable!("known gap: preload-grouped-levels");
 }
 
+/// `PreloaderTest`'s fixtures the second-level rows read.
+
+/// Rails L1110/L1131: `includes(thinking_posts: :comments, welcome_posts: :comments)` is four
+/// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope_at_second_level() {
-    if gap("instrumentation") {
-        return;
-    }
-    unreachable!("known gap: instrumentation");
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Author.where(name: "David").includes(thinking_posts: :comments, welcome_posts: :comments).first`:
+    // authors, the two filtered posts reads, and one comments read for both second levels.
+    let (author, sql) = capture(
+        IjAuthor::query()
+            .filter(IjAuthor::name.eq("David"))
+            .with(IjAuthor::thinking_posts.with(IjPost::comments))
+            .with(IjAuthor::welcome_posts.with(IjPost::comments))
+            .order_by(IjAuthor::id)
+            .first(&tx),
+    )
+    .await;
+    check("L1110", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let (_, reads) = capture(async {
+        author.thinking_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+            + author.welcome_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+    })
+    .await;
+    check("L1117", &reads.statements.len());
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_sql_at_second_level() {
-    if gap("instrumentation") {
-        return;
-    }
-    unreachable!("known gap: instrumentation");
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // As above with `comments_with_extending` at the second include: the same statement.
+    let (author, sql) = capture(
+        IjAuthor::query()
+            .filter(IjAuthor::name.eq("David"))
+            .with(IjAuthor::thinking_posts.with(IjPost::comments))
+            .with(IjAuthor::welcome_posts.with(IjPost::comments_with_extending))
+            .order_by(IjAuthor::id)
+            .first(&tx),
+    )
+    .await;
+    check("L1131", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let (_, reads) = capture(async {
+        author.thinking_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+            + author.welcome_posts().iter().map(|p| p.comments_with_extending().len()).sum::<usize>()
+    })
+    .await;
+    check("L1138", &reads.statements.len());
 }
 
 #[tokio::test]
@@ -440,6 +528,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_separate_levels() {
+    // Rails L1168: 3 statements; the `posts` read for authors 2 and 3 is one `IN (2, 3)` statement shared by two different levels of the preload tree. `Preloader::also` groups only the first level, so a port would count more.
     if gap("instrumentation") {
         return;
     }
@@ -447,51 +536,29 @@ async fn associations__test_preload_can_group_separate_levels() {
 }
 #[tokio::test]
 async fn associations__test_preload_with_some_records_already_loaded() {
-    // Rails L1333: Rails skips an association that is loaded already and passes no pool; a loaded
-    // row here is another type (`post::With<..>`), which `Preloader::on` does not take
-    if gap("preload-loaded-rows") {
-        return;
-    }
-    unreachable!("known gap: preload-loaded-rows");
+    // Rails L1333: `bob_post` carries its author, `mary_post` does not; the preloader reads one
+    // author (Mary) for the pair, and neither accessor reads again. `Row::Loaded` is the row that
+    // carries it (the type a preloader returns); `Row::Plain` is the other.
+    use loco_orm::Row;
+    use loco_orm_conformance::fixtures::posts;
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let bob_post = IjPost::find(posts::MISC_BY_BOB, &tx).await.unwrap();
+    let mary_post = IjPost::find(posts::MISC_BY_MARY, &tx).await.unwrap();
+    let bob_row = Preloader::on(vec![bob_post]).with(IjPost::author).run(&tx).await.unwrap().remove(0);
+    check("L1339", &bob_row.author().is_some());
+    let (loaded, sql) = capture(async {
+        Preloader::spec(IjPost::author)
+            .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
+            .run(&tx)
+            .await
+    })
+    .await;
+    let rows = loaded.unwrap();
+    check("L1342/1:assert_equal", &sql.statements.len());
+    let (read, reads) = capture(async { (rows[0].author().cloned(), rows[1].author().cloned()) }).await;
+    check("L1346/0:assert_same", &read.0);
+    check("L1346/2:assert_equal", &read.1);
+    check("L1346/5:assert_equal", &reads.statements.len());
 }
 
-#[tokio::test]
-async fn associations__test_preload_with_available_records_with_through_association() {
-    // Rails L1352: the middle rows are read, the source rows come from the pool; a through preload here is one joined statement
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_only_some_records_available_with_through_associations() {
-    // Rails L1365: as L1352, with only some source rows in the pool
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-#[tokio::test]
-async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}

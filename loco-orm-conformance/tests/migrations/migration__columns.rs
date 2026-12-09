@@ -760,9 +760,9 @@ async fn migration__columns__test_rename_column_with_multi_column_index() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_column_with_multi_column_index() {
-    // Rails' SQLite adapter copies the table and keeps the index on the column
-    // that is left; loco-orm drops an index with any of its columns, on both
-    // dialects.
+    // SQLite half (D263): Rails' SQLite adapter copies the table and keeps the index on the
+    // column that is left, under its old name; loco-orm drops every index that has the column,
+    // on both dialects, so one migration means one schema. PostgreSQL asserts.
     if known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "sqlite-remove-column-keeps-index",
@@ -807,10 +807,10 @@ async fn migration__columns__test_change_column_with_long_index_name() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_columns_single_statement() {
-    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy.
-    if known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count") {
-        return;
-    }
+    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy. loco-orm's
+    // rebuild is a different, intentional algorithm (D429), so the SQLite count (L425) is not
+    // compared there while the resulting columns (L430) are checked.
+    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -831,15 +831,15 @@ async fn migration__columns__test_remove_columns_single_statement() {
         })
         .await
         .unwrap_or_else(|e| panic!("remove_columns: {e}"));
-    check("L425", &counts.iter().sum::<u32>());
+    if !count_gap {
+        check("L425", &counts.iter().sum::<u32>());
+    }
     check("L430", &m.catalog().column_names("my_table").await);
 }
 
 #[tokio::test]
 async fn migration__columns__test_add_timestamps_single_statement() {
-    if known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count") {
-        return;
-    }
+    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -852,6 +852,8 @@ async fn migration__columns__test_add_timestamps_single_statement() {
         .apply_counted(|s| s.add_timestamps("my_table"))
         .await
         .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
-    check("L442", &counts.iter().sum::<u32>());
+    if !count_gap {
+        check("L442", &counts.iter().sum::<u32>());
+    }
     check("L447", &m.catalog().column_names("my_table").await);
 }

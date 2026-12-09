@@ -474,18 +474,39 @@ fn gap(slug: &str) -> bool {
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
 ) {
-    if gap("composite-key-field-order") {
-        return;
-    }
-    unreachable!("known gap: composite-key-field-order");
+    use loco_orm_conformance::ar::assoc::ck::CkCart;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let before = CkCart::query().count(&tx).await.unwrap();
+    // `insert_all [..], unique_by: [:shop_id, :id]`, then `upsert_all` over the same index.
+    CkCart::upsert_many([CkCart::new().id(1).shop_id(1).title("My cart")])
+        .on_conflict((CkCart::shop_id, CkCart::id))
+        .ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    CkCart::upsert(CkCart::new().id(3).shop_id(2).title("My other cart"))
+        .on_conflict((CkCart::shop_id, CkCart::id))
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = CkCart::query().count(&tx).await.unwrap();
+    check("L279", &(after - before));
 }
 
 #[tokio::test]
 async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
-    if gap("composite-key-field-order") {
-        return;
-    }
-    unreachable!("known gap: composite-key-field-order");
+    use loco_orm_conformance::ar::assoc::ck::CkCart;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let before = CkCart::query().count(&tx).await.unwrap();
+    CkCart::insert_many([CkCart::new().id(2).shop_id(1).title("My cart")])
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = CkCart::query().count(&tx).await.unwrap();
+    check("L289", &(after - before));
 }
 
 // ---- upsert_all and the managed timestamps (P1, D103) ---------------------------------
@@ -759,4 +780,42 @@ mod sti {
         let fourth = Category::find(Id::new(104), &tx).await.unwrap();
         check("L389", &stored(fourth.type_));
     }
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_returns_requested_sql_fields() {
+    // `returning: Arel.sql("UPPER(name) as name")`: an expression in `RETURNING`, typed.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let names = Book::insert_many([book("Rework")])
+        .returning_with(upper(Book::name), &tx)
+        .await;
+    check("L133", &names);
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
+    // `unique_by: :index_books_on_lower_external_id` is the expression `lower(external_id)`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book_row = Book::new().external_id("abc").create(&tx).await.unwrap();
+    let before = book_count(&tx).await.unwrap();
+    // `insert_all` skips the duplicate: `ABC` is `abc` to the index.
+    Book::upsert(Book::new().external_id("ABC"))
+        .on_conflict_expr(lower(Book::external_id))
+        .ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = book_count(&tx).await.unwrap();
+    check("L239", &(after - before));
+    // `upsert_all` updates it.
+    Book::upsert(Book::new().external_id("Abc"))
+        .on_conflict_expr(lower(Book::external_id))
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
+    let found = Book::find(book_row.id, &tx).await;
+    check("L245", &found.map(|b| b.external_id));
 }

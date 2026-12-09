@@ -4,7 +4,7 @@ error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, very_spe
 10 |     let _ = david.assoc(Author::very_special_comments).replace(&[gorp.clone(), eep.clone()], db).await;
    |                                                        ^^^^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/t3.rs
+  ::: crates/ar3/src/../../../src/ar/assoc/t3.rs
    |
    |         $(#[$m])*
    |           ----- doesn't satisfy `_: ThroughSource`
@@ -18,7 +18,7 @@ error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, very_specia
 11 |     let _ = david.assoc(Author::very_special_comments).push(gorp, db).await;
    |                                                        ^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/t3.rs
+  ::: crates/ar3/src/../../../src/ar/assoc/t3.rs
    |
    |         $(#[$m])*
    |           ----- doesn't satisfy `_: ThroughSource`
@@ -32,7 +32,7 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, very_spec
 12 |     let _ = david.assoc(Author::very_special_comments).delete(gorp, db).await;
    |                                                        ^^^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
    |
-  ::: src/ar/assoc/t3.rs
+  ::: crates/ar3/src/../../../src/ar/assoc/t3.rs
    |
    |         $(#[$m])*
    |           ----- doesn't satisfy `_: ThroughSource`

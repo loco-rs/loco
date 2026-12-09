@@ -297,10 +297,7 @@ async fn query_cache__test_cache_does_not_wrap_results_in_arrays() {
 
 #[tokio::test]
 async fn query_cache__test_cache_is_ignored_for_locked_relations() {
-    // SQLite has no row locks; Rails ignores the clause there, loco-orm refuses it.
-    if known_gap(OracleDialect::Sqlite, "sqlite-row-lock") {
-        return;
-    }
+    // SQLite has no row locks; the lock clause renders as nothing there, as in Rails (SPEC §4.9).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
@@ -311,8 +308,8 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
                 .for_update()
                 .all(&cache)
         };
-        let _ = lock().await;
-        lock().await
+        let first = lock().await.map(|rows| rows.len());
+        first.and(lock().await.map(|rows| rows.len()))
     })
     .await;
     check("L541", &queries(&sql));
@@ -726,42 +723,70 @@ async fn query_cache__test_payload_with_open_transaction() {
 }
 
 #[tokio::test]
-async fn query_cache__test_cache_notifications_can_be_overridden() {
-    // A hit's event is `CacheHit` (sql, binds, in_transaction); an application cannot add keys
-    // to its payload.
-    if known_gap(OracleDialect::Sqlite, "query-cache-event-payload")
-        || known_gap(OracleDialect::Postgres, "query-cache-event-payload")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn query_cache__test_exec_query_clear_cache() {
-    // `exec_query("SELECT 1")` is a write as far as the cache goes; `raw::query` is a typed
-    // read and is cached like any other read.
-    if known_gap(OracleDialect::Sqlite, "query-cache-exec-query")
-        || known_gap(OracleDialect::Postgres, "query-cache-exec-query")
-    {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // `Post.first` fills the cache; `exec_query("SELECT 1")` reads, but is a write as far as
+    // the cache goes.
+    let _ = Post::query().first(&cache).await;
+    check("L64", &size(&cache));
+    let _ = raw::select_all("SELECT 1").dirties_cache().run(&cache).await;
+    check("L67", &size(&cache));
+}
+
+/// `serialize :payload, coder: YAML`: `--- text\n` in the column.
+pub struct YamlText;
+
+impl Codec for YamlText {
+    type Value = String;
+    fn dump(value: &String) -> Option<String> {
+        Some(format!("--- {value}\n"))
+    }
+    fn load(text: Option<&str>) -> Result<String, String> {
+        let text = text.ok_or_else(|| "NULL payload".to_owned())?;
+        text.strip_prefix("--- ")
+            .and_then(|t| t.strip_suffix('\n'))
+            .map(str::to_owned)
+            .ok_or_else(|| format!("not a YAML scalar: {text:?}"))
     }
 }
 
-#[tokio::test]
-async fn query_cache__test_query_serialized_active_record() {
-    // `serialize :topic, coder: YAML` (a model in a YAML column) has no typed counterpart.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
+/// `QuerySerializedParamTest::YAMLObj` (`yaml_objs`: `payload text`).
+#[model(table = "yaml_objs")]
+pub struct YamlObj {
+    pub id: Id<YamlObj>,
+    pub payload: Option<Coded<YamlText>>,
 }
 
 #[tokio::test]
 async fn query_cache__test_query_serialized_string() {
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_table :yaml_objs { |t| t.text :payload }` (the test's own `setup`).
+    let ddl = match OracleDialect::current() {
+        OracleDialect::Sqlite => {
+            "CREATE TABLE yaml_objs (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, payload text)"
+        }
+        OracleDialect::Postgres => "CREATE TABLE yaml_objs (id serial PRIMARY KEY, payload text)",
+    };
+    raw::execute(ddl).run(&tx).await.unwrap();
+    // `YAMLObj.create!(payload: "payload")`, then `YAMLObj.find_by!(payload: "payload")`: the
+    // string is bound as its YAML text, both on the INSERT and in the WHERE.
+    let made = YamlObj::new()
+        .payload(Coded::<YamlText>("payload".to_owned()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = YamlObj::filter(YamlObj::payload.eq(Coded::<YamlText>("payload".to_owned())))
+        .first(&tx)
+        .await
+        .unwrap();
+    let record = |o: &YamlObj| {
+        serde_json::json!({
+            "__record": "QuerySerializedParamTest::YAMLObj",
+            "attributes": {"id": o.id.get(), "payload": o.payload.as_ref().map(|p| p.0.clone())},
+        })
+    };
+    check("L967", &found.as_ref().map(record));
 }

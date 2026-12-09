@@ -671,7 +671,7 @@ ruby = "test_parent_should_save_children_record_with_foreign_key_validation_set_
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D416"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -726,7 +726,7 @@ ruby = "test_assign_ids_with_belongs_to_cpk_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -737,7 +737,7 @@ ruby = "test_assign_ids_with_cpk_for_two_models"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -989,8 +989,7 @@ ruby = "test_autosave_cpk_association_should_destroy_parent_association_when_mar
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+decision = "D392"
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_a_parent_association_if_marked_for_destruction"
@@ -1439,9 +1438,9 @@ area = "associations"
 ruby = "test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+status = "na(R18)"
+decision = "D401"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "autosave_association__test_should_not_has_one_through_model"
@@ -1978,8 +1977,7 @@ ruby = "test_should_update_children_when_association_redefined_in_subclass"
 class = "TestAutosaveAssociationOnAHasManyAssociationDefinedInSubclassWithAcceptsNestedAttributes"
 kind = "def"
 status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+decision = "D456"
 
 [[test]]
 id = "autosave_association__test_should_not_raise_error"

@@ -20,6 +20,7 @@ mod blocks;
 mod catalog;
 mod drift;
 mod dump;
+mod files;
 mod internal_metadata;
 mod names;
 mod recorded;
@@ -37,6 +38,7 @@ use crate::error::{Dialect, Error, Result};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
+pub use files::{class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile};
 pub use dump::{DumpOptions, SchemaDump};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,
@@ -49,7 +51,8 @@ pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
     Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
-    IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder, UniqueBuilder,
+    IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
+    UniqueBuilder,
 };
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,

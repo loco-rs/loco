@@ -88,8 +88,8 @@ area = "persistence"
 ruby = "test_id_was"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -191,9 +191,9 @@ area = "persistence"
 ruby = "test_primary_key_prefix"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.32"]
 
 [[test]]
 id = "primary_keys__test_delete_should_quote_pkey"
@@ -300,7 +300,9 @@ area = "persistence"
 ruby = "test_primary_key_update_with_custom_key_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D278"
+tags = ["spec:12.90"]
 
 [[test]]
 id = "primary_keys__test_create_without_primary_key_no_extra_query"
@@ -309,9 +311,9 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)"]
+status = "na(R10)"
+decision = "D406"
+tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)", "was:port"]
 
 [[test]]
 id = "primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"
@@ -353,8 +355,8 @@ class = "PrimaryKeysTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_serial_with_unquoted_sequence_name"
@@ -365,8 +367,8 @@ class = "PrimaryKeysTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_with_integer"
@@ -486,8 +488,8 @@ area = "persistence"
 ruby = "test_id_was_composite"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -587,6 +589,7 @@ class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -597,6 +600,7 @@ ruby = "test_primary_key_with_serial/integer_are_automatically_numbered"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_with_serial_integer"
@@ -607,6 +611,7 @@ class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]

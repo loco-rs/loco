@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/enum_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "enum__test_type_cast"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_type.cast"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_type_serialize"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_type.serialize"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_by_predicate"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_with_strings"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_query_state_with_strings"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_scope"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_find_via_scope"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_negative_scope"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_find_via_negative_scope"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_with_values"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_values"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_with_values_to_s"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_values.to_s"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_with_symbols"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_symbols"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_with_strings"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_strings"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_with_large_number"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_find_via_where_with_large_number"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_find_via_where_should_be_type_casted"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_find_via_where_should_be_type_casted"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_build_from_scope"
@@ -119,7 +131,8 @@ area = "attributes"
 ruby = "test_build_from_scope"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_build_from_where"
@@ -128,7 +141,8 @@ area = "attributes"
 ruby = "test_build_from_where"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_update_by_declaration"
@@ -137,7 +151,8 @@ area = "attributes"
 ruby = "test_update_by_declaration"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_update_by_setter"
@@ -146,7 +161,8 @@ area = "attributes"
 ruby = "test_update_by_setter"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_methods_are_overwritable"
@@ -155,7 +171,8 @@ area = "attributes"
 ruby = "test_enum_methods_are_overwritable"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_direct_assignment"
@@ -164,7 +181,8 @@ area = "attributes"
 ruby = "test_direct_assignment"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_string_value"
@@ -173,7 +191,8 @@ area = "attributes"
 ruby = "test_assign_string_value"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_changed_attributes"
@@ -182,7 +201,8 @@ area = "attributes"
 ruby = "test_enum_changed_attributes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_value_after_write_symbol"
@@ -191,7 +211,8 @@ area = "attributes"
 ruby = "test_enum_value_after_write_symbol"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_value_after_write_string"
@@ -200,7 +221,8 @@ area = "attributes"
 ruby = "test_enum_value_after_write_string"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_changes"
@@ -209,7 +231,8 @@ area = "attributes"
 ruby = "test_enum_changes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_attribute_was"
@@ -218,7 +241,8 @@ area = "attributes"
 ruby = "test_enum_attribute_was"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_attribute_changed"
@@ -227,7 +251,8 @@ area = "attributes"
 ruby = "test_enum_attribute_changed"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_attribute_changed_to"
@@ -236,7 +261,8 @@ area = "attributes"
 ruby = "test_enum_attribute_changed_to"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_attribute_changed_from"
@@ -245,7 +271,8 @@ area = "attributes"
 ruby = "test_enum_attribute_changed_from"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_attribute_changed_from_old_status_to_new_status"
@@ -254,7 +281,8 @@ area = "attributes"
 ruby = "test_enum_attribute_changed_from_old_status_to_new_status"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_didn_t_change"
@@ -263,7 +291,8 @@ area = "attributes"
 ruby = "test_enum_didn't_change"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_persist_changes_that_are_dirty"
@@ -272,7 +301,8 @@ area = "attributes"
 ruby = "test_persist_changes_that_are_dirty"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_reverted_changes_that_are_not_dirty"
@@ -281,7 +311,8 @@ area = "attributes"
 ruby = "test_reverted_changes_that_are_not_dirty"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back"
@@ -290,7 +321,8 @@ area = "attributes"
 ruby = "test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_non_existing_value_raises_an_error"
@@ -299,7 +331,8 @@ area = "attributes"
 ruby = "test_assign_non_existing_value_raises_an_error"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_validation_with_validate_true_option"
@@ -308,7 +341,9 @@ area = "attributes"
 ruby = "test_validation_with_'validate:_true'_option"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:enum-closed-variants"]
 
 [[test]]
 id = "enum__test_validation_with_validate_hash_option"
@@ -317,7 +352,9 @@ area = "attributes"
 ruby = "test_validation_with_'validate:_hash'_option"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:enum-closed-variants"]
 
 [[test]]
 id = "enum__test_null_values_from_database_should_be_casted_to_nil"
@@ -326,7 +363,8 @@ area = "attributes"
 ruby = "test_NULL_values_from_database_should_be_casted_to_nil"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_deserialize_nil_value_to_enum_which_defines_nil_value_to_hash"
@@ -335,7 +373,8 @@ area = "attributes"
 ruby = "test_deserialize_nil_value_to_enum_which_defines_nil_value_to_hash"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_nil_value"
@@ -344,7 +383,8 @@ area = "attributes"
 ruby = "test_assign_nil_value"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_nil_value_to_enum_which_defines_nil_value_to_hash"
@@ -353,7 +393,8 @@ area = "attributes"
 ruby = "test_assign_nil_value_to_enum_which_defines_nil_value_to_hash"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_empty_string_value"
@@ -362,7 +403,8 @@ area = "attributes"
 ruby = "test_assign_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_false_value_to_a_field_defined_as_not_boolean"
@@ -371,7 +413,8 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_not_boolean"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_false_value_to_a_field_defined_as_boolean"
@@ -380,7 +423,8 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_boolean"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_assign_long_empty_string_value"
@@ -389,7 +433,8 @@ area = "attributes"
 ruby = "test_assign_long_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_constant_to_access_the_mapping"
@@ -398,7 +443,8 @@ area = "attributes"
 ruby = "test_constant_to_access_the_mapping"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_building_new_objects_with_enum_scopes"
@@ -407,7 +453,8 @@ area = "attributes"
 ruby = "test_building_new_objects_with_enum_scopes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_creating_new_objects_with_enum_scopes"
@@ -416,7 +463,8 @@ area = "attributes"
 ruby = "test_creating_new_objects_with_enum_scopes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_attribute_before_type_cast"
@@ -425,7 +473,8 @@ area = "attributes"
 ruby = "test_attribute_before_type_cast"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_attribute_for_database"
@@ -434,7 +483,8 @@ area = "attributes"
 ruby = "test_attribute_for_database"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_attributes_for_database"
@@ -443,7 +493,8 @@ area = "attributes"
 ruby = "test_attributes_for_database"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_invalid_definition_values_raise_an_argumenterror"
@@ -452,7 +503,8 @@ area = "attributes"
 ruby = "test_invalid_definition_values_raise_an_ArgumentError"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_with_float_values"
@@ -461,7 +513,8 @@ area = "attributes"
 ruby = "test_enum_with_float_values"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_reserved_enum_names"
@@ -470,7 +523,9 @@ area = "attributes"
 ruby = "test_reserved_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_reserved_enum_values"
@@ -479,7 +534,9 @@ area = "attributes"
 ruby = "test_reserved_enum_values"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix"
@@ -488,7 +545,9 @@ area = "attributes"
 ruby = "test_can_use_id_as_a_value_with_a_prefix_or_suffix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_reserved_enum_values_for_relation"
@@ -497,7 +556,9 @@ area = "attributes"
 ruby = "test_reserved_enum_values_for_relation"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_conflict_message_grammar"
@@ -506,7 +567,9 @@ area = "attributes"
 ruby = "test_conflict_message_grammar"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_overriding_enum_method_should_not_raise"
@@ -515,7 +578,8 @@ area = "attributes"
 ruby = "test_overriding_enum_method_should_not_raise"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_validate_uniqueness"
@@ -524,7 +588,8 @@ area = "attributes"
 ruby = "test_validate_uniqueness"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_validate_inclusion_of_value_in_array"
@@ -533,7 +598,8 @@ area = "attributes"
 ruby = "test_validate_inclusion_of_value_in_array"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enums_are_distinct_per_class"
@@ -542,7 +608,8 @@ area = "attributes"
 ruby = "test_enums_are_distinct_per_class"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enums_are_inheritable"
@@ -551,7 +618,9 @@ area = "attributes"
 ruby = "test_enums_are_inheritable"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
+tags = ["at:was:na(R17)"]
 
 [[test]]
 id = "enum__test_attempting_to_modify_enum_raises_error"
@@ -560,7 +629,8 @@ area = "attributes"
 ruby = "test_attempting_to_modify_enum_raises_error"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_declare_multiple_enums_with_prefix_true"
@@ -569,7 +639,8 @@ area = "attributes"
 ruby = "test_declare_multiple_enums_with_prefix:_true"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_declare_multiple_enums_with_suffix_true"
@@ -578,7 +649,8 @@ area = "attributes"
 ruby = "test_declare_multiple_enums_with_suffix:_true"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_with_alias_attribute"
@@ -587,7 +659,8 @@ area = "attributes"
 ruby = "test_enum_with_alias_attribute"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_with_a_hash_with_symbol_values"
@@ -596,7 +669,8 @@ area = "attributes"
 ruby = "test_enum_with_a_hash_with_symbol_values"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_prefix"
@@ -605,7 +679,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_prefix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_custom_prefix"
@@ -614,7 +689,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_custom_prefix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_custom_suffix"
@@ -623,7 +699,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_custom_suffix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_methods_with_custom_suffix_defined"
@@ -632,7 +709,8 @@ area = "attributes"
 ruby = "test_enum_methods_with_custom_suffix_defined"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_update_enum_attributes_with_custom_suffix"
@@ -641,7 +719,8 @@ area = "attributes"
 ruby = "test_update_enum_attributes_with_custom_suffix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_uses_default_status_when_no_status_is_provided_in_fixtures"
@@ -650,7 +729,8 @@ area = "attributes"
 ruby = "test_uses_default_status_when_no_status_is_provided_in_fixtures"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_uses_default_value_from_database_on_initialization"
@@ -659,7 +739,8 @@ area = "attributes"
 ruby = "test_uses_default_value_from_database_on_initialization"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_uses_default_value_from_database_on_initialization_when_using_custom_mapping"
@@ -668,7 +749,8 @@ area = "attributes"
 ruby = "test_uses_default_value_from_database_on_initialization_when_using_custom_mapping"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_data_type_of_enum_type"
@@ -677,7 +759,8 @@ area = "attributes"
 ruby = "test_data_type_of_Enum_type"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_on_custom_attribute_with_default"
@@ -686,7 +769,8 @@ area = "attributes"
 ruby = "test_enum_on_custom_attribute_with_default"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_overloaded_default_by_default"
@@ -695,7 +779,8 @@ area = "attributes"
 ruby = "test_overloaded_default_by_:default"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_default_is_invalid_in_the_new_api"
@@ -704,7 +789,8 @@ area = "attributes"
 ruby = "test_:_default_is_invalid_in_the_new_API"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_prefix_is_invalid_in_the_new_api"
@@ -713,7 +799,8 @@ area = "attributes"
 ruby = "test_:_prefix_is_invalid_in_the_new_API"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_suffix_is_invalid_in_the_new_api"
@@ -722,7 +809,8 @@ area = "attributes"
 ruby = "test_:_suffix_is_invalid_in_the_new_API"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_scopes_is_invalid_in_the_new_api"
@@ -731,7 +819,8 @@ area = "attributes"
 ruby = "test_:_scopes_is_invalid_in_the_new_API"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_instance_methods_is_invalid_in_the_new_api"
@@ -740,7 +829,8 @@ area = "attributes"
 ruby = "test_:_instance_methods_is_invalid_in_the_new_API"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "enum__test_scopes_can_be_disabled_by_scopes"
@@ -749,7 +839,9 @@ area = "attributes"
 ruby = "test_scopes_can_be_disabled_by_:scopes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_prefix_2"
@@ -758,7 +850,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_:prefix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_suffix"
@@ -767,7 +860,8 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_:suffix"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_labels_as_keyword_arguments"
@@ -776,7 +870,8 @@ area = "attributes"
 ruby = "test_enum_labels_as_keyword_arguments"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_option_names_can_be_used_as_label"
@@ -785,7 +880,8 @@ area = "attributes"
 ruby = "test_option_names_can_be_used_as_label"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_scopes_are_named_like_methods"
@@ -794,7 +890,8 @@ area = "attributes"
 ruby = "test_scopes_are_named_like_methods"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_capital_characters_for_enum_names"
@@ -803,7 +900,8 @@ area = "attributes"
 ruby = "test_capital_characters_for_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_unicode_characters_for_enum_names"
@@ -812,7 +910,8 @@ area = "attributes"
 ruby = "test_unicode_characters_for_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_mangling_collision_for_enum_names"
@@ -821,7 +920,8 @@ area = "attributes"
 ruby = "test_mangling_collision_for_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "enum__test_deserialize_enum_value_to_original_hash_key"
@@ -830,7 +930,8 @@ area = "attributes"
 ruby = "test_deserialize_enum_value_to_original_hash_key"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_serializable_with_large_number_label"
@@ -839,7 +940,8 @@ area = "attributes"
 ruby = "test_serializable?_with_large_number_label"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names"
@@ -848,7 +950,9 @@ area = "attributes"
 ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_with_other_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names_regardless_of_order"
@@ -857,7 +961,9 @@ area = "attributes"
 ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_with_other_enum_names_regardless_of_order"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_enum_doesn_t_log_a_warning_if_no_clashes_detected"
@@ -866,7 +972,9 @@ area = "attributes"
 ruby = "test_enum_doesn't_log_a_warning_if_no_clashes_detected"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_enum_doesn_t_log_a_warning_if_opting_out_of_scopes"
@@ -875,7 +983,9 @@ area = "attributes"
 ruby = "test_enum_doesn't_log_a_warning_if_opting_out_of_scopes"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
 id = "enum__test_raises_for_attributes_with_undeclared_type"
@@ -884,7 +994,9 @@ area = "attributes"
 ruby = "test_raises_for_attributes_with_undeclared_type"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:attribute-type-declared"]
 
 [[test]]
 id = "enum__test_supports_attributes_declared_with_a_explicit_type"
@@ -893,7 +1005,8 @@ area = "attributes"
 ruby = "test_supports_attributes_declared_with_a_explicit_type"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "enum__test_default_methods_can_be_disabled_by_instance_methods"
@@ -902,4 +1015,6 @@ area = "attributes"
 ruby = "test_default_methods_can_be_disabled_by_:instance_methods"
 class = "EnumTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-generated-enum-methods"]

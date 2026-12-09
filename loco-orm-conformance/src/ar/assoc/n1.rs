@@ -35,6 +35,11 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 #[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order_by(Subscriber::nick))]
 #[has_many(misc_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 #[has_many(misc_post_first_blue_tags: Tag, through = misc_posts, source = first_blue_tags)]
+#[has_many(misc_post_first_blue_tags_2: Tag, through = posts, source = first_blue_tags_2, scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
+#[has_many(essays: Essay, foreign_key = writer_id, primary_key = name)]
+#[has_many(essay_categories: Category, through = essays, source = category)]
+#[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
+#[has_one(owned_essay_category: Category, through = owned_essay, source = category)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -55,6 +60,7 @@ crate::ser_model!(Author);
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(first_taggings: PostTagging, as = taggable, scope = |q| q.filter(PostTagging::comment.eq("first")))]
 #[has_many(first_blue_tags: Tag, through = first_taggings, source = tag, scope = |q| q.filter(Tag::name.eq("Blue")))]
+#[has_many(first_blue_tags_2: Tag, through = taggings, source = blue_tag, scope_on = |q: Query<PostTagging>| q.filter(PostTagging::comment.eq("first")))]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,
@@ -210,9 +216,25 @@ pub struct MemberDetail {
 }
 crate::ser_model!(MemberDetail);
 
-/// `Organization` (`organization.rb`): `has_many :member_details`.
+/// `Essay` (`essay.rb`): `belongs_to :category, primary_key: :name`.
+#[model(table = "essays")]
+#[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub name: Option<String>,
+    pub category_id: Option<String>,
+    pub writer_id: Option<String>,
+}
+crate::ser_model!(Essay);
+
+/// `Organization` (`organization.rb`): `has_many :member_details`, `:authors` and `:author` over
+/// `name`, and the throughs that end in `Category`.
 #[model(table = "organizations")]
 #[has_many(member_details: MemberDetail, foreign_key = organization_id)]
+#[has_many(authors: Author, foreign_key = organization_id, primary_key = name)]
+#[has_one(author: Author, foreign_key = organization_id, primary_key = name)]
+#[has_many(author_essay_categories: Category, through = authors, source = essay_categories)]
+#[has_one(author_owned_essay_category: Category, through = author, source = owned_essay_category)]
 pub struct Organization {
     pub id: Id<Organization>,
     pub name: Option<String>,
@@ -329,6 +351,7 @@ crate::ser_model!(Job);
 #[has_many(chefs: Chef, through = departments, source = chefs)]
 #[has_many(cake_designers: CakeDesigner, through = chefs, source = employable, source_type = CakeDesigner)]
 #[has_many(drink_designers: DrinkDesigner, through = chefs, source = employable, source_type = DrinkDesigner)]
+#[has_many(recipes: Recipe, through = chefs, source = recipes)]
 pub struct Hotel {
     pub id: Id<Hotel>,
 }
@@ -343,8 +366,9 @@ pub struct Department {
 }
 crate::ser_model!(Department);
 
-/// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`.
+/// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`, `has_many :recipes`.
 #[model(table = "chefs")]
+#[has_many(recipes: Recipe, foreign_key = chef_id)]
 pub struct Chef {
     pub id: Id<Chef>,
     #[morph_to(CakeDesigner, DrinkDesigner)]
@@ -358,6 +382,15 @@ pub struct Chef {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Chef);
+
+/// `Recipe` (`recipe.rb`): `belongs_to :chef`, `belongs_to :hotel`.
+#[model(table = "recipes")]
+pub struct Recipe {
+    pub id: Id<Recipe>,
+    pub chef_id: Option<Id<Chef>>,
+    pub hotel_id: Option<Id<Hotel>>,
+}
+crate::ser_model!(Recipe);
 
 /// `CakeDesigner` (`cake_designer.rb`): `has_one :chef, as: :employable`.
 #[model(table = "cake_designers")]

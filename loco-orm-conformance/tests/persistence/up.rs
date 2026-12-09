@@ -7,23 +7,6 @@ fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
-#[tokio::test]
-async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key() {
-    if gap("composite-keys") {
-        return;
-    }
-    unreachable!("known gap: composite-keys");
-}
-
-#[tokio::test]
-async fn persistence__test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys() {
-    if gap("composite-keys") {
-        return;
-    }
-    unreachable!("known gap: composite-keys");
-}
-
-
 // ---- upsert target (D220) ------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::t1::Speedometer;

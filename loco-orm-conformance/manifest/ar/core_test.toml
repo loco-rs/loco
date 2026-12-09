@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/core_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "core__test_inspect_class"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_inspect_class"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_instance"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_inspect_instance"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_includes_attributes_from_attributes_for_inspect"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_inspect_includes_attributes_from_attributes_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_instance_with_lambda_date_formatter"
@@ -38,7 +41,8 @@ area = "misc"
 ruby = "test_inspect_instance_with_lambda_date_formatter"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_new_instance"
@@ -47,7 +51,8 @@ area = "misc"
 ruby = "test_inspect_new_instance"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_singleton_instance"
@@ -56,7 +61,8 @@ area = "misc"
 ruby = "test_inspect_singleton_instance"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_limited_select_instance"
@@ -65,7 +71,8 @@ area = "misc"
 ruby = "test_inspect_limited_select_instance"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_instance_with_non_primary_key_id_attribute"
@@ -74,7 +81,8 @@ area = "misc"
 ruby = "test_inspect_instance_with_non_primary_key_id_attribute"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_class_without_table"
@@ -83,7 +91,8 @@ area = "misc"
 ruby = "test_inspect_class_without_table"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes"
@@ -92,7 +101,8 @@ area = "misc"
 ruby = "test_inspect_with_attributes_for_inspect_all_lists_all_attributes"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_relation_with_virtual_field"
@@ -101,7 +111,8 @@ area = "misc"
 ruby = "test_inspect_relation_with_virtual_field"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_inspect_with_overridden_attribute_for_inspect"
@@ -110,7 +121,8 @@ area = "misc"
 ruby = "test_inspect_with_overridden_attribute_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_full_inspect_lists_all_attributes"
@@ -119,7 +131,8 @@ area = "misc"
 ruby = "test_full_inspect_lists_all_attributes"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_new"
@@ -128,7 +141,8 @@ area = "misc"
 ruby = "test_pretty_print_new"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_persisted"
@@ -137,7 +151,8 @@ area = "misc"
 ruby = "test_pretty_print_persisted"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_full"
@@ -146,7 +161,8 @@ area = "misc"
 ruby = "test_pretty_print_full"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_uninitialized"
@@ -155,7 +171,8 @@ area = "misc"
 ruby = "test_pretty_print_uninitialized"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_overridden_by_inspect"
@@ -164,7 +181,8 @@ area = "misc"
 ruby = "test_pretty_print_overridden_by_inspect"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_with_non_primary_key_id_attribute"
@@ -173,7 +191,8 @@ area = "misc"
 ruby = "test_pretty_print_with_non_primary_key_id_attribute"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_pretty_print_with_overridden_attribute_for_inspect"
@@ -182,7 +201,8 @@ area = "misc"
 ruby = "test_pretty_print_with_overridden_attribute_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_find_by_cache_does_not_duplicate_entries"
@@ -191,7 +211,8 @@ area = "misc"
 ruby = "test_find_by_cache_does_not_duplicate_entries"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_composite_pk_models_added_to_a_set"
@@ -200,7 +221,8 @@ area = "misc"
 ruby = "test_composite_pk_models_added_to_a_set"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_composite_pk_models_equality"
@@ -209,7 +231,8 @@ area = "misc"
 ruby = "test_composite_pk_models_equality"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "core__test_composite_pk_models_hash"
@@ -218,4 +241,5 @@ area = "misc"
 ruby = "test_composite_pk_models_hash"
 class = "CoreTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"

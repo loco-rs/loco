@@ -54,8 +54,16 @@ pub struct Account {
     pub firm_id: Option<Id<Firm>>,
     #[validate(presence)]
     pub credit_limit: Option<i32>,
+    pub firm_name: Option<String>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
 }
-crate::ser_model!(Account);
+impl crate::ser::Ser for Account {
+    fn ser(&self) -> serde_json::Value {
+        crate::ser::record_wide_null(self)
+    }
+}
 
 // ---- audit logs, developers ---------------------------------------------------------------------
 
@@ -145,7 +153,7 @@ crate::ser_model!(Electron);
 #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
 #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
 #[belongs_to(non_validated_parrot: Parrot, foreign_key = non_validated_parrot_id)]
-#[has_many(birds: Bird, foreign_key = pirate_id, autosave)]
+#[has_many(birds: Bird, foreign_key = pirate_id, autosave, scope = |q| q.order_by(Bird::id))]
 #[has_many(treasures: PirateTreasure, as = looter)]
 #[has_many(great_treasures: PirateTreasure, as = looter, autosave)]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave)]
@@ -190,6 +198,7 @@ pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]
     pub name: Option<String>,
+    pub color: Option<String>,
     pub pirate_id: Option<Id<Pirate>>,
 }
 crate::ser_model!(Bird);

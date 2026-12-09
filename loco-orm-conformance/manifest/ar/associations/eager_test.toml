@@ -339,8 +339,9 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_with_no_associations"
@@ -370,6 +371,7 @@ ruby = "test_three_level_nested_preloading_does_not_raise_exception_when_associa
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D393"
 
 [[test]]
 id = "associations__eager__test_nested_loading_through_has_one_association"
@@ -669,7 +671,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_a_belongs_to_association"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:loaded-accessor-sync"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_an_sti_join_model"
@@ -741,7 +745,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_join_model_with_include"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:loaded-accessor-sync"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include"
@@ -874,6 +880,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_has_and_belongs_to_many_should_not_instantiate_same_records_multiple_times"
 src = "associations/eager_test.rb:765"
@@ -884,6 +891,7 @@ kind = "def"
 status = "na(R17)"
 decision = "D205"
 tags = ["hb:was:deferred(habtm)", "spec:type-guaranteed:record-identity"]
+
 [[test]]
 id = "associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers"
 src = "associations/eager_test.rb:778"
@@ -912,6 +920,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_with_inheritance"
 src = "associations/eager_test.rb:825"
@@ -1137,6 +1146,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_has_one"
 src = "associations/eager_test.rb:1060"
@@ -1225,6 +1235,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_has_many_and_habtm"
 src = "associations/eager_test.rb:1133"
@@ -1235,6 +1246,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_count_with_include"
 src = "associations/eager_test.rb:1143"
@@ -1252,9 +1264,9 @@ area = "associations"
 ruby = "test_association_loading_notification"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__eager__test_base_messages"
@@ -1263,9 +1275,9 @@ area = "associations"
 ruby = "test_base_messages"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__eager__test_load_with_sti_sharing_association"
@@ -1472,6 +1484,7 @@ ruby = "test_preloading_polymorphic_with_custom_foreign_type"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D393"
 
 [[test]]
 id = "associations__eager__test_joins_with_includes_should_preload_via_joins"
@@ -1480,8 +1493,9 @@ area = "associations"
 ruby = "test_joins_with_includes_should_preload_via_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__eager__test_join_eager_with_empty_order_should_generate_valid_sql"
@@ -1502,6 +1516,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__eager__test_eager_load_multiple_associations_with_references"
 src = "associations/eager_test.rb:1382"
@@ -1723,6 +1738,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(association-extensions)"]
+
 [[test]]
 id = "associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported"
 src = "associations/eager_test.rb:1555"
@@ -1733,6 +1749,7 @@ kind = "test"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(association-extensions)"]
+
 [[test]]
 id = "associations__eager__test_preloading_readonly_association"
 src = "associations/eager_test.rb:1563"

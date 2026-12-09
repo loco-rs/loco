@@ -1,0 +1,20 @@
+error[E0599]: the method `touch` exists for struct `NewCompany<()>`, but its trait bounds were not satisfied
+  --> tests/ui/misc_base__test_touch_should_raise_error_on_a_new_object.rs:17:11
+   |
+ 8 | #[model(table = "companies")]
+   | ----------------------------- method `touch` not found for this struct because it doesn't satisfy `NewCompany<()>: Keyed` or `NewCompany<()>: Record`
+...
+17 |     draft.touch(tx).await
+   |           ^^^^^ method cannot be called on `NewCompany<()>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewCompany<()>: Keyed`
+           which is required by `NewCompany<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `touch`, perhaps you need to implement it:
+           candidate #1: `Record`

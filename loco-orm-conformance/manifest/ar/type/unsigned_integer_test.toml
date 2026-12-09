@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type/unsigned_integer_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__unsigned_integer__test_unsigned_int_max_value_is_in_range"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_unsigned_int_max_value_is_in_range"
 class = "ActiveRecord::Type::UnsignedIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"
 
 [[test]]
 id = "type__unsigned_integer__test_minus_value_is_out_of_range"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_minus_value_is_out_of_range"
 class = "ActiveRecord::Type::UnsignedIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"
 
 [[test]]
 id = "type__unsigned_integer__test_serialize_cast_value_enforces_range"
@@ -29,4 +31,5 @@ area = "attributes"
 ruby = "test_serialize_cast_value_enforces_range"
 class = "ActiveRecord::Type::UnsignedIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"

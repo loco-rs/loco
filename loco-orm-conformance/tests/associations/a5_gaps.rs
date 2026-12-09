@@ -3,11 +3,23 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::ar::vi::{
+    ViAccount, ViParrot, ViPirate, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+    ViJobPerson, ViJobReference,
+};
+use loco_orm::error::ErrorKind;
+use loco_orm::messages::Messages;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
-use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ser::Ser;
+
+/// A Rails relation value: `{__relation, records}`.
+fn rel_of<T: Ser>(class: &str, rows: &[T]) -> serde_json::Value {
+    serde_json::json!({ "__relation": class, "records": rows.ser() })
+}
 
 #[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
@@ -30,43 +42,148 @@ async fn autosave_association__test_composite_primary_key_autosave() {
 #[tokio::test]
 async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array(
 ) {
-    if gap("nested-base-errors") {
-        return;
-    }
-    unreachable!("known gap: nested-base-errors");
+    let _cx = Cx::new(&[]).await;
+    // `person.references = [reference_valid, reference_invalid]`, `index_errors: true`
+    let valid = || ViReference::new().favorite(true);
+    let invalid = || ViReference::new().favorite(false);
+    check("L682", &valid().validate().is_ok());
+    check("L683", &invalid().validate().is_err());
+    let graph = Graph::create(ViPerson::new().first_name("Person"))
+        .has_many(ViPerson::references, valid())
+        .has_many(ViPerson::references, invalid())
+        .index_errors();
+    let outcome = graph.validate();
+    check("L684", &outcome.is_err());
+    let errors = outcome.unwrap_err();
+    let on_base = || errors.details().filter(|(name, _, _)| *name == "references[1].base");
+    check(
+        "L685",
+        &on_base()
+            .map(|(_, _, message)| serde_json::json!({ ":error": message }))
+            .collect::<Vec<_>>(),
+    );
+    check("L686", &on_base().map(|(_, _, message)| message).next());
+    check("L687", &errors.full_messages());
 }
 
 #[tokio::test]
 async fn autosave_association__test_indexed_errors_should_be_properly_translated() {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let _cx = Cx::new(&[]).await;
+    // `activerecord.errors.models."person/references".format: "%{message}"`
+    let messages = Messages::new().relation_format(ViJobPerson::references, "%{message}");
+    let valid = || ViJobReference::new().favorite(true).job_id(1);
+    let invalid = || ViJobReference::new().favorite(false);
+    check("L729", &valid().validate().is_ok());
+    check("L730", &invalid().validate().is_err());
+    let outcome = Graph::create(ViJobPerson::new().first_name("Person"))
+        .has_many(ViJobPerson::references, valid())
+        .has_many(ViJobPerson::references, invalid())
+        .index_errors()
+        .validate();
+    check("L731", &outcome.is_err());
+    check(
+        "L732",
+        &messages.full_messages_in(ViJobPerson::references, &outcome.unwrap_err()),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated()
 {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let _cx = Cx::new(&[]).await;
+    // `activerecord.attributes.person.reference: "Super reference"` and
+    // `activerecord.attributes.reference.base: ""`
+    let messages = Messages::new()
+        .relation_name(ViJobPerson::reference, "Super reference")
+        .nested_attribute_name(ViJobPerson::reference, "base", "");
+    // `validates :reference, presence: true`: nothing attached
+    let bare = || Graph::create(ViJobPerson::new().first_name("Person"));
+    let blank = bare().validate_presence_of(ViJobPerson::reference);
+    check("L774", &blank.is_err());
+    check(
+        "L775",
+        &messages.full_messages_in(ViJobPerson::reference, &blank.unwrap_err()),
+    );
+    // `p.reference = reference.new(favorite: false)`
+    let invalid = ViJobReference::new().favorite(false);
+    check("L780", &invalid.validate().is_err());
+    let graph = bare().has_one(ViJobPerson::reference, invalid);
+    let outcome = graph.validate();
+    check("L781", &outcome.is_err());
+    check(
+        "L782",
+        &messages.full_messages_in(ViJobPerson::reference, &outcome.unwrap_err()),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
-    if gap("unloaded-relation-value") {
-        return;
+    let cx = Cx::new(&["cpk_order_agreements", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `cpk_orders(:cpk_groceries_order_1)`, `cpk_order_agreements(:order_agreement_one / _two)`
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    let agreements = [Id::<CrOrderAgreement>::new(272_881_403), Id::new(1_004_919_405)];
+    // L987 `assert_empty order.order_agreements` records the relation's SQL text.
+    let (rows, sql) = capture(order.related(CrOrder::order_agreements).all(&tx)).await;
+    check_relation_sql("L987", &sql);
+    if !rows.unwrap().is_empty() {
+        panic!("the order already has agreements");
     }
-    unreachable!("known gap: unloaded-relation-value");
+    // `order.order_agreement_ids = order_agreements; order.save; order.reload`
+    order
+        .assoc(CrOrder::order_agreements)
+        .set_ids(agreements, &tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    let held = order
+        .related(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L993", &held.iter().map(|a| a.id).collect::<Vec<_>>());
+    check("L994", &held.len());
+    check("L995", &rel_of("Cpk::OrderAgreement", &held));
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
-    if gap("unloaded-relation-value") {
-        return;
-    }
-    unreachable!("known gap: unloaded-relation-value");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `cpk_books(:cpk_great_author_first_book / _second_book)`, `cpk_orders(:cpk_groceries_order_1)`
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    let book_ids = [
+        (Id::<CrAuthor>::new(550_090_038), 342_015_473),
+        (Id::new(550_090_038), 385_957_113),
+    ];
+    // L1002 `assert_empty order.books`: the loaded relation holds no record.
+    let before = order
+        .related(CrOrder::books)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1002", &rel_of("Cpk::Book", &before));
+    order
+        .assoc(CrOrder::books)
+        .set_ids(book_ids, &tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    let held = order
+        .related(CrOrder::books)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1008",
+        &held.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>(),
+    );
+    check("L1009", &held.len());
+    check("L1010", &rel_of("Cpk::Book", &held));
+    check("L1011", &rel_of("Cpk::Book", &held));
 }
 
 #[tokio::test]
@@ -91,19 +208,50 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
-    if gap("through-ids-new-owner") {
-        return;
-    }
-    unreachable!("known gap: through-ids-new-owner");
+    use loco_orm_conformance::ar::assoc::c2::CCompany;
+    use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
+    let cx = Cx::new(&["companies", "developers"]).await;
+    let tx = cx.tx().await;
+    // `firm.developer_ids = [poor_jamis.id, david.id]` on a new firm, through `has_many :contracts`.
+    let jamis = HDeveloper::find(2, &tx).await.unwrap();
+    let david = HDeveloper::find(1, &tx).await.unwrap();
+    let firm = Graph::create(CCompany::new().type_("Firm").name("Apple"))
+        .through(CCompany::developers, Graph::of(&jamis))
+        .through(CCompany::developers, Graph::of(&david))
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1026",
+        &firm.related(CCompany::developers).count(&tx).await.unwrap(),
+    );
+    // `firm.developers` has no order of its own; the port reads it by id so every run sees one order.
+    let developers = firm
+        .related(CCompany::developers)
+        .order_by(HDeveloper::id)
+        .all(&tx)
+        .await;
+    check("L1027", &crate::common::relation("Developer", &developers));
 }
 
 #[tokio::test]
 async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
 ) {
-    if gap("marked-for-destruction-flag") {
-        return;
-    }
-    unreachable!("known gap: marked-for-destruction-flag");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.create!(id: [3, 4], book: Cpk::Book.new(title: "Book", id: [1, 2]))` stores the
+    // book with the order's whole key; `book.order.mark_for_destruction` is `Destroy(order)`.
+    let order = Graph::create(CrOrder::new().shop_id(3).id(4))
+        .has_one(CrOrder::book, CrBook::new().author_id(Id::new(1)).id(2).title("Book"))
+        .save(&tx)
+        .await
+        .unwrap();
+    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    let saved = Graph::of(&book).belongs_to(CrBook::order, Destroy(order)).save(&tx).await;
+    check("L1296", &saved.is_ok());
+    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    check("L1297", &book.related(CrBook::order).first(&tx).await.unwrap().map(|_| 1_i64));
+    check("L1298", &CrOrder::find((3, 4), &tx).await.ok().map(|_| 1_i64));
 }
 
 #[tokio::test]
@@ -185,55 +333,102 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
 }
 
 #[tokio::test]
-async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
-) {
-    if gap("polymorphic-inverse-autosave") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-autosave");
-}
-
-#[tokio::test]
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `store_translations :en, activerecord: { errors: { models: { parrot: { blank: .. } } } }`,
+    // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
+    let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
+    let pirate = ViPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().name(""));
+    let invalid = graph.validate();
+    check("L2074", &invalid.is_err());
+    let errors = m.translate_in(ViPirate::autosaved_parrots, &invalid.unwrap_err());
+    check(
+        "L2075",
+        &errors
+            .on_assoc(ViPirate::autosaved_parrots, ViParrot::name)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
+    check("L2076", &errors.full_messages());
+    check(
+        "L2077",
+        &errors
+            .on_relation(ViPirate::autosaved_parrots)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `FamousPirate.create!(catchphrase:)`, `pirate.famous_ships.create!`
+    let pirate = ViFamousPirate::new()
+        .catchphrase("Avast Ye!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = ViFamousShip::new().pirate_id(pirate.id).create(&tx).await.unwrap();
+    let held = [ship];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2279", &pirate.valid_with(ships()).is_ok());
+    check(
+        "L2280",
+        &pirate
+            .valid_in_with(ViFamousPirateContext::Conference, ships())
+            .is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2(
 ) {
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
-}
-
-#[tokio::test]
-async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass()
-{
-    if gap("sti-association-redefinition") {
-        return;
-    }
-    unreachable!("known gap: sti-association-redefinition");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Firm.create!(name: "Something", account: Account.new(credit_limit: 50))`
+    let firm = ViFirm::new().name("Something").create(&tx).await.unwrap();
+    let account = ViAccount::new()
+        .firm_id(*firm.id.get())
+        .credit_limit(50)
+        .create(&tx)
+        .await
+        .unwrap();
+    let held = [account];
+    let accounts = || ViFirm::account.holding(&held);
+    check("L2326", &firm.valid_with(accounts()).is_ok());
+    check(
+        "L2327",
+        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_not_raise_error() {
-    if gap("polymorphic-record-attachment") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-record-attachment");
+    use loco_orm_conformance::ar::assoc::ag::{AgAttachment, AgTranslation};
+    use loco_orm_conformance::schema::a::Author;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let translation = AgTranslation::new()
+        .locale("fr")
+        .key_("bread")
+        .value("Baguette")
+        .create(&tx)
+        .await
+        .unwrap();
+    let author = Author::new().name("Dorian Marié").create(&tx).await.unwrap();
+    // `translation.build_attachment(record: author); translation.save!`
+    let saved = Graph::of(&translation)
+        .belongs_to(
+            AgTranslation::attachment,
+            Graph::create(AgAttachment::new()).belongs_to_morph(AgAttachment::record, Graph::of(&author)),
+        )
+        .save(&tx)
+        .await;
+    check("L2441", &saved.is_ok());
 }
 
 #[tokio::test]

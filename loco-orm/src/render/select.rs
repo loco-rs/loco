@@ -131,6 +131,17 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     out.push("SELECT ");
+    if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
+        // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
+        out.push("/*+ ");
+        for (at, hint) in ast.optimizer_hints.iter().enumerate() {
+            if at > 0 {
+                out.push(" ");
+            }
+            out.push(&comment_text(hint));
+        }
+        out.push(" */ ");
+    }
     if ast.distinct {
         out.push("DISTINCT ");
     }
@@ -146,6 +157,12 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(") AS ");
             out.ident(ast.table);
         }
+        None if ast.from_table.is_some() => {
+            out.push(" FROM ");
+            table_ref(out, ast.from_table.unwrap_or_default());
+            out.push(" AS ");
+            out.ident(ast.table);
+        }
         None if ast.tableless => {}
         None => {
             out.push(" FROM ");
@@ -158,7 +175,13 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         } else {
             " INNER JOIN "
         });
-        table_ref(out, join.table);
+        if let Some(inner) = &join.source {
+            out.push("(");
+            select_into::<D, S>(inner, out)?;
+            out.push(")");
+        } else {
+            table_ref(out, join.table);
+        }
         if let Some(alias) = join.alias {
             out.push(" AS ");
             out.ident(alias);
@@ -253,8 +276,19 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
         .fetch_max(sql_len.min(HINT_SQL_CAP), Ordering::Relaxed);
     hint.binds
         .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
-    let mut statement = out.finish();
-    statement.skip_cache = ast.skip_cache;
+    let mut statement = if out.bind_count() > D::BIND_LIMIT {
+        // More variables than the driver takes: the `IN` lists become literals.
+        let mut again = SqlBuf::<D>::inlining();
+        select_into::<D, _>(ast, &mut again)?;
+        if let Some(error) = again.take_deferred() {
+            return Err(error);
+        }
+        again.finish()
+    } else {
+        out.finish()
+    };
+    // A locked read never comes from the query cache, even where the dialect writes no lock clause.
+    statement.skip_cache = ast.skip_cache || ast.lock.is_some();
     statement.reports.clone_from(&ast.reports);
     Ok(statement)
 }

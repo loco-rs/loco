@@ -2,10 +2,10 @@
 //! fixtures are `Cpk::Order` / `Cpk::Book` / `Sharded::BlogPost` (two-column keys), and a
 //! `#[model]` has exactly one key (`persistence-composite-key`, GAPS-PP). D206 ports the rows over
 //! composite foreign keys; two stay gapped (`query-constraints`, `composite-key-polymorphic`).
-use crate::common::gap;
 use loco_orm_conformance::ar::cr::{
     CrCar, CrCarReview, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
 };
+use loco_orm_conformance::ar::assoc::ag::{AgShParent, AgShPost};
 use loco_orm_conformance::prelude::*;
 
 /// `sharded_comments(:great_comment_blog_post_one)` and `(:great_comment_blog_post_two)`:
@@ -165,15 +165,6 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
 }
 
 #[tokio::test]
-async fn associations__test_has_many_association_from_a_model_with_query_constraints_different_from_the_association(
-) {
-    if gap("query-constraints") {
-        return;
-    }
-    unreachable!("known gap: query-constraints");
-}
-
-#[tokio::test]
 async fn associations__test_model_with_composite_query_constraints_has_many_association_sql() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
@@ -186,10 +177,21 @@ async fn associations__test_model_with_composite_query_constraints_has_many_asso
 
 #[tokio::test]
 async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints() {
-    if gap("composite-key-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: composite-key-polymorphic");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts"]).await;
+    let tx = cx.tx().await;
+    let parent_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx).await.unwrap();
+    let parent = AgShParent::ShBlogPost(CompositeKey((GREAT_POST_BLOG, GREAT_POST)));
+    let child = AgShPost::new()
+        .title("Child post")
+        .blog_id(parent_post.blog_id)
+        .parent(parent)
+        .create(&tx)
+        .await
+        .unwrap();
+    let child = AgShPost::find((child.blog_id, child.id), &tx).await.unwrap();
+    let query = AgShPost::query().filter(AgShPost::id.eq(child.id)).with(AgShPost::parent);
+    let loaded = query.all(&tx).await.unwrap();
+    check("L308", &loaded[0].parent());
 }
 
 #[tokio::test]

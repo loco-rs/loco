@@ -4,21 +4,26 @@
 mod alias;
 mod batches;
 mod compose;
+pub(crate) mod disabled;
 mod load_async;
 mod loaded;
 pub use loaded::Loaded;
 mod merge;
+mod partial;
+pub use partial::Partial;
 mod readonly;
 pub use readonly::{Readonly, ReadonlyQuery};
 pub(crate) use merge::merge_terms;
 mod scoping;
 pub use scoping::Scoped;
 
-pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
+pub use batches::{
+    loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches, PrimaryKey,
+};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, Correlated, InQuery, Locked};
+pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Correlated, InQuery, Locked, Part};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
@@ -55,12 +60,15 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 nulls: None,
             });
         }
-        let keys = M::COLUMNS
-            .iter()
-            .filter(|c| c.primary_key && !M::IMPLICIT_ORDER.contains(&c.name));
-        for column in keys.filter(|_| !M::IMPLICIT_ORDER_ONLY) {
+        let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
+            M::COLUMNS.iter().filter(|c| c.primary_key).map(|c| c.name).collect()
+        } else {
+            M::COMPOSITE_ORDER.to_vec()
+        };
+        keys.retain(|name| !M::IMPLICIT_ORDER.contains(name));
+        for name in keys.into_iter().filter(|_| !M::IMPLICIT_ORDER_ONLY) {
             ast.order.push(crate::ast::OrderAst {
-                expr: Node::column(M::TABLE, column.name),
+                expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
             });
@@ -100,13 +108,17 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
 }
 
 /// Run a select whose columns are the model's and decode the rows.
-pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
+pub(crate) async fn fetch_models<M: Model, E: Executor>(
+    mut ast: SelectAst,
+    db: &E,
+) -> Result<Vec<M>> {
     if ast.narrowed {
         return Err(Error::Configuration(
             "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
                 .to_owned(),
         ));
     }
+    let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
@@ -116,12 +128,38 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
-    Ok(out)
+    db.__instantiated(M::NAME, rows.len());
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
 }
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
+/// Resolve a `disable_joins` chain into the filter the statement carries (D255: cache keys).
+impl<S, T> Select<S, T> {
+    /// The select as built (D255: cache keys rewrite a copy).
+    pub(crate) const fn ast_ref(&self) -> &SelectAst {
+        &self.ast
+    }
+}
+
+impl<M, S, L> Query<M, S, L> {
+    /// The select as built (D255: cache keys rewrite a copy).
+    pub(crate) const fn ast_ref(&self) -> &SelectAst {
+        &self.ast
+    }
+}
+
+pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
+    disabled::resolve(ast, db, disabled::Window::Sql).await.map(|_| ())
+}
+
+pub(crate) use model_columns as model_columns_of;
+
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(0);
     }
@@ -144,6 +182,7 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.narrowed = false;
         ast.order.clear();
     }
+    ast.kind = crate::ast::StatementKind::Count;
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
@@ -161,6 +200,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     keep_columns: bool,
     db: &E,
 ) -> Result<bool> {
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(false);
     }
@@ -179,6 +219,7 @@ pub(crate) async fn exists_rows<E: Executor>(
         ast.order.clear();
     }
     ast.cap(1);
+    ast.kind = crate::ast::StatementKind::Exists;
     let statement = crate::render::select(&ast, db.dialect())?;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
@@ -204,6 +245,166 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
 
 pub use crate::ast::Clause;
 
+/// What [`Query::eager_load`] takes: a relation (with its soft-delete ask), or `()` (an empty
+/// list, Rails `eager_load([])`) that loads nothing.
+#[doc(hidden)]
+pub trait EagerArg<S, L, I> {
+    /// The scope after the join.
+    type Inner;
+    /// The loads after adding this one.
+    type Out;
+    #[doc(hidden)]
+    fn apply(&self, ast: &mut SelectAst);
+    #[doc(hidden)]
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out;
+}
+
+/// Witness: a relation spec.
+#[doc(hidden)]
+pub struct EagerRel<I>(PhantomData<fn() -> I>);
+
+impl<S, L, I, E> EagerArg<S, L, EagerRel<I>> for E
+where
+    E: crate::load::EagerSpec,
+    E::Include: crate::load::Load<<E::Rel as Relation>::Source>,
+    <E::Rel as Relation>::Source: Within<S, I>,
+    S: Scope,
+{
+    type Inner = E::Scope<S>;
+    type Out = (E::Include, L);
+
+    fn apply(&self, ast: &mut SelectAst) {
+        let (deleted, unsupported) = self.__spec();
+        if unsupported {
+            ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        if <E::Rel as Relation>::OWNER_SCOPED {
+            ast.invalid = Some(format!(
+                "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                <E::Rel as Relation>::NAME
+            ));
+        }
+        let _ = deleted;
+    }
+
+    fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
+        let include = self.__into_include();
+        crate::load::Load::eager_joins(&include, ast, None);
+        (include, loads)
+    }
+}
+
+impl<S, L> EagerArg<S, L, ()> for () {
+    type Inner = S;
+    type Out = L;
+
+    fn apply(&self, _ast: &mut SelectAst) {}
+
+    fn loads(self, loads: L, _ast: &mut SelectAst) -> L {
+        loads
+    }
+}
+
+/// What [`Query::optimizer_hints`] and [`Query::annotate`] take: one string, or `()` (an empty list) that adds none.
+pub trait Hints {
+    #[doc(hidden)]
+    fn apply(self, ast: &mut SelectAst);
+    #[doc(hidden)]
+    fn annotate(self, ast: &mut SelectAst);
+}
+
+impl Hints for &'static str {
+    fn apply(self, ast: &mut SelectAst) {
+        ast.optimizer_hint(self);
+    }
+
+    fn annotate(self, ast: &mut SelectAst) {
+        ast.annotate(self);
+    }
+}
+
+impl Hints for () {
+    fn apply(self, _ast: &mut SelectAst) {}
+
+    fn annotate(self, _ast: &mut SelectAst) {}
+}
+
+/// What [`Query::references`] takes: a relation, or `()` (an empty list).
+pub trait References {}
+
+impl References for () {}
+impl<R: Relation> References for R {}
+
+/// What [`Query::join`] and [`Query::left_join`] take: a relation, or `()` (an empty list,
+/// Rails `joins([])`) that joins nothing.
+#[doc(hidden)]
+pub trait JoinArg<S, I> {
+    /// The scope after an inner join.
+    type Inner;
+    /// The scope after a left join.
+    type Outer;
+    #[doc(hidden)]
+    fn apply(self, ast: &mut SelectAst, left: bool);
+}
+
+/// Witness: a relation.
+#[doc(hidden)]
+pub struct JoinRel<I>(PhantomData<fn() -> I>);
+
+impl<S, I, R> JoinArg<S, JoinRel<I>> for R
+where
+    R: Relation,
+    R::Source: Within<S, I>,
+    S: Scope,
+{
+    type Inner = S::Plus<R::Target>;
+    type Outer = S::Plus<Opt<R::Target>>;
+
+    fn apply(self, ast: &mut SelectAst, left: bool) {
+        ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(ast, left, true, None, None, None);
+    }
+}
+
+impl<S> JoinArg<S, ()> for () {
+    type Inner = S;
+    type Outer = S;
+
+    fn apply(self, _ast: &mut SelectAst, _left: bool) {}
+}
+
+/// What [`Query::with`] takes: a preload, or `()` (an empty list) that loads nothing.
+#[doc(hidden)]
+pub trait PreloadArg<M: Model, L, I> {
+    /// The loads after adding this one.
+    type Out;
+    #[doc(hidden)]
+    fn add(self, loads: L) -> Self::Out;
+}
+
+/// Witness: a preload.
+#[doc(hidden)]
+pub struct PreloadOne;
+
+impl<M: Model, L, P: Preload<M>> PreloadArg<M, L, PreloadOne> for P {
+    type Out = (P::Spec, L);
+
+    fn add(self, loads: L) -> (P::Spec, L) {
+        (self.into_load(), loads)
+    }
+}
+
+impl<M: Model, L> PreloadArg<M, L, ()> for () {
+    type Out = L;
+
+    fn add(self, loads: L) -> L {
+        loads
+    }
+}
+
 /// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
 /// tuple of those.
 pub trait Unscope {
@@ -225,6 +426,7 @@ impl Unscope for Clause {
             Self::Lock => ast.lock = None,
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
+            Self::With => ast.ctes.clear(),
         }
     }
 }
@@ -252,6 +454,11 @@ macro_rules! unscope_tuple {
         }
     };
 }
+/// An empty list (`unscope([])`): nothing is removed.
+impl Unscope for () {
+    fn apply(self, _ast: &mut SelectAst) {}
+}
+
 unscope_tuple!(A);
 unscope_tuple!(A, B);
 unscope_tuple!(A, B, C);
@@ -307,12 +514,27 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
+    /// This query with the load list `loads` (the model's `default_load`, D246).
+    #[must_use]
+    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
     pub fn raw() -> Self {
         let query = Self {
-            ast: SelectAst::new(M::TABLE, model_columns::<M>()),
+            ast: {
+                let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+                ast.model = Some(M::NAME);
+                ast
+            },
             loads: (),
             create_with: Vec::new(),
             _marker: PhantomData,
@@ -361,6 +583,14 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
+    /// single-table-inheritance subtype and the soft-delete term stay).
+    #[must_use]
+    pub(crate) fn unscoped_default(mut self) -> Self {
+        crate::load::lift_default_scope::<M>(&mut self.ast);
+        self
+    }
+
     /// The query reading soft-deleted rows too (the internal form of `with_deleted`).
     #[must_use]
     pub(crate) fn lifted(mut self) -> Self {
@@ -495,14 +725,45 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Add an optimizer hint (Rails `optimizer_hints`): `/*+ hint */` right after `SELECT`.
+    /// Repeats are dropped, a merge appends the other query's hints, and the comment
+    /// delimiters inside a hint are spaced apart or stripped as `annotate` does.
+    #[must_use]
+    pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
+        hint.apply(&mut self.ast);
+        self
+    }
+
     /// Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
     /// clauses and before `ORDER BY`. Repeats are dropped and a merge appends the other
     /// query's notes. `/*` and `*/` inside the note are spaced apart (`/ *`, `* /`), and a
     /// comment's own delimiters are stripped, as Rails does.
     #[must_use]
-    pub fn annotate(mut self, note: &'static str) -> Self {
-        self.ast.annotate(note);
+    pub fn annotate<A: Hints>(mut self, note: A) -> Self {
+        note.annotate(&mut self.ast);
         self
+    }
+
+    /// Name a table the query refers to (Rails `references`). Loading here is explicit
+    /// (`with` preloads, `eager_load` joins), so no table is promoted from a string and
+    /// this changes nothing; `()` is the empty list, as in Rails `references([])`.
+    #[must_use]
+    pub fn references<R: References>(self, _tables: R) -> Self {
+        self
+    }
+
+    /// Replace the select list of a whole-row query (Rails `reselect`); `()` keeps it.
+    #[must_use]
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+        M: Model,
+    {
+        let mut selected = self.select(projection);
+        if selected.ast.columns.is_empty() {
+            selected.ast.columns = model_columns::<M>();
+        }
+        selected
     }
 
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
@@ -520,6 +781,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
         self.ast.joins.clear();
+        self.ast.joins_collection = false;
         self.rescope()
     }
 
@@ -536,7 +798,15 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
-        self.ast.and_filter(Node::Const(false));
+        // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
+        // statement and the query still sends nothing (D246).
+        self.ast.none = true;
+        let filter = match self.ast.filter.take() {
+            Some(existing) if existing.matches_nothing() => existing,
+            Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),
+            None => Node::NoRows,
+        };
+        self.ast.filter = Some(filter);
         self
     }
 
@@ -665,24 +935,91 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `INNER JOIN` the target of a relation; its columns join the scope.
-    pub fn join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
+    pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
+    where
+        J: JoinArg<S, I>,
+    {
+        relation.apply(&mut self.ast, false);
+        self.rescope()
+    }
+
+    /// `INNER JOIN` the target of a relation without the target's default scope (Rails
+    /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
+    pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
+        );
         self.rescope()
     }
 
     /// `LEFT JOIN` the target of a relation; its columns are nullable in projections.
-    pub fn left_join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    pub fn left_join<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
     where
-        R: Relation,
-        R::Source: Within<S, I>,
-        S: Scope,
+        J: JoinArg<S, I>,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
+        relation.apply(&mut self.ast, true);
+        self.rescope()
+    }
+
+    /// `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
+    /// join a select as a derived table named by the shape model `N`, whose fields are the
+    /// select's row (types, in order, as for [`derived`](Self::derived)). The condition reads the
+    /// tables in scope and the derived table's columns: per-author counts joined to the authors
+    /// is `Author::query().join_derived::<Counts, _, _, _>(Comment::query().select((Comment::author_id,
+    /// count())).group_by(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
+    pub fn join_derived<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<N>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: Some(Box::new(select.ast)),
+            left: false,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `LEFT JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
+    /// and the derived table's columns are nullable in a projection.
+    pub fn left_join_derived<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<Opt<N>>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<Opt<N>>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: Some(Box::new(select.ast)),
+            left: true,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
         self.rescope()
     }
 
@@ -695,6 +1032,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: false,
             assoc: None,
             table: N::TABLE,
@@ -712,6 +1050,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: true,
             assoc: None,
             table: N::TABLE,
@@ -724,10 +1063,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Load a relation with the rows: one extra statement, and the result type gains
     /// the accessor.
     // TODO(spec §5.3): `with_count`.
-    pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Spec, L)> {
+    pub fn with<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    where
+        P: PreloadArg<M, L, I>,
+    {
         Query {
             ast: self.ast,
-            loads: (preload.into_load(), self.loads),
+            loads: preload.add(self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -823,6 +1165,44 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The database's plan for this query (Rails `relation.explain`): `EXPLAIN for: <sql>
+    /// [[bind, value], ..]` and a newline, then the plan the database gives for the statement
+    /// the query sends. SQLite answers `EXPLAIN QUERY PLAN` (`id|parent|notused|detail` per
+    /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
+    /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
+    pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        let statement = crate::render::select(&self.ast, db.dialect())?;
+        let mut binds = Vec::with_capacity(statement.binds.len());
+        for (i, bind) in statement.binds.iter().enumerate() {
+            let value = bind.to_value().ok_or(Error::Unsupported {
+                feature: "explain over a bound array or row value",
+                dialect: db.dialect(),
+            })?;
+            binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
+        }
+        let sql = statement.sql.to_string();
+        let prefix = match db.dialect() {
+            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
+            crate::exec::Dialect::Postgres => "EXPLAIN ",
+        };
+        let rows = db
+            .__fetch(crate::ast::Statement {
+                sql: format!("{prefix}{sql}").into(),
+                binds: statement.binds,
+                reports: Vec::new(),
+                skip_cache: true,
+                internal: false,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Explain,
+                )),
+                asynchronous: false,
+            })
+            .await?;
+        let plan = plan_text(db.dialect(), &rows)?;
+        Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {
@@ -849,9 +1229,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = if skip {
-            self.loads.load(&models, &crate::exec::Skipping(db)).await?
+            self.loads.load_together(&models, &crate::exec::Skipping(db)).await?
         } else {
-            self.loads.load(&models, db).await?
+            self.loads.load_together(&models, db).await?
         };
         Ok(models
             .into_iter()
@@ -868,7 +1248,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let values = self.loads.load(&rows, db).await?;
+        let values = self.loads.load_together(&rows, db).await?;
         Ok(rows.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
     }
 
@@ -881,9 +1261,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
-        if (self.ast.limit.is_some() || self.ast.offset.is_some()) && self.loads.eager_many() {
-            // A window over joined rows would cut rows, not parents: pick the parents' keys
-            // in a subquery (grouped, in the query's order) and read the joined rows of those.
+        if (self.ast.limit.is_some() || self.ast.offset.is_some())
+            && (self.loads.eager_many() || self.ast.joins_collection)
+        {
+            // A window over joined rows would cut rows, not parents (Rails' `limited_ids_for`):
+            // read the distinct parents, with the order's columns beside them, under the window,
+            // then read the joined rows of those parents in the same order.
             let keys: Vec<&str> = M::COLUMNS
                 .iter()
                 .filter(|c| c.primary_key)
@@ -891,15 +1274,33 @@ impl<M: Model, S, L> Query<M, S, L> {
                 .collect();
             if let [name] = keys[..] {
                 let key = Node::column(M::TABLE, name);
+                // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
+                // which a `json` column cannot be compared in).
                 let mut inner = self.ast.clone();
-                inner.columns = vec![key.clone()];
-                inner.group_by = vec![key.clone()];
-                inner.distinct = false;
+                let mut columns = vec![key.clone()];
+                columns.extend(inner.order.iter().map(|o| o.expr.clone()));
+                inner.columns = columns;
+                inner.group_by = Vec::new();
+                inner.distinct = true;
+                let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
+                let statement = crate::render::select(&inner, db.dialect())?;
+                let mut ids: Vec<crate::types::Bind> = Vec::new();
+                let mut seen = std::collections::HashSet::new();
+                for row in db.__fetch(statement).await? {
+                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
+                        if seen.insert(format!("{bind:?}")) {
+                            ids.push(bind);
+                        }
+                    }
+                }
+                if ids.is_empty() {
+                    return Ok(Vec::new());
+                }
                 self.ast.limit = None;
                 self.ast.offset = None;
-                self.ast.and_filter(Node::InQuery {
+                self.ast.and_filter(Node::In {
                     expr: Box::new(key),
-                    query: Box::new(inner),
+                    list: ids.into_iter().map(Node::Bind).collect(),
                     negated: false,
                 });
             } else {
@@ -911,8 +1312,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut columns = model_columns::<M>();
         columns.extend(extra);
         self.ast.columns = columns;
+        self.ast.kind = crate::ast::StatementKind::EagerLoad;
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
+        db.__instantiated(M::NAME, rows.len());
         let mut parents: Vec<M> = Vec::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut keys: Vec<crate::types::Bind> = Vec::new();
@@ -959,26 +1362,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
     /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
     /// is not a join and is an error here (use `with`).
-    pub fn eager_load<E, I>(
-        mut self,
-        spec: E,
-    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (crate::load::Include<E::Rel, ()>, L)>
+    pub fn eager_load<E, I>(mut self, spec: E) -> Query<M, E::Inner, E::Out>
     where
-        E: crate::load::EagerSpec,
-        <E::Rel as Relation>::Source: Within<S, I>,
-        S: Scope,
+        E: EagerArg<S, L, I>,
     {
-        let (deleted, unsupported) = spec.__spec();
-        if unsupported {
-            self.ast.invalid = Some(
-                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
-                    .to_owned(),
-            );
-        }
-        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
+        spec.apply(&mut self.ast);
+        let loads = spec.loads(self.loads, &mut self.ast);
         Query {
             ast: self.ast,
-            loads: (crate::load::Include::joined(deleted), self.loads),
+            loads,
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1131,8 +1523,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: M::NAME }),
-            1 => rows.pop().ok_or(Error::NotFound { model: M::NAME }),
+            0 => Err(Error::not_found(M::NAME)),
+            1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
     }
@@ -1144,6 +1536,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
         if self.loads.eager_many() {
             ast.distinct = true;
         }
@@ -1163,6 +1556,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             )];
             ast.distinct = false;
             ast.order.clear();
+            ast.kind = crate::ast::StatementKind::Count;
             let statement = crate::render::select(&ast, db.dialect())?;
             let rows = db.__fetch(statement).await?;
             return match rows.first() {
@@ -1317,9 +1711,11 @@ impl<M: Writable, S, L> Query<M, S, L> {
 
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
-    /// (Rails `find_in_batches`): every batch is its own `SELECT .. WHERE key > last ORDER BY
-    /// key LIMIT size`, so the query's own order is ignored (Rails warns and does the same).
-    /// A limit on the query bounds the total. Answers how many batches ran.
+    /// (Rails `find_in_batches`, which is `in_batches(load: true)`): every batch is its own
+    /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
+    /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
+    /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
+    /// limit on the query bounds the total. Answers how many batches ran.
     pub async fn find_in_batches<E>(
         self,
         size: u64,
@@ -1329,48 +1725,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     where
         E: Executor,
     {
-        let size = size.max(1);
-        let mut remaining = self.ast.limit;
-        let mut base = self.ast;
-        base.limit = None;
-        base.order.clear();
-        // The walk's own statements are never served from, or kept in, the query cache.
-        base.skip_cache = true;
-        let mut after: Option<M::Key> = None;
-        let mut batches = 0;
-        loop {
-            let take = remaining.map_or(size, |r| r.min(size));
-            if take == 0 {
-                break;
-            }
-            let mut ast = base.clone();
-            if let Some(last) = &after {
-                ast.and_filter(
-                    crate::model::key_node::<M>().binary(BinOp::Gt, Node::Bind(last.to_bind())),
-                );
-            }
-            for column in crate::model::key_select_columns::<M>() {
-                ast.order.push(OrderAst {
-                    expr: column,
-                    desc: false,
-                    nulls: None,
-                });
-            }
-            ast.limit = Some(take);
-            let rows = fetch_models::<M, E>(ast, db).await?;
-            let Some(last) = rows.last() else { break };
-            after = Some(last.key());
-            let got = rows.len() as u64;
-            each(rows).await?;
-            batches += 1;
-            if let Some(r) = &mut remaining {
-                *r -= got;
-            }
-            if got < take {
-                break;
-            }
-        }
-        Ok(batches)
+        self.in_batches(size)
+            .load(true)
+            .each(db, async |batch| each(batch.all(db).await?).await)
+            .await
     }
 
     /// [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`).
@@ -1452,7 +1810,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::NotFound { model: M::NAME })
+            .ok_or(Error::not_found(M::NAME))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
@@ -1479,7 +1837,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let not_found = || Error::NotFound { model: M::NAME };
+        let not_found = || Error::not_found(M::NAME);
         let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
@@ -1546,6 +1904,18 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        if ast.disabled.is_some() {
+            // A `disable_joins` chain keeps the order of its ids: read the rows, in memory order.
+            let rows = fetch_models::<M, E>(ast, db).await?;
+            return rows
+                .iter()
+                .map(|row| {
+                    row.__key_bind()
+                        .and_then(|(_, bind)| <M::Key as SqlType>::from_bind(&bind))
+                        .ok_or_else(|| Error::decode(0, "NULL primary key"))
+                })
+                .collect();
+        }
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1553,6 +1923,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
         let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
+        ast.kind = crate::ast::StatementKind::Pluck;
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -1577,7 +1948,17 @@ impl<M: Keyed, S, L> Query<M, S, L> {
 /// The rows a relation reaches from the record with key `key`: the target, joined back
 /// along the links, filtered on the first link's column.
 pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
-    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
+    related_query_over::<R>(key, &R::hops())
+}
+
+/// [`related_query`] over links built once: a default scope is a function, and a read applies it
+/// once, however many parts of the statement look at the links (D246).
+fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return disabled_related_query::<R>(key, hops);
+    }
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
@@ -1586,7 +1967,118 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }
-    crate::load::apply_scope_shape(&mut ast, &R::hops());
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+}
+
+/// Rails reads a relation as the target's default scope, then the owner's key, then the link's
+/// own scope (`target_scope.merge!(association_scope)`): move the default scope's terms of a
+/// one-link relation to the front of the `WHERE` (D246).
+pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
+    let [hop] = hops else { return };
+    let Some(lead) = hop.scope.lead.clone() else {
+        return;
+    };
+    let mut rest = ast.filter.take().map(Node::terms).unwrap_or_default();
+    let mut front = Vec::new();
+    for term in lead.terms() {
+        if let Some(at) = rest.iter().position(|t| *t == term) {
+            front.push(rest.remove(at));
+        }
+    }
+    front.extend(rest);
+    ast.filter = Node::from_terms(front);
+}
+
+/// The rows a relation reaches from an owner that is only values (a create shape, Rails'
+/// `Cpk::Book.new(id: [1, 10]).chapters`): `owner` holds the columns the first link reads, in link
+/// order. A column the draft does not set reaches nothing, as a NULL key does (D251).
+pub(crate) fn related_query_of_values<R: Relation>(
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    let hops = R::hops();
+    let Some(first) = hops.first() else {
+        return Query::<R::Target>::new().none();
+    };
+    let mut parts = Vec::new();
+    for column in first.from_cols() {
+        match owner.iter().find(|(name, _)| *name == column) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
+            _ => return unowned_related_query::<R>(&hops, owner),
+        }
+    }
+    let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
+    // link) is read as it is from a record.
+    match <R::Key as SqlType>::from_bind(&bind) {
+        Some(key) => related_query_over::<R>(&key, &hops),
+        None => Query::<R::Target>::new().none(),
+    }
+}
+
+/// The relation of an owner that has no key yet (Rails `Car.new.tires`): the link's column
+/// `IS NULL` and `1=0`, so it reads nothing and `to_sql` shows what Rails shows. A composite link
+/// binds the columns the draft sets and `IS NULL`s the others (`author_id = 1 AND book_id IS NULL`).
+fn unowned_related_query<R: Relation>(
+    hops: &[crate::load::Hop],
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return Query::<R::Target>::new().none();
+    }
+    let (chain, first) =
+        crate::load::chain_select_hops(hops, <R::Target as Model>::TABLE, Vec::new());
+    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+    ast.joins = chain.joins;
+    ast.pending = chain.pending;
+    let names = hops.first().map(|hop| hop.from_cols()).unwrap_or_default();
+    let items = match first {
+        Node::Row(items) if items.len() == names.len() => items,
+        Node::Row(_) => return Query::<R::Target>::new().none(),
+        one => vec![one],
+    };
+    let key_terms = items.into_iter().enumerate().map(|(at, item)| {
+        match names.get(at).and_then(|n| owner.iter().find(|(name, _)| name == n)) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => {
+                item.binary(BinOp::Eq, Node::Bind(bind.clone()))
+            }
+            _ => Node::IsNull(Box::new(item)),
+        }
+    });
+    if let Some(key) = key_terms.reduce(Node::and) {
+        ast.and_filter(key);
+    }
+    if let Some(scopes) = chain.filter {
+        ast.and_filter(scopes);
+    }
+    crate::load::apply_scope_shape(&mut ast, hops);
+    lead_with_default_scope(&mut ast, hops);
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+    .none()
+}
+
+/// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
+/// last produce when the query runs (`query/disabled.rs`).
+fn disabled_related_query<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
+    let disabled = crate::load::disabled_joins(hops, key.to_bind());
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
+    if let Some(last) = disabled.links.last() {
+        ast.order = last.order.clone();
+        ast.distinct = last.distinct;
+    }
+    ast.pending = hops.iter().find_map(|hop| hop.scope.pending);
+    ast.disabled = Some(Box::new(disabled));
     Query {
         ast,
         loads: (),
@@ -1598,15 +2090,54 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
 /// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
 /// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
 pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
-    let mut query = related_query::<R>(key);
+    let hops = R::hops();
+    let mut query = related_query_over::<R>(key, &hops);
     if query.ast.pending == Some(crate::load::OWNER_ONLY) {
         query.ast.pending = None;
     }
-    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    crate::load::apply_owner_shape(&mut query.ast, &hops);
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
     R::owner_scope(query, owner)
+}
+
+/// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the
+/// relation as `related` reads it, plus the include's own filter and order.
+pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
+    owner: &R::Source,
+    key: &R::Key,
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    db: &E,
+) -> Result<Vec<R::Target>> {
+    let mut query = related_query_of::<R>(owner, key);
+    if let Some(filter) = filter {
+        query.ast.and_filter(filter.clone());
+    }
+    query.ast.order.extend(order.iter().cloned());
+    query.all(db).await
+}
+
+/// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
+fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> Result<Option<Bind>> {
+    use crate::types::LogicalType as L;
+    Ok(match logical {
+        L::SmallInt => row.get_i16(index)?.map(Bind::I16),
+        L::Integer => row.get_i32(index)?.map(Bind::I32),
+        L::BigInt => row.get_i64(index)?.map(Bind::I64),
+        L::Text => row.get_string(index)?.map(Bind::Text),
+        L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
+        L::Date => row.get_date(index)?.map(Bind::Date),
+        L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
+        L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
+        L::NaiveDateTime => row.get_naive_datetime(index)?.map(Bind::NaiveDateTime),
+        _ => {
+            return Err(Error::Configuration(
+                "an `eager_load` window needs an integer, text, uuid, date, decimal or timestamp key".into(),
+            ))
+        }
+    })
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The
@@ -1667,31 +2198,29 @@ macro_rules! projection_tuple {
     };
 }
 
-projection_tuple!((P1, I1));
-projection_tuple!((P1, I1), (P2, I2));
-projection_tuple!((P1, I1), (P2, I2), (P3, I3));
-projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4));
-projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5));
-projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6));
-projection_tuple!(
-    (P1, I1),
-    (P2, I2),
-    (P3, I3),
-    (P4, I4),
-    (P5, I5),
-    (P6, I6),
-    (P7, I7)
-);
-projection_tuple!(
-    (P1, I1),
-    (P2, I2),
-    (P3, I3),
-    (P4, I4),
-    (P5, I5),
-    (P6, I6),
-    (P7, I7),
-    (P8, I8)
-);
+/// An empty list of expressions (`group([])`, `reselect([])`): nothing is selected or grouped.
+impl<S> Projection<S, ()> for () {
+    type Output = ();
+
+    fn nodes(self, _out: &mut Vec<Node>) {}
+
+    fn decode(_row: &Row, _index: &mut usize) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// `projection_tuple!` for every arity up to the list's length: each step implements the whole
+/// list and recurses on its tail, so the impls are for 1, 2, .. n entries (the names only label
+/// generic parameters). Up to 16 (SPEC §4.6).
+macro_rules! projection_tuples {
+    () => {};
+    (($p:ident, $i:ident) $(, ($ps:ident, $is:ident))*) => {
+        projection_tuples!($(($ps, $is)),*);
+        projection_tuple!(($p, $i) $(, ($ps, $is))*);
+    };
+}
+
+projection_tuples!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8), (P9, I9), (P10, I10), (P11, I11), (P12, I12), (P13, I13), (P14, I14), (P15, I15), (P16, I16));
 
 fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
     let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
@@ -1879,7 +2408,9 @@ impl<S, T> Select<S, T> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
-        ast.columns = nodes;
+        if !nodes.is_empty() {
+            ast.columns = nodes;
+        }
         Select {
             ast,
             decode: decoder::<S, I, P>(),
@@ -1934,11 +2465,19 @@ impl<S, T> Select<S, T> {
     }
 
     /// The rows.
-    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
         if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
         }
+        // `group(:status).count` is a `Count`; every other projection is a `pluck`.
+        self.ast.kind =
+            if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
+                crate::ast::StatementKind::Count
+            } else {
+                crate::ast::StatementKind::Pluck
+            };
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -1987,11 +2526,14 @@ impl<S, T> Select<S, T> {
     /// How many of the rows this select returns have a value in its first column
     /// (Rails `limit(4).count(:firm_id)`): the select is counted as it is, limit and
     /// order included, and NULLs are not counted.
-    pub async fn count_values<E: Executor>(self, db: &E) -> Result<i64> {
+    pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         if self.ast.is_empty_set() {
             return Ok(0);
         }
-        let statement = crate::render::select(&self.ast.counted_values(), db.dialect())?;
+        let mut counted = self.ast.counted_values();
+        counted.kind = crate::ast::StatementKind::Count;
+        let statement = crate::render::select(&counted, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         match rows.first() {
             Some(row) => <i64 as SqlType>::decode(row, 0)?
@@ -2005,8 +2547,8 @@ impl<S, T> Select<S, T> {
         self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: "row" }),
-            1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
+            0 => Err(Error::not_found("row")),
+            1 => rows.pop().ok_or(Error::not_found("row")),
             _ => Err(Error::MultipleRows { model: "row" }),
         }
     }
@@ -2233,6 +2775,57 @@ impl<M: Writable, S> Query<M, S, ()> {
 }
 
 impl<M: Writable + Keyed, S> Query<M, S, ()> {
+    /// Load the matching rows and update each one through its own `update`, callbacks
+    /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and
+    /// returns it with the columns to write. Answers the rows as stored. The first failure
+    /// stops the run and is returned (Rails `update!`); rows already written stay.
+    ///
+    /// # Errors
+    /// The failure of the read, or the first row's `update` that fails (a validation, an
+    /// `Error::Aborted` from a callback, `Error::Stale`, a database error).
+    pub async fn update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let rows = self.all(db).await?;
+        let mut stored = Vec::with_capacity(rows.len());
+        for row in rows {
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(row.change()).into();
+            stored.push(changes.update(db).await?);
+        }
+        Ok(stored)
+    }
+
+    /// Update the rows with these keys, one `update` each, callbacks included (Rails
+    /// `relation.update(ids, attributes_list)`). The receiver's own conditions are not
+    /// consulted, as Rails sends it to the class (`none.update(ids, ..)` still updates);
+    /// `change` receives the position of the key in `keys` and that row's changeset. A key
+    /// with no row is `Error::NotFound`.
+    ///
+    /// # Errors
+    /// `Error::NotFound` for a key with no row, or the first `update` that fails.
+    pub async fn update_ids<E, F, K>(self, db: &E, keys: K, mut change: F) -> Result<Vec<M>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        K: IntoIterator<Item = M::Key>,
+        F: FnMut(usize, M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let mut stored = Vec::new();
+        for (i, key) in keys.into_iter().enumerate() {
+            let row = M::find(key, db).await?;
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(i, row.change()).into();
+            stored.push(changes.update(db).await?);
+        }
+        Ok(stored)
+    }
+
     /// The first matching row, or the row `new` creates through this query; `true` when
     /// it was created (Rails `first_or_create`, `find_or_create_by`).
     pub async fn first_or_create<E, N>(self, new: N, db: &E) -> Result<(M, bool)>
@@ -2367,7 +2960,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
                 // a transaction is open).
                 match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(Error::NotFound { model: M::NAME }),
+                    None => Err(Error::not_found(M::NAME)),
                 }
             }
             Err(error) => Err(error),
@@ -2458,4 +3051,151 @@ impl crate::exec::Db {
             .await?;
         Ok(())
     }
+}
+
+
+/// The bind a collected [`Value`] was; `None` for `NULL` and the nested forms (a collected
+/// statement keeps only the value, and a typed `NULL` needs its type).
+fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
+    use crate::types::Bind;
+    Some(match value {
+        crate::types::Value::Bool(v) => Bind::Bool(*v),
+        crate::types::Value::I16(v) => Bind::I16(*v),
+        crate::types::Value::I32(v) => Bind::I32(*v),
+        crate::types::Value::I64(v) => Bind::I64(*v),
+        crate::types::Value::F32(v) => Bind::F32(*v),
+        crate::types::Value::F64(v) => Bind::F64(*v),
+        crate::types::Value::Text(v) => Bind::Text(v.clone()),
+        crate::types::Value::Bytes(v) => Bind::Bytes(v.clone()),
+        crate::types::Value::Timestamp(v) => Bind::Timestamp(*v),
+        crate::types::Value::NaiveDateTime(v) => Bind::NaiveDateTime(*v),
+        crate::types::Value::Date(v) => Bind::Date(*v),
+        crate::types::Value::Time(v) => Bind::Time(*v),
+        crate::types::Value::Uuid(v) => Bind::Uuid(*v),
+        crate::types::Value::Decimal(v) => Bind::Decimal(*v),
+        crate::types::Value::Numeric(v) => Bind::Numeric(v.clone()),
+        crate::types::Value::Json(v) => Bind::Json(v.clone()),
+        crate::types::Value::Null | crate::types::Value::Array(_) => return None,
+    })
+}
+
+/// The database's plan for every statement `registry` collected (Rails `relation.explain.count`,
+/// `.average(..)`, `.pluck(..)`: the statements a block ran, each sent as `EXPLAIN`), in the text
+/// Rails' `exec_explain` writes. Run the read between [`crate::exec::ExplainRegistry::set_collect`] calls on a
+/// registry attached with [`Db::collect_explainable`](crate::exec::Db::collect_explainable).
+///
+/// # Errors
+/// A collected bound `NULL` or array (its type is not kept), or the database's.
+pub async fn explain_collected<E: crate::exec::Executor>(
+    registry: &crate::exec::ExplainRegistry,
+    db: &E,
+) -> Result<String> {
+    let dialect = db.dialect();
+    let mut entries = Vec::new();
+    let mut plans = Vec::new();
+    for (sql, values) in registry.queries() {
+        let mut binds = Vec::with_capacity(values.len());
+        let mut named = Vec::with_capacity(values.len());
+        for (i, value) in values.iter().enumerate() {
+            binds.push(bind_of(value).ok_or(Error::Unsupported {
+                feature: "explain over a bound NULL or array",
+                dialect,
+            })?);
+            named.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value.clone()));
+        }
+        let prefix = match dialect {
+            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
+            crate::exec::Dialect::Postgres => "EXPLAIN ",
+        };
+        let rows = db
+            .__fetch(crate::ast::Statement {
+                sql: format!("{prefix}{sql}").into(),
+                binds,
+                reports: Vec::new(),
+                skip_cache: true,
+                internal: false,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Explain,
+                )),
+                asynchronous: false,
+            })
+            .await?;
+        let plan = plan_text(dialect, &rows)?;
+        entries.push((sql, named));
+        plans.push(plan);
+    }
+    let mut at = 0;
+    Ok(crate::exec::exec_explain(dialect, &entries, |_, _| {
+        at += 1;
+        plans[at - 1].clone()
+    }))
+}
+
+/// The plan text of an `EXPLAIN` answer: SQLite's `EXPLAIN QUERY PLAN` rows as `id|parent|notused|detail`
+/// lines; PostgreSQL's `QUERY PLAN` column as Rails' pretty-printed table.
+fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
+    let mut plan = String::new();
+    match dialect {
+        crate::exec::Dialect::Sqlite => {
+            for row in rows {
+                let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
+                let detail = <String as crate::types::SqlType>::decode(row, 3)?;
+                plan.push_str(&format!(
+                    "{}|{}|{}|{}\n",
+                    int(0)?.unwrap_or_default(),
+                    int(1)?.unwrap_or_default(),
+                    int(2)?.unwrap_or_default(),
+                    detail.unwrap_or_default()
+                ));
+            }
+        }
+        crate::exec::Dialect::Postgres => {
+            let mut lines = Vec::with_capacity(rows.len());
+            for row in rows {
+                let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                lines.push(line.unwrap_or_default());
+            }
+            plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
+        }
+    }
+    Ok(plan)
+}
+
+/// `belongs_to .. required`: whether the parent the key names is missing. A `NULL` key (or one
+/// `NULL` component of a composite key) is missing and sends nothing. A key this write sets, or
+/// any key of a new record, is looked up by one `SELECT` of the parent; an unchanged key of a
+/// stored record is not, unless `always` (Rails `belongs_to_required_validates_foreign_key`). The
+/// relation's `scope` applies to the lookup.
+#[doc(hidden)]
+pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
+    draft: &crate::model::Draft<'_, M>,
+    db: &E,
+    columns: &[&'static str],
+    also_changed: &[&'static str],
+    always: bool,
+    scope: Option<fn(Query<P>) -> Query<P>>,
+) -> Result<bool> {
+    let mut values = Vec::with_capacity(columns.len());
+    for column in columns {
+        match draft.__effective(column) {
+            Some(bind) if !matches!(bind, Bind::Null(_)) => values.push(bind),
+            _ => return Ok(true),
+        }
+    }
+    // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
+    let changed = draft.record().is_none()
+        || columns.iter().chain(also_changed).any(|c| draft.__changes(c));
+    if !changed && !always {
+        return Ok(false);
+    }
+    // The relation's scope narrows what counts as the parent (Rails loads it through the reflection).
+    let mut ast = match scope {
+        Some(scope) => scope(Query::<P>::new()).into_ast(),
+        None => SelectAst::new(P::TABLE, Vec::new()),
+    };
+    for (key, bind) in P::KEY_COLUMNS.iter().zip(values) {
+        ast.and_filter(Node::column(P::TABLE, key).binary(BinOp::Eq, Node::Bind(bind)));
+    }
+    Ok(!exists_rows::<E>(ast, false, db).await?)
 }

@@ -57,12 +57,9 @@ impl Sql {
     /// # Panics
     /// When the dialect cannot render the query.
     #[must_use]
-    pub fn of<M: loco_orm::__private::Model, S, L>(
-        query: &loco_orm::Query<M, S, L>,
-        dialect: loco_orm::Dialect,
-    ) -> Self {
+    pub fn of(query: &impl Renders, dialect: loco_orm::Dialect) -> Self {
         let (text, binds) = query
-            .to_sql_with_binds(dialect)
+            .render(dialect)
             .unwrap_or_else(|e| panic!("oracle: cannot render the query: {e}"));
         Self {
             statements: vec![text],
@@ -77,7 +74,34 @@ impl Sql {
     }
 }
 
-type Buffer = Option<(Vec<String>, Vec<Vec<Value>>)>;
+/// A query value that renders its statement without running it.
+pub trait Renders {
+    /// The statement and the values bound to its placeholders.
+    ///
+    /// # Errors
+    /// When the dialect cannot render the query.
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)>;
+}
+
+impl<M: loco_orm::__private::Model, S, L> Renders for loco_orm::Query<M, S, L> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+impl<S, T> Renders for loco_orm::Select<S, T> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+impl<S, M> Renders for loco_orm::Grouped<S, M> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+type Buffer = Option<(Vec<String>, Vec<Vec<Value>>, usize)>;
 
 static BUFFER: Mutex<Buffer> = Mutex::new(None);
 
@@ -89,9 +113,12 @@ fn buffer() -> MutexGuard<'static, Buffer> {
 /// every statement but transaction control, with its binds.
 pub fn record(event: &StatementEvent<'_>) {
     if event.is_transaction_control() {
+        if let Some((_, _, control)) = buffer().as_mut() {
+            *control += 1;
+        }
         return;
     }
-    if let Some((statements, binds)) = buffer().as_mut() {
+    if let Some((statements, binds, _)) = buffer().as_mut() {
         statements.push(event.sql().trim().to_owned());
         binds.push(event.binds().to_vec());
     }
@@ -99,10 +126,17 @@ pub fn record(event: &StatementEvent<'_>) {
 
 /// Run `fut` and return its output together with the statements it sent.
 pub async fn capture<F: Future>(fut: F) -> (F::Output, Sql) {
-    *buffer() = Some((Vec::new(), Vec::new()));
+    let (out, sql, _) = capture_counted(fut).await;
+    (out, sql)
+}
+
+/// [`capture`], plus how many transaction-control statements (`SAVEPOINT`, `RELEASE`, ..) the
+/// hook saw. `sql.statements.len() + control` is what Rails' `assert_queries_count` counts.
+pub async fn capture_counted<F: Future>(fut: F) -> (F::Output, Sql, usize) {
+    *buffer() = Some((Vec::new(), Vec::new(), 0));
     let out = fut.await;
-    let (statements, binds) = buffer().take().unwrap_or_default();
-    (out, Sql { statements, binds })
+    let (statements, binds, control) = buffer().take().unwrap_or_default();
+    (out, Sql { statements, binds }, control)
 }
 
 // ---- §5.4 normalisation ------------------------------------------------------
@@ -203,9 +237,19 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 i += 1;
             }
             let text: String = c[st..i].iter().collect();
-            let alias = out.last() == Some(&Tok::Word("AS".into()))
-                && casts.last() != Some(&true)
-                && !text.chars().any(char::is_uppercase);
+            let lower = !text.chars().any(char::is_uppercase);
+            // A bare lower-case name PostgreSQL folds to itself is the quoted one (D273): the
+            // alias after `AS`, the alias of a subselect before its `ON`, a qualifier before `.`.
+            let rest: String = c[i..].iter().take(4).collect();
+            let before_on = out.last() == Some(&Tok::Op(")".into()))
+                && rest.trim_start().len() >= 3
+                && rest.trim_start()[..2].eq_ignore_ascii_case("on")
+                && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
+            let alias = lower
+                && !RESERVED.contains(&text.to_uppercase().as_str())
+                && ((out.last() == Some(&Tok::Word("AS".into())) && casts.last() != Some(&true))
+                    || before_on
+                    || c.get(i) == Some(&'.'));
             out.push(if alias {
                 Tok::Ident(text)
             } else {
@@ -229,6 +273,15 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
     }
     out
 }
+
+/// Words PostgreSQL never reads as a bare name: they are not folded to a quoted identifier (D273).
+const RESERVED: &[&str] = &[
+    "ALL", "AND", "ANY", "AS", "ASC", "BETWEEN", "BY", "CASE", "CAST", "CROSS", "DESC", "DISTINCT",
+    "ELSE", "END", "EXCEPT", "EXISTS", "FALSE", "FETCH", "FOR", "FROM", "FULL", "GROUP", "HAVING",
+    "IN", "INNER", "INTERSECT", "IS", "JOIN", "LEFT", "LIKE", "LIMIT", "NATURAL", "NOT", "NULL",
+    "OFFSET", "ON", "OR", "ORDER", "OUTER", "RIGHT", "SELECT", "THEN", "TRUE", "UNION", "USING",
+    "WHEN", "WHERE", "WINDOW", "WITH",
+];
 
 /// The normalised form, for messages.
 #[must_use]
@@ -341,6 +394,8 @@ pub fn reason_holds(
     let mut outer = false;
     let mut join_alias = false;
     let mut term_order = false;
+    let mut derived_names = false;
+    let mut empty_projection = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -356,11 +411,25 @@ pub fn reason_holds(
             "outer-join-spelling" => outer = true,
             "join-alias-name" => join_alias = true,
             "on-term-order" => term_order = true,
+            "derived-alias-names" => derived_names = true,
+            "empty-projection" => empty_projection = true,
             _ => return None,
         }
     }
     let mut rails = rails.to_vec();
     let mut loco = loco.to_vec();
+    if empty_projection {
+        match drop_listed_columns(&rails, &loco) {
+            Some(l) => loco = l,
+            None => return Some(false),
+        }
+    }
+    if derived_names {
+        match fold_derived_names(&rails, schema) {
+            Some(r) => rails = r,
+            None => return Some(false),
+        }
+    }
     if cast {
         match strip_result_casts(&loco, schema) {
             (l, n) if n > 0 => loco = l,
@@ -419,6 +488,15 @@ pub fn reason_holds(
     }
     if term_order {
         // Only the order of the top-level `AND` terms of a `WHERE` / `ON` differs (D195, D214).
+        // With `redundant-parentheses` claimed too, a pure-`AND` group that stands as one term
+        // (a scope's `AND (..)` wrapper) is compared flat. A group holding an `OR` stays.
+        if drop_paren {
+            let (r0, l0) = (drop_and_groups(&rails), drop_and_groups(&loco));
+            if reorder_and_terms(&r0, &l0).is_some() {
+                rails = r0;
+                loco = l0;
+            }
+        }
         match reorder_and_terms(&rails, &loco) {
             Some(r) if r != rails => rails = r,
             _ => return Some(false),
@@ -862,6 +940,116 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
     Some((out, n))
 }
 
+/// `empty-projection` (D273): Arel's `SELECT FROM "t" ..` (a select manager with no projection,
+/// which states no columns) against loco-orm's `SELECT "t"."a", .. FROM "t" ..`. Holds only where
+/// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
+/// table Rails reads from; the loco list is then dropped and the rest must be identical.
+fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
+    if !(rails.first().is_some_and(|t| word(t, "SELECT"))
+        && rails.get(1).is_some_and(|t| word(t, "FROM")))
+        || !loco.first().is_some_and(|t| word(t, "SELECT"))
+    {
+        return None;
+    }
+    let source = match rails.get(2) {
+        Some(Tok::Ident(t)) => t,
+        _ => return None,
+    };
+    let from = loco.iter().position(|t| word(t, "FROM"))?;
+    let list = &loco[1..from];
+    if list.is_empty() {
+        return None;
+    }
+    // `"t"."a" , "t"."b"`: every entry a column of the source.
+    for entry in list.split(|t| op(t, ",")) {
+        match entry {
+            [Tok::Ident(t), Tok::Op(dot), Tok::Ident(_)] if dot == "." && t == source => {}
+            _ => return None,
+        }
+    }
+    let mut out = vec![loco[0].clone()];
+    out.extend_from_slice(&loco[from..]);
+    Some(out)
+}
+
+/// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
+/// zomg) foo` bare; loco-orm quotes every name and qualifies the outer column by the derived
+/// table's alias (`SELECT "foo"."name" FROM (SELECT .. FROM "zomg") AS "foo"`). It holds only for
+/// that one shape: a select list of bare names over `( SELECT * FROM <table> ) [AS] <alias>`, the
+/// inner list exactly `*`, the table (bare or quoted) one of the schema's tables, the alias bare.
+/// The bare table and alias become quoted lower-case identifiers and each outer name
+/// `alias.name`; any other shape is `None`. An outer name the table lacks (`lol`) is kept: the
+/// token-for-token comparison with loco-orm's statement decides whether the port selects that name.
+fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
+    if !toks.first().is_some_and(|t| word(t, "SELECT")) {
+        return None;
+    }
+    let from = toks.iter().position(|t| word(t, "FROM"))?;
+    if !toks.get(from + 1).is_some_and(|t| op(t, "(")) {
+        return None;
+    }
+    // The inner select: `( SELECT * FROM <table> )`, no deeper nesting.
+    let close = toks.iter().skip(from + 2).position(|t| op(t, ")")).map(|k| k + from + 2)?;
+    let inner = &toks[from + 2..close];
+    let [Tok::Word(select), Tok::Op(star), Tok::Word(inner_from), table] = inner else {
+        return None;
+    };
+    if select != "SELECT" || star != "*" || inner_from != "FROM" {
+        return None;
+    }
+    let table = match table {
+        Tok::Word(t) | Tok::Ident(t) => t.to_ascii_lowercase(),
+        _ => return None,
+    };
+    schema.columns(&table)?;
+    // `[AS] alias` and nothing after.
+    let mut rest = &toks[close + 1..];
+    let has_as = rest.first().is_some_and(|t| word(t, "AS"));
+    if has_as {
+        rest = &rest[1..];
+    }
+    // The tokenizer reads the name after `AS` as an identifier.
+    let [Tok::Word(alias) | Tok::Ident(alias)] = rest else {
+        return None;
+    };
+    let alias = alias.to_ascii_lowercase();
+    // The outer list: bare names separated by commas, each read from the derived table. The
+    // name need not be a column of the inner table (the database decides); the comparison with
+    // loco-orm's statement, token for token, is what ties it to the port's column.
+    let list = &toks[1..from];
+    if list.is_empty() {
+        return None;
+    }
+    let mut out = vec![Tok::Word("SELECT".into())];
+    for (k, t) in list.iter().enumerate() {
+        match t {
+            Tok::Word(name) if k % 2 == 0 => {
+                out.extend([
+                    Tok::Ident(alias.clone()),
+                    Tok::Op(".".into()),
+                    Tok::Ident(name.to_ascii_lowercase()),
+                ]);
+            }
+            Tok::Op(c) if k % 2 == 1 && c == "," => out.push(t.clone()),
+            _ => return None,
+        }
+    }
+    out.extend([
+        Tok::Word("FROM".into()),
+        Tok::Op("(".into()),
+        Tok::Word("SELECT".into()),
+        Tok::Op("*".into()),
+        Tok::Word("FROM".into()),
+        Tok::Ident(table),
+        Tok::Op(")".into()),
+    ]);
+    if has_as {
+        out.push(Tok::Word("AS".into()));
+    }
+    out.push(Tok::Ident(alias));
+    Some(out)
+}
+
 /// `unqualified-column` (D79): a bare column name in a select list of Rails'
 /// (`SELECT id FROM "users"`) is the column of the one table that select reads,
 /// written as loco-orm qualifies it. It holds only where the name cannot mean
@@ -874,8 +1062,14 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
     let mut k = 0;
     let mut bare = 0;
     while k < toks.len() {
-        if let (Tok::Word(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
-            (&toks[k], toks.get(k + 1), toks.get(k + 2))
+        // The qualifier is a bare word, or the bare lower-case one `tokens()` already folded.
+        let qualifier = match &toks[k] {
+            Tok::Word(t) => Some(t),
+            Tok::Ident(t) if !t.chars().any(char::is_uppercase) => Some(t),
+            _ => None,
+        };
+        if let (Some(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
+            (qualifier, toks.get(k + 1), toks.get(k + 2))
         {
             if dot == "." {
                 let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
@@ -1327,11 +1521,73 @@ mod tests {
         assert!(re("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"));
     }
 
+    /// `on-term-order` with `redundant-parentheses` flattens a pure-`AND` group only.
+    #[test]
+    fn and_groups_flatten_but_or_groups_do_not() {
+        let holds = |r: &str, l: &str| {
+            reason_holds("redundant-parentheses+on-term-order", &tokens(r), &tokens(l), &[], false, S)
+        };
+        assert_eq!(
+            holds("SELECT 1 WHERE y = 2 AND z = 3 AND x = 1", "SELECT 1 WHERE x = 1 AND (y = 2 AND z = 3)"),
+            Some(true)
+        );
+        assert_eq!(
+            holds("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE a = 1 OR (b = 2 AND c = 3)"),
+            Some(false)
+        );
+    }
+
     #[test]
     fn normalises_quotes_case_and_placeholders() {
         let a = tokens("select `users`.`id` from users where id = $1");
         let b = tokens("SELECT  \"users\".\"id\"\nFROM USERS WHERE ID = ?");
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_bare_lower_case_qualifier_is_the_quoted_one() {
+        assert_eq!(tokens("counts.\"user_id\" = 1"), tokens("\"counts\".\"user_id\" = 1"));
+        assert_eq!(tokens("JOIN (SELECT 1) counts ON x"), tokens("JOIN (SELECT 1) \"counts\" ON x"));
+        // PostgreSQL folds `Counts` to `counts`, which is not `"Counts"`.
+        assert_ne!(tokens("Counts.\"user_id\""), tokens("\"Counts\".\"user_id\""));
+        assert_ne!(tokens("COUNTS.\"user_id\""), tokens("\"counts\".\"user_id\""));
+        assert_ne!(tokens("JOIN (SELECT 1) Counts ON x"), tokens("JOIN (SELECT 1) \"Counts\" ON x"));
+        // A reserved word is never folded, in a fold position: `AS limit` is not `AS "limit"`.
+        assert_ne!(tokens("SELECT 1 AS limit"), tokens("SELECT 1 AS \"limit\""));
+        assert_ne!(tokens("JOIN (SELECT 1) order ON x"), tokens("JOIN (SELECT 1) \"order\" ON x"));
+        assert_ne!(tokens("limit.\"id\""), tokens("\"limit\".\"id\""));
+    }
+
+    #[test]
+    fn unqualified_column_keeps_a_quoted_mixed_case_qualifier() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds("unqualified-column", &tokens(r), &tokens(l), &[], false, s)
+        };
+        let l = "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"name\" DESC";
+        assert_eq!(holds(&l.replace("\"users\".\"name\"", "users.name"), l), Some(true));
+        // `"Users".name` is a different table than `users`: not folded.
+        assert_eq!(holds(&l.replace("\"users\".\"name\"", "\"Users\".name"), l), Some(false));
+    }
+
+    #[test]
+    fn empty_projection_drops_only_a_plain_list_of_the_source() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds("empty-projection", &tokens(r), &tokens(l), &[], false, s)
+        };
+        let r = "SELECT FROM \"users\" WHERE \"users\".\"id\" = 1";
+        let l = "SELECT \"users\".\"id\", \"users\".\"name\" FROM \"users\" WHERE \"users\".\"id\" = 1";
+        assert_eq!(holds(r, l), Some(true));
+        // The rest must be identical.
+        assert_eq!(holds(r, &l.replace("= 1", "= 2")), Some(false));
+        // A Rails statement with a list is never rewritten by it.
+        assert_eq!(holds(&r.replace("SELECT FROM", "SELECT \"users\".\"id\" FROM"), l), Some(false));
+        // The list names columns of the source only, and plain columns only.
+        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "\"posts\".\"name\"")), Some(false));
+        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "COUNT(*)")), Some(false));
+        // An empty list on both sides rewrites nothing.
+        assert_eq!(holds(r, r), Some(false));
     }
 
     #[test]
@@ -1576,7 +1832,7 @@ mod tests {
             ]
         );
         assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
-        assert_eq!(names("comments"), ["id", "parent_id", "author_id"]);
+        assert_eq!(names("comments"), ["id", "parent_id", "author_id", "user_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);
         let class = |t: &str, c: &str| {
@@ -1588,6 +1844,41 @@ mod tests {
         assert_eq!(class("products", "price"), Some(TypeClass::Other));
         let ar = Schema::active_record();
         assert!(ar.columns("accounts").is_some_and(|c| c[0].0 == "id"));
+    }
+
+    #[test]
+    fn derived_alias_names_fold_one_shape() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str| {
+            reason_holds(
+                "derived-alias-names+star-vs-columns+explicit-as",
+                &tokens(r),
+                &tokens(l),
+                &[],
+                is_fragment(&tokens(r)),
+                s,
+            )
+        };
+        let l = r#"SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo""#;
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", l), Some(true));
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) AS foo", l), Some(true));
+        // Another alias, another table, a column the table lacks, a join, a WHERE: no.
+        let other_alias = l.replace("\"foo\"", "\"bar\"");
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", &other_alias), Some(false));
+        // A name the table lacks is folded all the same; it must be the port's own name.
+        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", l), Some(false));
+        let nope = l.replace("\"foo\".\"name\"", "\"foo\".\"nope\"");
+        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", &nope), Some(true));
+        // A quoted inner table, and an inner list that is not `*`.
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM \"zomg\") foo", l), Some(true));
+        assert_eq!(holds("SELECT name FROM (SELECT name FROM zomg) foo", l), Some(false));
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM missing) foo", l), Some(false));
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM zomg) foo WHERE name = 1", l),
+            Some(false)
+        );
+        // Nothing bare to fold: the reason does not hold.
+        assert_eq!(holds(l, l), Some(false));
     }
 
     #[test]
@@ -1941,6 +2232,41 @@ fn term_key(term: &[Tok]) -> Vec<Tok> {
         })
         .collect()
 }
+
+/// `toks` without the parentheses of each group that is only `AND` terms: one that follows
+/// `ON`, `WHERE` or `AND`, does not open a subquery (`SELECT`), and holds no `OR` at its own
+/// depth. Any other group stays.
+fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
+    let is = |t: &Tok, w: &str| matches!(t, Tok::Word(x) if x == w);
+    let mut drop = vec![false; toks.len()];
+    let mut open: Vec<(usize, bool, bool)> = Vec::new(); // (index, may drop, saw OR)
+    for (i, t) in toks.iter().enumerate() {
+        match t {
+            Tok::Op(o) if o == "(" => {
+                let after = i > 0
+                    && (is(&toks[i - 1], "ON") || is(&toks[i - 1], "WHERE") || is(&toks[i - 1], "AND"))
+                    && !toks.get(i + 1).is_some_and(|n| is(n, "SELECT"));
+                open.push((i, after, false));
+            }
+            Tok::Op(o) if o == ")" => {
+                if let Some((at, may, or)) = open.pop() {
+                    if may && !or {
+                        drop[at] = true;
+                        drop[i] = true;
+                    }
+                }
+            }
+            t if is(t, "OR") => {
+                if let Some(top) = open.last_mut() {
+                    top.2 = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    toks.iter().zip(&drop).filter(|(_, d)| !**d).map(|(t, _)| t.clone()).collect()
+}
+
 
 /// `rails` with the `AND` terms of each `WHERE` / `ON` put in the order `loco` has them; `None`
 /// unless every condition holds the same terms (literals read as placeholders) in both.

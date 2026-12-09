@@ -708,9 +708,9 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
-decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_overlaps"
@@ -720,9 +720,9 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
-decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand"
@@ -819,8 +819,8 @@ ruby = "test_the to_sql visitor Nodes::Union encloses SELECT statements with par
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
 decision = "D83"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_squashes_parenthesis_on_multiple_union_alls"
@@ -839,8 +839,8 @@ ruby = "test_the to_sql visitor Nodes::UnionAll encloses SELECT statements with 
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "t1f:was:na(R12)"]
 decision = "D83"
+tags = ["t1e:was:port", "t1f:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know_how_to_visit"

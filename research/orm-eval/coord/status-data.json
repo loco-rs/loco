@@ -1,0 +1,690 @@
+{
+ "verify": 104,
+ "asof": "2026-12-09 11:40 UTC",
+ "hist": [
+  [
+   16,
+   258,
+   277
+  ],
+  [
+   17,
+   274,
+   302
+  ],
+  [
+   18,
+   350,
+   368
+  ],
+  [
+   20,
+   400,
+   419
+  ],
+  [
+   21,
+   443,
+   460
+  ],
+  [
+   22,
+   464,
+   481
+  ],
+  [
+   23,
+   508,
+   525
+  ],
+  [
+   24,
+   532,
+   549
+  ],
+  [
+   25,
+   581,
+   null
+  ],
+  [
+   27,
+   582,
+   599
+  ],
+  [
+   29,
+   614,
+   629
+  ],
+  [
+   30,
+   673,
+   688
+  ],
+  [
+   31,
+   692,
+   707
+  ],
+  [
+   32,
+   703,
+   718
+  ],
+  [
+   33,
+   787,
+   804
+  ],
+  [
+   35,
+   1223,
+   1238
+  ],
+  [
+   36,
+   1699,
+   1743
+  ],
+  [
+   37,
+   1963,
+   2008
+  ],
+  [
+   38,
+   2088,
+   2133
+  ],
+  [
+   39,
+   2238,
+   2284
+  ],
+  [
+   40,
+   2307,
+   2353
+  ],
+  [
+   41,
+   2407,
+   2453
+  ],
+  [
+   42,
+   2478,
+   2524
+  ],
+  [
+   43,
+   2518,
+   2564
+  ],
+  [
+   44,
+   2562,
+   2608
+  ],
+  [
+   45,
+   2573,
+   2619
+  ],
+  [
+   46,
+   2637,
+   2686
+  ],
+  [
+   47,
+   2677,
+   2726
+  ],
+  [
+   48,
+   2690,
+   2738
+  ],
+  [
+   49,
+   2744,
+   2791
+  ],
+  [
+   50,
+   2813,
+   2860
+  ],
+  [
+   51,
+   2858,
+   2905
+  ],
+  [
+   52,
+   2909,
+   2958
+  ],
+  [
+   53,
+   2943,
+   2994
+  ],
+  [
+   54,
+   2970,
+   3021
+  ],
+  [
+   55,
+   2984,
+   3035
+  ],
+  [
+   56,
+   3061,
+   3112
+  ],
+  [
+   57,
+   3078,
+   3129
+  ],
+  [
+   58,
+   3277,
+   3328
+  ],
+  [
+   59,
+   3329,
+   3380
+  ],
+  [
+   60,
+   3339,
+   3390
+  ],
+  [
+   61,
+   3486,
+   3557
+  ],
+  [
+   62,
+   3542,
+   3613
+  ],
+  [
+   63,
+   3620,
+   3692
+  ],
+  [
+   64,
+   3697,
+   3836
+  ],
+  [
+   65,
+   3697,
+   3836
+  ],
+  [
+   66,
+   3771,
+   3910
+  ],
+  [
+   67,
+   3883,
+   4038
+  ],
+  [
+   68,
+   3956,
+   4112
+  ],
+  [
+   69,
+   3956,
+   4112
+  ],
+  [
+   70,
+   3956,
+   4112
+  ],
+  [
+   71,
+   4000,
+   4156
+  ],
+  [
+   72,
+   4073,
+   4229
+  ],
+  [
+   73,
+   4082,
+   4238
+  ],
+  [
+   74,
+   4096,
+   4251
+  ],
+  [
+   75,
+   4125,
+   4281
+  ],
+  [
+   76,
+   4144,
+   4300
+  ],
+  [
+   77,
+   4144,
+   4300
+  ],
+  [
+   78,
+   4146,
+   4302
+  ],
+  [
+   79,
+   4158,
+   4315
+  ],
+  [
+   80,
+   4197,
+   4354
+  ],
+  [
+   82,
+   4619,
+   4770
+  ],
+  [
+   83,
+   4625,
+   4776
+  ],
+  [
+   84,
+   4625,
+   4776
+  ],
+  [
+   85,
+   4640,
+   4791
+  ],
+  [
+   86,
+   4655,
+   4806
+  ],
+  [
+   87,
+   4662,
+   4813
+  ],
+  [
+   88,
+   4666,
+   4817
+  ],
+  [
+   89,
+   4671,
+   4822
+  ],
+  [
+   90,
+   4702,
+   4856
+  ],
+  [
+   91,
+   4707,
+   4861
+  ],
+  [
+   92,
+   4711,
+   4865
+  ],
+  [
+   93,
+   4718,
+   4872
+  ],
+  [
+   94,
+   4742,
+   4903
+  ],
+  [
+   95,
+   4745,
+   4906
+  ],
+  [
+   96,
+   4748,
+   4909
+  ],
+  [
+   97,
+   4774,
+   4942
+  ],
+  [
+   98,
+   4786,
+   4954
+  ],
+  [
+   99,
+   4795,
+   4963
+  ],
+  [
+   100,
+   4791,
+   4959
+  ],
+  [
+   101,
+   4796,
+   4964
+  ],
+  [
+   102,
+   4803,
+   4971
+  ],
+  [
+   104,
+   4821,
+   4988
+  ]
+ ],
+ "units": [
+  [
+   "MI",
+   "STI, touch, write SQL",
+   "Done (v80)"
+  ],
+  [
+   "KQ",
+   "Composite keys, query_constraints",
+   "Done (v82)"
+  ],
+  [
+   "MS",
+   "Select fragments, derived tables",
+   "Done (v82)"
+  ],
+  [
+   "EP",
+   "Nested eager loading",
+   "Done (v80)"
+  ],
+  [
+   "HY",
+   "Required belongs_to, result objects",
+   "Done (v80)"
+  ],
+  [
+   "NQ",
+   "In-memory association reads",
+   "Done (v80)"
+  ],
+  [
+   "SC",
+   "Default scopes",
+   "Done (v80)"
+  ],
+  [
+   "VI",
+   "Attributes API, insert/upsert",
+   "Done (v80)"
+  ],
+  [
+   "AW",
+   "Association writes, counters",
+   "Done (v80)"
+  ],
+  [
+   "AT",
+   "Attributes area (582 tests)",
+   "Done (v83)"
+  ],
+  [
+   "BM",
+   "Misc + serialization (543 tests)",
+   "Done (v82)"
+  ],
+  [
+   "TG",
+   "n/a triage (D397)",
+   "Done (v84)"
+  ],
+  [
+   "AG",
+   "Association writes (D392)",
+   "D416 hooks that build children: precheck"
+  ],
+  [
+   "AH",
+   "Association reads (D393)",
+   "D415 parts 1+2: targeted verify running"
+  ],
+  [
+   "QR",
+   "Relation and query (D394)",
+   "D410 merged v100; D419 GREEN (v101 queue); D422 preload planner"
+  ],
+  [
+   "BE",
+   "Base, STI, enum, callbacks (D395)",
+   "D411 ignored-columns verifying"
+  ],
+  [
+   "SR",
+   "Serialization, schema (D396)",
+   "full verify GREEN (v101 queue); D420 table affixes, namespaced STI"
+  ],
+  [
+   "IN",
+   "Instrumentation (D398)",
+   "D417 ports: verify running"
+  ]
+ ],
+ "kpis": [
+  [
+   "1 Arel SQL",
+   "162/162 SQLite, 166/166 Postgres",
+   "met"
+  ],
+  [
+   "2 ActiveRecord",
+   "sqlite 4821/4999 (96.4%); postgres 4988/5162 (96.6%)",
+   "not met"
+  ],
+  [
+   "3 n/a audit",
+   "7/167 disagree (4.2%)",
+   "met"
+  ],
+  [
+   "4 No false passes",
+   "0 of 5,038 still pass when broken",
+   "met"
+  ],
+  [
+   "5 Rejected at compile time",
+   "294/294",
+   "met"
+  ],
+  [
+   "7 Features and guide",
+   "32/33 features, 346/346 guide sections",
+   "not met"
+  ]
+ ],
+ "work": [
+  {
+   "unit": "AT",
+   "now": [
+    "area:attributes"
+   ],
+   "next": []
+  },
+  {
+   "unit": "BM",
+   "now": [
+    "area:misc",
+    "area:serialization"
+   ],
+   "next": []
+  },
+  {
+   "unit": "VI",
+   "now": [
+    "file:attributes",
+    "file:date_time_precision",
+    "file:time_precision"
+   ],
+   "next": [
+    "slug:i18n-messages",
+    "slug:i18n-generate-message-hook"
+   ]
+  },
+  {
+   "unit": "EP",
+   "now": [
+    "slug:eager-load-nested",
+    "slug:eager-load-order-limit"
+   ],
+   "next": [
+    "slug:morph-nested-preload",
+    "slug:preload-loaded-rows",
+    "slug:preload-grouped-statements",
+    "slug:self-join-alias",
+    "slug:habtm-join-alias-name"
+   ]
+  },
+  {
+   "unit": "SC",
+   "now": [
+    "slug:none-to-sql",
+    "slug:blank-args",
+    "slug:reflection-scope-proc",
+    "slug:create-with"
+   ],
+   "next": [
+    "slug:extension-override",
+    "slug:association-scope-includes",
+    "slug:default-scope-lambda-sql",
+    "slug:scope-select"
+   ]
+  },
+  {
+   "unit": "MS",
+   "now": [
+    "slug:partial-select"
+   ],
+   "next": [
+    "slug:select-with-loads",
+    "slug:string-select-alias",
+    "slug:merge-raw-order",
+    "slug:merge-through-scope",
+    "slug:raw-sql-fragment"
+   ]
+  },
+  {
+   "unit": "MI",
+   "now": [
+    "prefix:sti-",
+    "prefix:touch-"
+   ],
+   "next": [
+    "slug:prepared-statement-registry",
+    "slug:in-list-bind-limit",
+    "slug:timestamp-second-pair",
+    "slug:before-committed-all-records",
+    "slug:counter-touch-merge",
+    "slug:recorder-placeholder-options"
+   ]
+  },
+  {
+   "unit": "NQ",
+   "now": [
+    "slug:association-target-memory",
+    "slug:inverse-of-polymorphic"
+   ],
+   "next": [
+    "slug:relation-unloaded-sql",
+    "slug:association-scope",
+    "slug:association-scope-link",
+    "slug:collection-proxy",
+    "slug:marked-for-destruction-flag"
+   ]
+  },
+  {
+   "unit": "HY",
+   "now": [
+    "slug:belongs-to-required-fk",
+    "slug:reflection-runtime-options"
+   ],
+   "next": [
+    "slug:polymorphic-optional-morph",
+    "slug:morph-optional",
+    "slug:belongs-to-default"
+   ]
+  },
+  {
+   "unit": "KQ",
+   "now": [
+    "slug:query-constraints",
+    "slug:unsaved-owner-relation"
+   ],
+   "next": [
+    "slug:composite-key-polymorphic",
+    "slug:has-one-through-many",
+    "slug:composite-key-key-change-cascade",
+    "slug:relation-primary-key-through"
+   ]
+  },
+  {
+   "unit": "AW",
+   "now": [
+    "slug:association-callbacks",
+    "slug:callback-writes",
+    "slug:has-many-counter-live",
+    "slug:counter-cache-size"
+   ],
+   "next": [
+    "slug:callback-chain",
+    "slug:association-callbacks-build",
+    "slug:destroyed-by-association",
+    "slug:restrict-with-error",
+    "slug:replace-failure",
+    "slug:autosave",
+    "slug:association-write-statement-count",
+    "slug:association-writers-memory",
+    "slug:before-hook-write"
+   ]
+  }
+ ]
+}

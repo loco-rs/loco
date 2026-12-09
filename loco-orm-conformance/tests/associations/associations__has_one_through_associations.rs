@@ -9,7 +9,6 @@
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
 //! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
 //! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
@@ -19,6 +18,8 @@ use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
 };
 use loco_orm_conformance::fixtures::{clubs, memberships};
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -306,16 +307,6 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
     check("L364", &by_category);
 }
 
-#[tokio::test]
-async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    // `Cpk::OrderAgreement` belongs to `Cpk::Order` over `(shop_id, id)`, and the book reads it
-    // through a composite foreign key: a relation has one key column.
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
 // ---- through writers (W2, D122) ---------------------------------------------------------------
 // `member.organization = org` is `member.assoc(MemberRow::organization).set(..)`: the join row
 // (`member_details`) is retargeted, so its other columns stay. `assert_difference` and
@@ -509,18 +500,6 @@ async fn associations__has_one_through_associations__test_assigning_association_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
-) {
-    // `new_member.create_club` on a stored member leaves the through record unsaved in Rails
-    // (L58 records `id: nil`); `ThroughOneOf::create` stores the join row, and a built but
-    // unsaved through record has no value in loco-orm.
-    if gap("through-record-unsaved") {
-        return;
-    }
-    unreachable!("known gap: through-record-unsaved");
-}
-
-#[tokio::test]
 async fn associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record(
 ) {
     let cx = Cx::new(FIXTURES).await;
@@ -564,4 +543,101 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
             .unwrap()
             .is_some(),
     );
+}
+
+// ---- unit DT (D235): `includes` that Rails reads through the JOIN ("force fallback") -----------
+//
+// `order: "clubs.name"` names the joined table, so Rails drops the preload for one JOINed
+// statement. The typed spelling is `eager_load` plus an `order_by` on the joined column.
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Na::query()
+            .filter(Na::name.eq("Groucho Marx"))
+            .eager_load(Na::club)
+            .order_by(NaClub::name)
+            .all(&tx),
+    )
+    .await;
+    check("L208", &sql.statements.len());
+    let members = members.unwrap();
+    check("L211", &members.len());
+    check("L212#1", &members[0].club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name)
+            .all(&tx),
+    )
+    .await;
+    check("L216", &sql.statements.len());
+    let members = members.unwrap();
+    check("L219", &members.len());
+    check("L220#1", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::query()
+        .filter(Member::name.eq("Groucho Marx"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    loco_orm_conformance::ar::assoc::t1::Sponsor::new()
+        .club_id(Id::new(clubs::OUTRAGEOUS_CLUB))
+        .sponsorable(groucho.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name.desc())
+            .all(&tx),
+    )
+    .await;
+    check("L225", &sql.statements.len());
+    let members = members.unwrap();
+    check("L228", &members.len());
+    check("L229#1", &members[0].sponsor_club());
+    check("L230", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(1).create(&tx).await.unwrap();
+    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .set(KqBookWithOrderAgreements::order, &order);
+    CrOrderAgreement::new()
+        .id(Id::new(1))
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert_equal(order_agreement, book.order_agreement)`: the has_one reads the first agreement.
+    let held = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L467", &held);
 }

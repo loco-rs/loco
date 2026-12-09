@@ -111,7 +111,7 @@ impl Ser for AnyTopic {
 
 /// A record of a hierarchy, named by its stored class (`SpecialPost`), as Rails' `assert_equal`
 /// records it.
-pub(crate) fn as_class<M: Model>(m: &M) -> Value {
+pub fn as_class<M: Model>(m: &M) -> Value {
     let mut v = crate::ser::record(m);
     if let Some(class) = v["attributes"]["type"].as_str().map(str::to_owned) {
         v["__record"] = Value::String(class);
@@ -238,6 +238,8 @@ post! {
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(taggings: Tagging, as = taggable)]
+    #[has_many(opt_taggings: crate::ar::assoc::ah::AhOptTagging, as = taggable)]
+    #[has_one(opt_tagging: crate::ar::assoc::ah::AhOptTagging, as = taggable)]
     SpecialPost, WhichPost
 }
 

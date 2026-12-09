@@ -1,0 +1,55 @@
+//! `binary_test.rb`. `test_unicode_input_casting` (a number assigned to a string column,
+//! `*_before_type_cast`) is assignment casting (R04).
+use loco_orm_conformance::models::Binary;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn binary__test_mixed_encoding() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `str = "\x80".force_encoding("ASCII-8BIT")`: a byte that is not UTF-8, next to a UTF-8 name.
+    let binary = Binary::new()
+        .name("いただきます！")
+        .data(vec![0x80_u8])
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let binary = Binary::find(binary.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L16", &binary.data);
+    check("L20", &binary.name);
+}
+
+/// The three files of `FIXTURES`, read as bytes (`File.read(..).force_encoding("ASCII-8BIT")`).
+const FILES: [&[u8]; 3] = [
+    include_bytes!("assets/flowers.jpg"),
+    include_bytes!("assets/example.log"),
+    include_bytes!("assets/test.txt"),
+];
+
+#[tokio::test]
+async fn binary__test_load_save() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Binary::query()
+        .all_rows()
+        .delete_all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("delete_all: {e}"));
+    for (n, data) in FILES.iter().enumerate() {
+        // A record is a stored row (SPEC 12 #7): the data assigned and the data after `save!`
+        // are both what `create` answers.
+        let bin = Binary::new()
+            .data(data.to_vec())
+            .create(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("create: {e}"));
+        check(&format!("L32#{n}"), &bin.data);
+        check(&format!("L35#{n}"), &bin.data);
+        let reloaded = Binary::find(bin.id, &tx)
+            .await
+            .unwrap_or_else(|e| panic!("find: {e}"));
+        check(&format!("L37#{n}"), &reloaded.data);
+    }
+}

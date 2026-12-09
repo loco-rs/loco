@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/serialized_attribute_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "serialized_attribute__test_serialize_does_not_eagerly_load_columns"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_serialize_does_not_eagerly_load_columns"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute"
@@ -20,7 +21,8 @@ area = "attributes"
 ruby = "test_serialized_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_on_alias_attribute"
@@ -29,7 +31,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_alias_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R19)"
+decision = "D426"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_with_default"
@@ -38,7 +41,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_with_default"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_on_custom_attribute_with_default"
@@ -47,7 +51,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_custom_attribute_with_default"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_in_base_class"
@@ -56,7 +61,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_in_base_class"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attributes_from_database_on_subclass"
@@ -65,7 +71,8 @@ area = "attributes"
 ruby = "test_serialized_attributes_from_database_on_subclass"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_calling_dup_method"
@@ -74,7 +81,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_calling_dup_method"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_json_attribute_returns_unserialized_value"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_serialized_json_attribute_returns_unserialized_value"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_json_read_legacy_null"
@@ -92,7 +101,8 @@ area = "attributes"
 ruby = "test_json_read_legacy_null"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_json_read_db_null"
@@ -101,7 +111,8 @@ area = "attributes"
 ruby = "test_json_read_db_null"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_json_type_hash_default_value"
@@ -110,7 +121,8 @@ area = "attributes"
 ruby = "test_json_type_hash_default_value"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_json_symbolize_names_returns_symbolized_names"
@@ -119,7 +131,8 @@ area = "attributes"
 ruby = "test_json_symbolize_names_returns_symbolized_names"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_declared_in_subclass"
@@ -128,7 +141,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_declared_in_subclass"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_time_attribute"
@@ -137,7 +151,8 @@ area = "attributes"
 ruby = "test_serialized_time_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_string_attribute"
@@ -146,7 +161,8 @@ area = "attributes"
 ruby = "test_serialized_string_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_class_attribute"
@@ -155,7 +171,8 @@ area = "attributes"
 ruby = "test_serialized_class_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_class_does_not_become_frozen"
@@ -164,7 +181,8 @@ area = "attributes"
 ruby = "test_serialized_class_does_not_become_frozen"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_nil_serialized_attribute_without_class_constraint"
@@ -173,7 +191,8 @@ area = "attributes"
 ruby = "test_nil_serialized_attribute_without_class_constraint"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_nil_not_serialized_without_class_constraint"
@@ -182,7 +201,8 @@ area = "attributes"
 ruby = "test_nil_not_serialized_without_class_constraint"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_nil_not_serialized_with_class_constraint"
@@ -191,7 +211,8 @@ area = "attributes"
 ruby = "test_nil_not_serialized_with_class_constraint"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type"
@@ -200,7 +221,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_should_raise_exception_on_serialized_attribute_with_type_mismatch"
@@ -209,7 +231,8 @@ area = "attributes"
 ruby = "test_should_raise_exception_on_serialized_attribute_with_type_mismatch"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_with_class_constraint"
@@ -218,7 +241,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_with_class_constraint"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_where_by_serialized_attribute_with_array"
@@ -227,7 +251,8 @@ area = "attributes"
 ruby = "test_where_by_serialized_attribute_with_array"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_where_by_serialized_attribute_with_hash"
@@ -236,7 +261,8 @@ area = "attributes"
 ruby = "test_where_by_serialized_attribute_with_hash"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_where_by_serialized_attribute_with_hash_in_array"
@@ -245,7 +271,8 @@ area = "attributes"
 ruby = "test_where_by_serialized_attribute_with_hash_in_array"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_serialized_default_class"
@@ -254,7 +281,8 @@ area = "attributes"
 ruby = "test_serialized_default_class"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_no_default_class_for_object"
@@ -263,7 +291,8 @@ area = "attributes"
 ruby = "test_serialized_no_default_class_for_object"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_boolean_value_true"
@@ -272,7 +301,8 @@ area = "attributes"
 ruby = "test_serialized_boolean_value_true"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_boolean_value_false"
@@ -281,7 +311,8 @@ area = "attributes"
 ruby = "test_serialized_boolean_value_false"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialize_with_coder"
@@ -290,7 +321,8 @@ area = "attributes"
 ruby = "test_serialize_with_coder"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialized_attribute__test_serialize_attribute_via_select_method_when_time_zone_available"
@@ -299,7 +331,8 @@ area = "attributes"
 ruby = "test_serialize_attribute_via_select_method_when_time_zone_available"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_integer_column"
@@ -308,7 +341,8 @@ area = "attributes"
 ruby = "test_serialize_attribute_can_be_serialized_in_an_integer_column"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_regression_serialized_default_on_text_column_with_null_false"
@@ -317,7 +351,8 @@ area = "attributes"
 ruby = "test_regression_serialized_default_on_text_column_with_null_false"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_unexpected_serialized_type"
@@ -326,7 +361,8 @@ area = "attributes"
 ruby = "test_unexpected_serialized_type"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_column_should_unserialize_after_update_column"
@@ -335,7 +371,8 @@ area = "attributes"
 ruby = "test_serialized_column_should_unserialize_after_update_column"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_column_should_unserialize_after_update_attribute"
@@ -344,7 +381,8 @@ area = "attributes"
 ruby = "test_serialized_column_should_unserialize_after_update_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_nil_is_not_changed_when_serialized_with_a_class"
@@ -353,7 +391,8 @@ area = "attributes"
 ruby = "test_nil_is_not_changed_when_serialized_with_a_class"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported"
@@ -362,7 +401,9 @@ area = "attributes"
 ruby = "test_classes_without_no_arg_constructors_are_not_supported"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:no-arg-constructor"]
 
 [[test]]
 id = "serialized_attribute__test_newly_emptied_serialized_hash_is_changed"
@@ -371,7 +412,8 @@ area = "attributes"
 ruby = "test_newly_emptied_serialized_hash_is_changed"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_is_not_changed_when_stored_blob"
@@ -380,7 +422,8 @@ area = "attributes"
 ruby = "test_is_not_changed_when_stored_blob"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_is_not_changed_when_stored_in_blob_frozen_payload"
@@ -389,7 +432,8 @@ area = "attributes"
 ruby = "test_is_not_changed_when_stored_in_blob_frozen_payload"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil"
@@ -398,7 +442,8 @@ area = "attributes"
 ruby = "test_values_cast_from_nil_are_persisted_as_nil"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes"
@@ -407,7 +452,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_can_be_defined_in_abstract_classes"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D395"
 
 [[test]]
 id = "serialized_attribute__test_nil_is_always_persisted_as_null"
@@ -416,7 +462,8 @@ area = "attributes"
 ruby = "test_nil_is_always_persisted_as_null"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_decorated_type_with_type_for_attribute"
@@ -425,7 +472,8 @@ area = "attributes"
 ruby = "test_decorated_type_with_type_for_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_decorated_type_with_decorator_block"
@@ -434,7 +482,8 @@ area = "attributes"
 ruby = "test_decorated_type_with_decorator_block"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_mutation_detection_does_not_double_serialize"
@@ -443,7 +492,8 @@ area = "attributes"
 ruby = "test_mutation_detection_does_not_double_serialize"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_works_under_concurrent_initial_access"
@@ -452,7 +502,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_works_under_concurrent_initial_access"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_2"
@@ -461,7 +512,8 @@ area = "attributes"
 ruby = "test_serialized_attribute"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_on_custom_attribute_with_default_2"
@@ -470,7 +522,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_custom_attribute_with_default"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_nil_is_always_persisted_as_null_2"
@@ -479,7 +532,8 @@ area = "attributes"
 ruby = "test_nil_is_always_persisted_as_null"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_with_default_2"
@@ -488,7 +542,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_with_default"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attributes_from_database_on_subclass_2"
@@ -497,7 +552,8 @@ area = "attributes"
 ruby = "test_serialized_attributes_from_database_on_subclass"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_on_alias_attribute_2"
@@ -506,7 +562,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_alias_attribute"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_unexpected_serialized_type_2"
@@ -515,7 +572,8 @@ area = "attributes"
 ruby = "test_unexpected_serialized_type"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialize_attribute_via_select_method_when_time_zone_available_2"
@@ -524,7 +582,8 @@ area = "attributes"
 ruby = "test_serialize_attribute_via_select_method_when_time_zone_available"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_should_raise_exception_on_serialized_attribute_with_type_mismatch_2"
@@ -533,7 +592,8 @@ area = "attributes"
 ruby = "test_should_raise_exception_on_serialized_attribute_with_type_mismatch"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_serialized_time_attribute_2"
@@ -542,7 +602,9 @@ area = "attributes"
 ruby = "test_serialized_time_attribute"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
+tags = ["oracle:skip"]
 
 [[test]]
 id = "serialized_attribute__test_supports_permitted_classes_for_default_column_serializer"
@@ -551,7 +613,8 @@ area = "attributes"
 ruby = "test_supports_permitted_classes_for_default_column_serializer"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_changed_in_place_compare_serialized_representation"
@@ -560,7 +623,8 @@ area = "attributes"
 ruby = "test_changed_in_place_compare_serialized_representation"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D254"
 
 [[test]]
 id = "serialized_attribute__test_changed_in_place_compare_deserialized_representation_when_comparable_is_set"
@@ -569,4 +633,5 @@ area = "attributes"
 ruby = "test_changed_in_place_compare_deserialized_representation_when_comparable_is_set"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"

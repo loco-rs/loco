@@ -199,6 +199,7 @@ ruby = "test_associated_with_composite_primary_key"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__where_chain__test_missing_with_association"
@@ -368,6 +369,7 @@ ruby = "test_missing_with_composite_primary_key"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__where_chain__test_not_inverts_where_clause"

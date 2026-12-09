@@ -131,6 +131,7 @@ ruby = "test_change_column_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -141,6 +142,7 @@ ruby = "test_change_table_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -327,7 +329,7 @@ area = "migrations"
 ruby = "test_disable_extension_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 tags = ["g2:was:na(R16)"]
 
 [[test]]

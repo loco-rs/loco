@@ -1298,9 +1298,9 @@ area = "querying"
 ruby = "test_async_pluck_none_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "calculations__test_pluck_with_empty_in"
@@ -1412,8 +1412,8 @@ area = "querying"
 ruby = "test_pluck_with_serialization"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(serialized-json)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1587,9 +1587,9 @@ area = "querying"
 ruby = "test_ids_async_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "calculations__test_ids_with_contradicting_scope"
@@ -2148,8 +2148,9 @@ area = "querying"
 ruby = "test_minimum_and_maximum_on_tz_aware_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(time-zone-aware)"
-tags = ["spec-gap:12.20"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]
 id = "calculations__test_select_avg_with_group_by_as_virtual_attribute_with_sql"

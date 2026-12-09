@@ -87,3 +87,171 @@ async fn relation__select__test_reselect_with_one_level_hash_argument() {
         .reselect((Post::title, Post::title.as_(TitleAs::post_title)));
     check("L139", &q.to_sql_inline(tx.dialect()));
 }
+
+// ---- the hash argument and the extra select (unit HY, D242) -----------------------------------
+//
+// `select("UPPER(title)" => :title, posts: { title: :post_title })` names each entry of the list: a
+// typed entry is `expr.as_(Shape::name)`, and the row is the tuple of the entries.
+
+use loco_orm::sql::upper;
+use loco_orm_conformance::ar::assoc::hy::{CommentsWithExtend, HyFew, HyReserved, HySel, HyTwo};
+
+#[tokio::test]
+async fn relation__select__test_select_with_hash_argument() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.select("UPPER(title)" => :title, posts: { title: :post_title }).first`.
+    let row = Post::query()
+        .order_by(Post::id.asc())
+        .select((
+            upper(Post::title).as_(HySel::title),
+            Post::title.as_(HySel::post_title),
+        ))
+        .first(&tx)
+        .await;
+    let row = row.unwrap();
+    check("L30", &row.as_ref().map(|r| r.0.clone()));
+    check("L31", &row.as_ref().map(|r| r.1.clone()));
+}
+
+#[tokio::test]
+async fn relation__select__test_select_with_reserved_words_aliases() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.select("UPPER(title)" => :from, title: :group).first`: `from` and `group` are names
+    // the statement quotes.
+    let row = Post::query()
+        .order_by(Post::id.asc())
+        .select((
+            upper(Post::title).as_(HyReserved::from_),
+            Post::title.as_(HyReserved::group_),
+        ))
+        .first(&tx)
+        .await;
+    let row = row.unwrap();
+    check("L37", &row.as_ref().map(|r| r.0.clone()));
+    check("L38", &row.as_ref().map(|r| r.1.clone()));
+}
+
+#[tokio::test]
+async fn relation__select__test_select_with_one_level_hash_argument() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.select("UPPER(title)" => :title, title: :post_title).first`: the column of the model
+    // itself, without the table key.
+    let row = Post::query()
+        .order_by(Post::id.asc())
+        .select((
+            Post::title.as_(HySel::post_title),
+            upper(Post::title).as_(HySel::title),
+        ))
+        .first(&tx)
+        .await;
+    let row = row.unwrap();
+    check("L44", &row.as_ref().map(|r| r.1.clone()));
+    check("L45", &row.as_ref().map(|r| r.0.clone()));
+}
+
+#[tokio::test]
+async fn relation__select__test_select_with_hash_argument_with_few_tables() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.joins(:comments).select(:title, posts: { title: :post_title },
+    //  comments: { body: :comment_body }).take`.
+    let row = Post::query()
+        .join(Post::comments)
+        .order_by((Post::id.asc(), Comment::id.asc()))
+        .select((
+            Post::title,
+            Post::title.as_(HyFew::post_title),
+            Comment::body.as_(HyFew::comment_body),
+        ))
+        .first(&tx)
+        .await;
+    let row = row.unwrap();
+    check("L113", &row.as_ref().map(|r| r.1.clone()));
+    check("L114", &row.as_ref().map(|r| r.2.clone()));
+    check("L115", &row.as_ref().map(|r| r.0.clone()));
+}
+
+#[tokio::test]
+async fn relation__select__test_select_with_hash_and_table_alias() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.joins(:comments, :comments_with_extend).select(:title, posts: { title: :post_title },
+    //  comments: { body: :comment_body }, comments_with_extend: { body: :comment_body_2 }).take`:
+    // the second read of `comments` is an alias type.
+    // `take` has no order: the recorded pair is the database's first join row (SQLite pairs the
+    // first comment with the second, PostgreSQL with itself), so the order says which.
+    let second = match tx.dialect() {
+        loco_orm::Dialect::Postgres => CommentsWithExtend::col(Comment::id).asc(),
+        _ => CommentsWithExtend::col(Comment::id).desc(),
+    };
+    let row = Post::query()
+        .join(Post::comments)
+        .join_alias::<CommentsWithExtend, _, _>(Post::comments)
+        .order_by((Post::id.asc(), Comment::id.asc(), second))
+        .select((
+            Post::title,
+            Post::title.as_(HyTwo::post_title),
+            Comment::body.as_(HyTwo::comment_body),
+            CommentsWithExtend::col(Comment::body).as_(HyTwo::comment_body_2),
+        ))
+        .first(&tx)
+        .await;
+    let row = row.unwrap();
+    check("L90", &row.as_ref().map(|r| r.1.clone()));
+    check("L91", &row.as_ref().map(|r| r.2.clone()));
+    check("L92", &row.as_ref().map(|r| r.3.clone()));
+}
+
+#[tokio::test]
+async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
+    // `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)` read as `Post` records, each
+    // with the extra attribute `foo`: a typed `select` projects values and carries no loads, and a
+    // record cannot hold a column its struct does not declare.
+    if gap("select-with-loads") {
+        return;
+    }
+    unreachable!("known gap: select-with-loads");
+}
+
+/// `Post` with `enumerate_columns_in_select_statements = true` (`#[model(enumerate_columns)]`).
+#[model(table = "posts", enumerate_columns)]
+pub struct EnumeratedPost {
+    pub id: Id<EnumeratedPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+
+#[tokio::test]
+async fn relation__select__test_enumerate_columns_in_select_statements() {
+    // `Post.enumerate_columns_in_select_statements = true; sql = Post.all.to_sql`, then
+    // `assert_includes sql, column_name` for each of `Post.column_names`. `to_sql` writes
+    // `"posts".*` unless the model is `#[model(enumerate_columns)]` (`EnumeratedPost`).
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let sql = EnumeratedPost::query().to_sql_inline(tx.dialect()).unwrap();
+    for (i, column) in EnumeratedPost::COLUMNS.iter().enumerate() {
+        let pattern = format!("\"posts\"\\.\"{}\"", column.name);
+        loco_orm_conformance::oracle::check_match(&format!("L200#{i}"), &sql, &pattern);
+    }
+}

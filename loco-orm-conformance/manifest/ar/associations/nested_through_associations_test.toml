@@ -194,6 +194,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_and_belongs_to_many_source_reflection_preload"
 src = "associations/nested_through_associations_test.rb:233"
@@ -204,6 +205,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_and_belongs_to_many_source_reflection_preload_via_joins"
 src = "associations/nested_through_associations_test.rb:242"
@@ -214,6 +216,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_and_belongs_to_many_with_has_many_source_reflection"
 src = "associations/nested_through_associations_test.rb:255"
@@ -224,6 +227,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_and_belongs_to_many_with_has_many_source_reflection_preload"
 src = "associations/nested_through_associations_test.rb:261"
@@ -234,6 +238,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_and_belongs_to_many_with_has_many_source_reflection_preload_via_joins"
 src = "associations/nested_through_associations_test.rb:271"
@@ -244,6 +249,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_habtm_source_reflection"
 src = "associations/nested_through_associations_test.rb:284"
@@ -254,6 +260,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_habtm_source_reflection_preload"
 src = "associations/nested_through_associations_test.rb:290"
@@ -264,6 +271,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_habtm_source_reflection_preload_via_joins"
 src = "associations/nested_through_associations_test.rb:299"
@@ -274,6 +282,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_belongs_to_source_reflection"
 src = "associations/nested_through_associations_test.rb:312"
@@ -469,7 +478,7 @@ ruby = "test_has_many_through_with_sti_on_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D393"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -480,7 +489,7 @@ ruby = "test_has_many_through_with_sti_on_nested_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D393"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -520,7 +529,7 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations_preload"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -530,7 +539,7 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations_preload_via_joins"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -550,7 +559,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations_preload"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -560,7 +570,8 @@ area = "associations"
 ruby = "test_through_association_preload_doesnt_reset_source_association_if_already_preloaded"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -570,7 +581,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -590,9 +602,9 @@ area = "associations"
 ruby = "test_nested_has_many_through_should_not_be_autosaved"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "au:was:deferred(autosave)", "was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_polymorphic_has_many_through_when_through_association_has_not_loaded"

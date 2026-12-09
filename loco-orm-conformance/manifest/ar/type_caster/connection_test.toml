@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type_caster/connection_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type_caster__connection__test_type_for_attribute_is_not_aware_of_custom_types"
@@ -11,4 +11,5 @@ area = "attributes"
 ruby = "test_#type_for_attribute_is_not_aware_of_custom_types"
 class = "ActiveRecord::TypeCaster::ConnectionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
+decision = "D254"

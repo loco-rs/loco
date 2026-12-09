@@ -1,0 +1,34 @@
+error[E0277]: the trait bound `&str: loco_orm::expr::Assign<topic::content, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/attributes_serialized_attribute__test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type.rs:16:39
+   |
+16 |     let _topic = Topic::new().content("string");
+   |                               ------- ^^^^^^^^ the trait `loco_orm::expr::Value<topic::content, loco_orm::Json<std::collections::BTreeMap<String, String>>>` is not implemented for `&str`
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+help: the trait `Value<topic::content, loco_orm::Json<std::collections::BTreeMap<String, String>>>` is not implemented for `&str`
+      but trait `Value<topic::content, String>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X> Value<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = help: for that trait implementation, expected `String`, found `loco_orm::Json<std::collections::BTreeMap<String, String>>`
+   = note: required for `&str` to implement `loco_orm::expr::Assign<topic::content, loco_orm::expr::Plain>`
+note: required by a bound in `NewTopic::<State>::content`
+  --> tests/ui/attributes_serialized_attribute__test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type.rs:9:1
+   |
+ 9 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewTopic::<State>::content`
+...
+12 |     pub content: Option<Json<BTreeMap<String, String>>>,
+   |         ------- required by a bound in this associated function
+   = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

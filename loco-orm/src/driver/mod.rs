@@ -177,6 +177,44 @@ impl Pool {
         }
     }
 
+    /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
+    /// `payload[:lock_wait]`, D235). Only the statement-event path asks for it.
+    pub(crate) async fn fetch_waited(
+        &self,
+        statement: Statement,
+    ) -> Result<(Vec<Row>, Duration)> {
+        let started = std::time::Instant::now();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let waited = started.elapsed();
+                Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let waited = started.elapsed();
+                Ok((postgres::fetch(&mut *conn, statement).await?, waited))
+            }
+        }
+    }
+
+    pub(crate) async fn fetch_first(&self, statement: Statement) -> Result<Option<Row>> {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => postgres::fetch_first(pool, statement).await,
+        }
+    }
+
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
@@ -230,6 +268,34 @@ impl Pool {
             Self::Sqlite(pool) => pool.close().await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, _) => pool.close().await,
+        }
+    }
+
+    /// Empty the statement cache of every idle connection (Rails `clear_cache!`); a
+    /// connection in use keeps its statements until it is next cleared.
+    pub(crate) async fn clear_statements(&self) {
+        use sqlx::Connection as _;
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut held = Vec::new();
+                while let Some(conn) = pool.try_acquire() {
+                    held.push(conn);
+                }
+                for conn in &mut held {
+                    conn.clear_cached_statements().await.ok();
+                }
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let mut held = Vec::new();
+                while let Some(conn) = pool.try_acquire() {
+                    held.push(conn);
+                }
+                for conn in &mut held {
+                    conn.clear_cached_statements().await.ok();
+                }
+            }
         }
     }
 
@@ -418,8 +484,20 @@ where
             code: None,
             message: format!("copy task failed: {e}"),
             dialect: Dialect::Postgres,
+            statement: None,
         })
     })
+}
+
+/// Record `sql` on a database error: Rails' `StatementInvalid#sql`.
+pub(crate) fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
+    match error {
+        Error::Database(mut e) => {
+            e.statement = Some(std::sync::Arc::clone(sql));
+            Error::Database(e)
+        }
+        other => other,
+    }
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
@@ -503,6 +581,7 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
             code: None,
             message: other.to_string(),
             dialect,
+            statement: None,
         }),
     }
 }
@@ -543,6 +622,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         code,
         message,
         dialect,
+        statement: None,
     }))
 }
 
@@ -634,6 +714,17 @@ getters! {
 }
 
 impl Row {
+    /// The value at `index` as a [`Bind`] of the type the column holds: a key read without a
+    /// model (`disable_joins`, D231). `None` for NULL.
+    pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_key(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_key(row, index),
+        }
+    }
+
     /// Number of columns.
     pub fn len(&self) -> usize {
         use sqlx::Row as _;
@@ -648,6 +739,18 @@ impl Row {
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The column names, in order.
+    #[doc(hidden)]
+    pub fn column_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+        }
     }
 }
 

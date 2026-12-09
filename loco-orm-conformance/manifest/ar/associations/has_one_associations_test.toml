@@ -133,7 +133,7 @@ ruby = "test_nullify_on_polymorphic_association"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D122"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -144,7 +144,7 @@ ruby = "test_replacing_a_polymorphic_has_one_nullifies_the_type_column"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D122"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -279,7 +279,7 @@ ruby = "test_restrict_with_error"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D392"
 tags = ["t1e:was:port", "hb:was:deferred(restrict-with-error)"]
 
 [[test]]
@@ -377,9 +377,9 @@ area = "associations"
 ruby = "test_build_and_create_should_not_happen_within_scope"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R10)", "d217:was:deferred(create-with)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R10)", "d217:was:deferred(create-with)", "was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_association"
@@ -589,9 +589,9 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_respects_hash_condition"
@@ -785,9 +785,9 @@ area = "associations"
 ruby = "test_has_one_autosave_with_primary_key_manually_set"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_loading_for_new_record"
@@ -837,6 +837,7 @@ ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D395"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -846,8 +847,9 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D433"
+tags = ["t1e:was:port", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
@@ -856,8 +858,9 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(autosave)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["t1e:was:port", "t1f:was:deferred(autosave)", "was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_update"
@@ -936,8 +939,7 @@ ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_parent_de
 class = "HasOneAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D61"
-tags = ["was:na(R14)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
@@ -947,8 +949,7 @@ ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
 class = "HasOneAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D61"
-tags = ["was:na(R14)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_one_associations__test_dependency_should_halt_parent_destruction"
@@ -979,8 +980,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -989,8 +991,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__has_one_associations__test_async_load_has_one"
@@ -999,9 +1002,9 @@ area = "associations"
 ruby = "test_async_load_has_one"
 class = "AsyncHasOneAssociationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R01)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "associations__has_one_associations__test_association"

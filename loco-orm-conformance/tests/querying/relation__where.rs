@@ -2,8 +2,10 @@
 //! the text of the typed spelling with `Query::to_sql_inline` (literals written in place).
 
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
+use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::models::CpkBook;
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::sql::Sql;
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -573,13 +575,6 @@ mod rows {
     }
 }
 
-/// The rows over a composite foreign key (`belongs_to :order, foreign_key: [:shop_id, :order_id]`)
-/// (GAPS-PP `composite-key-relations`).
-fn cpk_gap() -> bool {
-    known_gap(OracleDialect::Sqlite, "composite-key-relations")
-        || known_gap(OracleDialect::Postgres, "composite-key-relations")
-}
-
 /// `Cpk::Book.create!(id: [a, b])`.
 async fn book(tx: &(impl Executor + loco_orm::Primary), key: (i32, i32), title: Option<&str>) -> CpkBook {
     let new = CpkBook::new().author_id(key.0).id(key.1);
@@ -650,29 +645,101 @@ async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combin
 
 #[tokio::test]
 async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_combined() {
-    if cpk_gap() {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `order = Cpk::Order.create!(id: [1, 2])`; `order.books.create!(id: [3, 4])`.
+    let order = KqOrder::new()
+        .shop_id(Some(1))
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
+    order
+        .assoc(KqOrder::books)
+        .create(KqBook::new().author_id(3).id(4), &tx)
+        .await
+        .unwrap();
+    // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
+    let tuple = || (KqBook::shop_id, KqBook::order_id).in_list([(1, 2)]);
+    // `Cpk::Book.where([:shop_id, :order_id] => [[1, 2]], order: order)`.
+    let (rows, sql) = capture(
+        order
+            .related(KqOrder::books)
+            .filter(tuple())
+            .all(&tx),
+    )
+    .await;
+    check("L146", &relation("Cpk::Book", &rows));
+    check_sql("L146", &sql);
+    // The same with the arguments reversed.
+    let (rows, sql) = capture(
+        KqBook::filter(tuple())
+            .filter(KqBook::shop_id.eq(1))
+            .filter(KqBook::order_id.eq(2_i64))
+            .all(&tx),
+    )
+    .await;
+    check("L147", &relation("Cpk::Book", &rows));
+    check_sql("L147", &sql);
 }
 
 #[tokio::test]
 async fn relation__where__test_with_tuple_syntax_and_large_values_list() {
     // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL the recorded value is the
-    // `to_sql` text of 1500 alternated keys. A harness limit, not an ORM one: `check` compares text
-    // literally and has no equivalence path (GAPS-PP `composite-key-large-to-sql`).
-    if rails_skipped()
-        || known_gap(OracleDialect::Sqlite, "composite-key-large-to-sql")
-        || known_gap(OracleDialect::Postgres, "composite-key-large-to-sql")
-    {
+    // `to_sql` text of 1500 alternated keys. The port renders the same query with `to_sql_inline` and
+    // compares it through the equivalence-aware text path (`check_relation_sql`).
+    if rails_skipped() {
         return;
     }
+    let cx = Cx::new(&[]).await;
+    let keys: Vec<(i32, i32)> = (0..1500).map(|_| (1, 2)).collect();
+    let text = CpkBook::query()
+        .filter_keys(keys)
+        .to_sql_inline(cx.db().dialect())
+        .unwrap_or_else(|e| panic!("to_sql_inline: {e}"));
+    let sql = Sql {
+        statements: vec![text],
+        binds: vec![Vec::new()],
+    };
+    check_relation_sql("L154", &sql);
 }
 
 #[tokio::test]
 async fn relation__where__test_where_with_nil_cpk_association() {
-    if cpk_gap() {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `order = Cpk::Order.create!(id: [1, 2])`; `book = order.books.create!(id: [3, 4])`.
+    let order = KqOrder::new()
+        .shop_id(Some(1))
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = order
+        .assoc(KqOrder::books)
+        .create(KqBook::new().author_id(3).id(4), &tx)
+        .await
+        .unwrap();
+    // `assert_includes Cpk::Book.where(order: order), book`.
+    let (rows, sql) = capture(order.related(KqOrder::books).all(&tx)).await;
+    check_relation_sql("L175", &sql);
+    check("L175/1:assert", &rows.map(|rows| rows.contains(&book)));
+    // `book.update!(order: nil)`, then `assert_includes Cpk::Book.where(order: nil), book`.
+    let book = book
+        .change()
+        .order_id(None)
+        .shop_id(None)
+        .update(&tx)
+        .await
+        .unwrap();
+    let (rows, sql) = capture(
+        KqBook::filter(KqBook::shop_id.is_null())
+            .filter(KqBook::order_id.is_null())
+            .all(&tx),
+    )
+    .await;
+    check_relation_sql("L178", &sql);
+    check("L178/1:assert", &rows.map(|rows| rows.contains(&book)));
 }
 
 #[tokio::test]

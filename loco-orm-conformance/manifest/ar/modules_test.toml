@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/modules_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "modules__test_module_spanning_associations"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_module_spanning_associations"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_module_spanning_has_and_belongs_to_many_associations"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_module_spanning_has_and_belongs_to_many_associations"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_associations_spanning_cross_modules"
@@ -29,7 +31,9 @@ area = "misc"
 ruby = "test_associations_spanning_cross_modules"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:association-target-class"]
 
 [[test]]
 id = "modules__test_find_account_and_include_company"
@@ -38,7 +42,8 @@ area = "misc"
 ruby = "test_find_account_and_include_company"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_table_name"
@@ -47,7 +52,8 @@ area = "misc"
 ruby = "test_table_name"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_assign_ids"
@@ -56,7 +62,8 @@ area = "misc"
 ruby = "test_assign_ids"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_eager_loading_in_modules"
@@ -65,7 +72,8 @@ area = "misc"
 ruby = "test_eager_loading_in_modules"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_module_table_name_prefix"
@@ -74,7 +82,8 @@ area = "misc"
 ruby = "test_module_table_name_prefix"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_module_table_name_prefix_with_global_prefix"
@@ -83,7 +92,8 @@ area = "misc"
 ruby = "test_module_table_name_prefix_with_global_prefix"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_module_table_name_suffix"
@@ -92,7 +102,8 @@ area = "misc"
 ruby = "test_module_table_name_suffix"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_module_table_name_suffix_with_global_suffix"
@@ -101,7 +112,8 @@ area = "misc"
 ruby = "test_module_table_name_suffix_with_global_suffix"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_compute_type_can_infer_class_name_of_sibling_inside_module"
@@ -110,7 +122,8 @@ area = "misc"
 ruby = "test_compute_type_can_infer_class_name_of_sibling_inside_module"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "modules__test_nested_models_should_not_raise_exception_when_using_delete_all_dependency_on_association"
@@ -119,7 +132,8 @@ area = "misc"
 ruby = "test_nested_models_should_not_raise_exception_when_using_delete_all_dependency_on_association"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "modules__test_nested_models_should_not_raise_exception_when_using_nullify_dependency_on_association"
@@ -128,4 +142,5 @@ area = "misc"
 ruby = "test_nested_models_should_not_raise_exception_when_using_nullify_dependency_on_association"
 class = "ModulesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"

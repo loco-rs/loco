@@ -74,6 +74,14 @@ async fn numbers() -> Mig {
 }
 
 #[tokio::test]
+async fn defaults__test_default_positive_integer() {
+    let m = numbers().await;
+    let text = default_of(&m, "default_numbers", "positive_integer").await;
+    check("L44", &text.as_deref().and_then(|t| t.parse::<i32>().ok()));
+    check("L45", &text);
+}
+
+#[tokio::test]
 async fn defaults__test_default_negative_integer() {
     let m = numbers().await;
     let text = default_of(&m, "default_numbers", "negative_integer").await;

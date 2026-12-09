@@ -1,0 +1,98 @@
+error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+  --> tests/ui/at_serialized_no_default.rs:14:25
+   |
+14 |     pub content: Option<Serialized<NoDefault>>,
+   |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+   |
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
+  --> src/serialized.rs
+   |
+   | / impl<T> SqlType for Serialized<T>
+   | | where
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
+   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+note: required by a bound in `loco_orm::Column::Type`
+  --> src/model.rs
+   |
+   |     type Type: SqlType;
+   |                ^^^^^^^ required by this bound in `Column::Type`
+help: consider annotating `NoDefault` with `#[derive(Default)]`
+   |
+ 7 + #[derive(Default)]
+ 8 | pub struct NoDefault {
+   |
+
+error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+  --> tests/ui/at_serialized_no_default.rs:14:25
+   |
+14 |     pub content: Option<Serialized<NoDefault>>,
+   |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+   |
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
+  --> src/serialized.rs
+   |
+   | / impl<T> SqlType for Serialized<T>
+   | | where
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
+   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+help: consider annotating `NoDefault` with `#[derive(Default)]`
+   |
+ 7 + #[derive(Default)]
+ 8 | pub struct NoDefault {
+   |
+
+error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+  --> tests/ui/at_serialized_no_default.rs:14:25
+   |
+14 |     pub content: Option<Serialized<NoDefault>>,
+   |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+   |
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
+  --> src/serialized.rs
+   |
+   | / impl<T> SqlType for Serialized<T>
+   | | where
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
+   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+note: required by a bound in `loco_orm::types::decode_nullable`
+  --> src/types.rs
+   |
+   | pub fn decode_nullable<T: SqlType>(
+   |                           ^^^^^^^ required by this bound in `decode_nullable`
+help: consider annotating `NoDefault` with `#[derive(Default)]`
+   |
+ 7 + #[derive(Default)]
+ 8 | pub struct NoDefault {
+   |
+
+error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+  --> tests/ui/at_serialized_no_default.rs:11:1
+   |
+11 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+   |
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
+  --> src/serialized.rs
+   |
+   | / impl<T> SqlType for Serialized<T>
+   | | where
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
+   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `NoDefault` with `#[derive(Default)]`
+   |
+ 7 + #[derive(Default)]
+ 8 | pub struct NoDefault {
+   |

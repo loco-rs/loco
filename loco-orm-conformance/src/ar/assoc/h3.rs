@@ -94,7 +94,7 @@ crate::ser_model!(HTreasure);
 #[model(table = "price_estimates")]
 pub struct HPriceEstimate {
     pub id: Id<HPriceEstimate>,
-    #[morph_to(HTreasure)]
+    #[morph_to(HTreasure = "Treasure")]
     pub estimate_of: HEstimateOf,
     pub price: Option<i32>,
     pub currency: Option<String>,

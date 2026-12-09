@@ -222,13 +222,36 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     check("L198", &(after - off));
 }
 
-/// The same reset with the key given as strings (`ids-writer-string-keys`).
+/// The same reset with the key given as strings. A key is its Rust type, so the strings are parsed
+/// into `(shop_id, id)` at the boundary, which is where Rails coerces them.
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
-    if gap("ids-writer-string-keys") {
-        return;
-    }
-    unreachable!("known gap: ids-writer-string-keys");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query()
+        .order_by(CrOrder::shop_id)
+        .order_by(CrOrder::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let books_of = |order: &CrOrder| i64::from(order.books_count.unwrap_or(0));
+    check("L205", &(books_of(&order) > 0));
+    CrOrder::counters([order.key()])
+        .add(CrOrder::books_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    let off = books_of(&order.reload(&tx).await.unwrap());
+    let strings: Vec<String> = vec![order.shop_id.to_string(), order.id.to_string()];
+    let parsed: (_, _) = (strings[0].parse().unwrap(), strings[1].parse().unwrap());
+    CrOrder::counters([parsed])
+        .reset(CrOrder::books)
+        .update(&tx)
+        .await
+        .unwrap();
+    let after = books_of(&order.reload(&tx).await.unwrap());
+    check("L210", &(after - off));
 }
 
 #[tokio::test]
@@ -644,16 +667,6 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
 
 // `test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name` is the compile-fail row
 // `tests/ui/associations__counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs`.
-
-/// `has_many :lightweight_special_replies, -> { select("topics.id") }`: a select on a relation scope
-/// is not a thing (`partial-select`).
-#[tokio::test]
-async fn counter_cache__test_reset_counter_works_with_select_declared_on_association() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
-}
 
 /// `Car.new(engines_count: 0)`, two built engines, `save!`. A row is a value, so the in-memory
 /// `car.engines_count` Rails reads is the stored counter here: read once after the engines are
@@ -1101,14 +1114,13 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
     touched(before, false, &tx).await;
 }
 
-/// `Person.counter_cache_column?("cars_count")`: a model does not list the count columns its
-/// children keep (`counter-cache-reflection`).
+/// `Person.counter_cache_column?("cars_count")` / `Car.counter_cache_column?("cars_count")`:
+/// `Model::counter_cache_columns()` lists the count columns a model keeps for its children.
 #[tokio::test]
 async fn counter_cache__test_counter_cache_column() {
-    if gap("counter-cache-reflection") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-reflection");
+    let _cx = Cx::new(&[]).await;
+    check("L473", &Person::counter_cache_columns().contains(&"cars_count"));
+    check("L474", &Car::counter_cache_columns().contains(&"cars_count"));
 }
 
 /// `counter_cache: { active: false }`: the column is kept (L482) but `size`, `count`, `empty?`,
@@ -1148,12 +1160,25 @@ async fn counter_cache__test_inactive_counter_cache() {
     check("L485/10:refute", &none.unwrap());
 }
 
-/// `counter_cache: { active: true }`: `car.tires.size` answered from the column with no statement;
-/// `Collection::size` always asks the database (`counter-cache-size`).
+/// `counter_cache: { active: true }`: `car.tires.size` is answered from the column with no
+/// statement (L502). `empty?`, `any?` and `none?` do not read the counter here: each still asks the
+/// database, so only `size` is compared inside the no-queries block (`counter-cache-predicates`).
 #[tokio::test]
 async fn counter_cache__test_active_counter_cache() {
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(Car::new())
+        .has_many(Car::tires, Tire::new())
+        .has_many(Car::tires, Tire::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let car = Car::find(saved.id, &tx).await.unwrap();
+    check("L499", &car.custom_tires_count);
+    let (size, sql) = capture(async { car.assoc(Car::tires).size(&tx).await }).await;
+    check("L502", &sql.statements.len());
+    check("L502/0:assert_equal", &size.unwrap());
+    let (count, sql) = capture(async { car.related(Car::tires).count(&tx).await }).await;
+    check("L509", &sql.statements.len());
+    check("L509/0:assert_equal", &count.unwrap());
 }

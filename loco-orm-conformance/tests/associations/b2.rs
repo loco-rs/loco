@@ -1,6 +1,8 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::b2::*;
+use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
+use loco_orm_conformance::ar::assoc::Author;
 use loco_orm_conformance::ar::assoc::e3::PkClient;
 use loco_orm_conformance::ar::assoc::e3::{EAddress, EAuthor, ETreeComment};
 use loco_orm_conformance::ar::assoc::k1::Toy;
@@ -577,21 +579,16 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_new_record_with_foreign_key_but_no_object() {
-    // `Client.new("firm_id" => 1).firm_with_basic_id`: a record in hand is always stored.
-    if gap("draft-no-readers") {
-        return;
-    }
-    unreachable!("known gap: draft-no-readers");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
-) {
-    // `Tagging.new.create_tag`: the owner is a draft that has no association verbs.
-    if gap("association-writers-memory") {
-        return;
-    }
-    unreachable!("known gap: association-writers-memory");
+    // `Client.new("firm_id" => 1).firm_with_basic_id`: the draft's key reads the firm.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Client::new()
+        .firm_id(Id::new(1))
+        .related(Client::firm_with_basic_id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L950", &firm.as_ref().map(AsRails));
 }
 
 #[tokio::test]
@@ -616,11 +613,19 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_foreign_type_field_updating(
 ) {
-    // `essay.writer = author` over `primary_key: :name`: the morph id column is a string.
-    if gap("morph-string-key") {
-        return;
-    }
-    unreachable!("known gap: morph-string-key");
+    // `essay.writer = author` over `primary_key: :name` names the author's kind (L1128, and again
+    // after the essay is saved, L1134).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx).await.unwrap();
+    check("L1128", &stored.writer_type);
+    check("L1134", &stored.writer_type);
 }
 
 #[tokio::test]
@@ -658,9 +663,16 @@ async fn associations__belongs_to_associations__test_assignment_updates_foreign_
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records(
 ) {
-    // `essay.writer_id` is the author's `name`: a string morph key.
-    if gap("morph-string-key") {
-        return;
-    }
-    unreachable!("known gap: morph-string-key");
+    // `essay.writer_id` is the author's `name`. The `.new` half (L1170, nil for an unsaved author)
+    // has no counterpart (GAPS `association-writers-memory`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx).await.unwrap();
+    check("L1167", &stored.writer_id);
 }

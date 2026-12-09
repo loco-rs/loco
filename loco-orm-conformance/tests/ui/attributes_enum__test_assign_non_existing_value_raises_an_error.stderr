@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `Unknown` found for enum `BStatus` in the current scope
+  --> tests/ui/attributes_enum__test_assign_non_existing_value_raises_an_error.rs:21:56
+   |
+ 8 | pub enum BStatus {
+   | ---------------- variant, associated function, or constant `Unknown` not found for this enum
+...
+21 |     let _ = |book: Book| book.change().status(BStatus::Unknown);
+   |                                                        ^^^^^^^ variant, associated function, or constant not found in `BStatus`

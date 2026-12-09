@@ -80,6 +80,9 @@ pub enum Bind {
     Time(Time),
     Uuid(Uuid),
     Decimal(Decimal),
+    /// A `numeric` as its decimal text, for a value past the 96 bits of [`Decimal`] (D404): an
+    /// `i128` or a [`Numeric`].
+    Numeric(String),
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
@@ -127,6 +130,8 @@ pub enum Value {
     Uuid(Uuid),
     /// A decimal.
     Decimal(Decimal),
+    /// A `numeric` past the 96 bits of [`Decimal`], as its decimal text.
+    Numeric(String),
     /// A JSON document.
     Json(serde_json::Value),
     /// An array, bound as such by a raw statement. The typed API sends an array as
@@ -178,6 +183,7 @@ impl Bind {
             Self::Time(v) => Value::Time(*v),
             Self::Uuid(v) => Value::Uuid(*v),
             Self::Decimal(v) => Value::Decimal(*v),
+            Self::Numeric(v) => Value::Numeric(v.clone()),
             Self::Json(v) => Value::Json(v.clone()),
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
@@ -253,6 +259,75 @@ simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+/// A `numeric` of any width, held as its decimal text (D404): what `BigDecimal` is in Rails.
+/// [`Decimal`] stops at 96 bits; this binds as `numeric` and renders as a bare literal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Numeric(String);
+
+impl Numeric {
+    /// A numeric from its decimal text: an optional sign, digits and an optional fraction.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the text is not a plain decimal number.
+    pub fn parse(text: &str) -> Result<Self> {
+        let body = text.strip_prefix(['-', '+']).unwrap_or(text);
+        let (int, frac) = body.split_once('.').map_or((body, ""), |(i, f)| (i, f));
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        if int.is_empty() || !digits(int) || !digits(frac) || (body.contains('.') && frac.is_empty())
+        {
+            return Err(Error::Configuration(format!(
+                "`{text}` is not a decimal number"
+            )));
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    /// The decimal text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl SqlType for Numeric {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Numeric(self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_decimal(index)?.map(|d| Self(d.to_string())))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Numeric(v) => Some(Self(v.clone())),
+            Bind::Decimal(v) => Some(Self(v.to_string())),
+            _ => None,
+        }
+    }
+}
+
+fn decimal_to_i128(d: &Decimal) -> Option<i128> {
+    use rust_decimal::prelude::ToPrimitive as _;
+    (d.trunc() == *d).then(|| d.to_i128()).flatten()
+}
+
+impl SqlType for i128 {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Numeric(self.to_string())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_decimal(index)?.and_then(|d| decimal_to_i128(&d)))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Numeric(v) => v.parse().ok(),
+            Bind::Decimal(v) => decimal_to_i128(v),
+            _ => None,
+        }
+    }
+}
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
 /// `f64`, `String` and `Uuid`.
@@ -417,7 +492,8 @@ impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
 /// fields' types. It is a `SqlType` only for 2–4 components and only as a key (bound as the row
 /// value `(?, ?)`, read from that many consecutive columns), so a bare tuple is still not a
 /// column type or a `scalar`. Anything that takes a key takes the plain tuple: `Book::find((1, 2), db)`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct CompositeKey<T>(pub T);
 
 impl<T> From<T> for CompositeKey<T> {
@@ -426,17 +502,88 @@ impl<T> From<T> for CompositeKey<T> {
     }
 }
 
+/// One component of a composite key: a column type (`i64`), or a nullable one (`Option<i64>`):
+/// a NULL component is a value of the key, written `IS NULL` in a condition (Rails reads and writes
+/// `[nil, 5]`, D251). Every `SqlType` is a `KeyPart`, and so is `Option` of one, though `Option<T>`
+/// is still not a column type of its own.
+#[doc(hidden)]
+pub trait KeyPart: Clone + Send + Sync + 'static {
+    /// The SQL type of the component.
+    const LOGICAL: LogicalType;
+    /// The bind of this component (`Bind::Null` for a `None`).
+    fn part_bind(&self) -> Bind;
+    /// Read the component at a column position: `None` is the row being absent (a required
+    /// component that is NULL), `Some(None)` a nullable component holding NULL.
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// The component a bind carries.
+    fn part_from_bind(bind: &Bind) -> Option<Self>;
+}
+
+impl<T: SqlType> KeyPart for T {
+    const LOGICAL: LogicalType = T::LOGICAL;
+    fn part_bind(&self) -> Bind {
+        self.to_bind()
+    }
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode(row, index)
+    }
+    fn part_from_bind(bind: &Bind) -> Option<Self> {
+        T::from_bind(bind)
+    }
+}
+
+impl<T: SqlType> KeyPart for Option<T> {
+    const LOGICAL: LogicalType = T::LOGICAL;
+    fn part_bind(&self) -> Bind {
+        match self {
+            Some(value) => value.to_bind(),
+            None => Bind::Null(T::LOGICAL),
+        }
+    }
+    fn part_decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode(row, index).map(Some)
+    }
+    fn part_from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Null(_) => Some(None),
+            other => T::from_bind(other).map(Some),
+        }
+    }
+}
+
+/// A composite key read from columns that are not side by side: part `k` from `at[k]`. A
+/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is an ordinary field of the model
+/// reads its key from the field's own position (D447). The value is read, not the field's type,
+/// so an `i32` column serves the `i64` part.
+#[doc(hidden)]
+pub trait KeyAt: Sized {
+    /// `None` when a required part is NULL.
+    fn decode_at(row: &Row, at: &[usize]) -> Result<Option<Self>>;
+}
+
+/// [`KeyAt::decode_at`] naming the model and column on failure; the key is optional.
+#[doc(hidden)]
+pub fn decode_key_at<K: KeyAt>(
+    row: &Row,
+    at: &[usize],
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<K>> {
+    K::decode_at(row, at).map_err(|e| e.in_column(model, column))
+}
+
 macro_rules! composite_key_sql_type {
     ($(($($t:ident $i:tt),+)),+) => {$(
-        impl<A: SqlType, $($t: SqlType),+> SqlType for CompositeKey<(A, $($t,)+)> {
-            const LOGICAL: LogicalType = A::LOGICAL;
+        impl<A: KeyPart, $($t: KeyPart),+> SqlType for CompositeKey<(A, $($t,)+)> {
+            const LOGICAL: LogicalType = <A as KeyPart>::LOGICAL;
             fn to_bind(&self) -> Bind {
-                Bind::Row(vec![self.0.0.to_bind(), $(self.0.$i.to_bind()),+])
+                Bind::Row(vec![self.0.0.part_bind(), $(self.0.$i.part_bind()),+])
             }
             fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-                // A key is NOT NULL: a NULL component means the row is absent, not a partial key.
-                let Some(first) = A::decode(row, index)? else { return Ok(None) };
-                Ok(Some(Self((first, $(match $t::decode(row, index + $i)? {
+                // A required component that is NULL means the row is absent, not a partial key;
+                // a nullable one (`Option<T>`) is a value.
+                let Some(first) = A::part_decode(row, index)? else { return Ok(None) };
+                Ok(Some(Self((first, $(match $t::part_decode(row, index + $i)? {
                     Some(v) => v,
                     None => return Ok(None),
                 }),+))))
@@ -444,7 +591,16 @@ macro_rules! composite_key_sql_type {
             fn from_bind(bind: &Bind) -> Option<Self> {
                 let Bind::Row(items) = bind else { return None };
                 let mut it = items.iter();
-                Some(Self((A::from_bind(it.next()?)?, $($t::from_bind(it.next()?)?),+)))
+                Some(Self((A::part_from_bind(it.next()?)?, $($t::part_from_bind(it.next()?)?),+)))
+            }
+        }
+        impl<A: KeyPart, $($t: KeyPart),+> KeyAt for CompositeKey<(A, $($t,)+)> {
+            fn decode_at(row: &Row, at: &[usize]) -> Result<Option<Self>> {
+                let Some(first) = A::part_decode(row, at[0])? else { return Ok(None) };
+                Ok(Some(Self((first, $(match $t::part_decode(row, at[$i])? {
+                    Some(v) => v,
+                    None => return Ok(None),
+                }),+))))
             }
         }
     )+};
@@ -514,6 +670,17 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn as_int(&self) -> i32;
     /// The variant for a stored integer; `None` when no variant has it.
     fn from_int(value: i32) -> Option<Self>;
+}
+
+/// An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
+/// `#[stored(0.5)]`, as in Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }`.
+pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored float of every variant, in declaration order.
+    const VALUES: &'static [f64];
+    /// The stored float of this variant.
+    fn as_float(&self) -> f64;
+    /// The variant for a stored float; `None` when no variant has exactly it.
+    fn from_float(value: f64) -> Option<Self>;
 }
 
 /// Whether an expression can be NULL.
@@ -631,5 +798,371 @@ pub fn named_nullable<T: SqlType>(
                 message: "a value of another type in the source row".to_string(),
             }),
         },
+    }
+}
+
+/// A time value that can keep fewer fractional digits (`#[column(precision = n)]`, D266).
+pub trait Precision: Sized {
+    /// The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'
+    /// `apply_seconds_precision` does.
+    #[must_use]
+    fn truncated(self, digits: u32) -> Self;
+}
+
+fn keep_digits(nanos: u32, digits: u32) -> u32 {
+    let unit = 10u32.pow(9 - digits.min(9));
+    // A leap-second representation (nanos >= 1e9) stays inside the same second.
+    (nanos / unit) * unit
+}
+
+impl Precision for NaiveDateTime {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+impl Precision for Timestamp {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+impl Precision for Time {
+    fn truncated(self, digits: u32) -> Self {
+        use chrono::Timelike;
+        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
+            .unwrap_or(self)
+    }
+}
+
+/// What `#[column(precision = N)]` runs on a NOT NULL column.
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to<const N: u32, T: Precision>(value: T) -> T {
+    value.truncated(N)
+}
+
+/// What `#[column(precision = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
+    Some(value.truncated(N))
+}
+
+// ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
+// column stores (D266, Rails `attribute :name, Type, default:`) ----
+
+/// What an assignment hands to an attribute's type before it is cast (Rails passes any object).
+#[derive(Clone, Debug, PartialEq)]
+pub enum AttributeInput {
+    /// `nil`.
+    Nil,
+    /// `true` / `false`.
+    Bool(bool),
+    /// An integer.
+    Int(i64),
+    /// A float.
+    Float(f64),
+    /// A string.
+    Text(String),
+    /// A decimal.
+    Decimal(Decimal),
+    /// A date and time.
+    Time(NaiveDateTime),
+    /// A date.
+    Date(Date),
+    /// A JSON document.
+    Json(serde_json::Value),
+    /// Bytes.
+    Bytes(Vec<u8>),
+}
+
+macro_rules! attribute_input_from {
+    ($($t:ty => $variant:ident ($conv:expr)),* $(,)?) => {$(
+        impl From<$t> for AttributeInput {
+            fn from(v: $t) -> Self {
+                Self::$variant($conv(v))
+            }
+        }
+    )*};
+}
+attribute_input_from!(
+    bool => Bool(|v| v),
+    i64 => Int(|v| v),
+    i32 => Int(i64::from),
+    f64 => Float(|v| v),
+    &str => Text(str::to_owned),
+    String => Text(|v| v),
+    Decimal => Decimal(|v| v),
+    NaiveDateTime => Time(|v| v),
+    Date => Date(|v| v),
+    serde_json::Value => Json(|v| v),
+    Vec<u8> => Bytes(|v| v),
+);
+impl<T: Into<AttributeInput>> From<Option<T>> for AttributeInput {
+    fn from(v: Option<T>) -> Self {
+        v.map_or(Self::Nil, Into::into)
+    }
+}
+
+/// The type of an attribute: how an assigned value is cast, how the column's value becomes the
+/// model's and back (`ActiveModel::Type::Value#cast`, `deserialize`, `serialize`).
+pub trait AttributeType: 'static {
+    /// What the model holds.
+    type Value: Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static;
+    /// What the column stores.
+    type Db: SqlType;
+    /// `limit`.
+    const LIMIT: Option<usize> = None;
+    /// `precision`.
+    const PRECISION: Option<u32> = None;
+    /// `scale`.
+    const SCALE: Option<u32> = None;
+    /// The value an assignment makes (`None` is nil); an error for what the type refuses
+    /// (Rails raises, e.g. `FloatDomainError` for an integer cast of `NaN`).
+    fn cast(input: AttributeInput) -> Result<Option<Self::Value>>;
+    /// The model's value for what the column holds.
+    fn deserialize(db: Self::Db) -> Self::Value;
+    /// What the column stores for the model's value.
+    fn serialize(value: &Self::Value) -> Self::Db;
+}
+
+/// A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`
+/// is Rails' `attribute :overloaded_float, :integer` over a float column.
+pub struct Attr<T: AttributeType>(pub T::Value);
+
+impl<T: AttributeType> Attr<T> {
+    /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
+    #[must_use]
+    pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
+        Ok(T::cast(input.into())?.map(Self))
+    }
+
+    /// The type's `limit`, `precision` and `scale`.
+    #[must_use]
+    pub const fn limit() -> Option<usize> {
+        T::LIMIT
+    }
+
+    /// The type's `precision`.
+    #[must_use]
+    pub const fn precision() -> Option<u32> {
+        T::PRECISION
+    }
+
+    /// The type's `scale`.
+    #[must_use]
+    pub const fn scale() -> Option<u32> {
+        T::SCALE
+    }
+}
+
+impl<T: AttributeType> Clone for Attr<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+impl<T: AttributeType> std::fmt::Debug for Attr<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl<T: AttributeType> PartialEq for Attr<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<T: AttributeType> SqlType for Attr<T> {
+    const LOGICAL: LogicalType = <T::Db as SqlType>::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        T::serialize(&self.0).to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(<T::Db as SqlType>::decode(row, index)?.map(|db| Self(T::deserialize(db))))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        <T::Db as SqlType>::from_bind(bind).map(|db| Self(T::deserialize(db)))
+    }
+}
+
+/// Ruby's `String#to_i`: a leading integer, `0` when there is none.
+fn leading_int(text: &str) -> i64 {
+    let t = text.trim_start();
+    let end = t
+        .char_indices()
+        .take_while(|(i, c)| c.is_ascii_digit() || (*i == 0 && matches!(c, '+' | '-')))
+        .last()
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    t[..end].parse().unwrap_or(0)
+}
+
+/// Ruby's `String#to_f`: a leading number, `0.0` when there is none.
+fn leading_float(text: &str) -> f64 {
+    let t = text.trim_start();
+    (1..=t.len())
+        .rev()
+        .filter(|i| t.is_char_boundary(*i))
+        .find_map(|i| t[..i].parse::<f64>().ok())
+        .unwrap_or(0.0)
+}
+
+/// Ruby's `Float#to_s`: `1.0`, `1.5`, `1.0e+16`, `1.0e-05`, `NaN`, `Infinity`.
+fn ruby_float_text(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".to_owned();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    let abs = f.abs();
+    if abs != 0.0 && !(1e-4..1e16).contains(&abs) {
+        let text = format!("{f:e}");
+        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+        let mantissa = if mantissa.contains('.') { mantissa.to_owned() } else { format!("{mantissa}.0") };
+        let exponent: i32 = exponent.parse().unwrap_or(0);
+        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+    }
+    let text = f.to_string();
+    if text.contains('.') { text } else { format!("{text}.0") }
+}
+
+/// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
+fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
+    let t = text.trim();
+    ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
+        .iter()
+        .find_map(|f| {
+            NaiveDateTime::parse_from_str(t, f)
+                .ok()
+                .or_else(|| Date::parse_from_str(t, f).ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
+        })
+}
+
+/// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..).
+pub struct IntegerAttr<Db>(std::marker::PhantomData<Db>);
+
+macro_rules! integer_attr {
+    ($($db:ty => ($from:expr, $to:expr)),* $(,)?) => {$(
+        impl AttributeType for IntegerAttr<$db> {
+            type Value = i64;
+            type Db = $db;
+            fn cast(input: AttributeInput) -> Result<Option<i64>> {
+                Ok(match input {
+                    AttributeInput::Bool(b) => Some(i64::from(b)),
+                    AttributeInput::Int(n) => Some(n),
+                    AttributeInput::Float(f) if f.is_finite() => Some(f.trunc() as i64),
+                    // Rails: `FloatDomainError` ("NaN", "Infinity", "-Infinity").
+                    AttributeInput::Float(f) => {
+                        return Err(Error::ValueOutOfRange {
+                            column: None,
+                            message: ruby_float_text(f),
+                        })
+                    }
+                    AttributeInput::Text(t) if t.trim().is_empty() => None,
+                    AttributeInput::Text(t) => Some(leading_int(&t)),
+                    AttributeInput::Decimal(d) => d.trunc().to_string().parse().ok(),
+                    AttributeInput::Nil
+                    | AttributeInput::Time(_)
+                    | AttributeInput::Date(_)
+                    | AttributeInput::Json(_)
+                    | AttributeInput::Bytes(_) => None,
+                })
+            }
+            fn deserialize(db: $db) -> i64 {
+                ($from)(db)
+            }
+            fn serialize(value: &i64) -> $db {
+                ($to)(*value)
+            }
+        }
+    )*};
+}
+integer_attr!(f64 => (|f: f64| f.trunc() as i64, |n: i64| n as f64), i64 => (|n| n, |n| n));
+
+/// `attribute :x, :float` over a `double` column.
+pub struct FloatAttr;
+
+impl AttributeType for FloatAttr {
+    type Value = f64;
+    type Db = f64;
+    fn cast(input: AttributeInput) -> Result<Option<f64>> {
+        Ok(match input {
+            AttributeInput::Nil
+            | AttributeInput::Time(_)
+            | AttributeInput::Date(_)
+            | AttributeInput::Json(_)
+            | AttributeInput::Bytes(_) => None,
+            AttributeInput::Bool(b) => Some(f64::from(u8::from(b))),
+            AttributeInput::Int(n) => Some(n as f64),
+            AttributeInput::Float(f) => Some(f),
+            AttributeInput::Text(t) if t.trim().is_empty() => None,
+            AttributeInput::Text(t) => Some(leading_float(&t)),
+            AttributeInput::Decimal(d) => d.to_string().parse().ok(),
+        })
+    }
+    fn deserialize(db: f64) -> f64 {
+        db
+    }
+    fn serialize(value: &f64) -> f64 {
+        *value
+    }
+}
+
+/// `attribute :x, :string, limit: LIMIT`.
+pub struct StringAttr<const LIMIT: usize>;
+
+impl<const LIMIT: usize> AttributeType for StringAttr<LIMIT> {
+    type Value = String;
+    type Db = String;
+    const LIMIT: Option<usize> = Some(LIMIT);
+    fn cast(input: AttributeInput) -> Result<Option<String>> {
+        Ok(match input {
+            AttributeInput::Nil => None,
+            AttributeInput::Bool(b) => Some(b.to_string()),
+            AttributeInput::Int(n) => Some(n.to_string()),
+            AttributeInput::Float(f) => Some(ruby_float_text(f)),
+            AttributeInput::Text(t) => Some(t),
+            AttributeInput::Decimal(d) => Some(d.to_string()),
+            AttributeInput::Time(t) => Some(t.to_string()),
+            AttributeInput::Date(d) => Some(d.to_string()),
+            AttributeInput::Json(j) => Some(j.to_string()),
+            AttributeInput::Bytes(b) => Some(String::from_utf8_lossy(&b).into_owned()),
+        })
+    }
+    fn deserialize(db: String) -> String {
+        db
+    }
+    fn serialize(value: &String) -> String {
+        value.clone()
+    }
+}
+
+/// `attribute :x, :datetime, precision: P, limit: L, scale: S`.
+pub struct DateTimeAttr<const P: u32, const L: usize = 0, const S: u32 = 0>;
+
+impl<const P: u32, const L: usize, const S: u32> AttributeType for DateTimeAttr<P, L, S> {
+    type Value = NaiveDateTime;
+    type Db = NaiveDateTime;
+    const LIMIT: Option<usize> = if L == 0 { None } else { Some(L) };
+    const PRECISION: Option<u32> = Some(P);
+    const SCALE: Option<u32> = if S == 0 { None } else { Some(S) };
+    fn cast(input: AttributeInput) -> Result<Option<NaiveDateTime>> {
+        Ok(match input {
+            AttributeInput::Time(t) => Some(t.truncated(P)),
+            AttributeInput::Date(d) => d.and_hms_opt(0, 0, 0),
+            AttributeInput::Text(t) => parse_datetime(&t).map(|t| t.truncated(P)),
+            _ => None,
+        })
+    }
+    fn deserialize(db: NaiveDateTime) -> NaiveDateTime {
+        db
+    }
+    fn serialize(value: &NaiveDateTime) -> NaiveDateTime {
+        *value
     }
 }

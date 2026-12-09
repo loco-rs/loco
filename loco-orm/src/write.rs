@@ -4,15 +4,17 @@
 mod assoc;
 mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
-mod graph;
+pub(crate) mod graph;
 mod nested;
+mod unsaved;
+pub use unsaved::Unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
     BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, SetIds, Through};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -25,12 +27,13 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{Deferred, Executor, MultiStatement, Suits};
+use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
+use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
-use dirty::{AttributeChange, ColumnRef, Saved};
+use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -126,7 +129,7 @@ fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
 /// The `WHERE` of a write to one record; `with_lock` leaves the lock version out (a delete
 /// that already checked it before its dependents moved it).
 fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node {
-    let mut key = key_filter::<M>(&record.key());
+    let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
         && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())
@@ -150,10 +153,30 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
     }
 }
 
+/// The decimals an insert was given, on SQLite. Its NUMERIC affinity stores a decimal as a
+/// REAL, so the `RETURNING` row holds the float's shortest form; Rails' created object keeps
+/// the assigned `BigDecimal` (D429). The record the insert hands back keeps them too, and a
+/// reload reads the stored value as before. Postgres' `numeric` round-trips: nothing to keep.
+fn kept_decimals(
+    columns: &[&'static str],
+    binds: &[Bind],
+    dialect: Dialect,
+) -> Vec<(&'static str, Bind)> {
+    if dialect != Dialect::Sqlite {
+        return Vec::new();
+    }
+    columns
+        .iter()
+        .zip(binds)
+        .filter(|(_, bind)| matches!(bind, Bind::Decimal(_)))
+        .map(|(column, bind)| (*column, bind.clone()))
+        .collect()
+}
+
 fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
     match rows.first() {
         Some(row) => M::__from_row(row, 0),
-        None => Err(Error::NotFound { model: M::NAME }),
+        None => Err(Error::not_found(M::NAME)),
     }
 }
 
@@ -222,7 +245,7 @@ where
 /// A row of a single-table-inheritance subtype writes its own discriminator unless the row
 /// set one (D116, D126).
 pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
-    if let Some((column, bind)) = M::__sti_default()
+    if let Some((column, bind)) = M::__sti_create_default().or_else(M::__sti_default)
         && !row.iter().any(|(name, _)| *name == column)
     {
         row.push((column, bind));
@@ -411,7 +434,8 @@ pub(crate) fn valid_record<M: Model>(
 }
 
 /// [`valid_record`] in the contexts of `mask` (0: the update context).
-pub(crate) fn valid_record_in<M: Model>(
+#[doc(hidden)]
+pub fn valid_record_in<M: Model>(
     record: &M,
     mask: u64,
 ) -> Result<(), crate::error::ValidationErrors> {
@@ -493,6 +517,9 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
         Op::Update
     };
     let chain = if M::HOOKED { M::__chain() } else { None };
+    if M::DEFAULTS {
+        M::__defaults(draft, db).await?;
+    }
     if let Some(chain) = chain {
         chain.run_before_validation(draft, op)?;
     }
@@ -604,14 +631,12 @@ pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
     }
 }
 
-/// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
-/// among the validated column and its scope. The table's indexes are read once per pool
-/// through schema reflection (an internal read, left out of the statement hooks).
-async fn covered_by_unique_index<M: Model, E: Executor>(
+/// The column lists of the table's unique, non-partial, non-expression indexes, read once per
+/// pool through schema reflection (an internal read, left out of the statement hooks).
+pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
     db: &E,
-    spec: &crate::validate::UniqueSpec<'_>,
-) -> Result<bool> {
-    let indexes = match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
+) -> Result<std::sync::Arc<Vec<Vec<String>>>> {
+    Ok(match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
         Some(indexes) => indexes,
         None => {
             // Only the shapes that can make a check unnecessary are kept: unique, with no
@@ -629,7 +654,17 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
             }
             read
         }
-    };
+    })
+}
+
+/// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
+/// among the validated column and its scope. The table's indexes are read once per pool
+/// through schema reflection (an internal read, left out of the statement hooks).
+async fn covered_by_unique_index<M: Model, E: Executor>(
+    db: &E,
+    spec: &crate::validate::UniqueSpec<'_>,
+) -> Result<bool> {
+    let indexes = unique_index_columns::<M, E>(db).await?;
     let attributes: Vec<&str> = std::iter::once(spec.column)
         .chain(spec.scope.iter().copied())
         .collect();
@@ -681,6 +716,7 @@ where
         // reads them (`self.born_at = created_at`).
         prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
+        M::__before_write_in(&mut Draft::creating(&mut given), Op::Create, &AsPrimary::over(db)).await?;
     }
     if !skip {
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
@@ -691,21 +727,29 @@ where
         M::__check_generated(&Draft::creating(&mut given))?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
+    let kept = kept_decimals(&columns, &binds, db.dialect());
     let ast = InsertAst {
         table: M::TABLE,
         columns,
         rows: vec![binds],
         conflict: None,
         returning: column_names::<M>(),
+        returning_exprs: Vec::new(),
     };
-    let statement = crate::render::insert(&ast, db.dialect())?;
+    let statement = crate::render::insert(&ast, db.dialect())?
+        .labelled(M::NAME, crate::ast::StatementKind::Create);
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
+    let record = if kept.is_empty() {
+        record
+    } else {
+        record.__with_binds(&kept)
+    };
     if M::TOUCHES {
-        record.__touch_parents(None, db).await?;
+        record.__touch_parents(None, M::COUNTS, db).await?;
     }
     if M::COUNTS {
-        record.__count_parents(None, 1, db).await?;
+        record.__count_parents(None, 1, true, db).await?;
     }
     settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
     Ok(record)
@@ -739,7 +783,14 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db).await?;
+        // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
+        // this call recursive through the touched rows' own `touch` parents. The recursion ends
+        // where Rails' does: a touched row's `touch` parent key is `NULL` (the root has no parent)
+        // or the parent row is gone. Like Rails there is no cycle guard, so a parent chain that
+        // loops back on itself would not end; the three-deep `Node` chain is
+        // `touch_later__test_touching_three_deep`.
+        let later = format!("{}:{:?}", P::TABLE, key);
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), None, db)).await?;
     }
     Ok(())
 }
@@ -775,10 +826,24 @@ where
     P: Model,
     E: Executor,
 {
-    touch_rows_with::<P, E>(filter, &[], db).await
+    touch_rows_with::<P, E>(filter, &[], None, None, db).await
 }
 
-async fn touch_rows_with<P, E>(filter: Node, extra: &[&'static str], db: &E) -> Result<()>
+/// `later`: the parent's key, for a touch that Rails queues with `touch_later` (D262): inside a
+/// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
+/// transaction and one `UPDATE` covers repeated touches of the same parent.
+/// Whether a touched row of `P` has callbacks to run (so its touch cannot be queued).
+fn listens_for<P: Model>() -> bool {
+    P::HOOKED || P::TOUCHES
+}
+
+async fn touch_rows_with<P, E>(
+    filter: Node,
+    extra: &[&'static str],
+    later: Option<String>,
+    counter: Option<(&'static str, Node)>,
+    db: &E,
+) -> Result<()>
 where
     P: Model,
     E: Executor,
@@ -787,8 +852,16 @@ where
         return Ok(());
     }
     let now = db.now();
-    let mut sets: Vec<(&'static str, Node)> = Vec::new();
-    for c in P::UPDATED_AT.iter().chain(extra) {
+    // A parent touched again in the transaction: one `UPDATE` carries the union of the columns,
+    // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
+    let queued = !listens_for::<P>() && db.__in_block();
+    let prior = match (&later, queued) {
+        (Some(key), true) => db.__take_later(key).unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    // A counter moving in the same statement (`counter-touch-merge`) leads the `SET` list.
+    let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
+    for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
         }
@@ -813,6 +886,19 @@ where
     };
     let statement = crate::render::update(&ast, db.dialect())?;
     if !listens {
+        if let Some(key) = later
+            && db.__in_block()
+        {
+            let columns: Vec<&'static str> = ast
+                .sets
+                .iter()
+                .map(|(name, _)| *name)
+                .filter(|name| P::LOCK_VERSION != Some(*name))
+                .collect();
+            if db.__later(key, columns, statement.clone()) {
+                return Ok(());
+            }
+        }
         db.__execute(statement).await?;
         return Ok(());
     }
@@ -825,7 +911,7 @@ where
             }
         }
         if P::TOUCHES {
-            touched.__touch_parents(None, db).await?;
+            touched.__touch_parents(None, false, db).await?;
         }
     }
     Ok(())
@@ -849,7 +935,11 @@ where
         return Ok(());
     };
     let filter = hop.to_eq(hop.to_table, key.to_bind());
-    touch_rows::<R::Target, E>(filter, db).await
+    // Rails `touch_later`s the owned row: inside a savepoint block the `UPDATE` waits for the
+    // block's end, so a child the same save inserts is touched too (it matches by the owner's
+    // key). A child with callbacks to run is touched at once.
+    let later = format!("{}:{}:{:?}", hop.to_table, hop.to_col, key.to_bind());
+    touch_rows_with::<R::Target, E>(filter, &[], Some(later), None, db).await
 }
 
 /// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
@@ -898,6 +988,75 @@ where
     P: Model,
     E: Executor,
 {
+    count_where_touch::<P, E>(column, filter, delta, None, db).await
+}
+
+/// `count_parent` for a relation that also has `touch` (D262): Rails sends ONE `UPDATE` for the
+/// counter, the stamps and the lock bump. A parent with callbacks to run (or a model without
+/// stamp columns, or one inside `no_touching`) keeps the two statements, touch first.
+#[doc(hidden)]
+pub async fn count_parent_touch<P, E>(
+    column: &'static str,
+    key: Option<P::Key>,
+    delta: i64,
+    extra: &[&'static str],
+    db: &E,
+) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, Some(extra), db).await
+}
+
+/// [`count_parent_touch`] for a `belongs_to` with `primary_key = col`.
+#[doc(hidden)]
+pub async fn count_parent_on_touch<P, K, E>(
+    column: &'static str,
+    key_col: &'static str,
+    key: Option<K>,
+    delta: i64,
+    extra: &[&'static str],
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    K: crate::types::SqlType,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    count_where_touch::<P, E>(column, filter, delta, Some(extra), db).await
+}
+
+async fn count_where_touch<P, E>(
+    column: &'static str,
+    filter: Node,
+    delta: i64,
+    touch: Option<&[&'static str]>,
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
+    let mut stamps: &[&'static str] = &[];
+    let mut stamp = false;
+    let mut listening: Option<&[&'static str]> = None;
+    if let Some(extra) = touch {
+        let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
+        if touchable && listens_for::<P>() {
+            listening = Some(extra);
+        } else if touchable {
+            stamp = true;
+            stamps = extra;
+        }
+    }
     let info = P::COLUMNS.iter().find(|c| c.name == column);
     let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
     let amount = if wide {
@@ -914,6 +1073,12 @@ where
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
+    // A parent with callbacks: the one `UPDATE .. RETURNING` carries the counter, the stamp and
+    // the lock bump, and the returned rows run `after_touch` (Rails fires it on the counter too).
+    if let Some(extra) = listening {
+        let counter = sets.remove(0);
+        return touch_rows_with::<P, E>(filter, extra, None, Some(counter), db).await;
+    }
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
     if let Some(lock) = P::LOCK_VERSION
@@ -924,6 +1089,14 @@ where
             .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
         let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
         sets.push((lock, bumped::<P>(lock, &current)));
+    }
+    if stamp {
+        let now = db.now();
+        for c in P::UPDATED_AT.iter().chain(stamps) {
+            if !sets.iter().any(|(name, _)| name == c) {
+                sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+            }
+        }
     }
     let ast = UpdateAst {
         table: P::TABLE,
@@ -948,6 +1121,9 @@ pub enum Dependent {
     Nullify,
     /// `Error::ForeignKeyViolation` when a row depends on the record.
     Restrict,
+    /// `Error::Validation` with a `base` error naming the dependents (Rails
+    /// `restrict_with_error`); the delete does not happen.
+    RestrictWithError,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -970,8 +1146,17 @@ where
     }
     match how {
         Dependent::Delete => {
-            for child in query.all(db).await? {
-                delete_mode::<R::Target, E>(&child, db, really).await?;
+            // The owner's delete takes the children out through the remove callbacks as Rails
+            // does (D209): every `before_remove`, then each delete, then every `after_remove`.
+            let children = query.all(db).await?;
+            for child in &children {
+                graph::before_remove::<R>(source, Member::Stored(child))?;
+            }
+            for child in &children {
+                delete_mode::<R::Target, E>(child, db, really, true).await?;
+            }
+            for child in &children {
+                graph::after_remove::<R>(source, Member::Stored(child))?;
             }
             Ok(())
         }
@@ -987,6 +1172,18 @@ where
                         <R::Target as Model>::NAME
                     ),
                 }));
+            }
+            Ok(())
+        }
+        Dependent::RestrictWithError => {
+            if query.exists(db).await? {
+                let kind = crate::error::ErrorKind::Restricted {
+                    relation: R::NAME,
+                    many: R::KIND != "has_one",
+                };
+                let mut errors = crate::error::ValidationErrors::new();
+                errors.push_entry("base".to_owned(), kind.clone(), kind.message());
+                return Err(Error::Validation(errors));
             }
             Ok(())
         }
@@ -1098,7 +1295,7 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    if how == Dependent::Restrict {
+    if matches!(how, Dependent::Restrict | Dependent::RestrictWithError) {
         return run_dependent::<R, E>(how, source, db).await;
     }
     let through = T::hops();
@@ -1225,13 +1422,20 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
     defer_settled::<M, E>(record, op, db)?;
+    // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+    if !db.__in_transaction() {
+        if let Some(pool) = db.__pool() {
+            record.__after_commit_in(op, pool).await?;
+        }
+    }
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
             _ => chain.finish_with(record, op, pending, kids, db).await?,
         }
     }
-    record.__after_write(op, db).await
+    record.__after_write(op, db).await?;
+    record.__after_write_in(op, &AsPrimary::over(db)).await
 }
 
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
@@ -1239,12 +1443,27 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
+    let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
     let mut deferred = Deferred::new(
-        move || committed.__after_commit(op),
-        move || undone.__after_rollback(op),
+        op,
+        move |op| committed.__after_commit(op),
+        move |op| undone.__after_rollback(op),
     );
+    if let Some(key) = identity {
+        deferred = deferred.of(std::any::TypeId::of::<M>(), key);
+    }
+    let (writing_before, writing_after) = (shared.clone(), shared.clone());
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
-        deferred = deferred.before(move || shared.__before_commit(op));
+        deferred = deferred.before(move |op| shared.__before_commit(op));
+    }
+    // `before_commit_in` / `after_commit_in` (D395): only a transaction can hold them.
+    if db.__in_transaction() {
+        deferred = deferred.writing(
+            move |op, tx| {
+                Box::pin(async move { writing_before.__before_commit_in(op, tx).await })
+            },
+            move |op, pool| Box::pin(async move { writing_after.__after_commit_in(op, pool).await }),
+        );
     }
     db.__defer(deferred)
 }
@@ -1286,6 +1505,7 @@ where
         rows: vec![binds],
         conflict: None,
         returning: Vec::new(),
+        returning_exprs: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?)
         .await
@@ -1350,6 +1570,15 @@ pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
     fn __values(self) -> Vec<(&'static str, Bind)>;
+
+    /// The record `Model.new(..)` is in Rails, held as a value (D403): every column as the
+    /// shape sets it, else the table's own default, else NULL. See [`Unsaved`].
+    fn unsaved<E: Executor>(self, db: &E) -> impl Future<Output = Result<Unsaved<M>>> + Send
+    where
+        Self: Sized + Send,
+    {
+        async move { Unsaved::build(self.__values(), db).await }
+    }
 }
 
 /// A whole record is a row to insert: every column as the record holds it, its key and
@@ -1414,6 +1643,7 @@ pub(crate) fn plan_statements<M: Model>(
                     columns,
                     rows: vec![binds],
                     returning: returning.to_vec(),
+                    returning_exprs: Vec::new(),
                 },
                 explicit,
             )),
@@ -1523,6 +1753,29 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
+impl<M: Writable> InsertMany<M> {
+    /// Insert the rows and return expressions over what was stored, in input order
+    /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
+    /// `projection` is one expression or a tuple of them, as in `Query::select`.
+    ///
+    /// # Errors
+    /// Any database error; a chunked run on a pool is all or nothing.
+    pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    where
+        P: Projection<M, I>,
+        E: Executor + Suits<MultiStatement>,
+    {
+        let dialect = db.dialect();
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        let mut asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        for ast in &mut asts {
+            ast.returning_exprs.clone_from(&nodes);
+        }
+        fetch_asts(asts, db, |row| P::decode(row, &mut 0)).await
+    }
+}
+
 impl<M: Writable + Keyed> InsertMany<M> {
     /// Insert the rows and return their keys, in input order (rows skipped by
     /// `on_conflict_ignore` are absent): `INSERT … RETURNING "id"` and nothing else
@@ -1538,7 +1791,7 @@ impl<M: Writable + Keyed> InsertMany<M> {
         let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
         fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
             Some(key) => Ok(key),
-            None => Err(Error::NotFound { model: M::NAME }),
+            None => Err(Error::not_found(M::NAME)),
         })
         .await
     }
@@ -1552,6 +1805,7 @@ pub struct OneRow(());
 pub struct ManyRows(());
 
 /// What a changeset writes to.
+#[derive(Clone)]
 enum Target<M> {
     Record(M),
     Query(Box<SelectAst>),
@@ -1572,7 +1826,26 @@ pub struct Changes<M, T> {
     no_touch: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
+    /// Child links to rewrite when the owner's key changes (`cascade`).
+    cascades: Vec<crate::load::Hop>,
     _target: PhantomData<fn() -> T>,
+}
+
+impl<M: Clone, T> Clone for Changes<M, T> {
+    fn clone(&self) -> Self {
+        Self {
+            sets: self.sets.clone(),
+            forced: self.forced.clone(),
+            accepted: self.accepted.clone(),
+            target: self.target.clone(),
+            skip_validation: self.skip_validation,
+            contexts: self.contexts,
+            no_touch: self.no_touch,
+            expect_lock: self.expect_lock,
+            cascades: self.cascades.clone(),
+            _target: PhantomData,
+        }
+    }
 }
 
 impl<M: Model, T> Changes<M, T> {
@@ -1600,6 +1873,12 @@ impl<M: Model, T> Changes<M, T> {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
         self
+    }
+
+    /// Set a column by name to a bound value (`becomes_as_changes`, which knows the discriminator
+    /// column only as a name).
+    pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
+        self.set(column, Node::Bind(bind))
     }
 
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
@@ -1633,21 +1912,52 @@ impl<M: Model, T> Changes<M, T> {
         self.set(C::NAME, value.assign_node())
     }
 
+    /// Write the columns of an aggregate's decomposition (`composed_of` assignment, D254).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __parts(mut self, parts: Vec<crate::query::Part<M>>) -> Self {
+        for part in parts {
+            self = self.set(part.column, Node::Bind(part.bind));
+        }
+        self
+    }
+
+    /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
+    /// `customer.address` after assigning it).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __composed<V: crate::query::Composed<M>>(&self) -> Option<V> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
+        for (name, node) in &self.sets {
+            if let Node::Bind(bind) = node {
+                binds.push((*name, bind.clone()));
+            }
+        }
+        V::compose(&record.__with_binds(&binds))
+    }
+
     /// Set a polymorphic reference: its kind and its key.
     #[doc(hidden)]
     pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
-        self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())))
-            .set(P::ID_COLUMN, Node::Bind(id))
+        let changes = self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())));
+        crate::expr::morph_id_columns::<P>(id)
+            .into_iter()
+            .fold(changes, |changes, (column, part)| changes.set(column, Node::Bind(part)))
     }
 
     /// Clear an optional polymorphic reference: kind and key both NULL (`id` is the key's type).
     #[doc(hidden)]
     pub fn __morph_none<P: Morph<Model = M>>(self, id: crate::types::LogicalType) -> Self {
-        self.set(
+        let changes = self.set(
             P::TYPE_COLUMN,
             Node::Bind(Bind::Null(crate::types::LogicalType::Text)),
-        )
-        .set(P::ID_COLUMN, Node::Bind(Bind::Null(id)))
+        );
+        P::ID_COLUMNS
+            .iter()
+            .fold(changes, |changes, column| changes.set(column, Node::Bind(Bind::Null(id))))
     }
 }
 
@@ -1660,6 +1970,32 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
     }
 
+    /// `touch` of the record this changeset is for (Rails `record.touch` while `record.changed?`): the
+    /// stamps are written, the pending changes are not, and the changeset still holds them.
+    pub async fn touch_saved<E>(&self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let record = self.__record().ok_or(Error::Unsupported {
+            feature: "touch of a changeset over many rows",
+            dialect: db.dialect(),
+        })?;
+        crate::model::Record::touch_saved(record, db).await
+    }
+
+    /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
+    pub(crate) fn pending(record: M, changes: &[AttributeChange<M>]) -> Self {
+        let mut pending = Self::for_record(record);
+        for change in changes {
+            let name = change.column().name();
+            let managed = M::UPDATED_AT.contains(&name) || M::LOCK_VERSION == Some(name);
+            if let (false, Some(now)) = (managed, change.now_bind()) {
+                pending.sets.push((name, Node::Bind(now.clone())));
+            }
+        }
+        pending
+    }
+
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
@@ -1669,6 +2005,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -1754,6 +2091,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 pool.transaction(async |tx| self.update_in(tx).await)
                     .await?
             }
+            // A hooked update inside an open transaction runs in a savepoint, so a
+            // `before_write_in` that wrote a row and then aborted takes that row back
+            // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
+            None if M::HOOKED => match db.__savepoint().await? {
+                Some(savepoint) => {
+                    let outcome = self.update_in(&savepoint).await;
+                    if outcome.is_ok() {
+                        savepoint.commit().await?;
+                    } else {
+                        savepoint.rollback().await.ok();
+                    }
+                    outcome?
+                }
+                None => self.update_in(db).await?,
+            },
             None => self.update_in(db).await?,
         };
         Ok(Saved::new(record, changes))
@@ -1829,6 +2181,26 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         dirty::change_to::<M, C>(&self.changes())
     }
 
+    /// Whether the changeset changes the key of a document column (Rails `color_changed?` of a store
+    /// accessor): the column changes and the key reads a different value in the new document.
+    #[must_use]
+    pub fn will_save_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+        self.attribute_change_key(key).is_some()
+    }
+
+    /// The key's value before and after (Rails `color_change`); `None` when the key does not change.
+    #[must_use]
+    pub fn attribute_change_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
+        key.of_changes(&self.changes())
+    }
+
+    /// The key's value in the stored document (Rails `color_was`); `None` when the changeset does not
+    /// change the column (Rails returns `nil` there too).
+    #[must_use]
+    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+        key.was_of_changes(&self.changes())
+    }
+
     /// The value the record holds now, before this changeset (Rails `attribute_was`,
     /// `attribute_in_database`); `None` for NULL.
     #[must_use]
@@ -1902,6 +2274,49 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
+    /// Assign the record's key (Rails `person.id = 42`): the statement is `UPDATE .. SET
+    /// key = <new> WHERE key = <stored>`. A composite key takes the tuple. `attribute_was`
+    /// still answers the stored key and `attribute` the assigned one (D240).
+    #[must_use]
+    pub fn rekey(mut self, key: impl Into<M::Key>) -> Self {
+        let key: M::Key = key.into();
+        let binds = match key.to_bind() {
+            Bind::Row(items) => items,
+            one => vec![one],
+        };
+        for (column, bind) in M::KEY_COLUMNS.iter().zip(binds) {
+            self.sets.retain(|(name, _)| name != column);
+            self.sets.push((column, Node::Bind(bind)));
+        }
+        self
+    }
+
+    /// Carry the owner's key change into the rows of a `has_one` / `has_many`: after the
+    /// owner's `UPDATE`, in the same transaction, `UPDATE child SET fk = <new key> WHERE
+    /// fk = <old key>` (Rails autosaves the loaded `has_one` child with the key it now
+    /// reads, `test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record`).
+    /// Nothing runs unless a column of the relation's link changed, and nothing when the old key
+    /// is NULL (it would match every orphan). A polymorphic link also matches the type column and a
+    /// scoped link its scope. A `belongs_to` or a `through` relation does not compile (only a direct `has_one` / `has_many` is `Owns`).
+    #[must_use]
+    pub fn cascade<R: crate::load::Relation<Source = M> + assoc::Owns>(
+        mut self,
+        _relation: R,
+    ) -> Self {
+        self.cascades.push(assoc::one_hop::<R>());
+        self
+    }
+
+    /// Whether the changeset changes the relation's link (Rails `parent_changed?` of a
+    /// `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
+    #[must_use]
+    pub fn association_changed<R: crate::load::Relation<Source = M>>(&self, _relation: R) -> bool {
+        let columns = assoc::link_columns::<R>();
+        self.changes()
+            .iter()
+            .any(|c| columns.contains(&c.column().name()))
+    }
+
     /// Drop every pending change (Rails `restore_attributes`).
     #[must_use]
     pub fn restore_all(mut self) -> Self {
@@ -1929,10 +2344,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             no_touch,
             forced,
             expect_lock,
+            cascades,
             ..
         } = self;
         let Target::Record(record) = target else {
-            return Err(Error::NotFound { model: M::NAME });
+            return Err(Error::not_found(M::NAME));
         };
         if db.__suppressed(M::TABLE) {
             return Err(Error::Suppressed { model: M::NAME });
@@ -1955,6 +2371,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
+            M::__before_write_in(&mut Draft::updating(&record, &mut sets), Op::Update, &AsPrimary::over(db)).await?;
         }
         if !skip_validation {
             validation_phase::<M, E>(
@@ -2012,17 +2429,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             filter: Some(record_filter_expecting(&record, expect_lock)),
             returning: column_names::<M>(),
         };
-        let statement = crate::render::update(&ast, db.dialect())?;
+        let statement = crate::render::update(&ast, db.dialect())?
+            .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
         if M::TOUCHES && !no_touch {
-            stored.__touch_parents(Some(&record), db).await?;
+            stored.__touch_parents(Some(&record), false, db).await?;
         }
         if M::COUNTS {
-            stored.__count_parents(Some(&record), 0, db).await?;
+            stored.__count_parents(Some(&record), 0, !no_touch, db).await?;
+        }
+        for hop in &cascades {
+            assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
@@ -2037,7 +2458,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 }
 
 /// Two binds hold the same value; a typed NULL equals any NULL.
-fn same_bind(a: &Bind, b: &Bind) -> bool {
+pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     match (a, b) {
         (Bind::Null(_), Bind::Null(_)) => true,
         _ => a == b,
@@ -2045,6 +2466,22 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
 }
 
 impl<M: Writable> Changes<M, ManyRows> {
+    /// `SET key = <expr>` on every row the query names (Rails `update_all("id = id + 1")`):
+    /// The expression is built from the key column and an `Id` of the same model (a typed `Id`
+    /// column has no `+`; see D394 `id-column-arithmetic`).
+    /// A single-column key only.
+    ///
+    /// # Panics
+    /// On a model without a key, or with a composite one.
+    #[must_use]
+    pub fn rekey_with<X: crate::expr::IntoExpr>(self, expr: X) -> Self {
+        let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+        let (Some(column), None) = (keys.next(), keys.next()) else {
+            panic!("rekey_with takes a single-column key");
+        };
+        self.set(column.name, expr.into_node())
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2062,6 +2499,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            cascades: Vec::new(),
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -2131,7 +2569,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             }
         }
         let notes = query.annotations.clone();
-        let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
@@ -2146,7 +2584,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             && query.ctes.is_empty()
             && M::COLUMNS.iter().any(|column| column.primary_key))
         .then(|| (*query).clone());
-        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
             return Err(Error::Configuration(
@@ -2154,8 +2591,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             ));
         }
         if never {
+            // Rails `return 0 if @none`: before the statement is built, so a `distinct`, CTE or
+            // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
+        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
@@ -2206,7 +2646,11 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets,
                 select,
             };
-            let statement = annotated(crate::render::update_from(&ast, db.dialect())?, &notes);
+            let statement = annotated(
+                crate::render::update_from(&ast, db.dialect())?
+                    .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                &notes,
+            );
             return db.__execute(statement).await;
         }
         let ast = UpdateAst {
@@ -2215,7 +2659,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             filter,
             returning: Vec::new(),
         };
-        let statement = annotated(crate::render::update(&ast, db.dialect())?, &notes);
+        let statement = annotated(
+            crate::render::update(&ast, db.dialect())?
+                .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+            &notes,
+        );
         db.__execute(statement).await
     }
 }
@@ -2269,7 +2717,8 @@ fn bulk_filter<M: Model>(
         crate::query::lift_soft_delete::<M>(&mut asked);
         filtered(&asked, operation)?;
     }
-    if !limited && !grouped && query.joins.is_empty() {
+    // An order says which row goes first: Rails keeps it in the key subselect (D394).
+    if !limited && !grouped && query.joins.is_empty() && query.order.is_empty() {
         return Ok(query.filter);
     }
     // The key as one expression: the column, or the row value `(a, b)` of a composite key
@@ -2317,13 +2766,19 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, false).await
+    delete_mode::<M, E>(record, db, false, false).await
+}
+
+/// A delete a `dependent: :destroy` replace or clear makes: the `before_destroy` hooks see
+/// `destroyed_by_association()`.
+pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, false, true).await
 }
 
 /// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too (D215).
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, true).await
+    delete_mode::<M, E>(record, db, true, false).await
 }
 
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
@@ -2341,10 +2796,10 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
-async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force).await)
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force, assoc).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -2352,7 +2807,7 @@ async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint, force).await;
+                let outcome = delete_in::<M, _>(record, &savepoint, force, assoc).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -2361,15 +2816,15 @@ async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db, force).await,
+            None => delete_in::<M, E>(record, db, force, assoc).await,
         },
-        None => delete_in::<M, E>(record, db, force).await,
+        None => delete_in::<M, E>(record, db, force, assoc).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force).await;
+        return delete_body::<M, E>(record, db, force, assoc).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -2377,6 +2832,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if lock().contains(&id) {
         return Ok(());
     }
+    // A delete that starts while another record's delete is running is a `dependent` one:
+    // its `before_destroy` hooks see `destroyed_by_association()` (D392).
+    let by_association = assoc || lock().iter().any(|(table, _)| *table != FORCING);
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
@@ -2384,7 +2842,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = delete_body::<M, E>(record, db, force).await;
+    let done = delete_body::<M, E>(record, db, force, by_association).await;
     if really {
         lock().pop();
     }
@@ -2392,13 +2850,22 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     done
 }
 
-async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_body<M: Keyed, E: Executor>(
+    record: &M,
+    db: &E,
+    force: bool,
+    by_association: bool,
+) -> Result<()> {
+    // A record deleted in the transaction is no longer persisted: its queued touch is dropped
+    // (Rails skips `touch_later` of a record that is not `persisted?`).
+    db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
+        record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record)?;
+            pending = chain.begin_destroy(record, by_association)?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
@@ -2445,16 +2912,18 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
             db.dialect(),
         )?,
     };
+    let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
-        0 => Err(Error::NotFound { model: M::NAME }),
+        0 => Err(Error::not_found(M::NAME)),
         _ => {
-            if M::TOUCHES {
-                record.__touch_parents(None, db).await?;
-            }
             // A force delete of a row already marked: its counters moved down at the soft delete.
-            if M::COUNTS && (soft.is_some() || !already_marked(record)) {
-                record.__count_parents(None, -1, db).await?;
+            let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
+            if M::TOUCHES {
+                record.__touch_parents(None, counted, db).await?;
+            }
+            if counted {
+                record.__count_parents(None, -1, true, db).await?;
             }
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
@@ -2551,7 +3020,7 @@ where
     if sets.is_empty() {
         // Nothing of its own to stamp: the touched record still touches what it points at.
         if M::TOUCHES {
-            record.__touch_parents(None, db).await?;
+            record.__touch_parents(None, false, db).await?;
         }
         return Ok(record.clone());
     }
@@ -2573,7 +3042,7 @@ where
     };
     if M::TOUCHES {
         // A touched record touches the parents (and owned rows) of its `touch` relations.
-        stored.__touch_parents(None, db).await?;
+        stored.__touch_parents(None, false, db).await?;
     }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
@@ -2685,11 +3154,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let notes = query.annotations.clone();
-    let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
-    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
+    let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
     if never {
         return Ok(0);
     }
+    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
             let mut sets = soft_sets::<M>(marker, db.now());
@@ -2714,7 +3183,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
             db.dialect(),
         )?,
     };
-    db.__execute(annotated(statement, &notes)).await
+    db.__execute(annotated(
+        statement.labelled(M::NAME, crate::ast::StatementKind::DeleteAll),
+        &notes,
+    ))
+    .await
 }
 
 /// `restore`: an update that clears the marker (D215). Its hooks run (`before_update`,
@@ -2741,7 +3214,7 @@ where
     let counts = M::COUNTS;
     let (stored, _) = changes.update_in(db).await?;
     if counts {
-        stored.__count_parents(None, 1, db).await?;
+        stored.__count_parents(None, 1, false, db).await?;
     }
     Ok(stored)
 }

@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_has_primary_key"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(primary-key-prefix-type)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -23,8 +23,8 @@ ruby = "test_schema_without_version_is_the_current_version_schema"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.24", "spec:12.24"]
 decision = "D205"
+tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_version_accessor"
@@ -34,8 +34,8 @@ ruby = "test_schema_version_accessor"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.24", "spec:12.24"]
 decision = "D205"
+tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_define"
@@ -45,8 +45,8 @@ ruby = "test_schema_define"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.24", "spec:12.24"]
 decision = "D205"
+tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_define_with_table_name_prefix"
@@ -56,8 +56,8 @@ ruby = "test_schema_define_with_table_name_prefix"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.24", "spec:12.24"]
 decision = "D205"
+tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_raises_an_error_for_invalid_column_type"
@@ -76,8 +76,8 @@ ruby = "test_schema_subclass"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.24", "spec:12.24"]
 decision = "D205"
+tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_normalize_version"
@@ -148,6 +148,7 @@ ruby = "test_timestamps_with_implicit_default_on_change_table_with_bulk"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(change-table)", "g2:was:port", "g2a:was:deferred(change-table-bulk)"]
 
 [[test]]
@@ -159,4 +160,3 @@ class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
-

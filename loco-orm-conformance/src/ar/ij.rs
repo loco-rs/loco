@@ -52,6 +52,9 @@ crate::ser_model!(Author);
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
+// `has_many :comments_with_extending, extend: ..`: the same statement as `comments` (the
+// extension module is not part of it).
+#[has_many(comments_with_extending: Comment, foreign_key = post_id)]
 #[has_many(nonexistent_comments: Comment, foreign_key = post_id,
     scope = |q| q.filter(Comment::id.lt(Id::<Comment>::new(0))))]
 pub struct Post {
@@ -322,13 +325,26 @@ crate::ser_model!(Vertex);
 // ---- the hooked family: after_initialize records what a preload decodes -------------------------
 
 static COMMENTS: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+static AUTHORS: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 
 /// Start recording (`reset_callbacks(.., :initialize) { .. }`): forget what was recorded.
 pub fn reset_recorded() {
+    AUTHORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
     COMMENTS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clear();
+}
+
+/// The authors `Author.after_initialize` saw, in order, as records.
+pub fn recorded_authors() -> Vec<Value> {
+    AUTHORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 /// The comments `Comment.after_initialize` saw, in order, as records.
@@ -340,8 +356,9 @@ pub fn recorded_comments() -> Vec<Value> {
 }
 
 /// `Author` with `has_one :recent_post, -> { order(id: :desc) }`.
-#[model(table = "authors")]
+#[model(table = "authors", callbacks)]
 #[has_one(recent_post: HookedPost, foreign_key = author_id, scope = |q| q.order_by(HookedPost::id.desc()))]
+#[has_one(recent_response: HookedComment, through = recent_post, source = comments)]
 pub struct HookedAuthor {
     pub id: Id<HookedAuthor>,
     pub name: String,
@@ -412,6 +429,17 @@ impl Ser for HookedComment {
             _ => v["attributes"]["label"].clone(),
         };
         v
+    }
+}
+
+impl Callbacks for HookedAuthor {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_initialize(|a| {
+            AUTHORS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(a.ser());
+        });
     }
 }
 

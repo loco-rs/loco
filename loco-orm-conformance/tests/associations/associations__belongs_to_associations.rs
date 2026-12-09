@@ -8,10 +8,13 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
-use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
+use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhMember, AhStrComment, AhStrCommentRaw};
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
+use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
-use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
+use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
+use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
@@ -309,20 +312,21 @@ async fn associations__belongs_to_associations__test_find_by_with_custom_primary
 }
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
-    // Rails L70: assoc-fixture-models
-    if gap("empty-list-false") {
-        return;
-    }
-    unreachable!("known gap: empty-list-false");
+    let cx = Cx::new(&[]).await;
+    // `assert_empty Comment.where(author: [])` records the relation's own SQL text.
+    let relation = PlComment::filter(PlComment::author.any_of(Vec::<PlCommentAuthor>::new()));
+    check_relation_sql("L71", &Sql::of(&relation, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: assoc-fixture-models
-    if gap("composite-key-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: composite-key-polymorphic");
+    // Rails L74
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = CrCpkPost::new().title("Welcome").author("Mary").create(&tx).await.unwrap();
+    CrCpkMorphComment::new().commentable(post.key()).create(&tx).await.unwrap();
+    let count = CrCpkMorphComment::filter(CrCpkMorphComment::commentable.eq(post.key())).count(&tx).await.unwrap();
+    check("L77", &count);
 }
 
 #[tokio::test]
@@ -390,7 +394,7 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: assoc-fixture-models
+    // Rails L581
     if gap("morph-second-relation") {
         return;
     }
@@ -542,20 +546,106 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_touch_with_reassigning() {
-    // Rails L789: touch-relation
-    if gap("counter-touch-merge") {
-        return;
-    }
-    unreachable!("known gap: counter-touch-merge");
+    // Rails L789: the counter and the touch are one `UPDATE` per parent (`counter-touch-merge`).
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = BTopic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = BTopic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = BReply::new()
+        .title("blah!")
+        .parent_title("debate2")
+        .type_("Reply")
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = tx.now() - chrono::Duration::days(1);
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
+    let (reply, sql) =
+        capture(async { reply.change().parent_title("debate").update(&tx).await }).await;
+    let reply = reply.unwrap();
+    check("L799", &(sql.statements.len() + WRAP));
+    check(
+        "L804",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L805",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
+    let (moved, sql) = capture(async {
+        reply
+            .assoc(BReply::topic_with_primary_key)
+            .set(&debate2, &tx)
+            .await
+    })
+    .await;
+    moved.unwrap();
+    check("L810", &(sql.statements.len() + WRAP));
+    check(
+        "L815",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L816",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_multiple_records() {
-    // Rails L826: touch-relation
-    if gap("touch-later") {
-        return;
-    }
-    unreachable!("known gap: touch-later");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, invoice) = invoiced(&tx).await;
+    let item2 = LineItem::new().invoice_id(invoice.id).create(&tx).await.unwrap();
+    // `LineItem.transaction { touch; touch }`: the block is a savepoint; both touches of the
+    // invoice are queued and one `UPDATE` goes out when it ends (3 statements with the wrap).
+    let (touched, sql) = capture(async {
+        let sp = tx.begin_savepoint().await?;
+        item.touch(&sp).await?;
+        item2.touch(&sp).await?;
+        sp.release().await
+    })
+    .await;
+    touched.unwrap();
+    check("L831", &(sql.statements.len() + WRAP));
+    // Outside a block each touch is its own implicit transaction: 3 statements each (6).
+    let (touched, sql) = capture(async {
+        item.touch(&tx).await?;
+        item2.touch(&tx).await.map(|_| ())
+    })
+    .await;
+    touched.unwrap();
+    check("L838", &(sql.statements.len() + 2 * WRAP));
 }
 
 #[tokio::test]
@@ -584,11 +674,18 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_when_upd
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_counter_cache() {
-    // Rails L986: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    check("L988", &topic.replies_count.unwrap_or(0));
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    let mut topic = topic.reload(&tx).await.unwrap();
+    check("L994", &topic.replies_count);
+    check("L995", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
+    // `topic[:replies_count] = 15`: the in-memory counter, no write.
+    topic.replies_count = Some(15);
+    check("L998", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -613,11 +710,17 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_custom_counter_cache() {
-    // Rails L1042: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    check("L1044", &reply.replies_count.unwrap_or(0));
+    let silly = SillyReply::new().title("gaga").create(&tx).await.unwrap();
+    silly.assoc(SillyReply::reply).set(&reply, &tx).await.unwrap();
+    let mut reply = reply.reload(&tx).await.unwrap();
+    check("L1050", &reply.replies_count);
+    check("L1051", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
+    reply.replies_count = Some(17);
+    check("L1054", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -660,12 +763,19 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
-    // `author.books.build(id: [nil, 1])`, `Cpk::Order.new(book: book)`, `author.save!`: a graph of unsaved
-    // owners that no stored row anchors (GAPS-PP `unsaved-owner-relation`).
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::kq::{KqAuthor, KqAuthoredBook, KqOrder};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Graph::create(KqAuthor::new().name("John")).has_many(
+        KqAuthor::books,
+        Graph::create(KqAuthoredBook::new().id(1).title("The Rails Way"))
+            .belongs_to(KqAuthoredBook::order, Graph::create(KqOrder::new().status("paid"))),
+    );
+    let author = author.save(&tx).await.unwrap();
+    let book = author.related(KqAuthor::books).first(&tx).await.unwrap().unwrap();
+    let order = book.related(KqAuthoredBook::order).first(&tx).await.unwrap();
+    check("L397", &order.map(|o| o.id));
+    check("L398", &book.order_id);
 }
 
 #[tokio::test]
@@ -760,10 +870,34 @@ mod tracking {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
-    if gap("composite-key-key-change-cascade") {
-        return;
-    }
-    unreachable!("known gap: composite-key-key-change-cascade");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .title("The Well-Grounded Rubyist")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::Order.create!(id: [1, 2], book: book)`: the order, then the has_one child's `(shop_id, order_id)`.
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = book
+        .change()
+        .shop_id(Some(order.shop_id))
+        .order_id(Some(order.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    // `order.shop_id = 3; order.save!`: the has_one autosave carries the new key to the book.
+    order
+        .change()
+        .shop_id(3)
+        .cascade(CrOrder::book)
+        .update(&tx)
+        .await
+        .unwrap();
+    let book = book.reload(&tx).await.unwrap();
+    check("L408", &book.shop_id);
 }
 
 #[tokio::test]
@@ -797,39 +931,78 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
-    if gap("morph-string-key") {
-        return;
-    }
-    unreachable!("known gap: morph-string-key");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query().filter(Author::name.eq("David")).first(&tx).await.unwrap().unwrap();
+    let groucho = AhMember::query().filter(AhMember::name.eq("Groucho Marx")).first(&tx).await.unwrap().unwrap();
+    let comment = AhStrComment::query().order_by(AhStrComment::id).first(&tx).await.unwrap().unwrap();
+    let comment = comment
+        .change()
+        .author(david.id)
+        .resource(groucho.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let raw = AhStrCommentRaw::find(Id::new(*comment.id.get()), &tx).await.unwrap();
+    check("L1100", &david.id.get());
+    check("L1101", &raw.author_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::author)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1102", &loaded.author());
+    check("L1104", &groucho.id.get());
+    check("L1105", &raw.resource_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::resource)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1106", &loaded.resource());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
-    // Rails L1173: `essays.writer_id` holds the author name (`belongs_to :writer, primary_key: :name, polymorphic: true`); a morph key is the target's `Keyed::Key`
-    if gap("morph-primary-key") {
-        return;
-    }
-    unreachable!("known gap: morph-primary-key");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
-    if gap("query-constraints") {
-        return;
-    }
-    unreachable!("known gap: query-constraints");
+    use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
+    use loco_orm_conformance::ar::assoc::Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Essay.new` has no writer (L1175, L1176); an essay that names one and is then given `nil`
+    // names none again (L1182, L1183). Rails does both on the unsaved record; here the rows are
+    // saved so the two stored columns can be read.
+    let blank = AhEssay::new().create(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*blank.id.get()), &tx).await.unwrap();
+    check("L1175", &stored.writer_id);
+    check("L1176", &stored.writer_type);
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let cleared = essay.change().writer(None).update_saved(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*cleared.id.get()), &tx).await.unwrap();
+    check("L1182", &stored.writer_id);
+    check("L1183", &stored.writer_type);
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
-// creates a firm and an account, and the key it asserts is a sequence value of the shared
-// PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the
-// recorded ids of `has_one_associations_test`: `known_gap`.
+// creates a firm and an account and asserts the firm's id (a sequence value, reset per test).
 #[tokio::test]
 async fn associations__belongs_to_associations__test_natural_assignment() {
-    if gap("sequence-order") {
-        return;
-    }
-    unreachable!("known gap: sequence-order");
+    use loco_orm_conformance::ar::assoc::{w1::WFirm, w2::BAccount};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = BAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let citibank = citibank.assoc(BAccount::firm).set(&apple, &tx).await.unwrap();
+    check("L304", &apple.id);
+    let _ = citibank;
 }
 
 // ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------
@@ -897,4 +1070,35 @@ async fn associations__belongs_to_associations__test_create_bang_with_conditions
         .await
         .unwrap();
     check("L1503", &firm.name);
+}
+
+// ---- unit DT (D235): `async_load_target` ---------------------------------------------------------
+
+/// `client.association(:firm).async_load_target`: the relation's one row, loaded with `load_async`
+/// on the pool. Reading it twice sends one statement, and that statement's event says `async`.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_async_load_belongs_to() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let client = Client::find(3, db).await.unwrap();
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    let mut loading = client.related(Client::firm).load_async(db);
+    loading.get().await.unwrap();
+    // `assert_no_queries { client.firm .. }`: the loaded row is read again with no statement.
+    let (firm, sql) = capture(async { loading.get().await.map(|rows| rows.first().cloned()) }).await;
+    check("L1958", &sql.statements.len());
+    let firm = firm.unwrap();
+    check("L1958/0:assert_equal", &firm.as_ref().map(AsRails));
+    check("L1958/2:assert_equal", &firm.as_ref().and_then(|f| f.name.clone()));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L1963", &seen.len());
+    check("L1964", &seen.first().copied());
 }

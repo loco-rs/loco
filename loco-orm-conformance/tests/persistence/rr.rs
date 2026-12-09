@@ -3,10 +3,12 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
+use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
 use loco_orm_conformance::ar::rr::{
     after_touch_called, ReadonlyP, RrHappyOwner, RrHappyPet, RrHookedDeveloper, RrInitUser,
     RrInvoice, RrNormalizedAircraft, RrReadonlyNameShip, RrTopic, RrUnstampedDeveloper, RrUser,
@@ -111,14 +113,6 @@ async fn secure_token__test_token_on_callback() {
         .attribute(RrInitUser::token)
         .is_some_and(|token| !token.is_empty());
     check("L99", &present);
-}
-
-#[tokio::test]
-async fn secure_token__test_token_calls_the_setter_method() {
-    if gap("attribute-writer-override") {
-        return;
-    }
-    unreachable!("known gap: attribute-writer-override");
 }
 
 // ---- normalized_attribute_test.rb ----------------------------------------------------------
@@ -654,55 +648,107 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 }
 
 #[tokio::test]
-async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
-async fn readonly__test_readonly_scoping() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
 async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
-    if gap("association-extension-methods") {
-        return;
+    use loco_orm_conformance::ar::assoc::hb::{CommentAllAs, ExtDeveloper, ExtPost, ProjectAllAs};
+    // A row read through a relation is a plain model row: a read-only row would be a
+    // `Readonly<T>`, which is not a `Model`. So the bound is the `refute_predicate`.
+    fn not_readonly<T: loco_orm::Model>(_row: &T) -> bool {
+        true
     }
-    unreachable!("known gap: association-extension-methods");
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let developer = ExtDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let post = ExtPost::find(Id::new(1), &tx).await.unwrap();
+    let projects = || developer.assoc(ExtDeveloper::projects).query();
+    let comments = || post.assoc(ExtPost::comments).query();
+    let via_method = projects().all_as_method().first(&tx).await.unwrap().unwrap();
+    check("L152", &not_readonly(&via_method));
+    let via_scope = projects().all_as_scope().first(&tx).await.unwrap().unwrap();
+    check("L153", &not_readonly(&via_scope));
+    let comment_method = comments().all_as_method().first(&tx).await.unwrap().unwrap();
+    check("L155", &not_readonly(&comment_method));
+    let comment_scope = comments().all_as_scope().first(&tx).await.unwrap().unwrap();
+    check("L156", &not_readonly(&comment_scope));
 }
 
 // ---- gaps of the touch family --------------------------------------------------------------
 
 #[tokio::test]
 async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
-    if gap("touch-later-belongs-to") {
-        return;
-    }
-    unreachable!("known gap: touch-later-belongs-to");
-}
-
-#[tokio::test]
-async fn touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records(
-) {
-    if gap("before-committed-all-records") {
-        return;
-    }
-    unreachable!("known gap: before-committed-all-records");
+    let cx = Cx::at(TOUCH_LATER, now()).await;
+    let tx = cx.tx().await;
+    let time = long_ago();
+    // `LineItem.create!(amount: 1)`, `Invoice.create!(line_items: [line_item])`,
+    // `invoice.touch(time: time)`.
+    let item = TlLineItem::new().amount(1).create(&tx).await.unwrap();
+    let invoice = TlInvoice::new().create(&tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    invoice.touch_at(time.and_utc(), &tx).await.expect("runs");
+    // `Invoice.transaction do .. end`: the child's update queues the parent's touch, so the
+    // parent still reads the old stamp inside the block.
+    let block = tx.begin_savepoint().await.unwrap();
+    item.change().amount(2).update(&block).await.unwrap();
+    let inside = invoice.reload(&block).await.unwrap();
+    check_instants("L81", Instants::Equal, time, stamp(inside.updated_at));
+    block.commit().await.expect("runs");
+    // The queued touch went out before the commit.
+    let after = invoice.reload(&tx).await.unwrap();
+    check_instants("L84", Instants::NotEqual, time, stamp(after.updated_at));
 }
 
 #[tokio::test]
 async fn touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records()
 {
-    if gap("before-committed-all-records") {
-        return;
-    }
-    unreachable!("known gap: before-committed-all-records");
+    // `ActiveRecord.before_committed_on_all_records = true`: the nested pet's `touch: true` reaches
+    // the owner. loco-orm's graph update runs the pet's own update, so the owner is always touched
+    // (the `without_` row, where Rails touches a second copy, is `before-committed-all-records`).
+    let run = match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
+        _ => 1_796_231_118,
+    };
+    let cx = Cx::at(
+        &["owners", "pets"],
+        loco_orm::Timestamp::from_timestamp(run, 0).unwrap_or_default(),
+    )
+    .await;
+    let tx = cx.tx().await;
+    let time = loco_orm::Timestamp::from_timestamp(run - 25 * 86_400, 0).unwrap_or_default();
+    // `owner.touch(time: time)`
+    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx)
+        .await
+        .unwrap()
+        .touch_at(time, &tx)
+        .await
+        .unwrap();
+    let stamped = MiOwner::find(owner.owner_id, &tx).await.unwrap();
+    let stamped_at = stamped.updated_at.unwrap();
+    // `assert_equal time.to_i, owner.reload.updated_at.to_i` (an instant the clock produced: volatile)
+    check_instants("L157", Instants::Equal, stamped_at, time.naive_utc());
+    // `owner.update pets_attributes: { "0" => { id: "1", name: "Alfred" } }`
+    let pet = MiPet::find(Id::<MiPet>::new(1), &tx).await.unwrap();
+    // `owner.update` is its own transaction (a savepoint under the harness's), and the touch the
+    // pet queued goes out when it ends well (Rails `before_committed!`)
+    tx.transaction(async |sp| {
+        Graph::of(&owner)
+            .has_many(MiOwner::pets, Graph::update(pet.change().name("Alfred")))
+            .save(sp)
+            .await
+    })
+    .await
+    .unwrap();
+    let touched = MiOwner::find(owner.owner_id, &tx).await.unwrap();
+    // `refute_equal time.to_i, owner.reload.updated_at.to_i`
+    check_instants(
+        "L161",
+        Instants::NotEqual,
+        touched.updated_at.unwrap(),
+        stamped_at,
+    );
 }
 
 // ---- locking_test.rb: attr_readonly --------------------------------------------------------

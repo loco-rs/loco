@@ -112,6 +112,7 @@ ruby = "test_migrate_revert_change_column_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_table_comment"
@@ -121,6 +122,7 @@ ruby = "test_migrate_revert_change_table_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "invertible_migration__test_migrate_enable_and_disable_extension"
@@ -129,7 +131,7 @@ area = "migrations"
 ruby = "test_migrate_enable_and_disable_extension"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_drop_table"
@@ -238,6 +240,7 @@ ruby = "test_migrate_revert_add_unique_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option"

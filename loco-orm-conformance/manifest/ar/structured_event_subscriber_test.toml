@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/structured_event_subscriber_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "structured_event_subscriber__test_strict_loding_violation"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_strict_loding_violation"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_schema_statements_are_ignored"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_schema_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_explain_statements_are_ignored"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_explain_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_basic_query_logging"
@@ -38,7 +41,8 @@ area = "misc"
 ruby = "test_basic_query_logging"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_async_query"
@@ -47,7 +51,8 @@ area = "misc"
 ruby = "test_async_query"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_exists_query_logging"
@@ -56,7 +61,8 @@ area = "misc"
 ruby = "test_exists_query_logging"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_cached_queries"
@@ -65,7 +71,8 @@ area = "misc"
 ruby = "test_cached_queries"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_where_in_binds_logging_include_attribute_names"
@@ -74,7 +81,8 @@ area = "misc"
 ruby = "test_where_in_binds_logging_include_attribute_names"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_binary_data_is_not_logged"
@@ -83,7 +91,8 @@ area = "misc"
 ruby = "test_binary_data_is_not_logged"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "structured_event_subscriber__test_binary_data_hash"
@@ -92,4 +101,5 @@ area = "misc"
 ruby = "test_binary_data_hash"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"

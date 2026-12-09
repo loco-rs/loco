@@ -6,8 +6,9 @@
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::g2::*;
+use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
 use loco_orm_conformance::ar::assoc::AsRails;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -207,46 +208,54 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
 
 #[tokio::test]
 async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
-    // `#[morph_to]` on `Chef.employable` is NOT NULL: `nullify` cannot clear the type column.
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-optional-morph");
+    use loco_orm_conformance::ar::assoc::ah::{AhNullChef, AhNullDesigner};
+    use loco_orm_conformance::ar::assoc::n1::Department;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let department = Department::new().create(&tx).await.unwrap();
+    let designer = AhNullDesigner::new().create(&tx).await.unwrap();
+    // `department.chefs.create!(employable: designer)`.
+    let chef = AhNullChef::new()
+        .employable(designer.id)
+        .department_id(department.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L141", &chef.ser()["attributes"]["employable_id"]);
+    check("L142", &chef.ser()["attributes"]["employable_type"]);
+    // `designer.destroy!`: `dependent: :nullify` clears the chef's pair.
+    designer.delete(&tx).await.unwrap();
+    let chef = chef.reload(&tx).await.unwrap();
+    check("L147", &chef.ser()["attributes"]["employable_id"]);
+    check("L148", &chef.ser()["attributes"]["employable_type"]);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column(
 ) {
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-optional-morph");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_nullification_on_cpk_association() {
-    if gap("composite-key-nullable-component") {
-        return;
-    }
-    unreachable!("known gap: composite-key-nullable-component");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
-) {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
-) {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    use loco_orm_conformance::ar::assoc::ah::{AhStaleChild, AhStaleOwner};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let owner = AhStaleOwner::new().create(&tx).await.unwrap();
+    let child = AhStaleChild::new().create(&tx).await.unwrap();
+    // `owner.stale_type_child = child`.
+    owner
+        .assoc(AhStaleOwner::stale_type_child)
+        .set(&child, &tx)
+        .await
+        .unwrap();
+    let stored = child.reload(&tx).await.unwrap();
+    check("L157", &stored.ser()["attributes"]["poly_human_without_inverse_id"]);
+    check("L158", &stored.ser()["attributes"]["poly_human_without_inverse_type"]);
+    // `owner.stale_type_child = nil`.
+    owner
+        .assoc(AhStaleOwner::stale_type_child)
+        .clear(&tx)
+        .await
+        .unwrap();
+    let cleared = child.reload(&tx).await.unwrap();
+    check("L163", &cleared.ser()["attributes"]["poly_human_without_inverse_id"]);
+    check("L164", &cleared.ser()["attributes"]["poly_human_without_inverse_type"]);
 }
 
 #[tokio::test]
@@ -300,10 +309,10 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_enum_works_properly() {
-    if gap("integer-enum") {
+    if gap("oracle-trace-contaminated") {
         return;
     }
-    unreachable!("known gap: integer-enum");
+    unreachable!("known gap: oracle-trace-contaminated");
 }
 
 #[tokio::test]
@@ -321,29 +330,85 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_transaction() {
-    // Rails holds the loaded target; `set` reads the owner's current one, so the recorded
-    // statement count (3) has no counterpart.
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `company = companies(:first_firm)`, `account = Account.find(1)`, `company.account` (loaded);
+    // `company.account = account` over the held target sends nothing (L721).
+    let company = AwFirm::find(1, &tx).await.unwrap();
+    let account = AwAccount::find(1, &tx).await.unwrap();
+    let held = company.related(AwFirm::account).take(&tx).await.unwrap();
+    let ((), sql) = capture(async {
+        company
+            .assoc(AwFirm::account)
+            .set_over(held.as_ref(), &account, &tx)
+            .await
+            .unwrap();
+    })
+    .await;
+    // The three reads above are the setup of the Rails test; `accounts` keeps a 63/64-character
+    // column loco-orm does not map, so a Rails star over it cannot be expanded and the reads are
+    // not compared statement by statement (the recorded value is `assert_no_queries`).
+    check("L721", &sql.statements.len());
+    // `company.account = nil` destroys the account (its `before_destroy` reads the firm: the
+    // `SELECT companies` of the window), then `= nil` again sends nothing (L724).
+    let ((), sql) = capture(async {
+        company
+            .assoc(AwFirm::account)
+            .clear_over(held.as_ref(), &tx)
+            .await
+            .unwrap();
+        company.assoc(AwFirm::account).clear_over(None, &tx).await.unwrap();
+    })
+    .await;
+    check_sql_tail("L724", &sql);
+    // `account = Account.find(2)`; `company.account = account` with no target held: the
+    // `UPDATE` of the account inside its transaction, `assert_queries_count(3)` (L726).
+    let account = AwAccount::find(2, &tx).await.unwrap();
+    let (_, sql) = capture(async {
+        company
+            .assoc(AwFirm::account)
+            .set_over(None, &account, &tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L726", &(sql.statements.len() + WRAP));
+    // `Firm.new.account = account` (L728): an unsaved owner has no relation to write through
+    // (SPEC §12 rows 6-8); its counterpart is the graph that attaches an account to a new firm,
+    // which sends nothing until it is saved.
+    let (_graph, sql) = capture(async {
+        Graph::create(AwFirm::new()).has_one(AwFirm::account, AwAccount::new())
+    })
+    .await;
+    check("L728", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
 ) {
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new()
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .create(&tx)
+        .await
+        .unwrap();
+    let old = pirate
+        .assoc(Pirate::ship)
+        .create(Ship::new().name("old name"), &tx)
+        .await
+        .unwrap();
+    let new_ship = Ship::new().name("new name").create(&tx).await.unwrap();
+    // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
+    let (stored, sql) = capture(async {
+        pirate
+            .assoc(Pirate::ship)
+            .set_over(Some(&old), &new_ship, &tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check_sql_tail("L752", &sql);
+    check("L757", &Ship::find(stored.id, &tx).await.unwrap().name);
 }
 
-#[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
-) {
-    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here.
-    if gap("association-write-statement-count") {
-        return;
-    }
-    unreachable!("known gap: association-write-statement-count");
-}

@@ -1,0 +1,5 @@
+error[E0609]: no field `developer` on type `loco_orm::Id<Computer>`
+  --> tests/ui/attributes_attribute_methods__test_read_attribute_raises_activemodel_missingattributeerror_when_the_attribute_isn_t_selected.rs:15:15
+   |
+15 |     Ok(ids[0].developer)
+   |               ^^^^^^^^^ unknown field

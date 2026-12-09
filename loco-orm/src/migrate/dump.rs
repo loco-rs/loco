@@ -10,11 +10,43 @@
 
 use std::fmt::Write as _;
 
-use super::reflect::{DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, Reflect as _};
+use super::reflect::{
+    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbVirtualTable,
+    Reflect as _,
+};
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
 use crate::render::reflect::{statement, Reflect};
+
+/// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
+/// column has by default (nothing written), none at all (Rails `precision: nil`,
+/// written `.precision(None)`), or an explicit count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Frac {
+    Default,
+    Unset,
+    Digits(u32),
+}
+
+impl Frac {
+    /// From the digits a type spelling carries: `None` is a bare type name.
+    fn of(digits: Option<u32>) -> Self {
+        match digits {
+            None => Self::Unset,
+            Some(6) => Self::Default,
+            Some(n) => Self::Digits(n),
+        }
+    }
+
+    fn tail(self) -> Option<String> {
+        match self {
+            Self::Default => None,
+            Self::Unset => Some(".precision(None)".to_owned()),
+            Self::Digits(n) => Some(format!(".precision({n})")),
+        }
+    }
+}
 
 /// A column's type as the dump names it.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,9 +67,9 @@ enum DumpType {
     /// `time`, with its fractional digits.
     Time(Option<u32>),
     /// With time zone.
-    Timestamp(Option<u32>),
+    Timestamp(Frac),
     /// Without time zone.
-    DateTime(Option<u32>),
+    DateTime(Frac),
     Uuid,
     Json,
     /// A PostgreSQL enum type.
@@ -175,6 +207,8 @@ pub struct SchemaDump {
     pub dialect: Dialect,
     pub extensions: Vec<String>,
     pub enums: Vec<DbEnum>,
+    /// SQLite virtual tables (written as `create_virtual_table`).
+    pub virtual_tables: Vec<DbVirtualTable>,
     pub tables: Vec<DbTable>,
 }
 
@@ -187,6 +221,7 @@ impl Db {
             dialect: self.dialect(),
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
+            virtual_tables: schema.virtual_tables().await?,
             tables: schema
                 .all_tables()
                 .await?
@@ -236,7 +271,9 @@ impl Db {
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
+                asynchronous: false,
                 internal: false,
+                label: None,
                 reports: Vec::new(),
             })
             .await?;
@@ -303,11 +340,11 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "uuid" => DumpType::Uuid,
         "json" | "jsonb" => DumpType::Json,
         t if t.starts_with("timestamp") => {
-            let digits = digits.or(Some(6)).filter(|d| *d != 6);
+            let frac = Frac::of(digits);
             if zone {
-                DumpType::Timestamp(digits)
+                DumpType::Timestamp(frac)
             } else {
-                DumpType::DateTime(digits)
+                DumpType::DateTime(frac)
             }
         }
         t if t.starts_with("time") => DumpType::Time(digits),
@@ -430,8 +467,8 @@ fn sqlite_type(text: &str) -> DumpType {
         "blob" | "binary" | "varbinary" => DumpType::Binary,
         "date" => DumpType::Date,
         "time" => DumpType::Time(first),
-        "datetime" => DumpType::DateTime(first.filter(|d| *d != 6)),
-        "timestamp" => DumpType::Timestamp(first.filter(|d| *d != 6)),
+        "datetime" => DumpType::DateTime(Frac::of(first)),
+        "timestamp" => DumpType::Timestamp(Frac::of(first)),
         "uuid" => DumpType::Uuid,
         "json" | "jsonb" => DumpType::Json,
         _ => DumpType::Other(text.trim().to_owned()),
@@ -549,14 +586,14 @@ impl DumpColumn {
                 format!("t.time({n})")
             }
             DumpType::Timestamp(p) => {
-                if let Some(p) = p {
-                    tail.push_str(&format!(".precision({p})"));
+                if let Some(t) = p.tail() {
+                    tail.push_str(&t);
                 }
                 format!("t.timestamp({n})")
             }
             DumpType::DateTime(p) => {
-                if let Some(p) = p {
-                    tail.push_str(&format!(".precision({p})"));
+                if let Some(t) = p.tail() {
+                    tail.push_str(&t);
                 }
                 format!("t.datetime({n})")
             }
@@ -635,6 +672,9 @@ fn render_index(i: &DbIndex) -> String {
     }
     if i.nulls_not_distinct {
         out.push_str(".nulls_not_distinct()");
+    }
+    if !i.include.is_empty() {
+        let _ = write!(out, ".include({})", list(&i.include));
     }
     if let Some(w) = &i.where_clause {
         let _ = write!(out, ".where_({})", rust_str(w));
@@ -724,11 +764,7 @@ impl SchemaDump {
             let mut names = self.extensions.clone();
             names.sort();
             for name in names {
-                let _ = writeln!(
-                    out,
-                    "    s.execute({});",
-                    rust_str(&format!("CREATE EXTENSION IF NOT EXISTS \"{name}\""))
-                );
+                let _ = writeln!(out, "    s.enable_extension({});", rust_str(&name));
             }
             out.push('\n');
         }
@@ -741,6 +777,18 @@ impl SchemaDump {
             );
         }
         if !self.enums.is_empty() {
+            out.push('\n');
+        }
+        for v in &self.virtual_tables {
+            let _ = writeln!(
+                out,
+                "    s.create_virtual_table({}, {}, {});",
+                rust_str(&v.name),
+                rust_str(&v.module),
+                list_array(&v.values)
+            );
+        }
+        if !self.virtual_tables.is_empty() {
             out.push('\n');
         }
         let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
@@ -799,7 +847,12 @@ impl SchemaDump {
         }
         out.push_str("    });\n");
         // A check added `NOT VALID` is written after the table (Rails `validate: false`).
-        for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| !c.validated) {
+        for (i, check) in table
+            .checks
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.validated)
+        {
             let _ = writeln!(
                 out,
                 "    s.add_check_not_valid({}, {}, {});",

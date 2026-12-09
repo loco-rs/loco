@@ -34,6 +34,7 @@ pub enum ColumnType {
     DateTime,
     Uuid,
     Json,
+    Xml,
     EnumText(Vec<String>),
     EnumInt(Vec<i16>),
     EnumNative(String),
@@ -46,7 +47,7 @@ impl ColumnType {
             ColType::Boolean => Self::Boolean,
             ColType::SmallInt => Self::SmallInteger,
             ColType::Integer => Self::Integer,
-            ColType::BigInt => Self::BigInteger,
+            ColType::BigInt | ColType::JoinKey => Self::BigInteger,
             ColType::Float => Self::Float,
             ColType::Double => Self::Double,
             ColType::Decimal(p) => Self::Decimal(*p),
@@ -59,6 +60,7 @@ impl ColumnType {
             ColType::Timestamp => Self::Timestamp,
             ColType::DateTime => Self::DateTime,
             ColType::Uuid => Self::Uuid,
+            ColType::Xml => Self::Xml,
             ColType::Json => Self::Json,
             ColType::EnumText(v) => Self::EnumText(v.clone()),
             ColType::EnumInt(v) => Self::EnumInt(v.clone()),
@@ -120,6 +122,8 @@ pub struct IndexSpec {
     pub nulls_not_distinct: bool,
     pub concurrently: bool,
     pub using: Option<String>,
+    /// `INCLUDE (..)` columns.
+    pub include: Vec<String>,
     /// Columns sorted `DESC`.
     pub desc: Vec<String>,
     /// Per-column prefix lengths (recorded; MySQL-only, so not rendered).
@@ -142,6 +146,7 @@ impl IndexSpec {
             nulls_not_distinct: def.nulls_not_distinct,
             concurrently: def.concurrently,
             using: def.using.clone(),
+            include: def.include.clone(),
             desc: def.desc.clone(),
             lengths: def.lengths.clone(),
             if_exists: def.if_exists,
@@ -342,6 +347,12 @@ pub enum RecordedOp {
         /// `drop_table(.., if_exists: true)`.
         if_exists: bool,
     },
+    /// `create_table(name, as: query)`; `sql` is the query as PostgreSQL reads it (SQLite's
+    /// text when only SQLite has one).
+    CreateTableAs {
+        name: String,
+        sql: String,
+    },
     RenameTable {
         from: String,
         to: String,
@@ -363,6 +374,12 @@ pub enum RecordedOp {
         if_exists: bool,
     },
     RenameColumn {
+        table: String,
+        from: String,
+        to: String,
+    },
+    /// `rename_index`; the inverse swaps the names.
+    RenameIndex {
         table: String,
         from: String,
         to: String,
@@ -458,6 +475,47 @@ pub enum RecordedOp {
         name: String,
         value: String,
     },
+    /// `enable_extension`; the inverse is `disable_extension`.
+    EnableExtension {
+        name: String,
+    },
+    /// `disable_extension` (`cascade` is Rails' `force: :cascade`); the inverse is
+    /// `enable_extension`.
+    DisableExtension {
+        name: String,
+        cascade: bool,
+    },
+    /// `create_schema`; the inverse is `drop_schema`.
+    CreateSchema {
+        name: String,
+    },
+    /// `drop_schema`; the inverse is `create_schema`.
+    DropSchema {
+        name: String,
+    },
+    /// `create_virtual_table`; the inverse is `drop_virtual_table` with the definition.
+    CreateVirtualTable {
+        name: String,
+        module: String,
+        values: Vec<String>,
+    },
+    /// `drop_virtual_table`; `definition` (module and values) is given by
+    /// `drop_virtual_table_with`, and without it there is no inverse.
+    DropVirtualTable {
+        name: String,
+        definition: Option<(String, Vec<String>)>,
+    },
+    /// `rename_enum`; the inverse swaps the names.
+    RenameEnum {
+        from: String,
+        to: String,
+    },
+    /// `rename_enum_value`; the inverse swaps `from` and `to`.
+    RenameEnumValue {
+        name: String,
+        from: String,
+        to: String,
+    },
     CreateView {
         name: String,
         sql: String,
@@ -497,10 +555,12 @@ impl RecordedOp {
         match self {
             Self::CreateTable(_) => "create_table",
             Self::DropTable { .. } => "drop_table",
+            Self::CreateTableAs { .. } => "create_table",
             Self::RenameTable { .. } => "rename_table",
             Self::AddColumn { .. } => "add_column",
             Self::RemoveColumn { .. } => "remove_column",
             Self::RenameColumn { .. } => "rename_column",
+            Self::RenameIndex { .. } => "rename_index",
             Self::ChangeColumn { .. } => "change_column",
             Self::ChangeNull { .. } => "change_null",
             Self::ChangeDefault { .. } => "change_default",
@@ -531,6 +591,14 @@ impl RecordedOp {
             Self::CreateEnum { .. } => "create_enum",
             Self::DropEnum { .. } => "drop_enum",
             Self::AddEnumValue { .. } => "add_enum_value",
+            Self::EnableExtension { .. } => "enable_extension",
+            Self::DisableExtension { .. } => "disable_extension",
+            Self::CreateSchema { .. } => "create_schema",
+            Self::DropSchema { .. } => "drop_schema",
+            Self::CreateVirtualTable { .. } => "create_virtual_table",
+            Self::DropVirtualTable { .. } => "drop_virtual_table",
+            Self::RenameEnum { .. } => "rename_enum",
+            Self::RenameEnumValue { .. } => "rename_enum_value",
             Self::CreateView { .. } => "create_view",
             Self::DropView { .. } => "drop_view",
             Self::Execute { .. } => "execute",

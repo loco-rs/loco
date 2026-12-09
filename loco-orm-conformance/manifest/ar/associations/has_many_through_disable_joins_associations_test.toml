@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_counting_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_counting_on_disable_joins_through_using_custom_foreign_key"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_counting_on_disable_joins_through_using_custom_foreign_key"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_pluck_on_disable_joins_through"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_pluck_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_pluck_on_disable_joins_through_using_custom_foreign_key"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_pluck_on_disable_joins_through_using_custom_foreign_key"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_fetching_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_fetching_on_disable_joins_through_using_custom_foreign_key"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_fetching_on_disable_joins_through_using_custom_foreign_key"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_through"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_to_a_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_appending_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_appending_on_disable_joins_through_using_custom_foreign_key"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_appending_on_disable_joins_through_using_custom_foreign_key"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_empty_on_disable_joins_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_empty_on_disable_joins_through_using_custom_foreign_key"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_empty_on_disable_joins_through_using_custom_foreign_key"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_pluck_on_disable_joins_through_a_through"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_pluck_on_disable_joins_through_a_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_through_a_through"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_count_on_disable_joins_through_a_through"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_count_on_disable_joins_using_relation_with_scope"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_count_on_disable_joins_using_relation_with_scope"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_to_a_on_disable_joins_with_multiple_scopes"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_preloading_has_many_through_disable_joins"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_preloading_has_many_through_disable_joins"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_counting"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_polymophic_disable_joins_through_counting"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymophic_disable_joins_through_ordering"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_polymophic_disable_joins_through_ordering"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_reordering"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_polymorphic_disable_joins_through_reordering"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scopes"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_polymorphic_disable_joins_through_ordered_scopes"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_polymorphic_disable_joins_through_ordered_chained_scopes"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_limits"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_polymorphic_disable_joins_through_ordered_scope_limits"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_polymorphic_disable_joins_through_ordered_scope_first"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_order_applied_in_double_join"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_order_applied_in_double_join"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_first_and_scope_applied_in_double_join"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_first_and_scope_applied_in_double_join"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_first_and_scope_in_double_join_applies_order_in_memory"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_first_and_scope_in_double_join_applies_order_in_memory"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_applied_in_double_join"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_limit_and_scope_applied_in_double_join"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_limit_and_scope_in_double_join_applies_limit_in_memory"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_limit_and_scope_in_double_join_applies_limit_in_memory"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"
 
 [[test]]
 id = "associations__has_many_through_disable_joins_associations__test_ordered_disable_joins_through_with_composite_primary_key_source"
@@ -263,4 +263,4 @@ area = "associations"
 ruby = "test_ordered_disable_joins_through_with_composite_primary_key_source"
 class = "HasManyThroughDisableJoinsAssociationsTest"
 kind = "def"
-status = "deferred(disable-joins)"
+status = "port"

@@ -7,8 +7,10 @@
 
 mod hb_gaps;
 mod fcp;
+mod dy;
 mod p3b;
 mod rr;
+mod sg;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}
@@ -30,13 +32,12 @@ mod insert_all_i3;
 mod insert_all_q3;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
-mod q3_gaps;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
 mod persistence;
 /// `persistence/reload_association_cache_test.rb`: 1 manifest rows, 0 `port`.
-mod persistence__reload_association_cache {}
+mod persistence__reload_association_cache;
 /// `primary_keys_test.rb`: 61 manifest rows, 23 `port`.
 mod primary_keys;
 mod primary_keys_pk;
@@ -48,9 +49,10 @@ mod secure_token {}
 mod signed_id {}
 /// `timestamp_test.rb`: 44 manifest rows, 23 `port`.
 mod timestamp;
+mod au_gaps;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.
-mod touch_later {}
+mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;

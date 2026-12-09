@@ -26,7 +26,7 @@ use serde::Deserialize;
 use super::assoc::{
     habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
 };
-use super::graph::Kid;
+use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::load::Hop;
@@ -76,7 +76,7 @@ fn bind_blank(bind: &Bind) -> bool {
     }
 }
 
-fn bind_text(bind: &Bind) -> String {
+pub(super) fn bind_text(bind: &Bind) -> String {
     match bind {
         Bind::I16(n) => n.to_string(),
         Bind::I32(n) => n.to_string(),
@@ -221,6 +221,24 @@ where
                 .map(Some)
                 .map_err(D::Error::custom)
         }
+        // A composite key arrives as a list (`["1", "2"]` from a form): each element is coerced the
+        // way a scalar key is, so the strings land on the key's own column types.
+        Some(Value::Array(items)) => {
+            let items = items
+                .into_iter()
+                .map(|item| match item {
+                    Value::String(text) => text
+                        .trim()
+                        .parse::<i64>()
+                        .map(Value::from)
+                        .unwrap_or(Value::String(text)),
+                    other => other,
+                })
+                .collect();
+            serde_json::from_value::<T>(Value::Array(items))
+                .map(Some)
+                .map_err(D::Error::custom)
+        }
         Some(other) => serde_json::from_value::<T>(other)
             .map(Some)
             .map_err(D::Error::custom),
@@ -276,6 +294,13 @@ enum Op<T> {
 /// Operations by entry position, and the `has_one` record a new one replaces.
 type Prepared<T> = (Vec<(usize, Op<T>)>, Option<T>);
 
+/// One entry as a target: the key it names, whether it destroys, and the columns it assigns.
+struct Draft {
+    key: Option<Bind>,
+    marked: bool,
+    values: Vec<(&'static str, Bind)>,
+}
+
 /// The nested attributes of one relation, attached to a graph.
 pub struct Nested<R: NestedRel>
 where
@@ -284,6 +309,8 @@ where
     entries: Vec<<R::Target as NestedModel>::Params>,
     /// A `belongs_to` target queued for destruction after the owner is written.
     doomed: Option<R::Target>,
+    /// What each entry assigns, kept for `Graph::targets` (nothing is read to build it).
+    drafts: Vec<Draft>,
     /// The operations the entries turned into, read before anything is written.
     prepared: Option<Prepared<R::Target>>,
     _relation: PhantomData<fn() -> R>,
@@ -298,8 +325,19 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         R::Target: NestedModel,
         N: IntoEntries<<R::Target as NestedModel>::Params>,
     {
+        let entries = params.into_entries();
+        let drafts = entries
+            .iter()
+            .filter(|p| Nested::<R>::will_destroy(p) || !Nested::<R>::rejected(p))
+            .map(|p| Draft {
+                key: p.__id().filter(|b| !bind_blank(b)),
+                marked: Nested::<R>::will_destroy(p),
+                values: p.__values(),
+            })
+            .collect();
         self.__push(Nested {
-            entries: params.into_entries(),
+            entries,
+            drafts,
             doomed: None,
             prepared: None,
             _relation: PhantomData,
@@ -371,13 +409,22 @@ where
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(
-                <R::Target as Model>::TABLE,
-                <R::Target as Keyed>::KEY_COLUMN,
-            )),
-            list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
-            negated: false,
+        ast.and_filter(if <R::Target as Keyed>::KEY_COLUMNS.len() == 1 {
+            Node::In {
+                expr: Box::new(Node::column(
+                    <R::Target as Model>::TABLE,
+                    <R::Target as Keyed>::KEY_COLUMNS[0],
+                )),
+                list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
+                negated: false,
+            }
+        } else {
+            // A composite key: `(a = ? AND b = ?) OR (..)`, the text Rails writes.
+            crate::load::balanced_or(
+                ids.iter()
+                    .map(|b| crate::model::key_filter_bind::<R::Target>(b.clone()))
+                    .collect(),
+            )
         });
         fetch_models::<R::Target, E>(ast, db).await
     }
@@ -543,13 +590,7 @@ where
         let parent_ast = || {
             fk.as_ref().map(|key| {
                 let mut ast = crate::query::Query::<R::Target>::new().into_ast();
-                ast.and_filter(
-                    Node::column(
-                        <R::Target as Model>::TABLE,
-                        <R::Target as Keyed>::KEY_COLUMN,
-                    )
-                    .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
-                );
+                ast.and_filter(crate::model::key_filter_bind::<R::Target>(key.to_bind()));
                 ast
             })
         };
@@ -558,6 +599,7 @@ where
 
     async fn write_has<E: Executor>(
         &self,
+        owner: &R::Source,
         ops: Vec<(usize, Op<R::Target>)>,
         inject: &[(&'static str, Bind)],
         join: Option<&JoinRows>,
@@ -594,9 +636,13 @@ where
                     if skip {
                         values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
+                    // Rails runs `before_add` / `after_add` when the attributes are assigned,
+                    // before the record has a row: the member is still a draft (D392).
+                    before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+                    after_add::<R>(owner, Member::New(NewValues::of(&values)))?;
                     let saved = insert_in::<R::Target, E>(values, db).await?;
-                    if let Some((hops, owner)) = join {
-                        habtm_link(hops, owner, vec![saved.key().to_bind()], db).await?;
+                    if let Some((hops, link_owner)) = join {
+                        habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
                     }
                 }
                 Op::Update(record, mut values) => {
@@ -622,6 +668,16 @@ where
 
     fn __precheck(&self) -> Result<()> {
         self.check_limit()
+    }
+
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if name == R::NAME {
+            out.extend(self.drafts.iter().map(|d| RawTarget {
+                shape: Some(&d.values),
+                key: d.key.as_ref(),
+                marked: d.marked,
+            }));
+        }
     }
 
     /// The entries that become a new record without a read are validated with the owner, so
@@ -801,6 +857,7 @@ where
                 }
             }
         }
-        self.write_has(ops, &inject, join.as_ref(), skip, db).await
+        self.write_has(record, ops, &inject, join.as_ref(), skip, db)
+            .await
     }
 }

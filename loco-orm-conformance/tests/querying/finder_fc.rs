@@ -6,6 +6,7 @@ use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::hm::HmTopic;
+use loco_orm_conformance::ar::vi::MercedesCar;
 use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::fixtures;
 use loco_orm::raw;
@@ -358,26 +359,6 @@ async fn finder__test_with_limiting_with_custom_select() {
     check("L1883", &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>());
 }
 
-#[tokio::test]
-async fn finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many() {
-    // `Post.eager_load(:author).joins(comments: :post)` under `limit(5)`: Rails windows the distinct
-    // parent keys because the join reads a `has_many`; `Query::all` windows them only when the
-    // eager load itself is a `has_many` (`eager_many`), so the limit cuts joined rows (3 posts).
-    if gap("eager-load-limit-joins") {
-        return;
-    }
-    unreachable!("known gap: eager-load-limit-joins");
-}
-
-#[tokio::test]
-async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many() {
-    // The `left_joins` variant of the row above (11 rows against 5 parents).
-    if gap("eager-load-limit-joins") {
-        return;
-    }
-    unreachable!("known gap: eager-load-limit-joins");
-}
-
 // ---- rows loco-orm answers differently by design, or cannot answer yet -------------------------
 
 #[tokio::test]
@@ -399,40 +380,33 @@ async fn finder__test_exists_with_eager_load() {
 #[tokio::test]
 async fn finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct(
 ) {
-    // `includes(authors: :author_address).order("author_addresses.id DESC").limit(2)`: a limit over a
-    // `has_many` windows the parents' keys, and an order on a joined column is refused on PostgreSQL.
-    if gap("eager-load-order-limit") {
+    // `includes(authors: :author_address)..limit(2)` and then `includes(author: :author_address, authors: :author_address)`: the second statement reads `author_addresses` through two paths of one tree, under the alias `author_addresses_authors` (built, D248 r6), and filters and orders on that alias by name; a typed column names the first visit only, so the second visit is not addressable (GAPS-PP `eager-load-alias-column`).
+    if gap("eager-load-alias-column") {
         return;
     }
-    unreachable!("known gap: eager-load-order-limit");
-}
-
-#[tokio::test]
-async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key() {
-    // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`: a nested
-    // `eager_load`, ordered by joined columns; `eager_load` does not nest.
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
+    unreachable!("known gap: eager-load-alias-column");
 }
 
 #[tokio::test]
 async fn finder__test_find_one_message_with_custom_primary_key() {
-    // `RecordNotFound`'s message names the key column and the id; `Error::NotFound` names the model.
-    if gap("record-not-found-message") {
-        return;
-    }
-    unreachable!("known gap: record-not-found-message");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `model.find "Hello World!"` on a `toys` model keyed on `name`
+    let (found, sql) = capture(MercedesCar::find("Hello World!".to_owned(), &tx)).await;
+    check_err("L1918", &found);
+    check_sql("L1918", &sql);
+    check("L1921", &found.unwrap_err().to_string());
 }
 
 #[tokio::test]
 async fn finder__test_find_some_message_with_custom_primary_key() {
-    // `Couldn't find all MercedesCars with 'name': (..) (found 0 results, but was looking for 2).`
-    if gap("record-not-found-message") {
-        return;
-    }
-    unreachable!("known gap: record-not-found-message");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `model.find "Hello", "World!"`
+    let (found, sql) = capture(MercedesCar::find_many(["Hello".to_owned(), "World!".to_owned()], &tx)).await;
+    check_err("L1928", &found);
+    check_sql("L1928", &sql);
+    check("L1931", &found.unwrap_err().to_string());
 }
 
 #[tokio::test]
@@ -447,12 +421,3 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     check("L1890", &posts().eager_load(Post::comments).first(&tx).await.unwrap());
 }
 
-#[tokio::test]
-async fn finder__test_last_with_irreversible_order_value() {
-    // `order(Arel.sql("coalesce(author_name, title)")).last` raises `IrreversibleOrderError` because the
-    // order is raw text; loco-orm has no raw order form, and a typed `coalesce(..)` order reverses.
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}

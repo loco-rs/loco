@@ -133,6 +133,58 @@ pub struct DbIndex {
     pub desc: Vec<String>,
     /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+).
     pub nulls_not_distinct: bool,
+    /// `INCLUDE (..)` columns, stored without being part of the key (PostgreSQL 11+).
+    pub include: Vec<String>,
+}
+
+/// A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbVirtualTable {
+    pub name: String,
+    pub module: String,
+    /// The module's arguments, as written.
+    pub values: Vec<String>,
+}
+
+/// `CREATE VIRTUAL TABLE "name" USING fts5(a, b UNINDEXED)` read back.
+fn parse_virtual_table(name: &str, sql: &str) -> Option<DbVirtualTable> {
+    let (_, rest) = sql.split_once(" USING ")?;
+    let (module, args) = rest.split_once('(')?;
+    let args = args.trim_end().strip_suffix(')')?;
+    let (mut values, mut current, mut quote, mut depth) = (Vec::new(), String::new(), None, 0_u32);
+    for c in args.chars() {
+        match (c, quote) {
+            ('\'' | '"', None) => {
+                quote = Some(c);
+                current.push(c);
+            }
+            (q, Some(open)) if q == open => {
+                quote = None;
+                current.push(c);
+            }
+            ('(', None) => {
+                depth += 1;
+                current.push(c);
+            }
+            (')', None) => {
+                depth = depth.saturating_sub(1);
+                current.push(c);
+            }
+            (',', None) if depth == 0 => {
+                values.push(current.trim().to_owned());
+                current.clear();
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.trim().is_empty() {
+        values.push(current.trim().to_owned());
+    }
+    Some(DbVirtualTable {
+        name: name.to_owned(),
+        module: module.trim().to_owned(),
+        values,
+    })
 }
 
 /// What a foreign key does when the referenced row changes.
@@ -312,7 +364,12 @@ impl<E: Executor> SchemaReader<'_, E> {
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
+                asynchronous: false,
                 internal: self.internal,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Schema,
+                )),
                 reports: Vec::new(),
             })
             .await
@@ -384,6 +441,20 @@ impl<E: Executor> SchemaReader<'_, E> {
                 })
             })
             .collect()
+    }
+
+    /// The virtual tables (SQLite; empty elsewhere), by name: Rails' `virtual_tables`.
+    pub async fn virtual_tables(&self) -> Result<Vec<DbVirtualTable>> {
+        if self.postgres() {
+            return Ok(Vec::new());
+        }
+        let mut out = Vec::new();
+        for r in self.rows(Read::VirtualTables, &[]).await? {
+            if let Some(table) = parse_virtual_table(&st(&r, 0)?, &st(&r, 1)?) {
+                out.push(table);
+            }
+        }
+        Ok(out)
     }
 
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).
@@ -583,6 +654,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 using: None,
                 desc: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
+                include: Vec::new(),
             });
         }
         Ok(all)
@@ -592,7 +664,11 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.load_indexes_with(filter, false).await
     }
 
-    async fn load_indexes_with(&self, filter: Option<&str>, automatic: bool) -> Result<Vec<DbIndex>> {
+    async fn load_indexes_with(
+        &self,
+        filter: Option<&str>,
+        automatic: bool,
+    ) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
         let mut out = Vec::new();
         if self.postgres() {
@@ -647,6 +723,12 @@ impl<E: Executor> SchemaReader<'_, E> {
                     using: (method != "btree").then_some(method),
                     desc,
                     nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
+                    include: r
+                        .get_array_string(10)?
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|p| unquote(p))
+                        .collect(),
                 });
             }
             return Ok(out);
@@ -680,6 +762,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         using: None,
                         desc: Vec::new(),
                         nulls_not_distinct: false,
+                        include: Vec::new(),
                     },
                     partial: flag(r, 3)?,
                     expression: false,

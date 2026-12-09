@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -137,7 +137,7 @@
+     let windowed = ast.limit.is_some() || ast.offset.is_some();
+     if !ast.set_ops.is_empty() {
+         ast = ast.wrapped("__counted", vec![Node::CountStar]);
+-    } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
++    } else if windowed || !ast.group_by.is_empty() || ast.having.is_some() {
+         // The rows to count are the rows the query returns: count them as a derived
+         // table. The order never changes how many rows a window holds, so it goes.
+         ast.order.clear();

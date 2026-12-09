@@ -20,7 +20,12 @@ use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
-use loco_orm_conformance::ar::js::{JsDeveloper, JsProject};
+use loco_orm::sql::sum;
+use loco_orm_conformance::ar::au::{AuCourse, AuProfessor};
+use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
+use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
+use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
+use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
@@ -952,11 +957,19 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_selects_
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select_query_method(
 ) {
-    // `projects.select(:id).first.attributes.keys`: a projection is not a record with attributes.
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = MsDeveloper::find(1, &tx).await.unwrap();
+    // `developers(:david).projects.select(:id).first.attributes.keys`
+    let first = david
+        .related(MsDeveloper::projects)
+        .order_by(MsProject::id.asc())
+        .select_partial(MsProject::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L689", &first.attribute_names());
 }
 
 #[tokio::test]
@@ -1505,27 +1518,199 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
 
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
+/// The computed column of `select_testing_posts`, named as Rails names it.
+#[model(table = "posts", key = none)]
+pub struct Marked {
+    pub correctness_marker: i64,
+}
+
+/// `select_testing_posts` has a `select` scope adding `correctness_marker` (GAPS-PP `partial-select`).
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations(
-) {
-    if gap("association-writers-memory") {
+async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `select_testing_posts`: `select("posts.*, 1 as correctness_marker")`; Rails asks whether
+    // the loaded record responds to `correctness_marker`, here: the selected row carries it.
+    let category = MsCategory::find(2, &tx).await.unwrap();
+    let rows = category
+        .related(MsCategory::posts)
+        .select((MsPost::id, val(1_i64).as_(Marked::correctness_marker)))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L679", &(!rows.is_empty() && rows.iter().all(|(_, marker)| *marker == 1)));
+    check("L681", &rows.first().is_some_and(|(_, marker)| *marker == 1));
+}
+
+/// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_grouped_by_title`: `group("title").select("title")`
+    let titles = |category: MsCategory| {
+        category
+            .related(MsCategory::posts)
+            .group_by(MsPost::title)
+            .select(MsPost::title)
+    };
+    let general = MsCategory::find(1, &tx).await.unwrap();
+    check("L727", &titles(general).all(&tx).await.unwrap().len());
+    let technology = MsCategory::find(2, &tx).await.unwrap();
+    check("L728", &titles(technology).all(&tx).await.unwrap().len());
+}
+
+/// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")` (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `well_paid_salary_groups`: `group("developers.salary").having("SUM(salary) > 10000")
+    // .select("SUM(salary) as salary")`
+    let active_record = MsProject::find(1, &tx).await.unwrap();
+    let groups = active_record
+        .related(MsProject::developers)
+        .group_by(MsDeveloper::salary)
+        .having(sum(MsDeveloper::salary).gt(10000_i64))
+        .select(sum(MsDeveloper::salary))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L732", &groups.len());
+    check(
+        "L733",
+        &groups.iter().all(|salary| salary.is_some_and(|total| total > 10000)),
+    );
+}
+
+/// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_join_table_alias() {
+    if crate::common::gap("habtm-join-alias-name") {
         return;
     }
-    unreachable!("known gap: association-writers-memory");
+    unreachable!("known gap: habtm-join-alias-name");
+}
+
+/// `developers_projects_projects_join` and `developers_projects_2` in a string `group` (GAPS-PP `habtm-join-alias-name`, JS D214).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_join_with_group() {
+    if crate::common::gap("habtm-join-alias-name") {
+        return;
+    }
+    unreachable!("known gap: habtm-join-alias-name");
+}
+
+/// `Professor`/`Course` are the second test database's tables, in the harness schema (D208).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let professor = AuProfessor::new().name("Plum".to_owned()).create(&tx).await.unwrap();
+    let course = AuCourse::new().name("Forensics".to_owned()).create(&tx).await.unwrap();
+    check("L935", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
+    // `assert_nothing_raised { professor.courses << course }`: it is the `unwrap`.
+    professor.assoc(AuProfessor::courses).push(&course, &tx).await.unwrap();
+    check("L939", &professor.related(AuProfessor::courses).count(&tx).await.unwrap());
+}
+
+/// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_symbol_join_table() {
+    // Rails L651: `developer.sym_special_projects.create("name" => "omg")`, reload, then
+    // `assert_includes developer.sym_special_projects, sp` (the relation's own SQL is recorded).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = NqDeveloper::query().order_by(NqDeveloper::id).first(&tx).await.unwrap().unwrap();
+    let sp = JsSpecialProject::new().name("omg").create(&tx).await.unwrap();
+    developer.assoc(NqDeveloper::sym_special_projects).push(&sp, &tx).await.unwrap();
+    let developer = developer.reload(&tx).await.unwrap();
+    let (projects, sql) = capture(developer.related(NqDeveloper::sym_special_projects).all(&tx)).await;
+    check_relation_sql("L655", &sql);
+    if !projects.unwrap().iter().any(|p| p.id == sp.id) {
+        panic!("`developer.sym_special_projects` lacks the created project");
+    }
+}
+
+/// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model() {
+    // Rails L893: `magazine.articles << article`, `magazine.save`, `assert_includes magazine.articles, article`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let magazine = NqMagazine::new().create(&tx).await.unwrap();
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    magazine.assoc(NqMagazine::articles).push(&article, &tx).await.unwrap();
+    let (articles, sql) = capture(magazine.related(NqMagazine::articles).all(&tx)).await;
+    check_relation_sql("L899", &sql);
+    if !articles.unwrap().iter().any(|a| a.id == article.id) {
+        panic!("`magazine.articles` lacks the article");
+    }
+}
+
+/// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model() {
+    // Rails L902: `article.tags << tag`, `article.save`, `assert_includes article.tags, tag`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let article = NqArticle::new().create(&tx).await.unwrap();
+    let tag = Tag::new().create(&tx).await.unwrap();
+    article.assoc(NqArticle::tags).push(&tag, &tx).await.unwrap();
+    let (tags, sql) = capture(article.related(NqArticle::tags).all(&tx)).await;
+    check_relation_sql("L908", &sql);
+    if !tags.unwrap().iter().any(|t| t.id == tag.id) {
+        panic!("`article.tags` lacks the tag");
+    }
+}
+
+/// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the
+/// `shared_computers: laptop` label in `developers.yml`; the recorded fixtures hold no join rows,
+/// so the port inserts the one row that label stands for (david, the `laptop` computer).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures() {
+    use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper, BmaComputersDeveloper};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    BmaComputersDeveloper::new()
+        .developer_id(Some(1))
+        .computer_id(Some(536_958_526))
+        .create(&tx)
+        .await
+        .unwrap();
+    let david = BmDeveloper::find(Id::new(1), &tx).await.unwrap();
+    // `assert_equal computers(:laptop), developers(:david).shared_computers.first`: the join read,
+    // then the fixture accessor's own load.
+    let (rows, sql) = capture(async {
+        let first = david.related(BmDeveloper::shared_computers).first(&tx).await?;
+        let laptop = BmComputer::find(Id::new(536_958_526), &tx).await?;
+        Ok::<_, loco_orm::Error>((first, laptop))
+    })
+    .await;
+    let (first, _laptop) = rows.unwrap();
+    check("L922", &first);
+    check_sql_tail("L922", &sql);
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_association_2() {
-    if gap("association-deprecation") {
-        return;
-    }
-    unreachable!("known gap: association-deprecation");
+async fn associations__has_and_belongs_to_many_associations__test_custom_join_table() {
+    #[allow(unused_variables)]
+    let cx = Cx::new(&[]).await;
+    // `Vertex.reflect_on_association(:sources).join_table`.
+    let info = loco_orm::load::RelationInfo::describe(
+        loco_orm_conformance::ar::dj::habtm::Vertex::sources,
+    );
+    check("L890", &info.join_table);
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_singular_association_ids_2() {
-    if gap("association-deprecation") {
-        return;
-    }
-    unreachable!("known gap: association-deprecation");
+async fn associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name() {
+    use loco_orm_conformance::ar::dj::habtm::{Job, User};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let user = User::new().create(&tx).await.unwrap();
+    // `user.jobs_pool.clear` raises nothing and leaves the (empty) relation.
+    user.assoc(User::jobs_pool).clear(&tx).await.expect("jobs_pool.clear");
+    let rows = user.related(User::jobs_pool).all(&tx).await;
+    check("L981", &crate::common::relation::<Job>("Job", &rows));
 }

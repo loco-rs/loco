@@ -65,8 +65,7 @@ area = "arel"
 ruby = "test_backwards compatibility as can make a subselect"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists"
@@ -84,8 +83,7 @@ area = "arel"
 ruby = "test_backwards compatibility from should support any ast"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
@@ -104,8 +102,8 @@ ruby = "test_backwards compatibility having can have multiple items specified se
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_can_receive_any_node"
@@ -115,8 +113,8 @@ ruby = "test_backwards compatibility having can receive any node"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
@@ -164,8 +162,8 @@ ruby = "test_initialize uses alias in sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_skip_should_add_an_offset"
@@ -175,8 +173,8 @@ ruby = "test_skip should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_skip_should_chain"
@@ -186,8 +184,8 @@ ruby = "test_skip should chain"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_offset_should_add_an_offset"
@@ -197,8 +195,8 @@ ruby = "test_offset should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_offset_should_remove_an_offset"
@@ -208,8 +206,8 @@ ruby = "test_offset should remove an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_offset_should_return_the_offset"
@@ -320,8 +318,8 @@ ruby = "test_lock adds a lock node"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_orders_returns_order_clauses"
@@ -376,8 +374,8 @@ ruby = "test_on takes two params"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_on_takes_three_params"
@@ -387,8 +385,8 @@ ruby = "test_on takes three params"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_should_hand_back_froms"
@@ -461,8 +459,8 @@ ruby = "test_join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_join_takes_a_class"
@@ -472,8 +470,8 @@ ruby = "test_join takes a class"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_join_takes_the_full_outer_join_class"
@@ -493,8 +491,8 @@ ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "t1f:was:deferred(full-join)", "pp:was:port"]
 decision = "D66"
+tags = ["t1e:was:port", "t1f:was:deferred(full-join)", "pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_join_noops_on_nil"
@@ -523,8 +521,8 @@ ruby = "test_outer join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_outer_join_noops_on_nil"
@@ -543,8 +541,8 @@ ruby = "test_joins returns inner join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_joins_returns_outer_join_sql"
@@ -554,8 +552,8 @@ ruby = "test_joins returns outer join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
@@ -564,8 +562,7 @@ area = "arel"
 ruby = "test_joins can have a non-table alias as relation name"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_joins_itself"
@@ -593,8 +590,8 @@ ruby = "test_group takes an attribute"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_group_chains"
@@ -613,8 +610,8 @@ ruby = "test_group takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_group_makes_strings_literals"
@@ -889,8 +886,8 @@ ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
 decision = "D83"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -900,8 +897,8 @@ ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
 decision = "D83"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"
@@ -911,8 +908,8 @@ ruby = "test_update copies where clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "compile-fail"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "pp:was:port: sets the primary key in a changeset, which does not compile (D66.4)"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered"
@@ -922,8 +919,8 @@ ruby = "test_update copies where clauses when nesting is triggered"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "compile-fail"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 decision = "pp:was:port: sets the primary key in a changeset, which does not compile (D66.4)"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_sql_literals"
@@ -998,8 +995,8 @@ ruby = "test_take removes LIMIT when nil is passed"
 class = "Arel::SelectManagerTest"
 kind = "it"
 status = "na(R12)"
-tags = ["pp:was:port"]
 decision = "D66"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_where_knows_where"

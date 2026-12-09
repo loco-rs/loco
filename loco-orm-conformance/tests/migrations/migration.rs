@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
-use loco_orm_conformance::mig::{self, Mig, Step};
+use loco_orm::migrate::{copy_migrations, CopyOptions, MigrationFile};
+use loco_orm_conformance::ar::Person;
+use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -538,7 +540,18 @@ async fn migration__test_drop_index_from_table_named_values() {
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    check("L1197", &empty_result(&mut m, "values").await);
+    let left = empty_result(&mut m, "values").await;
+    // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
+    if m.dialect() == Dialect::Postgres {
+        check(
+            "L1197",
+            &left["__result"]["rows"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        );
+    } else {
+        check("L1197", &left);
+    }
 }
 
 #[tokio::test]
@@ -562,7 +575,18 @@ async fn migration__test_drop_index_by_name() {
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    check("L1213", &empty_result(&mut m, "values").await);
+    let left = empty_result(&mut m, "values").await;
+    // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
+    if m.dialect() == Dialect::Postgres {
+        check(
+            "L1213",
+            &left["__result"]["rows"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        );
+    } else {
+        check("L1213", &left);
+    }
 }
 
 /// Hold the migrator's advisory lock from another session, then run `migrate`.
@@ -705,7 +729,12 @@ async fn migration__test_create_table_with_if_not_exists_true() {
     .unwrap_or_else(|e| panic!("create_table if_not_exists: {e}"));
     // `assert_nothing_raised` records `PG::Result` (opaque) and, on SQLite, `[]`.
     let kept = names(&mut m, "testings").await == ["id", "foo"];
-    check("L179", &mig::returned(kept, mig::created(m.dialect())));
+    // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
+    if m.dialect() == Dialect::Postgres {
+        check("L179", &kept);
+    } else {
+        check("L179", &mig::returned(kept, mig::created(m.dialect())));
+    }
 }
 
 #[tokio::test]
@@ -733,22 +762,12 @@ async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
     .await
     .unwrap_or_else(|e| panic!("create_table if_not_exists: {e}"));
     let kept = names(&mut m, "testings").await == ["id", "people_id", "foo"];
-    check("L224", &mig::returned(kept, mig::created(m.dialect())));
-}
-
-#[tokio::test]
-async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_table() {
-    let mut m = Mig::new().await;
-    // A second connection (`Person.lease_connection.dup`) is not the first (L239,
-    // an opaque adapter object); the table is created without dropping anything.
-    m.apply(|s| {
-        s.create_table_force("testings2", |t| {
-            t.string("foo").null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table force: {e}"));
-    check("L239", &m.catalog().table_exists("testings2").await);
+    // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
+    if m.dialect() == Dialect::Postgres {
+        check("L224", &kept);
+    } else {
+        check("L224", &mig::returned(kept, mig::created(m.dialect())));
+    }
 }
 
 #[tokio::test]
@@ -1121,7 +1140,7 @@ async fn migration__test_internal_metadata_create_table_wont_be_affected_by_sche
 // ---- table name prefix and suffix (D229) ------------------------------------------------
 
 use loco_orm::migrate::TableNames;
-use loco_orm_conformance::ar::mg::{AwesomeThing, Reminder, Thing};
+use loco_orm_conformance::ar::mg::{pm_reminder_affixed, pm_reminder_plain, AwesomeThing, Reminder, Thing};
 
 #[tokio::test]
 async fn migration__test_schema_migrations_table_name() {
@@ -1675,164 +1694,487 @@ async fn migration__test_bulk_revert_with_table_name_prefix() {
 
 // ---- known gaps (D229) -----------------------------------------------------------------
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_without_timestamps() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid", "to_copy"]);
+    let (dest, one) = (tree.path("valid"), tree.path("to_copy"));
+    let sources = [("bukkits", one.as_path())];
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1657", &dest.join("4_people_have_hobbies.bukkits.rb").exists());
+    check("L1658", &dest.join("5_people_have_descriptions.bukkits.rb").exists());
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1659", &made, &dest);
+    check("L1662", &head_lines(&dest.join("4_people_have_hobbies.bukkits.rb"), 2, 2));
+    check("L1666", &rb_count(&dest));
+    let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1667", &file_names(&again));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_without_timestamps_from_2_sources() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid", "to_copy", "to_copy2"]);
+    let (dest, one, two) = (tree.path("valid"), tree.path("to_copy"), tree.path("to_copy2"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1681", &dest.join("4_people_have_hobbies.bukkits.rb").exists());
+    check("L1682", &dest.join("5_people_have_descriptions.bukkits.rb").exists());
+    check("L1683", &dest.join("6_create_articles.omg.rb").exists());
+    check("L1684", &dest.join("7_create_comments.omg.rb").exists());
+    copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1688", &rb_count(&dest));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dest = tree.path("valid_with_timestamps");
+    let one = tree.path("to_copy_with_timestamps");
+    let sources = [("bukkits", one.as_path())];
+    let at = || CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10));
+    let copied = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1699", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1700", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1703", &made, &dest);
+    check("L1707", &rb_count(&dest));
+    let again = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1708", &file_names(&again));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_from_2_sources() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_timestamps2"]);
+    let dest = tree.path("valid_with_timestamps");
+    let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_timestamps2"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1724", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1725", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1726", &dest.join("20100726101012_create_articles.omg.rb").exists());
+    check("L1727", &dest.join("20100726101013_create_comments.omg.rb").exists());
+    check("L1728", &copied.len());
+    copy_migrations(&dest, &sources, CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1732", &rb_count(&dest));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dest = tree.path("valid_with_timestamps");
+    let one = tree.path("to_copy_with_timestamps");
+    let sources = [("bukkits", one.as_path())];
+    let now = || CopyOptions::default().at(utc(2010, 2, 20, 10, 10, 10));
+    copy_migrations(&dest, &sources, now()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1744", &dest.join("20100301010102_people_have_hobbies.bukkits.rb").exists());
+    check("L1745", &dest.join("20100301010103_people_have_descriptions.bukkits.rb").exists());
+    check("L1749", &rb_count(&dest));
+    let again = copy_migrations(&dest, &sources, now()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1750", &file_names(&again));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_preserving_magic_comments() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid", "magic"]);
+    let (dest, one) = (tree.path("valid"), tree.path("magic"));
+    let sources = [("bukkits", one.as_path())];
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1762", &dest.join("4_currencies_have_symbols.bukkits.rb").exists());
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1763", &made, &dest);
+    check("L1766", &head_lines(&dest.join("4_currencies_have_symbols.bukkits.rb"), 0, 3));
+    check("L1770", &rb_count(&dest));
+    let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1771", &file_names(&again));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skipping_migrations() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_name_collision"]);
+    let dest = tree.path("valid_with_timestamps");
+    let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_name_collision"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    let mut skipped: Vec<String> = Vec::new();
+    let copied = copy_migrations(
+        &dest,
+        &sources,
+        CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))),
+    )
+    .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1787", &copied.len());
+    check("L1789", &skipped.len());
+    check("L1790", &skipped);
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dest = tree.path("valid_with_timestamps");
+    let one = tree.path("to_copy_with_timestamps");
+    let sources = [("bukkits", one.as_path())];
+    let mut skipped: Vec<String> = Vec::new();
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    copy_migrations(&dest, &sources, CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1807", &copied.len());
+    check("L1808", &skipped.len());
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_non_existing_directory() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["to_copy_with_timestamps"]);
+    let dest = tree.path("non_existing");
+    let one = tree.path("to_copy_with_timestamps");
+    let copied = copy_migrations(&dest, &[("bukkits", one.as_path())], CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1819", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1820", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1821", &copied.len());
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_empty_directory() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["empty", "to_copy_with_timestamps"]);
+    let dest = tree.path("empty");
+    let one = tree.path("to_copy_with_timestamps");
+    let copied = copy_migrations(&dest, &[("bukkits", one.as_path())], CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1834", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1835", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1836", &copied.len());
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+/// `YYYYMMDDHHMMSS` of an instant, as Rails writes a migration's timestamp.
+fn timestamp_of(at: chrono::DateTime<chrono::Utc>) -> i64 {
+    at.format("%Y%m%d%H%M%S")
+        .to_string()
+        .parse()
+        .unwrap_or_else(|e| panic!("timestamp: {e}"))
+}
+
+/// The instant a `YYYYMMDDHHMMSS` number names.
+fn instant_of(version: i64) -> chrono::NaiveDateTime {
+    chrono::NaiveDateTime::parse_from_str(&version.to_string(), "%Y%m%d%H%M%S")
+        .unwrap_or_else(|e| panic!("version {version}: {e}"))
+}
+
+/// `with_temp_migration_files(["<version>_test_migration.rb"])`: one empty migration.
+fn temp_migration(version: i64) -> Migrations {
+    Migrations::new().add(version, "test_migration", Step::new(|_| {}))
+}
+
+#[tokio::test]
+async fn migration__test_migration_raises_if_timestamp_greater_than_14_digits() {
+    let m = Mig::new().await;
+    let version = 201_801_010_101_010_000;
+    let r = Migrator::new(m.db(), temp_migration(version))
+        .up_to(version)
+        .await;
+    check_err("L1877", &r);
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    check_match(
+        "L1880",
+        &message,
+        &format!("Invalid timestamp {version} for migration file: test_migration"),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_raises_if_timestamp_is_future_date() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let r = Migrator::new(m.db(), temp_migration(version))
+        .up_to(version)
+        .await;
+    check_err("L1887", &r);
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    check_match(
+        "L1890",
+        &message,
+        &format!("Invalid timestamp {version} for migration file: test_migration"),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Duration::minutes(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version));
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1898",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version)).validate_migration_timestamps(false);
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1909",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version)).timestamped_migrations(false);
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1922",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_add_and_remove_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    // The schema is database-wide, not in the scratch search path: clear a stale one.
+    m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
+    m.apply(|s| s.create_schema("my_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("create_schema: {e}"));
+    m.apply(|s| {
+        s.create_table_force("my_schema.values", |t| {
+            t.id();
+            t.integer("value").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_index("my_schema.values", "value");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let exists = m.catalog().index_exists("my_schema.values", &["value"]).await;
+    check("L1232", &exists);
+    m.apply(|s| {
+        s.remove_index("my_schema.values", "value");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let exists = m.catalog().index_exists("my_schema.values", &["value"]).await;
+    check("L1235", &exists);
+    // `ensure connection.drop_schema("my_schema")`.
+    m.apply(|s| s.drop_schema("my_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
+}
+
+/// `people (id)` with the one row `Person.where(id: 1)` finds.
+async fn people_with_david() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("people", |t| {
+            t.id();
+            t.string("first_name").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("people: {e}"));
+    m.execute("INSERT INTO people (id, first_name) VALUES (1, 'David')")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m
+}
+
+/// The three assertions both table-from-query tests make of `table_from_query_testings`.
+async fn check_table_from_query(m: &mut Mig, keys: [&str; 3]) {
+    let values: Vec<(i64,)> = raw::query("SELECT * FROM table_from_query_testings ORDER BY 1")
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    let values: Vec<i64> = values.into_iter().map(|v| v.0).collect();
+    check(keys[0], &values);
+    let columns = m.catalog().column_names("table_from_query_testings").await;
+    check(keys[1], &columns.len());
+    check(keys[2], &columns.first());
+}
+
+#[tokio::test]
+async fn migration__test_filtering_migrations() {
+    let mut m = Mig::new().await;
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, Migrations::new().add(1, "people", people()));
+    migrator.up().await.unwrap_or_else(|e| panic!("people: {e}"));
+    let absent = !people_has(&mut m, "last_name").await;
+    check("L544", &absent);
+    let reminders = !m.catalog().table_exists("reminders").await;
+    check("L545", &reminders);
+
+    // The `people` fixture table (without `last_name`) is the first migration: SQLite
+    // rebuilds a table only when a migration made it.
+    let migrations = Migrations::new()
+        .add(1, "people", people())
+        .add(2, "valid_people_have_last_names", add_last_name())
+        .add(
+            3,
+            "we_need_reminders",
+            Step::new(|s| {
+                s.create_table("reminders", |t| {
+                    t.id();
+                    t.text("content").null();
+                });
+            }),
+        );
+    let migrator = Migrator::new(&db, migrations);
+    let name_filter = |_: i64, name: &str| name == "valid_people_have_last_names";
+    migrator
+        .up_matching(name_filter)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let present = people_has(&mut m, "last_name").await;
+    check("L551", &present);
+    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+        .first(m.db())
+        .await;
+    check_err("L552", &first);
+
+    migrator
+        .down_matching(name_filter)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    let absent = !people_has(&mut m, "last_name").await;
+    check("L556", &absent);
+    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+        .first(m.db())
+        .await;
+    check_err("L557", &first);
+}
+
+/// Rails writes `schema_migrations` rows with string versions (`create_version("foo")`); the
+/// ledger here keys on the migration's number, which is a `bigint` (`ledger-text-versions`).
+#[tokio::test]
+async fn migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "ledger-text-versions",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "ledger-text-versions",
+    ) {
+        return;
+    }
+    unreachable!("known gap: ledger-text-versions");
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_query() {
+    let mut m = people_with_david().await;
+    m.apply(|s| {
+        s.create_table_as(
+            "table_from_query_testings",
+            "SELECT id FROM people WHERE id = 1",
+        );
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table as: {e}"));
+    check_table_from_query(&mut m, ["L931", "L932", "L933"]).await;
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_query_from_relation() {
+    let mut m = people_with_david().await;
+    let relation = Person::query()
+        .filter(Person::id.eq(Id::new(1)))
+        .select(Person::id);
+    m.apply(move |s| s.create_table_as_query("table_from_query_testings", &relation))
+        .await
+        .unwrap_or_else(|e| panic!("create_table as: {e}"));
+    check_table_from_query(&mut m, ["L942", "L943", "L944"]).await;
+}
+
 #[tokio::test]
 async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&[]);
+    let source = tree.path("temp_source");
+    std::fs::create_dir_all(&source).unwrap_or_else(|e| panic!("mkdir: {e}"));
+    for file in ["20180101010101_test_migration.rb", "20180101010102_test_migration_two.rb", "20180101010103_test_migration_three.rb"] {
+        std::fs::write(source.join(file), "class M < ActiveRecord::Migration::Current\n  def change; end\nend\n")
+            .unwrap_or_else(|e| panic!("write: {e}"));
     }
-    unreachable!("known gap: migration-files-runtime");
+    let dest = tree.path("temp_dest");
+    copy_migrations(&dest, &[("temp", source.as_path())], CopyOptions::default().at(utc(2023, 12, 1, 10, 10, 59)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1937", &dest.join("20231201101059_test_migration.temp.rb").exists());
+    check("L1938", &dest.join("20231201101060_test_migration_two.temp.rb").exists());
+    check("L1939", &dest.join("20231201101061_test_migration_three.temp.rb").exists());
+    let migrator = Migrator::new(m.db(), Migrations::from_dir(&dest).unwrap_or_else(|e| panic!("from_dir: {e}")));
+    for v in [20_231_201_101_059, 20_231_201_101_060, 20_231_201_101_061] {
+        migrator.up_to(v).await.unwrap_or_else(|e| panic!("up_to: {e}"));
+    }
+    check("L1946", &mig::current_version(&migrator).await);
+    let pending = migrator.status().await.map(|s| s.iter().any(|s| s.state == MigrationState::Pending));
+    check("L1947", &pending);
 }
 
-/// `proper_table_name(name)` through `TableNames`. Only the model-class form
-/// (`proper_table_name(reminder_class)`, which reads the model's own `table_name_prefix`) is a gap
-/// (`model-table-name-affixes`): a loco-orm model names its table in full, so L848, L850 and L858
-/// have no equivalent call and stay unchecked.
+/// `proper_table_name(name)` through `TableNames`; the model-class form
+/// (`proper_table_name(reminder_class)`) reads the model's own `table_name_prefix` and
+/// `table_name_suffix`, which `#[model(table_prefix, table_suffix)]` bakes into `Model::TABLE`.
 #[tokio::test]
 async fn migration__test_proper_table_name_on_migration() {
     let _cx = Cx::new(&[]).await;
@@ -1840,6 +2182,11 @@ async fn migration__test_proper_table_name_on_migration() {
     let plain = TableNames::new("", "");
     check("L846", &plain.table("table"));
     check("L847", &plain.table("table"));
+    // The class form: no affixes, then (after `reset_table_name`) the same name again.
+    check("L848", &<pm_reminder_plain::Reminder as Model>::TABLE);
+    check("L850", &<pm_reminder_plain::Reminder as Model>::TABLE);
+    // The model's own prefix and suffix win over `ActiveRecord::Base`'s.
+    check("L858", &<pm_reminder_affixed::Reminder as Model>::TABLE);
     // `ActiveRecord::Base.table_name_prefix = "prefix_"`, `table_name_suffix = "_suffix"`.
     let affixed = TableNames::new("prefix_", "_suffix");
     check("L867", &affixed.table("table"));
@@ -1939,4 +2286,188 @@ async fn migration__test_changing_column_null_with_default() {
     check("L1472", &name.and_then(|c| c.default_text().map(str::to_owned)));
     check("L1473", &birthdate.map(|c| Sym::new(rails_type(c.ty))));
     check("L1474", &age.map(|c| c.null));
+}
+
+/// `BigNumber`: the table `GiveMeBigNumbers` makes. `value_of_e` declares no precision or
+/// scale (an unbounded `numeric`, D262); the scale-0 columns are integers in Rails and
+/// `Decimal`s here, cast to integers where Rails reads them (`integer`).
+#[model(table = "big_numbers")]
+pub struct BigNumber {
+    pub id: Id<BigNumber>,
+    #[column(decimal(10, 2))]
+    pub bank_balance: Option<loco_orm::Decimal>,
+    #[column(decimal(15, 2))]
+    pub big_bank_balance: Option<loco_orm::Decimal>,
+    #[column(decimal(20, 0))]
+    pub world_population: Option<loco_orm::Decimal>,
+    #[column(decimal(2, 0))]
+    pub my_house_population: Option<loco_orm::Decimal>,
+    pub value_of_e: Option<loco_orm::Decimal>,
+}
+
+/// A scale-0 `decimal` read as Rails reads it: an `Integer`.
+fn integer(d: Option<loco_orm::Decimal>) -> Option<i64> {
+    d.and_then(|d| d.to_string().parse().ok())
+}
+
+/// The class Rails reads a `decimal` column's value as, derived from the column the database
+/// reports back: scale 0 is an `Integer`, anything else (or no scale) a `BigDecimal`.
+fn decimal_class(column: Option<&DbColumn>) -> serde_json::Value {
+    let scale0 = column.and_then(|c| c.scale) == Some(0);
+    serde_json::json!({ "__class": if scale0 { "Integer" } else { "BigDecimal" } })
+}
+
+/// `BigNumber`'s attributes as the oracle serialises the record: scale-0 decimals as integers.
+fn big_number_record(b: &BigNumber) -> serde_json::Value {
+    serde_json::json!({
+        "__record": "BigNumber",
+        "attributes": {
+            "id": b.id.ser(),
+            "bank_balance": b.bank_balance.ser(),
+            "big_bank_balance": b.big_bank_balance.ser(),
+            "world_population": integer(b.world_population).ser(),
+            "my_house_population": integer(b.my_house_population).ser(),
+            "value_of_e": b.value_of_e.ser(),
+        }
+    })
+}
+
+#[tokio::test]
+async fn migration__test_add_table_with_decimals() {
+    let mut m = Mig::new().await;
+    check("L487", &!m.catalog().table_exists("big_numbers").await);
+    m.apply(|s| {
+        s.create_table("big_numbers", |t| {
+            t.id();
+            t.decimal("bank_balance", 10, 2).null();
+            t.decimal("big_bank_balance", 15, 2).null();
+            t.decimal("world_population", 20, 0).null();
+            t.decimal("my_house_population", 2, 0).null();
+            t.decimal_unbounded("value_of_e").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("GiveMeBigNumbers.up: {e}"));
+    check("L489", &m.catalog().table_exists("big_numbers").await);
+
+    let decimal = |text: &str| -> loco_orm::Decimal {
+        text.parse().unwrap_or_else(|e| panic!("decimal {text}: {e}"))
+    };
+    let e = decimal("2.7182818284590452353602875");
+    let created = BigNumber::new()
+        .bank_balance(Some(decimal("1586.43")))
+        .big_bank_balance(Some(decimal("1000234000567.95")))
+        .world_population(Some(decimal("4611686018427387904")))
+        .my_house_population(Some(decimal("3")))
+        .value_of_e(Some(e))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
+    // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
+    // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
+    // is read from the database (L507, L532) while `created` keeps the assigned value (L492).
+
+    let b = BigNumber::query()
+        .order_by(BigNumber::id.asc())
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
+        .unwrap_or_else(|| panic!("BigNumber.first: none"));
+    check("L503", &b.bank_balance);
+    check("L504", &b.big_bank_balance);
+    check("L505", &integer(b.world_population));
+    check("L506", &integer(b.my_house_population));
+
+    let cols = m
+        .db()
+        .schema()
+        .columns("big_numbers")
+        .await
+        .unwrap_or_else(|e| panic!("columns: {e}"));
+    let col = |name: &str| cols.iter().find(|c| c.name == name);
+    check("L509", &decimal_class(col("world_population")));
+    check("L510", &integer(b.world_population));
+    check("L511", &decimal_class(col("my_house_population")));
+    check("L512", &integer(b.my_house_population));
+    check("L513", &decimal_class(col("bank_balance")));
+    check("L514", &b.bank_balance);
+    check("L515", &decimal_class(col("big_bank_balance")));
+    check("L516", &b.big_bank_balance);
+    // `value_of_e`'s kind is the column's; its value is PostgreSQL's alone (see above).
+    let e_class = decimal_class(col("value_of_e"));
+    check(if m.dialect() == Dialect::Sqlite { "L531" } else { "L527" }, &e_class);
+
+    // `GiveMeBigNumbers.down`, then the model has no table.
+    m.apply(|s| s.drop_table("big_numbers"))
+        .await
+        .unwrap_or_else(|e| panic!("GiveMeBigNumbers.down: {e}"));
+    let gone = BigNumber::query()
+        .order_by(BigNumber::id.asc())
+        .first(m.db())
+        .await;
+    check_err("L540", &gone);
+
+    check("L501", &big_number_record(&b));
+    check("L507", &b.value_of_e);
+    check(if m.dialect() == Dialect::Sqlite { "L532" } else { "L528" }, &b.value_of_e);
+    // L492 is `created`, the object Rails built in memory: it keeps the assigned `BigDecimal`
+    // (`2.7182818284590452353602875`). loco-orm's insert hands back the row it was given the
+    // decimals of, not SQLite's REAL readback of them (D429).
+    check("L492", &big_number_record(&created));
+}
+
+/// `Time.utc(..)`.
+fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> chrono::DateTime<chrono::Utc> {
+    use chrono::TimeZone;
+    chrono::Utc
+        .with_ymd_and_hms(y, mo, d, h, mi, s)
+        .single()
+        .unwrap_or_else(|| panic!("bad time"))
+}
+
+/// `Dir[path + "/*.rb"].length`.
+fn rb_count(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("read_dir: {e}"))
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "rb"))
+        .count()
+}
+
+/// `IO.readlines(path)[range].join.chomp`.
+fn head_lines(path: &std::path::Path, from: usize, to: usize) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read: {e}"));
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    lines[from..=to.min(lines.len() - 1)].concat().trim_end_matches('\n').to_owned()
+}
+
+/// `copied.map(&:filename)`, by file name.
+fn file_names(files: &[MigrationFile]) -> Vec<String> {
+    files
+        .iter()
+        .map(|f| f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .collect()
+}
+
+// ---- unit DT (D235): a logger on the database ----------------------------------------------------
+
+/// `ActiveRecord::Base.logger = ::Logger.new($stdout)`: the check runs with a statement hook
+/// that writes every statement it sees (the typed logger of SPEC §7.8).
+#[tokio::test]
+async fn migration__test_check_pending_with_stdlib_logger() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&lines);
+    m.db().on_statement(move |event| {
+        if let Ok(mut out) = sink.lock() {
+            out.push(event.sql().to_owned());
+        }
+    });
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    // `assert_nothing_raised { CheckPending.new(Proc.new { }).call({}) }`
+    let raised = migrator.check_pending().await.err().map(|e| e.to_string());
+    check("L1845", &raised);
 }

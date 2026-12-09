@@ -2,107 +2,115 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key(
-) {
-    // Rails L369: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key(
-) {
-    // Rails L378: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
 ) {
-    // Rails L425: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_add_callback() {
-    // Rails L113: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save() {
-    // Rails L124: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+    use loco_orm_conformance::schema::s::ShardedBlog;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let blog = ShardedBlog::new().create(&tx).await.unwrap();
+    let blog_id = i32::try_from(*blog.id.get()).unwrap();
+    let blog_post = CkBlogPost::new().blog_id(blog_id).create(&tx).await.unwrap();
+    let comment = CkComment::new().blog_id(Some(blog_id)).create(&tx).await.unwrap();
+    // `comment.blog_post` (nothing yet), then `comment.blog_post_id = blog_post.id`: the
+    // association follows the foreign key.
+    let comment = comment
+        .change()
+        .blog_post_id(Some(blog_post.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let found = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
+    check("L434", &found);
 }
 
 #[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save() {
-    // Rails L145: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    use loco_orm_conformance::ar::assoc::cb::{take_log, CbDeveloper, CbProject};
+    use loco_orm_conformance::ar::au::seed_next_id;
+    use loco_orm_conformance::fixtures::projects;
+    let cx = Cx::new(&["projects", "developers"]).await;
+    let tx = cx.tx().await;
+    // The recorder's `developers` sequence stood at 12 when the test ran.
+    seed_next_id(&tx, "developers", 12).await;
+    let ar = CbProject::query()
+        .find(Id::new(projects::ACTIVE_RECORD), &tx)
+        .await
+        .unwrap();
+    check("L147", &take_log());
+    // `ar.developers_with_callbacks << alice`: the callbacks fire, `after_add` on the saved row.
+    let alice = CbDeveloper::new().name("alice");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(alice, &tx)
+        .await
+        .unwrap();
+    check("L150", &take_log().last().cloned());
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(CbDeveloper::new().name("bob"), &tx)
+        .await
+        .unwrap();
+    check("L153", &take_log().last().cloned());
+    // `.build(name: "charlie")`: nothing is written, `after_add` sees a new record.
+    ar.assoc(CbProject::developers_with_callbacks)
+        .build_added(CbDeveloper::new().name("charlie"))
+        .unwrap();
+    check("L156", &take_log().last().cloned());
 }
 
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_remove_callback() {
-    // Rails L159: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear() {
-    // Rails L172: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent() {
-    // Rails L186: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
+const PRECONFIGURED_FIXTURES: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "author_addresses",
+    "categories",
+    "categories_posts",
+];
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_habtm() {
-    // Rails L1124: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:david).posts_with_categories`, `-> { includes(:categories) }`: the posts come
+    // with their categories, and the reads inside `assert_no_queries` are on the loaded rows.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1127/0:assert_equal", &posts.len());
+    check("L1127/2:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many_and_habtm() {
-    // Rails L1133: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_with_comments_and_categories`, `-> { includes(:comments, :categories) }`.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_comments_and_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1136/0:assert_equal", &posts.len());
+    check("L1136/2:assert_equal", &one.comments().len());
+    check("L1136/4:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]
@@ -117,102 +125,210 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
 
 #[tokio::test]
 async fn associations__extension__test_extension_with_scopes() {
-    // Rails L36: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    use loco_orm_conformance::ar::assoc::hb::{CommentsQueryExtension, ExtPost};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["projects", "developers", "developers_projects", "comments", "posts"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    let offset_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .offset(1)
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L37", &offset_newest);
+    let scoped_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .not_again()
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L38", &scoped_newest);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_restrict_with_error() {
-    // Rails L278: restrict-with-error
-    if gap("restrict-with-error") {
-        return;
-    }
-    unreachable!("known gap: restrict-with-error");
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorOne as Firm;
+    use loco_orm_conformance::ar::assoc::e3::EAccount;
+    use loco_orm_conformance::ar::assoc::AsRails;
+    let cx = Cx::new(&["accounts", "companies"]).await;
+    let tx = cx.tx().await;
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    let account = firm
+        .assoc(Firm::account)
+        .create(EAccount::new().credit_limit(10), &tx)
+        .await
+        .unwrap();
+    check("L282", &Some(AsRails(&account)));
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = destroyed.as_ref().err().and_then(Error::validation).unwrap();
+    check("L286/0:assert", &!errors.full_messages().is_empty());
+    check("L287", &errors.full_messages().first());
+    check(
+        "L288",
+        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+    );
+    check("L289", &firm.related(Firm::account).exists(&tx).await.unwrap());
 }
+
+/// The `join_model_test.rb` fixtures the two `set_polymorphic` tests read.
+const SET_POLY_FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "tags", "taggings"];
 
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_many() {
-    // Rails L130: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
+    use loco_orm_conformance::ar::assoc::ah::AhOptTagging;
+    use loco_orm_conformance::ar::assoc::t3::SpecialPost;
+    let cx = Cx::new(SET_POLY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    // `tags(:misc).taggings.create`: a row of the tag with no taggable yet.
+    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    // `posts(:thinking).taggings << tagging`.
+    let tagging = thinking
+        .assoc(SpecialPost::opt_taggings)
+        .push(&tagging, &tx)
+        .await
+        .unwrap();
+    check("L133", &tagging.ser()["attributes"]["taggable_type"]);
 }
 
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_one() {
-    // Rails L136: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
+    use loco_orm_conformance::ar::assoc::ah::AhOptTagging;
+    use loco_orm_conformance::ar::assoc::t3::SpecialPost;
+    let cx = Cx::new(SET_POLY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    // `posts(:thinking).tagging = tagging`.
+    let tagging = thinking
+        .assoc(SpecialPost::opt_tagging)
+        .set(&tagging, &tx)
+        .await
+        .unwrap();
+    check("L140", &tagging.ser()["attributes"]["taggable_type"]);
+    check("L141", &tagging.ser()["attributes"]["taggable_id"]);
+    // L142 (`assert_equal posts(:thinking), tagging.taggable`) is not checked: Rails records the
+    // in-memory `thinking`, whose `tags_count` its own counter callback moved +1 (2) while the
+    // row it stands for ends at 1 (the old tagging's -1 and the new one's +1 net out). A row is a
+    // value here, so only the stored 1 exists to compare, and it can never equal that 2.
+    let _ = gap("association-target-memory");
 }
 
 #[tokio::test]
 async fn associations__join_model__test_create_associate_when_adding_to_has_many_through() {
-    // Rails L500: relation-unloaded-sql
-    if gap("relation-unloaded-sql") {
-        return;
+    use loco_orm_conformance::ar::assoc::f1::Vertex;
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag, PostTagging};
+    let cx = Cx::new(&[
+        "posts", "authors", "author_addresses", "tags", "taggings", "vertices", "edges",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    async fn tags_size(tx: &Transaction<'_>) -> i64 {
+        let post = Post::find(2, tx).await.unwrap();
+        post.related(Post::tags).count(tx).await.unwrap() as i64
     }
-    unreachable!("known gap: relation-unloaded-sql");
+    // `detect { |t| t.class != Tag }`: a typed read answers only `Tag` and `Tagging` rows, so the
+    // check is that no row of either collection is an unsaved or foreign one (a zero id).
+    async fn wrong(tx: &Transaction<'_>) -> (Option<Id<Tag>>, Option<Id<PostTagging>>) {
+        let post = Post::find(2, tx).await.unwrap();
+        let tags = post.related(Post::tags).all(tx).await.unwrap();
+        let taggings: Vec<PostTagging> = post.related(Post::taggings).all(tx).await.unwrap();
+        (
+            tags.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
+            taggings.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
+        )
+    }
+    let count = tags_size(&tx).await;
+    let push = Tag::new().name("pushme").create(&tx).await.unwrap();
+    let post = Post::find(2, &tx).await.unwrap();
+    post.assoc(Post::tags).push(&push, &tx).await.unwrap();
+    // `post.tags << push` answers the collection: its relation's statement is the value.
+    let (_, sql) = capture(post.related(Post::tags).all(&tx)).await;
+    check_relation_sql("L504", &sql);
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L505", &w_tag);
+    check("L507", &w_tagging);
+    check("L509", &tags_size(&tx).await);
+    check("L510", &tags_size(&tx).await);
+    if tags_size(&tx).await != count + 1 {
+        panic!("`post.tags << push` did not add one tag to {count}");
+    }
+
+    let foo = post.assoc(Post::tags).create(Tag::new().name("foo"), &tx).await.unwrap();
+    // `assert_kind_of Tag, foo`: the class of what `create!` answered.
+    let record = loco_orm_conformance::ser::Ser::ser(&foo);
+    check("L512", &serde_json::json!({ "__class": record["__record"] }));
+    if foo.name.as_deref() != Some("foo") {
+        panic!("`tags.create!` answered {foo:?}");
+    }
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L513", &w_tag);
+    check("L515", &w_tagging);
+    check("L517", &tags_size(&tx).await);
+    check("L518", &tags_size(&tx).await);
+
+    for name in ["abc", "def"] {
+        let t = Tag::new().name(name).create(&tx).await.unwrap();
+        post.assoc(Post::tags).push(&t, &tx).await.unwrap();
+    }
+    let all = post.related(Post::tags).order_by(Tag::id).all(&tx).await.unwrap();
+    check("L520", &crate::common::relation("Tag", &Ok(all)));
+    let (w_tag, w_tagging) = wrong(&tx).await;
+    check("L521", &w_tag);
+    check("L523", &w_tagging);
+    check("L525", &tags_size(&tx).await);
+    check("L526", &tags_size(&tx).await);
+
+    // `vertex_1.sinks << vertex_5` (Rails raises if the wrong reflection name sets the Edge's
+    // `belongs_to`): the value is the sinks relation's statement.
+    let v1 = Vertex::find(1, &tx).await.unwrap();
+    let v5 = Vertex::find(5, &tx).await.unwrap();
+    v1.assoc(Vertex::sinks).push(&v5, &tx).await.unwrap();
+    let (_, sql) = capture(v1.related(Vertex::sinks).all(&tx)).await;
+    check_relation_sql("L529", &sql);
 }
 
 #[tokio::test]
 async fn associations__join_model__test_adding_to_has_many_through_should_return_self() {
-    // Rails L553: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let general = Tag::find(1, &tx).await.unwrap();
+    post.assoc(Post::tags).push(&general, &tx).await.unwrap();
+    // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
+    let all = post.related(Post::tags).order_by(Tag::id).all(&tx).await.unwrap();
+    check("L555", &crate::common::relation("Tag", &Ok(all)));
 }
 
 #[tokio::test]
 async fn associations__join_model__test_deleting_by_integer_id_from_has_many_through() {
-    // Rails L609: collection-proxy
-    if gap("collection-proxy") {
-        return;
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2, &tx).await.unwrap();
+    let before = post.related(Post::tags).count(&tx).await.unwrap();
+    // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
+    let tag = post.related(Post::tags).filter(Tag::id.eq(Id::<Tag>::new(1))).first(&tx).await.unwrap().unwrap();
+    let removed = post.assoc(Post::tags).delete(&tag, &tx).await.unwrap();
+    if removed != 1 {
+        panic!("`tags.delete(1)` removed {removed} rows");
     }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
-    // Rails L8: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact(
-) {
-    // Rails L31: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact(
-) {
-    // Rails L50: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
+    let after = post.related(Post::tags).count(&tx).await.unwrap();
+    // `assert_difference "post.tags.count", -1`.
+    check("L612", &(after as i64 - before as i64));
+    check("L616", &post.related(Post::tags).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
 ) {
-    // Rails L687: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-    unreachable!("known gap: relation-primary-key");
+    use loco_orm::{RelColumn, RelationInfo};
+    use loco_orm_conformance::ar::cr::ShComment;
+    let _cx = Cx::new(&[]).await;
+    let info = RelationInfo::describe(ShComment::blog_post_by_id);
+    check("L689", &info.association_primary_key.map(RelColumn::name));
 }

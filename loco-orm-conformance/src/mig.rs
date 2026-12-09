@@ -58,8 +58,10 @@ pub struct Mig {
     catalog: Catalog,
     steps: Vec<Step>,
     file: Option<std::path::PathBuf>,
-    // Dropped last: ends the oracle and hands back the test lock.
-    cx: Cx,
+    // Dropped last: ends the oracle and hands back the test lock. A second database of the
+    // same test (`Mig::secondary`) has none: the first one holds it.
+    cx: Option<Cx>,
+    dialect: Dialect,
 }
 
 impl std::fmt::Debug for Mig {
@@ -87,10 +89,24 @@ impl Mig {
     /// When the scratch database cannot be set up or the test has no trace.
     pub async fn new() -> Self {
         let cx = Cx::new(&[]).await;
-        let (db, catalog, file) = match cx.dialect() {
+        let dialect = cx.dialect();
+        Self::open(Some(cx), dialect, "").await
+    }
+
+    /// A second scratch database of the same test: Rails' `:secondary` connection next to
+    /// the primary one this `Mig` is. It shares the primary's oracle and test lock.
+    ///
+    /// # Panics
+    /// When the scratch database cannot be set up.
+    pub async fn secondary(&self) -> Self {
+        Self::open(None, self.dialect, "_b").await
+    }
+
+    async fn open(cx: Option<Cx>, dialect: Dialect, suffix: &'static str) -> Self {
+        let (db, catalog, file) = match dialect {
             Dialect::Sqlite => {
-                let path =
-                    std::env::temp_dir().join(format!("loco-orm-mig-{}.db", std::process::id()));
+                let path = std::env::temp_dir()
+                    .join(format!("loco-orm-mig-{}{suffix}.db", std::process::id()));
                 for suffix in ["", "-wal", "-shm", "-journal"] {
                     let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
                 }
@@ -104,7 +120,7 @@ impl Mig {
                 (db, Catalog::Sqlite(conn), Some(path))
             }
             Dialect::Postgres => {
-                let schema = pg_scratch()
+                let schema = pg_scratch(suffix)
                     .await
                     .unwrap_or_else(|e| panic!("mig: scratch schema: {e}"));
                 let url = pg_url_with_path(&schema);
@@ -123,13 +139,14 @@ impl Mig {
             steps: Vec::new(),
             file,
             cx,
+            dialect,
         }
     }
 
     /// The dialect of this run.
     #[must_use]
     pub const fn dialect(&self) -> Dialect {
-        self.cx.dialect()
+        self.dialect
     }
 
     /// The scratch database.
@@ -408,8 +425,8 @@ fn pg_url_with_path(schema: &str) -> String {
     format!("{url}{sep}options=-c%20search_path%3D{schema}")
 }
 
-async fn pg_scratch() -> Result<String, sqlx::Error> {
-    let name = format!("mig_p{}", std::process::id());
+async fn pg_scratch(suffix: &str) -> Result<String, sqlx::Error> {
+    let name = format!("mig_p{}{suffix}", std::process::id());
     let mut admin = sqlx::PgConnection::connect(&pg_admin_url()).await?;
     let schemas: Vec<(String,)> =
         sqlx::query_as("SELECT nspname::text FROM pg_namespace WHERE nspname LIKE 'mig\\_p%'")
@@ -417,7 +434,8 @@ async fn pg_scratch() -> Result<String, sqlx::Error> {
             .await?;
     for (s,) in schemas {
         let stale = s.strip_prefix("mig_p").is_some_and(|pid| {
-            pid.parse::<u32>()
+            pid.trim_end_matches("_b")
+                .parse::<u32>()
                 .is_ok_and(|p| !std::path::Path::new(&format!("/proc/{p}")).exists())
         });
         if stale || s == name {
@@ -466,5 +484,67 @@ pub fn created(dialect: Dialect) -> Value {
     match dialect {
         Dialect::Sqlite => json!([]),
         Dialect::Postgres => Value::Null,
+    }
+}
+
+/// Rails' `test/migrations` fixture tree (`MIGRATIONS_ROOT`), copied into the crate.
+#[must_use]
+pub fn migrations_root() -> std::path::PathBuf {
+    crate::oracle::root().join("fixtures/migrations")
+}
+
+/// A scratch copy of some of Rails' migration fixture directories, deleted on drop: the
+/// copy tests write into their destination, so each test gets its own tree.
+pub struct FixtureTree {
+    root: std::path::PathBuf,
+}
+
+impl FixtureTree {
+    /// Copy the fixture directories `names` (`"valid"`, `"to_copy"`, ...) into a new directory.
+    #[must_use]
+    pub fn new(names: &[&str]) -> Self {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "loco-orm-migrations-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&root).unwrap_or_else(|e| panic!("scratch dir: {e}"));
+        for name in names {
+            copy_tree(&migrations_root().join(name), &root.join(name));
+        }
+        Self { root }
+    }
+
+    /// The scratch directory that holds the copied fixture folders.
+    #[must_use]
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    /// `<scratch>/<name>`.
+    #[must_use]
+    pub fn path(&self, name: &str) -> std::path::PathBuf {
+        self.root.join(name)
+    }
+}
+
+impl Drop for FixtureTree {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.root).unwrap_or_default();
+    }
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap_or_else(|e| panic!("mkdir {}: {e}", to.display()));
+    for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("read {}: {e}", from.display())) {
+        let path = entry.unwrap_or_else(|e| panic!("entry: {e}")).path();
+        let target = to.join(path.file_name().unwrap_or_default());
+        if path.is_dir() {
+            copy_tree(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap_or_else(|e| panic!("copy: {e}"));
+        }
     }
 }

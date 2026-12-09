@@ -40,40 +40,47 @@ fn listen(cx: &Cx) -> Seen {
     let seen = Seen::default();
     let sink = Arc::clone(&seen);
     cx.db().on_statement(move |e| {
-        sink.lock()
-            .unwrap()
-            .push((e.sql().to_owned(), e.binds().to_vec()));
+        // Never panic in the listener: it also runs while a failed check unwinds (the
+        // transaction's rollback), and a second panic there aborts the whole test binary.
+        if let Ok(mut all) = sink.lock() {
+            all.push((e.sql().to_owned(), e.binds().to_vec()));
+        }
     });
     seen
 }
 
 #[tokio::test]
 async fn bind_parameter__test_binds_are_logged() {
+    // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
+    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the
+    // event's binds are the typed values, in order, and the bind's name is the column it feeds.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = listen(&cx);
     let marker = match cx.dialect() {
-        Dialect::Sqlite => "?",
-        Dialect::Postgres => "$1",
+        loco_orm_conformance::oracle::Dialect::Sqlite => "?",
+        loco_orm_conformance::oracle::Dialect::Postgres => "$1",
     };
-    let sql = format!("select id from topics where id = {marker}");
-    let _ = loco_orm::raw::query::<(i64,)>(&sql)
+    let sql = format!("select * from topics where id = {marker}");
+    loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
         .bind(1_i64)
         .all(&tx)
         .await
         .unwrap();
-    let binds: Vec<Opaque> = seen
-        .lock()
-        .unwrap()
+    // Copy out and release the lock before `check`, so a mismatch cannot poison it.
+    let binds = {
+        let seen = seen.lock().unwrap();
+        let (_, binds) = seen
+            .iter()
+            .find(|(s, _)| s.contains("from topics where id"))
+            .expect("the statement was observed");
+        binds.clone()
+    };
+    let named: Vec<(&str, i64)> = binds
         .iter()
-        .find(|(s, _)| *s == sql)
-        .map(|(_, b)| {
-            b.iter()
-                .map(|_| Opaque("ActiveRecord::Relation::QueryAttribute"))
-                .collect()
-        })
-        .unwrap_or_default();
-    check("L145", &binds);
+        .map(|v| ("id", v.as_i64().expect("an integer bind")))
+        .collect();
+    check("L145", &named);
 }
 
 #[tokio::test]
@@ -101,3 +108,6 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
     check_sql("L231", &sql);
     rows.unwrap();
 }
+
+// ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
+

@@ -4,6 +4,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::{Person as HmtPerson, Post as HmtP
 use loco_orm_conformance::ar::assoc::{t3, t4};
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::cr::{CrCpkTag, CrOrder, CrOrderTag, ShBlogPost, ShTag};
+use loco_orm_conformance::ar::assoc::nq::{NqClub, NqMember, NqMembership};
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsUser};
 use loco_orm_conformance::prelude::*;
@@ -434,10 +435,24 @@ async fn associations__has_many_through_associations__test_has_many_association_
 /// the only recorded assertion is `assert_no_queries` around loaded accessors (D178).
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    if gap("no-queries-type-guaranteed") {
-        return;
+    // Rails L120: two memberships of one club, `Club.joins(:memberships).preload(:membership)`,
+    // then `preloaded_clubs.each(&:membership)` under `assert_no_queries`.
+    let cx = Cx::new(&["clubs", "members", "memberships"]).await;
+    let tx = cx.tx().await;
+    let club = NqClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
+    for name in ["Aaron", "Bob"] {
+        let member = NqMember::new().name(name).create(&tx).await.unwrap();
+        NqMembership::new().club_id(club.id).member_id(member.id).create(&tx).await.unwrap();
     }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    let clubs = NqClub::query()
+        .join(NqClub::memberships)
+        .with(NqClub::membership)
+        .order_by(NqClub::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async { clubs.iter().map(|c| c.membership().cloned()).collect::<Vec<_>>() }).await;
+    check("L126/1:assert_equal", &sql.statements.len());
 }
 
 /// `authors(:mary).comments.merge(Post.joins(:comments))`: `merge_joined` takes a query of a table the receiving query's scope holds, and `related` of a through is a query of the target alone (the through table is not in its scope).
@@ -470,10 +485,20 @@ async fn associations__has_many_through_associations__test_through_association_w
 /// `Cpk::Tag has_many :orders, through: :order_tags` over composite keys.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_destroy_all_on_composite_primary_key_model() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    use loco_orm_conformance::ar::assoc::ck::CkCpkTag;
+    let cx = Cx::new(&["cpk_orders", "cpk_tags", "cpk_order_tags"]).await;
+    let tx = cx.tx().await;
+    // `cpk_tag_loyal_customer`
+    let tag = CkCpkTag::find(Id::new(922_593_408), &tx).await.unwrap();
+    let before = tag.related(CkCpkTag::orders).order_by(CrOrder::id).all(&tx).await.unwrap();
+    check_unordered("L456", &before);
+    check("L456/1:refute", &before.is_empty());
+    // `tag.orders.destroy_all`: the join rows of the tag go.
+    tag.assoc(CkCpkTag::orders).clear(&tx).await.unwrap();
+    let after = tag.related(CkCpkTag::orders).all(&tx).await;
+    check("L459", &relation("Cpk::Order", &after));
+    let again = tag.related(CkCpkTag::orders).all(&tx).await;
+    check("L460", &relation("Cpk::Order", &again));
 }
 
 /// `Cpk::Order` / `Cpk::OrderTag` relations over a composite key.
@@ -513,22 +538,37 @@ async fn associations__has_many_through_associations__test_composite_primary_key
     check("L475", &reason);
 }
 
-/// `Reference.before_destroy` writes `person.update comments:`; a hook gets no executor, so it cannot run a typed write.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_destroy() {
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
+/// `Reference.before_destroy` writes `person.update comments:` on the executor the delete runs on (`before_delete_in`).
+async fn job_count(tx: &Transaction<'_>) -> i64 {
+    t4::Job::query().count(tx).await.unwrap()
 }
 
-/// `author.comments.ratings.to_sql`: `related` of a through answers a `Query` of the target, which has no association of its own.
 #[tokio::test]
-async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
-    if gap("merge-through-proxy") {
-        return;
-    }
-    unreachable!("known gap: merge-through-proxy");
+async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_destroy() {
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    t4::MAKE_COMMENTS.store(true, Ordering::SeqCst);
+    let person = t4::Person::find(1, &tx).await.unwrap();
+    let job = t4::Job::find(3, &tx).await.unwrap();
+    let jobs_before = job_count(&tx).await;
+    let own_before = person.related(t4::Person::jobs).count(&tx).await.unwrap();
+    let refs_before = t4::Reference::query().count(&tx).await.unwrap();
+    check("L554", &(own_before >= 2));
+    let done = person.assoc(t4::Person::jobs_with_dependent_destroy).delete(&job, &tx).await;
+    t4::MAKE_COMMENTS.store(false, Ordering::SeqCst);
+    done.unwrap();
+    let jobs_after = job_count(&tx).await;
+    let own_after = person.related(t4::Person::jobs).count(&tx).await.unwrap();
+    let refs_after = t4::Reference::query().count(&tx).await.unwrap();
+    must("no job is destroyed", jobs_after == jobs_before);
+    must("the person has one job fewer", own_after == own_before - 1);
+    must("the join row is destroyed", refs_after == refs_before - 1);
+    check("L556/1:assert_equal", &own_after);
+    check("L556/3:assert_equal", &refs_after);
+    check("L556/6:assert_equal", &jobs_after);
+    let reloaded = t4::Person::find(1, &tx).await.unwrap();
+    check("L563", &reloaded.comments);
 }
 
 /// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_join` + `is_null`) read through a `through` by `related`, `with` and `eager_load`.
@@ -764,24 +804,6 @@ async fn associations__has_many_through_associations__test_tags_has_manu_posts_t
     let mut sorted = post_ids;
     sorted.sort_unstable();
     check("L1700", &sorted);
-}
-
-/// `Cpk::BookWithOrderAgreements`: `has_many :order_agreements` over a composite foreign key.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
-}
-
-/// `Cpk::OrderWithSingularBookChapters`: a `has_one` and `has_many` through over composite keys.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_association_build_through_singular() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
 }
 
 /// `Club.has_many :special_favorites, through: :distinct_memberships` (`-> { distinct }`): the

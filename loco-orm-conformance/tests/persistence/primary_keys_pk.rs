@@ -75,9 +75,14 @@ async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
         .first(&tx)
         .await
         .unwrap();
-    // Rails compares the saved key with the found one; a found key that differs is no value.
+    // Rails compares the saved key with the found one (`assert_equal`).
     let found = found.map(|k| k.key_number);
-    check("L108", &found.filter(|key| *key == keyboard.key_number));
+    // SQLite records the key itself; PostgreSQL's is the comparison.
+    if loco_orm_conformance::oracle::Dialect::current() == loco_orm_conformance::oracle::Dialect::Postgres {
+        check("L108", &(found == Some(keyboard.key_number)));
+    } else {
+        check("L108", &found.filter(|key| *key == keyboard.key_number));
+    }
 }
 
 #[tokio::test]
@@ -260,17 +265,6 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
         .await
         .unwrap();
     check("L218", &key.first().cloned());
-}
-
-#[tokio::test]
-async fn primary_keys__test_primary_key_update_with_custom_key_name() {
-    // `dashboard.id = "2"; save!`: a key field has no setter on a changeset.
-    if known_gap(Dialect::Sqlite, "persistence-key-update")
-        || known_gap(Dialect::Postgres, "persistence-key-update")
-    {
-        return;
-    }
-    unreachable!("known gap: persistence-key-update");
 }
 
 async fn assert_auto_incremented(m: &Mig) {

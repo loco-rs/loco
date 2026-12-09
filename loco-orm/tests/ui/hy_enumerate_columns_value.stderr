@@ -1,0 +1,5 @@
+error: unknown `#[model]` option; expected `table = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`
+ --> tests/ui/hy_enumerate_columns_value.rs:4:31
+  |
+4 | #[model(table = "ui_widgets", enumerate_columns = true)]
+  |                               ^^^^^^^^^^^^^^^^^

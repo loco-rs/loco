@@ -1,0 +1,62 @@
+error[E0277]: the trait bound `&str: PartialRow<Topic>` is not satisfied
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:14:20
+   |
+14 |     Topic::query().create_many([""], db).await
+   |                    ^^^^^^^^^^^ the trait `PartialRow<Topic>` is not implemented for `&str`
+   |
+help: the trait `PartialRow<Topic>` is implemented for `NewTopic<State>`
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Query::<M, S>::create_many`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+   |                  ----------- required by a bound in this associated function
+...
+   |         N: PartialRow<M>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Query::<M, S>::create_many`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&str: PartialRow<Topic>` is not satisfied
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:14:5
+   |
+14 |     Topic::query().create_many([""], db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `PartialRow<Topic>` is not implemented for `&str`
+   |
+help: the trait `PartialRow<Topic>` is implemented for `NewTopic<State>`
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Query::<M, S>::create_many`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+   |                  ----------- required by a bound in this associated function
+...
+   |         N: PartialRow<M>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Query::<M, S>::create_many`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&str: PartialRow<Topic>` is not satisfied
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:14:42
+   |
+14 |     Topic::query().create_many([""], db).await
+   |                                          ^^^^^ the trait `PartialRow<Topic>` is not implemented for `&str`
+   |
+help: the trait `PartialRow<Topic>` is implemented for `NewTopic<State>`
+  --> tests/ui/attributes_attribute_methods__test_set_attributes_without_a_hash.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Query::<M, S>::create_many`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+   |                  ----------- required by a bound in this associated function
+...
+   |         N: PartialRow<M>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Query::<M, S>::create_many`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

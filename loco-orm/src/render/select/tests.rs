@@ -118,6 +118,7 @@ fn where_chain_parentheses_are_pinned() {
 fn join_on_chain_parentheses_are_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
+        source: None,
         left: false,
         assoc: None,
         table: "comments",
@@ -133,6 +134,7 @@ fn join_on_chain_parentheses_are_pinned() {
         ),
     });
     ast.joins.push(JoinAst {
+        source: None,
         left: true,
         assoc: None,
         table: "s.users",
@@ -384,6 +386,7 @@ fn row_locks_are_pinned() {
     );
     let mut joined = locked(posts(), LockWait::Nowait);
     joined.joins.push(JoinAst {
+        source: None,
         left: true,
         assoc: None,
         table: "users",
@@ -402,7 +405,8 @@ fn row_locks_are_pinned() {
         r#"SELECT "posts"."id" FROM "posts" FOR KEY SHARE SKIP LOCKED"#,
         r#"SELECT "posts"."id" FROM "posts""#,
     );
-    // Unsupported: distinct / grouped / derived on PostgreSQL only; a compound on both.
+    // Unsupported: distinct / grouped / derived on PostgreSQL only; a compound on PostgreSQL
+    // (SQLite writes no lock, as Rails does).
     let mut distinct = locked(posts(), LockWait::Wait);
     distinct.distinct = true;
     assert!(matches!(
@@ -412,12 +416,11 @@ fn row_locks_are_pinned() {
     assert!(ours(&distinct, Dialect::Sqlite).is_ok());
     let mut compound = locked(posts(), LockWait::Wait);
     compound.set_ops.push((SetOp::Union, posts()));
-    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-        assert!(matches!(
-            ours(&compound, dialect),
-            Err(Error::Unsupported { .. })
-        ));
-    }
+    assert!(matches!(
+        ours(&compound, Dialect::Postgres),
+        Err(Error::Unsupported { .. })
+    ));
+    assert!(ours(&compound, Dialect::Sqlite).is_ok());
     // A lock inside a union arm is written inside the arm.
     let mut arm = posts();
     arm.set_ops
@@ -582,6 +585,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     }
     for _ in 0..rng.below(3) {
         ast.joins.push(JoinAst {
+            source: None,
             left: rng.chance(50),
             assoc: None,
             table: rng.pick(&TABLES),
@@ -779,8 +783,8 @@ fn seeded_selects_snapshot() {
 // Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
 // sea-query in the strict verify; nested annotation notes were compared with legacy only after
 // stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
-const DIGEST_SELECT: u64 = 0xf212_9494_06d2_45bc;
-const DIGEST_INSERT_SELECT: u64 = 0x1e38_96cc_5b46_e321;
+const DIGEST_SELECT: u64 = 0x17a9_01da_6c1f_173e;
+const DIGEST_INSERT_SELECT: u64 = 0x7c71_4c47_7e86_bdc2;
 
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
 /// locks): count mismatches included, since the head counts a compound by its first arm (or by

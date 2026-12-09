@@ -10,6 +10,9 @@ pub enum ColType {
     SmallInt,
     Integer,
     BigInt,
+    /// A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as
+    /// Rails does (D441).
+    JoinKey,
     Float,
     Double,
     /// `numeric(p, s)`; `None` is unconstrained.
@@ -27,6 +30,8 @@ pub enum ColType {
     DateTime,
     Uuid,
     Json,
+    /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
+    Xml,
     EnumText(Vec<String>),
     EnumInt(Vec<i16>),
     /// A PostgreSQL enum type; on SQLite the values (filled in from the replayed
@@ -127,6 +132,8 @@ pub struct IndexDef {
     pub nulls_not_distinct: bool,
     pub concurrently: bool,
     pub using: Option<String>,
+    /// `INCLUDE (..)`: columns stored in the index but not part of its key (PostgreSQL).
+    pub include: Vec<String>,
     /// Columns sorted `DESC` in the index (the rest are `ASC`).
     pub desc: Vec<String>,
     /// Per-column prefix lengths. Recorded only: MySQL is the one database that
@@ -257,6 +264,19 @@ pub enum DdlOp {
         name: String,
         cond: Presence,
     },
+    /// `DROP TABLE IF EXISTS name CASCADE`: also drops what depends on the table, the
+    /// foreign keys of other tables included (PostgreSQL; SQLite has no `CASCADE` and
+    /// drops the table alone, as Rails' SQLite adapter does).
+    DropTableCascade {
+        name: String,
+    },
+    /// `CREATE TABLE name AS <select>`; the text per dialect, `None` where the query
+    /// has no rendering (`Error::Unsupported`).
+    CreateTableAs {
+        name: String,
+        postgres: Option<String>,
+        sqlite: Option<String>,
+    },
     RenameTable {
         from: String,
         to: String,
@@ -334,6 +354,13 @@ pub enum DdlOp {
         from: String,
         to: IndexDef,
     },
+    /// `rename_index(table, from, to)` as recorded; `Catalog::resolve` turns it into
+    /// [`DdlOp::RenameIndex`] with the index definition the table has (D239).
+    RenameIndexTo {
+        table: String,
+        from: String,
+        to: String,
+    },
     /// `ALTER TABLE .. VALIDATE CONSTRAINT` of a foreign key added `NOT VALID`; resolved
     /// to the key the table has. Nothing on SQLite, which has no unvalidated keys (D229).
     ValidateForeignKey(ForeignKeyDef),
@@ -371,6 +398,44 @@ pub enum DdlOp {
     AddEnumValue {
         name: String,
         value: String,
+    },
+    /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL only).
+    EnableExtension {
+        name: String,
+    },
+    /// `DROP EXTENSION IF EXISTS`, with `CASCADE` when `cascade` (PostgreSQL only).
+    DisableExtension {
+        name: String,
+        cascade: bool,
+    },
+    /// `CREATE SCHEMA` (PostgreSQL only).
+    CreateSchema {
+        name: String,
+    },
+    /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
+    DropSchema {
+        name: String,
+    },
+    /// `CREATE VIRTUAL TABLE name USING module(args)` (SQLite only).
+    CreateVirtualTable {
+        name: String,
+        module: String,
+        args: Vec<String>,
+    },
+    /// `DROP TABLE name` of a virtual table (SQLite only).
+    DropVirtualTable {
+        name: String,
+    },
+    /// `ALTER TYPE .. RENAME TO ..` (PostgreSQL; nothing on SQLite).
+    RenameEnum {
+        from: String,
+        to: String,
+    },
+    /// `ALTER TYPE .. RENAME VALUE .. TO ..` (PostgreSQL; nothing on SQLite).
+    RenameEnumValue {
+        name: String,
+        from: String,
+        to: String,
     },
     CreateView {
         name: String,

@@ -1,0 +1,9 @@
+//! Unit VI (D266): the rows of `date_time_precision_test.rb` and `time_precision_test.rb` that
+//! need a per-column precision on the model field (`#[column(precision = n)]`) and the
+//! builder's range check. `create_table` + `add_column` is migration steps on a scratch
+//! database (`Mig`); the model reads and writes that table through `m.db()`.
+#![allow(non_snake_case)]
+
+mod common;
+mod date_time_precision;
+mod time_precision;

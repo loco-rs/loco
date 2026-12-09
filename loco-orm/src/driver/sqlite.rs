@@ -95,8 +95,54 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
 
-fn prepare(statement: Statement) -> Result<Query> {
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
+/// A trailing `LIMIT ?` / `LIMIT ? OFFSET ?` with integer binds, written into the text.
+///
+/// SQLite reads a bound `LIMIT` while planning and so marks the statement for re-preparation
+/// on every rebind: each execution then parses and plans the statement again, which costs
+/// more than a point read itself. The integers are the statement's own and are written in
+/// decimal, so the text differs only by value: statements with the same limit share one
+/// cached prepared statement.
+fn inline_limit(statement: &mut Statement) -> Option<String> {
+    const LIMIT: &str = " LIMIT ?";
+    const BOTH: &str = " LIMIT ? OFFSET ?";
+    let sql = statement.sql.as_str();
+    let (head, count) = if let Some(head) = sql.strip_suffix(BOTH) {
+        (head, 2)
+    } else if let Some(head) = sql.strip_suffix(LIMIT) {
+        (head, 1)
+    } else {
+        return None;
+    };
+    let at = statement.binds.len().checked_sub(count)?;
+    let ints: Vec<i64> = statement.binds[at..]
+        .iter()
+        .map(|b| match b {
+            Bind::I64(v) => Some(*v),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    // The placeholders left in the head must be exactly the binds left.
+    if head.bytes().filter(|&c| c == b'?').count() != at {
+        return None;
+    }
+    let mut text = String::with_capacity(sql.len() + 24);
+    text.push_str(head);
+    text.push_str(" LIMIT ");
+    text.push_str(&ints[0].to_string());
+    if let Some(offset) = ints.get(1) {
+        text.push_str(" OFFSET ");
+        text.push_str(&offset.to_string());
+    }
+    statement.binds.truncate(at);
+    Some(text)
+}
+
+fn prepare(mut statement: Statement) -> Result<Query> {
+    let text = match inline_limit(&mut statement) {
+        Some(text) => std::sync::Arc::<str>::from(text),
+        None => statement.sql.shared(),
+    };
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text));
     for bind in statement.binds {
         query = match bind {
             Bind::Null(_) => query.bind(None::<i64>),
@@ -114,6 +160,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             Bind::Decimal(v) => query.bind(v.to_string()),
+            Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
@@ -132,26 +179,44 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::translate_for(e, Dialect::Sqlite, read))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(row)))
         .collect())
 }
 
+/// The first row only (`fetch_optional`): a statement that returns at most one row does not
+/// wait for the driver's end-of-results message.
+pub(super) async fn fetch_first<'c, X>(executor: X, statement: Statement) -> Result<Option<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let query = prepare(statement)?;
+    let row = query
+        .fetch_optional(executor)
+        .await
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+    Ok(row.map(|row| Row::new(RowInner::Sqlite(row))))
+}
+
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Sqlite))?;
+        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql))?;
     Ok(done.rows_affected())
 }
 
@@ -167,6 +232,24 @@ fn text(row: &SqliteRow, index: usize) -> Result<Option<String>> {
 pub(super) fn get_i64(row: &SqliteRow, index: usize) -> Result<Option<i64>> {
     row.try_get_unchecked::<Option<i64>, _>(index)
         .map_err(|e| fail(index, e))
+}
+
+/// The value of a key column as a [`Bind`], by the storage class it holds (`disable_joins`,
+/// D231: the links of a chain are read without a model for the table).
+pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let name = raw.type_info().name().to_ascii_uppercase();
+    drop(raw);
+    Ok(Some(match name.as_str() {
+        "TEXT" => Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "REAL" | "FLOAT" | "DOUBLE" => Bind::F64(get_f64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "BLOB" => Bind::Bytes(get_bytes(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        _ => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+    }))
 }
 
 pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
@@ -290,6 +373,22 @@ pub(super) fn get_uuid(row: &SqliteRow, index: usize) -> Result<Option<Uuid>> {
 }
 
 pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
+    // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
+    // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
+    {
+        use sqlx::{TypeInfo, ValueRef};
+        let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+        let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
+        drop(raw);
+        if real {
+            if let Some(f) = get_f64(row, index)? {
+                return Decimal::from_str(&format!("{f}"))
+                    .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+                    .map(Some)
+                    .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+            }
+        }
+    }
     match text(row, index)? {
         None => Ok(None),
         Some(value) => Decimal::from_str(&value)

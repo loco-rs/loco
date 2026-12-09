@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/statement_invalid_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "statement_invalid__test_message_contains_no_sql"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_message_contains_no_sql"
 class = "ActiveRecord::StatementInvalidTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "statement_invalid__test_statement_and_binds_are_set_on_select"
@@ -20,4 +21,5 @@ area = "misc"
 ruby = "test_statement_and_binds_are_set_on_select"
 class = "ActiveRecord::StatementInvalidTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D405"

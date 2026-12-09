@@ -1,0 +1,440 @@
+//! `serializable_hash`: a typed view over a model's serde output (Rails `serializable_hash`,
+//! `to_json(only:, except:, include:)`; D396).
+//!
+//! A model has no `to_json` of its own (SPEC §2): the app derives `serde::Serialize`. When a
+//! response needs fewer columns, or the loaded relations pruned the way Rails' options do, wrap
+//! the value in a [`Serializable`] and name columns and relations by their typed constants:
+//!
+//! ```no_run
+//! # use loco_orm::prelude::*;
+//! # use loco_orm::{Serializable, Spec};
+//! # #[derive(serde::Serialize)]
+//! # #[model(table = "authors")]
+//! # #[has_many(posts: Post, foreign_key = author_id)]
+//! # pub struct Author { pub id: Id<Author>, pub name: String }
+//! # #[derive(serde::Serialize)]
+//! # #[model(table = "posts")]
+//! # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+//! # async fn run<E: Executor>(db: &E) -> Result<()> {
+//! let author = Author::query().with(Author::posts).find(Id::new(1), db).await?;
+//! let body = Serializable::<_, Author>::of(&author)
+//!     .only(Author::name)
+//!     .include(Author::posts, Spec::new().only(Post::title))
+//!     .to_json()?;
+//! # let _ = body; Ok(())
+//! # }
+//! # fn main() {}
+//! ```
+//!
+//! Rails semantics are kept: `only` beats `except`; an STI subtype's inheritance column is left
+//! out unless asked for; an included relation is filtered by its own [`Spec`], never by the
+//! parent's. The output keeps the key order of the serde output (the columns, then one key per
+//! loaded relation), which `serde_json::Value` cannot, so the text is filtered structurally.
+
+use std::marker::PhantomData;
+
+use serde::Serialize;
+
+use crate::error::{Error, Result};
+use crate::load::Relation;
+use crate::model::{Column, Model};
+
+/// The options of one level: which columns stay, and what each included relation keeps.
+#[derive(Debug, Clone)]
+pub struct Spec<M: Model> {
+    only: Vec<&'static str>,
+    except: Vec<&'static str>,
+    include: Vec<(&'static str, Spec2)>,
+    _model: PhantomData<fn() -> M>,
+}
+
+/// A [`Spec`] without its model, the form a nested level is stored in.
+#[derive(Debug, Clone, Default)]
+struct Spec2 {
+    only: Vec<&'static str>,
+    except: Vec<&'static str>,
+    include: Vec<(&'static str, Spec2)>,
+    /// The inheritance column of the level's model, left out by default.
+    hidden: Option<&'static str>,
+}
+
+impl<M: Model> Default for Spec<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<M: Model> Spec<M> {
+    /// Every column, no relation.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            only: Vec::new(),
+            except: Vec::new(),
+            include: Vec::new(),
+            _model: PhantomData,
+        }
+    }
+
+    /// Keep this column (`only: [..]`; call once per column). Beats `except`.
+    #[must_use]
+    pub fn only<C: Column<Model = M>>(mut self, _column: C) -> Self {
+        self.only.push(C::NAME);
+        self
+    }
+
+    /// Leave this column out (`except: [..]`).
+    #[must_use]
+    pub fn except<C: Column<Model = M>>(mut self, _column: C) -> Self {
+        self.except.push(C::NAME);
+        self
+    }
+
+    /// Include a loaded relation, filtered by its own spec (`include: { rel: { only: .. } }`).
+    #[must_use]
+    pub fn include<R: Relation<Source = M>>(mut self, _relation: R, spec: Spec<R::Target>) -> Self {
+        self.include.push((R::NAME, spec.erase()));
+        self
+    }
+
+    fn erase(self) -> Spec2 {
+        Spec2 {
+            only: self.only,
+            except: self.except,
+            include: self.include,
+            hidden: M::__sti_default().map(|(column, _)| column),
+        }
+    }
+}
+
+/// A model (or a model loaded with its relations) rendered with [`Spec`] options.
+#[derive(Debug)]
+pub struct Serializable<'a, T, M: Model> {
+    value: &'a T,
+    spec: Spec<M>,
+    root: Option<&'a str>,
+    /// `methods:` results, written after the columns and before the included relations.
+    methods: Vec<(String, Node)>,
+}
+
+impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
+    /// Wrap a model; every column, no relation.
+    #[must_use]
+    pub const fn new(value: &'a M) -> Self {
+        Self {
+            value,
+            spec: Spec::new(),
+            root: None,
+            methods: Vec::new(),
+        }
+    }
+}
+
+impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
+    /// Wrap a value loaded with its relations (`Author::find(1).with(Author::posts)`), or a model,
+    /// of the model `M`. Name `M` with `Serializable::<_, M>::of(..)`.
+    #[must_use]
+    pub const fn of(value: &'a T) -> Self {
+        Self {
+            value,
+            spec: Spec::new(),
+            root: None,
+            methods: Vec::new(),
+        }
+    }
+
+    /// Keep this column (`only`).
+    #[must_use]
+    pub fn only<C: Column<Model = M>>(mut self, column: C) -> Self {
+        self.spec = self.spec.only(column);
+        self
+    }
+
+    /// Leave this column out (`except`).
+    #[must_use]
+    pub fn except<C: Column<Model = M>>(mut self, column: C) -> Self {
+        self.spec = self.spec.except(column);
+        self
+    }
+
+    /// Include a loaded relation with its own spec.
+    #[must_use]
+    pub fn include<R: Relation<Source = M>>(mut self, relation: R, spec: Spec<R::Target>) -> Self {
+        self.spec = self.spec.include(relation, spec);
+        self
+    }
+
+    /// Wrap the object under a root key, `{"author": {..}}` (Rails `include_root_in_json`, whose
+    /// key is the underscored class name; the app names it, as a model's Rust name may differ).
+    #[must_use]
+    pub const fn root(mut self, name: &'a str) -> Self {
+        self.root = Some(name);
+        self
+    }
+
+    /// The JSON text: the columns left by the options, then the `method` values, then one key
+    /// per loaded relation.
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the value cannot be serialized to JSON (a serde error,
+    /// such as a map with non-string keys).
+    pub fn to_json(&self) -> Result<String> {
+        let text = serde_json::to_string(self.value).map_err(decode_error::<M>)?;
+        let mut node = parse(&text).ok_or_else(|| bad_json::<M>())?;
+        filter(&mut node, &self.spec.clone().erase());
+        self.insert_methods(&mut node);
+        let mut out = String::new();
+        if let Some(name) = self.root {
+            out.push_str("{\"");
+            out.push_str(name);
+            out.push_str("\":");
+            node.write(&mut out);
+            out.push('}');
+        } else {
+            node.write(&mut out);
+        }
+        Ok(out)
+    }
+}
+
+/// A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`);
+/// `root` wraps each element under that key.
+///
+/// # Errors
+/// [`Error::Configuration`] when an element cannot be serialized to JSON.
+pub fn to_json_list<T: Serialize, M: Model>(
+    values: &[T],
+    spec: &Spec<M>,
+    root: Option<&str>,
+) -> Result<String> {
+    let mut out = String::from("[");
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let mut one = Serializable::<T, M>::of(value).with_spec(spec.clone());
+        one.root = root;
+        out.push_str(&one.to_json()?);
+    }
+    out.push(']');
+    Ok(out)
+}
+
+impl<M: Model + Serialize> Serializable<'_, M, M> {
+    /// Add a computed key (Rails `methods: [:name]`): `compute` runs on the model now and its
+    /// serialized result is written under `name`, after the columns and before the included
+    /// relations. `only` and `except` do not filter it, as in Rails. Not available on a value
+    /// loaded with relations (the model is not reachable from it) and not on a list.
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the result cannot be serialized to JSON.
+    pub fn method<V: Serialize>(mut self, name: &str, compute: impl FnOnce(&M) -> V) -> Result<Self> {
+        let text = serde_json::to_string(&compute(self.value)).map_err(decode_error::<M>)?;
+        let node = parse(&text).ok_or_else(|| bad_json::<M>())?;
+        self.methods.push((format!("\"{name}\""), node));
+        Ok(self)
+    }
+}
+
+impl<T: Serialize, M: Model> Serializable<'_, T, M> {
+    fn insert_methods(&self, node: &mut Node) {
+        let Node::Object(entries) = node else { return };
+        let spec = self.spec.clone().erase();
+        let at = entries
+            .iter()
+            .position(|(key, _)| spec.include.iter().any(|(rel, _)| *rel == key.trim_matches('"')))
+            .unwrap_or(entries.len());
+        for (offset, (key, value)) in self.methods.iter().enumerate() {
+            entries.insert(at + offset, (key.clone(), value.clone()));
+        }
+    }
+
+    fn with_spec(mut self, spec: Spec<M>) -> Self {
+        self.spec = spec;
+        self
+    }
+}
+
+fn decode_error<M: Model>(e: serde_json::Error) -> Error {
+    Error::Configuration(format!("{} could not be serialized: {e}", M::NAME))
+}
+
+fn bad_json<M: Model>() -> Error {
+    Error::Configuration(format!(
+        "{} serialized to something that is not JSON",
+        M::NAME
+    ))
+}
+
+/// A JSON value with its object keys in the order they were written.
+#[derive(Clone, Debug)]
+enum Node {
+    Object(Vec<(String, Node)>),
+    Array(Vec<Node>),
+    /// A string, number, `true`, `false` or `null`, kept as its text.
+    Scalar(String),
+}
+
+impl Node {
+    fn write(&self, out: &mut String) {
+        match self {
+            Self::Scalar(s) => out.push_str(s),
+            Self::Array(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    item.write(out);
+                }
+                out.push(']');
+            }
+            Self::Object(entries) => {
+                out.push('{');
+                for (i, (key, value)) in entries.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    out.push_str(key);
+                    out.push(':');
+                    value.write(out);
+                }
+                out.push('}');
+            }
+        }
+    }
+}
+
+/// Apply one level's options to a node: an object is filtered, an array is filtered row by row.
+/// A key's text is quoted (`"name"`), as serde wrote it.
+fn filter(node: &mut Node, spec: &Spec2) {
+    match node {
+        Node::Array(items) => {
+            for item in items {
+                filter(item, spec);
+            }
+        }
+        Node::Object(entries) => {
+            let columns_kept = |key: &str| {
+                let name = key.trim_matches('"');
+                if !spec.only.is_empty() {
+                    spec.only.contains(&name)
+                } else {
+                    !spec.except.contains(&name) && spec.hidden != Some(name)
+                }
+            };
+            entries.retain(|(key, _)| {
+                let unquoted = key.trim_matches('"');
+                spec.include.iter().any(|(rel, _)| *rel == unquoted) || columns_kept(key)
+            });
+            for (key, value) in entries.iter_mut() {
+                let unquoted = key.trim_matches('"');
+                if let Some((_, nested)) = spec.include.iter().find(|(rel, _)| *rel == unquoted) {
+                    filter(value, nested);
+                }
+            }
+        }
+        Node::Scalar(_) => {}
+    }
+}
+
+fn parse(text: &str) -> Option<Node> {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    let node = parse_value(bytes, &mut at)?;
+    (at == bytes.len()).then_some(node)
+}
+
+fn skip_ws(b: &[u8], at: &mut usize) {
+    while *at < b.len() && b[*at].is_ascii_whitespace() {
+        *at += 1;
+    }
+}
+
+fn parse_value(b: &[u8], at: &mut usize) -> Option<Node> {
+    skip_ws(b, at);
+    match *b.get(*at)? {
+        b'{' => {
+            *at += 1;
+            let mut entries = Vec::new();
+            skip_ws(b, at);
+            if b.get(*at) == Some(&b'}') {
+                *at += 1;
+                return Some(Node::Object(entries));
+            }
+            loop {
+                skip_ws(b, at);
+                let key = scan_string(b, at)?;
+                skip_ws(b, at);
+                if b.get(*at) != Some(&b':') {
+                    return None;
+                }
+                *at += 1;
+                let value = parse_value(b, at)?;
+                entries.push((key, value));
+                skip_ws(b, at);
+                match b.get(*at)? {
+                    b',' => *at += 1,
+                    b'}' => {
+                        *at += 1;
+                        return Some(Node::Object(entries));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        b'[' => {
+            *at += 1;
+            let mut items = Vec::new();
+            skip_ws(b, at);
+            if b.get(*at) == Some(&b']') {
+                *at += 1;
+                return Some(Node::Array(items));
+            }
+            loop {
+                items.push(parse_value(b, at)?);
+                skip_ws(b, at);
+                match b.get(*at)? {
+                    b',' => *at += 1,
+                    b']' => {
+                        *at += 1;
+                        return Some(Node::Array(items));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        b'"' => scan_string(b, at).map(Node::Scalar),
+        _ => {
+            let start = *at;
+            while *at < b.len()
+                && !matches!(b[*at], b',' | b'}' | b']')
+                && !b[*at].is_ascii_whitespace()
+            {
+                *at += 1;
+            }
+            (*at > start)
+                .then(|| Node::Scalar(String::from_utf8_lossy(&b[start..*at]).into_owned()))
+        }
+    }
+}
+
+/// A JSON string, quotes and escapes included, as written.
+fn scan_string(b: &[u8], at: &mut usize) -> Option<String> {
+    if b.get(*at) != Some(&b'"') {
+        return None;
+    }
+    let start = *at;
+    *at += 1;
+    while let Some(&c) = b.get(*at) {
+        match c {
+            b'\\' => *at += 2,
+            b'"' => {
+                *at += 1;
+                return Some(String::from_utf8_lossy(&b[start..*at]).into_owned());
+            }
+            _ => *at += 1,
+        }
+    }
+    None
+}

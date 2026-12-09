@@ -85,7 +85,7 @@ mkdir -p "$D"
 trap 'mv "$D" "$FINAL"' EXIT
 cd "$L" || exit 2
 
-CRATES=(loco-orm loco-orm-macros loco-orm-conformance)
+CRATES=(loco-orm loco-orm-macros loco-orm-conformance loco-orm-conformance-core loco-orm-conformance-ar1 loco-orm-conformance-ar2 loco-orm-conformance-ar3 loco-orm-conformance-ar4)  # D268: the conformance lib is a chain of crates
 RUNTIME=(loco-orm loco-orm-macros)
 CI_LINTS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms)
 RUNTIME_LINTS=(-D clippy::panic -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo -D clippy::unimplemented)
@@ -116,8 +116,11 @@ if [ -n "$SHARD" ] || [ -n "$ONLY" ]; then
 import os, sys
 root, si, sn, only = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 units = {}  # "pkg/bin" -> weight (test files; conformance runs 3x: sqlite, sqlite-rev, perturb)
-for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance"):
+for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance", "loco-orm-conformance-core"):
     base, mult = os.path.join(root, pkg), (3 if pkg.endswith("conformance") else 1)
+    if pkg.endswith("-core"):  # D268: the harness crate; its lib holds the unit tests
+        base = os.path.join(root, "loco-orm-conformance", "crates", "core")
+        mult = 3
     if os.path.exists(os.path.join(base, "src", "lib.rs")):
         units[f"{pkg}/lib"] = mult
     if pkg.endswith("conformance"):
@@ -171,6 +174,9 @@ run_pkg() {
     b="${u#*/}"
     case "$b" in lib) sel+=(--lib) ;; doc) doc=1 ;; *) sel+=(--test "$b") ;; esac
   done
+  # D418: a doc-only run (allsel --doc, e.g. the guide doctests) keeps only the planned doctests;
+  # otherwise the planned test binaries would run again under its features (ui under `guide`).
+  [ "$allsel" = --doc ] && sel=()
   [ ${#sel[@]} -eq 0 ] && [ $doc -eq 0 ] && return 0  # nothing of this crate in this slice
   : >"$out"
   if [ ${#sel[@]} -gt 0 ]; then
@@ -198,9 +204,15 @@ conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-confor
   local out="$D/tests-conformance-$1${2:+-$2}.txt"
   have_conf >&2; local r=$?; [ $r -eq 1 ] && return 0; [ $r -eq 2 ] && return 1
   # --no-fail-fast: one failing binary must not hide the results of the others (KPI 1/2 count them).
-  local rc=0
-  ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
+  local rc=0 ui=""
+  # D258: trybuild probes are compile-time; only the plain sqlite run compiles them (ormlib.py
+  # gives their results to the other runs of the suite).
+  { [ -n "${2:-}" ] || [ "$1" != sqlite ]; } && ui=1
+  ORM_UI_SKIP="$ui" ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
     run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  # D268: the harness unit tests (formerly the facade's --lib) live in the core crate.
+  ORM_UI_SKIP="$ui" ORM_DIALECT="$1" run_pkg loco-orm-conformance-core "$out.core" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  [ -f "$out.core" ] && cat "$out.core" >>"$out" && rm -f "$out.core"
   note_timeouts "$out"
   return $rc
 }
@@ -248,7 +260,7 @@ v2() {
   "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}" \
     >"$D/clippy.txt" 2>&1 || rc=1
   if have_conf 2>/dev/null; then
-    "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}" \
+    "$CARGO" clippy -p loco-orm-conformance -p loco-orm-conformance-core -p loco-orm-conformance-ar1 -p loco-orm-conformance-ar2 -p loco-orm-conformance-ar3 -p loco-orm-conformance-ar4 --all-features --all-targets -- "${CI_LINTS[@]}" \
       >>"$D/clippy.txt" 2>&1 || rc=1
   fi
   grep -q '^error' "$D/clippy.txt" && rc=1
@@ -296,17 +308,37 @@ prebuild() {  # prebuild TIER: build every test binary of the tier under the car
 }
 unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
+  ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
   run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
   # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
   [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
   return $rc
 }
 conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
-perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
-  ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
+# D428: a perturbed binary that aborts (signal, timeout kill, compile error) leaves no `test result:`
+# line, so kpi.py never sees its tests and they were silently counted as rejected. Print one line per
+# such binary.
+perturb_aborts() {
+  awk '
+    /^     Running /{ if (cur != "" && !done) print "no test result: " cur; cur = $0; done = 0; next }
+    /^test result:/{ done = 1 }
+    /process didn.t exit successfully.*\(signal:/{ print "aborted: " $0 }
+    /^error: could not compile/{ print $0 }
+    END{ if (cur != "" && !done) print "no test result: " cur }
+  ' "$1"
+}
+perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, but an abort fails here.
+  ORM_UI_SKIP=1 ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
     run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
   note_timeouts "$D/perturb.txt"
+  local bad
+  bad="$(perturb_aborts "$D/perturb.txt")"
+  if [ -n "$bad" ]; then
+    echo "  perturbation run aborted; its tests were not scored (see $D/perturb.txt):"
+    printf '%s\n' "$bad" | cut -c1-200 | sed 's/^/    /'
+    return 1
+  fi
   return 0
 }
 
@@ -364,7 +396,7 @@ PYEOF
     [ -n "$units" ] || continue
     out="$D/tests-conformance-postgres.part$k.txt"; rep="$D/oracle-conformance-postgres.part$k.jsonl"
     ( FILTER=1; PLAN="$units"
-      ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
+      ORM_UI_SKIP=1 ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
         run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 ) &
     pids+=($!)
   done <<<"$plan"

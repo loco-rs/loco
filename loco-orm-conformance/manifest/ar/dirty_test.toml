@@ -266,9 +266,9 @@ area = "persistence"
 ruby = "test_changed_attributes_should_be_preserved_if_save_failure"
 class = "DirtyTest"
 kind = "def"
-status = "port"
-decision = "D163"
-tags = ["spec-gap:12.8", "d2:was:deferred(dirty-tracking)"]
+status = "na(R17)"
+decision = "D278"
+tags = ["spec:12.91", "spec-gap:12.8", "was:known_gap"]
 
 [[test]]
 id = "dirty__test_reload_should_clear_changed_attributes"
@@ -639,6 +639,7 @@ class = "DirtyTest"
 kind = "test"
 status = "port"
 decision = "D163"
+dialects = ["postgres"]
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]

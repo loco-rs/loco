@@ -13,6 +13,7 @@ class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -23,8 +24,8 @@ ruby = "test_unique_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+decision = "D395"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_without_deferrable"
@@ -74,8 +75,8 @@ ruby = "test_add_unique_constraint_with_deferrable_invalid"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "compile-fail"
-tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint"
@@ -115,8 +116,8 @@ ruby = "test_add_unique_constraint_with_columns_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "compile-fail"
-tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "migration__unique_constraint__test_remove_unique_constraint"
@@ -157,4 +158,3 @@ class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
 dialects = ["postgres"]
-

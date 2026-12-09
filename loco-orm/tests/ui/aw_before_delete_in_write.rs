@@ -1,0 +1,18 @@
+// A write inside `before_delete_in` does not compile: the hook's executor only reads
+// (`E: Executor`, not `Suits<Write>`).
+use loco_orm::prelude::*;
+
+#[model(table = "aw_captains", callbacks)]
+pub struct Captain {
+    pub id: Id<Captain>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for Captain {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        Captain::new().name("again").create(db).await?;
+        Ok(())
+    }
+}
+
+fn main() {}

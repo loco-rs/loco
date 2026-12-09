@@ -3,24 +3,45 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{
-    before_iris, take_log, AuComment, AuEye, AuIris, PostWithAfterCreate,
+    before_iris, take_log, AuComment, AuCbPerson, AuDestroyByParentAuthor, AuDestroyByParentBook, AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
+use loco_orm_conformance::ar::assoc::bk::BkCompany;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model() {
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // Rails hands the new person an already stored reference; a `Graph` child is always a new
+    // row, so the person gets a new one. The path under test is the same: the autosaved
+    // `has_many` and the `after_create` that updates the person itself (`Chain::autosave` +
+    // `after_write`, placed in that order).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(AuCbPerson::new().first_name("foo"))
+        .has_many(AuCbPerson::references, AuReference::new())
+        .save(&tx)
+        .await
+        .expect("person");
+    let reference = saved.related(AuCbPerson::references).first(&tx).await.expect("read");
+    check("L68", &reference.and_then(|r| r.person_id).map(|id| *id.get()));
+    let person = AuCbPerson::find(saved.id, &tx).await.expect("person");
+    check("L69", &person.first_name);
 }
 
 #[tokio::test]
 async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback() {
-    if gap("callback-writes") {
-        return;
+    // `NewlyContractedCompany.new(name: "test")` with `before_save { new_contracts << NewContract.new }`:
+    // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let company = Graph::create(BkCompany::new().id(Id::new(16)).name("test")).save(&tx).await;
+    check("L914", &company.is_ok());
+    let company = company.expect("saved");
+    // L915 `assert_not_empty company.reload.new_contracts` records the relation and its SQL.
+    let (rows, sql) = capture(company.related(BkCompany::new_contracts).all(&tx)).await;
+    check_relation_sql("L915", &sql);
+    if rows.expect("read").is_empty() {
+        panic!("the company has no new contracts");
     }
-    unreachable!("known gap: callback-writes");
 }
 
 #[tokio::test]
@@ -97,17 +118,50 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 
 #[tokio::test]
 async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy() {
-    if gap("destroyed-by-association") {
-        return;
-    }
-    unreachable!("known gap: destroyed-by-association");
+    // The book's `before_destroy` aborts unless `destroyed_by_association()`; the author's
+    // `dependent: :destroy` destroys it under that flag.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AuDestroyByParentAuthor::new()
+        .name("Test".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = AuDestroyByParentBook::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    author.delete(&tx).await.unwrap();
+    check(
+        "L940",
+        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace() {
-    if gap("destroyed-by-association") {
-        return;
-    }
-    unreachable!("known gap: destroyed-by-association");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AuDestroyByParentAuthor::new()
+        .name("Test".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = AuDestroyByParentBook::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let other = AuDestroyByParentBook::new().create(&tx).await.unwrap();
+    author
+        .assoc(AuDestroyByParentAuthor::book)
+        .set(&other, &tx)
+        .await
+        .unwrap();
+    check(
+        "L950",
+        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+    );
 }
 

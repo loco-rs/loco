@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/dml.rs b/loco-orm/src/render/dml.rs
+--- a/loco-orm/src/render/dml.rs
++++ b/loco-orm/src/render/dml.rs
+@@ -129,7 +129,7 @@
+ /// target sea-query wrote `ON CONFLICT ` and then ` DO NOTHING`, two spaces.
+ fn on_conflict<D: SqlDialect, S: Sink>(conflict: &ConflictAst, out: &mut S) -> Out<()> {
+     out.push(" ON CONFLICT ");
+-    if !conflict.target.is_empty() {
++    if false && !conflict.target.is_empty() {
+         out.push_char('(');
+         out.idents(&conflict.target);
+         out.push_char(')');

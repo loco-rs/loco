@@ -1,0 +1,221 @@
+//! `associations/belongs_to_associations_test.rb`, the required-parent rows (unit HY, D260): a
+//! `belongs_to .. required` checks in the validation phase of a save that the parent exists
+//! ("X must exist"), by one `SELECT` when the key is new or changed, none when it did not move.
+
+use loco_orm_conformance::ar::assoc::hy::{
+    BookWithRequiredOrder, RqDeveloper, RqShip, RqShipAlways,
+};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrOrder};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::{capture, capture_counted};
+
+const CPK: &[&str] = &["cpk_orders", "cpk_books", "cpk_authors"];
+
+// Rails counts the `SAVEPOINT` / `RELEASE` pair its `update!` opens around the `SELECT` and the
+// `UPDATE` (3 = pair + `UPDATE`, 4 = pair + `SELECT` + `UPDATE`). A write is sent without an
+// implicit transaction here (SPEC §12.10), so the port opens the pair itself with
+// `begin_savepoint` (as `Topic.transaction do .. end` rows do) and captures the whole block:
+// what is compared is the statements Rails sent, the lookup of the parent among them or not.
+
+const SHIPS: &[&str] = &["developers", "ships"];
+
+async fn developer(name: &str, tx: &Transaction<'_>) -> RqDeveloper {
+    RqDeveloper::new()
+        .name(name)
+        .salary(80000)
+        .create(tx)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_changed_or_nil(
+) {
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let jamis = developer("Jamis", &tx).await;
+    let ship = RqShip::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship_id = ship.id;
+    // `assert_queries_count(4) { ship.update!(developer_id: jamis.id) }`
+    let (done, sql, control) = capture_counted(async {
+        let block = tx.begin_savepoint().await?;
+        let moved = ship
+            .change()
+            .developer_id(Some(jamis.id))
+            .update(&block)
+            .await?;
+        block.commit().await?;
+        Ok::<_, Error>(moved)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1819/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check_sql_tail("L1819", &sql);
+    // `ship.update_column(:developer_id, nil); ship.reload`
+    RqShip::filter(RqShip::id.eq(ship_id))
+        .change()
+        .developer_id(None)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let ship = RqShip::find(ship_id, &tx).await.unwrap();
+    let (done, sql, control) = capture_counted(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship
+            .change()
+            .developer_id(Some(david.id))
+            .update(&block)
+            .await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1826/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check_sql_tail("L1826", &sql);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_skips_parent_presence_check_if_parent_has_not_changed(
+) {
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let ship = RqShip::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = RqShip::find(ship.id, &tx).await.unwrap();
+    // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
+    let (done, sql, control) = capture_counted(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship.change().name("Leviathan").update(&block).await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1836/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check_sql_tail("L1836", &sql);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_has_not_changed_and_belongs_to_required_validates_foreign_key_is_set(
+) {
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let ship = RqShipAlways::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = RqShipAlways::find(ship.id, &tx).await.unwrap();
+    // `assert_queries_count(4)`: the unchanged parent is looked up too.
+    let (done, sql, control) = capture_counted(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship.change().name("Leviathan").update(&block).await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1881/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check_sql_tail("L1881", &sql);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed(
+) {
+    let cx = Cx::new(CPK).await;
+    let tx = cx.tx().await;
+    CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    BookWithRequiredOrder::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .title("Book")
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = BookWithRequiredOrder::find((Id::<CrAuthor>::new(3), 4), &tx)
+        .await
+        .unwrap();
+    // `assert_no_queries { assert book.valid? }`.
+    let (valid, sql) = capture(book.change().validate_with(&tx)).await;
+    check("L1846", &sql.statements.len());
+    valid.unwrap();
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes(
+) {
+    let cx = Cx::new(CPK).await;
+    let tx = cx.tx().await;
+    CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = BookWithRequiredOrder::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .title("Book")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `book.order_id = 999999`.
+    let invalid = book
+        .change()
+        .order_id(Some(999_999))
+        .validate_with(&tx)
+        .await;
+    let messages = match invalid {
+        Err(loco_orm::Error::Validation(errors)) => errors.full_messages(),
+        _ => Vec::new(),
+    };
+    check("L1863", &messages.is_empty());
+    check("L1864", &messages);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_is_nil(
+) {
+    let cx = Cx::new(CPK).await;
+    let tx = cx.tx().await;
+    // `Cpk::BookWithRequiredOrder.new(id: [1, 1], shop_id: nil, order_id: nil, title: "Book")`.
+    let invalid = BookWithRequiredOrder::new()
+        .author_id(Id::new(1))
+        .id(1)
+        .shop_id(None)
+        .order_id(None)
+        .title("Book")
+        .validate_with(&tx)
+        .await;
+    let messages = match invalid {
+        Err(loco_orm::Error::Validation(errors)) => errors.full_messages(),
+        _ => Vec::new(),
+    };
+    check("L1853", &messages.is_empty());
+    check("L1854", &messages);
+}

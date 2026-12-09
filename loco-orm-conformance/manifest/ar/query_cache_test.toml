@@ -67,8 +67,8 @@ ruby = "test_query_cache_is_applied_to_all_connections"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_not_applied_when_config_is_false"
@@ -78,8 +78,8 @@ ruby = "test_cache_is_not_applied_when_config_is_false"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_string"
@@ -89,8 +89,8 @@ ruby = "test_cache_is_applied_when_config_is_string"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_integer"
@@ -100,8 +100,8 @@ ruby = "test_cache_is_applied_when_config_is_integer"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_nil"
@@ -111,8 +111,8 @@ ruby = "test_cache_is_applied_when_config_is_nil"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_with_forked_processes"
@@ -122,8 +122,8 @@ ruby = "test_query_cache_with_forked_processes"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_across_threads"
@@ -133,8 +133,8 @@ ruby = "test_query_cache_across_threads"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_middleware_delegates"
@@ -319,9 +319,9 @@ area = "querying"
 ruby = "test_cache_notifications_can_be_overridden"
 class = "QueryCacheTest"
 kind = "def"
-status = "port"
-decision = "D119"
-tags = ["was:na(R13)"]
+status = "na(R13)"
+decision = "D406"
+tags = ["was:na(R13)", "was:port"]
 
 [[test]]
 id = "query_cache__test_cache_does_not_raise_exceptions"
@@ -386,8 +386,8 @@ ruby = "test_cache_is_available_when_connection_is_connected"
 class = "QueryCacheTest"
 kind = "def"
 status = "port"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_available_when_using_a_not_connected_connection"
@@ -397,8 +397,8 @@ ruby = "test_cache_is_available_when_using_a_not_connected_connection"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_executes_new_queries_within_block"
@@ -441,8 +441,8 @@ ruby = "test_query_cache_does_not_establish_connection_if_unconnected"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_connections_established_after_middleware_runs"
@@ -452,8 +452,8 @@ ruby = "test_query_cache_is_enabled_on_connections_established_after_middleware_
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_caching_is_local_to_the_current_thread"
@@ -463,8 +463,8 @@ ruby = "test_query_caching_is_local_to_the_current_thread"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_all_connection_pools"
@@ -474,8 +474,8 @@ ruby = "test_query_cache_is_enabled_on_all_connection_pools"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_clear_query_cache_is_called_on_all_connections"
@@ -485,8 +485,8 @@ ruby = "test_clear_query_cache_is_called_on_all_connections"
 class = "QueryCacheTest"
 kind = "def"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_in_threads_with_shared_connection"
@@ -496,8 +496,8 @@ ruby = "test_query_cache_is_enabled_in_threads_with_shared_connection"
 class = "QueryCacheTest"
 kind = "test"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
@@ -507,8 +507,8 @@ ruby = "test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
 class = "QueryCacheTest"
 kind = "test"
 status = "na(R07)"
-tags = ["t1f:was:na(R07)"]
 decision = "D119"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_uncached_dirties"
@@ -561,9 +561,9 @@ area = "querying"
 ruby = "test_query_serialized_active_record"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "port"
-decision = "D119"
-tags = ["was:na(R13)"]
+status = "na(R13)"
+decision = "D401"
+tags = ["was:na(R13)", "was:port"]
 
 [[test]]
 id = "query_cache__test_query_serialized_string"
@@ -573,7 +573,7 @@ ruby = "test_query_serialized_string"
 class = "QuerySerializedParamTest"
 kind = "def"
 status = "port"
-decision = "D119"
+decision = "D396"
 tags = ["was:na(R13)"]
 
 [[test]]

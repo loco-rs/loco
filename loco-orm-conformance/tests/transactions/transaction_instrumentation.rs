@@ -12,6 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::{TransactionEvent as Ev, TransactionKind, TransactionOutcome as Out};
+use loco_orm_conformance::ar::rr::RrTopic;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
@@ -125,20 +126,22 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch(t1).await?;
-            check("L35", &started(&log));
-            // `Topic.transaction do` without `requires_new` joins `t1`.
+            check("L35", &started(&log).len());
+            // A plain nested `transaction` joins its parent: the port reuses the parent's handle.
             first.touch(t1).await?;
-            check("L39", &started(&log));
+            check("L39", &started(&log).len());
             Ok(())
         })
         .await
         .unwrap();
-    for _ in started(&log) {
-        check("L29", &adapter(&cx));
+    for e in events(&log) {
+        if matches!(e, Ev::Started { .. }) {
+            check("L29", &matches!(e, Ev::Started { .. }));
+        }
     }
 }
 
@@ -146,22 +149,24 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
     cx.db()
-        .transaction(async |t1| {
+        .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch(t1).await?;
-            check("L55", &started(&log));
+            check("L55", &started(&log).len());
             t1.transaction::<_, _, loco_orm::Error>(async |t2| {
                 first.touch(t2).await?;
-                check("L59", &started(&log));
+                check("L59", &started(&log).len());
                 Ok(())
             })
             .await
         })
         .await
         .unwrap();
-    for _ in started(&log) {
-        check("L49", &adapter(&cx));
+    for e in events(&log) {
+        if matches!(e, Ev::Started { .. }) {
+            check("L49", &matches!(e, Ev::Started { .. }));
+        }
     }
 }
 

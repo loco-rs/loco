@@ -599,6 +599,48 @@ impl Catalog {
                     values.push(value.clone());
                 }
             }
+            DdlOp::DropVirtualTable { name } => {
+                self.tables.remove(name);
+            }
+            DdlOp::DropTableCascade { name } => {
+                self.tables.remove(name);
+                for table in self.tables.values_mut() {
+                    table.def.foreign_keys.retain(|fk| fk.ref_table != *name);
+                }
+            }
+            // The columns are the query's: the table is not replayed.
+            DdlOp::CreateTableAs { name, .. } => {
+                self.tables.remove(name);
+            }
+            DdlOp::CreateVirtualTable { .. }
+            | DdlOp::EnableExtension { .. }
+            | DdlOp::DisableExtension { .. }
+            | DdlOp::CreateSchema { .. }
+            | DdlOp::DropSchema { .. } => {}
+            DdlOp::RenameEnum { from, to } => {
+                if let Some(values) = self.enums.remove(from) {
+                    self.enums.insert(to.clone(), values);
+                }
+                for table in self.tables.values_mut() {
+                    for column in &mut table.def.columns {
+                        rename_enum_type(&mut column.ty, from, to);
+                    }
+                }
+            }
+            DdlOp::RenameEnumValue { name, from, to } => {
+                if let Some(values) = self.enums.get_mut(name) {
+                    for value in values.iter_mut().filter(|v| *v == from) {
+                        to.clone_into(value);
+                    }
+                }
+            }
+            DdlOp::RenameIndexTo { table, from, to } => {
+                if let Some(t) = self.table_mut(table) {
+                    for index in t.indexes.iter_mut().filter(|i| i.name == *from) {
+                        to.clone_into(&mut index.name);
+                    }
+                }
+            }
             DdlOp::CreateView { name, sql } => {
                 self.views.insert(name.clone(), sql.clone());
             }
@@ -866,6 +908,29 @@ impl Catalog {
                     })));
                 }
             }
+            DdlOp::RenameIndexTo { table, from, to } => {
+                if let Some(t) = self.replayed(table) {
+                    let Some(index) = t.indexes.iter().find(|i| i.name == *from) else {
+                        return missing(
+                            false,
+                            format!("Table '{table}' has no index named '{from}'"),
+                        );
+                    };
+                    if t.indexes.iter().any(|i| i.name == *to) {
+                        return missing(
+                            false,
+                            format!("Index name '{to}' on table '{table}' already exists"),
+                        );
+                    }
+                    return Ok(Some(DdlOp::RenameIndex {
+                        from: from.clone(),
+                        to: IndexDef {
+                            name: to.clone(),
+                            ..index.clone()
+                        },
+                    }));
+                }
+            }
             DdlOp::ValidateCheck { table, name } => {
                 if let Some(t) = self.replayed(table)
                     && !t.def.checks.iter().any(|c| &c.name == name)
@@ -897,6 +962,19 @@ impl Catalog {
             DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => Some(&fk.table),
             _ => None,
         };
+        if let DdlOp::RenameEnumValue { name, .. } = op
+            && self.tables.values().any(|t| {
+                t.def.columns.iter().any(|c| {
+                    matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name)
+                })
+            })
+        {
+            // SQLite keeps an enum as text with a CHECK; the stored values would stay.
+            return Err(Error::Unsupported {
+                feature: "rename_enum_value on a column",
+                dialect,
+            });
+        }
         if let Some(table) = rebuild_table {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
@@ -947,6 +1025,7 @@ impl Catalog {
                      and no migration created it"
                 ),
                 dialect: Dialect::Sqlite,
+                statement: None,
             })),
         }
     }
@@ -1001,6 +1080,15 @@ impl Catalog {
     /// migrations gave the type.
     fn fill_column(&self, column: &mut ColumnDef) -> Result<()> {
         fill_type(&mut column.ty, &self.enums)
+    }
+}
+
+/// A column of enum type `from` is of type `to` (`rename_enum`).
+fn rename_enum_type(ty: &mut ColType, from: &str, to: &str) {
+    match ty {
+        ColType::EnumNative { type_name, .. } if type_name == from => to.clone_into(type_name),
+        ColType::Array(inner) => rename_enum_type(inner, from, to),
+        _ => {}
     }
 }
 

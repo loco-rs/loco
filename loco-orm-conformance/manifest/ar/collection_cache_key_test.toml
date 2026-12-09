@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/collection_cache_key_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "collection_cache_key__test_collection_cache_key_on_model"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_collection_cache_key_on_model"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_relation"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_cache_key_for_relation"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_relation_with_limit"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_limit"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit"
@@ -38,7 +41,9 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_custom_select_and_limit"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D443"
+tags = ["was:deferred(cache-key)"]
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_loaded_relation"
@@ -47,7 +52,8 @@ area = "misc"
 ruby = "test_cache_key_for_loaded_relation"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_timestamp_matches_the_unloaded_key"
@@ -56,7 +62,8 @@ area = "misc"
 ruby = "test_cache_key_for_a_loaded_relation_with_a_NULL_timestamp_matches_the_unloaded_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_relation_with_table_alias"
@@ -65,7 +72,8 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_table_alias"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(cache-key)"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_relation_with_includes"
@@ -74,7 +82,8 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_includes"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_loaded_relation_with_includes"
@@ -83,7 +92,8 @@ area = "misc"
 ruby = "test_cache_key_for_loaded_relation_with_includes"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_insert_all_will_update_cache_key"
@@ -92,7 +102,8 @@ area = "misc"
 ruby = "test_insert_all_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_upsert_all_will_update_cache_key"
@@ -101,7 +112,8 @@ area = "misc"
 ruby = "test_upsert_all_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_update_all_will_update_cache_key"
@@ -110,7 +122,8 @@ area = "misc"
 ruby = "test_update_all_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_update_all_with_includes_will_update_cache_key"
@@ -119,7 +132,8 @@ area = "misc"
 ruby = "test_update_all_with_includes_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_delete_all_will_update_cache_key"
@@ -128,7 +142,8 @@ area = "misc"
 ruby = "test_delete_all_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_delete_all_with_includes_will_update_cache_key"
@@ -137,7 +152,8 @@ area = "misc"
 ruby = "test_delete_all_with_includes_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_destroy_all_will_update_cache_key"
@@ -146,7 +162,8 @@ area = "misc"
 ruby = "test_destroy_all_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_it_triggers_at_most_one_query"
@@ -155,7 +172,8 @@ area = "misc"
 ruby = "test_it_triggers_at_most_one_query"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_it_doesn_t_trigger_any_query_if_the_relation_is_already_loaded"
@@ -164,7 +182,8 @@ area = "misc"
 ruby = "test_it_doesn't_trigger_any_query_if_the_relation_is_already_loaded"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_it_doesn_t_trigger_any_query_if_collection_cache_versioning_is_enabled"
@@ -173,7 +192,8 @@ area = "misc"
 ruby = "test_it_doesn't_trigger_any_query_if_collection_cache_versioning_is_enabled"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_relation_cache_key_changes_when_the_sql_query_changes"
@@ -182,7 +202,8 @@ area = "misc"
 ruby = "test_relation_cache_key_changes_when_the_sql_query_changes"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_empty_relation"
@@ -191,7 +212,8 @@ area = "misc"
 ruby = "test_cache_key_for_empty_relation"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_custom_timestamp_column"
@@ -200,7 +222,8 @@ area = "misc"
 ruby = "test_cache_key_with_custom_timestamp_column"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_unknown_timestamp_column"
@@ -209,7 +232,8 @@ area = "misc"
 ruby = "test_cache_key_with_unknown_timestamp_column"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_collection_proxy_provides_a_cache_key"
@@ -218,7 +242,8 @@ area = "misc"
 ruby = "test_collection_proxy_provides_a_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_loaded_collection_with_zero_size"
@@ -227,7 +252,8 @@ area = "misc"
 ruby = "test_cache_key_for_loaded_collection_with_zero_size"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_queries_with_offset_which_return_0_rows"
@@ -236,7 +262,8 @@ area = "misc"
 ruby = "test_cache_key_for_queries_with_offset_which_return_0_rows"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_a_relation_having_selected_columns"
@@ -245,7 +272,8 @@ area = "misc"
 ruby = "test_cache_key_with_a_relation_having_selected_columns"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_a_relation_having_distinct_and_order"
@@ -254,7 +282,8 @@ area = "misc"
 ruby = "test_cache_key_with_a_relation_having_distinct_and_order"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_a_relation_having_custom_select_and_order"
@@ -263,7 +292,8 @@ area = "misc"
 ruby = "test_cache_key_with_a_relation_having_custom_select_and_order"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_should_be_stable_when_using_collection_cache_versioning"
@@ -272,7 +302,8 @@ area = "misc"
 ruby = "test_cache_key_should_be_stable_when_using_collection_cache_versioning"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_version_for_relation"
@@ -281,7 +312,8 @@ area = "misc"
 ruby = "test_cache_version_for_relation"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_reset_will_reset_cache_version"
@@ -290,7 +322,8 @@ area = "misc"
 ruby = "test_reset_will_reset_cache_version"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_version_contains_key_and_version_regardless_of_collection_cache_versioning_setting"
@@ -299,4 +332,5 @@ area = "misc"
 ruby = "test_cache_key_with_version_contains_key_and_version_regardless_of_collection_cache_versioning_setting"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
+decision = "D255"

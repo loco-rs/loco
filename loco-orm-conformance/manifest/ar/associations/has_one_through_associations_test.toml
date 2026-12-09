@@ -42,9 +42,9 @@ area = "associations"
 ruby = "test_association_create_constructor_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D194"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record"
@@ -231,8 +231,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic"
@@ -241,8 +242,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
@@ -251,8 +253,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
@@ -334,9 +337,9 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_through_belongs_to_after_destroy"
@@ -447,9 +450,9 @@ area = "associations"
 ruby = "test_has_one_through_with_custom_select_on_join_model_default_scope"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D401"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache"

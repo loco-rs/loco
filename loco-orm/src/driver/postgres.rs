@@ -100,6 +100,9 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v),
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
+            Bind::Numeric(v) => query.bind(v.parse::<bigdecimal::BigDecimal>().map_err(|e| {
+                Error::Configuration(format!("`{v}` is not a numeric: {e}"))
+            })?),
             Bind::Json(v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
@@ -145,11 +148,12 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::translate_for(e, Dialect::Postgres, read))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Postgres(row)))
@@ -204,15 +208,32 @@ pub(super) async fn copy_or_run(
     Ok(done.rows_affected())
 }
 
+/// The first row only (`fetch_optional`): a statement that returns at most one row does not
+/// wait for the driver's end-of-results message.
+pub(super) async fn fetch_first<'c, X>(executor: X, statement: Statement) -> Result<Option<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let query = prepare(statement)?;
+    let row = query
+        .fetch_optional(executor)
+        .await
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
+    Ok(row.map(|row| Row::new(RowInner::Postgres(row))))
+}
+
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
+    let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Postgres))?;
+        .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))?;
     Ok(done.rows_affected())
 }
 
@@ -243,7 +264,6 @@ exact! {
     get_time -> Time;
     get_uuid -> Uuid;
     get_decimal -> Decimal;
-    get_json -> serde_json::Value;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;
@@ -251,6 +271,19 @@ exact! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+}
+
+/// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
+/// coder: JSON`), which is parsed (D240).
+pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
+    match row.try_get::<Option<serde_json::Value>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match row.try_get::<Option<String>, _>(index) {
+            Ok(None) => Ok(None),
+            Ok(Some(text)) => serde_json::from_str(&text).map(Some).map_err(|_| fail(index, first)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
 }
 
 /// `integer`, or `smallint` widened.
@@ -262,6 +295,27 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
             Err(_) => Err(fail(index, first)),
         },
     }
+}
+
+/// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
+pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let name = raw.type_info().name().to_ascii_uppercase();
+    drop(raw);
+    Ok(Some(match name.as_str() {
+        "INT2" => Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT4" => Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT8" => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "UUID" => Bind::Uuid(get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => {
+            Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
+    }))
 }
 
 /// `bigint`, or a narrower integer widened.

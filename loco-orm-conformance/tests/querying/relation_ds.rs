@@ -2,44 +2,61 @@
 //! that wait on a framework limit (GAPS-PP.md, slugs in each stub).
 #![allow(non_snake_case)]
 
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::r5::RDeveloper;
+use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
+use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :developers, :projects, :developers_projects`.
+const JOIN_FIXTURES: &[&str] = &["developers", "projects", "developers_projects"];
 
 /// A gap on both dialects.
 fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-
-#[tokio::test]
-async fn relation__with__test_unscoping() {
-    if gap("relation-values") {
-        return;
-    }
-    unreachable!("known gap: relation-values");
-}
-
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = DeveloperFilteredOnJoins::query().count(&tx).await.unwrap();
+    check("L274", &count);
+    let first = DeveloperFilteredOnJoins::query().first(&tx).await.unwrap();
+    check("L275", &first.map(StarSelect));
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    DeveloperFilteredOnJoins::query()
+        .change()
+        .salary(Some(65000))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let david = Developer::find(Id::new(1), &tx).await.unwrap();
+    check("L280", &david.salary);
+    let jamis = Developer::find(Id::new(2), &tx).await.unwrap();
+    check("L283", &jamis.salary);
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins() {
-    if gap("default-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: default-scope-joins");
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
+    check("L287", &Relation("DeveloperFilteredOnJoins", before));
+    DeveloperFilteredOnJoins::query().delete_all(&tx).await.unwrap();
+    let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
+    check("L291", &Relation("DeveloperFilteredOnJoins", after));
+    let others = RDeveloper::query().order_by(RDeveloper::id.asc()).all(&tx).await.unwrap();
+    check(
+        "L292",
+        &Relation("Developer", others.into_iter().map(StarSelect).collect()),
+    );
 }
 
 #[tokio::test]
@@ -48,14 +65,6 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
         return;
     }
     unreachable!("known gap: create-with-nested");
-}
-
-#[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
-    if gap("touch-default-scope") {
-        return;
-    }
-    unreachable!("known gap: touch-default-scope");
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------
@@ -97,8 +106,11 @@ async fn dup__test_dup_with_default_scope() {
 
 #[tokio::test]
 async fn scoping__named_scoping__test_model_class_should_respond_to_extending() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::f1::Comment as F1Comment;
+    use loco_orm_conformance::ar::assoc::hb::OopsExtension;
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`
+    let outcome = F1Comment::query().extending().destroy_all(&tx).await;
+    check_err("L600", &outcome);
 }

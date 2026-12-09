@@ -181,7 +181,7 @@ area = "migrations"
 ruby = "test_xml_creates_xml_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(xml-column)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_exclusion_constraint_creates_exclusion_constraint"
@@ -211,6 +211,7 @@ ruby = "test_unique_constraint_creates_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -221,6 +222,7 @@ ruby = "test_remove_unique_constraint_removes_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -317,7 +319,7 @@ ruby = "test_index_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -328,7 +330,7 @@ ruby = "test_index_exists_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -338,7 +340,7 @@ area = "migrations"
 ruby = "test_rename_index_renames_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_change_changes_column"
@@ -457,7 +459,7 @@ ruby = "test_check_constraint_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -477,7 +479,7 @@ area = "migrations"
 ruby = "test_validate_check_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -487,7 +489,7 @@ area = "migrations"
 ruby = "test_validate_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]

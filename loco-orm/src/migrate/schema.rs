@@ -282,6 +282,8 @@ column_types! {
     uuid => ColType::Uuid;
     /// `jsonb` / `json`.
     json => ColType::Json;
+    /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
+    xml => ColType::Xml;
 }
 
 impl ColumnBuilder {
@@ -468,6 +470,7 @@ impl ColumnBuilder {
                 nulls_not_distinct: false,
                 concurrently: false,
                 using: None,
+                include: Vec::new(),
                 desc: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
@@ -505,6 +508,7 @@ impl IndexBuilder {
                 nulls_not_distinct: false,
                 concurrently: false,
                 using: None,
+                include: Vec::new(),
                 desc: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
@@ -563,6 +567,13 @@ impl IndexBuilder {
     /// `CONCURRENTLY` (PostgreSQL): the migration runs outside a transaction.
     pub const fn concurrently(&mut self) -> &mut Self {
         self.def.concurrently = true;
+        self
+    }
+
+    /// `INCLUDE (..)`: columns stored in the index without being part of its key (Rails
+    /// `include:`; PostgreSQL, `Error::Unsupported` on SQLite).
+    pub fn include(&mut self, columns: impl Columns) -> &mut Self {
+        self.def.include = columns.__columns();
         self
     }
 
@@ -1125,6 +1136,13 @@ impl ReferenceBuilder {
         self
     }
 
+    /// The type and options of the reference column (Rails `type:`, `limit:`):
+    /// `add_reference(..).key(|c| { c.string(); })`.
+    pub fn key(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
+        f(&mut self.column);
+        self
+    }
+
     fn finish(
         &self,
         errors: &mut Vec<String>,
@@ -1170,11 +1188,23 @@ impl TimestampsBuilder {
         self
     }
 
-    /// `created_at`, then `updated_at`.
-    pub(super) fn columns(&self, table: &str, errors: &mut Vec<String>) -> [ColumnDef; 2] {
+    /// An index on each of the two columns (Rails `t.timestamps index: true`), named
+    /// `index_<table>_on_created_at` and `index_<table>_on_updated_at`.
+    pub const fn index(&mut self) -> &mut Self {
+        self.created.index();
+        self.updated.index();
+        self
+    }
+
+    /// `created_at`, then `updated_at`, each with the index the builder asked for.
+    pub(super) fn columns(
+        &self,
+        table: &str,
+        errors: &mut Vec<String>,
+    ) -> [(ColumnDef, Option<IndexDef>); 2] {
         [
-            self.created.finish(table, errors).0,
-            self.updated.finish(table, errors).0,
+            self.created.finish(table, errors),
+            self.updated.finish(table, errors),
         ]
     }
 }
@@ -1267,6 +1297,10 @@ enum TableItem {
     ForeignKey(usize),
     RemoveForeignKey(usize),
     Check(String, String),
+    /// A check added `NOT VALID` (`validate: false`).
+    CheckNotValid(String, String),
+    ValidateCheck(String),
+    ValidateConstraint(String),
     RemoveCheck(String, String),
     Unique(usize, bool, bool),
     Exclusion(usize, bool, bool),
@@ -1275,6 +1309,7 @@ enum TableItem {
     RemoveMorph(usize),
     Remove(String),
     Rename(String, String),
+    RenameIndex(String, String),
     Change(usize),
     Null(usize),
     Default(String, DefaultValue, DefaultValue),
@@ -1300,11 +1335,13 @@ pub struct TableBuilder {
     comment: Option<String>,
     items: Vec<TableItem>,
     errors: Vec<String>,
+    key_prefix: PrimaryKeyPrefix,
 }
 
 impl TableBuilder {
     fn new(name: &str, change: bool) -> Self {
         Self {
+            key_prefix: PrimaryKeyPrefix::Id,
             name: name.to_owned(),
             change,
             columns: Vec::new(),
@@ -1344,7 +1381,8 @@ impl TableBuilder {
 
     /// `id bigint` identity primary key.
     pub fn id(&mut self) -> &mut ColumnBuilder {
-        let column = self.push_column("id", ColType::BigInt);
+        let key = self.key_prefix.column(&self.name);
+        let column = self.push_column(&key, ColType::BigInt);
         column.def.primary_key = true;
         column.def.identity = true;
         column
@@ -1603,6 +1641,26 @@ impl TableBuilder {
             .push(TableItem::RemoveCheck(name.to_owned(), sql.into()));
     }
 
+    /// `change_table` only: a check added `NOT VALID` (Rails `t.check_constraint .., validate:
+    /// false`), as `Schema::add_check_not_valid`.
+    pub fn check_not_valid(&mut self, name: &str, sql: impl Into<String>) {
+        self.items
+            .push(TableItem::CheckNotValid(name.to_owned(), sql.into()));
+    }
+
+    /// `change_table` only: validate a check added `NOT VALID` (Rails
+    /// `t.validate_check_constraint`), as `Schema::validate_check`.
+    pub fn validate_check(&mut self, name: &str) {
+        self.items.push(TableItem::ValidateCheck(name.to_owned()));
+    }
+
+    /// `change_table` only: validate a constraint by its name (Rails
+    /// `t.validate_constraint`), as `Schema::validate_constraint`.
+    pub fn validate_constraint(&mut self, name: &str) {
+        self.items
+            .push(TableItem::ValidateConstraint(name.to_owned()));
+    }
+
     /// `change_table` only: remove a column (irreversible).
     pub fn remove(&mut self, name: &str) {
         self.items.push(TableItem::Remove(name.to_owned()));
@@ -1617,6 +1675,13 @@ impl TableBuilder {
     /// `change_table` only: remove an index (give the same definition).
     pub fn remove_index(&mut self, columns: impl Columns) -> &mut IndexBuilder {
         self.push_index(columns.__columns(), true)
+    }
+
+    /// `change_table` only: rename an index (Rails `t.rename_index`), as
+    /// `Schema::rename_index`.
+    pub fn rename_index(&mut self, from: &str, to: &str) {
+        self.items
+            .push(TableItem::RenameIndex(from.to_owned(), to.to_owned()));
     }
 
     /// `change_table` only: change a column's type and options (Rails `t.change`),
@@ -1690,8 +1755,10 @@ impl TableBuilder {
                     validate: true,
                 }),
                 TableItem::Timestamps(i) => {
-                    def.columns
-                        .extend(self.timestamps[*i].columns(&self.name, errors));
+                    for (column, index) in self.timestamps[*i].columns(&self.name, errors) {
+                        def.columns.push(column);
+                        indexes.extend(index);
+                    }
                 }
                 TableItem::Morph(i) => {
                     let (kind, id, index) = self.morphs[*i].finish(errors);
@@ -1702,11 +1769,15 @@ impl TableBuilder {
                 TableItem::RemoveIndex(_)
                 | TableItem::RemoveForeignKey(_)
                 | TableItem::RemoveCheck(..)
+                | TableItem::CheckNotValid(..)
+                | TableItem::ValidateCheck(_)
+                | TableItem::ValidateConstraint(_)
                 | TableItem::Unique(..)
                 | TableItem::Exclusion(..)
                 | TableItem::RemoveMorph(_)
                 | TableItem::Remove(_)
                 | TableItem::Rename(..)
+                | TableItem::RenameIndex(..)
                 | TableItem::Change(_)
                 | TableItem::Null(_)
                 | TableItem::Default(..) => {
@@ -1750,9 +1821,10 @@ impl TableBuilder {
         for item in &self.items {
             let op = match item {
                 TableItem::Timestamps(i) => {
-                    let [created, updated] = self.timestamps[*i].columns(table, errors);
-                    ops.push(add_column_op(table, created, None, false));
-                    add_column_op(table, updated, None, false)
+                    let [(created, created_index), (updated, updated_index)] =
+                        self.timestamps[*i].columns(table, errors);
+                    ops.push(add_column_op(table, created, created_index, false));
+                    add_column_op(table, updated, updated_index, false)
                 }
                 TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
                     let (kind, id, index) = self.morphs[*i].finish(errors);
@@ -1801,8 +1873,14 @@ impl TableBuilder {
                 TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
                 TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
                 TableItem::Check(name, sql) => check_op(table, name, sql, true, false, true),
+                TableItem::CheckNotValid(name, sql) => {
+                    check_op(table, name, sql, true, false, false)
+                }
+                TableItem::ValidateCheck(name) => validate_check_op(table, name),
+                TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
                 TableItem::Remove(name) => remove_column_op(table, name, false),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
+                TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
                 TableItem::Null(i) => self.nulls[*i].op(),
                 TableItem::Default(name, from, to) => change_default_op(table, name, from, to),
@@ -2091,6 +2169,21 @@ fn validate_fk_op(def: ForeignKeyDef) -> Op {
     )
 }
 
+fn validate_constraint_op(table: &str, name: &str) -> Op {
+    Op::new(
+        RecordedOp::ValidateConstraint {
+            table: table.to_owned(),
+            name: name.to_owned(),
+        },
+        format!("{table}.{name}"),
+        vec![DdlOp::ValidateConstraint {
+            table: table.to_owned(),
+            name: name.to_owned(),
+        }],
+        None,
+    )
+}
+
 fn validate_check_op(table: &str, name: &str) -> Op {
     let name = check_name(table, name);
     let target = format!("{table}.{name}");
@@ -2130,6 +2223,233 @@ fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
         steps,
         Some(rename(to, from)),
     )
+}
+
+fn extension_op(name: &str, enable: bool, cascade: bool) -> Op {
+    let on = (
+        RecordedOp::EnableExtension {
+            name: name.to_owned(),
+        },
+        vec![DdlOp::EnableExtension {
+            name: name.to_owned(),
+        }],
+    );
+    let off = (
+        RecordedOp::DisableExtension {
+            name: name.to_owned(),
+            cascade,
+        },
+        vec![DdlOp::DisableExtension {
+            name: name.to_owned(),
+            cascade,
+        }],
+    );
+    if enable {
+        Op::new(on.0, name, on.1, Some(off))
+    } else {
+        Op::new(off.0, name, off.1, Some(on))
+    }
+}
+
+fn virtual_table_op(name: &str, definition: Option<(String, Vec<String>)>, create: bool) -> Op {
+    let made = |(module, values): &(String, Vec<String>)| {
+        (
+            RecordedOp::CreateVirtualTable {
+                name: name.to_owned(),
+                module: module.clone(),
+                values: values.clone(),
+            },
+            vec![DdlOp::CreateVirtualTable {
+                name: name.to_owned(),
+                module: module.clone(),
+                args: values.clone(),
+            }],
+        )
+    };
+    let dropped = (
+        RecordedOp::DropVirtualTable {
+            name: name.to_owned(),
+            definition: definition.clone(),
+        },
+        vec![DdlOp::DropVirtualTable {
+            name: name.to_owned(),
+        }],
+    );
+    match (create, definition) {
+        (true, Some(def)) => {
+            let this = made(&def);
+            Op::new(this.0, name, this.1, Some(dropped))
+        }
+        (false, Some(def)) => Op::new(dropped.0, name, dropped.1, Some(made(&def))),
+        (_, None) => Op::new(dropped.0, name, dropped.1, None),
+    }
+}
+
+fn schema_op(name: &str, create: bool) -> Op {
+    let made = (
+        RecordedOp::CreateSchema {
+            name: name.to_owned(),
+        },
+        vec![DdlOp::CreateSchema {
+            name: name.to_owned(),
+        }],
+    );
+    let dropped = (
+        RecordedOp::DropSchema {
+            name: name.to_owned(),
+        },
+        vec![DdlOp::DropSchema {
+            name: name.to_owned(),
+        }],
+    );
+    if create {
+        Op::new(made.0, name, made.1, Some(dropped))
+    } else {
+        Op::new(dropped.0, name, dropped.1, Some(made))
+    }
+}
+
+/// A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a
+/// `Select`, rendered with its values inline.
+pub trait SelectSource: select_source::Sealed {
+    /// The statement's SQL for `dialect`, values written in place.
+    ///
+    /// # Errors
+    /// `Error::Unsupported` for a construct the dialect lacks.
+    fn select_sql(&self, dialect: Dialect) -> crate::error::Result<String>;
+}
+
+mod select_source {
+    pub trait Sealed {}
+    impl<M: crate::model::Model, S, L> Sealed for crate::query::Query<M, S, L> {}
+    impl<S, T> Sealed for crate::query::Select<S, T> {}
+}
+
+impl<M: crate::model::Model, S, L> SelectSource for crate::query::Query<M, S, L> {
+    fn select_sql(&self, dialect: Dialect) -> crate::error::Result<String> {
+        self.to_sql_inline(dialect)
+    }
+}
+
+impl<S, T> SelectSource for crate::query::Select<S, T> {
+    fn select_sql(&self, dialect: Dialect) -> crate::error::Result<String> {
+        self.to_sql_inline(dialect)
+    }
+}
+
+fn table_as_op(name: &str, postgres: Option<String>, sqlite: Option<String>) -> Op {
+    // The recorded text: PostgreSQL's, else SQLite's (callers pass at least one).
+    let sql = postgres.clone().or_else(|| sqlite.clone()).unwrap_or_default();
+    Op::new(
+        RecordedOp::CreateTableAs {
+            name: name.to_owned(),
+            sql,
+        },
+        name,
+        vec![DdlOp::CreateTableAs {
+            name: name.to_owned(),
+            postgres,
+            sqlite,
+        }],
+        Some((
+            RecordedOp::DropTable {
+                name: name.to_owned(),
+                definition: None,
+                if_exists: false,
+            },
+            vec![DdlOp::DropTable {
+                name: name.to_owned(),
+                cond: Presence::default(),
+            }],
+        )),
+    )
+}
+
+/// What `create_table` does about a table of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Force {
+    No,
+    Drop,
+    Cascade,
+}
+
+impl Force {
+    /// The drop that comes first.
+    fn drop(self, name: &str) -> Option<DdlOp> {
+        match self {
+            Self::No => None,
+            Self::Drop => Some(DdlOp::DropTable {
+                name: name.to_owned(),
+                cond: Presence {
+                    skip: true,
+                    undo: false,
+                },
+            }),
+            Self::Cascade => Some(DdlOp::DropTableCascade {
+                name: name.to_owned(),
+            }),
+        }
+    }
+}
+
+fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameIndex {
+                table: table.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
+            vec![DdlOp::RenameIndexTo {
+                table: table.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            }],
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(
+        recorded,
+        format!("{table}.{from}"),
+        steps,
+        Some(rename(to, from)),
+    )
+}
+
+fn rename_enum_op(from: &str, to: &str) -> Op {
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameEnum {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
+            vec![DdlOp::RenameEnum {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            }],
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(recorded, from, steps, Some(rename(to, from)))
+}
+
+fn rename_enum_value_op(name: &str, from: &str, to: &str) -> Op {
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameEnumValue {
+                name: name.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
+            vec![DdlOp::RenameEnumValue {
+                name: name.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            }],
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(recorded, format!("{name}.{from}"), steps, Some(rename(to, from)))
 }
 
 fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultValue) -> Op {
@@ -2306,6 +2626,31 @@ enum Item {
     Null(usize),
 }
 
+/// Rails' `ActiveRecord::Base.primary_key_prefix_type` (D239): what `t.id()` names the key
+/// column of a table made after [`Schema::primary_key_prefix`]. A name is the table's, singular.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PrimaryKeyPrefix {
+    /// `id`.
+    #[default]
+    Id,
+    /// `<table>id` (`:table_name`): `testingid`.
+    TableName,
+    /// `<table>_id` (`:table_name_with_underscore`): `testing_id`.
+    TableNameWithUnderscore,
+}
+
+impl PrimaryKeyPrefix {
+    /// The key column of `table`.
+    fn column(self, table: &str) -> String {
+        let base = singular(table.rsplit('.').next().unwrap_or(table));
+        match self {
+            Self::Id => "id".to_owned(),
+            Self::TableName => format!("{base}id"),
+            Self::TableNameWithUnderscore => format!("{base}_id"),
+        }
+    }
+}
+
 /// What a migration's `change` / `up` / `down` writes into. It records operations;
 /// nothing touches the database while a migration body runs (§10.1).
 #[derive(Clone, Debug, Default)]
@@ -2319,6 +2664,7 @@ pub struct Schema {
     changes: Vec<ChangeColumnBuilder>,
     nulls: Vec<ChangeNullBuilder>,
     errors: Vec<String>,
+    key_prefix: PrimaryKeyPrefix,
 }
 
 impl Schema {
@@ -2344,21 +2690,37 @@ impl Schema {
         self.errors.push(message);
     }
 
+    /// Name the key `t.id()` makes after the table (Rails `primary_key_prefix_type`), for the
+    /// tables this schema creates from here on. A foreign key to such a table names its key
+    /// column (`.primary_key("testing_id")`), as the default is `id`.
+    pub const fn primary_key_prefix(&mut self, prefix: PrimaryKeyPrefix) {
+        self.key_prefix = prefix;
+    }
+
     /// `create_table(name, |t| …)`; inverse `drop_table`.
     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
-        self.create_table_cond(name, f, false, false);
+        self.create_table_cond(name, f, false, Force::No);
     }
 
     /// `create_table(name, force: true)`: drops the table first when there is one
     /// (`DROP TABLE IF EXISTS`), then creates it; inverse `drop_table`.
     pub fn create_table_force(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
-        self.create_table_cond(name, f, false, true);
+        self.create_table_cond(name, f, false, Force::Drop);
+    }
+
+    /// `create_table(name, force: :cascade)`: `DROP TABLE IF EXISTS .. CASCADE`, then create
+    /// it; what depends on the old table (another table's foreign key) goes with it.
+    /// Plain `create_table_force` fails while a foreign key points at the table
+    /// (PostgreSQL). SQLite has no `CASCADE` and drops the table alone; inverse
+    /// `drop_table`.
+    pub fn create_table_force_cascade(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.create_table_cond(name, f, false, Force::Cascade);
     }
 
     /// `create_table(name, if_not_exists: true)`: does nothing when the table is
     /// there, and so does its inverse then (D229).
     pub fn create_table_if_not_exists(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
-        self.create_table_cond(name, f, true, false);
+        self.create_table_cond(name, f, true, Force::No);
     }
 
     fn create_table_cond(
@@ -2366,9 +2728,10 @@ impl Schema {
         name: &str,
         f: impl FnOnce(&mut TableBuilder),
         skip: bool,
-        force: bool,
+        force: Force,
     ) {
         let mut t = TableBuilder::new(name, false);
+        t.key_prefix = self.key_prefix;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let mut spec = TableSpec::of(&def, &indexes);
@@ -2384,13 +2747,7 @@ impl Schema {
             }),
             name,
             force
-                .then(|| DdlOp::DropTable {
-                    name: name.to_owned(),
-                    cond: Presence {
-                        skip: true,
-                        undo: false,
-                    },
-                })
+                .drop(name)
                 .into_iter()
                 .chain([DdlOp::CreateTable {
                     def,
@@ -2414,6 +2771,38 @@ impl Schema {
                 }],
             )),
         ));
+    }
+
+    /// `create_table(name, as: sql)`: `CREATE TABLE name AS sql`. `sql` is raw SQL, as in
+    /// Rails; use [`Schema::create_table_as_query`] for a typed query. The columns are the
+    /// query's, so the replayed catalog knows none of them (a later change of the table
+    /// reads the database). The inverse is `drop_table`.
+    pub fn create_table_as(&mut self, name: &str, sql: &str) {
+        self.push(table_as_op(name, Some(sql.to_owned()), Some(sql.to_owned())));
+    }
+
+    /// `create_table(name, as: relation)`: the table of a typed query's rows, written with
+    /// its values inline (DDL takes no bind parameters). A construct one dialect lacks is
+    /// `Error::Unsupported` there; any other rendering error is the migration's
+    /// `Error::Configuration`. (`create_table_as` takes raw SQL.)
+    pub fn create_table_as_query(&mut self, name: &str, query: &impl SelectSource) {
+        let mut sql = [None, None];
+        for (slot, dialect) in sql.iter_mut().zip([Dialect::Postgres, Dialect::Sqlite]) {
+            match query.select_sql(dialect) {
+                Ok(text) => *slot = Some(text),
+                Err(crate::error::Error::Unsupported { .. }) => {}
+                Err(e) => {
+                    self.error(format!("create_table_as {name}: {e}"));
+                    return;
+                }
+            }
+        }
+        let [postgres, sqlite] = sql;
+        if postgres.is_none() && sqlite.is_none() {
+            self.error(format!("create_table_as {name}: no dialect renders the query"));
+            return;
+        }
+        self.push(table_as_op(name, postgres, sqlite));
     }
 
     /// Drop a table. Irreversible; `drop_table_with` is reversible.
@@ -2462,6 +2851,7 @@ impl Schema {
 
     fn drop_table_with_cond(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder), skip: bool) {
         let mut t = TableBuilder::new(name, false);
+        t.key_prefix = self.key_prefix;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let spec = TableSpec::of(&def, &indexes);
@@ -2608,6 +2998,12 @@ impl Schema {
     /// Rename a column; inverse swapped.
     pub fn rename_column(&mut self, table: &str, from: &str, to: &str) {
         self.push(rename_column_op(table, from, to));
+    }
+
+    /// Rename an index (Rails `rename_index`); the inverse swaps the names. An index the
+    /// table does not have, or a name over the dialect's limit, is `Error::Configuration`.
+    pub fn rename_index(&mut self, table: &str, from: &str, to: &str) {
+        self.push(rename_index_op(table, from, to));
     }
 
     /// Change a column's type and options. Irreversible unless `.from(|c| …)` is given.
@@ -2812,18 +3208,7 @@ impl Schema {
 
     /// Rails' `validate_constraint table, name` (PostgreSQL): any named constraint.
     pub fn validate_constraint(&mut self, table: &str, name: &str) {
-        self.push(Op::new(
-            RecordedOp::ValidateConstraint {
-                table: table.to_owned(),
-                name: name.to_owned(),
-            },
-            format!("{table}.{name}"),
-            vec![DdlOp::ValidateConstraint {
-                table: table.to_owned(),
-                name: name.to_owned(),
-            }],
-            None,
-        ));
+        self.push(validate_constraint_op(table, name));
     }
 
     /// `add_unique_constraint(table, [cols])` (PostgreSQL): `ADD CONSTRAINT .. UNIQUE
@@ -3001,6 +3386,82 @@ impl Schema {
     {
         let values: Vec<String> = values.into_iter().map(Into::into).collect();
         self.push(enum_op(name, values, false));
+    }
+
+    /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
+    /// inverse is `disable_extension`.
+    pub fn enable_extension(&mut self, name: &str) {
+        self.push(extension_op(name, true, false));
+    }
+
+    /// `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An
+    /// extension a column or function depends on is an error; see
+    /// [`Schema::disable_extension_cascade`].
+    pub fn disable_extension(&mut self, name: &str) {
+        self.push(extension_op(name, false, false));
+    }
+
+    /// `DROP EXTENSION IF EXISTS .. CASCADE` (Rails `force: :cascade`); the inverse is
+    /// `enable_extension`.
+    pub fn disable_extension_cascade(&mut self, name: &str) {
+        self.push(extension_op(name, false, true));
+    }
+
+    /// `CREATE SCHEMA` (PostgreSQL); the inverse is `drop_schema`. A table in it is
+    /// named `schema.table`.
+    pub fn create_schema(&mut self, name: &str) {
+        self.push(schema_op(name, true));
+    }
+
+    /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
+    pub fn drop_schema(&mut self, name: &str) {
+        self.push(schema_op(name, false));
+    }
+
+    /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
+    /// the values are raw SQL text, as in Rails;
+    /// `Error::Unsupported` on PostgreSQL). `values` are the module's arguments as SQLite
+    /// reads them (`"content"`, `"meta UNINDEXED"`, `"tokenize='porter ascii'"`). The inverse
+    /// is `drop_virtual_table_with` of the same definition.
+    pub fn create_virtual_table<I>(&mut self, name: &str, module: &str, values: I)
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        let values: Vec<String> = values.into_iter().map(Into::into).collect();
+        self.push(virtual_table_op(name, Some((module.to_owned(), values)), true));
+    }
+
+    /// Drop a virtual table. Without its definition it cannot be reversed (Rails'
+    /// `drop_virtual_table :t` raises `IrreversibleMigration`); give it with
+    /// [`Schema::drop_virtual_table_with`].
+    pub fn drop_virtual_table(&mut self, name: &str) {
+        self.push(virtual_table_op(name, None, false));
+    }
+
+    /// Drop a virtual table, giving the definition `create_virtual_table` took; the
+    /// inverse creates it again. Rails' module-without-values form has no counterpart:
+    /// both are required.
+    pub fn drop_virtual_table_with<I>(&mut self, name: &str, module: &str, values: I)
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        let values: Vec<String> = values.into_iter().map(Into::into).collect();
+        self.push(virtual_table_op(name, Some((module.to_owned(), values)), false));
+    }
+
+    /// Rename an enum type (PostgreSQL `ALTER TYPE .. RENAME TO`; nothing on SQLite); the
+    /// inverse swaps the names.
+    pub fn rename_enum(&mut self, from: &str, to: &str) {
+        self.push(rename_enum_op(from, to));
+    }
+
+    /// Rename a value of an enum type (PostgreSQL `ALTER TYPE .. RENAME VALUE`; nothing on
+    /// SQLite); the inverse swaps `from` and `to`. Rails' `from:` and `to:` are positional
+    /// and required, so Rails' "without from" / "without to" errors do not compile.
+    pub fn rename_enum_value(&mut self, name: &str, from: &str, to: &str) {
+        self.push(rename_enum_value_op(name, from, to));
     }
 
     /// Add a value to an enum type. Irreversible (PostgreSQL cannot remove one).
@@ -3267,7 +3728,30 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::DropTable { name, .. } => check_name(name, errors),
+        DdlOp::RenameIndexTo { table, from, to } => {
+            check_name(table, errors);
+            check_ident(from, errors);
+            check_ident(to, errors);
+        }
+        DdlOp::CreateVirtualTable { name, .. } | DdlOp::DropVirtualTable { name } => {
+            check_name(name, errors);
+        }
+        DdlOp::EnableExtension { name }
+        | DdlOp::DisableExtension { name, .. }
+        | DdlOp::CreateSchema { name }
+        | DdlOp::DropSchema { name } => check_ident(name, errors),
+        DdlOp::RenameEnum { from, to } => {
+            check_ident(from, errors);
+            check_ident(to, errors);
+        }
+        DdlOp::RenameEnumValue { name, from, to } => {
+            check_ident(name, errors);
+            check_ident(from, errors);
+            check_ident(to, errors);
+        }
+        DdlOp::DropTable { name, .. }
+        | DdlOp::DropTableCascade { name }
+        | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name }
         | DdlOp::AddEnumValue { name, .. }

@@ -95,9 +95,7 @@ area = "querying"
 ruby = "test_warn_if_order_scope_is_set"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order-check)"
-decision = "D61"
-tags = ["was:na(R13)", "t1e:was:deferred(instrumentation)"]
+status = "port"
 
 [[test]]
 id = "batches__test_logger_not_required"
@@ -126,7 +124,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_start_from_the_start_option"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-range)"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_end_at_the_finish_option"
@@ -163,8 +161,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "batches__test_each_should_raise_if_order_is_invalid"
@@ -173,8 +170,9 @@ area = "querying"
 ruby = "test_each_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order)"
-tags = ["t1e:was:compile-fail"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:batch-order"]
 
 [[test]]
 id = "batches__test_in_batches_without_block_should_raise_if_order_is_invalid"
@@ -183,8 +181,9 @@ area = "querying"
 ruby = "test_in_batches_without_block_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order)"
-tags = ["t1e:was:compile-fail"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:batch-order"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
@@ -213,8 +212,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_error_on_ignore_the_order"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order-check)"
-tags = ["spec-gap:12.30"]
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_if_config_overridden"
@@ -223,8 +221,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_error_if_config_overridden"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order-check)"
-tags = ["spec-gap:12.30"]
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_error_on_config_specified_to_error"
@@ -233,8 +230,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_error_on_config_specified_to_error"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order-check)"
-tags = ["spec-gap:12.30"]
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_by_default"
@@ -243,8 +239,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_error_by_default"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-order-check)"
-tags = ["spec-gap:12.30"]
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order"
@@ -833,7 +828,9 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_finish_missing_items"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-custom-columns)"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:cursor-arity"]
 
 [[test]]
 id = "batches__test_in_batches_with_custom_columns_raises_when_non_unique_columns"
@@ -842,7 +839,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_non_unique_columns"
 class = "EachTest"
 kind = "def"
-status = "deferred(batches-custom-columns)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_iterating_using_custom_columns"
@@ -1014,7 +1011,7 @@ area = "querying"
 ruby = "test_.in_batches_should_start_from_the_start_option_when_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-range)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key"
@@ -1023,7 +1020,7 @@ area = "querying"
 ruby = "test_.in_batches_should_end_at_the_finish_option_when_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-range)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_with_scope_and_using_composite_primary_key"
@@ -1042,7 +1039,7 @@ area = "querying"
 ruby = "test_.find_each_with_multiple_column_ordering_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-custom-columns)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key_with_multiple_column_ordering"
@@ -1051,7 +1048,7 @@ area = "querying"
 ruby = "test_.in_batches_should_start_from_the_start_option_when_using_composite_primary_key_with_multiple_column_ordering"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-custom-columns)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key_with_multiple_column_ordering"
@@ -1060,7 +1057,7 @@ area = "querying"
 ruby = "test_.in_batches_should_end_at_the_finish_option_when_using_composite_primary_key_with_multiple_column_ordering"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-custom-columns)"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_with_scope_and_multiple_column_ordering_and_using_composite_primary_key"
@@ -1069,4 +1066,4 @@ area = "querying"
 ruby = "test_.in_batches_with_scope_and_multiple_column_ordering_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "deferred(batches-custom-columns)"
+status = "port"

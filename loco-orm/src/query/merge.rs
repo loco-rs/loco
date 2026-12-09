@@ -53,6 +53,22 @@ pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Nod
 }
 
 /// Rails `WhereClause#or`: the terms both sides share stay, the rest are `OR`ed.
+/// Rails `or`: a `none` side adds nothing (`none.or(x)` is `x`, `x.or(none)` is `x`; query_methods.rb
+/// `other.spawn`), and the result is `none` only when both sides are (D279).
+fn or_into(ast: &mut SelectAst, other: &SelectAst) {
+    if other.none && !ast.none {
+        return;
+    }
+    if ast.none && !other.none {
+        ast.filter = other.filter.clone();
+        ast.having = other.having.clone();
+        ast.none = false;
+        return;
+    }
+    ast.filter = or_terms(ast.filter.take(), other.filter.clone());
+    ast.having = or_terms(ast.having.take(), other.having.clone());
+}
+
 fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
     let (left, right) = (
         left.map(Node::terms).unwrap_or_default(),
@@ -190,6 +206,9 @@ fn alias_name(name: String) -> &'static str {
 
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
+    ast.joins_collection |= other.joins_collection;
+    // Rails `relation.none! if other.null_relation?`.
+    ast.none |= other.none;
     // Rails `unscope_values`: what the merged relation took off is taken off here first.
     for clause in &other.unscoped {
         crate::query::Unscope::apply(*clause, ast);
@@ -222,8 +241,13 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     for note in other.annotations {
         ast.annotate(note);
     }
+    for hint in other.optimizer_hints {
+        ast.optimizer_hint(hint);
+    }
     for cte in other.ctes {
-        if !ast.ctes.iter().any(|own| own.name == cte.name) {
+        // Rails `merge` keeps both `with` values and leaves a repeated name to the database; the
+        // same definition twice is one (D247).
+        if !ast.ctes.iter().any(|own| *own == cte) {
             ast.ctes.push(cte);
         }
     }
@@ -301,8 +325,7 @@ impl<S> super::Grouped<S> {
     #[must_use]
     pub fn or(mut self, other: Self) -> Self {
         combine_ast(&mut self.ast, &other.ast, "or", |ast, other| {
-            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
-            ast.having = or_terms(ast.having.take(), other.having.clone());
+            or_into(ast, other);
         });
         self
     }
@@ -326,9 +349,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         // one has none. (`merge_joined` is another class: its `from` is never taken.)
         let mut other_ast = other.ast;
         let from = other_ast.from.take();
+        let from_table = other_ast.from_table.take();
         merge_ast(&mut self.ast, other_ast);
         if self.ast.from.is_none() {
             self.ast.from = from;
+        }
+        if self.ast.from_table.is_none() {
+            self.ast.from_table = from_table;
         }
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;
@@ -356,12 +383,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]
     pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
-        if other
-            .ast
-            .filter
-            .as_ref()
-            .is_some_and(|f| f.clone().terms().contains(&Node::Const(false)))
-        {
+        if other.ast.none || other.ast.filter.as_ref().is_some_and(Node::matches_nothing) {
             self = self.none();
         }
         self
@@ -418,6 +440,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         combine_checked(self, &other.ast, "and", |ast, other| {
             ast.filter = union_terms(ast.filter.take(), other.filter.clone());
             ast.having = union_terms(ast.having.take(), other.having.clone());
+            ast.none |= other.none;
         })
     }
 
@@ -427,8 +450,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "or", |ast, other| {
-            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
-            ast.having = or_terms(ast.having.take(), other.having.clone());
+            or_into(ast, other);
         })
     }
 }

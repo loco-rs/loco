@@ -169,8 +169,8 @@ fn a_scope_that_unscopes_reads_past_the_default_scope() {
     snapshot(
         "the default scope stays without it",
         |d| post.related(Post::readers).to_sql(d),
-        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = ? AND "ht_readers"."skimmer" = ?"#,
-        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = $1 AND "ht_readers"."skimmer" = $2"#,
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."skimmer" = ? AND "ht_readers"."post_id" = ?"#,
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."skimmer" = $1 AND "ht_readers"."post_id" = $2"#,
     );
 }
 

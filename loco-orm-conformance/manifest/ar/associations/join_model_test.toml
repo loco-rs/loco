@@ -125,8 +125,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R03)"
+decision = "D454"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key"
@@ -200,7 +201,7 @@ ruby = "test_set_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D393"
 tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
@@ -211,7 +212,7 @@ ruby = "test_set_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D393"
 tags = ["t1e:was:port", "hb:was:deferred(association-writers)"]
 
 [[test]]
@@ -221,9 +222,9 @@ area = "associations"
 ruby = "test_set_polymorphic_has_one_on_new_record"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D436"
+tags = ["was:na(R18)", "au:was:deferred(autosave)", "ah:was:association-target-memory"]
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_many_with_scope"
@@ -319,7 +320,7 @@ area = "associations"
 ruby = "test_create_through_has_many_with_piggyback"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -660,6 +661,7 @@ ruby = "test_add_to_self_referential_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_uses_conditions_specified_on_the_has_many_association"

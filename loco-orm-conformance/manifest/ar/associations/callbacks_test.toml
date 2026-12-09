@@ -11,7 +11,9 @@ area = "associations"
 ruby = "test_adding_macro_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_adding_with_proc_callbacks"
@@ -20,7 +22,9 @@ area = "associations"
 ruby = "test_adding_with_proc_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_removing_with_macro_callbacks"
@@ -29,7 +33,9 @@ area = "associations"
 ruby = "test_removing_with_macro_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_removing_with_proc_callbacks"
@@ -38,7 +44,9 @@ area = "associations"
 ruby = "test_removing_with_proc_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_multiple_callbacks"
@@ -47,7 +55,9 @@ area = "associations"
 ruby = "test_multiple_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association"
@@ -56,7 +66,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association"
@@ -65,7 +77,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_with_create"
@@ -74,7 +88,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_with_create"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_with_create_2"
@@ -83,7 +99,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_with_create!"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_for_save_on_parent"
@@ -92,9 +110,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_for_destroy_on_parent"
@@ -103,7 +121,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_for_destroy_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_add_callback"
@@ -115,6 +135,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save"
 src = "associations/callbacks_test.rb:124"
@@ -125,6 +146,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save"
 src = "associations/callbacks_test.rb:145"
@@ -135,6 +157,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_remove_callback"
 src = "associations/callbacks_test.rb:159"
@@ -145,6 +168,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear"
 src = "associations/callbacks_test.rb:172"
@@ -155,6 +179,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent"
 src = "associations/callbacks_test.rb:186"
@@ -165,6 +190,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "associations__callbacks__test_dont_add_if_before_callback_raises_exception"
 src = "associations/callbacks_test.rb:197"
@@ -172,5 +198,6 @@ area = "associations"
 ruby = "test_dont_add_if_before_callback_raises_exception"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]

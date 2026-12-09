@@ -497,6 +497,140 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
     }
 }
 
+/// The `find_most_recent` block and the `not_again` scope of `Post.comments`, on the relation the
+/// extension is called on (`comments.offset(1).find_most_recent`, `comments.not_again`): a trait
+/// for the query, so it follows the relation through `offset`/`where`/scopes.
+pub trait CommentsQueryExtension: Sized {
+    /// `scope :not_again, -> { where("comments.body NOT LIKE '%again%'") }`.
+    #[must_use]
+    fn not_again(self) -> Self;
+    /// `def find_most_recent; order("id DESC").first`.
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>>;
+}
+
+impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn not_again(self) -> Self {
+        self.filter(F1Comment::body.not_like("%again%"))
+    }
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>> {
+        self.order_by(F1Comment::id.desc()).first(db).await
+    }
+}
+
+/// `Project.all_as_method` / `scope :all_as_scope` (`project.rb:36-39`): class methods that answer
+/// `all`, reached through an association (`developer.projects.all_as_method`). A trait for the
+/// model's query, so a relation carries them like any scope.
+pub trait ProjectAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl ProjectAllAs for loco_orm::Query<h1::Project, h1::Project, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
+/// The same pair on `Comment` (`comment.rb:58-61`).
+pub trait CommentAllAs: Sized {
+    /// `def self.all_as_method; all; end`.
+    #[must_use]
+    fn all_as_method(self) -> Self;
+    /// `scope :all_as_scope, -> { all }`.
+    #[must_use]
+    fn all_as_scope(self) -> Self;
+}
+
+impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn all_as_method(self) -> Self {
+        self
+    }
+    fn all_as_scope(self) -> Self {
+        self
+    }
+}
+
+/// `SuperPirate` (`nested_attributes_test.rb:1220`): `has_many :treasures, as: :looter,
+/// extend: Pirate::PostTreasuresExtension` with `accepts_nested_attributes_for :treasures`.
+#[model(table = "pirates", params)]
+#[has_many(treasures: SuperTreasure, as = looter, nested)]
+pub struct SuperPirate {
+    pub id: Id<SuperPirate>,
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(SuperPirate);
+
+/// A `Treasure` looted by a `SuperPirate`.
+#[model(table = "treasures", params)]
+pub struct SuperTreasure {
+    pub id: Id<SuperTreasure>,
+    pub name: Option<String>,
+    #[morph_to(SuperPirate)]
+    pub looter: SuperTreasureLooter,
+}
+crate::ser_model!(SuperTreasure);
+
+/// `Pirate::PostTreasuresExtension#build`: `super({ name: "from extension" }.merge(attributes))`.
+/// The nested-attributes path builds each child through the association, so the extension is
+/// applied to the attributes before they become the nested params.
+pub trait PostTreasuresExtension: Sized {
+    /// The params of the child `build` makes from `attributes`.
+    fn build(attributes: serde_json::Value) -> Self;
+}
+
+impl PostTreasuresExtension for SuperTreasureParams {
+    fn build(attributes: serde_json::Value) -> Self {
+        let mut merged = serde_json::json!({ "name": "from extension" });
+        if let (Some(into), Some(from)) = (merged.as_object_mut(), attributes.as_object()) {
+            for (key, value) in from {
+                into.insert(key.clone(), value.clone());
+            }
+        }
+        serde_json::from_value(merged).unwrap()
+    }
+}
+
+/// `Comment::OopsExtension` (`comment.rb:33-43`): `def destroy_all(*) raise OopsError end`, added by
+/// `default_scope { extending OopsExtension }` and `scope :oops_comments`. A trait method cannot
+/// override an inherent one, so `extending` hands back a relation of its own type, whose
+/// `destroy_all` is the override; the others stay one `.0` away.
+pub struct OopsRelation<Q>(pub Q);
+
+impl<Q> OopsRelation<Q> {
+    /// `OopsExtension#destroy_all`: raises `OopsError` (a `RuntimeError`, which the oracle maps).
+    ///
+    /// # Errors
+    /// Always.
+    pub async fn destroy_all<E: loco_orm::Executor>(self, _db: &E) -> loco_orm::Result<u64> {
+        Err(loco_orm::Error::Configuration("OopsError".into()))
+    }
+}
+
+/// `extending(OopsExtension)` on a relation of `Comment`.
+pub trait OopsExtension: Sized {
+    /// The relation, now answering `destroy_all` with the override.
+    fn extending(self) -> OopsRelation<Self> {
+        OopsRelation(self)
+    }
+}
+
+impl OopsExtension for loco_orm::Query<F1Comment, F1Comment, ()> {}
+
+impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> OopsExtension for HasManyOf<'_, R> {}
+
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).

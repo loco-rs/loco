@@ -1,0 +1,299 @@
+{
+  "_base": {
+    "excluded": {
+      "ui (loco-orm and loco-orm-conformance trybuild targets)": "fail on the unmutated base in this environment (2 of 181 cases; compiler-output drift); doc tests are not run"
+    },
+    "stages": {
+      "conformance": {
+        "exit": 2,
+        "pass": false,
+        "seconds": 242
+      },
+      "lib": {
+        "exit": 0,
+        "pass": true,
+        "seconds": 15
+      },
+      "loco-orm": {
+        "exit": 0,
+        "pass": true,
+        "seconds": 358
+      }
+    },
+    "status": "red"
+  },
+  "_summary": {
+    "base": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "caught": 37,
+    "classes": 38,
+    "rate": 1.0,
+    "valid": 37
+  },
+  "autosave-fk-not-written": {
+    "caught": null,
+    "first_failing_test": "patch does not apply",
+    "measured_on": "ac49267",
+    "stage": "",
+    "status": "invalid"
+  },
+  "belongs-to-key-not-copied": {
+    "caught": true,
+    "first_failing_test": "a2_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "between-bounds-swapped": {
+    "caught": true,
+    "first_failing_test": "render::expr::tests::insert_select_snapshot",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "composite-key-order-swapped": {
+    "caught": true,
+    "first_failing_test": "TIMEOUT: test sqlite has been running for over 60 seconds",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught",
+    "weak": "caught by a hang or a stage timeout, not by an assertion"
+  },
+  "count-distinct-counts-duplicates": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "count-ignores-limit": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "count-skips-default-scope": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "counter-cache-not-decremented": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "decimal-precision-lost": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "default-scope-dropped-by-relation-scope": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "default-scope-not-on-relations": {
+    "caught": true,
+    "first_failing_test": "d1_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "dirty-tracking-text-unchanged": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "distinct-drops-order-by": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::clauses_keys_aliases_limits",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "eager-load-duplicate-parent-keys": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "group-by-first-key-only": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::seeded_insert_selects_snapshot",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "ident-quote-not-doubled": {
+    "caught": true,
+    "first_failing_test": "render::ddl::tests::dotted_table_names_split_on_the_first_dot",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "ids-eager-duplicates": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "in-empty-list-inverted": {
+    "caught": true,
+    "first_failing_test": "render::expr::tests::insert_select_snapshot",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "insert-many-no-timestamps": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "last-window-offset-lost": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "left-join-aliased-as-inner": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::join_on_chain_parentheses_are_pinned",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "lock-nowait-dropped": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::row_locks_are_pinned",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "lock-share-as-update": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::seeded_insert_selects_snapshot",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "null-compared-with-equals": {
+    "caught": true,
+    "first_failing_test": "render::expr::tests::prec_table_matches_written_parenthesisation",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "page-offset-off-by-one": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "paginate-total-is-window": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "savepoint-error-released": {
+    "caught": true,
+    "first_failing_test": "features_savepoints::savepoints_nest_and_roll_back_independently",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "savepoint-rollback-only-ignored": {
+    "caught": true,
+    "first_failing_test": "z1_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "sqlite-offset-without-limit": {
+    "caught": true,
+    "first_failing_test": "render::select::tests::clauses_keys_aliases_limits",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "timestamp-offset-dropped": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "touch-parent-new-only-skipped": {
+    "caught": true,
+    "first_failing_test": "lt_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "transaction-commits-after-error": {
+    "caught": true,
+    "first_failing_test": "tx_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "uniqueness-includes-self": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "uniqueness-scope-ignored": {
+    "caught": true,
+    "first_failing_test": "sqlite",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "unscoped-keeps-default-scope": {
+    "caught": true,
+    "first_failing_test": "unscoped_and_unscope_take_it_off",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "update-skips-updated-at": {
+    "caught": true,
+    "first_failing_test": "p1_features::sqlite",
+    "measured_on": "1fc57e76d9409a30b744807091b99b35b083195b",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "update-skips-validation": {
+    "caught": true,
+    "first_failing_test": "both_dialects",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "upsert-conflict-target-ignored": {
+    "caught": true,
+    "first_failing_test": "render::expr::tests::insert_quirks_are_pinned",
+    "measured_on": "ac49267",
+    "stage": "loco-orm",
+    "status": "caught"
+  }
+}

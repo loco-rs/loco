@@ -29,7 +29,8 @@ area = "persistence"
 ruby = "test_touching_a_record_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -39,9 +40,9 @@ area = "persistence"
 ruby = "test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+status = "na(R05)"
+decision = "D454"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port"]
 
 [[test]]
 id = "timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -227,9 +228,9 @@ area = "persistence"
 ruby = "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "t1e:was:port", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
@@ -415,4 +416,5 @@ area = "persistence"
 ruby = "test_index_is_created_for_both_timestamps"
 class = "TimestampsWithoutTransactionTest"
 kind = "def"
-status = "deferred(timestamps-index)"
+status = "port"
+decision = "D240"

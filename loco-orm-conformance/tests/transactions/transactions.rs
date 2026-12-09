@@ -13,6 +13,7 @@
 
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::schema::b::Book;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -686,15 +687,37 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
     check("L1365", &matched(&seen, &["BEGIN IMMEDIATE"]));
 }
 
-/// The Rails class is keyless and declares `after_commit { }` "to trigger the
-/// has_transactional_callbacks branch": a model with callbacks needs a key (`Keyed`), so
-/// that branch cannot be written (`keyless-callbacks`).
+/// The Rails class is keyless and declares an empty `after_commit { }` "to trigger the
+/// `has_transactional_callbacks` branch"; a Loco model with callbacks needs a key (`Keyed`), so the
+/// class is written without the callback: what the row asserts is that a keyless row created
+/// in a block that rolls back is not kept. The empty hook has no effect to check (D404).
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
-    if gap("keyless-callbacks") {
-        return;
-    }
-    unreachable!("known gap: keyless-callbacks");
+    use loco_orm_conformance::ar::be::BeKeyless;
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
+        .run(db)
+        .await
+        .unwrap();
+    loco_orm::raw::execute("CREATE TABLE transaction_without_primary_keys (thing_id integer)")
+        .run(db)
+        .await
+        .unwrap();
+    let before = BeKeyless::query().count(db).await.unwrap();
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        BeKeyless::new().create(tx).await?;
+        tx.set_rollback_only();
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let after = BeKeyless::query().count(db).await.unwrap();
+    loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
+        .run(db)
+        .await
+        .unwrap();
+    check("L1437", &(after - before));
 }
 
 #[tokio::test]
@@ -827,31 +850,62 @@ fn gap(slug: &str) -> bool {
 }
 
 // `add_cancelling_before_{destroy,validation,save}_with_db_side_effect_to_topic` defines a
-// `before_*` callback that runs `Book.create` and then `throw :abort`: the rows assert the
-// extra `Book` is rolled back with the cancelled write. A `before_*` hook gets the draft or
-// the row and no executor, so it cannot write (`before-hook-write`).
+// `before_*` callback that runs `Book.create` and then `throw :abort`: the extra `Book` is
+// rolled back with the cancelled write (D395: the hook gets the write's executor).
+async fn book_count(db: &impl Executor) -> i64 {
+    Book::query().count(db).await.unwrap()
+}
+
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeDestroyTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    let status = first.clone().delete(&tx).await.is_ok();
+    check("L677", &status);
+    BeDestroyTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L679", &(before == book_count(&tx).await));
 }
 
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeSaveTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    let status = first
+        .change()
+        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .update(&tx)
+        .await
+        .is_ok();
+    check("L689", &status);
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L690", &reloaded.author_name);
+    check("L691", &(book_count(&tx).await - before));
 }
 
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter_2() {
-    if gap("before-hook-write") {
-        return;
-    }
-    unreachable!("known gap: before-hook-write");
+    use loco_orm_conformance::ar::be::BeSaveTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let before = book_count(&tx).await;
+    // `save!` raises RecordNotSaved when a before callback aborts; the Rails test rescues it and
+    // records no value for it, so the raise itself is the check.
+    let raised = first
+        .change()
+        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .update(&tx)
+        .await;
+    raised.expect_err("a before callback that aborts fails the write");
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L705", &reloaded.author_name);
+    check("L706", &(book_count(&tx).await - before));
 }
 
 // ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------
@@ -1127,4 +1181,34 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     .await
     .unwrap();
     check("L1641", &approved(&tx, topics::FIRST).await.map(|a| !a));
+}
+
+/// `ActiveRecord.after_all_transactions_commit` waits for every open transaction, on every
+/// connection (`ARUnit2Model.transaction { Topic.transaction { .. } }`). With no ambient
+/// connection to ask, the blocks are named: `after_all_commit(&[outer, inner], f)`; the outer
+/// block belongs to a second database, as `ARUnit2Model` does.
+#[tokio::test]
+async fn transactions__test_after_current_transaction_commit_multidb_nested_transactions() {
+    use std::sync::{atomic::AtomicUsize, Arc};
+    let cx = Cx::isolated(FIXTURES).await;
+    let called = Arc::new(AtomicUsize::new(0));
+    let other = Db::connect("sqlite::memory:").await.unwrap();
+    let (mut inside, mut after_inner) = (0, 0);
+    other
+        .transaction::<_, _, loco_orm::Error>(async |outer| {
+            cx.db()
+                .transaction::<_, _, loco_orm::Error>(async |inner| {
+                    loco_orm::after_all_commit(&[outer, inner], called_by(&called));
+                    inside = seen(&called);
+                    Ok(())
+                })
+                .await?;
+            after_inner = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L85", &inside);
+    check("L87", &after_inner);
+    check("L89", &seen(&called));
 }

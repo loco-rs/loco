@@ -1080,8 +1080,9 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises"
 class = "RelationTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-keys"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:in-query-single-column"]
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_does_not_alter_select_values"
@@ -1610,8 +1611,7 @@ ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D162"
-tags = ["spec-gap:11:find_or_initialize_by"]
+decision = "D394"
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"
@@ -1840,7 +1840,7 @@ ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -2814,8 +2814,9 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "port"
-tags = ["adapter:other-only"]
+status = "na(R15)"
+decision = "D242"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
@@ -2824,8 +2825,9 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "port"
-tags = ["adapter:other-only"]
+status = "na(R15)"
+decision = "D242"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
@@ -2834,8 +2836,9 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "port"
-tags = ["adapter:other-only"]
+status = "na(R15)"
+decision = "D242"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_read_committed_transactions"
@@ -2844,8 +2847,9 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_read_committed_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "port"
-tags = ["adapter:other-only"]
+status = "na(R15)"
+decision = "D242"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
@@ -2854,8 +2858,9 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "port"
-tags = ["adapter:other-only"]
+status = "na(R15)"
+decision = "D242"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations"
@@ -3043,4 +3048,3 @@ kind = "test"
 status = "port"
 decision = "D131"
 tags = ["was:na(R13)"]
-

@@ -259,8 +259,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "d212:was:compile-fail", "gap:composite-keys"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:unique-by-columns"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
@@ -403,6 +404,7 @@ ruby = "test_upsert_all_only_applies_last_value_when_given_duplicate_identifiers
 class = "InsertAllTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_notupdates_existing_record_by_when_there_is_no_key"

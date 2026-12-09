@@ -8,7 +8,6 @@
 //! removal can be reversed and SQLite can rebuild the table without it.
 use crate::catx;
 use loco_orm_conformance::mig::{self, Mig};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -272,12 +271,61 @@ async fn migration__check_constraint__test_check_constraints_scoped_to_schemas()
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "reflect-schema-qualified") {
+    let mut m = setup().await;
+    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    // `assert_no_changes { check_constraints("trades").size }`: the same-named table in
+    // another schema, with its own check, is not in `trades`' list.
+    let before = checks(&mut m, "trades").await.len();
+    let made = m
+        .apply(|s| {
+            s.create_schema("test_schema");
+            s.create_table("test_schema.trades", |t| {
+                t.id();
+                t.integer("quantity").null();
+            });
+            s.add_check("test_schema.trades", "quantity_check", "quantity > 0");
+        })
+        .await;
+    check("L90/0:assert", &made.is_ok());
+    check("L90/1:assert_equal", &before);
+    let after = checks(&mut m, "trades").await.len();
+    check("L90/2:assert", &(before == after));
+    // `ensure drop_schema`.
+    m.apply(|s| s.drop_schema("test_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_not_valid_check_constraint() {
+    if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Postgres, "reflect-schema-qualified") {
+    let mut m = setup().await;
+    // `Trade.create(quantity: -1)` before the constraint: the row is there already.
+    m.execute("INSERT INTO trades (quantity) VALUES (-1)")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+    // New rows are checked though the existing one is not.
+    let r = m.execute("INSERT INTO trades (quantity) VALUES (-1)").await;
+    check_err("L167", &r);
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_validate_non_existing_check_constraint_raises() {
+    if rails_skipped() {
         return;
     }
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| s.validate_check("trades", "quantity_check"))
+        .await;
+    check_err("L189", &r);
 }
 
 #[tokio::test]
@@ -344,7 +392,10 @@ async fn migration__check_constraint__test_add_check_constraint_with_if_not_exis
     // `assert_nothing_raised` records what `add_check_constraint` returned: nothing when
     // the constraint was there already (PostgreSQL), the rebuilt copy's name (SQLite).
     let one = checks(&mut m, "trades").await.len() == 1;
-    check("L122", &mig::returned(one, mig::altered(m.dialect(), "trades")));
+    check(
+        "L122",
+        &mig::returned(one, mig::altered(m.dialect(), "trades")),
+    );
 }
 
 #[tokio::test]
@@ -357,7 +408,10 @@ async fn migration__check_constraint__test_removing_check_constraint_with_if_exi
         .await
         .unwrap_or_else(|e| panic!("remove_check if_exists: {e}"));
     let none = checks(&mut m, "trades").await.is_empty();
-    check("L273", &mig::returned(none, mig::altered(m.dialect(), "trades")));
+    check(
+        "L273",
+        &mig::returned(none, mig::altered(m.dialect(), "trades")),
+    );
     // The expression form of the same removal: nothing is left to remove, and Rails
     // returns `nil`.
     m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))

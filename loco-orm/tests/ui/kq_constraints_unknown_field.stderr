@@ -1,0 +1,5 @@
+error: `query_constraints` names `nope`, which is not a field of this struct
+ --> tests/ui/kq_constraints_unknown_field.rs:3:62
+  |
+3 | #[model(table = "ui_comments", query_constraints = (blog_id, nope))]
+  |                                                              ^^^^

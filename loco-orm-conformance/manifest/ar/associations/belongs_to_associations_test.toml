@@ -77,7 +77,8 @@ area = "associations"
 ruby = "test_eager_loading_wont_mutate_owner_record"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -186,9 +187,9 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_proxy_assignment"
@@ -565,8 +566,9 @@ area = "associations"
 ruby = "test_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D401"
+tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_custom_attribute_with_select"
@@ -575,8 +577,9 @@ area = "associations"
 ruby = "test_custom_attribute_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D401"
+tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_without_counter_cache_option"
@@ -951,6 +954,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating"
@@ -971,6 +975,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
@@ -1001,6 +1006,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_with_nil"
@@ -1011,6 +1017,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_proxy_should_not_respond_to_private_methods"
@@ -1037,9 +1044,9 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_belongs_to"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to"
@@ -1191,8 +1198,9 @@ area = "associations"
 ruby = "test_polymorphic_with_custom_foreign_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache"
@@ -1211,8 +1219,9 @@ area = "associations"
 ruby = "test_polymorphic_with_custom_name_touch_old_belongs_to_model"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
@@ -1221,9 +1230,9 @@ area = "associations"
 ruby = "test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "dt:was:deferred(polymorphic)", "spec:type-guaranteed:morph-key-enum"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_build_with_conditions"
@@ -1320,8 +1329,9 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_should_set_foreign_key_on_save"
@@ -1461,9 +1471,9 @@ area = "associations"
 ruby = "test_assigning_an_association_doesn't_result_in_duplicate_objects"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_tracking_change_from_one_persisted_record_to_another"
@@ -1483,8 +1493,8 @@ area = "associations"
 ruby = "test_tracking_change_from_persisted_record_to_new_record"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1516,8 +1526,8 @@ area = "associations"
 ruby = "test_tracking_change_from_nil_to_new_record"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1527,8 +1537,8 @@ area = "associations"
 ruby = "test_tracking_polymorphic_changes"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1538,8 +1548,8 @@ area = "associations"
 ruby = "test_tracking_change_for_composite_foreign_key_from_one_persisted_record_to_another"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1549,8 +1559,8 @@ area = "associations"
 ruby = "test_runs_parent_presence_check_if_parent_changed_or_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D392"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1560,8 +1570,8 @@ area = "associations"
 ruby = "test_skips_parent_presence_check_if_parent_has_not_changed"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D392"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1571,8 +1581,8 @@ area = "associations"
 ruby = "test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1593,8 +1603,8 @@ area = "associations"
 ruby = "test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D240"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1605,7 +1615,7 @@ ruby = "test_runs_parent_presence_check_if_parent_has_not_changed_and_belongs_to
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D221"
+decision = "D392"
 tags = ["va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1615,8 +1625,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -1625,8 +1636,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement"
@@ -1654,9 +1666,9 @@ area = "associations"
 ruby = "test_async_load_belongs_to"
 class = "AsyncBelongsToAssociationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R01)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association"

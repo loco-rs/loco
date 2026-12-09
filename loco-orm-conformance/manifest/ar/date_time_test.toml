@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/date_time_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "date_time__test_default_timezone_validation"
@@ -11,7 +11,9 @@ area = "attributes"
 ruby = "test_default_timezone_validation"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "date_time__test_high_precision_current_timestamp"
@@ -20,7 +22,7 @@ area = "attributes"
 ruby = "test_high_precision_current_timestamp"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time__test_saves_both_date_and_time"
@@ -29,7 +31,7 @@ area = "attributes"
 ruby = "test_saves_both_date_and_time"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "date_time__test_assign_empty_date_time"
@@ -38,7 +40,8 @@ area = "attributes"
 ruby = "test_assign_empty_date_time"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time__test_assign_bad_date_time_with_timezone"
@@ -47,7 +50,8 @@ area = "attributes"
 ruby = "test_assign_bad_date_time_with_timezone"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time__test_assign_empty_date"
@@ -56,7 +60,8 @@ area = "attributes"
 ruby = "test_assign_empty_date"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time__test_assign_empty_time"
@@ -65,7 +70,8 @@ area = "attributes"
 ruby = "test_assign_empty_time"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time__test_assign_in_local_timezone"
@@ -74,7 +80,9 @@ area = "attributes"
 ruby = "test_assign_in_local_timezone"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "date_time__test_date_time_with_string_value_with_subsecond_precision"
@@ -83,7 +91,8 @@ area = "attributes"
 ruby = "test_date_time_with_string_value_with_subsecond_precision"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"
 
 [[test]]
 id = "date_time__test_date_time_with_string_value_with_non_iso_format"
@@ -92,4 +101,5 @@ area = "attributes"
 ruby = "test_date_time_with_string_value_with_non_iso_format"
 class = "DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D254"

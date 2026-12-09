@@ -79,7 +79,7 @@ class = "QueryLogsTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "ql:gap:query-log-control-statements"]
+tags = ["was:na(R13)", "ql:was:deferred(query-logs)"]
 
 [[test]]
 id = "query_logs__test_update_is_commented"
@@ -90,7 +90,7 @@ class = "QueryLogsTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "ql:gap:query-log-control-statements"]
+tags = ["was:na(R13)", "ql:was:deferred(query-logs)"]
 
 [[test]]
 id = "query_logs__test_create_is_commented"
@@ -101,7 +101,7 @@ class = "QueryLogsTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "ql:gap:query-log-control-statements"]
+tags = ["was:na(R13)", "ql:was:deferred(query-logs)"]
 
 [[test]]
 id = "query_logs__test_select_is_commented"

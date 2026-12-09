@@ -123,7 +123,8 @@ area = "migrations"
 ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "na(R07)"
+decision = "D397"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -228,7 +229,7 @@ area = "migrations"
 ruby = "test_filtering_migrations"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(migration-filter)"
+status = "port"
 
 [[test]]
 id = "migration__test_instance_based_migration_up"
@@ -381,7 +382,7 @@ area = "migrations"
 ruby = "test_schema_migration_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -428,7 +429,7 @@ area = "migrations"
 ruby = "test_create_table_with_query"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(create-table-as)"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_query_from_relation"
@@ -437,7 +438,7 @@ area = "migrations"
 ruby = "test_create_table_with_query_from_relation"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(create-table-as)"
+status = "port"
 
 [[test]]
 id = "migration__test_allows_sqlite3_rollback_on_invalid_column_type"
@@ -465,9 +466,9 @@ ruby = "test_out_of_range_integer_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_out_of_range_text_limit_should_raise"
@@ -477,9 +478,9 @@ ruby = "test_out_of_range_text_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_out_of_range_binary_limit_should_raise"
@@ -489,9 +490,9 @@ ruby = "test_out_of_range_binary_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["pp:was:compile-fail"]
 decision = "D66"
 dialects = ["postgres"]
+tags = ["pp:was:compile-fail"]
 
 [[test]]
 id = "migration__test_invalid_text_size_should_raise"
@@ -552,8 +553,8 @@ ruby = "test_with_advisory_lock_closes_connection"
 class = "MigrationTest"
 kind = "def"
 status = "port"
-tags = ["t1f:was:na(R07)"]
 dialects = ["postgres"]
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "migration__test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock"
@@ -589,7 +590,7 @@ area = "migrations"
 ruby = "test_add_and_remove_index"
 class = "IndexForTableWithSchemaMigrationTest"
 kind = "def"
-status = "deferred(pg-schemas)"
+status = "port"
 dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
@@ -601,6 +602,7 @@ ruby = "test_adding_multiple_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_rename_columns"
@@ -610,6 +612,7 @@ ruby = "test_rename_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_columns"
@@ -619,6 +622,7 @@ ruby = "test_removing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_adding_timestamps"
@@ -628,6 +632,7 @@ ruby = "test_adding_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_timestamps"
@@ -637,6 +642,7 @@ ruby = "test_removing_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_adding_indexes"
@@ -646,6 +652,7 @@ ruby = "test_adding_indexes"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_index"
@@ -655,6 +662,7 @@ ruby = "test_removing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_changing_columns"
@@ -664,6 +672,7 @@ ruby = "test_changing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_changing_column_null_with_default"
@@ -673,6 +682,7 @@ ruby = "test_changing_column_null_with_default"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_default_functions_on_columns"
@@ -682,6 +692,7 @@ ruby = "test_default_functions_on_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_updating_auto_increment"
@@ -700,6 +711,7 @@ ruby = "test_changing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_bulk_revert"
@@ -709,6 +721,7 @@ ruby = "test_bulk_revert"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_bulk_revert_with_table_name_prefix"
@@ -718,6 +731,7 @@ ruby = "test_bulk_revert_with_table_name_prefix"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps"
@@ -836,9 +850,9 @@ area = "migrations"
 ruby = "test_check_pending_with_stdlib_logger"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R14)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "migration__test_unknown_migration_version_should_raise_an_argument_error"
@@ -858,7 +872,7 @@ area = "migrations"
 ruby = "test_migration_raises_if_timestamp_greater_than_14_digits"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-timestamp-validation)"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_raises_if_timestamp_is_future_date"
@@ -867,7 +881,7 @@ area = "migrations"
 ruby = "test_migration_raises_if_timestamp_is_future_date"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-timestamp-validation)"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future"
@@ -876,7 +890,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-timestamp-validation)"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
@@ -885,7 +899,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-timestamp-validation)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
@@ -896,7 +910,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-timestamp-validation)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 

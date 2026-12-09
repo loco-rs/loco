@@ -1,0 +1,18 @@
+error[E0277]: the trait bound `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name): Column` is not satisfied
+  --> tests/ui/ms_select_seventeen_entries.rs:12:28
+   |
+12 |     let _ = Thing::query().select((
+   |                            ^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `Column` is not implemented for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)`
+help: the following other types implement trait `Column`
+  --> tests/ui/ms_select_seventeen_entries.rs:3:1
+   |
+ 3 | #[model(table = "ms_things")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `thing::id`
+   | `thing::name`
+   = note: required for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)` to implement `loco_orm::query::Projection<Thing, loco_orm::expr::ByExpr<_>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

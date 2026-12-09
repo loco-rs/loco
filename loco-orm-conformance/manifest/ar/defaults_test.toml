@@ -145,6 +145,7 @@ class = "PostgresqlDefaultExpressionTest"
 kind = "test"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -255,5 +256,5 @@ class = "Sqlite3DefaultExpressionTest"
 kind = "test"
 status = "port"
 decision = "D61"
+dialects = ["sqlite"]
 tags = ["was:na(R10)"]
-

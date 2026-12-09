@@ -562,12 +562,29 @@ async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key(
 ) {
-    // A composite primary key (`Cpk::Book`) is not a model loco-orm has.
-    if known_gap(Dialect::Sqlite, "validations-composite-key")
-        || known_gap(Dialect::Postgres, "validations-composite-key")
-    {
-        return;
-    }
+    use loco_orm_conformance::ar::mi::MiBookUniqueRevision as Book;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let one = Book::new()
+        .author_id(1)
+        .id(42)
+        .title("Author 1's book")
+        .revision(36)
+        .create(&tx)
+        .await
+        .unwrap();
+    let two = Book::new()
+        .author_id(2)
+        .id(42)
+        .title("Author 2's book")
+        .revision(37)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L850", &two.revision);
+    let before = two.clone().change().validate_with(&tx).await.is_ok();
+    let taken = two.change().revision(one.revision).validate_with(&tx).await;
+    check("L852", &serde_json::json!({ "from": before, "to": taken.is_ok() }));
 }
 
 #[tokio::test]
@@ -666,19 +683,56 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
 }
 
 /// `validates_uniqueness_of` declared on a class applies to its STI descendants: the rule reads
-/// the defining class's rows (GAPS-PP `sti-unique-defining-class`).
+/// the rows of the table, so a subtype with the rule collides with its parent's rows and a reply
+/// without the rule does not.
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_defining_class() {
-    if known_gap(Dialect::Sqlite, "sti-unique-defining-class") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::a5::SillyUniqueReply;
+    use loco_orm_conformance::ar::mi::{MiPlainReply, MiUniqueReply};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let content = "a barrel of fun";
+    let r1 = MiUniqueReply::new().type_("UniqueReply").content(content).create(&tx).await;
+    check("L261", &r1.is_ok());
+    let r2 = SillyUniqueReply::new().type_("SillyUniqueReply").content(content).validate_with(&tx).await;
+    check("L264", &r2.is_ok());
+    // Only `UniqueReply` and its subclasses carry the rule.
+    let r3 = MiPlainReply::new().type_("Reply").content(content).create(&tx).await;
+    check("L269", &r3.is_ok());
 }
 
+/// `IneptWizard` validates `name` (from its abstract `Wizard`) and `city`; `Conjurer` and
+/// `Thaumaturgist` inherit both. One model over the table carries the rules for all three.
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness() {
-    if known_gap(Dialect::Sqlite, "sti-unique-defining-class") {
-        return;
-    }
+    use loco_orm_conformance::ar::mi::MiWizard;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let w1 = MiWizard::new().name("Rincewind").city("Ankh-Morpork").create(&tx).await;
+    check("L487", &w1.is_ok());
+
+    let w2 = MiWizard::new().name("Rincewind").city("Quirm").validate_with(&tx).await;
+    check("L491", &w2.is_ok());
+    check("L492", &!msgs(&w2, MiWizard::name).is_empty());
+    check("L493", &msgs(&w2, MiWizard::name));
+
+    let w3 = MiWizard::new().type_("Conjurer").name("Rincewind").city("Quirm").validate_with(&tx).await;
+    check("L496", &w3.is_ok());
+    check("L497", &!msgs(&w3, MiWizard::name).is_empty());
+    check("L498", &msgs(&w3, MiWizard::name));
+
+    let w4 = MiWizard::new().type_("Conjurer").name("The Amazing Bonko").city("Quirm").create(&tx).await;
+    check("L501", &w4.is_ok());
+
+    let w5 = MiWizard::new().type_("Thaumaturgist").name("The Amazing Bonko").city("Lancre").validate_with(&tx).await;
+    check("L504", &w5.is_ok());
+    check("L505", &!msgs(&w5, MiWizard::name).is_empty());
+    check("L506", &msgs(&w5, MiWizard::name));
+
+    let w6 = MiWizard::new().type_("Thaumaturgist").name("Mustrum Ridcully").city("Quirm").validate_with(&tx).await;
+    check("L509", &w6.is_ok());
+    check("L510", &!msgs(&w6, MiWizard::city).is_empty());
+    check("L511", &msgs(&w6, MiWizard::city));
 }
 
 // ---- unit VA (D221): `conditions:` and the index-aware rows -------------------------------

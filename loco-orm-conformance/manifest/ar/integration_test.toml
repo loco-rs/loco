@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/integration_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "integration__test_to_param_should_return_string"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_to_param_should_return_string"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_returns_nil_if_not_persisted"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_to_param_returns_nil_if_not_persisted"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_returns_id_if_not_persisted_but_id_is_set"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_to_param_returns_id_if_not_persisted_but_id_is_set"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method"
@@ -38,7 +41,8 @@ area = "misc"
 ruby = "test_to_param_class_method"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates_words_properly"
@@ -47,7 +51,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates_words_properly"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates_after_parameterize"
@@ -56,7 +61,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates_after_parameterize"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates_after_parameterize_with_hyphens"
@@ -65,7 +71,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates_after_parameterize_with_hyphens"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates"
@@ -74,7 +81,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates_edge_case"
@@ -83,7 +91,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates_edge_case"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_truncates_case_shown_in_doc"
@@ -92,7 +101,8 @@ area = "misc"
 ruby = "test_to_param_class_method_truncates_case_shown_in_doc"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_squishes"
@@ -101,7 +111,8 @@ area = "misc"
 ruby = "test_to_param_class_method_squishes"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_multibyte_character"
@@ -110,7 +121,8 @@ area = "misc"
 ruby = "test_to_param_class_method_multibyte_character"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_uses_default_if_blank"
@@ -119,7 +131,8 @@ area = "misc"
 ruby = "test_to_param_class_method_uses_default_if_blank"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_class_method_uses_default_if_not_persisted"
@@ -128,7 +141,8 @@ area = "misc"
 ruby = "test_to_param_class_method_uses_default_if_not_persisted"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_with_no_arguments"
@@ -137,7 +151,8 @@ area = "misc"
 ruby = "test_to_param_with_no_arguments"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_to_param_for_a_composite_primary_key_model"
@@ -146,7 +161,8 @@ area = "misc"
 ruby = "test_to_param_for_a_composite_primary_key_model"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_param_delimiter_changes_delimiter_used_in_to_param"
@@ -155,7 +171,8 @@ area = "misc"
 ruby = "test_param_delimiter_changes_delimiter_used_in_to_param"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_param_delimiter_is_defined_per_class"
@@ -164,7 +181,8 @@ area = "misc"
 ruby = "test_param_delimiter_is_defined_per_class"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_for_existing_record_is_not_timezone_dependent"
@@ -173,7 +191,8 @@ area = "misc"
 ruby = "test_cache_key_for_existing_record_is_not_timezone_dependent"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_format_for_existing_record_with_updated_at"
@@ -182,7 +201,8 @@ area = "misc"
 ruby = "test_cache_key_format_for_existing_record_with_updated_at"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_format_for_existing_record_with_updated_at_and_custom_cache_timestamp_format"
@@ -191,7 +211,8 @@ area = "misc"
 ruby = "test_cache_key_format_for_existing_record_with_updated_at_and_custom_cache_timestamp_format"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_changes_when_child_touched"
@@ -200,7 +221,8 @@ area = "misc"
 ruby = "test_cache_key_changes_when_child_touched"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_format_for_existing_record_with_nil_updated_timestamps"
@@ -209,7 +231,8 @@ area = "misc"
 ruby = "test_cache_key_format_for_existing_record_with_nil_updated_timestamps"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_for_updated_on"
@@ -218,7 +241,8 @@ area = "misc"
 ruby = "test_cache_key_for_updated_on"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_for_newer_updated_at"
@@ -227,7 +251,8 @@ area = "misc"
 ruby = "test_cache_key_for_newer_updated_at"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_for_newer_updated_on"
@@ -236,7 +261,8 @@ area = "misc"
 ruby = "test_cache_key_for_newer_updated_on"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_format_is_precise_enough"
@@ -245,7 +271,8 @@ area = "misc"
 ruby = "test_cache_key_format_is_precise_enough"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_format_is_not_too_precise"
@@ -254,7 +281,8 @@ area = "misc"
 ruby = "test_cache_key_format_is_not_too_precise"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_version_format_is_precise_enough"
@@ -263,7 +291,8 @@ area = "misc"
 ruby = "test_cache_version_format_is_precise_enough"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_version_format_is_not_too_precise"
@@ -272,7 +301,8 @@ area = "misc"
 ruby = "test_cache_version_format_is_not_too_precise"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_is_stable_with_versioning_on"
@@ -281,7 +311,8 @@ area = "misc"
 ruby = "test_cache_key_is_stable_with_versioning_on"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_version_changes_with_versioning_on"
@@ -290,7 +321,8 @@ area = "misc"
 ruby = "test_cache_version_changes_with_versioning_on"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "integration__test_cache_key_retains_version_when_custom_timestamp_is_used"
@@ -299,4 +331,5 @@ area = "misc"
 ruby = "test_cache_key_retains_version_when_custom_timestamp_is_used"
 class = "IntegrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"

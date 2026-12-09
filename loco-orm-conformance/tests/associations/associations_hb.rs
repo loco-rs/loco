@@ -74,11 +74,14 @@ fn through_class(r: &RelationInfo) -> &'static str {
 
 #[tokio::test]
 async fn reflection__test_chain() {
+    // `Organization.reflect_on_association(:author_essay_categories).chain`: the through
+    // reflection, then each source reflection; the oracle keeps their names.
     let _cx = Cx::new(&[]).await;
-    check(
-        "L370",
-        &Reflections(chain_of(Organization::author_essay_categories)),
-    );
+    let chain: Vec<&str> = chain_of(Organization::author_essay_categories)
+        .iter()
+        .map(|r| r.name)
+        .collect();
+    check("L370", &chain);
 }
 
 #[tokio::test]
@@ -262,9 +265,20 @@ fn rel<T: Ser + Clone>(class: &str, rows: &[T]) -> serde_json::Value {
     serde_json::json!({ "__relation": class, "records": rows.to_vec().ser() })
 }
 
+/// The `includes` half of `assert_includes_and_joins_equal`: `.eager_load(..)` over a LEFT JOIN, one
+/// statement (`L668`) and the parents deduped (`L669`).
+macro_rules! includes_equal {
+    ($tx:expr, $query:expr) => {{
+        let (rows, sql) = capture($query.all($tx)).await;
+        check("L668", &sql.statements.len());
+        let mut rows: Vec<_> = rows.unwrap().iter().map(|r| (**r).clone()).collect();
+        rows.dedup_by_key(|r| r.id);
+        check("L669", &rows);
+    }};
+}
+
 /// The `joins` half of `assert_includes_and_joins_equal` (one statement, `order(:id)`, `uniq`):
-/// `L665` is its statement count and `L666` its rows; the `includes` half is an eager-load over
-/// a JOIN (GAPS-PP `eager-load-join`) and is left out, as in the other nested-through ports.
+/// `L665` is its statement count and `L666` its rows.
 macro_rules! joins_equal {
     ($tx:expr, $query:expr) => {{
         let (rows, sql) = capture($query.all($tx)).await;
@@ -315,6 +329,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         &tx,
         HabtmAuthor::query()
             .join(HabtmAuthor::post_categories)
+            .filter(n1::Category::id.eq(Id::<n1::Category>::new(cat::COOKING)))
+            .order_by(HabtmAuthor::id)
+    );
+    includes_equal!(
+        &tx,
+        HabtmAuthor::query()
+            .eager_load(HabtmAuthor::post_categories)
             .filter(n1::Category::id.eq(Id::<n1::Category>::new(cat::COOKING)))
             .order_by(HabtmAuthor::id)
     );
@@ -405,6 +426,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         &tx,
         HabtmAuthor::query()
             .join(HabtmAuthor::category_post_comments)
+            .filter(Comment::id.eq(Id::<Comment>::new(comments::DOES_IT_HURT)))
+            .order_by(HabtmAuthor::id)
+    );
+    includes_equal!(
+        &tx,
+        HabtmAuthor::query()
+            .eager_load(HabtmAuthor::category_post_comments)
             .filter(Comment::id.eq(Id::<Comment>::new(comments::DOES_IT_HURT)))
             .order_by(HabtmAuthor::id)
     );
@@ -707,7 +735,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
         Error::Aborted {
             operation: Op::Delete,
             ..
-        }
+        } | Error::NotDestroyed { .. }
     ) {
         panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
     }

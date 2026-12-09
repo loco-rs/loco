@@ -11,9 +11,7 @@ area = "persistence"
 ruby = "test_find_signed_record"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_on_relation"
@@ -22,9 +20,7 @@ area = "persistence"
 ruby = "test_find_signed_record_on_relation"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_custom_primary_key"
@@ -33,9 +29,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_custom_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_composite_primary_key"
@@ -44,9 +38,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_composite_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_on_relation_with_composite_primary_key"
@@ -55,9 +47,7 @@ area = "persistence"
 ruby = "test_find_signed_record_on_relation_with_composite_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_for_single_table_inheritance_sti_models"
@@ -66,9 +56,7 @@ area = "persistence"
 ruby = "test_find_signed_record_for_single_table_inheritance_(STI_Models)"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_raises_unknownprimarykey_when_a_model_has_no_primary_key"
@@ -77,9 +65,9 @@ area = "persistence"
 ruby = "test_find_signed_record_raises_UnknownPrimaryKey_when_a_model_has_no_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R14)", "spec:type-guaranteed:signed-id-keyless"]
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang"
@@ -88,9 +76,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang_on_relation"
@@ -99,9 +85,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang_on_relation"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang_with_custom_primary_key"
@@ -110,9 +94,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang_with_custom_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang_with_composite_primary_key"
@@ -121,9 +103,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang_with_composite_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang_for_single_table_inheritance_sti_models"
@@ -132,9 +112,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang_for_single_table_inheritance_(STI_Models)"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_fail_to_find_record_from_broken_signed_id"
@@ -143,9 +121,7 @@ area = "persistence"
 ruby = "test_fail_to_find_record_from_broken_signed_id"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_within_expiration_duration"
@@ -154,9 +130,7 @@ area = "persistence"
 ruby = "test_find_signed_record_within_expiration_duration"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_fail_to_find_signed_record_within_expiration_duration"
@@ -165,9 +139,7 @@ area = "persistence"
 ruby = "test_fail_to_find_signed_record_within_expiration_duration"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_fail_to_find_record_from_that_has_since_been_destroyed"
@@ -176,9 +148,7 @@ area = "persistence"
 ruby = "test_fail_to_find_record_from_that_has_since_been_destroyed"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_within_expiration_time"
@@ -187,9 +157,7 @@ area = "persistence"
 ruby = "test_find_signed_record_within_expiration_time"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_fail_to_find_signed_record_within_expiration_time"
@@ -198,9 +166,7 @@ area = "persistence"
 ruby = "test_fail_to_find_signed_record_within_expiration_time"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_purpose"
@@ -209,9 +175,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_purpose"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_fail_to_find_signed_record_with_purpose"
@@ -220,9 +184,7 @@ area = "persistence"
 ruby = "test_fail_to_find_signed_record_with_purpose"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_finding_record_from_broken_signed_id_raises_on_the_bang"
@@ -231,9 +193,7 @@ area = "persistence"
 ruby = "test_finding_record_from_broken_signed_id_raises_on_the_bang"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_a_bang_within_expiration_duration"
@@ -242,9 +202,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_a_bang_within_expiration_duration"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_finding_signed_record_outside_expiration_duration_raises_on_the_bang"
@@ -253,9 +211,7 @@ area = "persistence"
 ruby = "test_finding_signed_record_outside_expiration_duration_raises_on_the_bang"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang"
@@ -264,9 +220,7 @@ area = "persistence"
 ruby = "test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_bang_with_purpose"
@@ -275,9 +229,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_bang_with_purpose"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_find_signed_record_with_bang_with_purpose_raises"
@@ -286,9 +238,7 @@ area = "persistence"
 ruby = "test_find_signed_record_with_bang_with_purpose_raises"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_deprecation_warning_for_setting_signed_id_verifier_secret"
@@ -308,9 +258,7 @@ area = "persistence"
 ruby = "test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_signed_id_verifier_is_activerecord_message_verifiers_active_record_signed_id_by_default"
@@ -319,9 +267,9 @@ area = "persistence"
 ruby = "test_signed_id_verifier_is_ActiveRecord.message_verifiers['active_record/signed_id']_by_default"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R14)", "spec:12.32"]
 
 [[test]]
 id = "signed_id__test_signed_id_raises_when_activerecord_message_verifiers_has_not_been_set"
@@ -330,9 +278,7 @@ area = "persistence"
 ruby = "test_signed_id_raises_when_ActiveRecord.message_verifiers_has_not_been_set"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_using_custom_signed_id_verifier"
@@ -341,9 +287,7 @@ area = "persistence"
 ruby = "test_using_custom_signed_id_verifier"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_signed_id_verifier_behaves_as_class_attribute"
@@ -352,9 +296,9 @@ area = "persistence"
 ruby = "test_signed_id_verifier_behaves_as_class_attribute"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R14)", "spec:12.32"]
 
 [[test]]
 id = "signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_behaves_as_singleton_instance_variable"
@@ -363,8 +307,8 @@ area = "persistence"
 ruby = "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_behaves_as_singleton_instance_variable"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
+status = "na(R16)"
+decision = "D241"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -374,8 +318,8 @@ area = "persistence"
 ruby = "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_uses_legacy_options_by_default"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
+status = "na(R16)"
+decision = "D241"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -385,9 +329,7 @@ area = "persistence"
 ruby = "test_on_rotation_callback_using_custom_verifier"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_on_rotation_callback_using_find_signed_find_signed"
@@ -396,9 +338,7 @@ area = "persistence"
 ruby = "test_on_rotation_callback_using_find_signed_&_find_signed!"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
 
 [[test]]
 id = "signed_id__test_cannot_get_a_signed_id_for_a_new_record"
@@ -407,9 +347,9 @@ area = "persistence"
 ruby = "test_cannot_get_a_signed_ID_for_a_new_record"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R14)", "spec:type-guaranteed:signed-id-new-record"]
 
 [[test]]
 id = "signed_id__test_can_get_a_signed_id_in_an_after_create"
@@ -418,7 +358,4 @@ area = "persistence"
 ruby = "test_can_get_a_signed_ID_in_an_after_create"
 class = "SignedIdTest"
 kind = "test"
-status = "deferred(signed-id)"
-decision = "D61"
-tags = ["was:na(R14)"]
-
+status = "port"

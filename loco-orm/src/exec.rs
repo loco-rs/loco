@@ -20,8 +20,15 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod guard;
 mod explain;
-pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
+pub use explain::{
+    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
+    IGNORED_NAMES,
+};
 mod instrument;
+mod log;
+pub use log::LOG_TARGET as SQL_LOG_TARGET;
+mod signing;
+pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 use tx_options::BeginPlan;
@@ -29,9 +36,10 @@ use tx_options::BeginPlan;
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{NoTouch, Suppressed};
+pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
-    TransactionOutcome,
+    DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
+    TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 
@@ -86,6 +94,7 @@ pub struct ConnectOptions {
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
+    verifiers: MessageVerifiers,
 }
 
 impl ConnectOptions {
@@ -112,6 +121,7 @@ impl ConnectOptions {
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
             query_logs: None,
+            verifiers: MessageVerifiers::none(),
         }
     }
 
@@ -289,6 +299,14 @@ impl ConnectOptions {
         self
     }
 
+    /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
+    /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
+    #[must_use]
+    pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
+        self.verifiers = verifiers;
+        self
+    }
+
     /// Read `db.replica()` from this URL. Without it the replica reads the primary.
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
@@ -334,6 +352,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
+    /// Run a statement that returns at most one row and hand that row back.
+    #[doc(hidden)]
+    fn __fetch_first(&self, statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move { Ok(self.__fetch(statement).await?.into_iter().next()) }
+    }
     /// Run a statement and return the number of affected rows.
     #[doc(hidden)]
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send;
@@ -349,8 +372,10 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
-    /// Queue a statement for the transaction's commit (`touch_later`): one per `key`, the
-    /// first queued wins. Without a transaction nothing is queued and the answer is `false`.
+    /// Queue a statement for the transaction's commit (`touch_later`). Repeated touches of one
+    /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
+    /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
+    /// transaction nothing is queued and the answer is `false`.
     #[doc(hidden)]
     fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
         false
@@ -364,6 +389,19 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Whether statements run inside a transaction or savepoint.
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
+        false
+    }
+    /// The transaction or savepoint statements run in, for writes that must hold records
+    /// of other types behind one erased handle (a hook's `Pending` children, D416).
+    #[doc(hidden)]
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        None
+    }
+    /// Whether a parent touch is queued for the end of the transaction (Rails `touch_later`):
+    /// inside a savepoint block, and in a transaction that is not a harness's fixture
+    /// transaction (which never commits, so a queued touch would never be sent).
+    #[doc(hidden)]
+    fn __in_block(&self) -> bool {
         false
     }
     /// Whether a [`NoTouch`] guard over this executor covers `table`.
@@ -390,6 +428,9 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
         Ok(())
     }
+    /// Report that a result set became `count` records of `model` (see [`Db::on_instantiation`]).
+    #[doc(hidden)]
+    fn __instantiated(&self, _model: &'static str, _count: usize) {}
     /// Whether the upsert target `key` already passed its unique-index check on this pool
     /// (D220); `verified` records it.
     #[doc(hidden)]
@@ -398,6 +439,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
     #[doc(hidden)]
     fn __verified(&self, _key: String) {}
+    /// A statement that reads but is a write as far as the query cache goes
+    /// (`exec_query`) is about to be sent: forget every cached read. Only a `Cached`
+    /// executor has anything to forget.
+    #[doc(hidden)]
+    fn __dirty_cache(&self) {}
     /// The hooks shared by every executor of this pool: the schema cache lives there (D230).
     #[doc(hidden)]
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
@@ -433,49 +479,131 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
 }
 
-type Callback = Box<dyn FnOnce() -> Result<()> + Send>;
+type Callback = Box<dyn FnOnce(crate::error::Op) -> Result<()> + Send>;
+
+type BoxFuture<'a> = std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+
+/// A `before_commit_in` hook: runs inside the committing transaction and may write (D395).
+type BeforeIn = Box<dyn for<'a, 'b> FnOnce(crate::error::Op, &'a Transaction<'b>) -> BoxFuture<'a> + Send>;
+
+/// An `after_commit_in` hook: runs after the `COMMIT`, on the pool, and may write (D395).
+type AfterIn = Box<dyn for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send>;
 
 /// Work queued on a transaction by a write: what to run when it commits and what to
 /// run when the write is taken back. Not an API.
 #[doc(hidden)]
-#[derive(Default)]
 pub struct Deferred {
+    /// The row the write touched (model class and key), when it has a key: writes to one row
+    /// from separate instances run their commit callbacks once, for the last instance.
+    identity: Option<(std::any::TypeId, String)>,
+    op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
     on_rollback: Option<Callback>,
+    before_in: Option<BeforeIn>,
+    after_in: Option<AfterIn>,
 }
 
 impl Deferred {
     #[doc(hidden)]
     pub fn new(
-        on_commit: impl FnOnce() -> Result<()> + Send + 'static,
-        on_rollback: impl FnOnce() -> Result<()> + Send + 'static,
+        op: crate::error::Op,
+        on_commit: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
+        on_rollback: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
     ) -> Self {
         Self {
+            identity: None,
+            op,
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
             on_rollback: Some(Box::new(on_rollback)),
+            before_in: None,
+            after_in: None,
         }
+    }
+
+    /// The commit hooks that may write: `before` runs in the committing transaction ahead of
+    /// the `COMMIT`, `after` runs on the pool once it went through.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn writing(
+        mut self,
+        before: impl for<'a, 'b> FnOnce(crate::error::Op, &'a Transaction<'b>) -> BoxFuture<'a> + Send + 'static,
+        after: impl for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send + 'static,
+    ) -> Self {
+        self.before_in = Some(Box::new(before));
+        self.after_in = Some(Box::new(after));
+        self
+    }
+
+    /// The `after_commit_in` hook alone, for a write that committed on its own.
+    #[doc(hidden)]
+    pub fn take_after_in(&mut self) -> Option<(crate::error::Op, AfterIn)> {
+        let op = self.op;
+        self.after_in.take().map(|f| (op, f))
+    }
+
+    /// Name the row this write touched.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn of(mut self, model: std::any::TypeId, key: String) -> Self {
+        self.identity = Some((model, key));
+        self
     }
 
     /// What runs just before the `COMMIT` statement.
     #[doc(hidden)]
     #[must_use]
-    pub fn before(mut self, before_commit: impl FnOnce() -> Result<()> + Send + 'static) -> Self {
+    pub fn before(
+        mut self,
+        before_commit: impl FnOnce(crate::error::Op) -> Result<()> + Send + 'static,
+    ) -> Self {
         self.before_commit = Some(Box::new(before_commit));
         self
     }
 
     fn before_committing(&mut self) -> Result<()> {
-        self.before_commit.take().map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.before_commit.take().map_or(Ok(()), |f| f(op))
     }
 
     fn committed(self) -> Result<()> {
-        self.on_commit.map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.on_commit.map_or(Ok(()), |f| f(op))
     }
 
     fn rolled_back(self) -> Result<()> {
-        self.on_rollback.map_or(Ok(()), |f| f())
+        let op = self.op;
+        self.on_rollback.map_or(Ok(()), |f| f(op))
+    }
+
+    /// One entry per row: the last write's callbacks stand for all of them, with the
+    /// operation the row went through (a create stays a create, a delete wins), as Rails
+    /// runs a row's commit callbacks once.
+    fn dedupe(queue: Vec<Self>) -> Vec<Self> {
+        use crate::error::Op;
+        let mut out: Vec<Self> = Vec::with_capacity(queue.len());
+        for mut d in queue {
+            let Some(id) = d.identity.clone() else {
+                out.push(d);
+                continue;
+            };
+            match out.iter().position(|e| e.identity.as_ref() == Some(&id)) {
+                Some(at) => {
+                    let first = out.remove(at);
+                    d.op = if first.op == Op::Delete || d.op == Op::Delete {
+                        Op::Delete
+                    } else if first.op == Op::Create {
+                        Op::Create
+                    } else {
+                        Op::Update
+                    };
+                    out.push(d);
+                }
+                None => out.push(d),
+            }
+        }
+        out
     }
 }
 
@@ -612,7 +740,9 @@ fn plain(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -635,6 +765,26 @@ struct DbInner {
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
+    /// `disable_lazy_transactions!`, D240).
+    eager_transactions: std::sync::atomic::AtomicBool,
+}
+
+/// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
+/// a statement the ORM did not build (Rails `raw_connection.exec`).
+pub struct RawConnection<'a, E> {
+    on: &'a E,
+}
+
+impl<E: Primary> RawConnection<'_, E> {
+    /// Run one statement on the connection; the number of rows it affected.
+    ///
+    /// Transaction control does not belong here: a `BEGIN`, `COMMIT` or `ROLLBACK` sent through it
+    /// is not seen by the transaction the executor tracks, and desynchronises it. Use
+    /// `transaction`, `set_rollback_only` and `finish` for that.
+    pub async fn execute(&self, sql: &str) -> Result<u64> {
+        self.on.__execute(bare(sql.to_owned())).await
+    }
 }
 
 /// A cloneable handle to a connection pool.
@@ -842,10 +992,12 @@ impl Db {
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
+        hooks.set_prepared_capacity(options.statement_cache_capacity);
         for hook in options.hooks {
             hooks.add(hook);
         }
         hooks.set_query_logs(options.query_logs);
+        hooks.set_verifiers(options.verifiers);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -856,8 +1008,25 @@ impl Db {
                 dialect,
                 hooks,
                 concurrent,
+                eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
+    }
+
+    /// The connection itself (Rails `connection.raw_connection`): taking it hands the
+    /// driver a way to write behind the ORM's back, so lazy transactions are switched off for
+    /// every transaction this pool opens from now on (Rails `disable_lazy_transactions!`).
+    /// [`Db::enable_lazy_transactions`] switches them back on.
+    #[must_use]
+    pub fn raw_connection(&self) -> RawConnection<'_, Self> {
+        self.inner.eager_transactions.store(true, Ordering::Relaxed);
+        RawConnection { on: self }
+    }
+
+    /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
+    /// statement sends no `BEGIN`.
+    pub fn enable_lazy_transactions(&self) {
+        self.inner.eager_transactions.store(false, Ordering::Relaxed);
     }
 
     /// Whether statements can run on more than one connection at once (Rails
@@ -903,6 +1072,34 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
+    /// `tracing` debug event on the `loco_orm::sql` target, so the subscriber's level and
+    /// filters decide whether anything is written. Binary binds show `<N bytes of binary
+    /// data>`; query-cache answers start with `CACHE`; schema and explain statements are
+    /// skipped.
+    pub fn log_statements(&self) {
+        self.inner.hooks.add_with_cached(Arc::new(log::log_event));
+    }
+
+    /// Like [`Db::on_statement`], but the hook also sees reads the query cache answered
+    /// (`event.cached()` is true; Rails' `sql.active_record` with `cached: true`). Plain
+    /// `on_statement` hooks never see those, so statement counters stay unchanged.
+    pub fn on_statement_with_cached<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_with_cached(Arc::new(hook));
+    }
+
+    /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
+    /// the model and the number of rows instantiated (D235).
+    pub fn on_instantiation<F>(&self, hook: F)
+    where
+        F: Fn(&InstantiationEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_instantiation(Arc::new(hook));
+    }
+
     /// Feed `registry` every statement this pool runs; the registry keeps those it is
     /// collecting (see [`ExplainRegistry`]).
     pub fn collect_explainable(&self, registry: &Arc<ExplainRegistry>) {
@@ -927,6 +1124,13 @@ impl Db {
         self.inner.hooks.set_deprecation_config(config);
     }
 
+    /// `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
+    /// fails with `Error::Configuration` instead of dropping the order with a warning. A
+    /// walk's own `error_on_ignore(..)` wins. Off by default.
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.inner.hooks.set_error_on_ignored_order(on);
+    }
+
     /// The current `deprecated_associations_options`.
     #[must_use]
     pub fn deprecated_associations(&self) -> DeprecatedAssociations {
@@ -948,6 +1152,12 @@ impl Db {
     #[must_use]
     pub fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
+    }
+
+    /// Replace the pool's verifiers (see [`ConnectOptions::message_verifiers`]); every handle,
+    /// connection and transaction of this pool sees them.
+    pub fn set_message_verifiers(&self, verifiers: MessageVerifiers) {
+        self.inner.hooks.set_verifiers(verifiers);
     }
 
     /// A read-only executor: the replica pool when `replica_url` was given, the
@@ -1032,6 +1242,7 @@ impl Db {
 
     pub(crate) async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
         let inner = &self.inner;
+        let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
@@ -1052,6 +1263,7 @@ impl Db {
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
+                pool: self.clone(),
                 open: TxOpen {
                     hooks: inner.hooks.clone(),
                     context: self.query_context.clone(),
@@ -1168,7 +1380,9 @@ impl Db {
         let statement = Statement {
             reports: Vec::new(),
             skip_cache: false,
+            asynchronous: false,
             internal: false,
+            label: None,
             sql: "SELECT 1".into(),
             binds: Vec::new(),
         };
@@ -1180,6 +1394,24 @@ impl Db {
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
+    }
+
+    /// The statements this pool has sent, least recently used first (Rails'
+    /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
+    /// query-log comment included; the registry holds at most `statement_cache_capacity`.
+    #[must_use]
+    pub fn prepared_statements(&self) -> Vec<String> {
+        self.inner.hooks.prepared()
+    }
+
+    /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
+    /// in the driver's cache of each idle connection.
+    pub async fn clear_statement_cache(&self) {
+        self.inner.hooks.clear_prepared();
+        self.inner.pool.clear_statements().await;
+        if let Some(replica) = &self.inner.replica {
+            replica.clear_statements().await;
+        }
     }
 
     /// Pool counters.
@@ -1209,6 +1441,9 @@ impl Executor for Db {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.inner.hooks.report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.hooks.instantiated(model, count);
+    }
     fn __target_verified(&self, key: &str) -> bool {
         self.inner.hooks.target_verified(key)
     }
@@ -1236,7 +1471,28 @@ impl Executor for Db {
             self.inner.hooks.report(&statement.reports)?;
             self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            if traced.is_some() {
+                // A listener is attached: acquire first, so the event carries `lock_wait`.
+                return match self.inner.pool.fetch_waited(statement).await {
+                    Ok((rows, waited)) => instrument::fetched(
+                        traced.map(|pending| pending.with_lock_wait(waited)),
+                        Ok(rows),
+                    ),
+                    Err(error) => instrument::fetched(traced, Err(error)),
+                };
+            }
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
+        }
+    }
+    fn __fetch_first(&self, mut statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move {
+            if self.default_isolation.is_some() {
+                return Ok(self.__fetch(statement).await?.into_iter().next());
+            }
+            self.inner.hooks.report(&statement.reports)?;
+            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            instrument::fetched_first(traced, self.inner.pool.fetch_first(statement).await)
         }
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -1280,6 +1536,9 @@ impl Executor for Replica {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.db.inner.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.db.inner.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.db.inner.hooks.target_verified(key)
@@ -1325,6 +1584,9 @@ impl Executor for Connection {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.hooks.target_verified(key)
@@ -1395,6 +1657,8 @@ pub(crate) struct TxCore {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
+    /// The pool this transaction came from: an `after_commit_in` hook writes on it (D395).
+    pool: Db,
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -1539,7 +1803,9 @@ fn bare(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        asynchronous: false,
         internal: false,
+        label: None,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -1620,8 +1886,21 @@ impl TxCore {
         }
     }
 
+    /// A transaction-control statement of ours (`SAVEPOINT`, `ROLLBACK TO`, `BEGIN`), with the
+    /// query-log comment when logs are on. The driver's own `COMMIT` / `ROLLBACK` text is
+    /// sqlx's and stays bare.
+    fn control(&self, sql: String) -> Statement {
+        let mut statement = bare(sql);
+        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
+        statement
+    }
+
     async fn traced_execute(&self, tx: &mut driver::Tx, statement: Statement) -> Result<u64> {
-        let traced = self.open.hooks.start(&statement, self.dialect);
+        let traced = self
+            .open
+            .hooks
+            .start(&statement, self.dialect)
+            .map(|p| p.in_transaction(self.events.current()));
         instrument::executed(traced, tx.execute(statement).await)
     }
 
@@ -1633,7 +1912,11 @@ impl TxCore {
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
         self.open.hooks.tag(&mut statement, self.open.context.as_deref());
-        let traced = self.open.hooks.start(&statement, self.dialect);
+        let traced = self
+            .open
+            .hooks
+            .start(&statement, self.dialect)
+            .map(|p| p.in_transaction(self.events.current()));
         instrument::fetched(traced, tx.fetch(statement).await)
     }
 
@@ -1675,11 +1958,10 @@ impl TxCore {
     /// every open block that needs one, outermost first.
     async fn materialize(&self, tx: &mut driver::Tx) -> Result<()> {
         if tx.is_pending() {
-            let traced = self
-                .open
-                .hooks
-                .start_control(&self.plan.sql, self.dialect);
-            instrument::opened(traced, tx.materialize(self.plan.sql.clone()).await)?;
+            // The `BEGIN` carries the query-log comment, as Rails comments it (D250).
+            let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
+            let traced = self.open.hooks.start_control(&begin, self.dialect);
+            instrument::opened(traced, tx.materialize(begin).await)?;
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -1694,7 +1976,7 @@ impl TxCore {
             let Some(name) = next else {
                 return Ok(());
             };
-            self.traced_execute(tx, bare(format!("SAVEPOINT {name}")))
+            self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))
                 .await?;
             if let Some(block) = lock(&self.blocks).stack.iter_mut().find(|b| b.name == name) {
                 block.sent = true;
@@ -1781,7 +2063,7 @@ impl TxCore {
         match self.undo_plan(name, tx.is_pending()) {
             Undo::Nothing => Ok(()),
             Undo::To(sp) => {
-                self.traced_execute(&mut tx, bare(format!("ROLLBACK TO SAVEPOINT {sp}")))
+                self.traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
                     .await
                     .map(|_| ())
             }
@@ -1913,6 +2195,14 @@ impl Transaction<'_> {
         self.core.send_pending().await
     }
 
+    /// The connection of this transaction (Rails `connection.raw_connection` inside a
+    /// block): whatever the driver does next must see the transaction, so the `BEGIN` and
+    /// every `SAVEPOINT` go out first.
+    pub async fn raw_connection(&self) -> Result<RawConnection<'_, Self>> {
+        self.materialize().await?;
+        Ok(RawConnection { on: self })
+    }
+
     /// A savepoint block with options. Rails refuses an isolation level inside a
     /// transaction (`TransactionIsolationError`): `isolation(x)` is accepted only when `x` is
     /// the level this transaction already has, and then it is the plain block. Any other
@@ -1935,8 +2225,12 @@ impl Transaction<'_> {
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
-            on_commit: Some(Box::new(move || {
+            before_in: None,
+            after_in: None,
+            on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -1947,9 +2241,13 @@ impl Transaction<'_> {
     /// Run `f` after the transaction rolled back, or failed to commit.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: None,
-            on_rollback: Some(Box::new(move || {
+            on_rollback: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -1975,6 +2273,33 @@ impl Transaction<'_> {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
+        // A queued `touch_later` is a write: the transaction begins for it even though nothing
+        // else was sent (D262).
+        if !lock(&self.core.later).is_empty() {
+            let mut guard = self.core.tx.lock().await;
+            if guard.is_pending() {
+                self.core.materialize(&mut guard).await?;
+            }
+        }
+        // `before_commit_in` hooks write inside this transaction, once per row; what they
+        // queue does not run its own.
+        let mut hooked = Ok(());
+        {
+            let taken = std::mem::take(&mut *lock(&self.core.deferred));
+            let mut taken = Deferred::dedupe(taken);
+            let hooks: Vec<_> = taken
+                .iter_mut()
+                .filter_map(|d| d.before_in.take().map(|f| (d.op, f)))
+                .collect();
+            lock(&self.core.deferred).extend(taken);
+            for (op, f) in hooks {
+                if let Err(e) = f(op, &self).await {
+                    hooked = Err(e);
+                    break;
+                }
+            }
+            lock(&self.core.deferred).iter_mut().for_each(|d| d.before_in = None);
+        }
         let TxCore {
             tx,
             pending,
@@ -1984,6 +2309,7 @@ impl Transaction<'_> {
             open,
             events,
             dialect,
+            pool,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -1995,7 +2321,8 @@ impl Transaction<'_> {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let mut sent = Ok(());
+        deferred = Deferred::dedupe(deferred);
+        let mut sent = hooked;
         let queued = if tx.is_pending() { Vec::new() } else { queued };
         for sql in queued {
             let statement = bare(sql);
@@ -2055,13 +2382,25 @@ impl Transaction<'_> {
         match outcome {
             // The first `after_commit` error is the error of the commit; the
             // callbacks after it do not run (Rails: the raise unwinds the chain).
-            Ok(()) => deferred
-                .into_iter()
-                .try_for_each(Deferred::committed)
-                .and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
+            Ok(()) => {
+                let mut first = Ok(());
+                for mut d in deferred {
+                    let after = d.take_after_in();
+                    let done = d.committed();
+                    let done = match (done, after) {
+                        (Ok(()), Some((op, f))) => f(op, &pool).await,
+                        (done, _) => done,
+                    };
+                    if let Err(e) = done {
+                        first = Err(e);
+                        break;
+                    }
+                }
+                first.and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
                     Some(e) => Err(e),
                     None => Ok(()),
-                }),
+                })
+            }
             Err(error) => {
                 deferred.into_iter().for_each(|d| {
                     d.rolled_back().ok();
@@ -2121,13 +2460,29 @@ impl Transaction<'_> {
     }
 }
 
+/// The two kinds of open transaction an [`Executor`] can stand on.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum TxRef<'a> {
+    /// A transaction.
+    Tx(&'a Transaction<'a>),
+    /// A savepoint inside one.
+    Savepoint(&'a Savepoint<'a>),
+}
+
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        Some(TxRef::Tx(self))
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
     fn __in_transaction(&self) -> bool {
         true
+    }
+    fn __in_block(&self) -> bool {
+        !self.core.fixture.load(Ordering::Relaxed) || !lock(&self.core.blocks).stack.is_empty()
     }
     fn dialect(&self) -> Dialect {
         self.core.dialect
@@ -2137,6 +2492,9 @@ impl Executor for Transaction<'_> {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.core.open.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.core.open.hooks.target_verified(key)
@@ -2253,8 +2611,12 @@ impl Savepoint<'_> {
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
-            on_commit: Some(Box::new(move || {
+            before_in: None,
+            after_in: None,
+            on_commit: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -2265,9 +2627,13 @@ impl Savepoint<'_> {
     /// Run `f` when this savepoint, or the transaction around it, rolls back.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            identity: None,
+            op: crate::error::Op::Update,
             before_commit: None,
+            before_in: None,
+            after_in: None,
             on_commit: None,
-            on_rollback: Some(Box::new(move || {
+            on_rollback: Some(Box::new(move |_| {
                 f();
                 Ok(())
             })),
@@ -2331,6 +2697,62 @@ impl Savepoint<'_> {
     }
 }
 
+/// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+pub trait QueuesCommit {
+    /// Run `f` after the work of this block is committed (dropped on a rollback).
+    #[doc(hidden)]
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>);
+}
+
+impl QueuesCommit for Transaction<'_> {
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        self.after_commit(f);
+    }
+}
+
+impl QueuesCommit for Savepoint<'_> {
+    fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        self.after_commit(f);
+    }
+}
+
+/// Run `f` once every one of `blocks` has committed (Rails `ActiveRecord.after_all_transactions_commit`,
+/// which waits for the open transactions of every connection). The blocks are named, as there is no
+/// ambient connection to ask: they may belong to different [`Db`]s. A rollback of any of them drops `f`.
+pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommit], f: F) {
+    use std::sync::atomic::AtomicUsize;
+    let waiting = std::sync::Arc::new((
+        AtomicUsize::new(blocks.len()),
+        std::sync::Mutex::new(Some(f)),
+    ));
+    if blocks.is_empty() {
+        if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
+            f();
+        }
+        return;
+    }
+    for block in blocks {
+        let waiting = std::sync::Arc::clone(&waiting);
+        block.queue_after_commit(Box::new(move || {
+            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1 {
+                if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
+                    f();
+                }
+            }
+        }));
+    }
+}
+
 impl Drop for Savepoint<'_> {
     fn drop(&mut self) {
         if !self.open {
@@ -2371,10 +2793,16 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        Some(TxRef::Savepoint(self))
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
     fn __in_transaction(&self) -> bool {
+        true
+    }
+    fn __in_block(&self) -> bool {
         true
     }
     fn dialect(&self) -> Dialect {
@@ -2385,6 +2813,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.core.open.hooks.instantiated(model, count);
     }
     fn __target_verified(&self, key: &str) -> bool {
         self.core.open.hooks.target_verified(key)

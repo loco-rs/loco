@@ -303,8 +303,9 @@ area = "associations"
 ruby = "test_reset_counter_works_with_select_declared_on_association"
 class = "CounterCacheTest"
 kind = "test"
-status = "port"
-decision = "D165"
+status = "na(R17)"
+decision = "D401"
+tags = ["was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create"
@@ -336,8 +337,8 @@ ruby = "test_update_counters_in_a_polymorphic_relationship"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
 decision = "D165"
+tags = ["t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "counter_cache__test_removing_association_updates_counter"
@@ -447,8 +448,8 @@ ruby = "test_update_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters_with_touch_written_on"
@@ -458,8 +459,8 @@ ruby = "test_update_multiple_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_touch_written_on"
@@ -489,8 +490,8 @@ ruby = "test_increment_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_decrement_counters_with_touch_written_on"
@@ -500,8 +501,8 @@ ruby = "test_decrement_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_update_counters_with_touch_i_updated_at_written_on"
@@ -511,8 +512,8 @@ ruby = "test_update_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters_with_touch_i_updated_at_written_on"
@@ -522,8 +523,8 @@ ruby = "test_update_multiple_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_touch_i_updated_at_written_on"
@@ -553,8 +554,8 @@ ruby = "test_increment_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_decrement_counters_with_touch_i_updated_at_written_on"
@@ -564,8 +565,8 @@ ruby = "test_decrement_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
 status = "port"
-tags = ["t1e:was:port"]
 decision = "D165"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "counter_cache__test_counter_cache_column"

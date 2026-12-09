@@ -203,7 +203,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
             Prec::Atom
         }
-        Node::Bind(_) => Prec::Atom,
+        Node::Bind(_) | Node::NoRows => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
@@ -351,6 +351,17 @@ fn atom<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
     out.bind_owned(bind)?;
     Ok(())
+}
+
+/// The literal text of a bound integer or text value, for an `IN` list too long to bind.
+fn inline_literal(node: &Node) -> Option<String> {
+    match node {
+        Node::Bind(Bind::I16(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I32(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I64(n)) => Some(n.to_string()),
+        Node::Bind(Bind::Text(t)) => Some(format!("'{}'", t.replace('\'', "''"))),
+        _ => None,
+    }
 }
 
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
@@ -539,6 +550,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push(if *value { "TRUE" } else { "FALSE" });
             Ok(())
         }
+        Node::NoRows => {
+            out.push("(1=0)");
+            Ok(())
+        }
         // SQLite has no XOR operator: the bits of either side less the bits of both.
         Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
             let (lp, rp) = (prec::<D>(left), prec::<D>(right));
@@ -621,6 +636,30 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 // `x IN ()` is not SQL; an empty list matches nothing.
                 out.push(if *negated { "(1 = 1)" } else { "(1 = 0)" });
                 return Ok(());
+            }
+            // A statement past the driver's variable limit is written again with its lists as
+            // literals (D262): only integers and text, which have an exact literal form.
+            let inline: Option<Vec<String>> = out
+                .inline_lists()
+                .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
+                .flatten();
+            if let Some(literals) = inline {
+                return binary(
+                    out,
+                    if *negated { Op::NotIn } else { Op::In },
+                    (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+                    (Prec::Atom, |o: &mut S| {
+                        o.push_char('(');
+                        for (i, lit) in literals.iter().enumerate() {
+                            if i > 0 {
+                                o.push(", ");
+                            }
+                            o.push(lit);
+                        }
+                        o.push_char(')');
+                        Ok(())
+                    }),
+                );
             }
             // Legacy renders the list before the operand, so its error wins.
             let head = binary(

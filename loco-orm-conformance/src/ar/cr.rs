@@ -20,9 +20,9 @@ crate::ser_model!(CrAuthor);
 /// :order_id], counter_cache: true, touch: true`; `has_many :chapters, foreign_key:
 /// [:author_id, :book_id]`.
 #[model(table = "cpk_books", key = (author_id, id))]
-#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch)]
+#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch, autosave)]
 #[belongs_to(author: CrAuthor)]
-#[has_many(chapters: CrChapter, foreign_key = (author_id, book_id))]
+#[has_many(chapters: CrChapter, foreign_key = (author_id, book_id), nested)]
 pub struct CrBook {
     pub author_id: Id<CrAuthor>,
     pub id: i32,
@@ -35,7 +35,7 @@ crate::ser_model!(CrBook);
 
 /// `Cpk::Chapter`: keyed by `(author_id, id)`; `belongs_to :book, foreign_key: [:author_id,
 /// :book_id]`.
-#[model(table = "cpk_chapters", key = (author_id, id))]
+#[model(table = "cpk_chapters", key = (author_id, id), params)]
 #[belongs_to(book: CrBook, foreign_key = (author_id, book_id))]
 pub struct CrChapter {
     pub author_id: Id<CrAuthor>,
@@ -295,6 +295,18 @@ pub struct CrCpkComment {
     pub text: Option<String>,
 }
 crate::ser_model!(CrCpkComment);
+
+/// `Cpk::Comment` read through `belongs_to :commentable, polymorphic: true`: the target is the
+/// composite-keyed `Cpk::Post`, so the reference spreads over `(commentable_title,
+/// commentable_author)` next to `commentable_type` (D410 `id = (a, b)`).
+#[model(table = "cpk_comments")]
+pub struct CrCpkMorphComment {
+    pub id: Id<CrCpkMorphComment>,
+    #[morph_to(CrCpkPost = "Cpk::Post", id = (commentable_title, commentable_author))]
+    pub commentable: Option<CrCpkCommentable>,
+    pub text: Option<String>,
+}
+crate::ser_model!(CrCpkMorphComment);
 
 /// `Cpk::PostgresqlIdentityTable` (PostgreSQL only): keyed by `(another_id, id)`, `id` an identity.
 #[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]

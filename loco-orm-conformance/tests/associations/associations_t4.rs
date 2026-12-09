@@ -3,6 +3,7 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::{en, f1, o1, t3, t4};
+use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -383,11 +384,15 @@ async fn associations__has_many_through_associations__test_association_callback_
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_association_readonly_should_be_false() {
-    // `record.readonly?`: a row is plain data with no readonly state (SPEC §11).
-    if gap("readonly-records") {
-        return;
-    }
-    unreachable!("known gap: readonly-records");
+    // `readonly?` is the row's type: a through association is a plain `Post` unless the relation
+    // is declared `readonly` (which loads `Readonly<Post>`), so both reads answer `false`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = f1::Person::find(1, &tx).await.unwrap();
+    let first = michael.related(f1::Person::posts).first(&tx).await.unwrap();
+    check("L1103", &!first.is_some_and(|post| post.readonly_p()));
+    let all = michael.related(f1::Person::posts).all(&tx).await.unwrap();
+    check("L1104", &!all.first().is_some_and(ReadonlyP::readonly_p));
 }
 
 #[tokio::test]
@@ -407,24 +412,6 @@ async fn associations__has_many_through_associations__test_associate_new_by_buil
     let names = people_names(&thinking(&tx).await, &tx).await;
     check("L371", &names);
     check("L372", &names);
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
-    // the recorded value is the unloaded relation `post.people` with its SQL (`assert_includes post.people, person`), and the row builds then saves the child alone, reaching the owner through the inverse.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
-    // the recorded value is the unloaded relation with its SQL (`relation-unloaded-sql`), and the child is saved alone, reaching the owner through the inverse.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

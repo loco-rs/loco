@@ -1,0 +1,57 @@
+//! `ar::assoc::*` modules of layer 4 (D268). One `#[path]` line per `loco-orm-conformance/src/ar/assoc/<x>.rs`.
+
+pub use loco_orm_conformance_ar3::ar::assoc::*;
+
+/// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
+#[path = "../../../src/ar/assoc/b2.rs"]
+pub mod b2;
+
+#[path = "../../../src/ar/assoc/ck.rs"]
+pub mod ck;
+
+#[path = "../../../src/ar/assoc/e3.rs"]
+pub mod e3;
+
+#[path = "../../../src/ar/assoc/e4.rs"]
+pub mod e4;
+
+/// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
+#[path = "../../../src/ar/assoc/hb.rs"]
+pub mod hb;
+
+#[path = "../../../src/ar/assoc/k1.rs"]
+pub mod k1;
+
+/// Unit NQ (D264): association reads Rails guarantees in memory (`src/ar/assoc/nq.rs`).
+#[path = "../../../src/ar/assoc/nq.rs"]
+pub mod nq;
+
+#[path = "../../../src/ar/assoc/q6.rs"]
+pub mod q6;
+
+#[path = "../../../src/ar/assoc/w2.rs"]
+pub mod w2;
+
+/// Unit HY: models of the hygiene pass (`src/ar/assoc/hy.rs`).
+#[path = "../../../src/ar/assoc/hy.rs"]
+pub mod hy;
+
+/// Unit AG (D392): association write models (`src/ar/assoc/ag.rs`).
+#[path = "../../../src/ar/assoc/ag.rs"]
+pub mod ag;
+
+/// Unit SR (D393 addendum): models of the grouped second-level preload rows (`src/ar/assoc/sr.rs`).
+#[path = "../../../src/ar/assoc/sr.rs"]
+pub mod sr;
+
+/// Unit AG (D416): models whose hooks build children (`src/ar/assoc/bk.rs`).
+#[path = "../../../src/ar/assoc/bk.rs"]
+pub mod bk;
+
+/// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
+#[path = "../../../src/ar/assoc/cb.rs"]
+pub mod cb;
+
+/// Unit MG (D458): scopes that narrow the select list (`src/ar/assoc/mg.rs`).
+#[path = "../../../src/ar/assoc/mg.rs"]
+pub mod mg;

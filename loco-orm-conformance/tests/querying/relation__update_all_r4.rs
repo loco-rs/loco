@@ -1,11 +1,17 @@
 //! `relation/update_all_test.rb` (unit R4, D175): grouped `update_all`, `update_all` over joins
 //! written as Rails writes it (`UPDATE .. FROM`, a SET value may read a joined table).
 
+use loco_orm_conformance::ar::assoc::r1::Author;
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
+use loco_orm_conformance::fixtures;
+use loco_orm_conformance::oracle::{
+    check_instants, check_match, Dialect as OracleDialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &[
     "authors",
@@ -272,11 +278,6 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
 
 #[tokio::test]
 async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_target() {
-    // `developers.each` has no ORDER BY: Rails read SQLite in id order and PostgreSQL in heap order
-    // after the updates, so no one order matches both recorded traces.
-    if gap("engine-row-order") {
-        return;
-    }
     use loco_orm_conformance::fixtures::{companies, developers};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -308,9 +309,23 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
         .update_all(&tx)
         .await;
     check("L176", &updated.map(n));
-    // `developers.each`: no ORDER BY, so the rows come in the engine's order, as Rails read them.
-    for developer in developers().all(&tx).await.unwrap() {
-        check("L179", &developer.name);
+    // `developers.each` has no ORDER BY, so the engine decides the order: Rails read SQLite in id order
+    // and PostgreSQL in heap order after the updates (a different order on each trace). The three
+    // names are compared as a set: they are put in the order the recorded dialect gave them.
+    let mut names: Vec<Option<String>> = developers()
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|developer| developer.name)
+        .collect();
+    let recorded: [&str; 3] = match cx.dialect() {
+        OracleDialect::Sqlite => ["Goliath", "John", "Doe"],
+        _ => ["John", "Goliath", "Doe"],
+    };
+    names.sort_by_key(|name| recorded.iter().position(|r| Some(*r) == name.as_deref()));
+    for name in &names {
+        check("L179", name);
     }
 }
 
@@ -473,29 +488,58 @@ async fn relation__update_all__test_klass_level_touch_all() {
     }
 }
 
-// ---- rows loco-orm cannot express (GAPS-PP) ------------------------------------------------
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
-
-/// `Pet.joins("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id")`: a join written as SQL text.
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
-    if gap("raw-string-join") {
-        return;
-    }
-    unreachable!("known gap: raw-string-join");
-}
 
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
 /// kept in the key subselect.
 #[tokio::test]
 async fn relation__update_all__test_update_all_doesnt_ignore_order() {
-    if gap("update-all-order-no-limit") {
-        return;
-    }
-    unreachable!("known gap: update-all-order-no-limit");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_equal authors(:david).id + 1, authors(:mary).id`: the update below must collide.
+    let mary = Author::find(Id::new(fixtures::authors::MARY), &tx)
+        .await
+        .unwrap();
+    check("L490", mary.id.get());
+    // `Author.order("id DESC").update_all("id = id + 1")`. Rails' statement fails on a duplicate
+    // key and the test asserts the statement it sent: an UPDATE over a subselect that keeps the
+    // order. The statement text is not compared (the order and SET are written as typed
+    // expressions, not as the string Rails gets), only its shape.
+    let (_, sql) = capture(
+        Author::query()
+            .all_rows()
+            .order_by(Author::id.desc())
+            .change()
+            .rekey_with(loco_orm::__private::arithmetic(
+                Author::id,
+                loco_orm::__private::Arith::Add,
+                Id::<Author>::new(1),
+            ))
+            .update_all(&tx),
+    )
+    .await;
+    check_match(
+        "L502",
+        sql.only(),
+        r#"(?is)\AUPDATE .+ \(SELECT .* ORDER BY .* DESC\)\z"#,
+    );
+}
+
+/// `Cpk::Order.joins(:order_agreements).where(order_agreements: {signature: ..}).update_all(status:
+/// "shipped")`: the update joins back to the table by every key column.
+#[tokio::test]
+async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // The statement text is not compared: loco-orm's `update_all` also stamps `updated_at` and
+    // groups the key ties in parentheses (Rails' asserted value is the count, one row).
+    let updated = CrOrder::query()
+        .join(CrOrder::order_agreements)
+        .filter(CrOrderAgreement::signature.eq("def321"))
+        .change()
+        .status("shipped")
+        .update_all(&tx)
+        .await;
+    check("L479", &updated.map(n));
 }
 
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.
@@ -514,10 +558,106 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
     check("L219", &orders().exists(&tx).await);
     let updated = orders()
         .change()
-        .status(joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")))
+        .status(joined::<CrOrder, _>(coalesce(
+            CrOrderAgreement::signature,
+            "orphan",
+        )))
         .update_all(&tx)
         .await;
     check("L220", &updated.map(n));
-    let orphans = CrOrder::query().filter(CrOrder::status.eq("orphan")).count(&tx).await;
+    let orphans = CrOrder::query()
+        .filter(CrOrder::status.eq("orphan"))
+        .count(&tx)
+        .await;
     check("L221", &orphans);
+}
+
+async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
+    UpdateCallbackTopic::find(id, tx).await.unwrap()
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    UpdateCallbackTopic::query()
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
+        .update_each(&tx, |c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L329", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L331", &topic_by(&tx, t1.id).await.title);
+    check("L332", &topic_by(&tx, t2.id).await.title);
+    check("L334", &topic_by(&tx, t1.id).await.author_name);
+    check("L335", &topic_by(&tx, t2.id).await.author_name);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_with_ids_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
+    UpdateCallbackTopic::query()
+        .none()
+        .update_ids(&tx, [t1.id, t2.id], |_, c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L349", &topic_by(&tx, t1.id).await.title);
+    check("L350", &topic_by(&tx, t2.id).await.title);
+    check("L352", &topic_by(&tx, t1.id).await.author_name);
+    check("L353", &topic_by(&tx, t2.id).await.author_name);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_bang_on_relation() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let t1 = UpdateCallbackTopic::new()
+        .title("arel")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = UpdateCallbackTopic::new()
+        .title("activerecord")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t3 = UpdateCallbackTopic::new()
+        .title("ar")
+        .create(&tx)
+        .await
+        .unwrap();
+    UpdateCallbackTopic::query()
+        .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
+        .update_each(&tx, |c| c.title("adequaterecord"))
+        .await
+        .unwrap();
+    check("L370", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    check("L372", &topic_by(&tx, t1.id).await.title);
+    check("L373", &topic_by(&tx, t2.id).await.title);
+    check("L374", &topic_by(&tx, t3.id).await.title);
+    check("L376", &topic_by(&tx, t1.id).await.author_name);
+    check("L377", &topic_by(&tx, t2.id).await.author_name);
+    check("L378", &topic_by(&tx, t3.id).await.author_name);
 }

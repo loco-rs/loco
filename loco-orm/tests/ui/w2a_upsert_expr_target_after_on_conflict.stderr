@@ -1,0 +1,13 @@
+error[E0599]: no method named `on_conflict_expr` found for struct `UpsertOn<M, S, R>` in the current scope
+  --> tests/ui/w2a_upsert_expr_target_after_on_conflict.rs:13:10
+   |
+11 |       let _ = Book::upsert(Book::new().isbn("1"))
+   |               -----------------------------------
+   |               |
+   |  _____________method `on_conflict_expr` is available on `Upsert<Book, Single>`
+   | |
+12 | |         .on_conflict(Book::isbn)
+13 | |         .on_conflict_expr(lower(Book::isbn));
+   | |         -^^^^^^^^^^^^^^^^ method not found in `UpsertOn<Book, loco_orm::upsert::Pending, Single>`
+   | |_________|
+   |

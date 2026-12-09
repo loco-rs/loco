@@ -84,22 +84,19 @@ fn id<T: loco_orm::Model>(n: i64) -> Id<T> {
 
 #[tokio::test]
 async fn associations__join_model__test_has_many() {
-    // `assert_includes relation, record` records the relation's SQL text and one `SELECT 1 AS
-    // "one" .. LIMIT 1` probe; loco-orm's `exists` sends `SELECT 1` (no closed equivalence).
-    if gap("exists-probe-alias") {
-        return;
-    }
+    // `assert_includes relation, record` on an unloaded relation records the relation's SQL text
+    // (not comparable, so no value key) and sends the two fixture reads, then one `SELECT 1 AS one
+    // .. LIMIT` probe with the key bound: `contains` (Rails `include?`), compared as SQL.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
-    let general = Category::find(GENERAL_CATEGORY, &tx).await.unwrap();
-    let found = david
-        .related(Author::categories)
-        .filter(Category::id.eq(general.id))
-        .exists(&tx)
-        .await
-        .unwrap();
-    same(found, true);
+    let (found, sql) = capture(async {
+        let david = Author::find(DAVID, &tx).await?;
+        let general = Category::find(GENERAL_CATEGORY, &tx).await?;
+        david.related(Author::categories).contains(general.id, &tx).await
+    })
+    .await;
+    same(found.unwrap(), true);
+    check_sql("L29", &sql);
 }
 
 #[tokio::test]
@@ -241,15 +238,6 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
         .unwrap()
         .unwrap();
     no_queries!("L86", tag.tagging());
-}
-
-#[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins(
-) {
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
 }
 
 #[tokio::test]
@@ -425,10 +413,20 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
 }
 #[tokio::test]
 async fn associations__join_model__test_has_many_with_piggyback() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
+    // A through relation's scope holds only the target, so the join is spelled out from `Author`.
+    let rows = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(Id::new(3)))
+        .select((Author::id, Categorization::post_id))
+        .order_by(Author::id)
+        .limit(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L235", &rows.first().and_then(|(_, post)| post.map(|id| id.to_string())));
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -808,13 +806,6 @@ async fn associations__join_model__test_self_referential_has_many_through() {
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_self_referential_has_many_through() {
-    // Rails' PostgreSQL recording took the sequence's next value after an earlier run (id 5).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-sequence-id",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let new_author = Author::new().name("Bob").create(&tx).await.unwrap();
@@ -882,10 +873,7 @@ async fn associations__join_model__test_has_many_through_uses_correct_attributes
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_join_table_with_no_id() {
-    // Rails inserts into a keyless table with no RETURNING; loco-orm answers the stored row.
-    if gap("keyless-insert-returning") {
-        return;
-    }
+    // Rails inserts into a keyless table with no RETURNING and reads nothing back: `insert`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(async {
@@ -894,7 +882,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
         Edge::new()
             .source_id(v1.id)
             .sink_id(v5.id)
-            .create(&tx)
+            .insert(&tx)
             .await
             .unwrap();
     })
@@ -1110,7 +1098,7 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
 
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    use crate::common::{gap, relation};
+    use crate::common::relation;
     use loco_orm_conformance::ar::assoc::t3::{
         Author, Category, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
     };
@@ -1287,4 +1275,33 @@ mod sti {
             .unwrap();
         check("L106", &tagging.ser()["attributes"]["taggable_type"]);
     }
+}
+
+/// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__join_model__test_create_through_has_many_with_piggyback() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails: `category.authors_with_select.create(name: "Ernie")`. That through-create write path is
+    // NOT exercised here: the author and the join row are created by hand (GAPS-PP `partial-select`
+    // MS r6 note); what is ported is the read-back through the select with `categorizations.post_id`.
+    let category = Category::find(3, &tx).await.unwrap();
+    let ernie = Author::new().name("Ernie").create(&tx).await.unwrap();
+    Categorization::new()
+        .category_id(category.id)
+        .author_id(ernie.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // Reading it back through the select that carries `categorizations.post_id`.
+    let ids = Author::query()
+        .join(Author::categorizations)
+        .filter(Categorization::category_id.eq(category.id))
+        .select((Author::id, Categorization::post_id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let found = ids.iter().find(|(id, _)| *id == ernie.id);
+    same(found.map(|(id, _)| *id), Some(ernie.id));
+    check("L241", &found.is_some());
 }

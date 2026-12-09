@@ -280,7 +280,7 @@ fn merge_none_empties() {
     snap(
         "merge_none",
         |d| query.clone().to_sql(d),
-        &format!("{HEAD} WHERE FALSE"),
-        &format!("{HEAD} WHERE FALSE"),
+        &format!("{HEAD} WHERE (1=0)"),
+        &format!("{HEAD} WHERE (1=0)"),
     );
 }

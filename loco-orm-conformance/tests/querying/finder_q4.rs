@@ -483,46 +483,6 @@ async fn finder__test_find_on_hash_conditions_with_open_ended_range() {
 }
 
 #[tokio::test]
-async fn finder__test_find_on_multiple_hash_conditions() {
-    // The recorded row is a whole `Topic` (serialized `content`, see GAPS-PP `serialized-attribute`).
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    let q = |title: &str, approved: bool| {
-        Topic::filter(Topic::author_name.eq("David"))
-            .filter(Topic::title.eq(title))
-            .filter(Topic::replies_count.eq(1))
-            .filter(Topic::approved.eq(approved))
-    };
-    let found = q("The First Topic", false).find(1, &tx).await;
-    check("L1463", &found.map(|t| t.id));
-    check_err("L1464", &q("The First Topic", true).find(1, &tx).await);
-    check_err("L1465", &q("HHC", false).find(1, &tx).await);
-}
-
-#[tokio::test]
-async fn finder__test_find_on_hash_conditions() {
-    // The recorded row is a whole `Topic` (serialized `content`, see GAPS-PP `serialized-attribute`).
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    let found = Topic::filter(Topic::approved.eq(false)).find(1, &tx).await;
-    check("L1380", &found.map(|t| t.id));
-    check_err(
-        "L1381",
-        &Topic::filter(Topic::approved.eq(true)).find(1, &tx).await,
-    );
-}
-
-#[tokio::test]
 async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
@@ -585,7 +545,7 @@ async fn finder__test_find_one_message_on_primary_key() {
     let missing = loco_orm_conformance::models::Car::find(Id::new(0), &tx).await;
     check_err("L1906", &missing);
     let model = match &missing {
-        Err(Error::NotFound { model }) => *model,
+        Err(Error::NotFound { model, .. }) => *model,
         _ => "",
     };
     check("L1911", &model);

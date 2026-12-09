@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/quoting_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "quoting__test_quoted_true"
@@ -11,7 +11,9 @@ area = "misc"
 ruby = "test_quoted_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_false"
@@ -20,7 +22,9 @@ area = "misc"
 ruby = "test_quoted_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_column_name"
@@ -29,7 +33,8 @@ area = "misc"
 ruby = "test_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_table_name"
@@ -38,7 +43,8 @@ area = "misc"
 ruby = "test_quote_table_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_table_name_calls_quote_column_name"
@@ -47,7 +53,8 @@ area = "misc"
 ruby = "test_quote_table_name_calls_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_string"
@@ -56,7 +63,9 @@ area = "misc"
 ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_date"
@@ -65,7 +74,8 @@ area = "misc"
 ruby = "test_quoted_date"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_timestamp_utc"
@@ -74,7 +84,8 @@ area = "misc"
 ruby = "test_quoted_timestamp_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_timestamp_local"
@@ -83,7 +94,9 @@ area = "misc"
 ruby = "test_quoted_timestamp_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_time_utc"
@@ -92,7 +105,8 @@ area = "misc"
 ruby = "test_quoted_time_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_time_local"
@@ -101,7 +115,9 @@ area = "misc"
 ruby = "test_quoted_time_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_time_dst_utc"
@@ -110,7 +126,8 @@ area = "misc"
 ruby = "test_quoted_time_dst_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_time_dst_local"
@@ -119,7 +136,9 @@ area = "misc"
 ruby = "test_quoted_time_dst_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "quoting__test_quoted_datetime_utc"
@@ -128,7 +147,8 @@ area = "misc"
 ruby = "test_quoted_datetime_utc"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoted_datetime_local"
@@ -137,7 +157,8 @@ area = "misc"
 ruby = "test_quoted_datetime_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_nil"
@@ -146,7 +167,8 @@ area = "misc"
 ruby = "test_quote_nil"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_true"
@@ -155,7 +177,9 @@ area = "misc"
 ruby = "test_quote_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_false"
@@ -164,7 +188,9 @@ area = "misc"
 ruby = "test_quote_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_float"
@@ -173,7 +199,8 @@ area = "misc"
 ruby = "test_quote_float"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_integer"
@@ -182,7 +209,8 @@ area = "misc"
 ruby = "test_quote_integer"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_bignum"
@@ -191,7 +219,8 @@ area = "misc"
 ruby = "test_quote_bignum"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D404"
 
 [[test]]
 id = "quoting__test_quote_bigdecimal"
@@ -200,7 +229,8 @@ area = "misc"
 ruby = "test_quote_bigdecimal"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D404"
 
 [[test]]
 id = "quoting__test_dates_and_times"
@@ -209,7 +239,8 @@ area = "misc"
 ruby = "test_dates_and_times"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quoting_classes"
@@ -218,7 +249,8 @@ area = "misc"
 ruby = "test_quoting_classes"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_object_instance"
@@ -227,7 +259,8 @@ area = "misc"
 ruby = "test_quote_object_instance"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_string_no_column"
@@ -236,7 +269,9 @@ area = "misc"
 ruby = "test_quote_string_no_column"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+tags = ["spec-gap:12.35", "spec:12.35"]
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_as_mb_chars_no_column"
@@ -245,7 +280,8 @@ area = "misc"
 ruby = "test_quote_as_mb_chars_no_column"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_duration"
@@ -254,7 +290,8 @@ area = "misc"
 ruby = "test_quote_duration"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_symbol"
@@ -263,7 +300,8 @@ area = "misc"
 ruby = "test_type_cast_symbol"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_date"
@@ -272,7 +310,8 @@ area = "misc"
 ruby = "test_type_cast_date"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_time"
@@ -281,7 +320,8 @@ area = "misc"
 ruby = "test_type_cast_time"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_numeric"
@@ -290,7 +330,8 @@ area = "misc"
 ruby = "test_type_cast_numeric"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_nil"
@@ -299,7 +340,8 @@ area = "misc"
 ruby = "test_type_cast_nil"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_unknown_should_raise_error"
@@ -308,7 +350,8 @@ area = "misc"
 ruby = "test_type_cast_unknown_should_raise_error"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_duration_should_raise_error"
@@ -317,7 +360,8 @@ area = "misc"
 ruby = "test_type_cast_duration_should_raise_error"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_quote_returns_frozen_string"
@@ -326,7 +370,8 @@ area = "misc"
 ruby = "test_quote_returns_frozen_string"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"
 
 [[test]]
 id = "quoting__test_type_cast_returns_frozen_value"
@@ -335,4 +380,5 @@ area = "misc"
 ruby = "test_type_cast_returns_frozen_value"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D255"

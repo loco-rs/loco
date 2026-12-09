@@ -45,7 +45,7 @@ ruby = "test_validates_size_of_respects_records_marked_for_destruction"
 class = "LengthValidationTest"
 kind = "def"
 status = "port"
-decision = "D221"
+decision = "D276"
 tags = ["va:was:deferred(nested-validate)", "was:na(R18)"]
 
 [[test]]
@@ -57,4 +57,3 @@ class = "LengthValidationTest"
 kind = "def"
 status = "port"
 tags = ["was:na(R11)"]
-

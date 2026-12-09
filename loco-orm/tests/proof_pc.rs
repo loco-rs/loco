@@ -216,7 +216,7 @@ async fn a_dangling_reference_is_reported() -> Result<()> {
     assert_eq!(Note::count(&db).await?, 4);
     let outcome = Note::query().with(Note::subject).all(&db).await;
     assert!(
-        matches!(outcome, Err(Error::NotFound { model: "Photo" })),
+        matches!(outcome, Err(Error::NotFound { model: "Photo", .. })),
         "got {outcome:?}"
     );
     Ok(())

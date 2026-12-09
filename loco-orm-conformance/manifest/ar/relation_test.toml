@@ -372,8 +372,7 @@ area = "querying"
 ruby = "test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_strings"
@@ -382,8 +381,9 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)"]
+status = "na(R05)"
+decision = "D454"
+tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)", "was:na(R03)"]
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"
@@ -482,7 +482,8 @@ area = "querying"
 ruby = "test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(optimizer-hints)"
+status = "port"
+decision = "D240"
 tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]
@@ -492,7 +493,8 @@ area = "querying"
 ruby = "test_does_not_duplicate_optimizer_hints_on_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(optimizer-hints)"
+status = "port"
+decision = "D240"
 tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]
@@ -503,6 +505,7 @@ ruby = "test_update_all_goes_through_normal_type_casting"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "port"
+decision = "D396"
 tags = ["t1e:was:port"]
 
 [[test]]

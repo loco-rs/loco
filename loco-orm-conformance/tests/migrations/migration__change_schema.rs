@@ -5,6 +5,7 @@
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
 use crate::migration__column_attributes::declared_type;
+use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
@@ -153,6 +154,84 @@ async fn migration__change_schema__test_create_table_with_not_null_column() {
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let r = m.execute("insert into testings (foo) values (NULL)").await;
     check_err("L48", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name_with_underscore(
+) {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.primary_key_prefix(PrimaryKeyPrefix::TableNameWithUnderscore);
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let names = m.catalog().column_names("testings").await;
+    check("L159", &names);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.primary_key_prefix(PrimaryKeyPrefix::TableName);
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let names = m.catalog().column_names("testings").await;
+    check("L169", &names);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_force_cascade_drops_dependent_objects() {
+    // Rails skips this on SQLite: "SQLite3 does not support DROP TABLE CASCADE syntax".
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("trains", |t| {
+            t.id();
+        });
+        s.create_table("wagons", |t| {
+            t.id();
+            t.references("train_id", "trains")
+                .null()
+                .foreign_key(false);
+        });
+        s.add_foreign_key_to("wagons", "trains");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    // A table a foreign key points at cannot be re-created with `force: true`.
+    let r = m
+        .apply(|s| {
+            s.create_table_force("trains", |t| {
+                t.id();
+            });
+        })
+        .await;
+    check_err("L522", &r);
+    m.apply(|s| {
+        s.create_table_force_cascade("trains", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force cascade: {e}"));
+    let keys: Vec<String> = crate::catx::foreign_keys(&mut m, "wagons")
+        .await
+        .iter()
+        .map(|k| k.to_table.clone())
+        .collect();
+    check("L528", &keys);
 }
 
 #[tokio::test]
@@ -837,6 +916,15 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
 /// The `names` the catalog has no table for: what `assert_nothing_raised { drop_table(..,
 /// if_exists: true) }` records on SQLite (the names it was given); PostgreSQL records an
 /// opaque `PG::Result`.
+/// `assert_nothing_raised { .. }`: SQLite's recorded value is the block's own result, PostgreSQL's is `true`.
+fn check_if_pg(key: &str, m: &mut Mig, value: Vec<serde_json::Value>) {
+    if m.dialect() == loco_orm_conformance::oracle::Dialect::Postgres {
+        check(key, &!value.is_empty());
+    } else {
+        check(key, &value);
+    }
+}
+
 async fn absent(m: &mut Mig, names: &[&str]) -> Vec<serde_json::Value> {
     let mut out = Vec::new();
     for name in names {
@@ -892,7 +980,9 @@ async fn migration__change_schema__test_drop_table_if_exists_nothing_raised() {
     m.apply(|s| s.drop_table_if_exists("nonexistent"))
         .await
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
-    check("L481", &absent(&mut m, &["nonexistent"]).await);
+    // SQLite records the block's value (the dropped name); PostgreSQL's is `true`.
+    let gone = absent(&mut m, &["nonexistent"]).await;
+    check_if_pg("L481", &mut m, gone);
 }
 
 #[tokio::test]
@@ -901,8 +991,6 @@ async fn migration__change_schema__test_drop_tables_if_exists_nothing_raised() {
     m.apply(|s| s.drop_tables_if_exists(["nonexistent", "nonexistent_sobrinho"]))
         .await
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
-    check(
-        "L485",
-        &absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await,
-    );
+    let gone = absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await;
+    check_if_pg("L485", &mut m, gone);
 }

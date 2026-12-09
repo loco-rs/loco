@@ -39,9 +39,9 @@ area = "associations"
 ruby = "test_loading_the_association_target_should_keep_child_records_marked_for_destruction"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)", "was:port"]
 
 [[test]]
 id = "associations__test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction"
@@ -140,8 +140,8 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
+status = "na(R09)"
+decision = "D407"
 tags = ["was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]
@@ -151,8 +151,8 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
+status = "na(R09)"
+decision = "D407"
 tags = ["was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]
@@ -246,8 +246,8 @@ area = "associations"
 ruby = "test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__test_model_with_composite_query_constraints_has_many_association_sql"
@@ -339,9 +339,9 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["t1e:was:port", "h3:was:deferred(association-writers)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["t1e:was:port", "h3:was:deferred(association-writers)", "was:port"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
@@ -350,8 +350,8 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
@@ -360,8 +360,8 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__test_assign_belongs_to_cpk_model_by_id_attribute"
@@ -550,7 +550,7 @@ ruby = "test_save_on_parent_saves_children"
 class = "AssociationProxyTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D416"
 tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
@@ -1090,7 +1090,7 @@ ruby = "test_preload_with_some_records_already_loaded"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D207"
+decision = "D431"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1177,9 +1177,9 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(collection-proxy)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "associations__test_preload_wont_set_the_wrong_target"
@@ -1188,7 +1188,9 @@ area = "associations"
 ruby = "test_preload_wont_set_the_wrong_target"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:typed-pool"]
 
 [[test]]
 id = "associations__test_preload_has_many_association_with_composite_foreign_key"
@@ -1217,9 +1219,9 @@ area = "associations"
 ruby = "test_preload_loaded_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R01)", "t1e:was:port", "h3:was:deferred(collection-proxy)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.6"]
 
 [[test]]
 id = "associations__test_preload_has_many_through_association_with_composite_query_constraints"
@@ -1267,9 +1269,9 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_with_composite_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(collection-proxy)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "associations__test_preload_keeps_built_has_many_records_after_query"

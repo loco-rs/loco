@@ -32,6 +32,31 @@ impl Ser for LastRead {
     }
 }
 
+/// `Book.status` (`book.rb`: `enum :status, [:proposed, :written, :published]`).
+#[db_enum(int)]
+pub enum BookStatus {
+    Proposed = 0,
+    Written = 1,
+    Published = 2,
+}
+
+impl BookStatus {
+    /// The Rails name of the value.
+    pub fn name(self) -> &'static str {
+        match self {
+            BookStatus::Proposed => "proposed",
+            BookStatus::Written => "written",
+            BookStatus::Published => "published",
+        }
+    }
+}
+
+impl Ser for BookStatus {
+    fn ser(&self) -> Value {
+        json!(self.name())
+    }
+}
+
 /// `Company.status` (`company.rb`: `enum :status, [:active, :suspended]`).
 #[db_enum(int)]
 pub enum CompanyStatus {
@@ -105,6 +130,19 @@ const NAMES: &[(&str, &str, &[(i64, &str)])] = &[
     ("comments", "label", &[(0, "default"), (1, "child")]),
     ("companies", "status", &[(0, "active"), (1, "suspended")]),
 ];
+
+/// `enum :col, { label: nil }`: the label Rails prints for a NULL column (`book.rb`:
+/// `last_read` has `forgotten: nil`).
+const NULL_LABELS: &[(&str, &str, &str)] = &[("books", "last_read", "forgotten")];
+
+/// The label Rails prints for a NULL in `table.column`, when that enum has a label for NULL.
+#[must_use]
+pub fn null_label(table: &str, column: &str) -> Option<&'static str> {
+    NULL_LABELS
+        .iter()
+        .find(|(t, c, _)| *t == table && *c == column)
+        .map(|(_, _, label)| *label)
+}
 
 /// The Rails name of the integer stored in `table.column`, when that column is an enum.
 #[must_use]

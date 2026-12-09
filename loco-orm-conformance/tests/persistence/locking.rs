@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_instants, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -388,8 +388,8 @@ async fn locking__test_lock_does_not_raise_when_the_object_is_not_dirty() {
 
 use loco_orm::raw;
 use loco_orm_conformance::ar::lt::{
-    LtCar, LtCountedPerson, LtDependentPerson, LtLegacyThing, LtReference, LtStringKey, LtWheel,
-    LtWheelWheelable,
+    LtCar, LtCountedPerson, LtCtCar, LtCtWheel, LtCtWheelable, LtDependentPerson, LtLegacyThing,
+    LtReference, LtStringKey, LtWheel, LtWheelWheelable,
 };
 use loco_orm_conformance::fixtures::{references, string_key_objects};
 
@@ -718,17 +718,17 @@ async fn locking__test_with_lock_locks_with_no_args() {
     check_match("L812", &sql.statements.join("\n"), r"(?i)LIMIT \$?\d+ FOR UPDATE");
 }
 
-/// `Frog`'s `after_save { with_lock { } }`: a hook receives a generic `Executor`, and a row lock
-/// needs a `Lockable` one (`Db`, `Transaction`, `Savepoint`), so the hook cannot name
-/// `for_update` (`GAPS-PP.md`, `lock-in-hook`).
+/// `Frog`'s `after_save { with_lock { } }`: `Callbacks::after_write_in` hands the hook a
+/// `Lockable` executor, so it re-reads the stored row `FOR UPDATE` (`assert_nothing_raised`).
 #[tokio::test]
 async fn locking__test_locking_in_after_save_callback() {
-    if known_gap(OracleDialect::Sqlite, "lock-in-hook")
-        || known_gap(OracleDialect::Postgres, "lock-in-hook")
-    {
-        return;
-    }
-    unreachable!("known gap: lock-in-hook");
+    use loco_orm_conformance::ar::be::BeFrog;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let frog = BeFrog::new().name(Some("Old Frog".into())).create(&tx).await.unwrap();
+    let saved = frog.change().name(Some("New Frog".into())).update(&tx).await;
+    // `assert_nothing_raised`: neither save raised.
+    check("L750", &saved.is_ok());
 }
 
 /// PostgreSQL only (Rails skips an in-memory database): one transaction reads a row and waits
@@ -779,17 +779,111 @@ async fn locking__test_no_locks_no_wait() {
 }
 
 /// `Wheel`'s `belongs_to :wheelable, polymorphic: true, counter_cache: true, touch:
-/// :wheels_owned_at` keeps the car's `wheels_count`, lock and a named touch column in step;
-/// `touch` is a flag on `belongs_to` and `#[morph_to]`: there is no named touch column
-/// (`GAPS-PP.md`, `touch-named-column`; `counter_cache` on a morph is built, D197).
+/// :wheels_owned_at` keeps the car's `wheels_count`, lock and a named touch column in step:
+/// a relation with `touch` and `counter_cache` sends ONE `UPDATE` for counter, stamps and lock
+/// (`counter-touch-merge`, D262); an update that moves no counter touches alone.
 #[tokio::test]
 async fn locking__test_counter_cache_with_touch_and_lock_version() {
-    if known_gap(OracleDialect::Sqlite, "touch-named-column")
-        || known_gap(OracleDialect::Postgres, "touch-named-column")
-    {
-        return;
-    }
-    unreachable!("known gap: touch-named-column");
+    let cx = Cx::travelling(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = LtCtCar::new().create(&tx).await.unwrap();
+    check("L516", &car.wheels_count);
+    check("L517", &car.lock_version);
+
+    // The `assert_operator` rows compare instants Rails read from its clock (volatile in the
+    // trace): `check_instants` holds them to Rails' relation (each stamp is later than the earlier
+    // one) and reverses it under `ORACLE_PERTURB`.
+    let (updated, owned) = (car.updated_at, car.wheels_owned_at);
+    cx.travel(chrono::Duration::seconds(1));
+    let (car, sql) = capture(async {
+        LtCtWheel::new()
+            .wheelable(Some(LtCtWheelable::from(car.id)))
+            .create(&tx)
+            .await?;
+        car.reload(&tx).await
+    })
+    .await;
+    let car = car.unwrap();
+    check_sql("L525", &sql);
+    check("L525", &car.wheels_count);
+    check("L526", &car.lock_version);
+    check_instants("L527", Instants::Before, updated, car.updated_at);
+    check_instants(
+        "L528",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
+
+    // `car.wheels.first.update(size: 42)`: the key does not move, so the touch runs alone.
+    let (updated, owned) = (car.updated_at, car.wheels_owned_at);
+    cx.travel(chrono::Duration::seconds(2));
+    let (car, sql) = capture(async {
+        let wheel = car
+            .assoc(LtCtCar::wheels)
+            .load(&tx)
+            .await?
+            .into_vec()
+            .remove(0);
+        wheel.change().size(Some(42)).update(&tx).await?;
+        car.reload(&tx).await
+    })
+    .await;
+    let car = car.unwrap();
+    check_sql("L536", &sql);
+    check("L536", &car.wheels_count);
+    check("L537", &car.lock_version);
+    check_instants("L538", Instants::Before, updated, car.updated_at);
+    check_instants(
+        "L539",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
+
+    // `car.wheels.first.destroy!`: counter, stamps and lock in one `UPDATE`.
+    let (updated, owned) = (car.updated_at, car.wheels_owned_at);
+    cx.travel(chrono::Duration::seconds(3));
+    let (car, sql) = capture(async {
+        let wheel = car
+            .assoc(LtCtCar::wheels)
+            .load(&tx)
+            .await?
+            .into_vec()
+            .remove(0);
+        wheel.delete(&tx).await?;
+        car.reload(&tx).await
+    })
+    .await;
+    let car = car.unwrap();
+    check_sql("L547", &sql);
+    check("L547", &car.wheels_count);
+    check("L548", &car.lock_version);
+    check_instants("L549", Instants::Before, updated, car.updated_at);
+    check_instants(
+        "L550",
+        Instants::Before,
+        owned.unwrap(),
+        car.wheels_owned_at.unwrap(),
+    );
+
+    // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves.
+    let spare = LtCtWheel::new().create(&tx).await.unwrap();
+    let (car, sql) = capture(async {
+        car.assoc(LtCtCar::wheels).push(&spare, &tx).await?;
+        car.reload(&tx).await
+    })
+    .await;
+    let car = car.unwrap();
+    check_sql("L553", &sql);
+    check("L553", &car.wheels_count);
+    check("L554", &car.lock_version);
+    // `assert_nothing_raised { car.update(name: "herbie") }`: the lock the car holds is current.
+    car.change()
+        .name(Some("herbie".into()))
+        .update(&tx)
+        .await
+        .unwrap();
 }
 
 /// `person.with_lock(isolation: :read_uncommitted) { .. }`: `Db::with_lock` begins the

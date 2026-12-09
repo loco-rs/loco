@@ -16,6 +16,8 @@ mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
 mod batches;
 mod batches_g2;
+mod batches_bx;
+mod bx_from;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
@@ -25,12 +27,13 @@ mod calculations_q5;
 mod calculations_c3;
 mod calculations_fc;
 mod finder_fc;
+mod finder_ep;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
 mod excluding;
 /// `explain_test.rb`: 14 manifest rows, 11 `port`.
-mod explain {}
+mod explain;
 /// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
 mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
@@ -50,8 +53,9 @@ mod query_cache;
 mod query_logs;
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.
 mod relation;
+mod dy;
 /// `relation/and_test.rb`: 3 manifest rows, 1 `port`.
-mod relation__and {}
+mod relation__and;
 /// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.
 mod relation__delegation {}
 /// `relation/delete_all_test.rb`: 15 manifest rows, 12 `port`.
@@ -67,7 +71,7 @@ mod relation__mutation;
 /// `relation/or_test.rb`: 27 manifest rows, 16 `port`.
 mod relation__or;
 /// `relation/order_test.rb`: 4 manifest rows, 4 `port`.
-mod relation__order {}
+mod relation__order;
 /// `relation/predicate_builder_test.rb`: 6 manifest rows, 0 `port`.
 mod relation__predicate_builder {}
 /// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
@@ -99,7 +103,7 @@ mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
-mod sanitize {}
+mod sanitize;
 /// `scoping/default_scoping_test.rb`: 96 manifest rows, 1 `port`.
 mod scoping__default_scoping;
 /// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
@@ -112,7 +116,7 @@ mod ql;
 /// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
 mod table_metadata {}
 /// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
-mod unsafe_raw_sql {}
+mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
 /// Unit DS (D217): default-scope, `create_with` and `unscope` rows that wait on a framework limit.

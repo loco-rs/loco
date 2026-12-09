@@ -11,6 +11,8 @@
 -- to read both tables).
 CREATE TABLE "users" ("id" BIGINT PRIMARY KEY NOT NULL, "name" VARCHAR(255), "bool" BOOLEAN, "created_at" DATE, "karma" BIGINT, "income" DECIMAL(10, 2), "first_name" VARCHAR(255), "last_name" VARCHAR(255), "age" BIGINT);
 CREATE TABLE "products" ("id" BIGINT PRIMARY KEY NOT NULL, "price" DECIMAL(10, 2), "tags" TEXT ARRAY, "metadata" JSONB);
-CREATE TABLE "comments" ("id" BIGINT PRIMARY KEY NOT NULL, "parent_id" BIGINT, "author_id" BIGINT);
+CREATE TABLE "comments" ("id" BIGINT PRIMARY KEY NOT NULL, "parent_id" BIGINT, "author_id" BIGINT, "user_id" BIGINT);
 CREATE TABLE "bar" ("id" BIGINT PRIMARY KEY NOT NULL, "score" BIGINT);
 CREATE TABLE "currency_rates" ("id" BIGINT PRIMARY KEY NOT NULL, "product_id" BIGINT, "rate" DECIMAL(10, 2));
+-- D247: `zomg` (select_manager_test.rb "can make a subselect": `SELECT * FROM zomg` under the alias foo).
+CREATE TABLE "zomg" ("name" VARCHAR(255));

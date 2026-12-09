@@ -172,7 +172,10 @@ impl<'a, E: Executor> Cached<'a, E> {
         }
     }
 
-    fn report_hit(&self, statement: &Statement) {
+    fn report_hit(&self, statement: &Statement, rows: usize) {
+        if let Some(h) = self.inner.__hooks() {
+            h.cache_hit(statement, rows, self.inner.dialect());
+        }
         let hooks = match self.state.hooks.lock() {
             Ok(hooks) => hooks.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -374,6 +377,9 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.inner.__report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.__instantiated(model, count);
+    }
 
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
         self.inner.__hooks()
@@ -402,7 +408,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     let key = key_of(&statement);
                     if let Some(rows) = self.lookup(&key) {
                         self.state.hits.fetch_add(1, Ordering::Relaxed);
-                        self.report_hit(&statement);
+                        self.report_hit(&statement, rows.len());
                         return Ok(rows);
                     }
                     self.state.misses.fetch_add(1, Ordering::Relaxed);
@@ -412,6 +418,11 @@ impl<E: Executor> Executor for Cached<'_, E> {
                 }
             }
         }
+    }
+
+    fn __dirty_cache(&self) {
+        self.dirty();
+        self.inner.__dirty_cache();
     }
 
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -427,6 +438,14 @@ impl<E: Executor> Executor for Cached<'_, E> {
 
     fn __in_transaction(&self) -> bool {
         self.inner.__in_transaction()
+    }
+
+    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
+        self.inner.__tx_ref()
+    }
+
+    fn __in_block(&self) -> bool {
+        self.inner.__in_block()
     }
 
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
@@ -513,6 +532,9 @@ impl<E: Executor> Executor for Skipping<'_, E> {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.0.__report(uses)
     }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.0.__instantiated(model, count);
+    }
 
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
         self.0.__hooks()
@@ -533,5 +555,9 @@ impl<E: Executor> Executor for Skipping<'_, E> {
 
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         self.0.__execute(statement)
+    }
+
+    fn __dirty_cache(&self) {
+        self.0.__dirty_cache();
     }
 }

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/attribute_methods/time_zone_converter_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "attribute_methods__time_zone_converter__test_comparison_with_date_time_type"
@@ -11,7 +11,8 @@ area = "attributes"
 ruby = "test_comparison_with_date_time_type"
 class = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D254"
 
 [[test]]
 id = "attribute_methods__time_zone_converter__test_time_attributes_with_fixed_date_normalization"
@@ -20,7 +21,9 @@ area = "attributes"
 ruby = "test_time_attributes_with_fixed_date_normalization"
 class = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "attribute_methods__time_zone_converter__test_time_attribute_dirty_tracking_with_fixed_date"
@@ -29,4 +32,5 @@ area = "attributes"
 ruby = "test_time_attribute_dirty_tracking_with_fixed_date"
 class = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverterTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D254"

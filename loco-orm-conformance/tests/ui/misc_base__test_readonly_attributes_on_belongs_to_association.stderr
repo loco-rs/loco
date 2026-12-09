@@ -1,0 +1,8 @@
+error[E0599]: no method named `author_id` found for struct `ReadonlyAuthorPostChanges<T>` in the current scope
+  --> tests/ui/misc_base__test_readonly_attributes_on_belongs_to_association.rs:18:27
+   |
+ 8 | #[model(table = "posts")]
+   | ------------------------- method `author_id` not found for this struct
+...
+18 |     let _ = post.change().author_id(author2.id.get()).update(tx).await;
+   |                           ^^^^^^^^^ method not found in `ReadonlyAuthorPostChanges<OneRow>`

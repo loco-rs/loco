@@ -1,0 +1,5 @@
+error: `primary_key = column` follows the target model it applies to
+  --> tests/ui/pl_morph_primary_key_without_target.rs:13:16
+   |
+13 |     #[morph_to(primary_key = name, Author)]
+   |                ^^^^^^^^^^^

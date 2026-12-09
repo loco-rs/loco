@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type/string_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__string__test_string_mutations_are_detected"
@@ -11,4 +11,6 @@ area = "attributes"
 ruby = "test_string_mutations_are_detected"
 class = "ActiveRecord::StringTypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]

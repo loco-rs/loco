@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/mixin_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "mixin__test_update"
@@ -11,7 +11,8 @@ area = "misc"
 ruby = "test_update"
 class = "TouchTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "mixin__test_create"
@@ -20,7 +21,8 @@ area = "misc"
 ruby = "test_create"
 class = "TouchTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "mixin__test_many_updates"
@@ -29,7 +31,8 @@ area = "misc"
 ruby = "test_many_updates"
 class = "TouchTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"
 
 [[test]]
 id = "mixin__test_create_turned_off"
@@ -38,4 +41,5 @@ area = "misc"
 ruby = "test_create_turned_off"
 class = "TouchTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+decision = "D255"

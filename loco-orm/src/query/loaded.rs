@@ -8,7 +8,8 @@
 use crate::error::Result;
 use crate::exec::Executor;
 use crate::load::LoadSet;
-use crate::model::Model;
+use crate::model::{Column, Model};
+use crate::types::Nullability;
 use crate::query::{count_rows, exists_rows, Query};
 
 impl<M: Model, S, L> Query<M, S, L> {
@@ -177,4 +178,44 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
             None => self.create(build(), db).await.map(|made| (made, true)),
         }
     }
+}
+
+/// Reads of a loaded relation by column (D247, Rails `loaded.pluck(:name)` / `pick`): the rows are
+/// in hand, so no statement is sent. An aliased attribute is a second const of the column.
+impl<M: Model> Loaded<M> {
+    /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
+    /// relation reads the records, not the table).
+    ///
+    /// # Errors
+    /// `Decode` when a row holds NULL in a column typed NOT NULL.
+    pub fn pluck<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Vec<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records().iter().map(|row| read::<M, C>(row, column)).collect()
+    }
+
+    /// The value of `column` in the first loaded row (Rails `pick`); `None` for no rows.
+    ///
+    /// # Errors
+    /// `Decode` when the row holds NULL in a column typed NOT NULL.
+    pub fn pick<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Option<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records().first().map(|row| read::<M, C>(row, column)).transpose()
+    }
+}
+
+fn read<M: Model, C: Column<Model = M>>(
+    row: &M,
+    column: C,
+) -> crate::error::Result<<C::Null as Nullability>::Wrap<C::Type>> {
+    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(|| {
+        crate::error::Error::Decode {
+            model: M::NAME,
+            column: C::NAME.to_owned(),
+            message: "NULL in a column typed NOT NULL".to_owned(),
+        }
+    })
 }

@@ -98,6 +98,10 @@ impl<M: Model> AttributeChange<M> {
         self.column
     }
 
+    pub(crate) const fn now_bind(&self) -> Option<&Bind> {
+        self.now.as_ref()
+    }
+
     /// Whether the new value is known (it is not when an expression sets it).
     #[must_use]
     pub const fn known(&self) -> bool {
@@ -120,6 +124,78 @@ impl<M: Model> AttributeChange<M> {
             return None;
         }
         self.now.as_ref().and_then(C::Type::from_bind)
+    }
+}
+
+/// A field of a `Json<T>` document column, as a typed projection (Rails `store_accessor :settings, :color`):
+/// `Key::new(User::settings, |s| s.color.clone())`. Declare it once as a const next to the model and ask a
+/// changeset, a create shape or a [`Saved`] about it (`will_save_change_to_key`, `attribute_change_key`,
+/// `attribute_was_key`, `saved_change_to_key`, `saved_key_change`, `key_before_last_save`). A NULL document
+/// reads as `T::default()` (Rails' empty store).
+pub struct Key<M, T, V> {
+    column: &'static str,
+    decode: fn(&Bind) -> Option<crate::types::Json<T>>,
+    read: fn(&T) -> V,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M, T, V> Clone for Key<M, T, V> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M, T, V> Copy for Key<M, T, V> {}
+
+impl<M: Model, T, V> Key<M, T, V> {
+    /// The key `read` of the document column `column`. The column must be a `Json<T>` column of `M`.
+    pub const fn new<C>(_column: C, read: fn(&T) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::types::Json<T>>,
+        T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+    {
+        Self {
+            column: C::NAME,
+            decode: <crate::types::Json<T> as SqlType>::from_bind,
+            read,
+            _model: PhantomData,
+        }
+    }
+}
+
+impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
+    /// The key's value in a stored bind of the column; a NULL or absent document reads as the default.
+    pub(crate) fn value_of(&self, bind: Option<&Bind>) -> V {
+        let doc = bind
+            .and_then(|b| (self.decode)(b))
+            .map(|j| j.0)
+            .unwrap_or_default();
+        (self.read)(&doc)
+    }
+
+    pub(crate) fn of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
+        let change = changes.iter().find(|c| c.column.name == self.column)?;
+        let was = self.value_of(Some(&change.was));
+        let now = self.value_of(change.now.as_ref());
+        (was != now).then_some((was, now))
+    }
+
+    /// The key's value in the document before the change, `None` when the column is not among the
+    /// changes (Rails `color_was` / `color_before_last_save`, which return `nil` for an unchanged
+    /// store column). When the column changed, the previous document's value is returned even if this
+    /// key was left alone.
+    pub(crate) fn was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
+        let change = changes.iter().find(|c| c.column.name == self.column)?;
+        Some(self.value_of(Some(&change.was)))
+    }
+
+    #[doc(hidden)]
+    pub fn __of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
+        self.of_changes(changes)
+    }
+
+    #[doc(hidden)]
+    pub fn __was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
+        self.was_of_changes(changes)
     }
 }
 
@@ -206,6 +282,37 @@ impl<M: Model> Saved<M> {
         change_to::<M, C>(&self.changes)
     }
 
+    /// Whether the write changed the key of a document column (Rails `saved_change_to_color?`).
+    #[must_use]
+    pub fn saved_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+        self.saved_key_change(key).is_some()
+    }
+
+    /// The key's value before and after the write (Rails `saved_change_to_color`); `None` when the
+    /// write left it alone, also when it replaced the document with one that reads the same.
+    #[must_use]
+    pub fn saved_key_change<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
+        key.of_changes(&self.changes)
+    }
+
+    /// The key's value before the write (Rails `color_before_last_save`); `None` when the write did
+    /// not change the column (Rails returns `nil` there too).
+    #[must_use]
+    pub fn key_before_last_save<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+        key.was_of_changes(&self.changes)
+    }
+
+    /// Whether the write changed the link of the relation (Rails `parent_previously_changed?`
+    /// of a `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
+    #[must_use]
+    pub fn association_previously_changed<R: crate::load::Relation<Source = M>>(
+        &self,
+        _relation: R,
+    ) -> bool {
+        let names: Vec<&'static str> = self.changes.iter().map(|c| c.column.name).collect();
+        super::assoc::link_changed::<R>(&names)
+    }
+
     /// The value the column held before the write (Rails `attribute_before_last_save`).
     /// A column the write left alone still holds it, so this is the current value then.
     #[must_use]
@@ -214,6 +321,40 @@ impl<M: Model> Saved<M> {
             Some((was, _)) => was,
             None => attribute::<M, C>(&self.record, column),
         }
+    }
+}
+
+impl<M: Model + crate::model::Keyed + crate::model::Writable> Saved<M> {
+    /// The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after
+    /// `raise ActiveRecord::Rollback` the record is dirty again with the same `changes`): a
+    /// changeset over `original`, the row as it was before the write, holding each column the
+    /// write changed at the value it gave it. The managed `updated_at` columns and the lock
+    /// version are left out, since the retry stamps and bumps them itself.
+    #[must_use]
+    pub fn rolled_back(&self, original: M) -> M::Changes<crate::write::OneRow> {
+        crate::write::Changes::pending(original, &self.changes).into()
+    }
+}
+
+impl<M: Model> Saved<M> {
+    /// Two writes of one transaction taken together (Rails keeps one `changes` across `save`s
+    /// until the transaction ends): each column keeps the value the *earlier* write found and
+    /// the one the *later* write left. The record is the later write's.
+    #[must_use]
+    pub fn and_then(self, later: Saved<M>) -> Saved<M> {
+        let mut changes = self.changes;
+        for change in later.changes {
+            match changes
+                .iter_mut()
+                .find(|c| c.column.name == change.column.name)
+            {
+                Some(first) => first.now = change.now,
+                None => changes.push(change),
+            }
+        }
+        // A column the later write put back where the earlier one found it is no change.
+        changes.retain(|c| c.now.as_ref() != Some(&c.was));
+        Saved::new(later.record, changes)
     }
 }
 
@@ -228,4 +369,43 @@ impl<M: Model> Deref for Saved<M> {
 pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) -> Option<C::Type> {
     let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
     record.__binds().get(at).and_then(C::Type::from_bind)
+}
+
+/// What a create shape would change (Rails `changes` of `Model.new(..)`): each column it sets
+/// to a non-NULL value, from NULL (a new record's was) to the value. A later set of a column
+/// wins; names that are not columns (the shape's own markers) are skipped.
+#[doc(hidden)]
+#[must_use]
+pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<AttributeChange<M>> {
+    let mut out: Vec<AttributeChange<M>> = Vec::new();
+    let initial = M::__initial();
+    for (name, bind) in values {
+        let Some(column) = M::COLUMNS.iter().find(|c| c.name == *name) else {
+            continue;
+        };
+        out.retain(|c| c.column.name != *name);
+        let initial = initial.iter().find(|(n, _)| n == name).map(|(_, b)| b);
+        if matches!(bind, Bind::Null(_)) && initial.is_none() {
+            continue;
+        }
+        // A value equal to the starting one is not a change (`Developer.new(salary: 70000)`).
+        if initial.is_some_and(|was| crate::write::same_bind(was, bind)) {
+            continue;
+        }
+        out.push(AttributeChange::new(
+            name,
+            initial.cloned().unwrap_or(Bind::Null(column.logical)),
+            Some(bind.clone()),
+        ));
+    }
+    out
+}
+
+/// [`new_record_changes`] of one column, as the typed pair.
+#[doc(hidden)]
+#[must_use]
+pub fn new_record_change_to<M: Model, C: Column<Model = M>>(
+    values: &[(&'static str, Bind)],
+) -> Option<(Option<C::Type>, Option<C::Type>)> {
+    change_to::<M, C>(&new_record_changes::<M>(values))
 }

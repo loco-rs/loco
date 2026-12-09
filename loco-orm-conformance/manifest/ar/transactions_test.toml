@@ -31,8 +31,8 @@ area = "transactions"
 ruby = "test_after_current_transaction_commit_multidb_nested_transactions"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "deferred(multi-db)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D395"
 
 [[test]]
 id = "transactions__test_transaction_after_commit_callback"
@@ -71,7 +71,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port", "t1f:was:compile-fail"]
 
 [[test]]
@@ -142,7 +143,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_multiple_saves"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
@@ -152,7 +154,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
@@ -162,7 +165,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
@@ -172,9 +176,9 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "transactions__test_persisted_in_a_model_with_custom_primary_key_after_failed_save"
@@ -364,7 +368,7 @@ ruby = "test_cancellation_from_before_destroy_rollbacks_in_destroy"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -375,7 +379,7 @@ ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}"
 class = "TransactionTest"
 kind = "define_method"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -386,7 +390,7 @@ ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}!"
 class = "TransactionTest"
 kind = "define_method"
 status = "port"
-decision = "D61"
+decision = "D395"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -758,8 +762,8 @@ ruby = "test_sqlite_add_column_in_transaction"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "transactions__test_sqlite_default_transaction_mode_is_immediate"
@@ -829,6 +833,7 @@ ruby = "test_transaction_rollback_with_primarykeyless_tables"
 class = "TransactionTest"
 kind = "def"
 status = "port"
+decision = "D404"
 
 [[test]]
 id = "transactions__test_empty_transaction_is_not_materialized"
@@ -905,7 +910,8 @@ area = "transactions"
 ruby = "test_accessing_raw_connection_materializes_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(raw-connection)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -915,7 +921,8 @@ area = "transactions"
 ruby = "test_accessing_raw_connection_disables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(raw-connection)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -1005,3 +1012,4 @@ ruby = "test_transaction_isolation__read_committed"
 class = "ConcurrentTransactionTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

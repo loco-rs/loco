@@ -89,10 +89,12 @@ impl Dialect {
     }
 }
 
-/// The conformance crate's directory.
+/// The `loco-orm-conformance` package directory (holds `manifest/`, `oracle/`, `fixtures/`).
+///
+/// D268: this file is compiled into `loco-orm-conformance-core` (`crates/core/`), two levels below it.
 #[must_use]
 pub fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 fn perturb_on() -> bool {
@@ -273,14 +275,29 @@ struct Equivalence {
 fn equivalences() -> &'static [Equivalence] {
     static E: OnceLock<Vec<Equivalence>> = OnceLock::new();
     E.get_or_init(|| {
-        let path = root().join("manifest/sql-equivalences.toml");
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let doc: toml::Table = text
-            .parse()
-            .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
-        let rows = doc.get("equivalent").and_then(toml::Value::as_array);
-        rows.into_iter()
+        // `manifest/sql-equivalences.toml`, then every `manifest/sql-equivalences.d/*.toml`
+        // (one file per unit, sorted by name; the directory may be missing).
+        let manifest = root().join("manifest");
+        let mut paths = vec![manifest.join("sql-equivalences.toml")];
+        let mut extra: Vec<_> = std::fs::read_dir(manifest.join("sql-equivalences.d"))
+            .into_iter()
             .flatten()
+            .filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect();
+        extra.sort();
+        paths.extend(extra);
+        let mut rows: Vec<toml::Value> = Vec::new();
+        for path in paths {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let doc: toml::Table = text
+                .parse()
+                .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
+            if let Some(a) = doc.get("equivalent").and_then(toml::Value::as_array) {
+                rows.extend(a.iter().cloned());
+            }
+        }
+        rows.iter()
             .map(|t| {
                 let s = |k: &str| {
                     t.get(k)
@@ -341,6 +358,12 @@ pub fn begin(id: &str, dialect: Dialect) {
         seen: HashMap::new(),
         tally: Tally::default(),
     });
+}
+
+/// The dialect of the test in progress, if one is.
+#[must_use]
+pub fn current_dialect() -> Option<Dialect> {
+    lock(&STATE).as_ref().map(|st| st.dialect)
 }
 
 /// Whether Rails skipped this test on the current dialect.
@@ -422,10 +445,25 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
 
 /// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
 /// no test on its line.
+/// The trace path (without `.json`) of a row's Rails file on `dialect`. The shared module
+/// `json_shared_test_cases.rb` has no tests of its own: Rails runs them inside the adapters'
+/// `json_test.rb` classes (D265), whose traces serve its rows.
+fn trace_rel(row: &Row, dialect: Dialect) -> String {
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    if rel == "json_shared_test_cases" {
+        return match dialect {
+            Dialect::Sqlite => "adapters/sqlite3/json_test",
+            Dialect::Postgres => "adapters/postgresql/json_test",
+        }
+        .to_owned();
+    }
+    rel.to_owned()
+}
+
 /// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
 fn trace_exists(id: &str, dialect: Dialect) -> bool {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     root()
         .join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
         .exists()
@@ -433,7 +471,7 @@ fn trace_exists(id: &str, dialect: Dialect) -> bool {
 
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
     if !file.exists() {
         return None;
@@ -462,9 +500,9 @@ fn write_report(line: &Value) {
 fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
-    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let rel = trace_rel(row, dialect);
     let file = if arel {
-        let rel = rel.strip_prefix("arel/").unwrap_or(rel);
+        let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
     } else {
         root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
@@ -734,13 +772,51 @@ fn expected_of(a: &Value) -> Expected {
                 return Expected::Skip(format!("volatile ({p})"));
             }
             if let Some(rest) = p.strip_prefix(root) {
+                mask_date_sibling(&mut v, rest);
                 mask(&mut v, rest);
+                mask_later_rows(&mut v, rest);
             } else if root == "value" {
                 mask_timestamps_like_expected(&mut v, p);
             }
         }
     }
     Expected::Value(v)
+}
+
+/// The recorder flags the volatile timestamps of a relation's first few rows
+/// (`.records[0].attributes.legacy_created_at` .. `[4]`), or of an array of records
+/// (`[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the later rows
+/// is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`: only
+/// `.records[n].attributes.<attr>` or `[n].attributes.<attr>` with `attr` a timestamp column
+/// (`*_at`, `*_on`), and only the cells that hold a string.
+fn mask_later_rows(v: &mut Value, path: &str) {
+    let (rest, relation) = match path.strip_prefix(".records[") {
+        Some(rest) => (rest, true),
+        None => match path.strip_prefix('[') {
+            Some(rest) => (rest, false),
+            None => return,
+        },
+    };
+    let Some((_, after)) = rest.split_once("].attributes.") else {
+        return;
+    };
+    if after.is_empty()
+        || after.contains(['.', '['])
+        || !(after.ends_with("_at") || after.ends_with("_on"))
+    {
+        return;
+    }
+    let rows = if relation { v.get_mut("records") } else { Some(v) };
+    let Some(rows) = rows.and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
+            if cell.is_string() {
+                *cell = json!({ "__masked": true });
+            }
+        }
+    }
 }
 
 /// A passing `assert_equal` holds the same data on both sides, but the recorder flags the
@@ -776,6 +852,35 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
             if cell.is_string() {
                 *cell = json!({ "__masked": true });
             }
+        }
+    }
+}
+
+/// A date column (`updated_on`) that sits beside a volatile timestamp (`updated_at`) in the same
+/// row and holds that timestamp's day is the recording day, not a fixed value: the shared
+/// fixtures hold their own date. Narrow: only `<name>_on` next to a volatile `<name>_at`, only
+/// when it equals the day of the recorded `<name>_at`.
+// D320
+fn mask_date_sibling(v: &mut Value, path: &str) {
+    let Some((head, at)) = path.rsplit_once('.') else {
+        return;
+    };
+    let Some(name) = at.strip_suffix("_at") else {
+        return;
+    };
+    let ptr = head.replace('.', "/").replace('[', "/").replace(']', "");
+    let Some(row) = v.pointer_mut(&ptr).and_then(Value::as_object_mut) else {
+        return;
+    };
+    let day = row
+        .get(at)
+        .and_then(Value::as_str)
+        .and_then(|t| t.get(..10))
+        .map(str::to_owned);
+    let on = format!("{name}_on");
+    if let (Some(day), Some(cell)) = (day, row.get_mut(&on)) {
+        if cell.as_str() == Some(day.as_str()) {
+            *cell = json!({ "__masked": true });
         }
     }
 }
@@ -997,6 +1102,22 @@ fn sorted_array(v: &Value) -> Value {
 }
 
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
+    verify_masked(key, actual, what, unordered, None);
+}
+
+/// Replace `attr` of every record of a relation (`records[*].attributes.<attr>`) by the mask.
+fn mask_record_attr(v: &mut Value, attr: &str) {
+    let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(attr)) {
+            *cell = json!({ "__masked": true });
+        }
+    }
+}
+
+fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Option<&str>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1016,11 +1137,15 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     } else {
         expected
     };
-    let (expected, actual) = if unordered {
+    let (mut expected, mut actual) = if unordered {
         (sorted_array(&expected), sorted_array(actual))
     } else {
         (expected, actual.clone())
     };
+    if let Some(attr) = ids {
+        mask_record_attr(&mut expected, attr);
+        mask_record_attr(&mut actual, attr);
+    }
     let actual = &actual;
     match compare(&expected, actual, "") {
         Ok(()) => st.tally.checks += 1,
@@ -1034,6 +1159,66 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
                  --- Rails recorded\n{}\n+++ loco-orm produced\n{}",
                 pretty(&expected),
                 pretty(actual)
+            );
+        }
+    }
+}
+
+/// A list of file paths Rails recorded for a copy (`copied.map(&:filename)`). Both sides are
+/// compared relative to the destination folder: the port's paths lose `root` (the destination),
+/// and a recording that still holds `<abs>/migrations/<dir>/<file>` loses everything up to the
+/// file. The oracle text is never edited; the rewrite is only this comparison's.
+///
+/// # Panics
+/// On a mismatch, with both lists.
+#[track_caller]
+pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::path::Path) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, false);
+    let expected = match expected_of(&a) {
+        Expected::Skip(why) => return skip(st, key, &why),
+        Expected::Value(v) => v,
+    };
+    let below = |v: &Value| -> Value {
+        match v {
+            Value::Array(items) => Value::Array(
+                items
+                    .iter()
+                    .map(|i| match i.as_str() {
+                        Some(t) => json!(match t.rsplit_once("/migrations/") {
+                            // an older recording: `<abs>/migrations/<dir>/<file>`; the file is below `<dir>`
+                            Some((_, rest)) => rest.split_once('/').map_or(rest, |(_, f)| f),
+                            None => t,
+                        }),
+                        None => i.clone(),
+                    })
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+    let expected = if perturb_on() { perturb(&expected) } else { expected };
+    let expected = below(&expected);
+    let actual = Value::Array(
+        files
+            .iter()
+            .map(|f| json!(f.strip_prefix(root).unwrap_or(f).to_string_lossy().replace('\\', "/")))
+            .collect(),
+    );
+    match compare(&expected, &actual, "") {
+        Ok(()) => st.tally.checks += 1,
+        Err(at) => {
+            let id = st.id.clone();
+            let dialect = st.dialect.trace_dir();
+            drop(guard);
+            panic!(
+                "oracle: file list mismatch in `{id}` at {key} ({dialect}), first difference at {at}\n\
+                 --- Rails recorded\n{}\n+++ loco-orm produced\n{}",
+                pretty(&expected),
+                pretty(&actual)
             );
         }
     }
@@ -1191,6 +1376,55 @@ pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
     }
 }
 
+/// Rails' `assert_equal Date.today.to_fs(:db), ..` (D271). Rails' `Date.today` depends on the
+/// day of the recording and is not marked volatile, so the trace holds that day and `check`
+/// would pass only on it; the recorded value is therefore not compared. The recorded row must
+/// still be an `assert_equal` of equal `YYYY-MM-DD` texts (a non-date value fails), the
+/// port's text must be in that format, and it must equal `today`, the date of the harness
+/// clock (`cx.db().now()`, which a `travel` moves). Perturbed, the expected day moves by one.
+///
+/// # Panics
+/// When the recorded assertion is not an `assert_equal` of a date text, or `text` is not
+/// `today` in that format.
+#[track_caller]
+pub fn check_today(key: &str, text: &str, today: chrono::NaiveDate) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal"),
+        "oracle: `{}`: {key} is a {} in Rails, not an assert_equal",
+        st.id,
+        rec["kind"]
+    );
+    let day = |v: &Value| {
+        v.as_str()
+            .and_then(|t| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
+    };
+    assert!(
+        day(&rec["expected"]).is_some() && rec["expected"] == rec["value"],
+        "oracle: `{}`: {key} did not record a matching YYYY-MM-DD pair: {} / {}",
+        st.id,
+        rec["expected"],
+        rec["value"]
+    );
+    let today = if perturb_on() {
+        today + chrono::Duration::days(1)
+    } else {
+        today
+    };
+    let got = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok();
+    if got == Some(today) && text.len() == 10 {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: date mismatch in `{id}` at {key}: expected {today}, got {text:?}");
+    }
+}
+
 /// Rails' `assert_not_nil` on a random value (a secure token, D219). Rails records it as
 /// volatile, so `check` would skip it; here the port's own value must be present, the recorded
 /// row must be a `refute_nil`, and perturbed the requirement flips.
@@ -1314,6 +1548,18 @@ pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
 }
 
+/// Like [`check`] for a relation of records created by the test itself, whose `id_attr` value
+/// is the state of a database sequence (Rails records the id the sequence had reached, which
+/// depends on the tests that ran before, and does not flag it volatile). Every other attribute
+/// compares; the id is masked on both sides.
+///
+/// # Panics
+/// On a mismatch, with both values and the first differing path.
+#[track_caller]
+pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) {
+    verify_masked(key, &value.ser(), "value", false, Some(id_attr));
+}
+
 /// Like [`check`] for a collection the database returns in no particular order (the
 /// keys of a grouped calculation): both sides are compared as sets of elements.
 ///
@@ -1341,7 +1587,7 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
 /// `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at `key`.
 ///
 /// It matches when identical after normalisation, as a contained Arel fragment, or
-/// through an entry of `manifest/sql-equivalences.toml` whose reason holds (§5.4).
+/// through an entry of `manifest/sql-equivalences.toml` or `manifest/sql-equivalences.d/*.toml` whose reason holds (§5.4).
 ///
 /// # Panics
 /// On a mismatch, with both statements normalised.
@@ -1351,7 +1597,7 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     reason = "one linear match ladder over the equivalence kinds"
 )]
 pub fn check_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, false, false);
+    check_sql_as(key, sql, false, Part::All, false);
 }
 
 /// Like [`check_sql`], for a statement whose recorded text holds an instant Rails took
@@ -1361,24 +1607,41 @@ pub fn check_sql(key: &str, sql: &Sql) {
 /// against the recorded literal included (D73), as for `Date.today`. Re-recording
 /// the trace changes the instant and fails the check, which `TRACES.sha256` guards anyway.
 pub fn check_sql_pinned(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, false, true);
+    check_sql_as(key, sql, false, Part::All, true);
 }
 
 /// Like [`check_sql`], but only the last `sql.statements.len()` statements Rails recorded
 /// are compared: for an assertion whose window also holds setup statements (the finds a
 /// fixture accessor sends) before the statement under test.
 pub fn check_sql_tail(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, true, false);
+    check_sql_as(key, sql, false, Part::Tail, false);
+}
+
+/// Like [`check_sql`], but only the first `sql.statements.len()` statements Rails recorded are
+/// compared: for a window whose last statement the port cannot match (its `IN` list is bound in
+/// the order the database returned the rows of a tie).
+pub fn check_sql_head(key: &str, sql: &Sql) {
+    check_sql_as(key, sql, false, Part::Head, false);
 }
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
 /// compared with the relation's SQL text.
 pub fn check_relation_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, true, false, false);
+    check_sql_as(key, sql, true, Part::All, false);
 }
 
-fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) {
+/// Which of Rails' recorded statements a check compares.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    All,
+    /// The last `sql.statements.len()`.
+    Tail,
+    /// The first `sql.statements.len()`.
+    Head,
+}
+
+fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1464,11 +1727,13 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) 
             })
             .collect()
     };
-    let rails: Vec<(String, Option<Vec<Value>>)> = if tail {
-        let skip = rails.len().saturating_sub(sql.statements.len());
-        rails.into_iter().skip(skip).collect()
-    } else {
-        rails
+    let rails: Vec<(String, Option<Vec<Value>>)> = match part {
+        Part::Tail => {
+            let skip = rails.len().saturating_sub(sql.statements.len());
+            rails.into_iter().skip(skip).collect()
+        }
+        Part::Head => rails.into_iter().take(sql.statements.len()).collect(),
+        Part::All => rails,
     };
     let rails: Vec<(String, Option<Vec<Value>>)> = if perturb_on() {
         rails
@@ -1479,6 +1744,9 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) 
         rails
     };
     let mut problems = String::new();
+    if rails.is_empty() && sql.statements.is_empty() {
+        problems.push_str("an empty capture on both sides compares nothing\n");
+    }
     if rails.len() != sql.statements.len() {
         let _ = writeln!(
             problems,
@@ -1522,7 +1790,7 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) 
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
          If the two are equivalent for a reason on the closed list (redundant-parentheses, \
          explicit-as, explicit-asc, bind-vs-literal, star-vs-columns, not-equal-spelling, \
-         result-type-cast, unqualified-column, exists-select-list, count-derived-table, outer-join-spelling, join-alias-name, on-term-order), add an entry to manifest/sql-equivalences.toml.",
+         result-type-cast, unqualified-column, exists-select-list, count-derived-table, outer-join-spelling, join-alias-name, on-term-order), add an entry to manifest/sql-equivalences.d/<unit>.toml (never to sql-equivalences.toml).",
         r.join("\n"),
         l.join("\n")
     );
@@ -1624,17 +1892,17 @@ fn mode(
             ) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(
-                    "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",
+                    "sql-equivalences entry (sql-equivalences.toml or .d/*.toml) for {key} claims `{}`, which does not hold\n",
                     e.reason
                 )),
                 None => Err(format!(
-                    "sql-equivalences.toml: unknown reason `{}`\n",
+                    "sql-equivalences: unknown reason `{}`\n",
                     e.reason
                 )),
             };
         }
     }
-    Err("not identical, and no sql-equivalences.toml entry matches\n".into())
+    Err("not identical, and no sql-equivalences entry matches (add new ones to sql-equivalences.d/<unit>.toml)\n".into())
 }
 
 #[cfg(test)]
@@ -1800,6 +2068,21 @@ mod tests {
         let mut outer = block();
         outer["passed"] = json!(false);
         assert!(matches!(expected_of(&nested("t", "L10/0:assert", &outer, 0, "assert")), Expected::Skip(_)));
+    }
+
+    #[test]
+    #[should_panic(expected = "an empty capture on both sides compares nothing")]
+    fn check_sql_rejects_an_empty_capture() {
+        // Rails recorded no statement for the line and loco-orm sent none: nothing was compared.
+        let mut st = state(&json!([{"line": 5, "occurrence": 0, "kind": "assert_queries", "statements": []}]));
+        st.file = PathBuf::from("t.toml");
+        *lock(&STATE) = Some(st);
+        let empty = Sql { statements: Vec::new(), binds: Vec::new() };
+        let outcome = std::panic::catch_unwind(|| check_sql("L5", &empty));
+        *lock(&STATE) = None;
+        if let Err(e) = outcome {
+            std::panic::resume_unwind(e);
+        }
     }
 
     #[test]

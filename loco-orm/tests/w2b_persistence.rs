@@ -213,7 +213,8 @@ async fn failing_after_write(db: &Db) -> Result<()> {
 
 async fn ordering(db: &Db) -> Result<()> {
     events();
-    // after_commit runs after COMMIT, in write order, once per write.
+    // after_commit runs after COMMIT, in write order, once per record (D252 round 3): the
+    // create and the update of `a` merge into one Create carrying the last write's state.
     db.transaction(async |tx| {
         let a = Note::new().title("a").create(tx).await?;
         note("body".into());
@@ -222,15 +223,7 @@ async fn ordering(db: &Db) -> Result<()> {
         Ok(())
     })
     .await?;
-    assert_eq!(
-        events(),
-        [
-            "body",
-            "commit a Create",
-            "commit a2 Update",
-            "commit b Create"
-        ]
-    );
+    assert_eq!(events(), ["body", "commit a2 Create", "commit b Create"]);
 
     // An explicit rollback runs after_rollback, never after_commit.
     let tx = db.begin().await?;

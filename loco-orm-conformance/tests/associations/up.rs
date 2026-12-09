@@ -8,86 +8,6 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_composite_primary_key_malformed_association_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises() {
     if gap("morph-nested-preload") {
         return;
@@ -176,3 +96,4 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
     let founding = MemberType::find(1, &tx).await.unwrap();
     check_err("L530", &groucho.assoc(Member::nested_member_type).set(&founding, &tx).await);
 }
+

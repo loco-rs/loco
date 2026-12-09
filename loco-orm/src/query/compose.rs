@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{default_order, model_columns, Projection, Query, Select};
+use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
@@ -92,12 +92,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// loco-orm's own rules, which assume `standard_conforming_strings` (no backslash escapes).
     /// Execute `all`, which binds the values.
     ///
-    /// A read of every column of the model is written `"table".*`, as Rails does; any other
-    /// select list is written out.
+    /// A read of every column of the model is written `"table".*`, as Rails does, unless the
+    /// model is `#[model(enumerate_columns)]`; any other select list is written out.
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
@@ -183,6 +183,31 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the rows from a table of this name instead of the model's (Rails
+    /// `Model.from("developers")`): `FROM "name" AS "table"`, so the columns and conditions
+    /// still name `table.col`. A model with `ignored_columns` lists its columns.
+    #[must_use]
+    pub const fn from_table(mut self, name: &'static str) -> Self {
+        self.ast.from_table = Some(name);
+        self
+    }
+
+    /// Read the rows of a common table as this model's own table (Rails
+    /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
+    /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this
+    /// query's columns and conditions still name `posts.col`. The CTE model must hold the
+    /// columns the query reads; the database reports one it lacks.
+    #[must_use]
+    pub fn from_cte<N: Model, S2, L2>(mut self, cte: &Query<N, S2, L2>) -> Self {
+        for def in &cte.ast.ctes {
+            if !self.ast.ctes.iter().any(|own| own == def) {
+                self.ast.ctes.push(def.clone());
+            }
+        }
+        self.ast.from_table = Some(N::TABLE);
+        self
+    }
+
     /// A subquery that may also read the columns of the enclosing query's table
     /// `O`; pass it to `exists` or `not_exists`.
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>
@@ -209,6 +234,20 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             query: select.ast,
             recursive: false,
         });
+        query
+    }
+
+    /// Read the rows of a select as a derived table with columns of its own (Rails
+    /// `Post.select(:join).from(Post.select("id AS join"))`, D247): `SELECT … FROM (<select>) AS
+    /// "<M::TABLE>"`. `M` is a shape model (no table of its own) whose fields are the select's
+    /// row, as for [`cte`](Self::cte); unlike [`from_query`](Query::from_query) the derived table
+    /// need not carry the columns of the model it was read from. Only the select's row tuple is
+    /// checked against `M::Row` (types, in order), not the names its columns carry: a select that
+    /// names other columns than `M`'s still compiles, and the database reports a column that is missing.
+    #[must_use]
+    pub fn derived<S>(select: Select<S, M::Row>) -> Self {
+        let mut query = Self::new();
+        query.ast.from = Some(Box::new(select.ast));
         query
     }
 
@@ -341,6 +380,7 @@ impl Lockable for Connection {}
 impl Lockable for Transaction<'_> {}
 impl Lockable for Savepoint<'_> {}
 impl<E: Lockable> Lockable for crate::exec::Cached<'_, E> {}
+impl<E: crate::exec::Executor> Lockable for crate::exec::AsPrimary<'_, E> {}
 
 /// A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
 /// primary executor: on a `Replica` they are a compile error, on SQLite
@@ -727,4 +767,99 @@ impl AggregateInfo {
 #[must_use]
 pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
     V::aggregate()
+}
+
+impl<S, M> Grouped<S, M> {
+    /// The SQL of the grouped query read as whole rows (no projection yet), with the values
+    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
+    }
+}
+// ---- `composed_of` assignment (D254) ----
+//
+// `customer.address = value` writes every column the aggregate maps. A column is named by its
+// typed marker (`Part::new(Customer::balance, 100)`), so a column of another model, a key or a
+// read-only column does not compile; `allow_nil: true` is the trait `ComposedNil`, so assigning
+// nil to an aggregate that does not allow it does not compile either.
+
+/// One typed column write of an aggregate's decomposition.
+pub struct Part<M> {
+    pub(crate) column: &'static str,
+    pub(crate) bind: Bind,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M> Clone for Part<M> {
+    fn clone(&self) -> Self {
+        Self {
+            column: self.column,
+            bind: self.bind.clone(),
+            _model: PhantomData,
+        }
+    }
+}
+
+impl<M: Model> Part<M> {
+    /// Write `value` to `column`.
+    pub fn new<C>(_column: C, value: impl Into<C::Type>) -> Self
+    where
+        C: crate::model::Column<Model = M> + crate::write::Assignable,
+    {
+        Self {
+            column: C::NAME,
+            bind: SqlType::to_bind(&value.into()),
+            _model: PhantomData,
+        }
+    }
+
+    /// Write NULL to a nullable `column`.
+    #[must_use]
+    pub fn null<C>(_column: C) -> Self
+    where
+        C: crate::model::Column<Model = M, Null = Nullable> + crate::write::Assignable,
+    {
+        Self {
+            column: C::NAME,
+            bind: Bind::Null(<C::Type as SqlType>::LOGICAL),
+            _model: PhantomData,
+        }
+    }
+
+    /// Write the value, or NULL for `None`, to a nullable `column`.
+    pub fn opt<C>(column: C, value: Option<C::Type>) -> Self
+    where
+        C: crate::model::Column<Model = M, Null = Nullable> + crate::write::Assignable,
+    {
+        match value {
+            Some(value) => Self::new(column, value),
+            None => Self::null(column),
+        }
+    }
+}
+
+/// A value object a changeset can assign (`customer.address = address`): the write of every
+/// column the aggregate maps.
+pub trait ComposedWrite<M: Model>: Composed<M> {
+    /// One [`Part`] per mapped column.
+    fn decompose(&self) -> Vec<Part<M>>;
+}
+
+/// An aggregate with `allow_nil: true`: it can be assigned nil (every mapped column NULL).
+pub trait ComposedNil<M: Model>: ComposedWrite<M> {
+    /// One NULL [`Part`] per mapped column.
+    fn nil() -> Vec<Part<M>>;
+}
+
+/// Rails `converter:`: build the value object from an input that is not one (a string, a hash).
+/// One impl per input type.
+pub trait Convert<M: Model, In>: ComposedWrite<M> {
+    /// The value object `input` stands for.
+    fn convert(input: In) -> Self;
+}
+
+/// A converter of an `allow_nil: true` aggregate: `None` assigns nil.
+pub trait ConvertNil<M: Model, In>: ComposedNil<M> {
+    /// The value object `input` stands for, or `None` for nil.
+    fn convert(input: In) -> Option<Self>;
 }

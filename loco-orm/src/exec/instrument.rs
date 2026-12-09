@@ -12,6 +12,7 @@ type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
+type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
 
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
@@ -60,9 +61,15 @@ impl DeprecatedAssociations {
 #[derive(Default)]
 pub struct Hooks {
     list: RwLock<Vec<Hook>>,
+    /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
+    /// callbacks registered through `add_with_cached`, so plain hooks never count them.
+    cached_list: RwLock<Vec<Hook>>,
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
+    inst_list: RwLock<Vec<InstHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
+    /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
+    error_on_ignored_order: std::sync::atomic::AtomicBool,
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
@@ -71,9 +78,52 @@ pub struct Hooks {
     query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
     /// The column lists of a table's unique, non-partial, non-expression indexes.
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
+    /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
+    /// literal default text, per table (D403).
+    default_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<(String, String)>>>>,
+    /// The pool's signing verifiers (D241).
+    verifiers: RwLock<Arc<super::MessageVerifiers>>,
+    /// The statements the pool has sent, least recently used first (Rails' adapter
+    /// `@statements`, D250); bounded by `statement_cache_capacity`.
+    prepared: std::sync::Mutex<Vec<String>>,
+    prepared_capacity: Capacity,
+}
+
+/// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
+struct Capacity(std::sync::atomic::AtomicUsize);
+
+impl Default for Capacity {
+    fn default() -> Self {
+        Self(std::sync::atomic::AtomicUsize::new(100))
+    }
 }
 
 impl Hooks {
+    pub fn set_verifiers(&self, verifiers: super::MessageVerifiers) {
+        let verifiers = Arc::new(verifiers);
+        match self.verifiers.write() {
+            Ok(mut slot) => *slot = verifiers,
+            Err(poisoned) => *poisoned.into_inner() = verifiers,
+        }
+    }
+
+    pub fn verifiers(&self) -> Arc<super::MessageVerifiers> {
+        match self.verifiers.read() {
+            Ok(slot) => slot.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub fn error_on_ignored_order(&self) -> bool {
+        self.error_on_ignored_order
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.error_on_ignored_order
+            .store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
     pub fn target_verified(&self, key: &str) -> bool {
         match self.verified_targets.lock() {
             Ok(set) => set.contains(key),
@@ -95,6 +145,20 @@ impl Hooks {
         }
     }
 
+    pub fn cached_defaults(&self, table: &str) -> Option<Arc<Vec<(String, String)>>> {
+        match self.default_cache.lock() {
+            Ok(map) => map.get(table).cloned(),
+            Err(poisoned) => poisoned.into_inner().get(table).cloned(),
+        }
+    }
+
+    pub fn store_defaults(&self, table: &str, defaults: Arc<Vec<(String, String)>>) {
+        match self.default_cache.lock() {
+            Ok(mut map) => map.insert(table.to_owned(), defaults),
+            Err(poisoned) => poisoned.into_inner().insert(table.to_owned(), defaults),
+        };
+    }
+
     pub fn store_indexes(&self, table: &str, indexes: Arc<Vec<Vec<String>>>) {
         match self.index_cache.lock() {
             Ok(mut map) => map.insert(table.to_owned(), indexes),
@@ -110,6 +174,51 @@ impl Hooks {
         }
     }
 
+    /// The most statements the registry keeps (the driver's cache capacity).
+    pub fn set_prepared_capacity(&self, n: usize) {
+        self.prepared_capacity
+            .0
+            .store(n, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Note that `sql` is being sent: it becomes the most recently used entry.
+    pub fn note_prepared(&self, sql: &str) {
+        let cap = self
+            .prepared_capacity
+            .0
+            .load(std::sync::atomic::Ordering::Relaxed);
+        // A pool with no statement cache (`statement_cache_capacity(0)`) remembers nothing.
+        if cap == 0 {
+            return;
+        }
+        let mut list = match self.prepared.lock() {
+            Ok(list) => list,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(at) = list.iter().position(|s| s == sql) {
+            list.remove(at);
+        }
+        list.push(sql.to_owned());
+        while list.len() > cap {
+            list.remove(0);
+        }
+    }
+
+    /// The registry, least recently used first.
+    pub fn prepared(&self) -> Vec<String> {
+        match self.prepared.lock() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub fn clear_prepared(&self) {
+        match self.prepared.lock() {
+            Ok(mut list) => list.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
+    }
+
     /// Write the query-log comment on `statement` (nothing when none is configured).
     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
         let active = match self.query_logs.read() {
@@ -119,10 +228,15 @@ impl Hooks {
         if let Some(active) = active {
             active.tag(statement, context);
         }
+        self.note_prepared(statement.sql.as_str());
     }
 
     /// Rails' `schema_cache.clear!`.
     pub fn clear_schema_cache(&self) {
+        match self.default_cache.lock() {
+            Ok(mut map) => map.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
         match self.index_cache.lock() {
             Ok(mut map) => map.clear(),
             Err(poisoned) => poisoned.into_inner().clear(),
@@ -136,6 +250,15 @@ impl Hooks {
         }
     }
 
+    /// Register `hook` for sent statements and for query-cache answers.
+    pub fn add_with_cached(&self, hook: Hook) {
+        match self.cached_list.write() {
+            Ok(mut list) => list.push(hook.clone()),
+            Err(poisoned) => poisoned.into_inner().push(hook.clone()),
+        }
+        self.add(hook);
+    }
+
     pub fn add_transaction(&self, hook: TxHook) {
         match self.tx_list.write() {
             Ok(mut list) => list.push(hook),
@@ -147,6 +270,37 @@ impl Hooks {
         match self.tx_list.read() {
             Ok(list) => !list.is_empty(),
             Err(poisoned) => !poisoned.into_inner().is_empty(),
+        }
+    }
+
+    pub fn add_instantiation(&self, hook: InstHook) {
+        match self.inst_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    /// Report that a result set was turned into `record_count` records of `model` (Rails
+    /// `instantiation.active_record`). `record_count` is the rows read, so an eager load that
+    /// joins reports every joined row.
+    pub fn instantiated(&self, model: &'static str, record_count: usize) {
+        // Rails publishes nothing for an empty result set.
+        if record_count == 0 {
+            return;
+        }
+        let hooks = match self.inst_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() {
+            return;
+        }
+        let event = InstantiationEvent {
+            model,
+            record_count,
+        };
+        for hook in hooks {
+            hook(&event);
         }
     }
 
@@ -239,7 +393,46 @@ impl Hooks {
             binds,
             dialect,
             started: Instant::now(),
+            asynchronous: statement.asynchronous,
+            lock_wait: None,
+            label: statement.label,
+            transaction: None,
         })
+    }
+
+    /// Report a read the query cache answered (Rails' `sql.active_record` with
+    /// `cached: true`): same shape as a sent statement, no elapsed time, flagged cached.
+    pub fn cache_hit(&self, statement: &Statement, rows: usize, dialect: Dialect) {
+        let hooks = match self.cached_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() || statement.internal {
+            return;
+        }
+        let Some(binds) = statement
+            .binds
+            .iter()
+            .map(crate::types::Bind::to_value)
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let event = StatementEvent {
+            sql: &statement.sql,
+            binds: &binds,
+            dialect,
+            elapsed: Duration::ZERO,
+            asynchronous: false,
+            lock_wait: None,
+            outcome: Outcome::Returned(u64::try_from(rows).unwrap_or(u64::MAX)),
+            label: statement.label,
+            cached: true,
+            transaction: None,
+        };
+        for hook in hooks {
+            hook(&event);
+        }
     }
 
     /// Start timing a transaction-control statement the driver sends itself
@@ -254,6 +447,10 @@ impl Hooks {
             binds: Vec::new(),
             dialect,
             started: Instant::now(),
+            asynchronous: false,
+            lock_wait: None,
+            label: None,
+            transaction: None,
         })
     }
 }
@@ -265,16 +462,39 @@ pub struct Pending {
     binds: Vec<Value>,
     dialect: Dialect,
     started: Instant,
+    asynchronous: bool,
+    lock_wait: Option<Duration>,
+    label: Option<&'static crate::ast::Label>,
+    transaction: Option<u64>,
 }
 
 impl Pending {
+    /// The transaction the statement runs in (see [`StatementEvent::transaction`]).
+    #[must_use]
+    pub const fn in_transaction(mut self, id: Option<u64>) -> Self {
+        self.transaction = id;
+        self
+    }
+
+    /// How long the statement waited for a pooled connection before it was sent.
+    #[must_use]
+    pub const fn with_lock_wait(mut self, wait: Duration) -> Self {
+        self.lock_wait = Some(wait);
+        self
+    }
+
     fn emit(&self, outcome: Outcome<'_>) {
         let event = StatementEvent {
             sql: &self.sql,
             binds: &self.binds,
             dialect: self.dialect,
             elapsed: self.started.elapsed(),
+            asynchronous: self.asynchronous,
+            lock_wait: self.lock_wait,
+            transaction: self.transaction,
             outcome,
+            label: self.label,
+            cached: false,
         };
         for hook in self.hooks.snapshot() {
             hook(&event);
@@ -307,6 +527,17 @@ impl Pending {
 pub fn fetched<T>(pending: Option<Pending>, result: Result<Vec<T>>) -> Result<Vec<T>> {
     if let Some(p) = pending {
         p.fetched(&result);
+    }
+    result
+}
+
+/// [`fetched`] for a read of at most one row.
+pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> Result<Option<T>> {
+    if let Some(p) = pending {
+        p.emit(match &result {
+            Ok(row) => Outcome::Returned(u64::from(row.is_some())),
+            Err(error) => Outcome::Failed(error),
+        });
     }
     result
 }
@@ -357,10 +588,137 @@ pub struct StatementEvent<'a> {
     binds: &'a [Value],
     dialect: Dialect,
     elapsed: Duration,
+    asynchronous: bool,
+    lock_wait: Option<Duration>,
+    transaction: Option<u64>,
     outcome: Outcome<'a>,
+    label: Option<&'static crate::ast::Label>,
+    cached: bool,
+}
+
+/// The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
+/// `Update`, `Destroy`), read from the statement's leading keyword.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Operation {
+    /// `SELECT` (and `WITH`).
+    Select,
+    /// `INSERT`.
+    Insert,
+    /// `UPDATE`.
+    Update,
+    /// `DELETE`.
+    Delete,
+    /// `BEGIN`, `COMMIT`, `ROLLBACK` and the savepoint statements.
+    Transaction,
+    /// Anything else: DDL, pragmas, `COPY`.
+    Other,
+}
+
+/// A result set turned into records (Rails `instantiation.active_record`, D235): the model
+/// and how many rows were instantiated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InstantiationEvent<'a> {
+    model: &'a str,
+    record_count: usize,
+}
+
+impl InstantiationEvent<'_> {
+    /// The model's name (Rails `class_name`).
+    #[must_use]
+    pub const fn model(&self) -> &str {
+        self.model
+    }
+
+    /// The rows instantiated (Rails `record_count`): an eager load that joins counts every
+    /// joined row, not only the distinct parents.
+    #[must_use]
+    pub const fn record_count(&self) -> usize {
+        self.record_count
+    }
 }
 
 impl StatementEvent<'_> {
+    /// What kind of statement this is.
+    #[must_use]
+    pub fn operation(&self) -> Operation {
+        let first = self.sql.split_whitespace().next().unwrap_or("");
+        let is = |keywords: &[&str]| keywords.iter().any(|k| first.eq_ignore_ascii_case(k));
+        if is(&["SELECT", "WITH"]) {
+            Operation::Select
+        } else if is(&["INSERT"]) {
+            Operation::Insert
+        } else if is(&["UPDATE"]) {
+            Operation::Update
+        } else if is(&["DELETE"]) {
+            Operation::Delete
+        } else if self.is_transaction_control() {
+            Operation::Transaction
+        } else {
+            Operation::Other
+        }
+    }
+
+    /// Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
+    /// `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
+    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `None` when no
+    /// model owns the statement (raw SQL, transaction control).
+    #[must_use]
+    pub fn name(&self) -> Option<String> {
+        use crate::ast::StatementKind as K;
+        let label = self.label?;
+        let verb = match label.kind {
+            K::Load => "Load",
+            K::EagerLoad => "Eager Load",
+            K::Exists => "Exists?",
+            K::Count => "Count",
+            K::Pluck => "Pluck",
+            K::Create => "Create",
+            K::Update => "Update",
+            K::Destroy => "Destroy",
+            K::UpdateAll => "Update All",
+            K::DeleteAll => "Delete All",
+            K::Schema => return Some("SCHEMA".into()),
+            K::Explain => return Some("EXPLAIN".into()),
+        };
+        Some(format!("{} {verb}", label.model))
+    }
+
+    /// The statement's verb, when a model owns it.
+    #[must_use]
+    pub fn kind(&self) -> Option<crate::ast::StatementKind> {
+        self.label.map(|l| l.kind)
+    }
+
+    /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.
+    #[must_use]
+    pub const fn cached(&self) -> bool {
+        self.cached
+    }
+
+    /// Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails
+    /// `payload[:async]`).
+    #[must_use]
+    pub const fn is_async(&self) -> bool {
+        self.asynchronous
+    }
+
+    /// How long the statement waited for a pooled connection (Rails `payload[:lock_wait]`);
+    /// `None` on a connection the caller already holds: a transaction, a savepoint.
+    #[must_use]
+    pub const fn lock_wait(&self) -> Option<Duration> {
+        self.lock_wait
+    }
+
+    /// The transaction the statement ran in (Rails `payload[:transaction]`): the `id` of the
+    /// [`TransactionEvent::Started`] of the innermost open block, `None` outside a transaction.
+    /// A nested block that sent nothing before this statement shares its parent's id, as in
+    /// Rails. Carried only while an [`on_transaction`](crate::exec::Db::on_transaction) hook is
+    /// registered (the ids come from that tracking), `None` otherwise.
+    #[must_use]
+    pub const fn transaction(&self) -> Option<u64> {
+        self.transaction
+    }
+
     /// The SQL text, with the dialect's placeholders (`?` or `$n`).
     #[must_use]
     pub const fn sql(&self) -> &str {
@@ -591,6 +949,21 @@ impl TxEvents {
                 top.dirty = true;
             }
         });
+    }
+
+    /// The id of the transaction event a statement sent now belongs to: the innermost open
+    /// block, or the block it restarts. Call it after [`statement`](Self::statement).
+    pub fn current(&self) -> Option<u64> {
+        let track = self.track.as_ref()?;
+        let guard = match track.frames.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        let mut at = guard.stack.len().checked_sub(1)?;
+        while let Some(parent) = guard.stack[at].restart_of {
+            at = parent;
+        }
+        Some(guard.stack[at].id)
     }
 
     /// A savepoint opened. Rails does not create a second one when the block it nests

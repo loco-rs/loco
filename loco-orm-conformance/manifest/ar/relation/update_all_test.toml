@@ -139,8 +139,9 @@ area = "querying"
 ruby = "test_update_all_with_string_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
+status = "na(R03)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_self_left_joins_can_reference_joined_table"
@@ -275,7 +276,7 @@ ruby = "test_update_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_with_ids_on_relation"
@@ -285,7 +286,7 @@ ruby = "test_update_with_ids_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_on_relation_passing_active_record_object_is_not_permitted"
@@ -304,7 +305,7 @@ ruby = "test_update_bang_on_relation"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_cares_about_optimistic_locking"
@@ -361,8 +362,7 @@ ruby = "test_update_all_composite_model_with_join_subquery"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
-decision = "D162"
-tags = ["t1e:was:port"]
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_ignores_order_without_limit_from_association"
@@ -381,6 +381,7 @@ ruby = "test_update_all_doesnt_ignore_order"
 class = "UpdateAllTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__update_all__test_update_all_with_order_and_limit_updates_subset_only"
@@ -401,4 +402,3 @@ class = "UpdateAllTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
-

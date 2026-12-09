@@ -11,7 +11,7 @@
 //!
 //! Not ported, with the reason: the rows that register callbacks on a particular instance
 //! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`, `..._and_doesnt_leaky`), the savepoint rows with
+//! creating_through_association`), the savepoint rows with
 //! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
 //! commit callbacks once per instance rather than once per write. `touch` runs the commit
 //! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
@@ -23,7 +23,6 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
@@ -403,18 +402,6 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
 }
 
-/// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
-/// built once from `Callbacks::callbacks` and never changes (`callback-chain-mutation`).
-#[tokio::test]
-async fn transaction_callbacks__test_set_callback_with_on() {
-    if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")
-        || known_gap(OracleDialect::Postgres, "callback-chain-mutation")
-    {
-        return;
-    }
-    unreachable!("no run-time callback mutation");
-}
-
 // ---- rollback callbacks (unit D2, D163) ---------------------------------------------------------
 //
 // Rails' `Topic.transaction { @first.save!; raise ActiveRecord::Rollback }` is a transaction
@@ -626,45 +613,135 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
 
 // ---- known gaps (unit D2, D163) ----------------------------------------------------------------
 
-/// `after_commit` / `before_commit` are `fn(&M, Op)`: a callback has no handle to write with
-/// (`commit-callback-writes`).
-macro_rules! commit_callback_writes {
-    ($name:ident) => {
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
-                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
-            {
-                return;
-            }
-            unreachable!("a commit callback cannot write");
-        }
-    };
+// `after_commit_in` / `before_commit_in` (D395) hand the commit callback an executor: the
+// pool after the `COMMIT`, the committing transaction before it. A hook is a function of the
+// row, so Rails' per-instance `after_commit_block` is the model's own hook, guarded by `op`
+// as Rails guards with `on:`.
+use loco_orm_conformance::ar::be::{
+    take_commits, take_valid_outcomes, BeBeforeCommitTopic, BeCommitTopic, BeValidTopic,
+};
+
+/// `after_create_commit { save! }` does not run the create callback again.
+#[tokio::test]
+async fn transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_commits();
+    BeCommitTopic::new().create(cx.db()).await.unwrap();
+    let history: Vec<Sym> = take_commits().iter().map(|n| Sym::new(n)).collect();
+    check("L221", &history);
 }
 
-commit_callback_writes!(
-    transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit
-);
-commit_callback_writes!(transaction_callbacks__test_before_commit_update_in_same_transaction);
+/// A failed `update` inside `after_commit` does not take the committed create back.
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    take_valid_outcomes();
+    let first = BeValidTopic::new().title("foo").create(db).await.unwrap();
+    // The hook ran, its update failed validation, and the committed row keeps its title.
+    let outcomes = take_valid_outcomes();
+    let stored = BeValidTopic::find(first.id, db).await;
+    let kept = stored.as_ref().is_ok_and(|t| t.title.as_deref() == Some("foo"));
+    check("L428", &(kept && outcomes == ["validation"]));
+    check("L429", &first.id.get());
+    stored.unwrap().delete(db).await.unwrap();
+}
 
-/// One callback per record per transaction, run on the last instance saved
+/// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
+/// its own copy of the row, so the record in hand is stale: L642 (the in-memory title) is a
+/// `find` after the transaction closed, and L643 (`topic.reload.title`) is `reload` on the
+/// record in hand.
+#[tokio::test]
+async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let topic = db
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            BeBeforeCommitTopic::new().create(tx).await
+        })
+        .await
+        .unwrap();
+    let fresh = BeBeforeCommitTopic::find(topic.id, db).await.unwrap();
+    check("L642", &fresh.title);
+    check("L643", &topic.reload(db).await.unwrap().title);
+}
+
+/// One callback per row per transaction, run for the last instance saved
 /// (`after-commit-dedupe`).
-macro_rules! after_commit_dedupe {
-    ($name:ident) => {
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "after-commit-dedupe")
-                || known_gap(OracleDialect::Postgres, "after-commit-dedupe")
-            {
-                return;
-            }
-            unreachable!("commit callbacks run once per write");
-        }
-    };
+use loco_orm_conformance::ar::tx::{take_history, TopicWithTitleHistory};
+
+#[tokio::test]
+async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let topic = TopicWithTitleHistory::new().title("A").create(tx).await?;
+            let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
+            again.change().title("B").update(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L925", &take_history());
 }
 
-after_commit_dedupe!(transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
-after_commit_dedupe!(transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
+#[tokio::test]
+async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
+    take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let id = *topic.id.get();
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("three").update(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L952", &take_history());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
+    take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let id = *topic.id.get();
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.delete(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L980", &take_history());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
+    take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            TopicWithTitleHistory::find(*topic.id.get(), tx).await?.delete(tx).await?;
+            // the stale instance updates a row that is gone: no rows, and no error in Rails
+            topic.change().title("two").update(tx).await.ok();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1008", &take_history());
+}
 
 // ---- raising commit and rollback callbacks (unit TX, D192) -----------------------------------
 //
@@ -861,32 +938,21 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     }
 }
 
-// ---- the other known gaps (unit D2, D163) -----------------------------------------------------
+// ---- `..._and_doesnt_leaky` (unit AG, D392) ---------------------------------------------------
 
-/// A commit callback that saves (`commit-callback-writes`), and the `after_create { save! }` of
-/// `ReplyWithCallbacks`, whose hook has no executor to write with (`callback-writes`).
-macro_rules! known_gap_row {
-    ($slug:literal, $($name:ident),*) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
-                return;
-            }
-            unreachable!(concat!("known gap: ", $slug));
-        }
-    )*};
+/// `ReplyWithCallbacks.new(content: "foo")`, `save!`, then two more `save!` after `content = "bar"`:
+/// the `on: :create` commit callback ran once. Rails' `save_on_after_create` re-`save!`s inside the
+/// create's own `after_create`, a write with nothing changed that sends no statement; a loco
+/// `after_write` hook has no write access and the flag is a per-instance accessor, so the port
+/// drops it and keeps what is recorded, the commit history.
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky() {
+    let cx = Cx::isolated(FIXTURES).await;
+    drop(tx::take_events());
+    let reply = TxReply::new().content("foo").create(cx.db()).await.unwrap();
+    let reply = reply.change().content("bar").update(cx.db()).await.unwrap();
+    let reply = reply.change().update(cx.db()).await.unwrap();
+    drop(reply);
+    let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
+    check("L231", &history);
 }
-
-known_gap_row!(
-    "commit-callback-writes",
-    transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded
-);
-known_gap_row!(
-    "callback-writes",
-    transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky
-);
-known_gap_row!(
-    "after-commit-dedupe",
-    transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance,
-    transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction
-);

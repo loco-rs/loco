@@ -640,7 +640,7 @@ async fn batches__test_in_batches_should_not_use_records_after_yielding_them_in_
                 usize::try_from(b.relation().count(&tx).await?).unwrap_or(0)
             ];
             junk.clear();
-            first.map(|_| ()).ok_or(Error::NotFound { model: "Post" })
+            first.map(|_| ()).ok_or(Error::not_found("Post"))
         })
         .await;
     check("L744", &raised(&r));
@@ -784,16 +784,6 @@ async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_othe
         &Post::filter(Post::id.gt(Id::new(2))).count(&tx).await,
     );
     check("L430", &Post::query().count(&tx).await);
-}
-
-#[tokio::test]
-async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
-    // `Cpk::Order` has a composite primary key and `in_batches` walks a single-column key.
-    if known_gap(OracleDialect::Sqlite, "batches-composite-key")
-        || known_gap(OracleDialect::Postgres, "batches-composite-key")
-    {
-        return;
-    }
 }
 
 #[tokio::test]

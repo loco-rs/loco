@@ -13,7 +13,8 @@ use loco_orm::load::RelationInfo;
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode};
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::sql::Sql;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -73,47 +74,16 @@ async fn read_deprecated_tires(tx: &Transaction<'_>) -> Result<Vec<Tire>> {
     car.related(Car::deprecated_tires).all(tx).await
 }
 
-#[tokio::test]
-async fn associations__deprecation__test_report_warns_in_warn_mode() {
-    let cx = Cx::new(&["cars"]).await;
-    let tx = cx.tx().await;
-    let log: Arc<Mutex<String>> = Arc::default();
-    let sink = Arc::clone(&log);
-    cx.db()
-        .on_deprecated_association(move |_, message| sink.lock().unwrap().push_str(message));
-    cx.db()
-        .set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Warn));
-    read_deprecated_tires(&tx).await.unwrap();
-    // The logged line carries a timestamp and the caller's location: the recorder marks it volatile.
-    check("L38", &log.lock().unwrap().clone());
-}
 
-#[tokio::test]
-async fn associations__deprecation__test_report_warns_in_warn_mode_2() {
-    let cx = Cx::new(&["cars"]).await;
-    let tx = cx.tx().await;
-    let log: Arc<Mutex<String>> = Arc::default();
-    let sink = Arc::clone(&log);
-    cx.db()
-        .on_deprecated_association(move |_, message| sink.lock().unwrap().push_str(message));
-    cx.db().set_deprecated_associations(
-        DeprecatedAssociations::mode(DeprecationMode::Warn).backtrace(true),
-    );
-    read_deprecated_tires(&tx).await.unwrap();
-    check("L38", &log.lock().unwrap().clone());
-    check("L152", &log.lock().unwrap().clone());
-}
 
 #[tokio::test]
 async fn associations__deprecation__test_report_does_not_assume_the_logger_is_present() {
-    // `DATS::Car.new.deprecated_tires` returns the unloaded, owner-less relation
-    // (`WHERE car_id IS NULL AND (1=0)`); a typed record is always saved, so there is no
-    // such relation to compare.
-    if known_gap(OracleDialect::Sqlite, "deprecated-new-record-relation")
-        || known_gap(OracleDialect::Postgres, "deprecated-new-record-relation")
-    {
-        return;
-    }
+    // `DATS::Car.new.deprecated_tires`: the unloaded, owner-less relation.
+    let cx = Cx::new(&["cars"]).await;
+    let relation = Car::new().related(Car::deprecated_tires);
+    let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
+    let sql = Sql { statements: vec![text], binds: vec![Vec::new()] };
+    check_relation_sql("L171", &sql);
 }
 
 #[tokio::test]

@@ -12,7 +12,11 @@ use loco_orm_conformance::ar::assoc::d1::{
     MixedScopes, NilableFirm, PoorJamis, ViaNamedScope,
 };
 use loco_orm_conformance::ar::assoc::t3::{Comment as StiComment, Post as StiPost};
-use loco_orm_conformance::ar::sc::{ScComment, SpecialPostWithDefaultScope, ThreadsafeDeveloper};
+use loco_orm_conformance::ar::sc::{
+    CommentWithDefaultScopeReferencesAssociation as RefComment, DeveloperWithIncludes,
+    PostWithCommentWithDefaultScopeReferencesAssociation as RefPost, ScAuditLog, ScComment,
+    SpecialPostWithDefaultScope, ThreadsafeDeveloper,
+};
 use loco_orm_conformance::models::{Developer, Mentor};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -990,35 +994,101 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
 /// a default scope cannot add a join or preload (`scope-includes-filter`).
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_include_with_count() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let developer = DeveloperWithIncludes::new().create(&tx).await.unwrap();
+    developer
+        .assoc(DeveloperWithIncludes::audit_logs)
+        .create(ScAuditLog::new().message("foo"), &tx)
+        .await
+        .unwrap();
+    let count = DeveloperWithIncludes::query()
+        .join(DeveloperWithIncludes::audit_logs)
+        .filter(ScAuditLog::message.eq("foo"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L649", &count);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_through_collection_association(
 ) {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let comments = post
+        .related(RefPost::comment_with_default_scope_references_associations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L655", &comments[0]);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_through_association() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let first = post.related(RefPost::first_comment).first(&tx).await.unwrap();
+    check("L661", &first);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_references_works_with_find_by() {
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = RefPost::new()
+        .title("Hello World")
+        .body("Here we go.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = post
+        .assoc(RefPost::comment_with_default_scope_references_associations)
+        .create(
+            RefComment::new()
+                .body("Great post.")
+                .developer_id(Some(Id::new(1))),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let found = RefComment::query()
+        .find_by(RefComment::id.eq(comment.id), &tx)
+        .await
+        .unwrap();
+    check("L667", &found);
 }
 
 /// `Thread.new { assert_includes DeveloperOrderedBySalary.all.to_sql, "salary DESC" }`: a default
@@ -1229,14 +1299,90 @@ mod sti {
     }
 
     /// `SpecialComment.unscoped { Post.joins(:special_comments).find(id) }`: the block takes the
-    /// default scope off the join of another model's association (GAPS-PP `sti-unscoped-block`).
+    /// default scope off a join, a read and a preload of another model's association
+    /// (`join_unscoped`, `related_unscoped`, `Include::unscoped`); the subtype's `type IN (..)`
+    /// stays (D116).
     #[tokio::test]
     async fn scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope(
     ) {
-        if super::gap("sti-unscoped-block") {
-            return;
-        }
-        unreachable!("known gap: sti-unscoped-block");
+        use loco_orm_conformance::ar::assoc::q3::Relation;
+        use loco_orm_conformance::ar::assoc::t3::Post;
+        use loco_orm_conformance::fixtures;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::find(Id::new(fixtures::posts::THINKING), &tx)
+            .await
+            .unwrap();
+        post.related(Post::special_comments)
+            .change()
+            .deleted_at(Some(
+                chrono::NaiveDate::from_ymd_opt(2026, 1, 1)
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap(),
+            ))
+            .update_all(&tx)
+            .await
+            .unwrap();
+        check_err(
+            "L613",
+            &Post::query()
+                .join(Post::special_comments)
+                .find(post.id, &tx)
+                .await,
+        );
+        check(
+            "L614",
+            &Relation(
+                "SpecialComment",
+                post.related(Post::special_comments).all(&tx).await.unwrap(),
+            ),
+        );
+        check(
+            "L617",
+            &Post::query()
+                .join_unscoped(Post::special_comments)
+                .find(post.id, &tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L618",
+            &Relation(
+                "SpecialComment",
+                post.related_unscoped(Post::special_comments)
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
+        );
+        let eager = Post::query()
+            .eager_load(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L619",
+            &Relation("SpecialComment", eager.special_comments().to_vec()),
+        );
+        let included = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L620",
+            &Relation("SpecialComment", included.special_comments().to_vec()),
+        );
+        let preloaded = Post::query()
+            .with(Post::special_comments.unscoped())
+            .find(post.id, &tx)
+            .await
+            .unwrap();
+        check(
+            "L621",
+            &Relation("SpecialComment", preloaded.special_comments().to_vec()),
+        );
     }
 }
 
@@ -1382,19 +1528,6 @@ mod r3 {
     }
 
     #[tokio::test]
-    async fn scoping__default_scoping__test_unscope_merging() {
-        // The values are `merged.where_clause`, an opaque Active Record object (`__opaque`):
-        // nothing to compare. The behaviour (a merged query's `unscope` empties the left side's
-        // conditions) is covered by `loco-orm/tests/r3_features.rs`.
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
-    }
-
-    #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
@@ -1424,18 +1557,6 @@ mod r3 {
             .await
             .unwrap();
         check("L630", &loco_orm_conformance::grouped::map(counts));
-    }
-
-    #[tokio::test]
-    async fn scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated(
-    ) {
-        // The value is the class of `where_clause.ast`, an Arel node (`Arel::Nodes::Equality`).
-        if known_gap(OracleDialect::Sqlite, "where-clause-opaque")
-            || known_gap(OracleDialect::Postgres, "where-clause-opaque")
-        {
-            return;
-        }
-        unreachable!("known gap: where-clause-opaque");
     }
 
     #[tokio::test]

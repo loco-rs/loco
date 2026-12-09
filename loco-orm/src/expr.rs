@@ -111,9 +111,18 @@ impl<S> Cond<S> {
         )
     }
 
-    /// Any condition of the list (`OR`); an empty list is `never()`.
+    /// Any condition of the list (`OR`); an empty list is `never()`, written `1 = 0` as Rails
+    /// writes `where(author: [])` (D249).
     #[must_use]
     pub fn any_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
+        let mut conditions = conditions.into_iter().peekable();
+        if conditions.peek().is_none() {
+            return Self::from_node(Node::In {
+                expr: Box::new(Node::Const(false)),
+                list: Vec::new(),
+                negated: false,
+            });
+        }
         Self::from_node(
             conditions
                 .into_iter()
@@ -368,6 +377,23 @@ values! {
     Uuid => [Uuid];
     Decimal => [Decimal];
     serde_json::Value => [serde_json::Value];
+}
+
+impl<X, T> Operand<X, crate::types::Attr<T>> for crate::types::Attr<T>
+where
+    T: crate::types::AttributeType,
+    X: IntoExpr<Type = crate::types::Attr<T>>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T: crate::types::AttributeType> Value<X, crate::types::Attr<T>> for crate::types::Attr<T> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
 }
 
 impl<X, M, K> Operand<X, Self> for Id<M, K>
@@ -638,9 +664,22 @@ macro_rules! order_tuple {
     };
 }
 
-order_tuple!((O1, I1), (O2, I2));
-order_tuple!((O1, I1), (O2, I2), (O3, I3));
-order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
+/// An empty list of terms (`order([])`): nothing is added.
+impl<S> IntoOrder<S, ()> for () {
+    fn into_orders(self, _out: &mut Vec<OrderAst>) {}
+}
+
+/// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
+/// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
+macro_rules! order_tuples {
+    (($o:ident, $i:ident)) => {};
+    (($o:ident, $i:ident) $(, ($os:ident, $is:ident))+) => {
+        order_tuples!($(($os, $is)),+);
+        order_tuple!(($o, $i) $(, ($os, $is))+);
+    };
+}
+
+order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
@@ -793,7 +832,32 @@ pub struct LikePattern {
     escape: Option<char>,
 }
 
+/// Rails `sanitize_sql_like(string, escape_character)`: `%`, `_` and the escape character
+/// itself get the escape character put before them, so the text matches itself literally in a
+/// `LIKE` pattern that names the same `ESCAPE` character. Rails' default escape is `\\`.
+#[must_use]
+pub fn sanitize_like(text: &str, escape: char) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c == escape || c == '%' || c == '_' {
+            out.push(escape);
+        }
+        out.push(c);
+    }
+    out
+}
+
 impl LikePattern {
+    /// A pattern that matches `text` literally: `%`, `_` and `escape` in it are escaped with
+    /// `escape`, and the pattern names `ESCAPE 'escape'` (Rails `where("title LIKE ?",
+    /// sanitize_sql_like(term, "!"))` with the clause's `ESCAPE '!'`).
+    pub fn literal(text: &str, escape: char) -> Self {
+        Self {
+            text: sanitize_like(text, escape),
+            escape: Some(escape),
+        }
+    }
+
     /// A pattern; `%` and `_` are wildcards.
     pub fn new(text: impl Into<String>) -> Self {
         Self {
@@ -1423,6 +1487,13 @@ pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
     Expr::from_node(Node::Bind(value.to_bind()))
 }
 
+/// A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the
+/// literal `NULL` (a bind of no value).
+#[must_use]
+pub fn null<T: SqlType>() -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Bind(Bind::Null(T::LOGICAL)))
+}
+
 /// `COUNT(*)`.
 #[must_use]
 pub fn count() -> Expr<Agg<()>, i64, NotNull> {
@@ -1837,6 +1908,12 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
     Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
 }
 
+/// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
+/// argument's.
+pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
+    Expr::from_node(Node::Cast(Box::new(expr.into_node()), T::LOGICAL))
+}
+
 /// `length(expr)` in characters.
 pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Null> {
     Expr::from_node(Node::Cast(
@@ -1882,6 +1959,63 @@ where
     V: Comparand<X, W>,
 {
     Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
+}
+
+/// The key of a polymorphic field as a node: its column, or the row of its columns when the
+/// key is composite (`id = (a, b)`).
+fn morph_id_node<P: Morph>() -> Node {
+    let table = <P::Model as Model>::TABLE;
+    match P::ID_COLUMNS {
+        [only] => Node::column(table, only),
+        columns => Node::Row(columns.iter().map(|column| Node::column(table, column)).collect()),
+    }
+}
+
+/// The key of a polymorphic reference split over the field's key columns: the bind itself
+/// for one column, the parts of a `Bind::Row` for a composite key (`id = (a, b)`).
+#[doc(hidden)]
+#[must_use]
+pub fn morph_id_columns<P: Morph>(id: Bind) -> Vec<(&'static str, Bind)> {
+    split_key(P::ID_COLUMNS, id)
+}
+
+/// [`morph_id_columns`] over the columns themselves.
+#[doc(hidden)]
+#[must_use]
+pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)> {
+    match (columns, id) {
+        ([only], id) => vec![(*only, id)],
+        (columns, Bind::Row(parts)) if columns.len() == parts.len() => {
+            columns.iter().copied().zip(parts).collect()
+        }
+        (columns, _) => unreachable!("a key of {} columns binds as a row of as many parts", columns.len()),
+    }
+}
+
+/// [`split_key`] without the columns an ordinary model field already writes (`shared[at]`): a
+/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
+#[doc(hidden)]
+#[must_use]
+pub fn split_key_owned(
+    columns: &[&'static str],
+    shared: &[bool],
+    id: Bind,
+) -> Vec<(&'static str, Bind)> {
+    let all = split_key(columns, id);
+    all.into_iter()
+        .zip(shared)
+        .filter_map(|(part, shared)| (!shared).then_some(part))
+        .collect()
+}
+
+/// Part `at` of a composite key's bind (the value of its `at`-th column).
+#[doc(hidden)]
+#[must_use]
+pub fn morph_key_part(id: Bind, at: usize) -> Bind {
+    match id {
+        Bind::Row(mut parts) => parts.swap_remove(at),
+        other => other,
+    }
 }
 
 /// `id_column IS NULL`: the rows with no polymorphic reference (Rails `where(field: nil)`
@@ -1932,8 +2066,7 @@ pub fn morph_is<P: Morph>(stored: &str) -> Cond<P::Model> {
 #[doc(hidden)]
 #[must_use]
 pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
-    let key =
-        Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN).binary(BinOp::Eq, Node::Bind(id));
+    let key = morph_id_node::<P>().binary(BinOp::Eq, Node::Bind(id));
     Cond::from_node(morph_kind::<P>(stored).and(key))
 }
 
@@ -1962,14 +2095,19 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
             None => groups.push((kind, id.into_iter().collect())),
         }
     }
-    let table = <P::Model as Model>::TABLE;
     let mut terms = groups.into_iter().map(|(stored, mut ids)| {
-        let key = Node::column(table, P::ID_COLUMN);
+        let key = morph_id_node::<P>();
         let Some(stored) = stored else {
             return Node::IsNull(Box::new(key));
         };
         let ids = if ids.len() == 1 {
             key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+        } else if P::ID_COLUMNS.len() > 1 {
+            // A row-value list is not portable (SQLite has none): one equality per key.
+            ids.into_iter()
+                .map(|id| morph_id_node::<P>().binary(BinOp::Eq, Node::Bind(id)))
+                .reduce(|all, next| all.or(next))
+                .expect("a group holds a key")
         } else {
             Node::In {
                 expr: Box::new(key),
@@ -1980,7 +2118,12 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
         morph_kind::<P>(stored).and(ids)
     });
     let Some(first) = terms.next() else {
-        return Cond::from_node(Node::Const(false));
+        // `where(author: [])`: Rails writes `1=0`, the `IN ()` form (D249).
+        return Cond::from_node(Node::In {
+            expr: Box::new(Node::Const(false)),
+            list: Vec::new(),
+            negated: false,
+        });
     };
     Cond::from_node(terms.fold(first, |left, right| left.or(right)))
 }
@@ -1990,7 +2133,7 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
 #[doc(hidden)]
 #[must_use]
 pub fn morph_in_query<P: Morph>(stored: &str, query: crate::ast::SelectAst) -> Cond<P::Model> {
-    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN);
+    let key = morph_id_node::<P>();
     Cond::from_node(morph_kind::<P>(stored).and(Node::InQuery {
         expr: Box::new(key),
         query: Box::new(query),
@@ -2005,7 +2148,7 @@ fn morph_kind<P: Morph>(stored: &str) -> Node {
 
 /// Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
 /// expressions is compared as one, `(a, b) IN ((1, 2), (3, 4))`. The columns may belong to
-/// different joined tables.
+/// different joined tables. One tuple is `a = ? AND b = ?` (D394).
 pub trait RowCompare: Sized {
     /// The tables the columns read.
     type Scope;
@@ -2016,22 +2159,49 @@ pub trait RowCompare: Sized {
     #[doc(hidden)]
     fn values_node(values: Self::Values) -> Node;
 
-    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing.
+    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing. One tuple is `a = ? AND b = ?`,
+    /// the shape Rails writes for it (D394).
     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
-        Cond::from_node(Node::In {
-            expr: Box::new(self.row_node()),
-            list: values.into_iter().map(Self::values_node).collect(),
-            negated: false,
-        })
+        let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
+        match one_tuple(self.row_node(), &mut list) {
+            Ok(all) => Cond::from_node(all),
+            Err(columns) => Cond::from_node(Node::In {
+                expr: Box::new(columns),
+                list,
+                negated: false,
+            }),
+        }
     }
 
-    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row.
+    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is
+    /// `NOT (a = ? AND b = ?)`, as Rails writes it (D394).
     fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
-        Cond::from_node(Node::In {
-            expr: Box::new(self.row_node()),
-            list: values.into_iter().map(Self::values_node).collect(),
-            negated: true,
-        })
+        let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
+        match one_tuple(self.row_node(), &mut list) {
+            Ok(all) => Cond::from_node(all.negate()),
+            Err(columns) => Cond::from_node(Node::In {
+                expr: Box::new(columns),
+                list,
+                negated: true,
+            }),
+        }
+    }
+}
+
+/// The columns of a row compared with exactly one tuple, as `a = ? AND b = ?`; any other
+/// list gives the columns back.
+fn one_tuple(columns: Node, list: &mut Vec<Node>) -> std::result::Result<Node, Node> {
+    if list.len() != 1 {
+        return Err(columns);
+    }
+    match (columns, list.pop()) {
+        (Node::Row(columns), Some(Node::Row(binds))) => Ok(columns
+            .into_iter()
+            .zip(binds)
+            .map(|(column, bind)| column.binary(BinOp::Eq, bind))
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .expect("a row has columns")),
+        _ => unreachable!("a row compares a row"),
     }
 }
 

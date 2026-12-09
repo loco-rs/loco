@@ -1,0 +1,5 @@
+error[E0599]: no method named `comments` found for reference `&Post` in the current scope
+  --> tests/ui/associations__eager__test_eager_with_has_many_through_join_model_with_include.rs:29:15
+   |
+29 |     let _ = c.comments().first().unwrap().post();
+   |               ^^^^^^^^ method not found in `&Post`

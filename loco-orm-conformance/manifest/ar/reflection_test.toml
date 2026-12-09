@@ -253,9 +253,9 @@ area = "associations"
 ruby = "test_reflect_on_all_autosave_associations"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_has_many_reflection"
@@ -333,6 +333,7 @@ kind = "def"
 status = "port"
 decision = "D218"
 tags = ["hb:was:deferred(habtm)"]
+
 [[test]]
 id = "reflection__test_has_many_through_reflection"
 src = "reflection_test.rb:358"
@@ -371,9 +372,9 @@ area = "associations"
 ruby = "test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case_and_subclass_source"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R05)", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
@@ -382,9 +383,9 @@ area = "associations"
 ruby = "test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(polymorphic)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R05)", "dt:was:deferred(polymorphic)"]
 
 [[test]]
 id = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
@@ -490,9 +491,9 @@ area = "associations"
 ruby = "test_default_association_validation"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_always_validate_association_if_explicit"
@@ -501,9 +502,9 @@ area = "associations"
 ruby = "test_always_validate_association_if_explicit"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_validate_association_if_autosave"
@@ -512,9 +513,9 @@ area = "associations"
 ruby = "test_validate_association_if_autosave"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_never_validate_association_if_explicit"
@@ -523,9 +524,9 @@ area = "associations"
 ruby = "test_never_validate_association_if_explicit"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_foreign_key"
@@ -740,9 +741,9 @@ area = "associations"
 ruby = "test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(query-constraints)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R10)", "dt:was:deferred(query-constraints)"]
 
 [[test]]
 id = "reflection__test_using_query_constraints_warns_about_changing_behavior"
@@ -751,9 +752,9 @@ area = "associations"
 ruby = "test_using_query_constraints_warns_about_changing_behavior"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(query-constraints)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "compile-fail"
+decision = "D235"
+tags = ["was:na(R10)", "dt:was:deferred(query-constraints)"]
 
 [[test]]
 id = "reflection__test_counter_cache_column_defaults_when_counter_cache_is_true"

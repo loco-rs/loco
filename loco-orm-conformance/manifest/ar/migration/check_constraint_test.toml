@@ -23,8 +23,8 @@ ruby = "test_check_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+decision = "D395"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint"
@@ -81,7 +81,7 @@ area = "migrations"
 ruby = "test_not_valid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -93,6 +93,7 @@ class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -104,6 +105,7 @@ class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -113,7 +115,7 @@ area = "migrations"
 ruby = "test_validate_non_existing_check_constraint_raises"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -125,6 +127,7 @@ class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -136,6 +139,7 @@ class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -147,6 +151,7 @@ class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
 decision = "D61"
+dialects = ["sqlite"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -179,8 +184,8 @@ ruby = "test_remove_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__check_constraint__test_remove_check_constraint"

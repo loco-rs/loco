@@ -8,6 +8,7 @@ use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
 };
 use loco_orm_conformance::ar::assoc::{Author, Post};
+use loco_orm_conformance::ar::assoc::j1 as ij_cat;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
@@ -156,26 +157,6 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     ids.sort();
     ids.dedup();
     check("L54", &ids.len());
-}
-
-/// `includes(:categorizations).includes(categorizations: :author)` with a `where` on `categorizations`: both includes are one JOINed statement; `eager_load` does not nest (GAPS-PP `eager-load-nested`).
-#[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes(
-) {
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
-}
-
-/// `includes(categorizations: :author).includes(categorizations: :post)` with a `where` on `posts`: one JOINed statement over two nested includes; `eager_load` does not nest (GAPS-PP `eager-load-nested`).
-#[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases(
-) {
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
 }
 
 /// `Author.joins(:special_posts).includes([:posts, :categorizations])`: the count ignores the includes, and the load is the authors plus one statement per include.
@@ -433,14 +414,53 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     check("L233", &retrieved);
 }
 
-/// `has_one :recent_response, through: :recent_post, source: :comments`: a `has_one` through a `has_one` whose source is a `has_many` (GAPS-PP `has-one-through-many`).
+/// `has_one :recent_response, through: :recent_post, source: :comments`: preloading `recent_response: :author` instantiates only the author of the recent post's comment, besides the owner.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_preloading_across_has_one_through_constrains_loaded_records(
 ) {
-    if gap("has-one-through-many") {
-        return;
-    }
-    unreachable!("known gap: has-one-through-many");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ij::HookedAuthor::find(Id::new(1), &tx).await.unwrap();
+    let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
+    let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
+    let old_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(old_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(mary.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let recent_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(recent_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(bob.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::reset_recorded();
+    ij::HookedAuthor::query()
+        .filter(ij::HookedAuthor::id.eq(david.id))
+        .with(ij::HookedAuthor::recent_response.with(ij::HookedComment::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    let retrieved = ij::recorded_authors();
+    check("L253", &retrieved.len());
+    check("L254", &retrieved);
 }
 
 // ---- STI rows (unit T3, D126): `Topic` / `Reply` and `Post` / `SpecialComment` -------------------
@@ -622,4 +642,38 @@ mod sti {
         .await;
         check("L160", &sql.statements.len());
     }
+}
+
+#[tokio::test]
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:categorizations).includes(categorizations: :author)` where `categorizations.id is not
+    // null`: both includes name the categorizations, one join tree reads them with their authors.
+    let categories = || {
+        ij_cat::Category::query()
+            .eager_load(ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author))
+            .filter(ij_cat::Categorization::id.is_not_null())
+    };
+    check("L59/0:assert_equal", &categories().count(&tx).await.unwrap());
+    check("L59/2:assert_equal", &categories().all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(categorizations: :author).includes(categorizations: :post)` where `posts.id is not
+    // null`: the categorizations are joined once, with their author and their post.
+    let categories = || {
+        ij_cat::Category::query()
+            .eager_load(
+                ij_cat::Category::categorizations
+                    .eager_load(ij_cat::Categorization::author)
+                    .eager_load(ij_cat::Categorization::post),
+            )
+            .filter(ij_cat::Post::id.is_not_null())
+    };
+    check("L67/0:assert_equal", &categories().count(&tx).await.unwrap());
+    check("L67/2:assert_equal", &categories().all(&tx).await.unwrap().len());
 }

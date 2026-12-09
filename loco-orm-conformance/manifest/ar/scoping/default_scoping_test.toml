@@ -661,8 +661,9 @@ area = "querying"
 ruby = "test_unscope_merging"
 class = "DefaultScopingTest"
 kind = "def"
-status = "port"
-tags = ["spec-gap:11:unscope"]
+status = "na(R12)"
+decision = "D246"
+tags = ["spec-gap:11:unscope", "covered-by:loco-orm/tests/r3_features.rs::guide_composition"]
 
 [[test]]
 id = "scoping__default_scoping__test_order_in_default_scope_should_not_prevail"
@@ -989,8 +990,8 @@ area = "querying"
 ruby = "test_with_abstract_class_where_clause_should_not_be_duplicated"
 class = "DefaultScopingTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R12)"
+decision = "D246"
 tags = ["was:na(R06)"]
 
 [[test]]

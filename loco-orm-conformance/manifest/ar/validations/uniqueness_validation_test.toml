@@ -133,7 +133,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_composed_attribute_scope"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(composed-of)"
+status = "port"
+decision = "D240"
 tags = ["t1f:was:na(R09)"]
 
 [[test]]
@@ -532,6 +533,7 @@ class = "UniquenessValidationWithIndexTest"
 kind = "def"
 status = "port"
 decision = "D221"
+dialects = ["postgres"]
 tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
