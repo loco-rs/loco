@@ -116,7 +116,7 @@ async fn guide_a_document_is_written_as_the_document() {
         assert_eq!(found.blob, Some(SerializedBlob(vec!["b".to_owned()])));
         assert_eq!(nulls(&db, "settings").await, 0);
 
-        // The write side is `Json<T>`'s: `None` is NULL, the empty document is the text `{}`.
+        // `None` is NULL, and so is the empty document (D396, as in Rails).
         let cleared = found
             .change()
             .settings(None::<Serialized<Hash>>)
@@ -130,19 +130,20 @@ async fn guide_a_document_is_written_as_the_document() {
             .create(&db)
             .await
             .unwrap();
-        assert_eq!(nulls(&db, "settings").await, 1);
+        assert_eq!(nulls(&db, "settings").await, 2);
         assert_eq!(emptied.settings, Some(Serialized(Hash::new())));
 
-        // `where(settings: nil)` finds the NULL row only.
+        // `where(settings: nil)` finds both NULL rows.
         let ids: Vec<Id<Topic>> = Topic::query()
             .filter(Topic::settings.is_null())
+            .order_by(Topic::id.asc())
             .all(&db)
             .await
             .unwrap()
             .into_iter()
             .map(|t| t.id)
             .collect();
-        assert_eq!(ids, vec![cleared.id]);
+        assert_eq!(ids, vec![cleared.id, emptied.id]);
     }
 }
 

@@ -124,6 +124,7 @@ ruby = "test_where_with_tuple_syntax_and_association_syntax_combined"
 class = "ActiveRecord::WhereTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__where__test_with_tuple_syntax_and_large_values_list"
@@ -152,6 +153,7 @@ ruby = "test_where_with_nil_cpk_association"
 class = "ActiveRecord::WhereTest"
 kind = "def"
 status = "port"
+decision = "D394"
 
 [[test]]
 id = "relation__where__test_belongs_to_shallow_where"

@@ -103,3 +103,7 @@ pub mod bm_c;
 
 #[path = "../../../src/ar/assoc/bm_d.rs"]
 pub mod bm_d;
+
+/// Unit SR: models of the `serializable_hash` ports (`src/ar/assoc/sr.rs`).
+#[path = "../../../src/ar/assoc/sr.rs"]
+pub mod sr;

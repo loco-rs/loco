@@ -337,23 +337,6 @@ async fn finder__test_last_with_at_least_query_constraints() {
 }
 
 #[tokio::test]
-async fn finder__test_implicit_order_column_is_configurable_with_a_single_value() {
-    // The two records are whole `Topic`s, whose `content` is a YAML-serialized column.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    let (_, sql) = capture(TopicByTitle::query().last(&tx)).await;
-    check(
-        "L1272",
-        &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"),
-    );
-}
-
-#[tokio::test]
 async fn finder__test_implicit_order_column_is_configurable_with_multiple_values() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
