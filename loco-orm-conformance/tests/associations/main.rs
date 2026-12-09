@@ -107,6 +107,7 @@ mod reflection;
 /// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).
 mod schema_reflection;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
+mod ea;
 mod strict_loading;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;

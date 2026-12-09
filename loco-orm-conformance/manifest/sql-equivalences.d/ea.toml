@@ -29,3 +29,19 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "people" . * FROM "people" WHERE "people" . "id" = ? LIMIT ?'
 loco = 'SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" WHERE "people" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_array"
+key = "L78"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors"'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array"
+key = "L111"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors"'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'
