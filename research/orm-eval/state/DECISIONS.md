@@ -1599,6 +1599,7 @@ OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped
 - D447 item 2: a morph id column shared with an ordinary model field (`morph-shared-constraint`), `test_polymorphic_belongs_to_uses_parent_query_constraints` ported, GAPS-PP row narrowed. See decisions/D447.md.
 - D510: `polymorphic-record-attachment` ported (stored morph parent now linked by `belongs_to_morph`), GAPS-PP row deleted. See decisions/D510.md.
 - D511: `morph-second-relation` ported: `#[morph_to(.., scope = fn)]` applies a typed `fn(Query<T>) -> Query<T>` to the load of each target; an alias over the same columns gives the second relation. GAPS-PP row deleted. See decisions/D511.md.
+- D545: `nested-error-objects` closed: `errors.nested(rel, &base)` takes any base value (`NestedError<'a, R, B = R::Source>`), so the unsaved owner of `test_no_index_when_singular_association` is the draft. GAPS-PP row deleted. See decisions/D545.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
 ## D431
 
