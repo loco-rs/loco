@@ -6574,3 +6574,16 @@ assert!(assigned.morph_changed(Comment::author));
 let saved = assigned.update_saved(&db).await?;
 assert!(saved.morph_previously_changed(Comment::author));
 ```
+
+### A value the column type refuses (D531)
+
+A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
+`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
+value until then: it can be assigned again and read back, and only the write fails, with
+`Error::Configuration`, before anything is sent.
+
+```rust
+let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+assert!(note.create(&db).await.is_err());
+```
