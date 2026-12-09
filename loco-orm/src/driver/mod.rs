@@ -40,6 +40,8 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// SQLite: open the database read only.
+    pub read_only: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -129,10 +131,13 @@ pub enum Pool {
 
 /// Per-pool PostgreSQL settings every call site needs.
 #[cfg(feature = "postgres")]
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct PgOpts {
     pub(crate) copy_at: Option<usize>,
     pub(crate) timeout: Option<Duration>,
+    /// Set when a returned connection failed its deadline ping, cleared by the next acquire
+    /// that gets a connection: the next connect is then bounded by the deadline (D631).
+    pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Column types read for `COPY`, per table (D767); cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
 }
@@ -160,6 +165,44 @@ async fn bounded<T>(
             .await
             .unwrap_or(Err(Error::ConnectionLost { phase })),
     }
+}
+
+/// A connection from the pool. With a client deadline, once a returned connection has failed
+/// its ping (the path is dead) the next acquire is bounded by the deadline, so a reconnect into
+/// a blackhole is `ConnectionLost` too (D631). Otherwise the wait is `acquire_timeout`: a
+/// saturated pool is waiting for a free connection, not for the network.
+#[cfg(feature = "postgres")]
+async fn pg_acquire(
+    pool: &sqlx::PgPool,
+    opts: &PgOpts,
+) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>> {
+    use std::sync::atomic::Ordering;
+    let work = async {
+        pool.acquire()
+            .await
+            .map_err(|e| translate(e, Dialect::Postgres))
+    };
+    let out = match opts.timeout {
+        // The ping that sets the flag runs after the release, so an acquire already waiting
+        // watches for it: once the path is known dead it has one more deadline to connect.
+        Some(d) => {
+            let dead = async {
+                while !opts.lost.load(Ordering::Acquire) {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                tokio::time::sleep(d).await;
+            };
+            tokio::select! {
+                out = work => out,
+                () = dead => Err(Error::ConnectionLost { phase: crate::error::Phase::BeforeSend }),
+            }
+        }
+        None => work.await,
+    };
+    if out.is_ok() {
+        opts.lost.store(false, Ordering::Release);
+    }
+    out
 }
 
 /// One pooled connection.
@@ -191,14 +234,18 @@ impl Pool {
             #[cfg(not(feature = "sqlite"))]
             Dialect::Sqlite => Err(disabled("sqlite")),
             #[cfg(feature = "postgres")]
-            Dialect::Postgres => Ok(Self::Postgres(
-                postgres::connect(config).await?,
-                PgOpts {
-                    copy_at: config.copy_threshold,
-                    timeout: config.client_timeout,
-                    types: std::sync::Arc::default(),
-                },
-            )),
+            Dialect::Postgres => {
+                let lost = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+                Ok(Self::Postgres(
+                    postgres::connect(config, lost.clone()).await?,
+                    PgOpts {
+                        copy_at: config.copy_threshold,
+                        timeout: config.client_timeout,
+                        lost,
+                        types: std::sync::Arc::default(),
+                    },
+                ))
+            }
             #[cfg(not(feature = "postgres"))]
             Dialect::Postgres => Err(disabled("postgres")),
         }
@@ -210,10 +257,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let mut conn = pg_acquire(pool, &o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -242,10 +286,7 @@ impl Pool {
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let mut conn = pg_acquire(pool, &o).await?;
                 let waited = started.elapsed();
                 let out = bounded(
                     o.timeout,
@@ -265,10 +306,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let mut conn = pg_acquire(pool, &o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -290,21 +328,15 @@ impl Pool {
             {
                 Some(plan) => {
                     let pool = pool.clone();
-                    let copy = copy_at.clone();
+                    let opts = copy_at.clone();
                     detached(async move {
-                        let mut conn = pool
-                            .acquire()
-                            .await
-                            .map_err(|e| translate(e, Dialect::Postgres))?;
-                        postgres::copy_or_run(&mut conn, plan, statement, &copy).await
+                        let mut conn = pg_acquire(&pool, &opts).await?;
+                        postgres::copy_or_run(&mut conn, plan, statement, &opts).await
                     })
                     .await?
                 }
                 None => {
-                    let mut conn = pool
-                        .acquire()
-                        .await
-                        .map_err(|e| translate(e, Dialect::Postgres))?;
+                    let mut conn = pg_acquire(pool, &copy_at).await?;
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
@@ -328,11 +360,7 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
-                Some(
-                    pool.acquire()
-                        .await
-                        .map_err(|e| translate(e, Dialect::Postgres))?,
-                ),
+                Some(pg_acquire(pool, &copy_at).await?),
                 copy_at.clone(),
             )),
         }
@@ -786,6 +814,16 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         }),
         (Dialect::Sqlite, Some("5" | "6" | "261" | "517")) => Some(Error::LockTimeout),
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
+        // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
+        // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
+        (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
+            Some(Error::ForeignKeyViolation(Violation {
+                constraint: None,
+                table: None,
+                column: None,
+                message: message.clone(),
+            }))
+        }
         _ => None,
     };
     known.unwrap_or(Error::Database(DatabaseError {
@@ -874,6 +912,7 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_raw -> Vec<u8>;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;
@@ -932,5 +971,24 @@ impl Row {
 impl std::fmt::Debug for Row {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Row({} columns)", self.len())
+    }
+}
+
+#[cfg(test)]
+mod by_code_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation() {
+        // SQLITE_CONSTRAINT_TRIGGER (1811) is what `ON DELETE RESTRICT` raises.
+        let e = by_code(
+            Some("1811".into()),
+            "FOREIGN KEY constraint failed".into(),
+            Dialect::Sqlite,
+        );
+        assert_eq!(e.label(), "foreign_key_violation");
+        // Any other 1811 stays a plain database error.
+        let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
+        assert_eq!(e.label(), "database");
     }
 }

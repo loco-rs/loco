@@ -12,6 +12,7 @@ use super::{sealed, Db, Deferred, Dialect, Executor, InTransaction, Primary, Sav
 use super::{DeletingRows, MultiStatement};
 use crate::ast::Statement;
 use crate::driver::Row;
+use crate::error::Error;
 use crate::error::Result;
 use crate::types::Timestamp;
 
@@ -99,6 +100,9 @@ macro_rules! guard {
             }
             fn __suppressed(&self, table: &str) -> bool {
                 guard!(@suppress $field, self, table)
+            }
+            fn __preventing_writes(&self) -> bool {
+                self.inner.__preventing_writes()
             }
         }
 
@@ -205,6 +209,9 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
     fn __suppressed(&self, table: &str) -> bool {
         self.inner.__suppressed(table)
     }
+    fn __preventing_writes(&self) -> bool {
+        self.inner.__preventing_writes()
+    }
 }
 
 impl<E: Primary> Primary for AsyncLoad<'_, E> {}
@@ -288,6 +295,154 @@ impl<E: Executor> Executor for AsPrimary<'_, E> {
     fn __suppressed(&self, table: &str) -> bool {
         self.inner.__suppressed(table)
     }
+    fn __preventing_writes(&self) -> bool {
+        self.inner.__preventing_writes()
+    }
 }
 
 impl<E: Executor> Primary for AsPrimary<'_, E> {}
+
+/// The first word of a statement after whitespace, `(`, `-- ..` and `/* .. */` comments
+/// (Rails' `build_read_query_regexp`). Linear: a long run of leading comments costs one pass.
+fn leading_keyword(sql: &str) -> &str {
+    let mut rest = sql;
+    loop {
+        rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '(');
+        if let Some(after) = rest.strip_prefix("--") {
+            rest = after.split_once('\n').map_or("", |(_, tail)| tail);
+        } else if let Some(after) = rest.strip_prefix("/*") {
+            rest = after.split_once("*/").map_or("", |(_, tail)| tail);
+        } else {
+            break;
+        }
+    }
+    let end = rest
+        .find(|c: char| !c.is_ascii_alphabetic())
+        .unwrap_or(rest.len());
+    &rest[..end]
+}
+
+/// Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`,
+/// `EXPLAIN`, `SHOW`, `PRAGMA` and the transaction verbs. Everything else is a write.
+#[must_use]
+pub fn is_read_statement(sql: &str) -> bool {
+    const READS: [&str; 15] = [
+        "select",
+        "with",
+        "explain",
+        "show",
+        "pragma",
+        "begin",
+        "commit",
+        "rollback",
+        "savepoint",
+        "release",
+        "set",
+        "close",
+        "declare",
+        "fetch",
+        "move",
+    ];
+    let word = leading_keyword(sql);
+    READS.iter().any(|read| word.eq_ignore_ascii_case(read))
+}
+
+/// `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that
+/// changes data sent through this executor is `Error::ReadOnly` and never reaches the
+/// database; reads go through. Made by `preventing_writes()`; nothing is ambient: an executor
+/// that does not go through the guard writes as before.
+pub struct PreventWrites<'a, E> {
+    inner: &'a E,
+}
+
+impl<'a, E: Executor> PreventWrites<'a, E> {
+    pub(crate) const fn over(inner: &'a E) -> Self {
+        Self { inner }
+    }
+}
+
+impl<E: Executor> sealed::Sealed for PreventWrites<'_, E> {}
+
+impl<E: Executor> Executor for PreventWrites<'_, E> {
+    fn dialect(&self) -> Dialect {
+        self.inner.dialect()
+    }
+    fn now(&self) -> Timestamp {
+        self.inner.now()
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        let refused = !is_read_statement(statement.sql.as_str());
+        async move {
+            if refused {
+                return Err(Error::ReadOnly);
+            }
+            self.inner.__fetch(statement).await
+        }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        let refused = !is_read_statement(statement.sql.as_str());
+        async move {
+            if refused {
+                return Err(Error::ReadOnly);
+            }
+            self.inner.__execute(statement).await
+        }
+    }
+    fn __defer(&self, deferred: Deferred) -> Result<()> {
+        self.inner.__defer(deferred)
+    }
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        self.inner.__deleting()
+    }
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.inner.__later(key, columns, statement)
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.inner.__take_later(key)
+    }
+    fn __in_transaction(&self) -> bool {
+        self.inner.__in_transaction()
+    }
+    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
+        self.inner.__tx_ref()
+    }
+    fn __in_block(&self) -> bool {
+        self.inner.__in_block()
+    }
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        self.inner.__savepoint()
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.inner.__report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.inner.__instantiated(model, count);
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.inner.__target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.inner.__verified(key);
+    }
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.inner.__hooks()
+    }
+    fn __pool(&self) -> Option<&Db> {
+        self.inner.__pool()
+    }
+    fn __bulk_pool(&self) -> Option<&Db> {
+        self.inner.__bulk_pool()
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.inner.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.inner.__suppressed(table)
+    }
+    fn __preventing_writes(&self) -> bool {
+        true
+    }
+}
+
+impl<E: Primary> Primary for PreventWrites<'_, E> {}
+impl<E: InTransaction> InTransaction for PreventWrites<'_, E> {}

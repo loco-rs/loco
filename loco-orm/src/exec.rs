@@ -33,8 +33,8 @@ mod tx_options;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
-pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
@@ -87,6 +87,7 @@ pub struct ConnectOptions {
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
+    read_only: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -115,6 +116,7 @@ impl ConnectOptions {
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
+            read_only: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -138,6 +140,8 @@ impl ConnectOptions {
                     Some("synchronous")
                 } else if !self.pragmas.is_empty() {
                     Some("pragma")
+                } else if self.read_only {
+                    Some("read_only")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -261,6 +265,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.pragmas.push((name.into(), value.into()));
+        self
+    }
+
+    /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
+    /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
+    #[must_use]
+    pub const fn read_only(mut self, on: bool) -> Self {
+        self.read_only = on;
         self
     }
 
@@ -433,6 +445,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Whether a [`Suppressed`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`PreventWrites`] guard is over this executor (Rails `preventing_writes?`).
+    #[doc(hidden)]
+    fn __preventing_writes(&self) -> bool {
         false
     }
 
@@ -877,6 +894,21 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
 }
 
 impl Db {
+    /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
+    /// not there answers `false` (it is not created); an in-memory database answers `true`;
+    /// PostgreSQL asks the server.
+    ///
+    /// # Errors
+    /// When the URL is unusable.
+    pub async fn database_exists(url: &str) -> Result<bool> {
+        match driver::dialect_of(url)? {
+            Dialect::Sqlite => {
+                Ok(sqlite_file(url).is_none_or(|p| std::path::Path::new(p).exists()))
+            }
+            Dialect::Postgres => Ok(Self::connect(url).await.map(|_| true).unwrap_or(false)),
+        }
+    }
+
     /// `rails db:create`: `true` when created, `false` when it already existed.
     /// PostgreSQL connects to the server's `postgres` database and runs
     /// `CREATE DATABASE .. WITH <options>` (`options` defaults to `ENCODING='UTF8'`);
@@ -999,6 +1031,7 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
+            read_only: options.read_only,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -2918,6 +2951,7 @@ impl Savepoint<'_> {
 }
 
 /// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+#[doc(hidden)]
 pub trait QueuesCommit {
     /// Run `f` after the work of this block is committed (dropped on a rollback).
     #[doc(hidden)]
