@@ -473,20 +473,21 @@ async fn s19(db: &Db) -> Value {
 async fn s20(db: &Db) -> Value {
     let from = parse_ts("2025-02-24T00:00:00Z");
     let to = parse_ts("2025-03-10T00:00:00Z");
-    // `date()` has no typed form yet (deferred: date-functions); this step is dialect-specific.
-    let rows: Vec<(String, i64, f64)> = loco_orm::raw::query(
-        "SELECT date(closed_at), COUNT(*), COALESCE(SUM(estimate_points), 0) FROM issues \
-         WHERE account_id = 1 AND deleted_at IS NULL AND closed_at >= ? AND closed_at < ? \
-         GROUP BY date(closed_at) ORDER BY date(closed_at)",
+    let rows = Issue::filter(
+        Issue::account_id.eq(Id::new(1))
+            & Issue::deleted_at.is_null()
+            & Issue::closed_at.ge(from)
+            & Issue::closed_at.lt(to),
     )
-    .bind(from)
-    .bind(to)
+    .group_by(date(Issue::closed_at))
+    .select((date(Issue::closed_at), count(), coalesce(sum(Issue::estimate_points), Decimal::from(0))))
+    .order_by(date(Issue::closed_at))
     .all(db)
     .await
     .unwrap();
     Value::Array(
         rows.iter()
-            .map(|(d, n, p)| json!({"day": d, "issues": n, "points": format!("{:.1}", p)}))
+            .map(|(d, n, p)| json!({"day": d.map(|d| d.to_string()), "issues": n, "points": format!("{:.1}", p)}))
             .collect(),
     )
 }
@@ -1189,16 +1190,16 @@ async fn s41(db: &Db) -> Value {
     json!({"settings": a.settings.0})
 }
 
-/// One `UPDATE` that moves `sign_in_count` as an SQL expression and leaves `updated_at`
-/// alone. `update_all` and `counters` both stamp `updated_at`, and there is no typed
-/// way to opt out, so this is raw SQL (gap logged in GAPS-PP.md).
+/// One `UPDATE` that moves `sign_in_count` as an SQL expression and leaves `updated_at` alone
+/// (`no_touch`).
 async fn touch_sign_in(db: &Db) -> Result<(), E> {
-    loco_orm::raw::execute(
-        "UPDATE users SET last_sign_in_at = ?, sign_in_count = sign_in_count + 1 WHERE id = 1",
-    )
-    .bind(now())
-    .run(db)
-    .await?;
+    User::filter(User::id.eq(Id::new(1)))
+        .change()
+        .last_sign_in_at(Some(now()))
+        .sign_in_count(User::sign_in_count + 1)
+        .no_touch()
+        .update_all(db)
+        .await?;
     Ok(())
 }
 

@@ -55,6 +55,8 @@ pub enum Func {
     Upper,
     Length,
     Abs,
+    /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
+    Date,
     RowNumber,
     Rank,
     DenseRank,

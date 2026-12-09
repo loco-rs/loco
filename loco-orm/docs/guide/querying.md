@@ -6954,3 +6954,35 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. The date of a timestamp, `date` (SA, D941)
+
+```rust,ignore
+use loco_orm::sql::{count, date};
+
+// Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
+let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
+    .group_by(date(Issue::closed_at))
+    .select((date(Issue::closed_at), count()))
+    .order_by(date(Issue::closed_at))
+    .all(db)
+    .await?;
+```
+
+`date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
+`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group_by` and `order_by`.
+
+## 173. A bulk expression update without the `updated_at` stamp (SA, D941)
+
+```rust,ignore
+// User.where(id: 1).update_all("sign_in_count = sign_in_count + 1")  (no updated_at, like update_columns)
+User::filter(User::id.eq(Id::new(1)))
+    .change()
+    .sign_in_count(User::sign_in_count + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+```
+
+`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
+needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
