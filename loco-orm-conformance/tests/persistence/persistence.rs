@@ -1709,5 +1709,5 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
     let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
     // `destroyed?` of the copy: it was never deleted, its row exists (L722).
-    check("L723", &!row_exists(&tx, copy.id).await);
+    check("L723", &row_exists(&tx, copy.id).await);
 }
