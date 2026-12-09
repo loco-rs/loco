@@ -44,7 +44,7 @@ fn bind_predicate(bind: &Bind) -> bool {
         Bind::F64(n) => *n != 0.0,
         Bind::Decimal(d) => !d.is_zero(),
         Bind::Numeric(s) => s.bytes().any(|b| matches!(b, b'1'..=b'9')),
-        Bind::Text(s) => !s.trim().is_empty(),
+        Bind::Text(s) | Bind::Xml(s) => !s.trim().is_empty(),
         Bind::Bytes(b) => !b.is_empty(),
         Bind::Json(v) => match v {
             Json::Bool(b) => *b,

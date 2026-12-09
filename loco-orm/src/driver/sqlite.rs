@@ -202,6 +202,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             },
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Xml(v) => query.bind(v),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
             Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
@@ -335,6 +336,10 @@ pub(super) fn get_f32(row: &SqliteRow, index: usize) -> Result<Option<f32>> {
 }
 
 pub(super) fn get_string(row: &SqliteRow, index: usize) -> Result<Option<String>> {
+    text(row, index)
+}
+
+pub(super) fn get_xml(row: &SqliteRow, index: usize) -> Result<Option<String>> {
     text(row, index)
 }
 

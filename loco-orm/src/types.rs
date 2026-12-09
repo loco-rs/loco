@@ -41,6 +41,8 @@ pub enum LogicalType {
     Time,
     Uuid,
     Json,
+    /// PostgreSQL `xml` (D669).
+    Xml,
     /// A PostgreSQL array of the element type.
     Array(Element),
 }
@@ -84,6 +86,8 @@ pub enum Bind {
     /// `i128` or a [`Numeric`].
     Numeric(String),
     Json(serde_json::Value),
+    /// An `xml` document as its text (D669): bound with the `xml` type on PostgreSQL.
+    Xml(String),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
     /// A value that could not be encoded; executing a statement that carries it fails
@@ -227,7 +231,7 @@ impl Bind {
             Self::I64(v) => Value::I64(*v),
             Self::F32(v) => Value::F32(*v),
             Self::F64(v) => Value::F64(*v),
-            Self::Text(v) => Value::Text(v.clone()),
+            Self::Text(v) | Self::Xml(v) => Value::Text(v.clone()),
             Self::Bytes(v) => Value::Bytes(v.clone()),
             Self::Timestamp(v) => Value::Timestamp(*v),
             Self::NaiveDateTime(v) => Value::NaiveDateTime(*v),
@@ -311,6 +315,27 @@ simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+/// A PostgreSQL `xml` value held as its text (`t.xml`, D669). The text is sent as `xml`, so the
+/// server validates it; a malformed document is `Error::Database` at the write, as in Rails.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Xml(pub String);
+
+impl SqlType for Xml {
+    const LOGICAL: LogicalType = LogicalType::Xml;
+    fn to_bind(&self) -> Bind {
+        Bind::Xml(self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_xml(index)?.map(Self))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Xml(v) | Bind::Text(v) => Some(Self(v.clone())),
+            _ => None,
+        }
+    }
+}
 
 /// A `numeric` of any width, held as its decimal text (D404): what `BigDecimal` is in Rails.
 /// [`Decimal`] stops at 96 bits; this binds as `numeric` and renders as a bare literal.

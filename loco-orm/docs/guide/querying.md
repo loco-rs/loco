@@ -7307,3 +7307,16 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
+
+## 186. `Xml`: the PostgreSQL `xml` type (PY, D669)
+
+```rust
+#[model(table = "xml_data_type")]
+pub struct XmlDataType { pub id: Id<XmlDataType>, pub payload: Option<Xml> }
+// migration: t.xml("payload").null()
+XmlDataType::create(&db, new!(payload: Some(Xml("<foo>bar</foo>".into())))).await?;
+```
+
+`Xml(String)` binds with the server type `xml`, so the server validates the document: a malformed one is an error, not
+stored. It reads back as the text. `update_all` and `NULL` work as for any column. SQLite keeps it as text (the DDL
+`xml` column is PostgreSQL only). COPY declines `Xml`, like `Json`.

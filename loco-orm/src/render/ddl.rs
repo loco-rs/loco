@@ -141,7 +141,7 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
         Bind::Numeric(v) => v.clone(),
-        Bind::Text(v) => text_literal(v),
+        Bind::Text(v) | Bind::Xml(v) => text_literal(v),
         Bind::Bytes(v) => {
             let mut out = String::from(if sqlite { "X'" } else { "'\\x" });
             for b in v {

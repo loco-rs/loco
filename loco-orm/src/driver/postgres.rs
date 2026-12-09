@@ -98,6 +98,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Xml => query.bind(None::<XmlText>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -127,6 +128,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
+            Bind::Xml(v) => query.bind(XmlText(v)),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
@@ -405,6 +407,31 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
         ),
         other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
     }))
+}
+
+/// An `xml` column read as its text (the wire form of `xml` is the text itself).
+pub(super) fn get_xml(row: &PgRow, index: usize) -> Result<Option<String>> {
+    row.try_get_unchecked::<Option<String>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
+/// A text sent as `xml`.
+struct XmlText(String);
+
+impl sqlx::Type<sqlx::Postgres> for XmlText {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_name("xml")
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for XmlText {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        buf.extend_from_slice(self.0.as_bytes());
+        Ok(sqlx::encode::IsNull::No)
+    }
 }
 
 /// `bigint`, or a narrower integer widened.

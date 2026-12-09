@@ -246,6 +246,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
             LogicalType::Time => ty == "time without time zone",
             LogicalType::Uuid => ty == "uuid",
             LogicalType::Json => matches!(ty.as_str(), "json" | "jsonb"),
+            LogicalType::Xml => ty == "xml",
             LogicalType::Array(_) => ty == "array",
         };
     }
@@ -263,6 +264,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
         LogicalType::Time => has(&["time", "text"]),
         LogicalType::Uuid => has(&["uuid", "char", "text", "blob"]),
         LogicalType::Json => has(&["json", "text"]),
+        LogicalType::Xml => false,
         LogicalType::Array(_) => false,
     }
 }

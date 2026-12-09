@@ -54,7 +54,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
         Bind::Time(_) => ty == "time without time zone",
         Bind::Uuid(_) => ty == "uuid",
         Bind::Decimal(_) | Bind::Numeric(_) => ty == "numeric",
-        Bind::Json(_) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => false,
+        Bind::Json(_) | Bind::Xml(_) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => false,
         Bind::Array(element, _) => {
             ty == match element {
                 Element::Bool => "boolean[]",
@@ -205,7 +205,7 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
         Bind::Numeric(v) => out.push_str(v),
         // `INSERT` binds `jsonb`, whose text form is normalised; COPY would store the
         // text as is in a `json` column. Declined (see `accepts`).
-        Bind::Json(_) => return None,
+        Bind::Json(_) | Bind::Xml(_) => return None,
         Bind::Array(element, items) => {
             let mut literal = String::from("{");
             for (i, item) in items.iter().enumerate() {
