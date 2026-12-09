@@ -33,6 +33,9 @@ pub enum WhichCompany {
     SpecialClient,
     #[stored("VerySpecialClient")]
     VerySpecialClient,
+    /// `Namespaced::Company` under `store_full_sti_class` (D404): the stored name is the full path.
+    #[stored("Namespaced::Company")]
+    NamespacedCompany,
 }
 
 /// `Company`: the base class. `type` is NULL for a plain company.
@@ -190,6 +193,26 @@ pub struct ExclusivelyDependentFirm {
 }
 crate::ser_model!(ExclusivelyDependentFirm);
 
+/// `Namespaced::Company < Company` (D404); the virtual `metadata` is added by the test's `company_record`.
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::NamespacedCompany]))]
+pub struct NamespacedCompany {
+    pub id: Id<NamespacedCompany>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(NamespacedCompany);
+
 /// What a `companies` row is, as Rails' `Company.find` answers.
 #[sti_enum(base = Company, kind = WhichCompany, column = type_)]
 pub enum AnyCompany {
@@ -201,6 +224,7 @@ pub enum AnyCompany {
     Client(Client),
     SpecialClient(SpecialClient),
     VerySpecialClient(VerySpecialClient),
+    NamespacedCompany(NamespacedCompany),
 }
 
 /// The class of a record, as Rails' `assert_kind_of` records it.

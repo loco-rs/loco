@@ -40,9 +40,11 @@ fn listen(cx: &Cx) -> Seen {
     let seen = Seen::default();
     let sink = Arc::clone(&seen);
     cx.db().on_statement(move |e| {
-        sink.lock()
-            .unwrap()
-            .push((e.sql().to_owned(), e.binds().to_vec()));
+        // Never panic in the listener: it also runs while a failed check unwinds (the
+        // transaction's rollback), and a second panic there aborts the whole test binary.
+        if let Ok(mut all) = sink.lock() {
+            all.push((e.sql().to_owned(), e.binds().to_vec()));
+        }
     });
     seen
 }
@@ -65,11 +67,15 @@ async fn bind_parameter__test_binds_are_logged() {
         .all(&tx)
         .await
         .unwrap();
-    let seen = seen.lock().unwrap();
-    let (_, binds) = seen
-        .iter()
-        .find(|(s, _)| s.contains("from topics where id"))
-        .expect("the statement was observed");
+    // Copy out and release the lock before `check`, so a mismatch cannot poison it.
+    let binds = {
+        let seen = seen.lock().unwrap();
+        let (_, binds) = seen
+            .iter()
+            .find(|(s, _)| s.contains("from topics where id"))
+            .expect("the statement was observed");
+        binds.clone()
+    };
     let named: Vec<(&str, i64)> = binds
         .iter()
         .map(|v| ("id", v.as_i64().expect("an integer bind")))

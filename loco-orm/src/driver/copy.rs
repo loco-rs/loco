@@ -53,7 +53,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
         Bind::Date(_) => ty == "date",
         Bind::Time(_) => ty == "time without time zone",
         Bind::Uuid(_) => ty == "uuid",
-        Bind::Decimal(_) => ty == "numeric",
+        Bind::Decimal(_) | Bind::Numeric(_) => ty == "numeric",
         Bind::Json(_) | Bind::Unencodable(_) | Bind::Row(_) => false,
         Bind::Array(element, _) => {
             ty == match element {
@@ -202,6 +202,7 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
         Bind::Time(v) => write!(out, "{}", v.format("%H:%M:%S%.6f")).ok()?,
         Bind::Uuid(v) => write!(out, "{}", v.hyphenated()).ok()?,
         Bind::Decimal(v) => write!(out, "{v}").ok()?,
+        Bind::Numeric(v) => out.push_str(v),
         // `INSERT` binds `jsonb`, whose text form is normalised; COPY would store the
         // text as is in a `json` column. Declined (see `accepts`).
         Bind::Json(_) => return None,

@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
 use crate::expr::IntoCond;
 use crate::load::{LoadSet, Relation};
-use crate::query::{Page, Query};
+use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
@@ -47,6 +47,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TABLE: &'static str;
     /// The columns, in the order rows are read.
     const COLUMNS: &'static [ColumnInfo];
+    /// Every attribute name: the columns, then the `#[transient]` fields, each in declaration
+    /// order (Rails `attribute_names`, which lists virtual attributes after the columns).
+    const ATTRIBUTES: &'static [&'static str];
     /// The columns Loco sets on create (`created_at`, and Rails' second spelling
     /// `created_on`: every field marked `#[timestamp(created)]`).
     const CREATED_AT: &'static [&'static str];
@@ -291,6 +294,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
     #[doc(hidden)]
     fn __after_write<E: Executor>(
+        &self,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
+    fn __after_write_in<E: Primary + Lockable>(
         &self,
         _op: Op,
         _db: &E,
@@ -645,6 +656,18 @@ pub trait Callbacks: Record {
     /// `after_save` rolls back the save). `self` is the row as stored (the deleted row
     /// for `Op::Delete`).
     fn after_write<E: Executor>(
+        &self,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    /// [`after_write`](Self::after_write) that may take a row lock: it receives a
+    /// [`Lockable`](crate::query::Lockable) primary executor, so the hook can lock the row it
+    /// just stored (`after_save { with_lock { } }`) or any other. An `Err` fails the call like
+    /// `after_write`. Runs right after `after_write`.
+    fn after_write_in<E: Primary + Lockable>(
         &self,
         _op: Op,
         _db: &E,

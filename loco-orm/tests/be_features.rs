@@ -435,3 +435,20 @@ async fn postgres() -> Result<()> {
     }
     Ok(())
 }
+
+/// D404: `rails_time` writes RFC 3339 with milliseconds and `Z`, a naive time as UTC.
+#[test]
+fn rails_time_writes_millis_and_z() {
+    #[derive(serde::Serialize)]
+    struct Row {
+        #[serde(serialize_with = "loco_orm::rails_time::serialize")]
+        at: chrono::NaiveDateTime,
+        #[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]
+        maybe: Option<chrono::DateTime<chrono::Utc>>,
+    }
+    let at = chrono::NaiveDate::from_ymd_opt(2006, 8, 1)
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .unwrap();
+    let json = serde_json::to_string(&Row { at, maybe: None }).unwrap();
+    assert_eq!(json, r#"{"at":"2006-08-01T00:00:00.000Z","maybe":null}"#);
+}

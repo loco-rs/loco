@@ -80,6 +80,9 @@ pub enum Bind {
     Time(Time),
     Uuid(Uuid),
     Decimal(Decimal),
+    /// A `numeric` as its decimal text, for a value past the 96 bits of [`Decimal`] (D404): an
+    /// `i128` or a [`Numeric`].
+    Numeric(String),
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
@@ -127,6 +130,8 @@ pub enum Value {
     Uuid(Uuid),
     /// A decimal.
     Decimal(Decimal),
+    /// A `numeric` past the 96 bits of [`Decimal`], as its decimal text.
+    Numeric(String),
     /// A JSON document.
     Json(serde_json::Value),
     /// An array, bound as such by a raw statement. The typed API sends an array as
@@ -178,6 +183,7 @@ impl Bind {
             Self::Time(v) => Value::Time(*v),
             Self::Uuid(v) => Value::Uuid(*v),
             Self::Decimal(v) => Value::Decimal(*v),
+            Self::Numeric(v) => Value::Numeric(v.clone()),
             Self::Json(v) => Value::Json(v.clone()),
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
@@ -253,6 +259,75 @@ simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+/// A `numeric` of any width, held as its decimal text (D404): what `BigDecimal` is in Rails.
+/// [`Decimal`] stops at 96 bits; this binds as `numeric` and renders as a bare literal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Numeric(String);
+
+impl Numeric {
+    /// A numeric from its decimal text: an optional sign, digits and an optional fraction.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the text is not a plain decimal number.
+    pub fn parse(text: &str) -> Result<Self> {
+        let body = text.strip_prefix(['-', '+']).unwrap_or(text);
+        let (int, frac) = body.split_once('.').map_or((body, ""), |(i, f)| (i, f));
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        if int.is_empty() || !digits(int) || !digits(frac) || (body.contains('.') && frac.is_empty())
+        {
+            return Err(Error::Configuration(format!(
+                "`{text}` is not a decimal number"
+            )));
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    /// The decimal text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl SqlType for Numeric {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Numeric(self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_decimal(index)?.map(|d| Self(d.to_string())))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Numeric(v) => Some(Self(v.clone())),
+            Bind::Decimal(v) => Some(Self(v.to_string())),
+            _ => None,
+        }
+    }
+}
+
+fn decimal_to_i128(d: &Decimal) -> Option<i128> {
+    use rust_decimal::prelude::ToPrimitive as _;
+    (d.trunc() == *d).then(|| d.to_i128()).flatten()
+}
+
+impl SqlType for i128 {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Numeric(self.to_string())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_decimal(index)?.and_then(|d| decimal_to_i128(&d)))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Numeric(v) => v.parse().ok(),
+            Bind::Decimal(v) => decimal_to_i128(v),
+            _ => None,
+        }
+    }
+}
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
 /// `f64`, `String` and `Uuid`.
