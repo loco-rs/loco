@@ -2,49 +2,150 @@
 //! `belongs_to .. required` checks in the validation phase of a save that the parent exists
 //! ("X must exist"), by one `SELECT` when the key is new or changed, none when it did not move.
 
-use loco_orm_conformance::ar::assoc::hy::BookWithRequiredOrder;
+use loco_orm_conformance::ar::assoc::hy::{
+    BookWithRequiredOrder, RqDeveloper, RqShip, RqShipAlways,
+};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrOrder};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
 
 const CPK: &[&str] = &["cpk_orders", "cpk_books", "cpk_authors"];
 
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
+// Rails counts the `SAVEPOINT` / `RELEASE` pair its `update!` opens around the `SELECT` and the
+// `UPDATE` (3 = pair + `UPDATE`, 4 = pair + `SELECT` + `UPDATE`). A write is sent without an
+// implicit transaction here (SPEC §12.10), so the port opens the pair itself with
+// `begin_savepoint` (as `Topic.transaction do .. end` rows do) and captures the whole block:
+// what is compared is the statements Rails sent, the lookup of the parent among them or not.
 
-// The three rows below count statements around a save: Rails' `assert_queries_count` includes the
-// `SAVEPOINT` / `RELEASE` pair of the test transaction (3 = pair + `UPDATE`, 4 = pair + `SELECT` +
-// `UPDATE`). A write is sent without an implicit transaction here (SPEC §12.10), so loco-orm sends
-// the `SELECT` and the `UPDATE` alone. What the rows are about (the parent is looked up when its
-// key is new, changed or `always`, and not otherwise) is asserted by `loco-orm/tests/hy_required.rs`.
+/// `SAVEPOINT` and `RELEASE`: the capture drops transaction control, `begin_savepoint` sent both.
+const SAVEPOINT_PAIR: i64 = 2;
+
+const SHIPS: &[&str] = &["developers", "ships"];
+
+async fn developer(name: &str, tx: &Transaction<'_>) -> RqDeveloper {
+    RqDeveloper::new()
+        .name(name)
+        .salary(80000)
+        .create(tx)
+        .await
+        .unwrap()
+}
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_changed_or_nil(
 ) {
-    if gap("one-statement-write-count") {
-        return;
-    }
-    unreachable!("known gap: one-statement-write-count");
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let jamis = developer("Jamis", &tx).await;
+    let ship = RqShip::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship_id = ship.id;
+    // `assert_queries_count(4) { ship.update!(developer_id: jamis.id) }`
+    let (done, sql) = capture(async {
+        let block = tx.begin_savepoint().await?;
+        let moved = ship
+            .change()
+            .developer_id(Some(jamis.id))
+            .update(&block)
+            .await?;
+        block.commit().await?;
+        Ok::<_, Error>(moved)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1819/1:assert_equal",
+        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+    );
+    check_sql_tail("L1819", &sql);
+    // `ship.update_column(:developer_id, nil); ship.reload`
+    RqShip::filter(RqShip::id.eq(ship_id))
+        .change()
+        .developer_id(None)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let ship = RqShip::find(ship_id, &tx).await.unwrap();
+    let (done, sql) = capture(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship
+            .change()
+            .developer_id(Some(david.id))
+            .update(&block)
+            .await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1826/1:assert_equal",
+        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+    );
+    check_sql_tail("L1826", &sql);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_skips_parent_presence_check_if_parent_has_not_changed(
 ) {
-    if gap("one-statement-write-count") {
-        return;
-    }
-    unreachable!("known gap: one-statement-write-count");
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let ship = RqShip::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = RqShip::find(ship.id, &tx).await.unwrap();
+    // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
+    let (done, sql) = capture(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship.change().name("Leviathan").update(&block).await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1836/1:assert_equal",
+        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+    );
+    check_sql_tail("L1836", &sql);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_has_not_changed_and_belongs_to_required_validates_foreign_key_is_set(
 ) {
-    if gap("one-statement-write-count") {
-        return;
-    }
-    unreachable!("known gap: one-statement-write-count");
+    let cx = Cx::new(SHIPS).await;
+    let tx = cx.tx().await;
+    let david = developer("David", &tx).await;
+    let ship = RqShipAlways::new()
+        .name("Medusa")
+        .developer_id(Some(david.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = RqShipAlways::find(ship.id, &tx).await.unwrap();
+    // `assert_queries_count(4)`: the unchanged parent is looked up too.
+    let (done, sql) = capture(async {
+        let block = tx.begin_savepoint().await?;
+        let ship = ship.change().name("Leviathan").update(&block).await?;
+        block.commit().await?;
+        Ok::<_, Error>(ship)
+    })
+    .await;
+    done.unwrap();
+    check(
+        "L1881/1:assert_equal",
+        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+    );
+    check_sql_tail("L1881", &sql);
 }
 
 #[tokio::test]
