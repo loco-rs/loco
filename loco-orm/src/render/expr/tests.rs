@@ -814,6 +814,24 @@ fn insert_expression_lists_are_pinned() {
     assert!(out.ends_with(r#"RETURNING UPPER("books"."name")"#), "{out}");
 }
 
+#[test]
+fn date_function_is_pinned_per_dialect() {
+    // D941: the calendar date of a timestamp.
+    let at = Node::Column {
+        table: "issues",
+        column: "closed_at",
+    };
+    let filter = Node::Func(Func::Date, vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
+        Some(r#"date("issues"."closed_at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, filter).as_deref(),
+        Some(r#"CAST("issues"."closed_at" AS DATE)"#)
+    );
+}
+
 fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
     let mut select = crate::ast::SelectAst::new(
         rng.pick(&TABLES),

@@ -1802,3 +1802,19 @@ D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ru
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
 | D920 | CO | KPI 13 commerce corpus app: 43 steps agree on output; steps 21/23 table dump differs only by race-winner identity; 31/33 n/a on SQLite | decisions/D920.md |
+
+## D940
+KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` titles of saas.28 (and the saas.46 hash does the same). Which task takes which issue number is decided by the lock, so only the numbers are comparable. saas.42 uses raw SQL (see GAPS-PP `update-without-touch`).
+| D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |
+
+## D941
+
+SA: typed `date()` helper (`Func::Date`: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL), used by saas.20 in place of `raw::query`. Tests: `render::expr::tests::date_function_is_pinned_per_dialect`, `tests/date_fn.rs` (SQLite + PG). Guide §172. Correction to D940: the "no typed update without `updated_at`" gap does not exist; `change().no_touch().update_all` already skips the stamp, so saas.42 is typed too (`tests/no_touch_expr.rs` covers an expression setter on SQLite + PG; guide §173). Remaining raw use: saas.39 NULL into a NOT NULL column (gap: `null-into-not-null`, deferred).
+
+| D941 | SA | typed date() helper; update-without-touch already existed | decisions/D941.md |
+
+## D942
+
+SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON condition) already existed (D247); the real gap was that `coalesce` over a left-joined column still projects `Option<T>`. Added `sql::coalesce_joined(expr, fallback)` (scope `Agg<_>`, NotNull). `tests/join_derived_agg.rs` runs the commerce.02 shape (join inside the subquery, `SUM(a - b)`, `GROUP BY`, 0 when none) on SQLite and PG. Guide: "Left join a subquery, read its column without `Option`".
+
+| D942 | SA | left_join_derived existed; added coalesce_joined | decisions/D942.md |

@@ -8,7 +8,7 @@ the Loco side and the ActiveRecord side on per-side copies of it, then compares 
 (canonicalised: keys sorted, no whitespace) and a canonical dump of every table. Exit 0 = no
 differences. Rows compare as multisets unless a step declares total order (pilot: dump only).
 """
-import argparse, json, os, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -28,13 +28,28 @@ def lines(cmd, **kw):
 
 
 def dump(path):
+    for attempt in range(6):
+        try:
+            return _dump(path)
+        except sqlite3.DatabaseError:
+            if attempt == 5:
+                raise
+            time.sleep(0.5)
+
+
+# Concurrent steps (saas.28) give each task a title but the lock decides which task gets which
+# issue number, so the title/number pairing is scheduling dependent; the numbers are not.
+SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
+
+
+def _dump(path):
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-        res[t] = canon([list(r) for r in rows])
+        res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([list(r) for r in rows]))
     return res
 
 

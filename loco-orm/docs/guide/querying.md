@@ -6954,3 +6954,62 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. The date of a timestamp, `date` (SA, D941)
+
+```rust,ignore
+use loco_orm::sql::{count, date};
+
+// Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
+let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
+    .group_by(date(Issue::closed_at))
+    .select((date(Issue::closed_at), count()))
+    .order_by(date(Issue::closed_at))
+    .all(db)
+    .await?;
+```
+
+`date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
+`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group_by` and `order_by`.
+
+## 173. A bulk expression update without the `updated_at` stamp (SA, D941)
+
+```rust,ignore
+// User.where(id: 1).update_all("sign_in_count = sign_in_count + 1")  (no updated_at, like update_columns)
+User::filter(User::id.eq(Id::new(1)))
+    .change()
+    .sign_in_count(User::sign_in_count + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+```
+
+`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
+needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+
+## Left join a subquery, read its column without `Option` (SA, D942)
+
+```rust,ignore
+// Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
+//                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
+//                ON stock.variant_id = variants.id")
+//        .select("sku, COALESCE(stock.available, 0)")
+use loco_orm::sql::{coalesce_joined, sum};
+
+let stock = Level::query()
+    .join(Level::warehouse)
+    .filter(Warehouse::active.eq(true))
+    .group_by(Level::variant_id)
+    .select((Level::variant_id.as_(Stock::variant), sum(Level::on_hand - Level::reserved).as_(Stock::available)));
+let rows: Vec<(String, i64)> = Variant::query()
+    .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+    .order_by(Variant::id.asc())
+    .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+    .all(db)
+    .await?;
+```
+
+`left_join_derived` joins a select under the shape model `Stock` with an ON condition. A column of a left-joined table
+projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::available, 0)` still reads `Option<i64>`.
+`coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
+shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.

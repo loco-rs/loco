@@ -13,9 +13,14 @@ path = "apps/ledger/src/main.rs"
 name = "commerce"
 path = "apps/commerce/src/main.rs"
 
+[[bin]]
+name = "saas"
+path = "apps/saas/src/main.rs"
+
 [dependencies]
+sha2 = "0.10"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
-tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
 serde_json = "1.0.154"
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
