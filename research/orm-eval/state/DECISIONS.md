@@ -1934,3 +1934,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
 | D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
+| D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |

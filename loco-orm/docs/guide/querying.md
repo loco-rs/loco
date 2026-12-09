@@ -7476,3 +7476,18 @@ pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
 ```
 
 `tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
+## SQLite shared cache and read uncommitted (RF, D970)
+
+`ConnectOptions::shared_cache(true)` opens the SQLite pool in shared-cache mode (`db.shared_cache()`
+reads it back). Only then does `TxOptions::new().isolation(Isolation::ReadUncommitted)` run on SQLite:
+the transaction sets `PRAGMA read_uncommitted = 1` when its `BEGIN` goes out and puts the previous
+value back before the commit or rollback. Without shared cache, or with any other level, the result is
+`Error::TransactionIsolation`. PostgreSQL refuses `shared_cache` with `Unsupported`. Rails' strict
+strings (`"name"` that is no column is an error) is a SQLite compile-time setting, `SQLITE_DQS=0`,
+that this crate cannot change (`forbid(unsafe_code)`); the typed API always quotes identifiers and
+binds values, so it never writes a double-quoted literal.
+
+```rust
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| { /* .. */ Ok::<_, Error>(()) }).await?;
+```
