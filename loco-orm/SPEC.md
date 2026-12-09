@@ -3559,3 +3559,4 @@ SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure:
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
 Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.
+Range functions and set operators (RF, D963, guide section "Range functions and set operators"): `RangeOps` adds `is_empty`, `lower_bound`, `upper_bound`, `union`, `intersection`, `difference` and `merge` over any `PgRange<T>` expression; PostgreSQL only, `Unsupported` on SQLite.
