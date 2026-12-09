@@ -1706,6 +1706,9 @@ See `research/orm-eval/state/decisions/D458.md`.
 | D525 | EA | eager-load-alias-column ported: `Query::reads_alias::<A>()` names the auto-aliased second visit of a table in a filter/order (checked against the joins, no string alias); the limited-ids `DISTINCT` statement takes Rails' per-dialect shape (SQLite key only, Postgres `expr AS alias_N` before the key) | decisions/D525.md |
 | D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D476 | AH | join_model R03 rows ported (8): include/preload polymorphic has_many[_through], has_many_find_conditions, has_many_through_has_many finders; string incidental, typed order_by/eq | decisions/D476.md |
+| D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
+| D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |
 | D567 | AR | select-with-loads: `Query::all_with(projection, db)` answers `(record, value)` for an `eager_load` query | decisions/D567.md |
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
 | D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
@@ -1741,3 +1744,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
+| D479 | AH | D575 R03 eager rows with a typed equivalent: string joined preloads, select on joined table (all_with), cpk explicit select (3 rows) | decisions/D479.md |
