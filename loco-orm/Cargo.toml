@@ -43,3 +43,8 @@ bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 trybuild = "1.0.126"
 serde_json = { version = "1.0.154" }
+
+[[bench]]
+name = "kpi17"
+harness = false
+required-features = ["sqlite", "postgres"]

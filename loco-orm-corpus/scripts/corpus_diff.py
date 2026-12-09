@@ -64,8 +64,11 @@ def main():
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
     subprocess.run([exe, "setup", base], check=True)
     loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
-    shutil.copy(base, loco_db)
-    shutil.copy(base, ar_db)
+    for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
+        src_c, dst_c = sqlite3.connect(base), sqlite3.connect(dst)
+        src_c.backup(dst_c)
+        src_c.close()
+        dst_c.close()
     loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
     ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
                         env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
