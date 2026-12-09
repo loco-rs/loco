@@ -353,6 +353,7 @@ async fn g10(db: &Db) -> Value {
         .group_by(Journal::id)
         .select((Journal::id, total()))
         .order_by((total().desc(), Journal::id))
+        .limit(10)
         .all(db)
         .await
         .unwrap();
