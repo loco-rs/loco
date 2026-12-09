@@ -282,6 +282,251 @@ STEPS["21"] = lambda do
   { "empty" => count.call([]), "one" => count.call([1]), "huge" => count.call((1..100_000).to_a) }
 end
 
+
+# ---- writes ----------------------------------------------------------------------------------
+NOW1 = "2025-07-01 00:00:01.000000"
+
+class Fail < StandardError; end
+
+def c = ActiveRecord::Base.connection
+
+def x(sql, *binds)
+  c.exec_update(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+end
+
+def xi(sql, *binds) # INSERT: returns affected rows
+  c.exec_update(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+end
+
+def v(sql, *binds)
+  c.select_value(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+end
+
+def in_tx
+  ActiveRecord::Base.transaction { yield }
+rescue Fail => e
+  { "error" => e.message }
+rescue ActiveRecord::RecordNotUnique
+  { "error" => "unique_violation" }
+rescue ActiveRecord::StatementInvalid => e
+  m = e.message
+  label = if m.include?("CHECK constraint") then "check_violation"
+          elsif m.include?("FOREIGN KEY") then "foreign_key_violation"
+          else raise end
+  { "error" => label }
+end
+
+def notify(to, actor, kind, post = nil)
+  return if to == actor
+  x("INSERT INTO notifications (recipient_id, actor_id, kind, post_id, read_at, created_at) VALUES (?,?,?,?,NULL,?)",
+    to, actor, kind, post, NOW)
+end
+
+def fanout(post, author, vis)
+  x("INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) VALUES (#{author},#{post},#{author},'#{NOW}')")
+  x("INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) " \
+    "SELECT f.follower_id, #{post}, #{author}, '#{NOW}' FROM follows f " \
+    "WHERE f.followee_id = #{author} AND f.status = 'accepted' " \
+    "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = f.follower_id AND b.blocked_id = #{author}) " \
+    "OR (b.blocker_id = #{author} AND b.blocked_id = f.follower_id)) " \
+    "AND (#{vis} <> 2 OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = #{post} AND m.user_id = f.follower_id))")
+end
+
+def bump_follow_counters(a, b)
+  [a, b].min.then { |_| [a < b ? a : b, a < b ? b : a] }.each do |id|
+    col = id == a ? "following_count" : "followers_count"
+    x("UPDATE users SET #{col} = #{col} + 1 WHERE id = #{id}")
+  end
+end
+
+def follow(a, b)
+  if v("SELECT COUNT(*) FROM blocks WHERE (blocker_id = #{a} AND blocked_id = #{b}) OR (blocker_id = #{b} AND blocked_id = #{a})").to_i > 0
+    raise Fail, "forbidden"
+  end
+  if v("SELECT private FROM users WHERE id = #{b}").to_i != 0
+    x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'pending',NULL,'#{NOW}')")
+    notify(b, a, "follow_request")
+    return ["pending", 0]
+  end
+  x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'accepted','#{NOW}','#{NOW}')")
+  bump_follow_counters(a, b)
+  notify(b, a, "follow")
+  added = x("INSERT OR IGNORE INTO timeline_entries (user_id, post_id, author_id, created_at) " \
+            "SELECT #{a}, p.id, p.author_id, p.created_at FROM posts p WHERE p.author_id = #{b} AND #{vis_full('p', a)} " \
+            "ORDER BY p.created_at DESC, p.id DESC LIMIT 20")
+  ["accepted", added]
+end
+
+def accept_follow(a, b)
+  x("UPDATE follows SET status = 'accepted', accepted_at = '#{NOW1}' WHERE follower_id = #{a} AND followee_id = #{b} AND status = 'pending'")
+  bump_follow_counters(a, b)
+  notify(a, b, "follow")
+end
+
+def followers_of(id) = v("SELECT followers_count FROM users WHERE id = #{id}").to_i
+def status_of(a, b) = v("SELECT status FROM follows WHERE follower_id = #{a} AND followee_id = #{b}")
+
+def parse_text(body)
+  word = ->(ch) { ch =~ /\A[A-Za-z0-9_]\z/ }
+  cs = body.chars
+  tags = []
+  ments = []
+  cs.each_with_index do |ch, i|
+    next unless ch == "#" || ch == "@"
+    next if i > 0 && word.call(cs[i - 1])
+    max = ch == "#" ? 100 : 30
+    run = +""
+    cs[(i + 1)..].each do |d|
+      break unless word.call(d) && run.length < max
+      run << d
+    end
+    next if run.empty?
+    low = run.downcase
+    list = ch == "#" ? tags : ments
+    list << low unless list.include?(low)
+  end
+  [tags, ments]
+end
+
+def create_post(author, body, reply_to, repost_of, vis)
+  raise Fail, "validation" if body && body.length > 500
+  root = parent_author = nil
+  if reply_to
+    row = c.select_rows("SELECT COALESCE(root_id, id), author_id FROM posts WHERE id = #{reply_to}").first
+    raise Fail, "not_found" unless row
+    root, parent_author = row
+  end
+  lit = ->(o) { o.nil? ? "NULL" : o.to_s }
+  x("INSERT INTO posts (author_id, body, reply_to_id, root_id, repost_of_id, quote_of_id, visibility, likes_count, replies_count, reposts_count, deleted_at, edited_at, created_at, updated_at) " \
+    "VALUES (#{author}, #{body ? '?' : 'NULL'}, #{lit.call(reply_to)}, #{lit.call(root)}, #{lit.call(repost_of)}, NULL, #{vis}, 0, 0, 0, NULL, NULL, '#{NOW}', '#{NOW}')",
+    *(body ? [body] : []))
+  pid = v("SELECT last_insert_rowid()").to_i
+  tags, names = body ? parse_text(body) : [[], []]
+  tags.each do |t|
+    x("INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING", t)
+    x("UPDATE hashtags SET posts_count = posts_count + 1 WHERE name = ?", t)
+    hid = v("SELECT id FROM hashtags WHERE name = ?", t)
+    x("INSERT INTO post_hashtags (post_id, hashtag_id) VALUES (#{pid},#{hid})")
+  end
+  mentioned = []
+  names.each do |n|
+    u = c.select_rows(ActiveRecord::Base.sanitize_sql_array(["SELECT id, username FROM users WHERE lower(username) = ?", n])).first
+    next unless u
+    next if u[0] == author
+    x("INSERT INTO mentions (post_id, user_id, created_at) VALUES (#{pid},#{u[0]},'#{NOW}')")
+    notify(u[0], author, "mention", pid)
+    mentioned << u[1]
+  end
+  x("UPDATE users SET posts_count = posts_count + 1 WHERE id = #{author}")
+  if reply_to
+    x("UPDATE posts SET replies_count = replies_count + 1 WHERE id = #{reply_to}")
+    notify(parent_author, author, "reply", pid)
+  end
+  if repost_of
+    x("UPDATE posts SET reposts_count = reposts_count + 1 WHERE id = #{repost_of}")
+    ra = v("SELECT author_id FROM posts WHERE id = #{repost_of}").to_i
+    notify(ra, author, "repost", repost_of)
+  end
+  fan = fanout(pid, author, vis)
+  { "post_id" => pid, "root_id" => root, "hashtags" => tags, "mentions" => mentioned, "fanout" => fan }
+end
+
+STEPS["22"] = lambda do
+  r = in_tx do
+    status, added = follow(5, 4)
+    { "status" => status, "timeline_added" => added }
+  end
+  r["followers_count"] = followers_of(4)
+  r
+end
+
+STEPS["23"] = lambda do
+  in_tx { follow(7, 3); nil }
+  after_request = { "status" => status_of(7, 3), "followers_count" => followers_of(3) }
+  in_tx { accept_follow(7, 3); nil }
+  { "after_request" => after_request,
+    "after_accept" => { "status" => status_of(7, 3), "followers_count" => followers_of(3) } }
+end
+
+STEPS["24"] = lambda { in_tx { follow(5, 3); nil } || nil }
+
+STEPS["25"] = lambda do
+  in_tx do
+    x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (1,1,'accepted','#{NOW}','#{NOW}')")
+    nil
+  end
+end
+
+STEPS["26"] = lambda do
+  a, b = 1, 2
+  in_tx do
+    x("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (#{a},#{b},'#{NOW}')")
+    pair = "((follower_id = #{a} AND followee_id = #{b}) OR (follower_id = #{b} AND followee_id = #{a}))"
+    x("UPDATE users SET following_count = following_count - 1 WHERE id IN (SELECT follower_id FROM follows WHERE status = 'accepted' AND #{pair})")
+    x("UPDATE users SET followers_count = followers_count - 1 WHERE id IN (SELECT followee_id FROM follows WHERE status = 'accepted' AND #{pair})")
+    fr = x("DELETE FROM follows WHERE #{pair}")
+    x("UPDATE posts SET likes_count = likes_count - (SELECT COUNT(*) FROM likes l WHERE l.post_id = posts.id AND ((l.user_id = #{a} AND posts.author_id = #{b}) OR (l.user_id = #{b} AND posts.author_id = #{a}))) WHERE author_id IN (#{a},#{b})")
+    lr = x("DELETE FROM likes WHERE (user_id = #{a} AND post_id IN (SELECT id FROM posts WHERE author_id = #{b})) OR (user_id = #{b} AND post_id IN (SELECT id FROM posts WHERE author_id = #{a}))")
+    tr = x("DELETE FROM timeline_entries WHERE (user_id = #{a} AND author_id = #{b}) OR (user_id = #{b} AND author_id = #{a})")
+    { "follows_removed" => fr, "likes_removed" => lr, "timeline_removed" => tr }
+  end
+end
+
+STEPS["27"] = lambda do
+  in_tx do
+    r = create_post(2, "Shipping #Rust today with @alice and @Dave #rust #NewTag", nil, nil, 0)
+    { "post_id" => r["post_id"], "hashtags" => r["hashtags"], "mentions" => r["mentions"], "fanout" => r["fanout"] }
+  end
+end
+
+STEPS["28"] = lambda do
+  a = in_tx { { "post_id" => create_post(1, "é" * 501, nil, nil, 0)["post_id"] } }
+  b = in_tx { { "post_id" => create_post(1, "🦀" * 500, nil, nil, 0)["post_id"] } }
+  [a, b]
+end
+
+STEPS["29"] = lambda do
+  r = in_tx do
+    p = create_post(4, "Agreed @Bob_99", 2, nil, 0)
+    { "post_id" => p["post_id"], "root_id" => p["root_id"] }
+  end
+  r["parent_replies_count"] = v("SELECT replies_count FROM posts WHERE id = 2").to_i
+  r
+end
+
+STEPS["30"] = lambda do
+  rc = -> { v("SELECT reposts_count FROM posts WHERE id = 1").to_i }
+  first = in_tx { create_post(4, nil, nil, 1, 0); nil } || { "reposts_count" => rc.call }
+  second = in_tx { create_post(4, nil, nil, 1, 0); nil } || { "reposts_count" => rc.call }
+  in_tx do
+    rid = v("SELECT id FROM posts WHERE author_id = 4 AND repost_of_id = 1")
+    x("DELETE FROM posts WHERE id = #{rid}")
+    x("UPDATE posts SET reposts_count = reposts_count - 1 WHERE id = 1")
+    x("UPDATE users SET posts_count = posts_count - 1 WHERE id = 4")
+    nil
+  end
+  { "first" => first, "second" => second,
+    "after_undo" => { "reposts_count" => rc.call, "posts_count" => v("SELECT posts_count FROM users WHERE id = 4").to_i } }
+end
+
+STEPS["31"] = lambda do
+  outs = 2.times.map do
+    ActiveRecord::Base.transaction do
+      begin
+        ActiveRecord::Base.transaction(requires_new: true) do
+          x("INSERT INTO likes (user_id, post_id, created_at) VALUES (7,6,'#{NOW}')")
+        end
+        x("UPDATE posts SET likes_count = likes_count + 1 WHERE id = 6")
+        notify(v("SELECT author_id FROM posts WHERE id = 6").to_i, 7, "like", 6)
+        "created"
+      rescue ActiveRecord::RecordNotUnique
+        "exists"
+      end
+    end
+  end
+  { "first" => outs[0], "second" => outs[1], "likes_count" => v("SELECT likes_count FROM posts WHERE id = 6").to_i }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

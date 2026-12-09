@@ -6,6 +6,7 @@ use std::pin::Pin;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::lower;
+use loco_orm::Primary;
 use serde_json::{json, Value};
 
 use crate::schema::User;
@@ -34,6 +35,16 @@ pub const ALL: &[(&str, Step)] = &[
     ("19", |db| Box::pin(s19(db))),
     ("20", |db| Box::pin(s20(db))),
     ("21", |db| Box::pin(s21(db))),
+    ("22", |db| Box::pin(s22(db))),
+    ("23", |db| Box::pin(s23(db))),
+    ("24", |db| Box::pin(s24(db))),
+    ("25", |db| Box::pin(s25(db))),
+    ("26", |db| Box::pin(s26(db))),
+    ("27", |db| Box::pin(s27(db))),
+    ("28", |db| Box::pin(s28(db))),
+    ("29", |db| Box::pin(s29(db))),
+    ("30", |db| Box::pin(s30(db))),
+    ("31", |db| Box::pin(s31(db))),
 ];
 
 /// NOW (SPEC section 1) in the stored text form.
@@ -611,4 +622,380 @@ async fn s01(db: &Db) -> Value {
         }
     }
     Value::Array(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writes. Same SQL on both sides; ids are interpolated (they are internal integers), text is bound.
+
+fn lbl(e: loco_orm::Error) -> String {
+    e.label().to_string()
+}
+
+macro_rules! ex {
+    ($e:expr, $sql:expr $(, $b:expr)*) => {
+        raw::execute(&$sql)$(.bind($b))*.run($e).await.map_err(lbl)?
+    };
+}
+macro_rules! one {
+    ($e:expr, $sql:expr $(, $b:expr)*) => {
+        raw::query::<(i64,)>(&$sql)$(.bind($b))*.one($e).await.map_err(lbl)?.0
+    };
+}
+/// Run `$body` in a transaction; commit on Ok, roll back on Err(label).
+macro_rules! in_tx {
+    ($db:expr, $tx:ident => $body:expr) => {{
+        let $tx = $db.begin().await.unwrap();
+        let r: Result<Value, String> = async { $body }.await;
+        match r {
+            Ok(v) => {
+                $tx.commit().await.unwrap();
+                v
+            }
+            Err(l) => {
+                $tx.rollback().await.unwrap();
+                json!({ "error": l })
+            }
+        }
+    }};
+}
+
+const NOW1: &str = "2025-07-01 00:00:01.000000";
+
+async fn notify<E: Primary>(
+    e: &E,
+    to: i64,
+    actor: i64,
+    kind: &str,
+    post: Option<i64>,
+) -> Result<(), String> {
+    if to == actor {
+        return Ok(());
+    }
+    let post = post.map_or("NULL".to_string(), |p| p.to_string());
+    ex!(e, format!("INSERT INTO notifications (recipient_id, actor_id, kind, post_id, read_at, created_at) VALUES ({to},{actor},'{kind}',{post},NULL,'{NOW}')"));
+    Ok(())
+}
+
+/// SPEC 5.2 fan-out for one post: the author's own entry, then accepted followers. Returns the
+/// number of follower entries.
+async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i64, String> {
+    ex!(e, format!("INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) VALUES ({author},{post},{author},'{NOW}')"));
+    let n = ex!(e, format!(
+        "INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) \
+         SELECT f.follower_id, {post}, {author}, '{NOW}' FROM follows f \
+         WHERE f.followee_id = {author} AND f.status = 'accepted' \
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = f.follower_id AND b.blocked_id = {author}) \
+                         OR (b.blocker_id = {author} AND b.blocked_id = f.follower_id)) \
+         AND ({vis} <> 2 OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = {post} AND m.user_id = f.follower_id))"));
+    Ok(n as i64)
+}
+
+async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), String> {
+    // a follows b; lower user id first
+    let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+    for id in [lo, hi] {
+        let col = if id == a {
+            "following_count"
+        } else {
+            "followers_count"
+        };
+        ex!(
+            e,
+            format!("UPDATE users SET {col} = {col} + 1 WHERE id = {id}")
+        );
+    }
+    Ok(())
+}
+
+/// Returns (status, timeline entries added).
+async fn follow<E: Primary>(e: &E, a: i64, b: i64) -> Result<(String, i64), String> {
+    if one!(e, format!("SELECT COUNT(*) FROM blocks WHERE (blocker_id = {a} AND blocked_id = {b}) OR (blocker_id = {b} AND blocked_id = {a})")) > 0 {
+        return Err("forbidden".into());
+    }
+    let private = one!(e, format!("SELECT private FROM users WHERE id = {b}")) != 0;
+    if private {
+        ex!(e, format!("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES ({a},{b},'pending',NULL,'{NOW}')"));
+        notify(e, b, a, "follow_request", None).await?;
+        return Ok(("pending".into(), 0));
+    }
+    ex!(e, format!("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES ({a},{b},'accepted','{NOW}','{NOW}')"));
+    bump_follow_counters(e, a, b).await?;
+    notify(e, b, a, "follow", None).await?;
+    let added = ex!(
+        e,
+        format!(
+            "INSERT OR IGNORE INTO timeline_entries (user_id, post_id, author_id, created_at) \
+         SELECT {a}, p.id, p.author_id, p.created_at FROM posts p WHERE p.author_id = {b} AND {} \
+         ORDER BY p.created_at DESC, p.id DESC LIMIT 20",
+            vis_full("p", a)
+        )
+    );
+    Ok(("accepted".into(), added as i64))
+}
+
+async fn accept_follow<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), String> {
+    ex!(e, format!("UPDATE follows SET status = 'accepted', accepted_at = '{NOW1}' WHERE follower_id = {a} AND followee_id = {b} AND status = 'pending'"));
+    bump_follow_counters(e, a, b).await?;
+    notify(e, a, b, "follow", None).await
+}
+
+async fn followers_of(db: &Db, id: i64) -> i64 {
+    one_db(
+        db,
+        &format!("SELECT followers_count FROM users WHERE id = {id}"),
+    )
+    .await
+}
+
+async fn one_db(db: &Db, sql: &str) -> i64 {
+    raw::query::<(i64,)>(sql).one(db).await.unwrap().0
+}
+
+async fn status_of(db: &Db, a: i64, b: i64) -> String {
+    raw::query::<(String,)>(&format!(
+        "SELECT status FROM follows WHERE follower_id = {a} AND followee_id = {b}"
+    ))
+    .one(db)
+    .await
+    .unwrap()
+    .0
+}
+
+/// 22 follow_public.
+async fn s22(db: &Db) -> Value {
+    let r = in_tx!(db, tx => {
+        let (status, added) = follow(&tx, 5, 4).await?;
+        Ok(json!({"status": status, "timeline_added": added}))
+    });
+    let mut r = r;
+    r["followers_count"] = json!(followers_of(db, 4).await);
+    r
+}
+
+/// 23 follow_private_then_accept.
+async fn s23(db: &Db) -> Value {
+    in_tx!(db, tx => { follow(&tx, 7, 3).await?; Ok(json!(null)) });
+    let after_request =
+        json!({"status": status_of(db, 7, 3).await, "followers_count": followers_of(db, 3).await});
+    in_tx!(db, tx => { accept_follow(&tx, 7, 3).await?; Ok(json!(null)) });
+    let after_accept =
+        json!({"status": status_of(db, 7, 3).await, "followers_count": followers_of(db, 3).await});
+    json!({"after_request": after_request, "after_accept": after_accept})
+}
+
+/// 24 follow_blocked_rejected.
+async fn s24(db: &Db) -> Value {
+    in_tx!(db, tx => { follow(&tx, 5, 3).await?; Ok(json!(null)) })
+}
+
+/// 25 follow_self_rejected: inserted directly, no application validation.
+async fn s25(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        ex!(&tx, format!("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (1,1,'accepted','{NOW}','{NOW}')"));
+        Ok(json!(null))
+    })
+}
+
+/// 26 block_cascade.
+async fn s26(db: &Db) -> Value {
+    let (a, b) = (1, 2);
+    in_tx!(db, tx => {
+        ex!(&tx, format!("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ({a},{b},'{NOW}')"));
+        let pair = format!("((follower_id = {a} AND followee_id = {b}) OR (follower_id = {b} AND followee_id = {a}))");
+        ex!(&tx, format!("UPDATE users SET following_count = following_count - 1 WHERE id IN (SELECT follower_id FROM follows WHERE status = 'accepted' AND {pair})"));
+        ex!(&tx, format!("UPDATE users SET followers_count = followers_count - 1 WHERE id IN (SELECT followee_id FROM follows WHERE status = 'accepted' AND {pair})"));
+        let follows_removed = ex!(&tx, format!("DELETE FROM follows WHERE {pair}"));
+        ex!(&tx, format!("UPDATE posts SET likes_count = likes_count - (SELECT COUNT(*) FROM likes l WHERE l.post_id = posts.id AND ((l.user_id = {a} AND posts.author_id = {b}) OR (l.user_id = {b} AND posts.author_id = {a}))) WHERE author_id IN ({a},{b})"));
+        let likes_removed = ex!(&tx, format!("DELETE FROM likes WHERE (user_id = {a} AND post_id IN (SELECT id FROM posts WHERE author_id = {b})) OR (user_id = {b} AND post_id IN (SELECT id FROM posts WHERE author_id = {a}))"));
+        let timeline_removed = ex!(&tx, format!("DELETE FROM timeline_entries WHERE (user_id = {a} AND author_id = {b}) OR (user_id = {b} AND author_id = {a})"));
+        Ok(json!({"follows_removed": follows_removed, "likes_removed": likes_removed, "timeline_removed": timeline_removed}))
+    })
+}
+
+/// Create a post, reply or repost (SPEC 27/29/30). Returns the step-visible facts.
+async fn create_post<E: Primary>(
+    e: &E,
+    author: i64,
+    body: Option<&str>,
+    reply_to: Option<i64>,
+    repost_of: Option<i64>,
+    vis: i64,
+) -> Result<Value, String> {
+    if body.is_some_and(|b| b.chars().count() > 500) {
+        return Err("validation".into());
+    }
+    let (root, parent_author) = match reply_to {
+        Some(p) => {
+            let (r, a) = raw::query::<(i64, i64)>(&format!(
+                "SELECT COALESCE(root_id, id), author_id FROM posts WHERE id = {p}"
+            ))
+            .first(e)
+            .await
+            .map_err(lbl)?
+            .ok_or("not_found")?;
+            (Some(r), Some(a))
+        }
+        None => (None, None),
+    };
+    let lit = |o: Option<i64>| o.map_or("NULL".to_string(), |v| v.to_string());
+    let sql = format!(
+        "INSERT INTO posts (author_id, body, reply_to_id, root_id, repost_of_id, quote_of_id, visibility, likes_count, replies_count, reposts_count, deleted_at, edited_at, created_at, updated_at) \
+         VALUES ({author}, {}, {}, {}, {}, NULL, {vis}, 0, 0, 0, NULL, NULL, '{NOW}', '{NOW}')",
+        if body.is_some() { "?" } else { "NULL" },
+        lit(reply_to), lit(root), lit(repost_of)
+    );
+    match body {
+        Some(b) => raw::execute(&sql)
+            .bind(b.to_string())
+            .run(e)
+            .await
+            .map_err(lbl)?,
+        None => raw::execute(&sql).run(e).await.map_err(lbl)?,
+    };
+    let pid = one!(e, "SELECT last_insert_rowid()".to_string());
+    let (tags, names) = body.map_or((vec![], vec![]), crate::r#gen::parse);
+    for t in &tags {
+        ex!(e, "INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING".to_string(), t.clone());
+        ex!(
+            e,
+            "UPDATE hashtags SET posts_count = posts_count + 1 WHERE name = ?".to_string(),
+            t.clone()
+        );
+        let hid = one!(
+            e,
+            "SELECT id FROM hashtags WHERE name = ?".to_string(),
+            t.clone()
+        );
+        ex!(
+            e,
+            format!("INSERT INTO post_hashtags (post_id, hashtag_id) VALUES ({pid},{hid})")
+        );
+    }
+    let mut mentioned = Vec::new();
+    for n in &names {
+        let u =
+            raw::query::<(i64, String)>("SELECT id, username FROM users WHERE lower(username) = ?")
+                .bind(n.clone())
+                .first(e)
+                .await
+                .map_err(lbl)?;
+        if let Some((uid, uname)) = u {
+            if uid == author {
+                continue;
+            }
+            ex!(e, format!("INSERT INTO mentions (post_id, user_id, created_at) VALUES ({pid},{uid},'{NOW}')"));
+            notify(e, uid, author, "mention", Some(pid)).await?;
+            mentioned.push(uname);
+        }
+    }
+    ex!(
+        e,
+        format!("UPDATE users SET posts_count = posts_count + 1 WHERE id = {author}")
+    );
+    if let (Some(p), Some(pa)) = (reply_to, parent_author) {
+        ex!(
+            e,
+            format!("UPDATE posts SET replies_count = replies_count + 1 WHERE id = {p}")
+        );
+        notify(e, pa, author, "reply", Some(pid)).await?;
+    }
+    if let Some(r) = repost_of {
+        ex!(
+            e,
+            format!("UPDATE posts SET reposts_count = reposts_count + 1 WHERE id = {r}")
+        );
+        let ra = one!(e, format!("SELECT author_id FROM posts WHERE id = {r}"));
+        notify(e, ra, author, "repost", Some(r)).await?;
+    }
+    let fan = fanout(e, pid, author, vis).await?;
+    Ok(
+        json!({"post_id": pid, "root_id": root, "hashtags": tags, "mentions": mentioned, "fanout": fan}),
+    )
+}
+
+/// 27 create_post.
+async fn s27(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let r = create_post(&tx, 2, Some("Shipping #Rust today with @alice and @Dave #rust #NewTag"), None, None, 0).await?;
+        Ok(json!({"post_id": r["post_id"], "hashtags": r["hashtags"], "mentions": r["mentions"], "fanout": r["fanout"]}))
+    })
+}
+
+/// 28 create_post_too_long.
+async fn s28(db: &Db) -> Value {
+    let long = "é".repeat(501);
+    let a = in_tx!(db, tx => {
+        let r = create_post(&tx, 1, Some(&long), None, None, 0).await?;
+        Ok(json!({"post_id": r["post_id"]}))
+    });
+    let crabs = "🦀".repeat(500);
+    let b = in_tx!(db, tx => {
+        let r = create_post(&tx, 1, Some(&crabs), None, None, 0).await?;
+        Ok(json!({"post_id": r["post_id"]}))
+    });
+    json!([a, b])
+}
+
+/// 29 reply.
+async fn s29(db: &Db) -> Value {
+    let mut r = in_tx!(db, tx => {
+        let r = create_post(&tx, 4, Some("Agreed @Bob_99"), Some(2), None, 0).await?;
+        Ok(json!({"post_id": r["post_id"], "root_id": r["root_id"]}))
+    });
+    r["parent_replies_count"] =
+        json!(one_db(db, "SELECT replies_count FROM posts WHERE id = 2").await);
+    r
+}
+
+async fn rc1(db: &Db) -> i64 {
+    one_db(db, "SELECT reposts_count FROM posts WHERE id = 1").await
+}
+
+/// 30 repost_and_undo.
+async fn s30(db: &Db) -> Value {
+    let first =
+        in_tx!(db, tx => { create_post(&tx, 4, None, None, Some(1), 0).await?; Ok(json!(null)) });
+    let first = if first.is_null() {
+        json!({"reposts_count": rc1(db).await})
+    } else {
+        first
+    };
+    let second =
+        in_tx!(db, tx => { create_post(&tx, 4, None, None, Some(1), 0).await?; Ok(json!(null)) });
+    let second = if second.is_null() {
+        json!({"reposts_count": rc1(db).await})
+    } else {
+        second
+    };
+    in_tx!(db, tx => {
+        let rid = one!(&tx, "SELECT id FROM posts WHERE author_id = 4 AND repost_of_id = 1".to_string());
+        ex!(&tx, format!("DELETE FROM posts WHERE id = {rid}"));
+        ex!(&tx, "UPDATE posts SET reposts_count = reposts_count - 1 WHERE id = 1".to_string());
+        ex!(&tx, "UPDATE users SET posts_count = posts_count - 1 WHERE id = 4".to_string());
+        Ok(json!(null))
+    });
+    json!({"first": first, "second": second,
+           "after_undo": {"reposts_count": rc1(db).await, "posts_count": one_db(db, "SELECT posts_count FROM users WHERE id = 4").await}})
+}
+
+/// 31 like_idempotent.
+async fn s31(db: &Db) -> Value {
+    let mut outs = Vec::new();
+    for _ in 0..2 {
+        let o = in_tx!(db, tx => {
+            let ins = raw::execute(&format!("INSERT INTO likes (user_id, post_id, created_at) VALUES (7,6,'{NOW}')")).run(&tx).await;
+            match ins {
+                Ok(_) => {
+                    ex!(&tx, "UPDATE posts SET likes_count = likes_count + 1 WHERE id = 6".to_string());
+                    let a = one!(&tx, "SELECT author_id FROM posts WHERE id = 6".to_string());
+                    notify(&tx, a, 7, "like", Some(6)).await?;
+                    Ok(json!("created"))
+                }
+                Err(e) if e.is_unique_violation() => Ok(json!("exists")),
+                Err(e) => Err(lbl(e)),
+            }
+        });
+        outs.push(o);
+    }
+    json!({"first": outs[0], "second": outs[1], "likes_count": one_db(db, "SELECT likes_count FROM posts WHERE id = 6").await})
 }
