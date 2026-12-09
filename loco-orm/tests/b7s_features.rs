@@ -241,7 +241,7 @@ async fn rich_schema(db: &Db) -> Result<()> {
     assert!(computed.generated.is_some());
     assert_eq!(
         computed.generated.as_deref().map(|g| g.contains("length")),
-        pg.then_some(true).or(Some(false))
+        Some(true)
     );
     assert!(owners
         .columns
