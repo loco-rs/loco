@@ -10,12 +10,65 @@ fn gap(slug: &str) -> bool {
 
 #[tokio::test]
 async fn associations__eager_load_nested_include__test_include_query() {
-    // `ShapeExpression.includes(:shape, { paint: :non_poly })`: the nested include sits under a
-    // polymorphic `belongs_to` (`paint`), and a morph preload loads one level.
-    if gap("morph-nested-preload") {
-        return;
+    use loco_orm_conformance::ar::assoc::ag::{
+        AgCircle, AgNonPolyOne, AgNonPolyTwo, AgPaint, AgPaintColor, AgPaintLoaded, AgPaintTexture,
+        AgShape, AgShapeExpression, AgSquare, AgTriangle,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `generate_test_object_graphs`: 50 of each simple shape / non-poly row, 50 paints pointing at
+    // a non-poly row, then 100 shape expressions over a (here cycled) shape and paint.
+    let (mut circles, mut squares, mut triangles) = (vec![], vec![], vec![]);
+    let (mut ones, mut twos) = (vec![], vec![]);
+    for _ in 0..50 {
+        circles.push(AgCircle::new().create(&tx).await.unwrap().id);
+        squares.push(AgSquare::new().create(&tx).await.unwrap().id);
+        triangles.push(AgTriangle::new().create(&tx).await.unwrap().id);
+        ones.push(AgNonPolyOne::new().create(&tx).await.unwrap().id);
+        twos.push(AgNonPolyTwo::new().create(&tx).await.unwrap().id);
     }
-    unreachable!("known gap: morph-nested-preload");
+    let (mut colors, mut textures) = (vec![], vec![]);
+    for i in 0..50 {
+        colors.push(AgPaintColor::new().non_poly_one_id(ones[(i * 7) % 50]).create(&tx).await.unwrap().id);
+        textures.push(AgPaintTexture::new().non_poly_two_id(twos[(i * 11) % 50]).create(&tx).await.unwrap().id);
+    }
+    for i in 0..100usize {
+        let shape = match i % 3 {
+            0 => AgShape::AgCircle(circles[i % 50]),
+            1 => AgShape::AgSquare(squares[i % 50]),
+            _ => AgShape::AgTriangle(triangles[i % 50]),
+        };
+        let paint = if i % 2 == 0 {
+            AgPaint::AgPaintColor(colors[(i * 3) % 50])
+        } else {
+            AgPaint::AgPaintTexture(textures[(i * 3) % 50])
+        };
+        AgShapeExpression::new().shape(shape).paint(paint).create(&tx).await.unwrap();
+    }
+    // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
+    let res = AgShapeExpression::query()
+        .with(AgShapeExpression::shape)
+        .with(
+            AgShapeExpression::paint
+                .on_ag_paint_color(AgPaintColor::non_poly)
+                .on_ag_paint_texture(AgPaintTexture::non_poly),
+        )
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L95", &res.len());
+    let (all_loaded, sql) = capture(async {
+        res.iter().all(|se| {
+            se.shape().is_some()
+                && match se.paint().unwrap() {
+                    AgPaintLoaded::AgPaintColor(c) => c.non_poly().is_some(),
+                    AgPaintLoaded::AgPaintTexture(t) => t.non_poly().is_some(),
+                }
+        })
+    })
+    .await;
+    check("L96", &sql.statements.len());
+    all_loaded.then_some(()).expect("every shape and paint.non_poly is loaded");
 }
 
 #[tokio::test]

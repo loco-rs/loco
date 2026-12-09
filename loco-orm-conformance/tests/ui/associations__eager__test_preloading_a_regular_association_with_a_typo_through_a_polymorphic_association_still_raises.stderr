@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `typo` found for struct `loco_orm_conformance::ar::assoc::ag::AgNestedAuthor` in the current scope
+  --> tests/ui/associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises.rs:11:80
+   |
+11 |         .with(AgNestedSponsor::sponsorable.on_ag_nested_author(AgNestedAuthor::typo));
+   |                                                                                ^^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::ag::AgNestedAuthor`

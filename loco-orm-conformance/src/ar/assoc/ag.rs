@@ -160,3 +160,140 @@ pub struct AgTranslation {
     pub attachment_id: Option<Id<AgAttachment>>,
 }
 crate::ser_model!(AgTranslation);
+
+// ---- eager_test.rb: a nested preload under a polymorphic `belongs_to` (D546) -----------------
+
+/// `Author` with `has_one :post`.
+#[model(table = "authors")]
+#[has_one(post: AgNestedPost, foreign_key = author_id)]
+pub struct AgNestedAuthor {
+    pub id: Id<AgNestedAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(AgNestedAuthor);
+
+/// `Post` with `has_one :first_comment, -> { order(:id) }`.
+#[model(table = "posts")]
+#[has_one(first_comment: AgNestedComment, foreign_key = post_id, scope = |q| q.order_by(AgNestedComment::id.asc()))]
+pub struct AgNestedPost {
+    pub id: Id<AgNestedPost>,
+    pub author_id: Option<Id<AgNestedAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(AgNestedPost);
+
+/// `Sponsor`: `belongs_to :sponsorable, polymorphic: true`, over `Author` and `Member`.
+#[model(table = "sponsors")]
+pub struct AgNestedSponsor {
+    pub id: Id<AgNestedSponsor>,
+    pub club_id: Option<i32>,
+    #[morph_to(AgNestedAuthor = "Author", crate::ar::na::Member = "Member", no_from)]
+    pub sponsorable: Option<AgNestedSponsorable>,
+    pub sponsor_type: Option<String>,
+    pub sponsor_id: Option<i64>,
+}
+crate::ser_model!(AgNestedSponsor);
+
+/// `Comment`: the rows `first_comment` reads.
+#[model(table = "comments")]
+pub struct AgNestedComment {
+    pub id: Id<AgNestedComment>,
+    pub post_id: Id<AgNestedPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(AgNestedComment);
+
+// ---- eager_load_nested_include_test.rb: `includes(:shape, { paint: :non_poly })` (D546) ----------
+
+/// `Circle`.
+#[model(table = "circles")]
+pub struct AgCircle {
+    pub id: Id<AgCircle>,
+}
+/// `Square`.
+#[model(table = "squares")]
+pub struct AgSquare {
+    pub id: Id<AgSquare>,
+}
+/// `Triangle`.
+#[model(table = "triangles")]
+pub struct AgTriangle {
+    pub id: Id<AgTriangle>,
+}
+/// `NonPolyOne`.
+#[model(table = "non_poly_ones")]
+pub struct AgNonPolyOne {
+    pub id: Id<AgNonPolyOne>,
+}
+/// `NonPolyTwo`.
+#[model(table = "non_poly_twos")]
+pub struct AgNonPolyTwo {
+    pub id: Id<AgNonPolyTwo>,
+}
+/// `PaintColor`: `belongs_to :non_poly, foreign_key: "non_poly_one_id"`.
+#[model(table = "paint_colors")]
+#[belongs_to(non_poly: AgNonPolyOne, foreign_key = non_poly_one_id)]
+pub struct AgPaintColor {
+    pub id: Id<AgPaintColor>,
+    pub non_poly_one_id: Option<Id<AgNonPolyOne>>,
+}
+/// `PaintTexture`: `belongs_to :non_poly, foreign_key: "non_poly_two_id"`.
+#[model(table = "paint_textures")]
+#[belongs_to(non_poly: AgNonPolyTwo, foreign_key = non_poly_two_id)]
+pub struct AgPaintTexture {
+    pub id: Id<AgPaintTexture>,
+    pub non_poly_two_id: Option<Id<AgNonPolyTwo>>,
+}
+/// `ShapeExpression`: two polymorphic `belongs_to`s, `shape` and `paint`.
+#[model(table = "shape_expressions")]
+pub struct AgShapeExpression {
+    pub id: Id<AgShapeExpression>,
+    #[morph_to(AgCircle = "Circle", AgSquare = "Square", AgTriangle = "Triangle", no_from)]
+    pub shape: Option<AgShape>,
+    #[morph_to(AgPaintColor = "PaintColor", AgPaintTexture = "PaintTexture", no_from)]
+    pub paint: Option<AgPaint>,
+}

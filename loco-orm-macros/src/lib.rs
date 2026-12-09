@@ -6598,6 +6598,284 @@ impl<'a> Generator<'a> {
             }
         };
 
+        let nested_items = {
+            let n = morph.targets.len();
+            let nested = format_ident!("{}Nested", key_enum);
+            let loaded = format_ident!("{}Loaded", key_enum);
+            let gens: Vec<Ident> = (0..n).map(|i| format_ident!("N{}", i)).collect();
+            let tys: Vec<&Type> = morph.targets.iter().map(|t| &t.ty).collect();
+            let variants: Vec<&Ident> = morph.targets.iter().map(|t| &t.variant).collect();
+            let bounds: Vec<Tokens> = gens
+                .iter()
+                .zip(&tys)
+                .map(|(g, ty)| quote!(#g: #p::LoadSet<#ty>))
+                .collect();
+            let outputs: Vec<Tokens> = gens
+                .iter()
+                .zip(&tys)
+                .map(|(g, ty)| quote!(<#g as #p::LoadSet<#ty>>::Output))
+                .collect();
+            let loaded_variants = variants
+                .iter()
+                .zip(&outputs)
+                .map(|(v, out)| quote!(#v(#out)));
+            let units: Vec<Tokens> = (0..n).map(|_| quote!(())).collect();
+            let unit_values: Vec<Tokens> = (0..n).map(|_| quote!(())).collect();
+            let builders = (0..n).map(|i| {
+                let ty = tys[i];
+                let method = format_ident!(
+                    "on_{}",
+                    snake_case(&morph.targets[i].variant.to_string())
+                );
+                let ret_gens: Vec<Tokens> = (0..n)
+                    .map(|j| {
+                        let g = &gens[j];
+                        if j == i {
+                            quote!((<__P as #p::Preload<#ty>>::Spec, #g))
+                        } else {
+                            quote!(#g)
+                        }
+                    })
+                    .collect();
+                let fields: Vec<Tokens> = (0..n)
+                    .map(|j| {
+                        let idx = syn::Index::from(j);
+                        if j == i {
+                            quote!((#p::Preload::<#ty>::into_load(__spec), self.#idx))
+                        } else {
+                            quote!(self.#idx)
+                        }
+                    })
+                    .collect();
+                quote! {
+                    /// Also load a relation of the rows that are this target (Rails
+                    /// `preload(field: [{ rel: :nested }, ..])`).
+                    #[must_use]
+                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
+                        #nested(#(#fields),*)
+                    }
+                }
+            }).collect::<Vec<_>>();
+            let marker_builders = (0..n).map(|i| {
+                let ty = tys[i];
+                let method = format_ident!(
+                    "on_{}",
+                    snake_case(&morph.targets[i].variant.to_string())
+                );
+                let ret_gens: Vec<Tokens> = (0..n)
+                    .map(|j| {
+                        if j == i {
+                            quote!((<__P as #p::Preload<#ty>>::Spec, ()))
+                        } else {
+                            quote!(())
+                        }
+                    })
+                    .collect();
+                quote! {
+                    /// Preload the reference and, under the rows that are this target, a
+                    /// relation of theirs (Rails `preload(field: [{ rel: :nested }])`).
+                    #[must_use]
+                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
+                        #nested::<#(#units),*>(#(#unit_values),*).#method(__spec)
+                    }
+                }
+            }).collect::<Vec<_>>();
+            let done_decls: Vec<Tokens> = (0..n).map(|i| {
+                let ty = tys[i];
+                let g = &gens[i];
+                let map = &maps[i];
+                let idx = syn::Index::from(i);
+                let done = format_ident!("__done_{}", i);
+                quote! {
+                    let mut __ids = ::std::vec::Vec::new();
+                    let mut __rows: ::std::vec::Vec<#ty> = ::std::vec::Vec::new();
+                    for (__k, __v) in #map.iter() {
+                        __ids.push(::core::clone::Clone::clone(__k));
+                        __rows.push(::core::clone::Clone::clone(__v));
+                    }
+                    let __vals = <#g as #p::LoadSet<#ty>>::load(&self.#idx, &__rows, __db).await?;
+                    let #done: ::std::collections::HashMap<_, _> = __ids
+                        .into_iter()
+                        .zip(__rows.into_iter().zip(__vals))
+                        .map(|(__k, (__r, __v))| (__k, <#g as #p::LoadSet<#ty>>::wrap(__r, __v)))
+                        .collect();
+                }
+            }).collect();
+            let nested_attach = morph.targets.iter().enumerate().map(|(i, target)| {
+                let variant = &target.variant;
+                let done = format_ident!("__done_{}", i);
+                let ty = &target.ty;
+                (
+                    quote! {
+                        #key_enum::#variant(__id) => match #done.get(__id) {
+                            ::core::option::Option::Some(__row) => {
+                                #loaded::#variant(::core::clone::Clone::clone(__row))
+                            }
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
+                            }
+                        }
+                    },
+                    quote! {
+                        #key_enum::#variant(__id) => #done
+                            .get(__id)
+                            .map(|__row| #loaded::#variant(::core::clone::Clone::clone(__row)))
+                    },
+                )
+            }).collect::<Vec<_>>();
+            let required_arms = nested_attach.iter().map(|(a, _)| a);
+            let optional_arms = nested_attach.iter().map(|(_, b)| b);
+            let nested_value = if nullable {
+                quote!(::core::option::Option<#loaded<#(#gens),*>>)
+            } else {
+                quote!(#loaded<#(#gens),*>)
+            };
+            let nested_attach_parent = if nullable {
+                quote! {
+                    match &__parent.#ident {
+                        ::core::option::Option::Some(__morph) => match __morph { #(#optional_arms,)* },
+                        ::core::option::Option::None => ::core::option::Option::None,
+                    }
+                }
+            } else {
+                quote! { match &__parent.#ident { #(#required_arms,)* } }
+            };
+            let done_blocks: Vec<Tokens> = done_decls
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let _ = i;
+                    quote! { #d }
+                })
+                .collect();
+            // Each target's block shadows `__ids` / `__rows` / `__vals`; wrap in a scope that
+            // yields only the map.
+            let done_scoped: Vec<Tokens> = done_blocks
+                .iter()
+                .enumerate()
+                .map(|(i, block)| {
+                    let done = format_ident!("__done_{}", i);
+                    quote! { let #done = { #block #done }; }
+                })
+                .collect();
+            let ser_nested = quote! {
+                impl<#(#gens),*> __ser_head for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            };
+            let has = format_ident!("__has_{}", ident.unraw());
+            let item = &nested_value;
+            let nested_card = quote!(#p::One);
+            quote! {
+                /// The loaded form of the reference with relations of its targets loaded too.
+                pub enum #loaded<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    #(#loaded_variants,)*
+                }
+
+                impl<#(#gens),*> ::core::clone::Clone for #loaded<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    fn clone(&self) -> Self {
+                        match self {
+                            #(Self::#variants(__v) => Self::#variants(::core::clone::Clone::clone(__v)),)*
+                        }
+                    }
+                }
+
+                impl<#(#gens),*> ::core::fmt::Debug for #loaded<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        match self {
+                            #(Self::#variants(__v) => __f.debug_tuple(stringify!(#variants)).field(__v).finish(),)*
+                        }
+                    }
+                }
+
+                /// The reference preloaded together with relations of its targets.
+                #[derive(Clone)]
+                pub struct #nested<#(#gens = ()),*>(#(pub #gens),*);
+
+                impl<#(#gens),*> #nested<#(#gens),*> {
+                    #(#builders)*
+                }
+
+                impl #ident {
+                    #(#marker_builders)*
+                }
+
+                impl<#(#gens),*> #p::Preload<#model> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Spec = Self;
+                    fn into_load(self) -> Self {
+                        self
+                    }
+                }
+
+                impl<#(#gens),*> #p::EagerStep for #nested<#(#gens),*> {
+                    type Step<S: #p::ScopeOf> = S;
+                }
+
+                impl<#(#gens),*> #p::Load<#model> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Value = #nested_value;
+
+                    fn load<E: #p::Executor>(
+                        &self,
+                        __parents: &[#model],
+                        __db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#nested_value>>> + ::core::marker::Send
+                    {
+                        async move {
+                            #(#declare)*
+                            for __parent in __parents {
+                                #collect_parent
+                            }
+                            #(#fetch)*
+                            #(#done_scoped)*
+                            let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
+                            for __parent in __parents {
+                                __out.push(#nested_attach_parent);
+                            }
+                            ::core::result::Result::Ok(__out)
+                        }
+                    }
+                }
+
+                #ser_nested
+
+                impl<#(#gens),*, T> #has<#p::Here> for (#nested<#(#gens),*>, T)
+                where
+                    #(#bounds,)*
+                    T: #p::LoadSet<#model>,
+                {
+                    type Item = #item;
+                    fn __get(
+                        __values: &<Self as #p::LoadSet<#model>>::Values,
+                    ) -> &<#nested_card as #p::Cardinality>::Wrap<Self::Item> {
+                        &__values.0
+                    }
+                }
+            }
+        };
+
         quote! {
             #[derive(Clone, Copy, Debug)]
             pub struct #ident;
@@ -6655,6 +6933,8 @@ impl<'a> Generator<'a> {
             }
 
             #optional_items
+
+            #nested_items
 
             impl #p::EagerStep for #ident {
                 type Step<S: #p::ScopeOf> = S;
@@ -8758,6 +9038,9 @@ impl<'a> Generator<'a> {
             };
             let key_enum = &morph.key_enum;
             let record_enum = &morph.record_enum;
+            let module = &self.module;
+            let nested_name = format_ident!("{}Nested", key_enum);
+            let loaded_name = format_ident!("{}Loaded", key_enum);
             let key_variants = morph.targets.iter().map(|target| {
                 let variant = &target.variant;
                 let key_ty = morph.variant_ty(&p, target);
@@ -8791,6 +9074,8 @@ impl<'a> Generator<'a> {
                 #vis enum #record_enum {
                     #(#record_variants,)*
                 }
+
+                #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*
 

@@ -2611,21 +2611,79 @@ async fn associations__eager__test_eager_loading_a_polymorphic_association_with_
 #[tokio::test]
 async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist(
 ) {
-    // Rails L1636: a nested include under a polymorphic belongs_to
-    if gap("morph-nested-preload") {
-        return;
-    }
-    unreachable!("known gap: morph-nested-preload");
+    use loco_orm_conformance::ar::assoc::ag::{
+        AgNestedAuthor, AgNestedSponsor, AgNestedSponsorable, AgNestedSponsorableLoaded,
+    };
+    use loco_orm_conformance::ar::na::Member;
+    let cx = Cx::new(&["sponsors", "members", "authors", "posts", "memberships", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [:post, :membership])`: the sponsors,
+    // each target model by its keys, then the nested relation of each.
+    let (sponsors, sql) = capture(
+        AgNestedSponsor::query()
+            .filter(AgNestedSponsor::sponsorable.any_of([
+                AgNestedSponsorable::AgNestedAuthor(Id::new(1)),
+                AgNestedSponsorable::Member(Id::new(1)),
+            ]))
+            .with(AgNestedSponsor::sponsorable.on_ag_nested_author(AgNestedAuthor::post).on_member(Member::membership))
+            .all(&tx),
+    )
+    .await;
+    check("L1638", &sql.statements.len());
+    let sponsors = sponsors.unwrap();
+    let (read, sql) = capture(async {
+        sponsors
+            .iter()
+            .map(|s| match s.sponsorable().unwrap() {
+                AgNestedSponsorableLoaded::AgNestedAuthor(a) => a.post().map(|p| p.title.clone()),
+                AgNestedSponsorableLoaded::Member(m) => m.membership().map(|m| m.id.to_string()),
+            })
+            .collect::<Vec<_>>()
+    })
+    .await;
+    check("L1642", &sql.statements.len());
+    let _ = read;
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_through_a_polymorphic_association_doesn_t_require_the_association_to_exist_on_all_types(
 ) {
-    // Rails L1647: a nested include under a polymorphic belongs_to
-    if gap("morph-nested-preload") {
-        return;
-    }
-    unreachable!("known gap: morph-nested-preload");
+    use loco_orm_conformance::ar::assoc::ag::{
+        AgNestedAuthor, AgNestedPost, AgNestedSponsor, AgNestedSponsorable,
+        AgNestedSponsorableLoaded,
+    };
+    use loco_orm_conformance::ar::na::Member;
+    let cx = Cx::new(&["sponsors", "members", "authors", "posts", "memberships", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [{ post: :first_comment }, :membership])`
+    let (sponsors, sql) = capture(
+        AgNestedSponsor::query()
+            .filter(AgNestedSponsor::sponsorable.any_of([
+                AgNestedSponsorable::AgNestedAuthor(Id::new(1)),
+                AgNestedSponsorable::Member(Id::new(1)),
+            ]))
+            .with(
+                AgNestedSponsor::sponsorable
+                    .on_ag_nested_author(AgNestedAuthor::post.with(AgNestedPost::first_comment))
+                    .on_member(Member::membership),
+            )
+            .all(&tx),
+    )
+    .await;
+    check("L1649", &sql.statements.len());
+    let sponsors = sponsors.unwrap();
+    let (read, sql) = capture(async {
+        sponsors
+            .iter()
+            .map(|s| match s.sponsorable().unwrap() {
+                AgNestedSponsorableLoaded::AgNestedAuthor(a) => a.post().map(|p| p.title.clone()),
+                AgNestedSponsorableLoaded::Member(m) => m.membership().map(|m| m.id.to_string()),
+            })
+            .collect::<Vec<_>>()
+    })
+    .await;
+    check("L1653", &sql.statements.len());
+    let _ = read;
 }
 
 #[tokio::test]
