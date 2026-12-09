@@ -117,7 +117,12 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             concat!(pg_columns!(), " AND a.attname = $2::text ORDER BY c.relname, a.attnum")
         }
         Reflect::Extensions => {
-            "SELECT extname::text FROM pg_extension WHERE extname <> 'plpgsql' ORDER BY extname"
+            // Rails `extensions`: the name, qualified with its schema unless that schema is on
+            // the search path.
+            "SELECT CASE WHEN n.nspname = ANY (current_schemas(false)) THEN e.extname::text \
+                         ELSE n.nspname::text || '.' || e.extname::text END \
+             FROM pg_extension e JOIN pg_namespace n ON e.extnamespace = n.oid \
+             WHERE e.extname <> 'plpgsql' ORDER BY 1"
         }
         Reflect::Enums => {
             "SELECT t.typname::text, \

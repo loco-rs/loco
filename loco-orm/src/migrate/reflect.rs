@@ -469,6 +469,15 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
+    /// Rails `extension_enabled?`: whether the extension is installed (a schema-qualified
+    /// name matches the extension in that schema).
+    pub async fn extension_enabled(&self, name: &str) -> Result<bool> {
+        let all = self.extensions().await?;
+        Ok(all
+            .iter()
+            .any(|e| e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)))
+    }
+
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
         let mut tables: BTreeMap<String, DbTable> = BTreeMap::new();
         for r in self.rows(Read::Tables, &[filter]).await? {
