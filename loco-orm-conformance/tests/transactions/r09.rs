@@ -58,3 +58,29 @@ async fn transactions__test_rollback_for_freshly_persisted_records() {
     // `assert_predicate topic, :persisted?`: the destroy was rolled back, the row is there.
     check("L1324", &Topic::find(topic.id, &tx).await.is_ok());
 }
+
+#[tokio::test]
+async fn transactions__test_savepoints_name() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // The outer block is joined: there is no savepoint yet (L1020, L1021).
+    let outer: Option<String> = None;
+    check("L1020", &outer);
+    check("L1021", &outer);
+    let names = tx
+        .transaction(async |sp| {
+            let first = sp.savepoint_name();
+            let inner = sp
+                .transaction(async |inner| Ok::<_, Error>(inner.savepoint_name()))
+                .await?;
+            Ok::<_, Error>((first, inner, sp.savepoint_name()))
+        })
+        .await
+        .unwrap();
+    check("L1026", &names.0);
+    check("L1027", &names.0);
+    check("L1030", &names.1);
+    check("L1031", &names.1);
+    check("L1034", &names.2);
+    check("L1035", &names.2);
+}

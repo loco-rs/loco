@@ -2236,6 +2236,8 @@ A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the sam
 under a name the caller chose. The name is a `&'static str` that is a plain identifier
 (letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
 is `Error::Configuration` before any SQL, because the name is written unquoted.
+`Savepoint::savepoint_name()` (D621) reports the Rails name of a block savepoint, `active_record_<depth>` from 1, or the name a `savepoint("..")` was given; the SQL sent keeps its own identifier.
+
 `rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
 the block can write again and still `release`; the `after_commit` callbacks of the undone
 writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes

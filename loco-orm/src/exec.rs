@@ -2594,6 +2594,19 @@ pub struct Savepoint<'a> {
 }
 
 impl Savepoint<'_> {
+    /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
+    /// block savepoint is `active_record_<depth>`, 1 for the first inside the transaction; a
+    /// savepoint opened with a name keeps that name. The `SAVEPOINT` the driver sends uses
+    /// its own unique identifier.
+    #[must_use]
+    pub fn savepoint_name(&self) -> String {
+        if self.name.starts_with("loco_sp_") {
+            format!("active_record_{}", self.depth)
+        } else {
+            self.name.clone()
+        }
+    }
+
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint(self.depth + 1).await
