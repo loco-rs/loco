@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::assoc::e3::AsClass;
 use loco_orm_conformance::ar::assoc::en::EnCompany;
 use loco_orm_conformance::ar::assoc::q6::{CommentsRatings, DevComment, DevPost, DevR, DevRating};
 use loco_orm_conformance::ar::assoc::t2::DependentFirm;
+use loco_orm_conformance::ar::cr::CrBook;
 use loco_orm_conformance::ar::fc::{FcCompany, FcContract};
 use loco_orm_conformance::ar::assoc::t1::{Minivan, Speedometer};
 use loco_orm_conformance::ar::assoc::Company;
@@ -139,12 +140,14 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
 
 #[tokio::test]
 async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model() {
-    // `Cpk::Book.group(:order)` over `belongs_to :order, foreign_key: [:shop_id, :order_id]`: a
-    // relation over a composite foreign key is a compile error (D187).
-    if gap("group-by-association") {
-        return;
-    }
-    unreachable!("known gap: group-by-association");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.group(:order).count`: the counts by the composite foreign key, then each
+    // key's record (D526).
+    let grouped_count = CrBook::query()
+        .group_by_relation(CrBook::order, &tx)
+        .await;
+    check("L470", &grouped_count.map(grouped::map));
 }
 
 #[tokio::test]
