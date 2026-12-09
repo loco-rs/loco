@@ -175,7 +175,7 @@ pub struct Job {
     pub idempotency_key: Option<String>,
     pub concurrency_key: Option<String>,
     pub batch_id: Option<i64>,
-    pub parent_job_id: Option<i64>,
+    pub parent_job_id: Option<Id<Job>>,
     pub legacy_queue_name: Option<String>,
     #[lock_version]
     pub lock_version: i32,
@@ -208,9 +208,10 @@ pub struct Batch {
 }
 
 #[model]
+#[belongs_to(job: Job)]
 pub struct JobExecution {
     pub id: Id<JobExecution>,
-    pub job_id: i64,
+    pub job_id: Id<Job>,
     pub attempt: i32,
     pub worker_name: String,
     pub started_at: NaiveDateTime,

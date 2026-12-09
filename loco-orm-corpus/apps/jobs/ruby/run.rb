@@ -20,7 +20,9 @@ class JobQueue < ActiveRecord::Base
 end
 class Batch < ActiveRecord::Base; end
 class Job < ActiveRecord::Base; end
-class JobExecution < ActiveRecord::Base; end
+class JobExecution < ActiveRecord::Base
+  belongs_to :job
+end
 class Worker < ActiveRecord::Base; end
 class RecurringTask < ActiveRecord::Base; end
 class RecurringExecution < ActiveRecord::Base; end
@@ -142,6 +144,96 @@ end
 STEPS["J16"] = lambda do
   names = Worker.pluck(:name)
   Job.where(status: "claimed").order(:id).reject { |j| j.locked_by && names.include?(j.locked_by) }.map(&:id)
+end
+
+# J11 ids_in_lists
+STEPS["J11"] = lambda do
+  anchor = Job.find_by!(idempotency_key: "anchor:ready-1")
+  many = Job.where(id: (1..70_000).map { |k| k * 3 }).pluck(:id)
+  { empty: Job.where(id: []).order(:id).pluck(:id),
+    one: Job.where(id: [anchor.id]).order(:id).pluck(:id),
+    many_count: many.size, many_sum: many.sum }
+end
+
+# J14 execution_stats_24h
+STEPS["J14"] = lambda do
+  JobExecution.joins(:job).where(jobs: { queue_id: qid("default") })
+              .where("job_executions.finished_at >= ? AND job_executions.finished_at < ?", NOW - 86_400, NOW)
+              .group("jobs.job_class").order("jobs.job_class")
+              .pluck(Arel.sql("jobs.job_class"), Arel.sql("COUNT(*)"),
+                     Arel.sql("SUM(CASE WHEN job_executions.outcome IN ('error','timeout') THEN 1 ELSE 0 END)"),
+                     Arel.sql("SUM(job_executions.duration_ms)")).map do |c, runs, errs, tot|
+    { job_class: c, runs: runs, errors: errs, avg_ms: tot.to_i / runs }
+  end
+end
+
+def enqueue(queue, klass, args, run_at, status, key = nil)
+  Job.create!(queue_id: qid(queue), job_class: klass, args: args, run_at: run_at, status: status, idempotency_key: key)
+end
+
+# J17 enqueue
+STEPS["J17"] = lambda do
+  j = enqueue("default", "Mailer::WelcomeJob", { "user_id" => 7 }, NOW, "ready")
+  { job: { id: j.id, status: j.status, attempts: j.attempts, max_attempts: j.max_attempts,
+           lock_version: j.lock_version, created_at: ts(j.created_at) },
+    ready_in_default: Job.where(queue_id: qid("default"), status: "ready").count }
+end
+
+# J18 enqueue_idempotent
+STEPS["J18"] = lambda do
+  %w[anchor:ready-1 fresh-key-1].map do |key|
+    j = Job.find_by(queue_id: qid("default"), idempotency_key: key)
+    created = j.nil?
+    j ||= enqueue("default", "Mailer::WelcomeJob", {}, NOW, "ready", key)
+    { key: key, created: created, status: j.status }
+  end
+end
+
+# J19 enqueue_scheduled
+STEPS["J19"] = lambda do
+  j = enqueue("reports", "Reports::DailyJob", {}, NOW + 3600, "scheduled")
+  { status: j.status, run_at: ts(j.run_at) }
+end
+
+# J20 bulk_enqueue_batch
+STEPS["J20"] = lambda do
+  q = qid("imports")
+  ActiveRecord::Base.transaction do
+    b = Batch.create!(label: "bulk-import-1", total_jobs: 5000, pending_jobs: 5000, failed_jobs: 0)
+    rows = (1..5000).map do |i|
+      { queue_id: q, job_class: "Imports::RowJob", args: { "row" => i }, priority: i % 3,
+        status: "ready", run_at: NOW, batch_id: b.id, created_at: NOW, updated_at: NOW }
+    end
+    rows.each_slice(1000) { |s| Job.insert_all!(s) }
+  end
+  b = Batch.find_by!(label: "bulk-import-1")
+  { total_jobs: b.total_jobs, pending_jobs: b.pending_jobs,
+    by_priority: Job.where(batch_id: b.id).group(:priority).order(:priority).count
+                    .map { |p, c| { priority: p, count: c } } }
+end
+
+# J21 bulk_enqueue_skip_duplicates
+STEPS["J21"] = lambda do
+  q = qid("imports")
+  rows = (51..250).map do |k|
+    { queue_id: q, job_class: "Imports::RowJob", args: { "n" => k }, priority: 0, status: "ready",
+      run_at: NOW, idempotency_key: "dup:#{k}", created_at: NOW, updated_at: NOW }
+  end
+  inserted = Job.insert_all(rows, unique_by: :ux_jobs_idem).length
+  { inserted: inserted, skipped: 200 - inserted,
+    total_dup: Job.where(queue_id: q).where("idempotency_key LIKE 'dup:%'").count }
+end
+
+# J22 promote_scheduled
+STEPS["J22"] = lambda do
+  { promoted: Job.where(status: "scheduled").where("run_at <= ?", NOW).update_all(status: "ready", updated_at: NOW) }
+end
+
+# J23 unblock_children
+STEPS["J23"] = lambda do
+  scope = Job.where(status: "blocked").where(parent_job_id: Job.where(status: "succeeded").select(:id))
+  keys = scope.pluck(:idempotency_key).compact.select { |k| k.start_with?("anchor:") }.sort
+  { count: scope.update_all(status: "ready", run_at: NOW, updated_at: NOW), anchor_keys: keys }
 end
 
 STEPS.each do |id, f|
