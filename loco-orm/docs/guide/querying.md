@@ -6559,3 +6559,18 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 162. A polymorphic reference's changes (PY, D530)
+
+`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
+polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
+`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
+write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
+so both answer true.
+
+```rust
+let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
+assert!(assigned.morph_changed(Comment::author));
+let saved = assigned.update_saved(&db).await?;
+assert!(saved.morph_previously_changed(Comment::author));
+```
