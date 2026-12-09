@@ -7091,3 +7091,86 @@ equality conditions, then the `create_with` values over them; `without_create_wi
 `readonly`, `Some(false)` after `writable`. `skips_query_cache` is `skip_query_cache_value`. `AggregateInfo` is Rails'
 `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
 rows are `Readonly`; its terminals are `Query`'s, wrapped.
+
+## 177. The date of a timestamp, `date` (SA, D941)
+
+```rust,ignore
+use loco_orm::sql::{count, date};
+
+// Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
+let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
+    .group_by(date(Issue::closed_at))
+    .select((date(Issue::closed_at), count()))
+    .order_by(date(Issue::closed_at))
+    .all(db)
+    .await?;
+```
+
+`date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
+`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group_by` and `order_by`.
+
+## 178. A bulk expression update without the `updated_at` stamp (SA, D941)
+
+```rust,ignore
+// User.where(id: 1).update_all("sign_in_count = sign_in_count + 1")  (no updated_at, like update_columns)
+User::filter(User::id.eq(Id::new(1)))
+    .change()
+    .sign_in_count(User::sign_in_count + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+```
+
+`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
+needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+
+## Left join a subquery, read its column without `Option` (SA, D942)
+
+```rust,ignore
+// Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
+//                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
+//                ON stock.variant_id = variants.id")
+//        .select("sku, COALESCE(stock.available, 0)")
+use loco_orm::sql::{coalesce_joined, sum};
+
+let stock = Level::query()
+    .join(Level::warehouse)
+    .filter(Warehouse::active.eq(true))
+    .group_by(Level::variant_id)
+    .select((Level::variant_id.as_(Stock::variant), sum(Level::on_hand - Level::reserved).as_(Stock::available)));
+let rows: Vec<(String, i64)> = Variant::query()
+    .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+    .order_by(Variant::id.asc())
+    .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+    .all(db)
+    .await?;
+```
+
+`left_join_derived` joins a select under the shape model `Stock` with an ON condition. A column of a left-joined table
+projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::available, 0)` still reads `Option<i64>`.
+`coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
+shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
+
+## Cast to a decimal (SA, D943)
+
+```rust,ignore
+// Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
+use loco_orm::sql::cast;
+use rust_decimal::Decimal;
+
+let handles: Vec<String> = Product::filter(
+    cast::<Decimal, _>(Product::compare_at_price_cents).gt(Product::price * Decimal::from(100)),
+)
+.order_by(Product::handle)
+.select(Product::handle)
+.all(db)
+.await?;
+```
+
+`cast::<Decimal, _>(expr)` renders `CAST(x AS NUMERIC)` on PostgreSQL and `CAST(x AS REAL)` on SQLite, and the value
+decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decimal form, as `decimal` columns do).
+
+**SQLite's precision limit.** SQLite has no exact decimal type: `REAL` is a 64-bit double, about 15-17 significant
+digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
+PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
+and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.

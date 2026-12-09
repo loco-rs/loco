@@ -1844,6 +1844,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
 | D723 | CW | D575 R01/R02 batch 2: inverse_associations 611/619 na(R01) -> deferred(inverse-on-related-find); rest proposed n/a to coordinator (see D721.md) | decisions/D721.md |
 | D724 | CW | D575 R01/R02 remaining 50 rows: coordinator ruling applied (21 na(R09), 29 na(R17), 9 stay na(R01)) | decisions/D724.md |
+| D920 | CO | KPI 13 commerce corpus app: 43 steps agree on output; steps 21/23 table dump differs only by race-winner identity; 31/33 n/a on SQLite | decisions/D920.md |
 
 ## D940
 KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` titles of saas.28 (and the saas.46 hash does the same). Which task takes which issue number is decided by the lock, so only the numbers are comparable. saas.42 uses raw SQL (see GAPS-PP `update-without-touch`).
@@ -1853,3 +1854,21 @@ D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 | D691 | EA | na(R03) n–z re-triage: 5 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
 | D785 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D785.md |
 | D632 | HP | KPI 12: maturity/tools/report.py joins a test log with maturity/tags.toml and the applicable cells into traces, report and work queue (first report 1-way 31/303, 2-way 77/7650); kpi15_proxy tests get one table each | decisions/D632.md |
+
+## D941
+
+SA: typed `date()` helper (`Func::Date`: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL), used by saas.20 in place of `raw::query`. Tests: `render::expr::tests::date_function_is_pinned_per_dialect`, `tests/date_fn.rs` (SQLite + PG). Guide §172. Correction to D940: the "no typed update without `updated_at`" gap does not exist; `change().no_touch().update_all` already skips the stamp, so saas.42 is typed too (`tests/no_touch_expr.rs` covers an expression setter on SQLite + PG; guide §173). Remaining raw use: saas.39 NULL into a NOT NULL column (gap: `null-into-not-null`, deferred).
+
+| D941 | SA | typed date() helper; update-without-touch already existed | decisions/D941.md |
+
+## D942
+
+SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON condition) already existed (D247); the real gap was that `coalesce` over a left-joined column still projects `Option<T>`. Added `sql::coalesce_joined(expr, fallback)` (scope `Agg<_>`, NotNull). `tests/join_derived_agg.rs` runs the commerce.02 shape (join inside the subquery, `SUM(a - b)`, `GROUP BY`, 0 when none) on SQLite and PG. Guide: "Left join a subquery, read its column without `Option`".
+
+| D942 | SA | left_join_derived existed; added coalesce_joined | decisions/D942.md |
+
+## D943
+
+SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
+
+| D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |

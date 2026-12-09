@@ -22,6 +22,10 @@ name = "cms"
 path = "apps/cms/src/main.rs"
 
 [[bin]]
+name = "commerce"
+path = "apps/commerce/src/main.rs"
+
+[[bin]]
 name = "saas"
 path = "apps/saas/src/main.rs"
 

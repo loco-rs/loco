@@ -1002,6 +1002,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 LogicalType::Integer => "INTEGER",
                 LogicalType::Double => "DOUBLE PRECISION",
                 LogicalType::Text => "TEXT",
+                // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
+                // significant digits), and the decode reads it back as its shortest decimal form.
+                LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
+                LogicalType::Decimal => "NUMERIC",
                 _ => return Err(unsupported("cast to this type", dialect)),
             };
             call(out, "CAST", |o| {
@@ -1047,6 +1051,25 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         return extract::<D, S>(part, args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
+    if func == Func::Date {
+        let Some(arg) = args.first() else {
+            return Err(missing());
+        };
+        return match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("date(");
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+                Ok(())
+            }
+            Dialect::Postgres => {
+                out.push("CAST(");
+                expr::<D, S>(arg, out)?;
+                out.push(" AS DATE)");
+                Ok(())
+            }
+        };
+    }
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
     let (name, distinct, used) = match func {
@@ -1070,6 +1093,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::Date => unreachable!("rendered above"),
         Func::Extract(_) => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
