@@ -66,3 +66,36 @@ impl crate::ser::Ser for AgEssayWriterRecord {
         }
     }
 }
+
+/// `Sponsor` (`sponsor.rb`) with both names over the one pair: `belongs_to :sponsorable,
+/// polymorphic: true` and `belongs_to :thing, polymorphic: true, foreign_type: :sponsorable_type,
+/// foreign_key: :sponsorable_id` (D447). `thing` is an alias of `sponsorable`: a write through
+/// either sets the pair both read.
+#[model(table = "sponsors")]
+pub struct AgSponsor {
+    pub id: Id<AgSponsor>,
+    pub club_id: Option<i32>,
+    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from)]
+    pub sponsorable: Option<AgSponsorable>,
+    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
+    pub thing: Option<AgThing>,
+    pub sponsor_type: Option<String>,
+    pub sponsor_id: Option<i64>,
+}
+crate::ser_model!(AgSponsor);
+
+impl crate::ser::Ser for AgSponsorableRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+        }
+    }
+}
+
+impl crate::ser::Ser for AgThingRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+        }
+    }
+}
