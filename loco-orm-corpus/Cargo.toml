@@ -9,7 +9,12 @@ description = "KPI 13 synthetic-app corpus: Loco side of the ten apps (PLAN 5A.3
 name = "ledger"
 path = "apps/ledger/src/main.rs"
 
+[[bin]]
+name = "saas"
+path = "apps/saas/src/main.rs"
+
 [dependencies]
+sha2 = "0.10"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread"] }
 serde_json = "1.0.154"
