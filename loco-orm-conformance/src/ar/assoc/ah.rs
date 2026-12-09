@@ -1,6 +1,7 @@
 //! Unit AH (D393): models of the polymorphic-reference rows that name their own columns.
 #![allow(missing_docs)]
 
+use crate::ser::Ser;
 use loco_orm::prelude::*;
 
 /// `Member` (`members`).
@@ -42,6 +43,14 @@ pub struct AhOptTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(AhOptTagging);
+
+impl crate::ser::Ser for AhOptTaggableRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::SpecialPost(p) => p.ser(),
+        }
+    }
+}
 
 // ---- nested_through_associations_test.rb: `has_many :through` over an STI link ---------------
 
