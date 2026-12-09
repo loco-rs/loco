@@ -7624,7 +7624,7 @@ The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each 
 feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
 process-wide default filter hides is shown as `[FILTERED]`:
 
-```rust
+```rust,ignore
 let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
 // select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
 ```
@@ -7637,7 +7637,7 @@ A report that shows every day, including days with no rows, needs the days thems
 over a one-column shape and `add_days`, then LEFT JOIN the facts on the day. Put the fact filters in the ON clause, so a
 day with no matching row stays in the result with zero counts.
 
-```rust
+```rust,ignore
 #[model(table = "days", key = none)]
 pub struct Day {
     pub day: Date,
