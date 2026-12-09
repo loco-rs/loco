@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod constraints;
 pub mod database_url;
 pub mod error;
 pub mod exec;
@@ -86,7 +87,7 @@ pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
-    Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
+    Connection, SessionValue, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
     Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
