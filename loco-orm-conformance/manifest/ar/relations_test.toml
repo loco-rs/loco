@@ -38,7 +38,9 @@ area = "querying"
 ruby = "test_dynamic_finder"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_multivalue_where"
@@ -664,8 +666,9 @@ area = "querying"
 ruby = "test_finding_with_group"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_select_with_block"
@@ -752,7 +755,9 @@ area = "querying"
 ruby = "test_respond_to_dynamic_finders"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_respond_to_class_methods_and_scopes"
@@ -761,7 +766,9 @@ area = "querying"
 ruby = "test_respond_to_class_methods_and_scopes"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_find_with_readonly_option"
@@ -791,8 +798,9 @@ area = "querying"
 ruby = "test_find_with_preloaded_associations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_preload_applies_to_all_chained_preloaded_scopes"
@@ -819,8 +827,9 @@ area = "querying"
 ruby = "test_find_with_included_associations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_default_scoping_finder_methods"
@@ -1209,8 +1218,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_select_and_order"
@@ -1229,8 +1239,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order_and_distinct"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
@@ -1313,8 +1324,9 @@ area = "querying"
 ruby = "test_count_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_empty"
@@ -2551,8 +2563,9 @@ area = "querying"
 ruby = "test_joins_with_select"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_joins_with_select_custom_attribute"

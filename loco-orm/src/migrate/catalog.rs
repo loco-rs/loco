@@ -472,7 +472,7 @@ impl Catalog {
                     }
                 }
             }
-            DdlOp::ChangeColumn { table, column } => {
+            DdlOp::ChangeColumn { table, column, .. } => {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
@@ -621,7 +621,8 @@ impl Catalog {
             | DdlOp::EnableExtension { .. }
             | DdlOp::DisableExtension { .. }
             | DdlOp::CreateSchema { .. }
-            | DdlOp::DropSchema { .. } => {}
+            | DdlOp::DropSchema { .. }
+            | DdlOp::RenameSchema { .. } => {}
             DdlOp::RenameEnum { from, to } => {
                 if let Some(values) = self.enums.remove(from) {
                     self.enums.insert(to.clone(), values);

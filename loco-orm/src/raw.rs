@@ -4,7 +4,7 @@
 //!
 //! Like the typed API, a raw statement is built first and ends in a terminal that
 //! takes the executor: `run` for a statement, `all` / `first` / `one` for rows.
-// TODO(spec §4.12): raw fragments inside typed conditions, `#[derive(Row)]`, `stream`.
+// TODO(spec §4.12): `#[derive(Row)]`, `stream`.
 // Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
 use std::marker::PhantomData;
@@ -528,6 +528,7 @@ impl ResultSet {
 }
 
 /// A raw statement whose rows come back as a [`ResultSet`]; built by [`select_all`].
+#[doc(hidden)]
 pub struct SelectAll {
     sql: String,
     binds: Vec<Bind>,
@@ -603,5 +604,45 @@ impl SelectAll {
             types: Vec::new(),
             affected_rows: None,
         })
+    }
+}
+
+/// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
+/// Each `?` outside a quoted string takes the next bound value.
+#[derive(Clone, Debug)]
+pub struct RawCond {
+    text: String,
+    binds: Vec<Bind>,
+}
+
+/// Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`.
+#[must_use]
+pub fn condition(text: &str) -> RawCond {
+    RawCond {
+        text: text.into(),
+        binds: Vec::new(),
+    }
+}
+
+impl RawCond {
+    /// Bind the next `?`.
+    #[allow(clippy::needless_pass_by_value)]
+    #[must_use]
+    pub fn bind<T: SqlType>(mut self, value: T) -> Self {
+        self.binds.push(value.to_bind());
+        self
+    }
+
+    pub(crate) fn into_node(self) -> crate::ast::Node {
+        crate::ast::Node::Fragment {
+            text: self.text,
+            binds: self.binds,
+        }
+    }
+
+    /// The condition as a [`Cond`](crate::expr::Cond) of scope `S`, to combine with `&` / `|`.
+    #[must_use]
+    pub fn cond<S>(self) -> crate::expr::Cond<S> {
+        crate::expr::Cond::from_node(self.into_node())
     }
 }

@@ -585,6 +585,23 @@ pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
+/// A function the model accepts as `#[model(validate = f)]`: `fn(&Validator<M>)`. The bound is
+/// what names the model when `f` takes something else (D606).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`validate = ..` takes a `fn(&Validator<{M}>)` for model `{M}`, but this is `{Self}`",
+    label = "not a `fn(&Validator<{M}>)`"
+)]
+pub trait ModelValidator<M: crate::model::Model> {
+    fn run(&self, validator: &Validator<'_, M>);
+}
+
+impl<M: crate::model::Model, F: Fn(&Validator<'_, M>)> ModelValidator<M> for F {
+    fn run(&self, validator: &Validator<'_, M>) {
+        self(validator);
+    }
+}
+
 /// What a model-level validator (`#[model(validate = f)]`, SPEC §6.8) sees: the record as the
 /// write leaves it, and where it files what it finds (Rails' `validate :check` with
 /// `errors.add`).

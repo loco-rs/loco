@@ -5,11 +5,16 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
+use loco_orm::sql::{
+    cast, coalesce, coalesce_joined, count, date, exists, lower, not_exists, rank, sum, Window,
+};
 use serde_json::{json, Value};
 
 use crate::r#gen::d2;
-use crate::schema::{Customer, DiscountCode, LineItem, Order, Payment, Product, Variant};
+use crate::schema::{
+    Customer, DiscountCode, InventoryLevel, LineItem, Order, Payment, Product, Stock, Variant,
+    Warehouse,
+};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -30,9 +35,37 @@ pub const ALL: &[(&str, Step)] = &[
     ("14", |db| Box::pin(s14(db))),
     ("15", |db| Box::pin(s15(db))),
     ("16", |db| Box::pin(s16(db))),
+    ("17", |db| Box::pin(crate::writes::s17(db))),
+    ("18", |db| Box::pin(crate::writes::s18(db))),
+    ("19", |db| Box::pin(crate::writes::s19(db))),
+    ("20", |db| Box::pin(crate::writes::s20(db))),
+    ("21", |db| Box::pin(crate::writes::s21(db))),
+    ("22", |db| Box::pin(crate::writes::s22(db))),
+    ("23", |db| Box::pin(crate::writes::s23(db))),
+    ("24", |db| Box::pin(crate::writes::s24(db))),
+    ("25", |db| Box::pin(crate::writes::s25(db))),
+    ("26", |db| Box::pin(crate::writes::s26(db))),
+    ("27", |db| Box::pin(crate::writes::s27(db))),
+    ("28", |db| Box::pin(crate::writes::s28(db))),
+    ("29", |db| Box::pin(crate::writes::s29(db))),
+    ("30", |db| Box::pin(crate::writes::s30(db))),
+    ("32", |db| Box::pin(crate::writes::s32(db))),
+    ("34", |db| Box::pin(crate::writes::s34(db))),
+    ("35", |db| Box::pin(crate::writes::s35(db))),
+    ("36", |db| Box::pin(crate::writes::s36(db))),
+    ("37", |db| Box::pin(crate::writes::s37(db))),
+    ("38", |db| Box::pin(crate::writes::s38(db))),
+    ("39", |db| Box::pin(crate::writes::s39(db))),
+    ("40", |db| Box::pin(crate::writes::s40(db))),
+    ("41", |db| Box::pin(crate::writes::s41(db))),
+    ("42", |db| Box::pin(crate::writes::s42(db))),
+    ("43", |db| Box::pin(crate::writes::s43(db))),
+    ("44", |db| Box::pin(crate::writes::s44(db))),
+    ("45", |db| Box::pin(crate::writes::s45(db))),
 ];
 
 const CAPTURED: &str = "('paid','fulfilled','partially_refunded','refunded')";
+const CAPTURED_L: [&str; 4] = ["paid", "fulfilled", "partially_refunded", "refunded"];
 
 /// A decimal at the column scale (CONVENTIONS section 3).
 fn m(d: Decimal) -> Value {
@@ -57,7 +90,7 @@ fn now_ts() -> Timestamp {
 }
 
 /// Storage text of NOW minus `days`, the way gen.rs writes timestamps.
-fn ago(days: i64) -> String {
+pub fn ago(days: i64) -> String {
     crate::r#gen::ts(crate::r#gen::now() - chrono::Duration::days(days))
 }
 
@@ -80,7 +113,7 @@ async fn s01(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let ids: Vec<i64> = products.iter().map(|p| *p.id.get()).collect();
+    let ids: Vec<Id<Product>> = products.iter().map(|p| p.id).collect();
     let variants = Variant::filter(Variant::product_id.in_list(ids))
         .order_by((Variant::position, Variant::id))
         .all(db)
@@ -91,7 +124,7 @@ async fn s01(db: &Db) -> Value {
         .map(|p| {
             let vs: Vec<Value> = variants
                 .iter()
-                .filter(|v| v.product_id == *p.id.get())
+                .filter(|v| v.product_id == p.id)
                 .map(|v| json!({"sku": v.sku, "price": m(eff_price(v, p))}))
                 .collect();
             json!({"handle": p.handle, "title": p.title, "price": m(p.price), "variants": vs})
@@ -102,17 +135,24 @@ async fn s01(db: &Db) -> Value {
 
 /// 02 product_stock: available per variant of `classic-tee`, grouped in SQL.
 async fn s02(db: &Db) -> Value {
-    let rows = raw::query::<(String, i64)>(
-        "SELECT v.sku, COALESCE(SUM(l.on_hand - l.reserved), 0) \
-         FROM variants v JOIN products p ON p.id = v.product_id \
-         LEFT JOIN inventory_levels l ON l.variant_id = v.id \
-           AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = 1) \
-         WHERE p.handle = ? GROUP BY v.id, v.sku ORDER BY v.position, v.id",
-    )
-    .bind("classic-tee".to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let stock = InventoryLevel::query()
+        .join(InventoryLevel::warehouse)
+        .filter(Warehouse::active.eq(true))
+        .group_by(InventoryLevel::variant_id)
+        .select((
+            InventoryLevel::variant_id.as_(Stock::variant),
+            coalesce(sum(InventoryLevel::on_hand - InventoryLevel::reserved), 0)
+                .as_(Stock::available),
+        ));
+    let rows: Vec<(String, i64)> = Variant::query()
+        .join(Variant::product)
+        .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+        .filter(Product::handle.eq("classic-tee"))
+        .order_by((Variant::position.asc(), Variant::id.asc()))
+        .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(sku, available)| json!({"sku": sku, "available": available}))
@@ -122,25 +162,28 @@ async fn s02(db: &Db) -> Value {
 
 /// 03 legacy_compare_at: integer cents against a decimal price in SQL.
 async fn s03(db: &Db) -> Value {
-    let rows = raw::query::<(String,)>(
-        "SELECT handle FROM products WHERE status = 'active' \
-         AND compare_at_price_cents > price * 100 ORDER BY id",
-    )
-    .all(db)
-    .await
-    .unwrap();
-    let handles: Vec<String> = rows.into_iter().map(|r| r.0).collect();
+    let handles: Vec<String> = Product::query()
+        .filter(Product::status.eq("active"))
+        .filter(
+            cast::<Decimal, _>(Product::compare_at_price_cents)
+                .gt(Product::price * Decimal::from(100)),
+        )
+        .order_by(Product::id.asc())
+        .select(Product::handle)
+        .all(db)
+        .await
+        .unwrap();
     json!({"count": handles.len(), "handles": handles.iter().take(10).collect::<Vec<_>>()})
 }
 
 /// 04 customer_order_history: orders with lines and payments for customer 1.
 async fn s04(db: &Db) -> Value {
-    let orders = Order::filter(Order::customer_id.eq(1))
+    let orders = Order::filter(Order::customer_id.eq(Id::<Customer>::new(1)))
         .order_by((Order::placed_at.desc().nulls_last(), Order::id.desc()))
         .all(db)
         .await
         .unwrap();
-    let ids: Vec<i64> = orders.iter().map(|o| *o.id.get()).collect();
+    let ids: Vec<Id<Order>> = orders.iter().map(|o| o.id).collect();
     let lines = LineItem::filter(LineItem::order_id.in_list(ids.clone()))
         .order_by(LineItem::id)
         .all(db)
@@ -155,7 +198,7 @@ async fn s04(db: &Db) -> Value {
         orders
             .iter()
             .map(|o| {
-                let oid = *o.id.get();
+                let oid = o.id;
                 let ls: Vec<Value> = lines
                     .iter()
                     .filter(|l| l.order_id == oid)
@@ -192,21 +235,27 @@ async fn s05(db: &Db) -> Value {
 
 /// 06 revenue_by_day: grouped by UTC date in SQL, net in the application.
 async fn s06(db: &Db) -> Value {
-    let rows = raw::query::<(String, i64, Option<String>, Option<String>)>(&format!(
-        "SELECT date(placed_at), COUNT(*), CAST(SUM(total) AS TEXT), CAST(SUM(refunded_total) AS TEXT) \
-         FROM orders WHERE status IN {CAPTURED} AND placed_at >= ? AND placed_at < ? \
-         GROUP BY date(placed_at) ORDER BY date(placed_at)"
-    ))
-    .bind(ago(14))
-    .bind(crate::r#gen::NOW.to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Order::query()
+        .filter(Order::status.in_list(CAPTURED_L))
+        .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(14)))
+        .filter(Order::placed_at.lt(now_ts()))
+        .group_by(date(Order::placed_at))
+        .select((
+            date(Order::placed_at),
+            count(),
+            sum(Order::total),
+            sum(Order::refunded_total),
+        ))
+        .order_by(date(Order::placed_at).asc())
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(day, n, gross, refunds)| {
-                let (g, r) = (parse_dec(gross), parse_dec(refunds));
-                json!({"day": day, "orders": n, "gross": m(g), "refunds": m(r), "net": m(g - r)})
+                let g = gross.unwrap_or_default();
+                let r = refunds.unwrap_or_default();
+                json!({"day": day.unwrap().to_string(), "orders": n, "gross": m(g), "refunds": m(r), "net": m(g - r)})
             })
             .collect(),
     )
@@ -214,22 +263,29 @@ async fn s06(db: &Db) -> Value {
 
 /// 07 top_products_by_units: join lines to products, top 10 by units.
 async fn s07(db: &Db) -> Value {
-    let rows = raw::query::<(i64, String, i64, Option<String>)>(&format!(
-        "SELECT p.id, p.handle, SUM(li.quantity), CAST(SUM(li.line_total) AS TEXT) \
-         FROM line_items li JOIN orders o ON o.id = li.order_id \
-         JOIN variants v ON v.id = li.variant_id JOIN products p ON p.id = v.product_id \
-         WHERE o.status IN {CAPTURED} AND o.placed_at >= ? AND o.placed_at < ? \
-         GROUP BY p.id, p.handle ORDER BY SUM(li.quantity) DESC, p.id LIMIT 10"
-    ))
-    .bind(ago(30))
-    .bind(crate::r#gen::NOW.to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = LineItem::query()
+        .join_on::<Order, _, _>(Order::id.eq(LineItem::order_id))
+        .join_on::<Variant, _, _>(Variant::id.eq(LineItem::variant_id))
+        .join_on::<Product, _, _>(Product::id.eq(Variant::product_id))
+        .filter(Order::status.in_list(CAPTURED_L))
+        .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
+        .filter(Order::placed_at.lt(now_ts()))
+        .group_by((Product::id, Product::handle))
+        .select((
+            Product::id,
+            Product::handle,
+            sum(LineItem::quantity),
+            sum(LineItem::line_total),
+        ))
+        .order_by((sum(LineItem::quantity).desc(), Product::id))
+        .limit(10)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(id, handle, units, rev)| {
-                json!({"product_id": id, "handle": handle, "units": units, "revenue": m(parse_dec(rev))})
+                json!({"product_id": id.get(), "handle": handle, "units": units.unwrap_or(0), "revenue": m(rev.unwrap_or(Decimal::ZERO))})
             })
             .collect(),
     )
@@ -237,32 +293,40 @@ async fn s07(db: &Db) -> Value {
 
 /// 08 customer_ltv_rank: RANK() over total_spent.
 async fn s08(db: &Db) -> Value {
-    let rows = raw::query::<(i64, Decimal, i64)>(
-        "SELECT id, total_spent, RANK() OVER (ORDER BY total_spent DESC) AS rnk \
-         FROM customers WHERE orders_count > 0 ORDER BY rnk, id LIMIT 20",
-    )
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Customer::filter(Customer::orders_count.gt(0))
+        .order_by((
+            rank().over(Window::new().order_by(Customer::total_spent.desc())),
+            Customer::id,
+        ))
+        .select((
+            Customer::id,
+            Customer::total_spent,
+            rank().over(Window::new().order_by(Customer::total_spent.desc())),
+        ))
+        .limit(20)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(id, spent, rank)| json!({"customer_id": id, "total_spent": m(spent), "rank": rank}))
+            .map(|(id, spent, rank)| json!({"customer_id": id.get(), "total_spent": m(spent), "rank": rank}))
             .collect(),
     )
 }
 
 /// 09 average_order_value: count and sum in SQL, the ratio in the application.
 async fn s09(db: &Db) -> Value {
-    let (n, sum) = raw::query::<(i64, Option<String>)>(&format!(
-        "SELECT COUNT(*), CAST(SUM(total) AS TEXT) FROM orders \
-         WHERE status IN {CAPTURED} AND placed_at >= ? AND placed_at < ?"
-    ))
-    .bind(ago(30))
-    .bind(crate::r#gen::NOW.to_string())
-    .one(db)
-    .await
-    .unwrap();
-    let sum = parse_dec(sum);
+    let q = || {
+        Order::filter(Order::status.in_list(CAPTURED_L))
+            .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
+            .filter(Order::placed_at.lt(now_ts()))
+    };
+    let n = q().count(db).await.unwrap();
+    let sum = q()
+        .sum(Order::total, db)
+        .await
+        .unwrap()
+        .unwrap_or(Decimal::ZERO);
     let aov = if n == 0 {
         Value::Null
     } else {
@@ -273,17 +337,24 @@ async fn s09(db: &Db) -> Value {
 
 /// 10 low_stock: available below 5 in active warehouses.
 async fn s10(db: &Db) -> Value {
-    let rows = raw::query::<(String, String, i64)>(
-        "SELECT v.sku, w.code, l.on_hand - l.reserved AS available \
-         FROM inventory_levels l JOIN variants v ON v.id = l.variant_id \
-         JOIN warehouses w ON w.id = l.warehouse_id \
-         WHERE w.active = 1 AND l.on_hand - l.reserved < ? \
-         ORDER BY available, l.variant_id, l.warehouse_id",
-    )
-    .bind(5i64)
-    .all(db)
-    .await
-    .unwrap();
+    let rows = InventoryLevel::query()
+        .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
+        .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
+        .filter(Warehouse::active.eq(true))
+        .filter((InventoryLevel::on_hand - InventoryLevel::reserved).lt(5))
+        .order_by((
+            InventoryLevel::on_hand - InventoryLevel::reserved,
+            InventoryLevel::variant_id,
+            InventoryLevel::warehouse_id,
+        ))
+        .select((
+            Variant::sku,
+            Warehouse::code,
+            InventoryLevel::on_hand - InventoryLevel::reserved,
+        ))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(sku, wh, a)| json!({"sku": sku, "warehouse": wh, "available": a}))
@@ -304,14 +375,17 @@ async fn s11(db: &Db) -> Value {
         "MAXED",
         "nope",
     ] {
-        let row = raw::query::<(String, i32, Option<i32>, Timestamp, Option<Timestamp>)>(
-            "SELECT code, times_used, usage_limit, starts_at, ends_at FROM discount_codes \
-             WHERE lower(code) = lower(?)",
-        )
-        .bind(input.to_string())
-        .first(db)
-        .await
-        .unwrap();
+        let row = DiscountCode::filter(lower(DiscountCode::code).eq(input.to_lowercase()))
+            .select((
+                DiscountCode::code,
+                DiscountCode::times_used,
+                DiscountCode::usage_limit,
+                DiscountCode::starts_at,
+                DiscountCode::ends_at,
+            ))
+            .first(db)
+            .await
+            .unwrap();
         out.push(match row {
             None => json!({"error": "not_found"}),
             Some((code, used, limit, starts, ends)) => {
@@ -333,17 +407,23 @@ async fn s11(db: &Db) -> Value {
 
 /// 12 orders_needing_capture: EXISTS and NOT EXISTS subqueries.
 async fn s12(db: &Db) -> Value {
-    let rows = raw::query::<(String,)>(
-        "SELECT o.number FROM orders o WHERE o.status = 'pending' AND o.placed_at < ? \
-         AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.kind = 'authorization' AND p.status = 'succeeded') \
-         AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.kind = 'capture') \
-         ORDER BY o.id",
-    )
-    .bind(crate::r#gen::ts(crate::r#gen::now() - chrono::Duration::hours(1)))
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| json!(r.0)).collect())
+    let auth = Payment::query().correlate::<Order>().filter(
+        Payment::order_id.eq(Order::id)
+            & Payment::kind.eq("authorization")
+            & Payment::status.eq("succeeded"),
+    );
+    let captured = Payment::query()
+        .correlate::<Order>()
+        .filter(Payment::order_id.eq(Order::id) & Payment::kind.eq("capture"));
+    let rows = Order::filter(Order::status.eq("pending"))
+        .filter(Order::placed_at.lt(now_ts() - chrono::Duration::hours(1)))
+        .filter(exists(auth) & not_exists(captured))
+        .order_by(Order::id)
+        .select(Order::number)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|r| json!(r)).collect())
 }
 
 /// 13 guest_vs_registered.
@@ -379,17 +459,16 @@ async fn s14(db: &Db) -> Value {
 
 /// 15 payment_reconciliation: succeeded payments by order status and kind.
 async fn s15(db: &Db) -> Value {
-    let rows = raw::query::<(String, String, Option<String>)>(
-        "SELECT o.status, p.kind, CAST(SUM(p.amount) AS TEXT) FROM payments p \
-         JOIN orders o ON o.id = p.order_id WHERE p.status = 'succeeded' \
-         GROUP BY o.status, p.kind",
-    )
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Payment::filter(Payment::status.eq("succeeded"))
+        .join_on::<Order, _, _>(Order::id.eq(Payment::order_id))
+        .group_by((Order::status, Payment::kind))
+        .select((Order::status, Payment::kind, sum(Payment::amount)))
+        .all(db)
+        .await
+        .unwrap();
     let mut by: BTreeMap<(String, String), Decimal> = BTreeMap::new();
     for (s, k, a) in rows {
-        by.insert((s, k), parse_dec(a));
+        by.insert((s, k), a.unwrap_or(Decimal::ZERO));
     }
     let get = |s: &str, k: &str| {
         m(by.get(&(s.to_string(), k.to_string()))

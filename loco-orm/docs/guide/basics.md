@@ -494,9 +494,10 @@ assert!(matches!(lost, Err(Error::Stale { .. })));       // they hold version 0
 ```
 
 Read the row again and retry, or give up; nothing is retried for you. The field has no
-setter on a changeset. `update_all` leaves the version alone, like Rails' counter
-helpers; call `.bump_lock_version()` on the changeset to move it the way
-`update_counters` does.
+setter on a changeset. `update_all` moves the version up by one, as Rails' hash form
+does, whatever the SET (`hits(Counter::hits + 1)` is a column expression). Call
+`.keep_version()` on the changeset to leave it where it is, which is what Rails'
+string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_expr.rs`).
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
@@ -735,7 +736,8 @@ was built, so a second `save_ref` writes it, as Rails keeps the objects across a
 `save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
-is the record as stored. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
+reading it sends no query. `InsertMany::returning_with(projection, db)` inserts the rows and returns
 expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
 
 ### Patching a record
@@ -1808,3 +1810,85 @@ into a tuple and calls `find`. *Fixtures* with composite keys are not a thing he
 create shapes (`OrderLine::new().order_id(7).line_no(1).sku(..).create(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
+
+## 21. Database tasks, executor events and raw results
+
+**Database tasks.** `Db::create_database` (`rails db:create`) answers `true` when it created the database and `false`
+when it already existed; `Db::drop_database` (`rails db:drop`) answers `true` when it dropped one. SQLite removes the file
+and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. After inserting rows with explicit keys,
+`Db::reset_key_sequence` moves a PostgreSQL key sequence to `MAX(key)` so the next default insert does not collide (SQLite
+does nothing). `Db::supports_concurrent_connections` says whether statements can run on more than one connection at once
+(false for a pool of one or an in-memory SQLite database). `Db::deprecated_associations` reads the current
+`deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
+`ConnectOptions::query_logs` writes query-log comments from the first statement.
+
+**Retrying a transaction.** A `Db::transaction_with` block's error type implements `AsDbError` to say whether it carries a
+database error that may be retried: `as_db_error` answers that error, if any. The loco-orm `Error` already does.
+
+**Events.** A transaction event carries a `TransactionKind` (a real transaction or a savepoint) and, when it ends, a
+`TransactionOutcome`. A `TransactionHandle` is a cheap, cloneable view of one transaction's state that outlives it. A read
+answered from the cache reports a `CacheHit`, whose `in_transaction` is Rails' `payload[:transaction]`. Statements reach the
+explain subscriber as an `ExplainPayload` whose `Operation` (`Load`, `Create`, `Update`, `Destroy`) is read from the leading
+keyword; `ExplainRegistry::is_collecting` says whether statements are being collected, and `pretty_plan` writes a PostgreSQL
+plan as Rails' `ExplainPrettyPrinter` does. A result set turned into records reports an `InstantiationEvent` (the model and
+the row count). `NoTouch` is `Model.no_touching { .. }` as a value: `touch`, `touch_later` and the touches a
+`belongs_to(.., touch)` makes leave the named tables alone while a write goes through.
+
+**Tokens.** `Expiry` says how long a token lives (`expires_in:` from the executor's clock, or `expires_at:`). A `Purpose`
+is declared as a type with `purpose!`, never a stray string. `MessageVerifier::verified` answers the message or `None` for
+any rejection, and `MessageVerifiers::token_verifier` is `ActiveRecord::Base.generated_token_verifier = v`.
+
+**Query-log tags.** `CustomTag` is a tag's name and where its value comes from; `Tag::from_context` computes it from the
+handle's context (`custom_context_proc`). `escape_comment` is Rails' `escape_sql_comment`: a leading `/*` and a trailing `*/`
+are removed and any `*/` or `/*` inside is spaced apart.
+
+**Raw connections and results.** `RawConnection` is what `raw_connection` answers: a handle that runs a statement the ORM
+did not build. A `ResultSet` keeps `column_indexes` (name to position; the last wins when a name repeats), `column_types`,
+`column_type` (`Identity` for a column with none) and `affected_rows` (set with `with_affected_rows`). `CastType` is what a
+column's raw text is read as by `cast_values`; `cast_values_with` takes `(column, type)` overrides, and `cast_column` flattens
+a one-column result (`None` for any other width).
+
+**Column types.** `DbFloatEnum` is an enum stored as a float (`#[db_enum(float)]`, each variant `#[stored(0.5)]`); its
+`from_float` answers the variant for a stored float, `None` when no variant has exactly it. `Numeric` is a `numeric` past the
+96 bits of `Decimal`, as its decimal text. `Coded<C>` is a `text` column read and written through the `Codec` `C`.
+`JournalMode` is SQLite's `journal_mode`.
+
+## 22. Reference: upserts, cache keys, tokens, passwords and guards
+
+**Upserts.** `upsert_many` builds an `Upsert`, and `Upsert::on_conflict` (or `on_conflict_expr`) gives an `UpsertOn`, an upsert with its conflict target; the state `S` says what a conflict does:
+`Ignoring` skips it (`ignore`), `Copying` copies the proposed value into the named columns and no others (`update(cols)`,
+Rails' `update_only:`), and `Updates` is a conflict that updates (`set`, `update_all_columns`). Combining `update(cols)` with
+`set` is a compile error rather than Rails' `ArgumentError`. `Upsert::on_conflict_expr` names the expression of a unique
+expression index a conflict is decided by: `.on_conflict_expr(lower(Book::external_id))`.
+
+**Cache keys.** `CacheKey` is `model_name.cache_key`, the record's key and its timestamp (Rails' `cache_key`, `cache_version`
+and `cache_key_with_version`); `CacheFormat` is how the timestamp is written (`cache_timestamp_format`, `to_fs(:usec)`).
+`KeyedRows` are a query's rows read once and kept (`relation.load`): `cache_key` on it reads them and sends nothing.
+`ToParam` is Rails' `to_param` of a stored record, built on `parameterize` (lower case, anything outside `a-z 0-9 - _`
+becomes one `-`, none leading or trailing) and `truncate_words` (`truncate(length, separator: /-/, omission: "")`).
+`RailsTime` is a time a helper can write, a `NaiveDateTime` (taken as UTC) or a `DateTime<Utc>`; `to_utc` reads it as UTC.
+
+**Tokens and ids.** `GeneratesTokens` carries `generate_token_for`, `find_by_token_for` and `find_by_token_for!`; each
+definition is a `TokenFor` declared with `token_for!`. `SignedId` carries `signed_id`, `find_signed` and `find_signed!` for
+every keyed model whose key travels as JSON, and `find_signed_or_fail_with` is `find_signed!(token, purpose: .., on_rotation:
+..)`. A `String` column declared `#[column(secure_token)]` is a `SecureToken`: `Record::regenerate` accepts it.
+
+**Passwords.** A `String` digest column declared `#[column(secure_password)]` is a `SecurePassword` (`has_secure_password`).
+`authenticate_by` checks `Passwords`, built with `password` and `Passwords::and`; each value is a `Secret`: a `&str`,
+`String` or an `Option` of either, where NULL and the empty string are "no password" and send no query.
+
+**Guards and model helpers.** `ExecutorGuards` are the guard constructors of an executor (`Model.no_touching { .. }`,
+`Model.suppress { .. }` as values): `no_touching_all` touches no table through the guard, and `no_touching_for` is
+`Model.no_touching?`, whether a guard covers `M`. `SoftDelete` is a model with `#[soft_delete] deleted_at: Option<Timestamp>`:
+`delete` and `delete_all` set the marker and every query filters it out. `StiWithin` says a single-table-inheritance
+model's query may be read as a query of `N`, an ancestor up to the base declared by `sti(.., within = [Base])`.
+`Model::validators_on` lists the rules declared on one column; `Record::valid_in` is `valid?(:name)` in a named context;
+`Record::reload_unscoped` reads the row again without any default scope (`reload(unscoped: true)`);
+`Record::touch_columns_later` is `touch_later(:col)`, also stamping the named columns; `Draft::is_set` says whether a write
+sets a column (to a value, an expression or NULL); `Record::related_through` is `related` of a `through` relation.
+
+**Preloading.** `Counted` is a `has_many` declared with `counter_cache = col`; only such a relation can be `reset` by
+`Model::counters`. `MorphLoaded` is a polymorphic reference loaded with relations of its target models
+(`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
+under its targets. `Include::via_loaded` and `RelationOps::via_loaded` hand a `Preloader` a middle record of a `through`
+chain already in hand, so it skips the stages up to it.

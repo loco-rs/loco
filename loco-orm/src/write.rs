@@ -1880,6 +1880,8 @@ pub struct Changes<M, T> {
     no_touch: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
+    /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
+    keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<crate::load::Hop>,
     _target: PhantomData<fn() -> T>,
@@ -1896,6 +1898,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             contexts: self.contexts,
             no_touch: self.no_touch,
             expect_lock: self.expect_lock,
+            keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
             _target: PhantomData,
         }
@@ -2061,6 +2064,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            keep_lock: false,
             cascades: Vec::new(),
             target: Target::Record(record),
             _target: PhantomData,
@@ -2559,6 +2563,15 @@ impl<M: Writable> Changes<M, ManyRows> {
         self.set(column.name, expr.into_node())
     }
 
+    /// Leave the `#[lock_version]` column alone in this `update_all`: Rails' string form
+    /// (`update_all("hits = hits + 1")`) does not move the version, its hash form does.
+    /// No-op on a model without a lock column.
+    #[must_use]
+    pub const fn keep_version(mut self) -> Self {
+        self.keep_lock = true;
+        self
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2576,6 +2589,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            keep_lock: false,
             cascades: Vec::new(),
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
@@ -2630,6 +2644,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             mut sets,
             target,
             no_touch,
+            keep_lock,
             ..
         } = self;
         let Target::Query(query) = target else {
@@ -2697,6 +2712,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
         if let Some(column) = M::LOCK_VERSION
+            && !keep_lock
             && !sets.iter().any(|(name, _)| *name == column)
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));
@@ -3256,6 +3272,15 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
+    // A CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), so the filter can read it.
+    let mut query = query;
+    let ctes = std::mem::take(&mut query.ctes);
+    if !ctes.is_empty() && M::SOFT_DELETE.is_some() && !force {
+        return Err(Error::Unsupported {
+            feature: "delete_all with a CTE on a soft-delete model",
+            dialect: db.dialect(),
+        });
+    }
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
@@ -3273,11 +3298,12 @@ async fn delete_matching_mode<M: Model, E: Executor>(
                 db.dialect(),
             )?
         }
-        None => crate::render::delete(
+        None => crate::render::delete_with(
             &DeleteAst {
                 table: M::TABLE,
                 filter,
             },
+            &ctes,
             db.dialect(),
         )?,
     };
