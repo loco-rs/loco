@@ -1003,3 +1003,48 @@ pub struct AuProfessor {
     pub name: String,
 }
 crate::ser_model!(AuProfessor);
+
+/// `Firm` for the raising-client rows: `has_many :clients_of_firm, foreign_key: "client_of"`.
+#[model(table = "companies")]
+#[has_many(clients_of_firm: AuRaiseClient, foreign_key = client_of, scope = |q| q.filter(AuRaiseClient::type_.eq("Client")).order_by(AuRaiseClient::id))]
+pub struct AuRaiseFirm {
+    pub id: Id<AuRaiseFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuRaiseFirm);
+
+/// `Client` with `raise_on_save: true` (`before_save :raise_on_save_callback`, which raises
+/// `Client::RaisedOnSave`). The attribute is not a column, so a client named `Bad` raises.
+#[model(table = "companies", callbacks)]
+#[belongs_to(firm: AuRaiseFirm, foreign_key = client_of)]
+pub struct AuRaiseClient {
+    pub id: Id<AuRaiseClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<AuRaiseFirm>>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<Id<AuRaiseFirm>>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i64>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(AuRaiseClient);
+
+impl Callbacks for AuRaiseClient {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.get(AuRaiseClient::name).as_deref() == Some("Bad") {
+                Err(Error::aborted::<Self>(Op::Create))
+            } else {
+                Ok(())
+            }
+        });
+    }
+}

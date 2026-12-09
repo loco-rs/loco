@@ -10,8 +10,9 @@ use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
-    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm, AuTire,
 };
+use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
@@ -24,6 +25,7 @@ use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
 use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
+use loco_orm_conformance::ar::rr::{ReadonlyP, RrAuthor};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
@@ -632,20 +634,30 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: sti
-    if gap("sti") {
+    // Rails L673: order_values
+    if gap("order_values") {
         return;
     }
-    unreachable!("known gap: sti");
+    unreachable!("known gap: order_values");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_cant_save_has_many_readonly_association() {
-    // Rails L734: readonly-records
-    if gap("readonly-records") {
-        return;
+    // `authors(:david).readonly_comments`: a `has_many :through` declared `readonly` loads
+    // `Readonly<Comment>` rows, which have no write API (`tests/ui/rr_readonly_relation.rs`), so
+    // the `save!` raise of L735 is a compile error and `readonly?` of L736 is the row's type.
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .with(RrAuthor::readonly_comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    for (index, comment) in david.readonly_comments().iter().enumerate() {
+        check(&format!("L736#{index}"), &comment.readonly_p());
     }
-    unreachable!("known gap: readonly-records");
 }
 
 #[tokio::test]
@@ -710,11 +722,22 @@ async fn associations__has_many_associations__test_select_query_method() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
-    // Rails L1097: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
+    // `clients_of_firm.concat(good, bad)` saves the new records in one transaction; `bad`
+    // raises, so `good` is rolled back with it. The unsaved pair goes through a graph save.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let good = AuRaiseClient::new().type_("Client").name("Good");
+    let bad = AuRaiseClient::new().type_("Client").name("Bad");
+    let saved = Graph::of(&firm)
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
+        .save(&tx)
+        .await;
+    saved.unwrap_err();
+    let rows = firm.related(AuRaiseFirm::clients_of_firm).all(&tx).await.unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L1106", &relation("Client", &Ok(rows)));
 }
 
 #[tokio::test]
@@ -1178,16 +1201,6 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
-) {
-    // Rails L3028: scope-select
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
 ) {
     // The bulb's `after_save` hook reads the car's bulbs (`record.car.bulbs.load`) inside the
@@ -1264,11 +1277,37 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
 #[tokio::test]
 async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
 ) {
-    // Rails L3271: ids-writer-string-keys
-    if gap("ids-writer-string-keys") {
-        return;
-    }
-    unreachable!("known gap: ids-writer-string-keys");
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `cpk_authors(:cpk_great_author)`.
+    let author = CrAuthor::find(550_090_038_i64, &tx).await.unwrap();
+    let ids_of = |books: &[CrBook]| -> Vec<(i64, i32)> {
+        let mut ids: Vec<(i64, i32)> = books
+            .iter()
+            .map(|book| (*book.author_id.get(), book.id))
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    let before = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    // Ids from params, URLs or JSON are strings: a key is its Rust type, so the caller parses
+    // them into `(author_id, id)`, which is where Rails coerces them.
+    let strings: Vec<[String; 2]> = before
+        .iter()
+        .map(|(author_id, id)| [author_id.to_string(), id.to_string()])
+        .collect();
+    let parsed: Vec<(Id<CrAuthor>, i32)> = strings
+        .iter()
+        .map(|pair| (Id::new(pair[0].parse().unwrap()), pair[1].parse().unwrap()))
+        .collect();
+    author
+        .assoc(CrAuthor::books)
+        .set_ids(parsed, &tx)
+        .await
+        .unwrap();
+    let author = author.reload(&tx).await.unwrap();
+    let after = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    check("L3278", &after.iter().map(|(a, i)| vec![*a, i64::from(*i)]).collect::<Vec<_>>());
 }
 
 #[tokio::test]

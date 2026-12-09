@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
     RwDistinct, RwGroup, RwSelect, RwValues, ShopCollection, ShopProduct, ShopVariant,
     UnstampedMixin,
 };
+use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_relation_sql, check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
@@ -744,30 +745,36 @@ fn unqueried(db: &loco_orm::Db, read: impl FnOnce() -> bool) -> usize {
 
 #[tokio::test]
 async fn modules__test_module_table_name_prefix() {
-    if gap("table-name-prefix") {
-        return;
-    }
+    let _cx = Cx::new(&[]).await;
+    check("L90", &<sr::prefixed::Company as Model>::TABLE);
+    check("L91", &<sr::prefixed::nested::Company as Model>::TABLE);
+    check("L92", &<sr::prefixed::Firm as Model>::TABLE);
 }
 
 #[tokio::test]
 async fn modules__test_module_table_name_prefix_with_global_prefix() {
-    if gap("table-name-prefix") {
-        return;
-    }
+    let _cx = Cx::new(&[]).await;
+    check("L108", &<sr::Company as Model>::TABLE);
+    check("L109", &<sr::prefixed::Company as Model>::TABLE);
+    check("L110", &<sr::prefixed::nested::Company as Model>::TABLE);
+    check("L111", &<sr::prefixed::Firm as Model>::TABLE);
 }
 
 #[tokio::test]
 async fn modules__test_module_table_name_suffix() {
-    if gap("table-name-prefix") {
-        return;
-    }
+    let _cx = Cx::new(&[]).await;
+    check("L118", &<sr::suffixed::Company as Model>::TABLE);
+    check("L119", &<sr::suffixed::nested::Company as Model>::TABLE);
+    check("L120", &<sr::suffixed::Firm as Model>::TABLE);
 }
 
 #[tokio::test]
 async fn modules__test_module_table_name_suffix_with_global_suffix() {
-    if gap("table-name-prefix") {
-        return;
-    }
+    let _cx = Cx::new(&[]).await;
+    check("L136", &<sr::global_suffix::Company as Model>::TABLE);
+    check("L137", &<sr::suffixed::Company as Model>::TABLE);
+    check("L138", &<sr::suffixed::nested::Company as Model>::TABLE);
+    check("L139", &<sr::suffixed::Firm as Model>::TABLE);
 }
 
 #[tokio::test]
