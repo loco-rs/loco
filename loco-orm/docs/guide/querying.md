@@ -308,6 +308,9 @@ let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
 
 ### 3.6 Lists and subqueries
 
+The SQL function helpers (`count()`, `sum(col)`, `avg`, `min`, `max`, …) live in `loco_orm::sql`;
+import them with `use loco_orm::sql::*;` (the examples below hide that line).
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, ids: Vec<Id<Customer>>) -> Result<()> {
@@ -521,6 +524,8 @@ rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Ti
 serde.
 
 ## 7. Grouping
+
+Aggregates need `use loco_orm::sql::*;` (not in the prelude).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1071,6 +1076,24 @@ let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published
 and `run`. The text is sent as written, with the dialect's own placeholders (`?` on
 SQLite, `$1` on PostgreSQL). `run` needs the primary, so it does not compile on a
 replica; `raw::query` runs on any executor.
+
+**Portable placeholders.** Call `.portable()` on either builder and write `?` for every
+bind: on PostgreSQL each `?` is numbered `$1`, `$2`, ... when the statement runs, so one
+text serves both dialects. A `?` inside a quoted string, a quoted identifier or a `--`
+comment is left alone, and `??` is a literal `?` (PostgreSQL's JSON operators).
+
+```rust
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
+# async fn guide_raw_portable(db: &Db) -> Result<()> {
+let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
+    .portable()
+    .bind(1999_i32)
+    .bind("Dune".to_owned())
+    .run(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
 
 > Not yet implemented — planned (deferred: raw-typed).
 ```rust,ignore
@@ -3156,7 +3179,7 @@ key column; `query_constraints` is a gap). A class-level verb inside `scoping { 
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first(db).await.required()`.
 Tested in `loco-orm/tests/d2_features.rs`.
 
-## Connection and driver settings
+## 200. Connection and driver settings
 
 `ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
 are the ones worth knowing.
@@ -7156,7 +7179,7 @@ User::filter(User::id.eq(Id::new(1)))
 `no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
 needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
 
-## Left join a subquery, read its column without `Option` (SA, D942)
+## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
 ```rust,ignore
 // Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
@@ -7183,7 +7206,7 @@ projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::avail
 `coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
 shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
 
-## Cast to a decimal (SA, D943)
+## 180. Cast to a decimal (SA, D943)
 
 ```rust,ignore
 // Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
@@ -7296,7 +7319,7 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 ```rust,ignore
 // migration: price * qty is computed by the database
 t.big_integer("total").generated("price * qty");        // STORED, both dialects
-t.big_integer("total").generated_virtual("price * qty"); // VIRTUAL, SQLite
+t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
 
 #[model(table = "lines")]
 pub struct Line {
@@ -7341,11 +7364,12 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
-
-## 179. PostgreSQL value types (RF, D960)
+## 201. PostgreSQL value types (RF, D960)
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
+
+```rust,ignore
 
 ```rust,ignore
 #[model(table = "bookings")]
@@ -7379,7 +7403,7 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
 
-## 180. Structure dump, load and purge (ST, D1003)
+## 202. Structure dump, load and purge (ST, D1003)
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
 `structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
@@ -7389,7 +7413,7 @@ the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite rea
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
 
-## 181. SQLite connection config (ST, D1004)
+## 203. SQLite connection config (ST, D1004)
 
 A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
 `ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
@@ -7398,15 +7422,7 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
-## 182. Database tasks, create and drop (ST, D1005)
-
-`Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
-`false` when the database was already there / already gone. On Postgres `options` is the
-`CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
-(default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
-`Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
-
-## Truncate a timestamp (SA, D944)
+## 204. Truncate a timestamp (SA, D944)
 
 ```rust,ignore
 // Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
@@ -7425,7 +7441,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
 NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
 
-## Read a JSON key (SA, D945)
+## 205. Read a JSON key (SA, D945)
 
 ```rust,ignore
 // Event.where("properties->>'plan' = ?", "pro").count
@@ -7440,90 +7456,6 @@ let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).cou
 is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
 holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
 as its JSON text.
-
-## 183. Days between two dates, `days_between` (SR, D786)
-
-```rust,ignore
-use loco_orm::sql::days_between;
-
-let late = Job::query()
-    .filter(days_between(Job::due, Job::started).gt(7))
-    .count(db)
-    .await?;
-let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
-```
-
-Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - julianday(date(b))` on SQLite, `a - b` on PostgreSQL).
-`days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
-`CAST(julianday(date(a)) - julianday(date(b)) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
-`i64`, nullable, and NULL when either side is NULL. Both sides are cut to the calendar date first (on both
-databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/sr_days_between.rs` (`guide_days_between`).
-
-## 184. Trees, `descendants_of` and `ancestors_of` (SR, D787)
-
-```rust,ignore
-let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
-    .order_by(Group::code)
-    .all(db)
-    .await?;
-let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all(db).await?;
-// As a subquery: the items in a subtree.
-let items = Item::filter(Item::group_code.in_query(
-    Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE").select(Group::code),
-));
-```
-
-Rails reaches for `acts_as_tree` or `closure_tree` (`self_and_descendants`, `self_and_ancestors`), which write a
-`WITH RECURSIVE` by hand. `descendants_of(key, parent, root)` is the row with key `root` and every row below it;
-`ancestors_of` walks up through `parent`. `key` is the single-column key and `parent` the column holding the parent's
-key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. UNION ..) SELECT .. WHERE key IN
-(SELECT key FROM loco_tree)`; a `UNION`, so a cycle in the data ends the walk. The result is an ordinary `Query`:
-filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
-PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
-
-## 185. Blank-padded `char` columns, `char = N` (SR, D788)
-
-```rust,ignore
-#[model(table = "parts")]
-pub struct Part {
-    #[key]
-    #[column(char = 6)]
-    pub code: String,
-    #[column(char = 4)]
-    pub bin: Option<String>,
-}
-Part::new().code("AB").create(db).await?;        // stored "AB    "
-let part = Part::find("AB", db).await?;           // part.code == "AB"
-let same = Part::query().filter(Part::code.eq("AB")).one(db).await?;
-```
-
-A legacy `CHAR(n)` key holds its text right-padded with spaces, and SQLite and PostgreSQL (`varchar`/`text` holding
-padded text) compare it byte for byte, so `"AB"` does not match `"AB    "`. Rails leaves the padding to the app.
-`#[column(char = N)]` on a `String` / `Option<String>` field does it: writes and every comparison
-(`eq`, `in_list`, `find`, `find_many`, ranges) pad the value to `N` characters, and a record read trims the
-trailing blanks, so the app only ever sees `"AB"`. It is a normalizer of its own and does not combine with
-`normalize = ..` or `precision`. A native PostgreSQL `char(n)` pads and compares by itself; use it there without the
-attribute. `find` now runs the key through a model's normalizers like the other finders do. Test:
-`tests/sr_char.rs` (`guide_char`).
-
-## 186. A deadlock victim retried, `TxOptions::retry` (SR, D789)
-
-```rust,ignore
-let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
-db.transaction_with(TxOptions::new().retry(retry), async |tx| {
-    Stock::filter(Stock::id.eq(from)).change().qty(Stock::qty - 1).update_all(tx).await?;
-    Stock::filter(Stock::id.eq(to)).change().qty(Stock::qty + 1).update_all(tx).await?;
-    Ok::<_, Error>(())
-})
-.await?;
-```
-
-Rails writes `rescue ActiveRecord::Deadlocked; retry`. Two transfers that touch the same two rows in opposite order
-deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::Deadlock` (`is_retryable()`), and
-`TxOptions::retry` runs the whole closure again in a new transaction, so both transfers commit and the totals are
-unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
-lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
-Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 
 ## 187. A table with an optimizer hint, `from_raw` (IN, D768)
 
@@ -7548,7 +7480,7 @@ let n = Edge::query()
 # Ok(()) }
 ```
 
-## PostgreSQL intervals (RF, D961)
+## 206. PostgreSQL intervals (RF, D961)
 
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
 because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
@@ -7568,7 +7500,7 @@ Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `Fro
 (time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
 Rails: `t.interval`.
 
-## Schema-qualified enum types (RF, D962)
+## 207. Schema-qualified enum types (RF, D962)
 
 Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
 
@@ -7585,7 +7517,7 @@ s.rename_enum("app.mood", "feeling");      // stays in `app`
 `enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
 column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
 
-## Set a column from a subquery (SA, D947)
+## 208. Set a column from a subquery (SA, D947)
 
 ```rust,ignore
 // Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
@@ -7641,7 +7573,7 @@ let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]
 
 Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
 
-## Generate a day series with a recursive CTE (SA, D948)
+## 209. Generate a day series with a recursive CTE (SA, D948)
 
 A report that shows every day, including days with no rows, needs the days themselves. Build them with a recursive CTE
 over a one-column shape and `add_days`, then LEFT JOIN the facts on the day. Put the fact filters in the ON clause, so a
@@ -7704,8 +7636,162 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+(compare `lower(col)` instead), the same answer the column form gives.
+Test: `tests/sr_generated.rs` (`guide_collate`).
 
-## 200. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
+## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
+
+The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+`Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+copied out of `psql` is a Rust value:
+
+```rust,ignore
+let p: Point = "(1.5, 2)".parse()?;
+let b: Box2D = "(0,0),(2,2)".parse()?;      // corners are put in order, as PostgreSQL does
+let l = Line::through(Point::new(0.0, 0.0), Point::new(1.0, 1.0))?;   // {1,-1,0}
+let host: Inet = "10.0.0.1".parse()?;        // /32 (or /128) unless a prefix is written
+let net: Cidr = "10.1.2.0/24".parse()?;      // bits right of the prefix must be zero
+let net = Cidr::masked("10.1.2.9".parse()?, 24);   // or clear them
+let nic: MacAddr = "08-00-2b-01-02-03".parse()?;   // ':' '-' '.' or none, any case
+```
+
+A bad value is a `pg::ParseError` (`invalid input syntax for type point: "x"`). `parse_blank_as_none`
+is for a form field: a blank string is `None`, anything else must parse.
+
+These types, and `PgInterval`, also make array columns: `Vec<Point>`, `Vec<Inet>`, `Vec<Polygon>`...
+(`point[]`, `inet[]`) bind and read like any array, as `Option<Vec<T>>` when null is allowed.
+There is no migration method for them; add the column with `s.execute("ALTER TABLE .. ADD COLUMN ..
+point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
+or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
+instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
+`Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
+
+## 210. Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust,ignore
+Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
+Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(&db).await?;
+```
+
+Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
+
+## 211. Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+
+```rust,ignore
+t.money("cost").default(Money(9.99)).null();
+let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
+```
+
+PostgreSQL only.
+
+## 212. Serial and identity columns (RF, D967)
+
+`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+
+```rust,ignore
+t.integer("seq").identity();                 // GENERATED BY DEFAULT AS IDENTITY
+let col = db.schema().table("orders").await?.unwrap().columns[1].clone();
+assert!(col.identity && !col.serial);        // `serial` is true only for serial/bigserial
+```
+
+PostgreSQL only; SQLite errors on a non-key identity column.
+
+## 182. hstore arrays, citext and bit strings (BE, D1030)
+
+Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
+
+```rust,ignore
+#[model(table = "things")]
+pub struct Thing {
+    pub id: Id<Thing>,
+    pub payload: Option<HstoreArray>,   // hstore[]: Vec<Option<Hstore>>
+    pub label: Option<Citext>,          // citext (needs `CREATE EXTENSION citext`)
+    pub flags: Option<BitString>,       // bit(8) / bit varying(4)
+}
+
+s.enable_extension("citext");
+s.create_table("things", |t| {
+    t.id();
+    t.hstore_array("payload").null();
+    t.citext("label").null();
+    t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
+});
+
+Thing::new().label(Citext::new("Cased Text")).create(&db).await?;
+Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(&db).await?; // matches; no lower()
+BitString::parse("0101");                                  // None unless every char is 0 or 1
+```
+
+`Hstore` cycles every awkward string (quotes, commas, `=>`, backslashes, newlines, `NULL`, unicode)
+unchanged, and an `hstore[]` keeps `NULL` elements and the empty array. A `Citext` reads back in the
+case it was written; the database compares it case-insensitively, `eq_ignore_case` does the same in
+Rust. A bit string binds as `varbit`, so the column decides the type, and PostgreSQL rejects a value
+whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
+`HstoreTest`).
+
+## 213. Database tasks, create and drop (ST, D1005)
+
+`Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
+`false` when the database was already there / already gone. On Postgres `options` is the
+`CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
+(default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
+`Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+The stored case is kept on read. PostgreSQL only.
+
+## 214. Generated columns, stored and virtual (SA, D951)
+
+`t.integer("total").generated("qty * price")` is a stored generated column; `t.string("lower_name").virtual_as("LOWER(name)")` is a virtual one (Rails `t.virtual .., as: .., stored: false`), computed when read. Both work in `create_table` and `change_table`. SQLite has both; PostgreSQL has stored columns, and virtual ones from PostgreSQL 18.
+
+`db.schema().table(..)` reports each generated column's expression (read back from the table's SQL on SQLite, where the pragma gives none) and whether it is virtual (`DbColumn::generated_virtual`), and `dump_schema` writes it back as `.generated(..)` or `.virtual_as(..)`.
+
+Mark the model field `#[column(generated)]`: it is read, but the create shape, the changeset and `new_from` have no way to write it, and it never counts as a required column. A raw write to it is refused by the database.
+
+```rust,ignore
+#[model(table = "people")]
+pub struct Person {
+    pub id: Id<Person>,
+    pub qty: i32,
+    #[column(generated)]
+    pub total: Option<i32>, // qty * price, filled by the database
+}
+```
+
+## 215. hstore keys and edits (RF, D969)
+
+On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
+(`?&`), `has_any_key(&[..])` (`?|`), `merge(other)` (`||`) and `without_key(k)` (`- k`). The last two give
+an hstore expression, so `update_all` edits keys in place; both key tests are typed `Cond`s, an empty
+list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
+`is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
+
+```rust,ignore
+Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(&db).await?;
+Store::filter(Store::name.eq("a")).change()
+    .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
+    .update_all(&db).await?;
+```
+
+## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(true)).await?;
+// SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
+```
+
+Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
+is opened, so a misspelt double-quoted identifier is an error instead of a silent string. Quoted identifiers that name a
+real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
+documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
+itself keeps `forbid(unsafe_code)`.
+
+## 217. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
 
 `Json<T>` fails the load when the stored text is not a `T`. `LenientJson<T>` reads the way Rails
 does: the document is `value: None` and the stored text stays in `raw` (`payload` is `nil`,
