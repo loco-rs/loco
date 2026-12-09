@@ -27,6 +27,22 @@ pub struct AhSponsor {
 }
 crate::ser_model!(AhSponsor);
 
+/// `Tagging` (`tagging.rb`) with `belongs_to :taggable, polymorphic: true, counter_cache:
+/// :tags_count` left optional: `tags(:misc).taggings.create` stores a row with no taggable yet,
+/// and a later `<<` / `tagging=` fills the pair. A `SpecialPost` is stored as `Post`.
+#[model(table = "taggings")]
+pub struct AhOptTagging {
+    pub id: Id<AhOptTagging>,
+    pub tag_id: Option<i32>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(crate::ar::assoc::t3::SpecialPost = "Post", counter_cache = tags_count)]
+    pub taggable: Option<AhOptTaggable>,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(AhOptTagging);
+
 // ---- nested_through_associations_test.rb: `has_many :through` over an STI link ---------------
 
 /// The class names stored in `comments.type`.

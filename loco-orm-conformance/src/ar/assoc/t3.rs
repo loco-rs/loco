@@ -238,6 +238,8 @@ post! {
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(taggings: Tagging, as = taggable)]
+    #[has_many(opt_taggings: crate::ar::assoc::ah::AhOptTagging, as = taggable)]
+    #[has_one(opt_tagging: crate::ar::assoc::ah::AhOptTagging, as = taggable)]
     SpecialPost, WhichPost
 }
 
