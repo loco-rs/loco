@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1012 | ST | i18n generated-message validation rows na(R14) | decisions/D1012.md |
 | D1011 | ST | has_many dynamic-find order and Kernel-name scope rows ported with typed API | decisions/D1011.md |
 | D1010 | ST | Filtered binds in the SQL log; 3 bind_parameter log-line rows ported | decisions/D1010.md |
 | D1009 | ST | join_model has_many_array_methods_called_by_method_missing ported (explicit load + Vec methods) | decisions/D1009.md |
