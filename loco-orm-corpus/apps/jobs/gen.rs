@@ -447,9 +447,9 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             rid += 1;
         }
     }
-    // Generated rows (scale 1 sizes): pruned history of succeeded jobs plus a spread of states.
+    // Generated rows (SPEC 5.2 volume): pruned history of succeeded jobs plus a spread of states.
     let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
-    let n = 20_000 * scale as i64 / 100; // keep the first slice small; steps do not depend on volume
+    let n = 20_000 * scale as i64; // SPEC 5.2: 20,000 jobs at scale 1
     for i in 0..n {
         let q = [1, 2, 4, 5, 6, 7][rng.below(6) as usize] as i64;
         let age = (rng.below(1000) as i64 + 1) * 86400 / 2;

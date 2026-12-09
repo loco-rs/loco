@@ -326,20 +326,16 @@ async fn j13(db: &Db) -> Value {
 
 /// J15 recurring_due_at_tick: enabled tasks with no execution at the tick (12:00).
 async fn j15(db: &Db) -> Value {
-    let mut tasks = RecurringTask::all(db).await.unwrap();
-    tasks.sort_by(|a, b| a.task_key.cmp(&b.task_key));
-    let mut out = Vec::new();
-    for t in tasks.into_iter().filter(|t| t.enabled) {
-        let n = RecurringExecution::filter(RecurringExecution::recurring_task_id.eq(*t.id.get()))
-            .filter(RecurringExecution::scheduled_at.eq(now()))
-            .count(db)
-            .await
-            .unwrap();
-        if n == 0 {
-            out.push(t.task_key);
-        }
-    }
-    json!(out)
+    let ticked = RecurringExecution::filter(RecurringExecution::scheduled_at.eq(now()))
+        .select(RecurringExecution::recurring_task_id);
+    let keys = RecurringTask::filter(RecurringTask::enabled.eq(true))
+        .filter(RecurringTask::id.raw().not_in_query(ticked))
+        .order_by(RecurringTask::task_key)
+        .select(RecurringTask::task_key)
+        .all(db)
+        .await
+        .unwrap();
+    json!(keys)
 }
 
 /// J16 orphan_locks: claimed jobs whose locked_by names no worker (NULL counts as orphan).
