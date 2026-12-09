@@ -100,6 +100,9 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v),
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
+            Bind::Numeric(v) => query.bind(v.parse::<bigdecimal::BigDecimal>().map_err(|e| {
+                Error::Configuration(format!("`{v}` is not a numeric: {e}"))
+            })?),
             Bind::Json(v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.

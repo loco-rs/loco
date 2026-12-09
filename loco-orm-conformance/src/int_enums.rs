@@ -32,6 +32,31 @@ impl Ser for LastRead {
     }
 }
 
+/// `Book.status` (`book.rb`: `enum :status, [:proposed, :written, :published]`).
+#[db_enum(int)]
+pub enum BookStatus {
+    Proposed = 0,
+    Written = 1,
+    Published = 2,
+}
+
+impl BookStatus {
+    /// The Rails name of the value.
+    pub fn name(self) -> &'static str {
+        match self {
+            BookStatus::Proposed => "proposed",
+            BookStatus::Written => "written",
+            BookStatus::Published => "published",
+        }
+    }
+}
+
+impl Ser for BookStatus {
+    fn ser(&self) -> Value {
+        json!(self.name())
+    }
+}
+
 /// `Company.status` (`company.rb`: `enum :status, [:active, :suspended]`).
 #[db_enum(int)]
 pub enum CompanyStatus {

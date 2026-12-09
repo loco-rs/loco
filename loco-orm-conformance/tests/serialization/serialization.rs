@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::models::{AdminUser, Book};
 use loco_orm_conformance::oracle::Dialect;
-use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -135,12 +135,8 @@ async fn json_serialization__test_should_encode_all_encodable_attributes() {
     check_match("L65", &json, r#""age":16"#);
     check_match("L67", &json, r#""awesome":true"#);
     check_match("L68", &json, r#""preferences":\{"shows":"anime"\}"#);
-    // Rails encodes a time with millisecond precision and a `Z`; the dump carries neither.
-    if known_gap(OracleDialect::Sqlite, "json-time-format")
-        || known_gap(OracleDialect::Postgres, "json-time-format")
-    {
-        return;
-    }
+    // Rails' `to_json` writes a time with milliseconds and a `Z`: `created_at` opts in with
+    // `loco_orm::rails_time` (the record dump itself is unchanged, D404).
     check_match("L66", &json, r#""created_at":"2006-08-01T00:00:00.000Z""#);
 }
 
@@ -332,12 +328,8 @@ async fn json_serialization__test_should_allow_attribute_filtering_with_except()
     check_match("L85", &json, r#""age":16"#);
     check_match("L86", &json, r#""awesome":true"#);
     check_match("L88", &json, r#""preferences":\{"shows":"anime"\}"#);
-    // Rails encodes a time with millisecond precision and a `Z`; the dump carries neither.
-    if known_gap(OracleDialect::Sqlite, "json-time-format")
-        || known_gap(OracleDialect::Postgres, "json-time-format")
-    {
-        return;
-    }
+    // Rails' `to_json` writes a time with milliseconds and a `Z`: `created_at` opts in with
+    // `loco_orm::rails_time` (the record dump itself is unchanged, D404).
     check_match("L87", &json, TIME_JSON);
 }
 
