@@ -1470,6 +1470,10 @@ struct MorphInfo {
     /// `no_from`: no `From<Key>` per target, for targets that share a key type (D235): the
     /// reference is built from the enum's variants.
     no_from: bool,
+    /// `scope = f`: a `fn(Query<Target>) -> Query<Target>` applied to every target when this
+    /// field is loaded (Rails `belongs_to :x, -> { where .. }, polymorphic: true`, D510b);
+    /// reads only, a write ignores it.
+    scope: Option<Expr>,
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
@@ -2150,6 +2154,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut touch = false;
     let mut touch_columns: Vec<Ident> = Vec::new();
     let mut no_from = false;
+    let mut scope: Option<Expr> = None;
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
@@ -2249,6 +2254,11 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 no_from = true;
                 continue;
             }
+            // `scope = f`: a typed scope over every target (D510b).
+            Meta::NameValue(pair) if pair.path.is_ident("scope") => {
+                scope = Some(pair.value.clone());
+                continue;
+            }
             // The lower-case flag `touch` is not a model: models are CamelCase.
             Meta::Path(path) if path.is_ident("touch") => {
                 touch = true;
@@ -2330,6 +2340,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         touch,
         touch_columns,
         no_from,
+        scope,
         counter_cache,
         foreign_type,
         foreign_key,
@@ -5001,6 +5012,14 @@ impl<'a> Generator<'a> {
                 const MODEL: &'static str = #model_name;
             }
 
+            impl<L: #p::LoadSet<#model>> #p::LoadedRow for #loaded<L> {
+                type Model = #model;
+                type Set = L;
+                fn split(self) -> (#model, L::Values) {
+                    (self.model, self.values)
+                }
+            }
+
             impl #p::Model for #model {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
@@ -5287,6 +5306,43 @@ impl<'a> Generator<'a> {
                             }
                         },
                     ));
+                    {
+                        // `.with(field.under::<Target, _>(..))` (D449): the same accessor over
+                        // the loaded value that carries what was loaded below the targets.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
+                        items.push(quote! {
+                            impl<N, T> #has<#p::Here> for (#p::MorphWith<#ident, N>, T)
+                            where
+                                N: #p::UnderSet<#value>,
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #p::MorphLoaded<#value, <N as #p::UnderSet<#value>>::Values>;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+
+                            impl<N> __ser_head for #p::MorphWith<#ident, N>
+                            where
+                                N: #p::UnderSet<#value>,
+                            {
+                                fn __ser<S: #p::serde::ser::SerializeMap>(
+                                    _value: &<Self as #p::Load<#model>>::Value,
+                                    _map: &mut S,
+                                ) -> ::core::result::Result<(), S::Error> {
+                                    ::core::result::Result::Ok(())
+                                }
+                            }
+                        });
+                    }
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
@@ -5868,13 +5924,6 @@ impl<'a> Generator<'a> {
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
                 quote!(#p::PolymorphicInverse)
             } else if let Some(inverse) = &relation.inverse_of {
-                if relation.through.is_some() {
-                    return Err(Error::new(
-                        inverse.span(),
-                        "`inverse_of` does not combine with `through`: a through relation has \
-                         no single row to hand back (D110)",
-                    ));
-                }
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
                         inverse.span(),
@@ -5884,7 +5933,11 @@ impl<'a> Generator<'a> {
                 checks.push(quote! {
                     #p::check_inverse::<#name, #target_module::#inverse>();
                 });
-                quote!(#p::InverseOf<#target_module::#inverse>)
+                if relation.through.is_some() {
+                    quote!(#p::InfoInverseOf<#target_module::#inverse>)
+                } else {
+                    quote!(#p::InverseOf<#target_module::#inverse>)
+                }
             } else {
                 quote!(#p::NoInverse)
             };
@@ -6062,6 +6115,7 @@ impl<'a> Generator<'a> {
                             impl #p::ThroughJoin for #name {
                                 type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
+                                type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
@@ -6454,6 +6508,15 @@ impl<'a> Generator<'a> {
                             ).await?;
                         };
                     }
+                    if let Some(scope) = &morph.scope {
+                        return quote! {
+                            let #map = #p::load_by_keys_scoped::<#ty, E>(
+                                #list,
+                                { let __s: fn(#p::Query<#ty>) -> #p::Query<#ty> = #scope; __s },
+                                __db,
+                            ).await?;
+                        };
+                    }
                     quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
                 }).collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
@@ -6470,6 +6533,33 @@ impl<'a> Generator<'a> {
                 }
             }
         }).collect::<Vec<_>>();
+
+        // One `MorphTarget` / `MorphVariant` per target model (D449); a model listed twice
+        // answers once.
+        let mut under_seen: ::std::vec::Vec<String> = ::std::vec::Vec::new();
+        let mut under_items: ::std::vec::Vec<Tokens> = ::std::vec::Vec::new();
+        for target in &morph.targets {
+            let ty = &target.ty;
+            let variant = &target.variant;
+            let text = quote!(#ty).to_string();
+            if under_seen.contains(&text) {
+                continue;
+            }
+            under_seen.push(text);
+            under_items.push(quote! {
+                impl #p::MorphTarget<#ty> for #ident {}
+
+                impl #p::MorphVariant<#ty> for #record_enum {
+                    fn variant(&self) -> ::core::option::Option<&#ty> {
+                        match self {
+                            Self::#variant(__row) => ::core::option::Option::Some(__row),
+                            #[allow(unreachable_patterns)]
+                            _ => ::core::option::Option::None,
+                        }
+                    }
+                }
+            });
+        }
 
         let optional_ident = format_ident!("{}_optional", ident.unraw());
         let attach_optional = morph.targets.iter().zip(&maps).map(|(target, map)| {
@@ -6684,6 +6774,26 @@ impl<'a> Generator<'a> {
 
             impl #p::EagerStep for #ident {
                 type Step<S: #p::ScopeOf> = S;
+            }
+
+            #(#under_items)*
+
+            impl #ident {
+                /// Also load a relation of the `T` records this reference points at
+                /// (Rails `preload(field: [:a, :b])`): `under::<Target, _>(Target::relation)`,
+                /// once per target model.
+                #[must_use]
+                pub fn under<__T, __P>(
+                    self,
+                    __preload: __P,
+                ) -> #p::MorphWith<Self, (#p::Under<__T, __P::Spec>, ())>
+                where
+                    Self: #p::MorphTarget<__T>,
+                    __T: #p::Model,
+                    __P: #p::Preload<__T>,
+                {
+                    #p::MorphWith::__new(self).under(__preload)
+                }
             }
 
             impl #p::Load<#model> for #ident {

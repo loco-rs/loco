@@ -16,7 +16,7 @@ pub use assoc::{
 pub(crate) use graph::validates as validates_children;
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
-    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
+    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, ScopedGraph,
     NestedParams, NestedRel,
 };
 pub mod callbacks;

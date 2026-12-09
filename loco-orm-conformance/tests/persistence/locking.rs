@@ -739,17 +739,15 @@ async fn locking__test_no_locks_no_wait() {
     if rails_skipped() {
         return;
     }
-    // SQLite: the harness database is one in-memory connection, so two transactions cannot overlap.
-    if known_gap(OracleDialect::Sqlite, "single-connection-memory") {
-        return;
-    }
-    let cx = Cx::isolated(FIXTURES).await;
+    // SQLite: a file database with two connections, and deferred transactions (Rails' default;
+    // loco-orm's are `BEGIN IMMEDIATE`), so the two overlap.
+    let cx = Cx::isolated_file(FIXTURES).await;
     let db = cx.db();
     let a_wakeup = tokio::sync::Notify::new();
     let b_wakeup = tokio::sync::Notify::new();
     let a = async {
         let t0 = std::time::Instant::now();
-        db.transaction(async |tx| -> Result<()> {
+        db.transaction_with(loco_orm::TxOptions::new().deferred(), async |tx| -> Result<()> {
             People::find(Id::new(1), tx).await?;
             b_wakeup.notify_one();
             a_wakeup.notified().await;
@@ -762,7 +760,7 @@ async fn locking__test_no_locks_no_wait() {
     let b = async {
         b_wakeup.notified().await;
         let t2 = std::time::Instant::now();
-        db.transaction(async |tx| -> Result<()> {
+        db.transaction_with(loco_orm::TxOptions::new().deferred(), async |tx| -> Result<()> {
             People::find(Id::new(1), tx).await?;
             Ok(())
         })

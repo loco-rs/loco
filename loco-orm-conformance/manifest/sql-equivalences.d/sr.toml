@@ -21,3 +21,99 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"computers\" . * FROM \"computers\" WHERE \"computers\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"computers\" . \"id\" , \"computers\" . \"system\" , \"computers\" . \"developer\" , \"computers\" . \"extendedWarranty\" , \"computers\" . \"timezone\" , \"computers\" . \"created_at\" , \"computers\" . \"updated_at\" FROM \"computers\" WHERE \"computers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate"
+key = "L1473"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate"
+key = "L1473"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? ORDER BY \"essays\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? ORDER BY \"essays\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select"
+key = "L1456"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select"
+key = "L1456"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? ORDER BY \"essays\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? ORDER BY \"essays\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate"
+key = "L1475"
+dialect = "all"
+reason = "unqualified-column+redundant-parentheses"
+rails = "SELECT 1 AS \"one\" FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? AND ( NAME IS NOT NULL ) LIMIT ?"
+loco = "SELECT 1 AS \"one\" FROM \"essays\" WHERE \"essays\" . \"writer_id\" = ? AND \"essays\" . \"writer_type\" = ? AND \"essays\" . \"name\" IS NOT NULL LIMIT ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_polymorphic_with_scope"
+key = "L652"
+dialect = "all"
+reason = "on-term-order"
+rails = "SELECT COUNT ( * ) FROM \"posts\" INNER JOIN \"categories_posts\" ON \"categories_posts\" . \"post_id\" = \"posts\" . \"id\" INNER JOIN \"categories\" ON \"categories\" . \"id\" = \"categories_posts\" . \"category_id\" INNER JOIN \"essays\" ON \"essays\" . \"writer_type\" = ? AND \"essays\" . \"category_id\" = \"categories\" . \"name\" INNER JOIN \"authors\" ON \"authors\" . \"name\" = ? AND \"authors\" . \"name\" = \"essays\" . \"writer_id\""
+loco = "SELECT COUNT ( * ) FROM \"posts\" INNER JOIN \"categories_posts\" ON \"categories_posts\" . \"post_id\" = \"posts\" . \"id\" INNER JOIN \"categories\" ON \"categories\" . \"id\" = \"categories_posts\" . \"category_id\" INNER JOIN \"essays\" ON \"essays\" . \"category_id\" = \"categories\" . \"name\" AND \"essays\" . \"writer_type\" = ? INNER JOIN \"authors\" ON \"authors\" . \"name\" = \"essays\" . \"writer_id\" AND \"authors\" . \"name\" = ?"
+
+[[equivalent]]
+test = "arel__select_manager__test_intersect_should_intersect_two_managers"
+key = "L287"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > ? INTERSECT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_intersect_should_intersect_two_managers"
+key = "L287"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $1 INTERSECT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $2)'
+
+[[equivalent]]
+test = "arel__select_manager__test_except_should_except_two_managers"
+key = "L311"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ? EXCEPT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_except_should_except_two_managers"
+key = "L311"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $1 AND $2 EXCEPT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $3 AND $4)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '"foo" AS MATERIALIZED (SELECT * FROM "bar")'
+loco = 'WITH "foo" AS MATERIALIZED (SELECT "bar"."id", "bar"."score" FROM "bar") SELECT "foo"."id", "foo"."score" FROM "foo"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_not_materialized_modifier"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '"foo" AS NOT MATERIALIZED (SELECT * FROM "bar")'
+loco = 'WITH "foo" AS NOT MATERIALIZED (SELECT "bar"."id", "bar"."score" FROM "bar") SELECT "foo"."id", "foo"."score" FROM "foo"'

@@ -234,7 +234,28 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             columns: M::COLUMNS.iter().map(|c| c.name).collect(),
             query: select.ast,
             recursive: false,
+            materialized: None,
         });
+        query
+    }
+
+    /// [`cte`](Self::cte) with `AS MATERIALIZED (..)`: the planner computes the common table once.
+    #[must_use]
+    pub fn cte_materialized<S>(select: Select<S, M::Row>) -> Self {
+        Self::cte_with(select, Some(true))
+    }
+
+    /// [`cte`](Self::cte) with `AS NOT MATERIALIZED (..)`: the planner may inline the common table.
+    #[must_use]
+    pub fn cte_not_materialized<S>(select: Select<S, M::Row>) -> Self {
+        Self::cte_with(select, Some(false))
+    }
+
+    fn cte_with<S>(select: Select<S, M::Row>, materialized: Option<bool>) -> Self {
+        let mut query = Self::cte(select);
+        if let Some(cte) = query.ast.ctes.last_mut() {
+            cte.materialized = materialized;
+        }
         query
     }
 
@@ -283,6 +304,7 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             columns: M::COLUMNS.iter().map(|c| c.name).collect(),
             query: body,
             recursive: true,
+            materialized: None,
         });
         query
     }
