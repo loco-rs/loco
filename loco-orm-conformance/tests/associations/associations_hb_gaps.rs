@@ -139,6 +139,7 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
     // in-memory `thinking`, whose `tags_count` its own counter callback moved +1 (2) while the
     // row it stands for ends at 1 (the old tagging's -1 and the new one's +1 net out). A row is a
     // value here, so only the stored 1 exists to compare, and it can never equal that 2.
+    let _ = gap("association-target-memory");
 }
 
 #[tokio::test]

@@ -997,6 +997,7 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
         .unwrap()
         .unwrap();
     check("L398", &post.ser());
+    let _ = gap("morph-nested-preload");
 }
 
 #[tokio::test]
