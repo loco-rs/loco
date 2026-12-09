@@ -176,6 +176,21 @@ async fn attribute_methods__test_array_content() {
 }
 
 #[tokio::test]
+async fn attribute_methods__test_read_attribute_for_database() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: the column text the
+    // coder dumps. Typed form: write through the YAML-list coder, read the raw text back.
+    let saved = crate::models::YamlTopic::new()
+        .content(loco_orm::coded::Coded(vec!["ok".to_string()]))
+        .create(&tx)
+        .await
+        .unwrap();
+    let raw = AtTopic::find(Id::new(saved.id.into_inner()), &tx).await.unwrap();
+    check("L314", &raw.content);
+}
+
+#[tokio::test]
 async fn attribute_methods__test_read_attribute_for_database_with_aliased_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`
