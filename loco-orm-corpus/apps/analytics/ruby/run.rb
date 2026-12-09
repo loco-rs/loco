@@ -509,6 +509,18 @@ STEPS["A39"] = lambda do
   { rows: GoalConversion.where(goal_id: 3).count }
 end
 
+# A36 analytics.36 close_stale_visits (SQLite seconds-between variant).
+STEPS["A36"] = lambda do
+  last = "(SELECT MAX(e.occurred_at) FROM events e WHERE e.visit_id = visits.id)"
+  cutoff = NOW - 30 * 60
+  closed = Visit.where(ended_at: nil).where("#{last} < ?", cutoff).update_all([
+    "ended_at = #{last}, " \
+    "duration_s = CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER), " \
+    "bounced = (pageviews = 1 AND events_count = 1), updated_at = ?", NOW
+  ])
+  { closed: closed }
+end
+
 # A43 analytics.43 merge_visitor_identity.
 STEPS["A43"] = lambda do
   ActiveRecord::Base.transaction do

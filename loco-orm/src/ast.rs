@@ -71,6 +71,8 @@ pub enum Func {
     DateTrunc(TruncUnit),
     /// `doc ->> key` (PG) / `json_extract(doc, '$."key"')` (SQLite); the key is the second argument.
     JsonText,
+    /// Whole seconds from the second argument to the first (D947).
+    SecondsBetween,
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.

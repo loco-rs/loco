@@ -1077,6 +1077,28 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         }
         return Ok(());
     }
+    if func == Func::SecondsBetween {
+        let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("CAST((julianday(");
+                expr::<D, S>(later, out)?;
+                out.push(") - julianday(");
+                expr::<D, S>(earlier, out)?;
+                out.push(")) * 86400 AS INTEGER)");
+            }
+            Dialect::Postgres => {
+                out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
+                expr::<D, S>(later, out)?;
+                out.push(" - ");
+                expr::<D, S>(earlier, out)?;
+                out.push("))) AS BIGINT)");
+            }
+        }
+        return Ok(());
+    }
     if let Func::DateTrunc(unit) = func {
         let Some(arg) = args.first() else {
             return Err(missing());
@@ -1145,7 +1167,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
         Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText => unreachable!("rendered above"),
+        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText | Func::SecondsBetween => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

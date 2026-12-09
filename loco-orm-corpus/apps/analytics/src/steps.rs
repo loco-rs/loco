@@ -50,6 +50,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("A33", |db| Box::pin(a33(db))),
     ("A34", |db| Box::pin(a34(db))),
     ("A35", |db| Box::pin(a35(db))),
+    ("A36", |db| Box::pin(a36(db))),
     ("A38", |db| Box::pin(a38(db))),
     ("A39", |db| Box::pin(a39(db))),
     ("A43", |db| Box::pin(a43(db))),
@@ -1296,6 +1297,28 @@ async fn a47(db: &Db) -> Value {
         });
     }
     Value::Array(out)
+}
+
+/// analytics.36 close_stale_visits: one UPDATE closes open visits whose last event is over 30 minutes
+/// before NOW; `ended_at` is the correlated MAX, `duration_s` the whole seconds since the start.
+async fn a36(db: &Db) -> Value {
+    let last_event = || {
+        Event::query()
+            .correlate::<Visit>()
+            .filter(Event::visit_id.eq(Visit::id))
+            .scalar(max(Event::occurred_at))
+    };
+    let cutoff = now() - chrono::Duration::minutes(30);
+    let closed = Visit::filter(Visit::ended_at.is_null())
+        .filter(last_event().lt(cutoff))
+        .change()
+        .ended_at(last_event())
+        .duration_s(cast::<i32, _>(seconds_between(last_event(), Visit::started_at)))
+        .bounced(case().when(Visit::pageviews.eq(1) & Visit::events_count.eq(1), val(true)).otherwise(false))
+        .update_all(db)
+        .await
+        .unwrap();
+    json!({"closed": closed})
 }
 
 /// analytics.48 bulk_device_update: 300 anonymous ids become bots, their events are flagged and the
