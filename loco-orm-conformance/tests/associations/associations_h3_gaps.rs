@@ -478,13 +478,54 @@ async fn associations__test_preload_through_records_with_already_loaded_middle_r
     unreachable!("known gap: preload-loaded-rows");
 }
 
+/// Rails L945: a scope that reads the owner (`posts_mentioning_author`). Owners whose scope renders
+/// equal share one statement (david and the new "David": `LIKE '%david%'`), bob has his own.
 #[tokio::test]
 async fn associations__test_preload_with_instance_dependent_scope() {
-    if gap("association-scope") {
-        return;
-    }
-    unreachable!("known gap: association-scope");
+    use loco_orm::Preloader;
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
+    IjPost::new()
+        .author_id(david.id)
+        .title("test post")
+        .body("this post is about David")
+        .create(&tx)
+        .await
+        .unwrap();
+    IjPost::new()
+        .author_id(david.id)
+        .title("test post 2")
+        .body("this post is also about David")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![david, david2, bob])
+            .with(IjAuthor::posts_mentioning_author.order_by(IjPost::id.asc()))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L960/1:assert_equal", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (found, reads) = capture(async {
+        loaded.iter().map(|a| a.posts_mentioning_author().to_vec()).collect::<Vec<_>>()
+    })
+    .await;
+    // `assert_predicate loaded?`: the three accessors answer without a statement.
+    check("L965", &reads.statements.is_empty());
+    check("L966", &reads.statements.is_empty());
+    check("L967", &reads.statements.is_empty());
+    // Rails sorts both sides; the post ids the test created are in order already.
+    check("L969", &found[0]);
+    let none = |rows: &Vec<IjPost>| -> loco_orm::Result<Vec<IjPost>> { Ok(rows.clone()) };
+    check("L970", &relation("Post", &none(&found[1])));
+    check("L971", &relation("Post", &none(&found[2])));
 }
+
 
 #[tokio::test]
 async fn associations__test_preload_with_instance_dependent_through_scope() {

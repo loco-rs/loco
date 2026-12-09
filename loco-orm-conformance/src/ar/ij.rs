@@ -34,6 +34,12 @@ use crate::ser::Ser;
 #[has_many(essays: Essay, foreign_key = writer_id, primary_key = name,
     scope = |q| q.filter(Essay::writer_type.eq("Author")))]
 #[has_many(comments: Comment, through = posts, source = comments)]
+// `author.rb` L218-220: scopes that read the owner (`posts_mentioning_author`, and through it).
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.like(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_mentioning_author: Comment, through = posts, source = comments,
+    scope_with = |q, author| q.filter(Comment::body.like(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
 #[has_many(first_posts: FirstPost, foreign_key = author_id)]
 #[has_one(post_about_thinking: Post, foreign_key = author_id,
     scope = |q| q.filter(Post::title.contains("thinking")))]

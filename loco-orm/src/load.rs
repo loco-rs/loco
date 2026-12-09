@@ -3197,8 +3197,96 @@ where
                         "`available` does not combine with a relation scope that reads the owner".into(),
                     ));
                 }
+                // Owners whose scope renders equal share one statement (Rails groups the preloader
+                // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
+                let scopes: Vec<Option<SelectAst>> = parents
+                    .iter()
+                    .map(|parent| {
+                        let (blank, mut scoped) = crate::query::owner_scope_ast::<R>(parent);
+                        let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
+                        if scoped != blank {
+                            return None;
+                        }
+                        let mut stamp = blank.clone();
+                        stamp.filter = filter;
+                        stamp.order = order;
+                        Some(stamp)
+                    })
+                    .collect();
+                let mut shared: Vec<(usize, Vec<Bind>)> = Vec::new();
+                for (at, parent) in parents.iter().enumerate() {
+                    let (Some(stamp), Some(_)) = (&scopes[at], R::source_key(parent)) else {
+                        continue;
+                    };
+                    let group = scopes
+                        .iter()
+                        .zip(parents)
+                        .filter(|(other, _)| other.as_ref() == Some(stamp))
+                        .count();
+                    if group < 2 || scopes[..at].iter().any(|earlier| earlier.as_ref() == Some(stamp)) {
+                        continue;
+                    }
+                    let mut binds: Vec<Bind> = Vec::new();
+                    for (other, owner) in scopes.iter().zip(parents) {
+                        if other.as_ref() != Some(stamp) {
+                            continue;
+                        }
+                        if let Some(other_key) = R::source_key(owner) {
+                            let bind = other_key.to_bind();
+                            if !binds.contains(&bind) {
+                                binds.push(bind);
+                            }
+                        }
+                    }
+                    shared.push((at, binds));
+                }
+                let mut read: Vec<(Vec<usize>, Vec<(R::Target, Option<R::Key>)>)> = Vec::new();
+                let width = <R::Target as Model>::COLUMNS.len();
+                for (at, binds) in &shared {
+                    let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
+                    let members: Vec<usize> =
+                        (0..parents.len()).filter(|i| scopes[*i].as_ref() == Some(stamp)).collect();
+                    let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+                    let mut rows = Vec::new();
+                    for chunk in binds.chunks(chunk_of(key_width)) {
+                        let mut ast = self.select(chunk);
+                        if let Some(scope) = &stamp.filter {
+                            ast.filter = Some(match ast.filter.take() {
+                                Some(rest) => scope.clone().and(rest),
+                                None => scope.clone(),
+                            });
+                        }
+                        let mut order = stamp.order.clone();
+                        order.append(&mut ast.order);
+                        ast.order = order;
+                        if ast.is_empty_set() {
+                            continue;
+                        }
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        for row in &db.__fetch(statement).await? {
+                            rows.push((
+                                <R::Target as Model>::__found(row, 0)?,
+                                <R::Key as SqlType>::decode(row, width)?,
+                            ));
+                        }
+                    }
+                    read.push((members, rows));
+                }
                 let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
-                for parent in parents {
+                for (at, parent) in parents.iter().enumerate() {
+                    if let Some((_, rows)) = read.iter().find(|(members, _)| members.contains(&at)) {
+                        let key = R::source_key(parent);
+                        let mut found: Vec<R::Target> = rows
+                            .iter()
+                            .filter(|(_, owner)| owner.is_some() && *owner == key)
+                            .map(|(target, _)| target.clone())
+                            .collect();
+                        if <R::Card as Cardinality>::SINGLE {
+                            found.truncate(1);
+                        }
+                        per_parent.push(found);
+                        continue;
+                    }
                     let mut found = match R::source_key(parent) {
                         Some(key) => {
                             crate::query::owner_scope_rows::<R, E>(
