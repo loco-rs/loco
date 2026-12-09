@@ -97,7 +97,7 @@ Total buildable: 58 slugs, 79 rows.
 ### Groups that share one API (build together, flips more than the slug rows alone)
 
 - **Morph keys and scopes** (M): `morph-string-key` (3), `morph-primary-key`, `morph-target-primary-key`, `morph-second-relation`, `morph-shared-constraint`, `polymorphic-alias`, `polymorphic-record-attachment`: 9 rows in `loco-orm-macros` morph plus `write/assoc.rs`.
-- **Model default load list** (M): `association-scope-includes` (2), `default-scope-includes`, `preload-default-scope-merge`: 4 rows, one associated type on `Model`.
+- **Model default load list** (M): built in D451. `association-scope-includes` (2) and `preload-default-scope-merge` (1) are ported; `default-scope-includes` stays a gap (the `Club.eager_load(:category)` default widens the scope type).
 - **Relation filter** (M): `association-scope` (4) plus `merge-through-proc-scope`: 5 rows.
 - **`eager_load`** (M): `eager-load-join`, `eager-load-self-join`, `eager-load-alias-column`: 3 rows.
 - **`create_with` over a Graph** (M): `create-with-nested-attributes` (2), `create-with-nested`, `create-with`: 4 rows.
@@ -146,6 +146,49 @@ Total buildable: 58 slugs, 79 rows.
 | `owner-save-destroyed-child` | 1 | AG | Graph holds no loaded children; propose na(R17) |
 
 38 rows.
+
+### 3.1 The 38 rows by manifest id
+
+| slug | manifest id
+|---|---|
+| `association-target-memory` | `associations__has_many_through_associations__test_build_then_save_with_has_many_inverse` |
+| `association-target-memory` | `associations__has_many_through_associations__test_build_then_save_with_has_one_inverse` |
+| `association-target-memory` | `associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors` |
+| `association-target-memory` | `associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child` |
+| `association-target-memory` | `associations__join_model__test_set_polymorphic_has_one` |
+| `association-target-memory` | `associations__join_model__test_set_polymorphic_has_one_on_new_record` |
+| `association-target-memory` | `associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved` |
+| `association-target-memory` | `associations__test_assign_composite_foreign_key_belongs_to_association` |
+| `association-target-memory` | `associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_not_called_for_destroy_assignment_when_not_loaded` |
+| `association-target-memory` | `nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_not_loaded` |
+| `association-writers-memory` | `associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner` |
+| `association-writers-memory` | `associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations` |
+| `habtm` | `associations__has_and_belongs_to_many_associations__test_redefine_habtm` |
+| `habtm` | `associations__has_and_belongs_to_many_associations__test_symbols_as_keys` |
+| `autosave` | `associations__belongs_to_associations__test_tracking_change_from_nil_to_new_record` |
+| `autosave` | `associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_new_record` |
+| `attribute-writer-override` | `secure_token__test_token_calls_the_setter_method` |
+| `hook-writes` | `persistence__reload_association_cache__test_reload_sets_correct_owner_for_association_cache` |
+| `callback-chain-mutation` | `transaction_callbacks__test_set_callback_with_on` |
+| `default-scope-lambda-sql` | `associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached` |
+| `scope-after-initialize` | `associations__has_one_associations__test_build_and_create_should_not_happen_within_scope` |
+| `collection-proxy` | `associations__extension__test_extension_with_dirty_target` |
+| `merge-through-proxy` | `associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy` |
+| `relation-to-sql-value` | `associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions` |
+| `circular-graph-save` | `nested_attributes__test_circular_references_do_not_perform_unnecessary_queries` |
+| `default-scope-closure-state` | `associations__has_many_associations__test_default_scope_on_relations_is_not_cached` |
+| `callback-chain` | `associations__has_many_associations__test_transactions_when_replacing_on_persisted` |
+| `destroy-returns-false` | `associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy` |
+| `association-write-statement-count` | `associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed` |
+| `through-record-unsaved` | `associations__has_one_through_associations__test_association_create_constructor_creates_through_record` |
+| `shared-new-target` | `associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records` |
+| `touch-statement-count` | `associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works` |
+| `owner-save-destroyed-child` | `autosave_association__test_should_not_resave_destroyed_association` |
 
 ## 4. Owner-excluded (coordinator marks n/a; I do not mark rows)
 
