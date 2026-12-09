@@ -1092,6 +1092,12 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::DropSchema { name } if pg => {
             vec![format!("DROP SCHEMA {} CASCADE", quote(name))]
         }
+        DdlOp::RenameSchema { from, to } if pg => vec![format!(
+            "ALTER SCHEMA {} RENAME TO {}",
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
         DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
         DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),

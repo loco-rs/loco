@@ -421,6 +421,11 @@ pub enum DdlOp {
     DropSchema {
         name: String,
     },
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL only).
+    RenameSchema {
+        from: String,
+        to: String,
+    },
     /// `CREATE VIRTUAL TABLE name USING module(args)` (SQLite only).
     CreateVirtualTable {
         name: String,
