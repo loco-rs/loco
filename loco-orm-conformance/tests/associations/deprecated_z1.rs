@@ -7,23 +7,18 @@
 //! `tires=` is `assoc(..).replace`, `tire_ids` / `tire_ids=` are `assoc(..).ids` / `set_ids`,
 //! `create_bulb` is `assoc(..).create`. Not ported (D131): `reload_<assoc>` / `reset_<assoc>` (no
 //! association cache: a read is always a query), `<assoc>_changed?` (no association-level dirty
-//! API); `build_<assoc>` is a `known_gap` (`deprecated-build`: `build` is a pure value, it has no
-//! handle to report to); the `dependent` of a `belongs_to` is a `known_gap` (`belongs-to-dependent`).
+//! API); `build_<assoc>` is `assoc(..).build_on(.., db)` (a pure `build` has no handle to report to);
+//! the `dependent` of a `belongs_to` is a `known_gap` (`belongs-to-dependent`).
 use std::sync::{Arc, Mutex};
 
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode, UseContext};
 use loco_orm_conformance::ar::assoc::z1::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const CARS: &[&str] = &["cars"];
 const AUTHORS: &[&str] = &["authors", "author_addresses"];
 
 type Uses = Arc<Mutex<Vec<AssociationUse>>>;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 fn watch(cx: &Cx) -> Uses {
     cx.db()
@@ -56,7 +51,7 @@ fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
 
 /// The Rails method name (`deprecated_tire_ids=`) as the typed kind of method.
 fn method(name: &'static str) -> UseContext {
-    use loco_orm::MethodKind::{Assign, Create, Ids, Read, SetIds};
+    use loco_orm::MethodKind::{Assign, Build, Create, Ids, Read, SetIds};
     UseContext::Method(if name.ends_with("_ids=") {
         SetIds
     } else if name.ends_with("_ids") {
@@ -65,6 +60,8 @@ fn method(name: &'static str) -> UseContext {
         Assign
     } else if name.starts_with("create_") {
         Create
+    } else if name.starts_with("build_") {
+        Build
     } else {
         Read
     })
@@ -146,10 +143,25 @@ async fn associations__belongs_to_associations__test_association_2() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_build_association() {
-    if gap("deprecated-build") {
-        return;
-    }
-    unreachable!("known gap: deprecated-build");
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    let _ = bulb.assoc(Bulb::car).build_on(Car::new(), &tx).unwrap();
+    check("L2037", &reported(&drain(&uses), "Bulb", "car"));
+    let _shape = bulb
+        .assoc(Bulb::deprecated_car)
+        .build_on(Car::new(), &tx)
+        .unwrap();
+    check(
+        "L2041",
+        &deprecated(
+            &drain(&uses),
+            "Bulb",
+            "deprecated_car",
+            method("build_deprecated_car"),
+        ),
+    );
+    check("L2042", &serde_json::json!({ "__class": "DATS::Car" }));
 }
 
 #[tokio::test]
@@ -445,10 +457,24 @@ async fn associations__has_one_associations__test_association_2() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_build_association() {
-    if gap("deprecated-build") {
-        return;
-    }
-    unreachable!("known gap: deprecated-build");
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    let _ = car.assoc(Car::bulb).build_on(Bulb::new(), &tx).unwrap();
+    check("L1130", &reported(&drain(&uses), "Car", "bulb"));
+    let _ = car.assoc(Car::deprecated_bulb)
+        .build_on(Bulb::new(), &tx)
+        .unwrap();
+    check(
+        "L1134",
+        &deprecated(
+            &drain(&uses),
+            "Car",
+            "deprecated_bulb",
+            method("build_deprecated_bulb"),
+        ),
+    );
 }
 
 #[tokio::test]

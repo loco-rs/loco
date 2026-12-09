@@ -109,7 +109,6 @@ Total buildable: 58 slugs, 79 rows.
 | slug | rows | where | size | lane | why |
 |---|---|---|---|---|---|
 | `extension-override` | 2 | - | - | AH | extension cannot override inherent method; SPEC lists extensions as a closed gap |
-| `deprecated-build` | 2 | loco-orm/src/write/assoc.rs | M | AG | `build` has no handle to report to |
 | `association-extension-methods` | 1 | - | - | AH | extension blocks; SPEC closed gap |
 | `sqlite-bigint-declared-type` | 1 | loco-orm/src/migrate | S | SR | SPEC choice: declare SQLite integer keys as `integer`; changes every sqlite DDL trace |
 | `keyless-insert-returning` | 1 | loco-orm/src/write | S | AG | needs a closed SQL equivalence (protected sql-equivalences) or skip RETURNING |
