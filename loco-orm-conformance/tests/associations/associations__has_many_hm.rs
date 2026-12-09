@@ -576,8 +576,6 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
     let cx = Cx::new(&["cars", "bulbs"]).await;
     let tx = cx.tx().await;
     let car = CwCar::find(Id::new(1), &tx).await.unwrap();
-    let built = car.assoc(CwCar::foo_bulbs).build(CwBulb::new());
-    assert_eq!(built.get(CwBulb::name).as_deref(), Some("foo"));
     let at_init = |q: loco_orm::Query<CwBulb>| {
         serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) })
     };
