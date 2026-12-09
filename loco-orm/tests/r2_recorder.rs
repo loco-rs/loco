@@ -89,7 +89,7 @@ fn join_table_sql() {
     assert_eq!(
         plan(catalog, Dialect::Sqlite),
         [
-            r#"CREATE TABLE "catalog" ( "music_id" bigint NULL, "artist_id" bigint NULL )"#,
+            r#"CREATE TABLE "catalog" ( "music_id" integer NULL, "artist_id" integer NULL )"#,
             r#"CREATE INDEX "index_catalog_on_artist_id_and_music_id" ON "catalog" ("artist_id", "music_id")"#,
         ]
     );

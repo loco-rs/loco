@@ -14,6 +14,7 @@ use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
     UniqueSpec,
 };
+use crate::pg::PgKind;
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 
@@ -284,6 +285,44 @@ column_types! {
     json => ColType::Json;
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     xml => ColType::Xml;
+    /// PostgreSQL `int4range` (`PgRange<i32>`).
+    int4range => ColType::Pg(PgKind::Int4Range);
+    /// PostgreSQL `int8range` (`PgRange<i64>`).
+    int8range => ColType::Pg(PgKind::Int8Range);
+    /// PostgreSQL `numrange` (`PgRange<Decimal>`).
+    numrange => ColType::Pg(PgKind::NumRange);
+    /// PostgreSQL `daterange`.
+    daterange => ColType::Pg(PgKind::DateRange);
+    /// PostgreSQL `tsrange`.
+    tsrange => ColType::Pg(PgKind::TsRange);
+    /// PostgreSQL `tstzrange`.
+    tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `hstore` (needs the extension).
+    hstore => ColType::Pg(PgKind::Hstore);
+    /// PostgreSQL `point`.
+    point => ColType::Pg(PgKind::Point);
+    /// PostgreSQL `line`.
+    line => ColType::Pg(PgKind::Line);
+    /// PostgreSQL `lseg`.
+    lseg => ColType::Pg(PgKind::LSeg);
+    /// PostgreSQL `box`.
+    box_ => ColType::Pg(PgKind::Box);
+    /// PostgreSQL `path`.
+    path => ColType::Pg(PgKind::Path);
+    /// PostgreSQL `polygon`.
+    polygon => ColType::Pg(PgKind::Polygon);
+    /// PostgreSQL `circle`.
+    circle => ColType::Pg(PgKind::Circle);
+    /// PostgreSQL `money`.
+    money => ColType::Pg(PgKind::Money);
+    /// PostgreSQL `interval`.
+    interval => ColType::Pg(PgKind::Interval);
+    /// PostgreSQL `inet`.
+    inet => ColType::Pg(PgKind::Inet);
+    /// PostgreSQL `cidr`.
+    cidr => ColType::Pg(PgKind::Cidr);
+    /// PostgreSQL `macaddr`.
+    macaddr => ColType::Pg(PgKind::MacAddr);
 }
 
 impl ColumnBuilder {
@@ -440,6 +479,15 @@ impl ColumnBuilder {
     /// A stored generated column.
     pub fn generated(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.generated = Some(sql.into());
+        self.def.generated_virtual = false;
+        self
+    }
+
+    /// A virtual generated column, computed when read (SQLite). PostgreSQL 16 has only stored
+    /// generated columns, so the migration is an `Error` there.
+    pub fn generated_virtual(&mut self, sql: impl Into<String>) -> &mut Self {
+        self.def.generated = Some(sql.into());
+        self.def.generated_virtual = true;
         self
     }
 
@@ -2551,6 +2599,8 @@ pub struct ChangeColumnBuilder {
     table: String,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
+    using: Option<String>,
+    using_back: Option<String>,
 }
 
 impl ChangeColumnBuilder {
@@ -2561,7 +2611,24 @@ impl ChangeColumnBuilder {
             table: table.to_owned(),
             to,
             from: None,
+            using: None,
+            using_back: None,
         }
+    }
+
+    /// PostgreSQL: the `USING` expression that converts existing values (Rails
+    /// `change_column(.., using: ..)`), e.g. `CAST("somedate" AS timestamp)`. The default
+    /// is `"col"::<new type>`, which is also what Rails' `cast_as:` produces. Ignored on
+    /// SQLite, whose table rebuild copies values as they are.
+    pub fn using(&mut self, expr: &str) -> &mut Self {
+        self.using = Some(expr.to_owned());
+        self
+    }
+
+    /// `using` for the reverse direction (needs `.from(..)`).
+    pub fn using_back(&mut self, expr: &str) -> &mut Self {
+        self.using_back = Some(expr.to_owned());
+        self
     }
 
     /// The column as it was before, so the change can be reverted.
@@ -2591,6 +2658,7 @@ impl ChangeColumnBuilder {
                 vec![DdlOp::ChangeColumn {
                     table: self.table.clone(),
                     column: from,
+                    using: self.using_back.clone(),
                 }],
             )
         });
@@ -2604,6 +2672,7 @@ impl ChangeColumnBuilder {
             vec![DdlOp::ChangeColumn {
                 table: self.table.clone(),
                 column: to,
+                using: self.using.clone(),
             }],
             inverse,
         )
@@ -3516,6 +3585,12 @@ impl Schema {
         self.push(create_schema_op(name, if_not_exists, force, true));
     }
 
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
+    /// in the schema move with it.
+    pub fn rename_schema(&mut self, from: &str, to: &str) {
+        self.push(rename_schema_op(from, to));
+    }
+
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema(&mut self, name: &str) {
         self.push(schema_op(name, false));
@@ -3524,11 +3599,6 @@ impl Schema {
     /// `DROP SCHEMA IF EXISTS .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema_if_exists(&mut self, name: &str) {
         self.push(create_schema_op(name, true, false, false));
-    }
-
-    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL); the inverse renames back.
-    pub fn rename_schema(&mut self, from: &str, to: &str) {
-        self.push(rename_schema_op(from, to));
     }
 
     /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
@@ -3897,7 +3967,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_name(from, errors);
             check_name(to, errors);
         }
-        DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column } => {
+        DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column, .. } => {
             check_name(table, errors);
             check_ident(&column.name, errors);
         }

@@ -110,9 +110,14 @@ impl TableNames {
                 from,
                 to,
             },
-            DdlOp::ChangeColumn { table, column } => DdlOp::ChangeColumn {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                using,
+            } => DdlOp::ChangeColumn {
                 table: t(table),
                 column,
+                using,
             },
             DdlOp::ChangeNull {
                 table,

@@ -1,17 +1,15 @@
-error[E0308]: mismatched types
-  --> tests/ui/va_validator_wrong_signature.rs:4:1
+error[E0631]: type mismatch in function arguments
+  --> tests/ui/va_validator_wrong_signature.rs:4:40
    |
  4 | #[model(table = "va_notes", validate = check)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-----^^
+   | ---------------------------------------^^^^^--
    | |                                      |
-   | |                                      arguments to this function are incorrect
-   | expected `&String`, found `&Validator<'_, Note>`
-   |
-   = note: expected reference `&String`
-              found reference `&Validator<'_, Note>`
-note: function defined here
-  --> tests/ui/va_validator_wrong_signature.rs:10:4
-   |
+   | |                                      expected due to this
+   | required by a bound introduced by this call
+...
 10 | fn check(_: &String) {}
-   |    ^^^^^ ----------
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   | -------------------- found signature defined here
+   |
+   = note: expected function signature `for<'a, 'b> fn(&'a Validator<'b, Note>) -> _`
+              found function signature `fn(&String) -> _`
+   = note: required for `for<'a> fn(&'a String) {check}` to implement `loco_orm::validate::ModelValidator<Note>`

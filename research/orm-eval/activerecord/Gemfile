@@ -2,3 +2,4 @@ source "https://rubygems.org"
 # ext/rails is 8.2.0.alpha (unreleased); 8.1.4.1 is the newest published activerecord.
 gem "activerecord", "8.1.4.1"
 gem "sqlite3", "~> 2.1"
+gem "pg", "~> 1.5"

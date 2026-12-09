@@ -6,13 +6,20 @@ use std::pin::Pin;
 
 use chrono::TimeZone;
 use loco_orm::prelude::*;
-use loco_orm::raw::FromRow;
 use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::Primary;
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::r#gen::{digest, sha_hex};
+use crate::schema::{
+    Attachment, Author, Comment, CommentThread, Page, PageSubtree, PageVersion, Post, RankedPost,
+    Redirect, Tag, Tagging,
+};
+use loco_orm::expr::{coalesce_of, JsonPath, RawKey};
+use loco_orm::sql::{count, count_of, row_number, sum, Window};
+
+loco_orm::alias!(Child = Page as "children");
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -132,16 +139,16 @@ async fn s01(db: &Db) -> Value {
     let mut out = Vec::new();
     for input in inputs {
         let p = nfc(input);
-        let row = query::<(i64, String, String)>(
-            "SELECT id, path, title FROM pages WHERE site_id = ? AND path_digest = ? AND status = 'published'",
+        let row = Page::filter(
+            Page::site_id.eq(1i64)
+                & Page::path_digest.eq(digest(&p))
+                & Page::status.eq("published"),
         )
-        .bind(1i64)
-        .bind(digest(&p))
         .first(db)
         .await
         .unwrap();
         out.push(match row {
-            Some((id, path, title)) => page_json(id, &path, &title),
+            Some(p) => page_json(*p.id.get(), &p.path, &p.title),
             None => json!({"error": "not_found"}),
         });
     }
@@ -149,20 +156,14 @@ async fn s01(db: &Db) -> Value {
 }
 
 async fn breadcrumb(db: &Db, id: i64) -> Vec<Value> {
-    query::<(i64, String, String)>(
-        "WITH RECURSIVE anc(id, parent_id, path, title, depth) AS (
-           SELECT id, parent_id, path, title, depth FROM pages WHERE id = ?
-           UNION ALL
-           SELECT p.id, p.parent_id, p.path, p.title, p.depth FROM pages p JOIN anc a ON p.id = a.parent_id)
-         SELECT id, path, title FROM anc ORDER BY depth ASC, id ASC",
-    )
-    .bind(id)
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|(id, path, title)| page_json(id, &path, &title))
-    .collect()
+    Query::<Page>::ancestors_of(Page::id, Page::parent_id, Id::<Page>::new(id))
+        .order_by((Page::depth, Page::id))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| page_json(*p.id.get(), &p.path, &p.title))
+        .collect()
 }
 
 /// cms.02 breadcrumbs.
@@ -179,70 +180,56 @@ async fn s02(db: &Db) -> Value {
 
 /// cms.03 subtree.
 async fn s03(db: &Db) -> Value {
-    let page = query::<(i64, String)>("SELECT site_id, path FROM pages WHERE id = ?")
-        .bind(2i64)
-        .one(db)
-        .await
-        .unwrap();
-    let pattern = format!("{}/%", like_escape(&page.1));
-    let rows = query::<(String, i32, String)>(
-        "SELECT path, depth, status FROM pages WHERE site_id = ? AND path LIKE ? ESCAPE '\\' ORDER BY path, id",
+    let page = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let rows = Page::filter(
+        Page::site_id.eq(page.site_id) & Page::path.starts_with(format!("{}/", page.path)),
     )
-    .bind(page.0)
-    .bind(pattern)
+    .order_by((Page::path, Page::id))
     .all(db)
     .await
     .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(path, depth, status)| json!({"path": path, "depth": depth, "status": status}))
+            .map(|p| json!({"path": p.path, "depth": p.depth, "status": p.status}))
             .collect(),
     )
 }
 
 /// cms.04 navigation_tree: three queries, preloaded level by level.
 async fn s04(db: &Db) -> Value {
-    type Row = (i64, Option<i64>, String, String, String);
-    let nav = |m: &str| parse_json(m).get("nav") != Some(&Value::Bool(false));
-    let mut levels: Vec<Vec<Row>> = Vec::new();
-    let roots = query::<Row>(
-        "SELECT id, parent_id, title, path, metadata FROM pages
-         WHERE site_id = ? AND parent_id IS NULL AND status = 'published' ORDER BY position, id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
-    levels.push(roots.into_iter().filter(|r| nav(&r.4)).collect());
+    let nav = |p: &Page| p.metadata.0.get("nav") != Some(&Value::Bool(false));
+    let live = || Page::site_id.eq(1i64) & Page::status.eq("published");
+    let mut levels: Vec<Vec<Page>> = Vec::new();
+    let roots = Page::filter(live() & Page::parent_id.is_null())
+        .order_by((Page::position, Page::id))
+        .all(db)
+        .await
+        .unwrap();
+    levels.push(roots.into_iter().filter(nav).collect());
     for _ in 1..3 {
-        let ids: Vec<i64> = levels.last().unwrap().iter().map(|r| r.0).collect();
+        let ids: Vec<Id<Page>> = levels.last().unwrap().iter().map(|p| p.id).collect();
         if ids.is_empty() {
             levels.push(Vec::new());
             continue;
         }
-        let sql = format!(
-            "SELECT id, parent_id, title, path, metadata FROM pages
-             WHERE site_id = ? AND parent_id IN ({}) AND status = 'published' ORDER BY position, id",
-            in_list(ids.len())
-        );
-        let mut q = query::<Row>(&sql).bind(1i64);
-        for id in &ids {
-            q = q.bind(*id);
-        }
-        let rows = q.all(db).await.unwrap();
-        levels.push(rows.into_iter().filter(|r| nav(&r.4)).collect());
+        let rows = Page::filter(live() & Page::parent_id.in_list(ids))
+            .order_by((Page::position, Page::id))
+            .all(db)
+            .await
+            .unwrap();
+        levels.push(rows.into_iter().filter(nav).collect());
     }
-    fn build(levels: &[Vec<Row>], depth: usize, parent: Option<i64>) -> Vec<Value> {
+    fn build(levels: &[Vec<Page>], depth: usize, parent: Option<Id<Page>>) -> Vec<Value> {
         levels[depth]
             .iter()
-            .filter(|r| r.1 == parent)
-            .map(|r| {
+            .filter(|p| p.parent_id == parent)
+            .map(|p| {
                 let children = if depth + 1 < levels.len() {
-                    build(levels, depth + 1, Some(r.0))
+                    build(levels, depth + 1, Some(p.id))
                 } else {
                     Vec::new()
                 };
-                json!({"title": r.2, "path": r.3, "children": children})
+                json!({"title": p.title, "path": p.path, "children": children})
             })
             .collect()
     }
@@ -251,59 +238,57 @@ async fn s04(db: &Db) -> Value {
 
 /// cms.05 post_index_with_tags.
 async fn s05(db: &Db) -> Value {
-    let total =
-        query::<(i64,)>("SELECT COUNT(*) FROM posts WHERE site_id = ? AND status = 'published'")
-            .bind(1i64)
-            .one(db)
-            .await
-            .unwrap()
-            .0;
-    let posts = query::<(i64, String, String, Option<i64>, Option<Timestamp>)>(
-        "SELECT id, slug, title, author_id, published_at FROM posts
-         WHERE site_id = ? AND status = 'published' ORDER BY published_at DESC, id DESC LIMIT 10 OFFSET 0",
+    let live = || Post::site_id.eq(1i64) & Post::status.eq("published");
+    let total = Post::filter(live()).count(db).await.unwrap();
+    let posts = Post::filter(live())
+        .order_by((Post::published_at.desc(), Post::id.desc()))
+        .limit(10)
+        .offset(0)
+        .all(db)
+        .await
+        .unwrap();
+    let authors = Author::filter(
+        Author::id.in_list(
+            posts
+                .iter()
+                .filter_map(|p| p.author_id)
+                .map(Id::<Author>::new),
+        ),
     )
-    .bind(1i64)
     .all(db)
     .await
     .unwrap();
-    let ids: Vec<i64> = posts.iter().map(|p| p.0).collect();
-    let authors: Vec<i64> = posts.iter().filter_map(|p| p.3).collect();
-    let mut names: BTreeMap<i64, String> = BTreeMap::new();
-    if !authors.is_empty() {
-        let sql = format!(
-            "SELECT id, display_name FROM authors WHERE id IN ({})",
-            in_list(authors.len())
-        );
-        let mut q = query::<(i64, String)>(&sql);
-        for a in &authors {
-            q = q.bind(*a);
-        }
-        names.extend(q.all(db).await.unwrap());
-    }
+    let names: BTreeMap<i64, String> = authors
+        .into_iter()
+        .map(|a| (*a.id.get(), a.display_name))
+        .collect();
+    let links = Tagging::filter(
+        Tagging::taggable_type.eq("Post")
+            & Tagging::context.eq("tags")
+            & Tagging::taggable_id.in_list(posts.iter().map(|p| *p.id.get())),
+    )
+    .all(db)
+    .await
+    .unwrap();
+    let tag_rows = Tag::filter(Tag::id.in_list(links.iter().map(|l| Id::<Tag>::new(l.tag_id))))
+        .order_by((Tag::slug, Tag::id))
+        .all(db)
+        .await
+        .unwrap();
     let mut tags: BTreeMap<i64, Vec<String>> = BTreeMap::new();
-    if !ids.is_empty() {
-        let sql = format!(
-            "SELECT tg.taggable_id, t.slug FROM taggings tg JOIN tags t ON t.id = tg.tag_id
-             WHERE tg.taggable_type = 'Post' AND tg.context = 'tags' AND tg.taggable_id IN ({})
-             ORDER BY t.slug, t.id",
-            in_list(ids.len())
-        );
-        let mut q = query::<(i64, String)>(&sql);
-        for id in &ids {
-            q = q.bind(*id);
-        }
-        for (post, slug) in q.all(db).await.unwrap() {
-            tags.entry(post).or_default().push(slug);
+    for t in &tag_rows {
+        for l in links.iter().filter(|l| l.tag_id == *t.id.get()) {
+            tags.entry(l.taggable_id).or_default().push(t.slug.clone());
         }
     }
     let items: Vec<Value> = posts
         .into_iter()
-        .map(|(id, slug, title, author, published)| {
+        .map(|p| {
             json!({
-                "slug": slug, "title": title,
-                "author": author.and_then(|a| names.get(&a).cloned()),
-                "published_at": fmt_opt(published),
-                "tags": tags.get(&id).cloned().unwrap_or_default(),
+                "slug": p.slug, "title": p.title,
+                "author": p.author_id.and_then(|a| names.get(&a).cloned()),
+                "published_at": fmt_opt(p.published_at),
+                "tags": tags.get(p.id.get()).cloned().unwrap_or_default(),
             })
         })
         .collect();
@@ -312,189 +297,229 @@ async fn s05(db: &Db) -> Value {
 
 /// cms.06 comment_thread.
 async fn s06(db: &Db) -> Value {
-    let rows = query::<(i64, Option<i64>, String)>(
-        "SELECT id, parent_id, author_name FROM comments
-         WHERE commentable_type = 'Post' AND commentable_id = ? AND status = 1 ORDER BY created_at, id",
+    let rows = Comment::filter(
+        Comment::commentable_type.eq("Post")
+            & Comment::commentable_id.eq(1i64)
+            & Comment::status.eq(1i16),
     )
-    .bind(1i64)
+    .order_by((Comment::created_at, Comment::id))
     .all(db)
     .await
     .unwrap();
-    fn build(rows: &[(i64, Option<i64>, String)], parent: Option<i64>) -> Vec<Value> {
+    fn build(rows: &[Comment], parent: Option<Id<Comment>>) -> Vec<Value> {
         rows.iter()
-            .filter(|r| r.1 == parent)
-            .map(|r| json!({"id": r.0, "author_name": r.2, "replies": build(rows, Some(r.0))}))
+            .filter(|c| c.parent_id == parent)
+            .map(|c| {
+                json!({"id": *c.id.get(), "author_name": c.author_name, "replies": build(rows, Some(c.id))})
+            })
             .collect()
     }
     Value::Array(build(&rows, None))
 }
 
-/// cms.07 tagged_items: one query per taggable type.
-async fn s07(db: &Db) -> Value {
-    let tag = query::<(i64,)>("SELECT id FROM tags WHERE site_id = ? AND slug = ?")
-        .bind(1i64)
-        .bind("rust".to_string())
-        .one(db)
+async fn tagged_ids<M: 'static>(db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
+    Tagging::filter(Tagging::tag_id.eq(tag) & Tagging::taggable_type.eq(ty))
+        .select(Tagging::taggable_id)
+        .all(db)
         .await
         .unwrap()
-        .0;
+        .into_iter()
+        .map(Id::new)
+        .collect()
+}
+
+/// cms.07 tagged_items: one query per taggable type.
+async fn s07(db: &Db) -> Value {
+    let tag = Tag::filter(Tag::site_id.eq(1i64) & Tag::slug.eq("rust"))
+        .one(db)
+        .await
+        .unwrap();
+    let tag_id = *tag.id.get();
     let mut out = BTreeMap::new();
-    for (ty, sql, key) in [
-        ("Post", "SELECT slug FROM posts WHERE id IN (SELECT taggable_id FROM taggings WHERE tag_id = ? AND taggable_type = 'Post') ORDER BY id", "posts"),
-        ("Page", "SELECT path FROM pages WHERE id IN (SELECT taggable_id FROM taggings WHERE tag_id = ? AND taggable_type = 'Page') ORDER BY id", "pages"),
-        ("Attachment", "SELECT filename FROM attachments WHERE id IN (SELECT taggable_id FROM taggings WHERE tag_id = ? AND taggable_type = 'Attachment') ORDER BY id", "attachments"),
-    ] {
-        let _ = ty;
-        let rows = query::<(String,)>(sql).bind(tag).all(db).await.unwrap();
-        out.insert(key, rows.into_iter().map(|r| r.0).collect::<Vec<_>>());
-    }
+    out.insert(
+        "posts",
+        Post::filter(Post::id.in_list(tagged_ids(db, tag_id, "Post").await))
+            .order_by(Post::id)
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| p.slug)
+            .collect::<Vec<_>>(),
+    );
+    out.insert(
+        "pages",
+        Page::filter(Page::id.in_list(tagged_ids(db, tag_id, "Page").await))
+            .order_by(Page::id)
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| p.path)
+            .collect(),
+    );
+    out.insert(
+        "attachments",
+        Attachment::filter(Attachment::id.in_list(tagged_ids(db, tag_id, "Attachment").await))
+            .order_by(Attachment::id)
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|a| a.filename)
+            .collect(),
+    );
     json!(out)
 }
 
 /// cms.08 tag_cloud.
 async fn s08(db: &Db) -> Value {
-    let rows = query::<(String, i32)>(
-        "SELECT slug, taggings_count FROM tags WHERE site_id = ? AND taggings_count > 0
-         ORDER BY taggings_count DESC, slug, id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Tag::filter(Tag::site_id.eq(1i64) & Tag::taggings_count.gt(0))
+        .order_by((Tag::taggings_count.desc(), Tag::slug, Tag::id))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(s, c)| json!({"slug": s, "count": c}))
+            .map(|t| json!({"slug": t.slug, "count": t.taggings_count}))
             .collect(),
     )
 }
 
 /// cms.09 featured_posts_json (SQLite JSON form).
 async fn s09(db: &Db) -> Value {
-    let rows = query::<(String,)>(
-        "SELECT slug FROM posts WHERE site_id = ? AND json_extract(metadata, '$.featured') = 1 ORDER BY id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| Value::String(r.0)).collect())
+    let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|p| Value::String(p.slug)).collect())
 }
 
 /// cms.10 json_null_vs_sql_null.
 async fn s10(db: &Db) -> Value {
-    let (sql_null, json_null, other) = query::<(i64, i64, i64)>(
-        "SELECT COALESCE(SUM(metadata IS NULL), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) = 'null'), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) <> 'null'), 0)
-         FROM posts",
-    )
-    .one(db)
-    .await
-    .unwrap();
+    let posts = Post::all(db).await.unwrap();
+    let sql_null = posts.iter().filter(|p| p.metadata.is_none()).count();
+    let json_null = posts
+        .iter()
+        .filter(|p| matches!(&p.metadata, Some(loco_orm::Json(serde_json::Value::Null))))
+        .count();
+    let other = posts.len() - sql_null - json_null;
     json!({"sql_null": sql_null, "json_null": json_null, "other": other})
 }
 
 /// cms.11 series_lookup_json.
 async fn s11(db: &Db) -> Value {
-    let rows = query::<(String, i64)>(
-        "SELECT slug, json_extract(metadata, '$.series.part') FROM posts
-         WHERE json_extract(metadata, '$.series.name') = ? ORDER BY id",
-    )
-    .bind("Counters".to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(s, p)| json!({"slug": s, "part": p}))
+            .map(|p| {
+                let part = p
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.0["series"]["part"].as_i64());
+                json!({"slug": p.slug, "part": part})
+            })
             .collect(),
     )
 }
 
 /// cms.12 version_history_digest.
 async fn s12(db: &Db) -> Value {
-    let rows = query::<(i32, String, String)>(
-        "SELECT version_number, title, body FROM page_versions WHERE page_id = ? ORDER BY version_number",
-    )
-    .bind(12i64)
-    .all(db)
-    .await
-    .unwrap();
+    let rows = PageVersion::filter(PageVersion::page_id.eq(12i64))
+        .order_by(PageVersion::version_number)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(n, t, b)| json!({"version_number": n, "title": t, "body": text_digest(&b)}))
+            .map(|v| json!({"version_number": v.version_number, "title": v.title, "body": text_digest(&v.body)}))
             .collect(),
     )
 }
 
-/// cms.13 moderation_queue.
+/// cms.13 moderation_queue: the polymorphic join is two typed LEFT JOINs, each guarded by the type column.
 async fn s13(db: &Db) -> Value {
-    let rows = query::<(i64, String, String, String)>(
-        "SELECT c.id, c.commentable_type, COALESCE(p.title, pg.title), c.author_name FROM comments c
-         LEFT JOIN posts p ON c.commentable_type = 'Post' AND p.id = c.commentable_id AND p.site_id = ?
-         LEFT JOIN pages pg ON c.commentable_type = 'Page' AND pg.id = c.commentable_id AND pg.site_id = ?
-         WHERE c.status = 0 AND (p.id IS NOT NULL OR pg.id IS NOT NULL)
-         ORDER BY c.created_at, c.id LIMIT 20",
-    )
-    .bind(1i64)
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Comment::filter(Comment::status.eq(0i16))
+        .left_join_on::<Post, _, _>(
+            Comment::commentable_type.eq("Post")
+                & Post::id.raw().eq(Comment::commentable_id)
+                & Post::site_id.eq(1i64),
+        )
+        .left_join_on::<Page, _, _>(
+            Comment::commentable_type.eq("Page")
+                & Page::id.raw().eq(Comment::commentable_id)
+                & Page::site_id.eq(1i64),
+        )
+        .filter(Post::id.is_not_null() | Page::id.is_not_null())
+        .order_by((Comment::created_at, Comment::id))
+        .limit(20)
+        .select((
+            Comment::id,
+            Comment::commentable_type,
+            coalesce_of(Post::title, Page::title),
+            Comment::author_name,
+        ))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(id, on, title, name)| json!({"id": id, "on": on, "title": title, "author_name": name}))
+            .map(|(id, on, title, name)| json!({"id": *id.get(), "on": on, "title": title, "author_name": name}))
             .collect(),
     )
 }
 
 /// cms.14 attachment_search_like.
 async fn s14(db: &Db) -> Value {
-    let pattern = format!("%{}%", like_escape("100%_"));
-    let rows = query::<(String,)>(
-        "SELECT filename FROM attachments WHERE site_id = ? AND filename LIKE ? ESCAPE '\\' ORDER BY id",
+    let rows =
+        Attachment::filter(Attachment::site_id.eq(1i64) & Attachment::filename.contains("100%_"))
+            .order_by(Attachment::id)
+            .all(db)
+            .await
+            .unwrap();
+    Value::Array(
+        rows.into_iter()
+            .map(|a| Value::String(a.filename))
+            .collect(),
     )
-    .bind(1i64)
-    .bind(pattern)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| Value::String(r.0)).collect())
 }
 
 /// cms.15 attachment_blobs.
 async fn s15(db: &Db) -> Value {
-    let rows = query::<(i64, Option<Vec<u8>>)>(
-        "SELECT id, thumbnail FROM attachments WHERE id IN (1, 2, 3, 4, 5) ORDER BY id",
-    )
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Attachment::filter(Attachment::id.in_list([1i64, 2, 3, 4, 5].map(Id::new)))
+        .order_by(Attachment::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(id, t)| json!({"id": id, "thumbnail": t.map(|b| hex(&b))}))
+            .map(|a| json!({"id": *a.id.get(), "thumbnail": a.thumbnail.map(|b| hex(&b))}))
             .collect(),
     )
 }
 
 /// cms.16 orphan_attachment_bytes.
 async fn s16(db: &Db) -> Value {
-    let by_site = query::<(i64, i64, i64)>(
-        "SELECT site_id, COUNT(*), COALESCE(SUM(byte_size), 0) FROM attachments
-         WHERE attachable_type IS NULL GROUP BY site_id ORDER BY site_id",
-    )
-    .all(db)
-    .await
-    .unwrap();
-    let total = query::<(i64,)>(
-        "SELECT COALESCE(SUM(byte_size), 0) FROM attachments WHERE attachable_type IS NULL",
-    )
-    .one(db)
-    .await
-    .unwrap()
-    .0;
+    let orphans = || Attachment::filter(Attachment::attachable_type.is_null());
+    let by_site = orphans()
+        .order_by(Attachment::site_id)
+        .group_by(Attachment::site_id)
+        .select((Attachment::site_id, count(), sum(Attachment::byte_size)))
+        .all(db)
+        .await
+        .unwrap();
+    let total = orphans()
+        .sum(Attachment::byte_size, db)
+        .await
+        .unwrap()
+        .unwrap_or(0);
     json!({
-        "by_site": by_site.into_iter().map(|(s, c, b)| json!({"site_id": s, "count": c, "bytes": b})).collect::<Vec<_>>(),
+        "by_site": by_site.into_iter().map(|(s, c, b)| json!({"site_id": s, "count": c, "bytes": b.unwrap_or(0)})).collect::<Vec<_>>(),
         "total_bytes": total,
     })
 }
@@ -508,22 +533,20 @@ async fn s17(db: &Db) -> Value {
         let mut codes: Vec<i64> = Vec::new();
         let mut result = None;
         while codes.len() < 5 {
-            let hit = query::<(String, i64)>(
-                "SELECT to_path, status_code FROM redirects WHERE site_id = ? AND from_path_digest = ?",
+            let hit = Redirect::filter(
+                Redirect::site_id.eq(1i64) & Redirect::from_path_digest.eq(digest(&path)),
             )
-            .bind(1i64)
-            .bind(digest(&path))
             .first(db)
             .await
             .unwrap();
-            let Some((to, code)) = hit else {
+            let Some(hit) = hit else {
                 if codes.is_empty() {
                     result = Some(json!({"error": "not_found"}));
                 }
                 break;
             };
-            codes.push(code);
-            path = nfc(&to);
+            codes.push(i64::from(hit.status_code));
+            path = nfc(&hit.to_path);
             if !seen.insert(path.clone()) {
                 result = Some(json!({"error": "conflict"}));
                 break;
@@ -540,48 +563,65 @@ async fn s17(db: &Db) -> Value {
 
 /// cms.18 top_posts_per_author.
 async fn s18(db: &Db) -> Value {
-    let rows = query::<(i64, String, i64, i64)>(
-        "SELECT author_id, slug, view_count, rn FROM (
-           SELECT author_id, slug, view_count, id,
-                  ROW_NUMBER() OVER (PARTITION BY author_id ORDER BY view_count DESC, id) AS rn
-           FROM posts WHERE site_id = ? AND status = 'published' AND author_id IS NOT NULL)
-         WHERE rn <= 2 ORDER BY author_id, rn",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
+    let ranked = Query::<RankedPost>::cte(
+        Post::filter(
+            Post::site_id.eq(1i64) & Post::status.eq("published") & Post::author_id.is_not_null(),
+        )
+        .select((
+            Post::id,
+            Post::author_id,
+            Post::slug,
+            Post::view_count,
+            row_number().over(
+                Window::new()
+                    .partition_by(Post::author_id)
+                    .order_by((Post::view_count.desc(), Post::id)),
+            ),
+        )),
+    );
+    let rows = ranked
+        .filter(RankedPost::rn.le(2i64))
+        .order_by((RankedPost::author_id, RankedPost::rn))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(a, s, v, r)| json!({"author_id": a, "slug": s, "view_count": v, "rank": r}))
+            .map(|r| json!({"author_id": r.author_id.unwrap_or_default(), "slug": r.slug, "view_count": r.view_count, "rank": r.rn}))
             .collect(),
     )
 }
 
 /// cms.19 due_for_publishing.
 async fn s19(db: &Db) -> Value {
-    let mut out = BTreeMap::new();
-    for (key, sql) in [
-        ("pages", "SELECT id FROM pages WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at, id"),
-        ("posts", "SELECT id FROM posts WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at, id"),
-    ] {
-        let rows = query::<(i64,)>(sql).bind(now()).all(db).await.unwrap();
-        out.insert(key, rows.into_iter().map(|r| r.0).collect::<Vec<_>>());
-    }
-    json!(out)
+    let pages = Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
+        .order_by((Page::publish_at, Page::id))
+        .all(db)
+        .await
+        .unwrap();
+    let posts = Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
+        .order_by((Post::publish_at, Post::id))
+        .all(db)
+        .await
+        .unwrap();
+    json!({
+        "pages": pages.iter().map(|p| *p.id.get()).collect::<Vec<_>>(),
+        "posts": posts.iter().map(|p| *p.id.get()).collect::<Vec<_>>(),
+    })
 }
 
 /// cms.20 page_children_counts.
 async fn s20(db: &Db) -> Value {
-    let rows = query::<(String, i64)>(
-        "SELECT p.path, COUNT(c.id) AS children FROM pages p LEFT JOIN pages c ON c.parent_id = p.id
-         WHERE p.site_id = ? GROUP BY p.id, p.path HAVING COUNT(c.id) > 0
-         ORDER BY children DESC, p.path, p.id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
+    let children = count_of(Child::col(Page::id));
+    let rows = Page::filter(Page::site_id.eq(1i64))
+        .left_join_as::<Child, _, _>(Child::col(Page::parent_id).eq(Page::id))
+        .order_by((children.clone().desc(), Page::path, Page::id))
+        .group_by((Page::id, Page::path))
+        .having(children.clone().gt(0i64))
+        .select((Page::path, children))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(p, c)| json!({"path": p, "children": c}))
@@ -623,69 +663,53 @@ async fn create_page(
     let slug = nfc(slug);
     let (path, depth) = match parent {
         Some(pid) => {
-            let (pp, pd) = query::<(String, i64)>("SELECT path, depth FROM pages WHERE id = ?")
-                .bind(pid)
-                .one(tx)
-                .await?;
-            (format!("{pp}/{slug}"), pd + 1)
+            let up = Page::find(Id::<Page>::new(pid), tx).await?;
+            (format!("{}/{slug}", up.path), up.depth + 1)
         }
         None => (format!("/{slug}"), 0),
     };
-    let (maxpos,) = match parent {
-        Some(pid) => query::<(Option<i64>,)>(
-            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id = ?",
-        )
-        .bind(site)
-        .bind(pid),
-        None => query::<(Option<i64>,)>(
-            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id IS NULL",
-        )
-        .bind(site),
-    }
-    .one(tx)
-    .await?;
-    let position = maxpos.unwrap_or(0) + 1;
-    let (page_id,) = bind_opt(query::<(i64,)>(
-        "INSERT INTO pages (site_id, parent_id, slug, path, path_digest, depth, position, title, status, author_id,
-                            template, metadata, lock_version, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,'draft',?,'default','{}',0,?,?) RETURNING id",
-    )
-    .bind(site), parent)
-    .bind(slug.clone())
-    .bind(path.clone())
-    .bind(digest(&path))
-    .bind(depth)
-    .bind(position)
-    .bind(title.to_string())
-    .bind(author)
-    .bind(now())
-    .bind(now())
-    .one(tx)
-    .await?;
-    let (vid,) = query::<(i64,)>(
-        "INSERT INTO page_versions (page_id, version_number, title, body, body_format, author_id, change_note, created_at)
-         VALUES (?,1,?,?,'markdown',?,NULL,?) RETURNING id",
-    )
-    .bind(page_id)
-    .bind(title.to_string())
-    .bind(body.to_string())
-    .bind(author)
-    .bind(now())
-    .one(tx)
-    .await?;
-    execute("UPDATE pages SET current_version_id = ? WHERE id = ?")
-        .bind(vid)
-        .bind(page_id)
-        .run(tx)
+    let siblings = match parent {
+        Some(pid) => {
+            Page::filter(Page::site_id.eq(site) & Page::parent_id.eq(Id::<Page>::new(pid)))
+        }
+        None => Page::filter(Page::site_id.eq(site) & Page::parent_id.is_null()),
+    };
+    let position = siblings.maximum(Page::position, tx).await?.unwrap_or(0) + 1;
+    let page = Page::new()
+        .site_id(site)
+        .parent_id(parent.map(Id::<Page>::new))
+        .slug(slug)
+        .path(path.clone())
+        .path_digest(digest(&path))
+        .depth(depth)
+        .position(position)
+        .title(title)
+        .status("draft")
+        .author_id(Some(author))
+        .template("default")
+        .metadata(loco_orm::Json(json!({})))
+        .create(tx)
         .await?;
-    Ok((page_id, path, depth, position, vid))
-}
-
-fn bind_opt<T: FromRow>(q: RawQuery<T>, v: Option<i64>) -> RawQuery<T> {
-    match v {
-        Some(v) => q.bind(v),
-        None => q.bind_null::<i64>(),
-    }
+    let version = PageVersion::new()
+        .page_id(*page.id.get())
+        .version_number(1)
+        .title(title)
+        .body(body)
+        .body_format("markdown")
+        .author_id(Some(author))
+        .change_note(None)
+        .create(tx)
+        .await?;
+    let vid = *version.id.get();
+    let page_id = *page.id.get();
+    // Rails `update_columns`: no lock bump.
+    Page::filter(Page::id.eq(page.id))
+        .change()
+        .current_version_id(Some(vid))
+        .keep_version()
+        .update_all(tx)
+        .await?;
+    Ok((page_id, path, i64::from(depth), i64::from(position), vid))
 }
 
 async fn create_page_unit(db: &Db, parent: Option<i64>, slug: &str) -> Value {
@@ -714,67 +738,49 @@ async fn s23(db: &Db) -> Value {
     create_page_unit(db, None, "home").await
 }
 
-/// Edit a page loaded at `loaded` lock_version: new version, optimistic UPDATE (cms.24/25).
-async fn edit_page(db: &Db, page: i64, loaded: i64, title: &str, body: &str, author: i64) -> Value {
+/// Edit a page loaded earlier: new version, then the optimistic update (cms.24/25).
+async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (n,) = query::<(i64,)>("SELECT MAX(version_number) FROM page_versions WHERE page_id = ?")
-                .bind(page)
-                .one(tx)
+            let pid = *page.id.get();
+            let n = PageVersion::filter(PageVersion::page_id.eq(pid))
+                .maximum(PageVersion::version_number, tx)
+                .await?
+                .unwrap_or(0);
+            let v = PageVersion::new()
+                .page_id(pid)
+                .version_number(n + 1)
+                .title(title)
+                .body(body)
+                .body_format("markdown")
+                .author_id(Some(author))
+                .change_note(None)
+                .create(tx)
                 .await?;
-            let (vid,) = query::<(i64,)>(
-                "INSERT INTO page_versions (page_id, version_number, title, body, body_format, author_id, change_note, created_at)
-                 VALUES (?,?,?,?,'markdown',?,NULL,?) RETURNING id",
-            )
-            .bind(page)
-            .bind(n + 1)
-            .bind(title.to_string())
-            .bind(body.to_string())
-            .bind(author)
-            .bind(now())
-            .one(tx)
-            .await?;
-            let rows = execute(
-                "UPDATE pages SET title = ?, current_version_id = ?, lock_version = lock_version + 1, updated_at = ?
-                 WHERE id = ? AND lock_version = ?",
-            )
-            .bind(title.to_string())
-            .bind(vid)
-            .bind(now())
-            .bind(page)
-            .bind(loaded)
-            .run(tx)
-            .await?;
-            if rows == 0 {
-                return Err(E::App("stale"));
-            }
-            Ok(json!({"version_number": n + 1, "lock_version": loaded + 1}))
+            let page = page
+                .change()
+                .title(title)
+                .current_version_id(Some(*v.id.get()))
+                .update(tx)
+                .await?;
+            Ok(json!({"version_number": n + 1, "lock_version": page.lock_version}))
         })
         .await;
     r.unwrap_or_else(eval)
 }
 
-async fn loaded_lock(db: &Db, page: i64) -> i64 {
-    query::<(i64,)>("SELECT lock_version FROM pages WHERE id = ?")
-        .bind(page)
-        .one(db)
-        .await
-        .unwrap()
-        .0
-}
-
 /// cms.24 edit_page_new_version.
 async fn s24(db: &Db) -> Value {
-    let l = loaded_lock(db, 2).await;
-    edit_page(db, 2, l, "About us", "About us, rewritten.\n", 1).await
+    let page = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    edit_page(db, page, "About us", "About us, rewritten.\n", 1).await
 }
 
 /// cms.25 edit_page_stale.
 async fn s25(db: &Db) -> Value {
-    let a_lock = loaded_lock(db, 2).await;
-    let b_lock = loaded_lock(db, 2).await;
-    let a = edit_page(db, 2, a_lock, "About us", "About us, rewritten.\n", 1).await;
-    let b = edit_page(db, 2, b_lock, "About B", "About B.\n", 1).await;
+    let a = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let b = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let a = edit_page(db, a, "About us", "About us, rewritten.\n", 1).await;
+    let b = edit_page(db, b, "About B", "About B.\n", 1).await;
     json!({"a": a, "b": b})
 }
 
@@ -785,11 +791,6 @@ struct Moved {
     depth: i64,
 }
 
-const SUBTREE: &str = "WITH RECURSIVE t(id, path, depth) AS (
-    SELECT id, path, depth FROM pages WHERE id = ?
-    UNION ALL SELECT p.id, p.path, p.depth FROM pages p JOIN t ON p.parent_id = t.id)
-  SELECT id, path, depth FROM t ORDER BY depth, id";
-
 /// Re-parent and/or rename a page and rewrite path, digest and depth of its whole subtree
 /// in the application (cms.26/43).
 async fn relocate(
@@ -799,89 +800,73 @@ async fn relocate(
     new_slug: Option<&str>,
     new_position: Option<i64>,
 ) -> Result<Vec<Moved>, E> {
-    let tree = query::<(i64, String, i64)>(SUBTREE)
-        .bind(root)
-        .all(tx)
-        .await?;
-    let (_, old_root, old_depth) = tree[0].clone();
-    let (cur_parent, cur_slug) =
-        query::<(Option<i64>, String)>("SELECT parent_id, slug FROM pages WHERE id = ?")
-            .bind(root)
-            .one(tx)
-            .await?;
-    let parent = new_parent.or(cur_parent);
+    let root_id = Id::<Page>::new(root);
+    let tree = Query::<PageSubtree>::recursive_cte(
+        Page::filter(Page::id.eq(root_id)).select((Page::id, Page::path, Page::depth)),
+        |t| {
+            t.join_on::<Page, _, _>(Page::parent_id.eq(PageSubtree::id))
+                .select((Page::id, Page::path, Page::depth))
+        },
+    )
+    .order_by((PageSubtree::depth, PageSubtree::id))
+    .all(tx)
+    .await?;
+    let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
+    let page = Page::find(root_id, tx).await?;
+    let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
     if let Some(np) = new_parent {
-        if tree.iter().any(|(id, _, _)| *id == np) {
+        if tree.iter().any(|t| *t.id.get() == np) {
             return Err(E::App("conflict"));
         }
     }
-    let slug = nfc(new_slug.unwrap_or(&cur_slug));
+    let slug = nfc(new_slug.unwrap_or(&page.slug));
     let (new_root, new_depth) = match parent {
         Some(pid) => {
-            let (pp, pd) = query::<(String, i64)>("SELECT path, depth FROM pages WHERE id = ?")
-                .bind(pid)
-                .one(tx)
-                .await?;
-            (format!("{pp}/{slug}"), pd + 1)
+            let up = Page::find(pid, tx).await?;
+            (format!("{}/{slug}", up.path), up.depth + 1)
         }
         None => (format!("/{slug}"), 0),
     };
     let mut moved = Vec::new();
-    for (id, path, depth) in &tree {
-        let new = format!("{new_root}{}", &path[old_root.len()..]);
-        let d = depth - old_depth + new_depth;
-        if *id == root {
-            let q = execute(
-                "UPDATE pages SET parent_id = ?, slug = ?, position = COALESCE(?, position), path = ?, path_digest = ?, depth = ?, updated_at = ?, lock_version = lock_version + 1 WHERE id = ?",
-            );
-            let q = match parent {
-                Some(p) => q.bind(p),
-                None => q.bind_null::<i64>(),
-            }
-            .bind(slug.clone());
-            let q = match new_position {
-                Some(p) => q.bind(p),
-                None => q.bind_null::<i64>(),
-            };
-            q.bind(new.clone())
-                .bind(digest(&new))
-                .bind(d)
-                .bind(now())
-                .bind(*id)
-                .run(tx)
+    for t in &tree {
+        let new = format!("{new_root}{}", &t.path[old_root.len()..]);
+        let d = t.depth - old_depth + new_depth;
+        let changes = Page::filter(Page::id.eq(t.id))
+            .change()
+            .path(new.clone())
+            .path_digest(digest(&new))
+            .depth(d);
+        if t.id == root_id {
+            changes
+                .parent_id(parent)
+                .slug(slug.clone())
+                .position(new_position.map_or(page.position, |p| p as i32))
+                .update_all(tx)
                 .await?;
         } else {
-            execute("UPDATE pages SET path = ?, path_digest = ?, depth = ?, updated_at = ?, lock_version = lock_version + 1 WHERE id = ?")
-                .bind(new.clone())
-                .bind(digest(&new))
-                .bind(d)
-                .bind(now())
-                .bind(*id)
-                .run(tx)
-                .await?;
+            changes.update_all(tx).await?;
         }
         moved.push(Moved {
-            id: *id,
-            old: path.clone(),
+            id: *t.id.get(),
+            old: t.path.clone(),
             new,
-            depth: d,
+            depth: i64::from(d),
         });
     }
     Ok(moved)
 }
 
 async fn add_redirect(tx: &Transaction<'_>, from: &str, to: &str) -> Result<(), E> {
-    execute(
-        "INSERT INTO redirects (site_id, from_path, from_path_digest, to_path, status_code, hits, last_hit_at, created_at, updated_at)
-         VALUES (1,?,?,?,301,0,NULL,?,?)",
-    )
-    .bind(from.to_string())
-    .bind(digest(from))
-    .bind(to.to_string())
-    .bind(now())
-    .bind(now())
-    .run(tx)
-    .await?;
+    Redirect::new()
+        .site_id(1)
+        .from_path(from)
+        .from_path_digest(digest(from))
+        .to_path(to)
+        .status_code(301)
+        .hits(0)
+        .last_hit_at(None)
+        .create(tx)
+        .await?;
     Ok(())
 }
 
@@ -917,9 +902,8 @@ async fn s27(db: &Db) -> Value {
 
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
-    match execute("DELETE FROM pages WHERE id = ?")
-        .bind(2i64)
-        .run(db)
+    match Page::filter(Page::id.eq(Id::<Page>::new(2)))
+        .delete_all(db)
         .await
     {
         Ok(_) => json!({"deleted": true}),
@@ -931,31 +915,40 @@ async fn s28(db: &Db) -> Value {
 async fn s29(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let count = async |sql: &str| -> Result<i64, E> {
-                Ok(query::<(i64,)>(sql).bind(4i64).one(tx).await?.0)
-            };
-            let taggings = count("SELECT COUNT(*) FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").await?;
-            let comments = count("SELECT COUNT(*) FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").await?;
-            let attachments = count("SELECT COUNT(*) FROM attachments WHERE attachable_type = 'Page' AND attachable_id = ?").await?;
-            let versions = count("SELECT COUNT(*) FROM page_versions WHERE page_id = ?").await?;
-            let tags = query::<(i64,)>(
-                "SELECT tag_id FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ? ORDER BY id",
-            )
-            .bind(4i64)
-            .all(tx)
-            .await?;
-            for (t,) in tags {
-                execute("UPDATE tags SET taggings_count = taggings_count - 1 WHERE id = ?").bind(t).run(tx).await?;
+            let taggings =
+                Tagging::filter(Tagging::taggable_type.eq("Page") & Tagging::taggable_id.eq(4));
+            let comments = Comment::filter(
+                Comment::commentable_type.eq("Page") & Comment::commentable_id.eq(4),
+            );
+            let attachments = Attachment::filter(
+                Attachment::attachable_type.eq("Page") & Attachment::attachable_id.eq(4),
+            );
+            let out = json!({
+                "taggings": taggings.clone().count(tx).await?,
+                "comments": comments.clone().count(tx).await?,
+                "attachments_detached": attachments.clone().count(tx).await?,
+                "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count(tx).await?,
+            });
+            let tags = taggings.clone().order_by(Tagging::id).all(tx).await?;
+            for t in tags {
+                Tag::counters([Id::<Tag>::new(t.tag_id)])
+                    .add(Tag::taggings_count, -1)
+                    .update(tx)
+                    .await?;
             }
-            execute("DELETE FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").bind(4i64).run(tx).await?;
-            execute("DELETE FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").bind(4i64).run(tx).await?;
-            execute("UPDATE attachments SET attachable_type = NULL, attachable_id = NULL, updated_at = ? WHERE attachable_type = 'Page' AND attachable_id = ?")
-                .bind(now())
-                .bind(4i64)
-                .run(tx)
+            taggings.delete_all(tx).await?;
+            comments.delete_all(tx).await?;
+            attachments
+                .change()
+                .attachable_type(None::<String>)
+                .attachable_id(None::<i64>)
+                .updated_at(now())
+                .update_all(tx)
                 .await?;
-            execute("DELETE FROM pages WHERE id = ?").bind(4i64).run(tx).await?;
-            Ok(json!({"taggings": taggings, "comments": comments, "attachments_detached": attachments, "versions": versions}))
+            Page::filter(Page::id.eq(Id::<Page>::new(4)))
+                .delete_all(tx)
+                .await?;
+            Ok(out)
         })
         .await;
     r.unwrap_or_else(eval)
@@ -964,23 +957,43 @@ async fn s29(db: &Db) -> Value {
 /// One publish pass over due pages and posts (cms.30/31).
 async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
     db.transaction(async |tx| {
-        let mut out = Vec::new();
-        for table in ["pages", "posts"] {
-            let sel = format!("SELECT id FROM {table} WHERE status = 'scheduled' AND publish_at <= ? ORDER BY id");
-            let ids: Vec<i64> = query::<(i64,)>(&sel).bind(now()).all(tx).await?.into_iter().map(|r| r.0).collect();
-            for id in &ids {
-                execute(&format!(
-                    "UPDATE {table} SET status = 'published', published_at = publish_at, publish_at = NULL, updated_at = ? WHERE id = ?"
-                ))
-                .bind(now())
-                .bind(*id)
-                .run(tx)
+        let pages: Vec<i64> =
+            Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
+                .order_by(Page::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &pages {
+            Page::filter(Page::id.eq(Id::<Page>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Page::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .keep_version()
+                .update_all(tx)
                 .await?;
-            }
-            out.push(ids);
         }
-        let posts = out.pop().unwrap();
-        let pages = out.pop().unwrap();
+        let posts: Vec<i64> =
+            Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
+                .order_by(Post::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &posts {
+            Post::filter(Post::id.eq(Id::<Post>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Post::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
+        }
         Ok::<_, E>((pages, posts))
     })
     .await
@@ -1001,11 +1014,11 @@ async fn s43(db: &Db) -> Value {
             let moved = relocate(tx, 2, None, Some("about-us"), None).await?;
             let mut repointed = 0u64;
             for m in &moved {
-                repointed += execute("UPDATE redirects SET to_path = ?, updated_at = ? WHERE to_path = ?")
-                    .bind(m.new.clone())
-                    .bind(now())
-                    .bind(m.old.clone())
-                    .run(tx)
+                repointed += Redirect::filter(Redirect::to_path.eq(m.old.clone()))
+                    .change()
+                    .to_path(m.new.clone())
+                    .updated_at(now())
+                    .update_all(tx)
                     .await?;
             }
             for m in &moved {
@@ -1036,19 +1049,20 @@ async fn s32(db: &Db) -> Value {
                 .unwrap(),
         }
         .with_timezone(&Utc);
-        let r = execute(
-            "UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3",
-        )
-        .bind(utc)
-        .bind(now())
-        .run(db)
-        .await;
+        let r = Post::filter(Post::id.eq(Id::<Post>::new(3)))
+            .change()
+            .status("scheduled")
+            .publish_at(Some(utc))
+            .updated_at(now())
+            .update_all(db)
+            .await;
         if let Err(e) = r {
             return err(&e);
         }
-        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3")
-            .one(db)
+        let p = Post::find(Id::<Post>::new(3), db)
             .await
+            .unwrap()
+            .publish_at
             .unwrap();
         out.push(Value::String(fmt(p)));
     }
@@ -1059,18 +1073,23 @@ async fn s32(db: &Db) -> Value {
 async fn s33(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            execute("UPDATE comments SET status = 1, updated_at = ? WHERE id = 5")
-                .bind(now())
-                .run(tx)
+            let c = Comment::find(Id::<Comment>::new(5), tx).await?;
+            Comment::filter(Comment::id.eq(c.id))
+                .change()
+                .status(1)
+                .updated_at(now())
+                .update_all(tx)
                 .await?;
-            execute("UPDATE posts SET comments_count = comments_count + 1 WHERE id = (SELECT commentable_id FROM comments WHERE id = 5 AND commentable_type = 'Post')")
-                .run(tx)
-                .await?;
-            let (status, count) = query::<(i64, i64)>(
-                "SELECT c.status, p.comments_count FROM comments c JOIN posts p ON p.id = c.commentable_id WHERE c.id = 5",
-            )
-            .one(tx)
-            .await?;
+            if c.commentable_type == "Post" {
+                Post::counters([Id::<Post>::new(c.commentable_id)])
+                    .add(Post::comments_count, 1)
+                    .update(tx)
+                    .await?;
+            }
+            let status = Comment::find(c.id, tx).await?.status;
+            let count = Post::find(Id::<Post>::new(c.commentable_id), tx)
+                .await?
+                .comments_count;
             Ok(json!({"status": status, "comments_count": count}))
         })
         .await;
@@ -1081,24 +1100,25 @@ async fn s33(db: &Db) -> Value {
 async fn s34(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let per_post = query::<(i64, i64)>(
-                "SELECT commentable_id, COUNT(*) FROM comments
-                 WHERE ip_address = '203.0.113.7' AND status = 1 AND commentable_type = 'Post'
-                 GROUP BY commentable_id ORDER BY commentable_id",
-            )
-            .all(tx)
-            .await?;
-            let updated = execute(
-                "UPDATE comments SET status = 2, updated_at = ? WHERE ip_address = '203.0.113.7' AND status IN (0, 1)",
-            )
-            .bind(now())
-            .run(tx)
-            .await?;
+            let spam = || Comment::filter(Comment::ip_address.eq("203.0.113.7"));
+            let per_post = spam()
+                .filter(Comment::status.eq(1i16) & Comment::commentable_type.eq("Post"))
+                .order_by(Comment::commentable_id)
+                .group_by(Comment::commentable_id)
+                .select((Comment::commentable_id, count()))
+                .all(tx)
+                .await?;
+            let updated = spam()
+                .filter(Comment::status.in_list([0i16, 1]))
+                .change()
+                .status(2)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
             for (post, n) in &per_post {
-                execute("UPDATE posts SET comments_count = comments_count - ? WHERE id = ?")
-                    .bind(*n)
-                    .bind(*post)
-                    .run(tx)
+                Post::counters([Id::<Post>::new(*post)])
+                    .add(Post::comments_count, -*n)
+                    .update(tx)
                     .await?;
             }
             Ok(json!({"updated": updated, "posts_touched": per_post.len()}))
@@ -1111,21 +1131,32 @@ async fn s34(db: &Db) -> Value {
 async fn s35(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (post,) = query::<(i64,)>("SELECT commentable_id FROM comments WHERE id = 1").one(tx).await?;
-            let (n,) = query::<(i64,)>(
-                "WITH RECURSIVE t(id) AS (SELECT id FROM comments WHERE id = 1
-                   UNION ALL SELECT c.id FROM comments c JOIN t ON c.parent_id = t.id)
-                 SELECT COUNT(*) FROM t",
+            let root = Id::<Comment>::new(1);
+            let post = Comment::find(root, tx).await?.commentable_id;
+            let n = Query::<CommentThread>::recursive_cte(
+                Comment::filter(Comment::id.eq(root)).select(Comment::id),
+                |t| {
+                    t.join_on::<Comment, _, _>(Comment::parent_id.eq(CommentThread::id))
+                        .select(Comment::id)
+                },
             )
-            .one(tx)
+            .count(tx)
             .await?;
-            execute("DELETE FROM comments WHERE id = 1").run(tx).await?;
-            execute("UPDATE posts SET comments_count = (SELECT COUNT(*) FROM comments WHERE commentable_type = 'Post' AND commentable_id = ? AND status = 1) WHERE id = ?")
-                .bind(post)
-                .bind(post)
-                .run(tx)
+            Comment::filter(Comment::id.eq(root)).delete_all(tx).await?;
+            let cnt = Comment::filter(
+                Comment::commentable_type.eq("Post")
+                    & Comment::commentable_id.eq(post)
+                    & Comment::status.eq(1i16),
+            )
+            .count(tx)
+            .await?;
+            Post::filter(Post::id.eq(Id::<Post>::new(post)))
+                .change()
+                .comments_count(cnt as i32)
+                .no_touch()
+                .update_all(tx)
                 .await?;
-            let (cc,) = query::<(i64,)>("SELECT comments_count FROM posts WHERE id = ?").bind(post).one(tx).await?;
+            let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
             Ok(json!({"deleted": n, "comments_count": cc}))
         })
         .await;
@@ -1142,25 +1173,25 @@ fn tag_slug(name: &str) -> String {
 
 /// Attach tag `tag` to a taggable unless present (taggings_count + 1).
 async fn attach_tag(tx: &(impl Executor + Primary), tag: i64, ty: &str, id: i64) -> Result<(), E> {
-    let have = query::<(i64,)>(
-        "SELECT id FROM taggings WHERE tag_id = ? AND taggable_type = ? AND taggable_id = ? AND context = 'tags'",
+    let have = Tagging::filter(
+        Tagging::tag_id.eq(tag)
+            & Tagging::taggable_type.eq(ty)
+            & Tagging::taggable_id.eq(id)
+            & Tagging::context.eq("tags"),
     )
-    .bind(tag)
-    .bind(ty.to_string())
-    .bind(id)
-    .first(tx)
+    .exists(tx)
     .await?;
-    if have.is_none() {
-        execute("INSERT INTO taggings (tag_id, taggable_type, taggable_id, context, created_at) VALUES (?,?,?,'tags',?)")
-            .bind(tag)
-            .bind(ty.to_string())
-            .bind(id)
-            .bind(now())
-            .run(tx)
+    if !have {
+        Tagging::new()
+            .tag_id(tag)
+            .taggable_type(ty)
+            .taggable_id(id)
+            .context("tags")
+            .create(tx)
             .await?;
-        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?")
-            .bind(tag)
-            .run(tx)
+        Tag::counters([Id::<Tag>::new(tag)])
+            .add(Tag::taggings_count, 1)
+            .update(tx)
             .await?;
     }
     Ok(())
@@ -1171,29 +1202,33 @@ async fn s36(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let mut out = Vec::new();
-            for name in ["Rust", "STRASSE", "Straße", "  New   Tag ", "🦀", "İstanbul"] {
+            for name in [
+                "Rust",
+                "STRASSE",
+                "Straße",
+                "  New   Tag ",
+                "🦀",
+                "İstanbul",
+            ] {
                 let slug = tag_slug(name);
-                let found = query::<(i64,)>("SELECT id FROM tags WHERE site_id = 1 AND slug = ?")
-                    .bind(slug.clone())
-                    .first(tx)
-                    .await?;
-                let (id, created) = match found {
-                    Some((id,)) => (id, false),
-                    None => {
-                        let (id,) = query::<(i64,)>(
-                            "INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at)
-                             VALUES (1,?,?,0,?,?) RETURNING id",
-                        )
-                        .bind(nfc(name))
-                        .bind(slug.clone())
-                        .bind(now())
-                        .bind(now())
-                        .one(tx)
-                        .await?;
-                        (id, true)
-                    }
-                };
-                attach_tag(tx, id, "Post", 3).await?;
+                let (tag, created) =
+                    match Tag::filter(Tag::site_id.eq(1) & Tag::slug.eq(slug.as_str()))
+                        .first(tx)
+                        .await?
+                    {
+                        Some(tag) => (tag, false),
+                        None => (
+                            Tag::new()
+                                .site_id(1)
+                                .name(nfc(name))
+                                .slug(slug.as_str())
+                                .taggings_count(0)
+                                .create(tx)
+                                .await?,
+                            true,
+                        ),
+                    };
+                attach_tag(tx, *tag.id.get(), "Post", 3).await?;
                 out.push(json!({"slug": slug, "created": created}));
             }
             Ok(Value::Array(out))
@@ -1219,25 +1254,21 @@ async fn s38(db: &Db) -> Value {
         .transaction(async |tx| {
             let mut out = Vec::new();
             for (name, ct, thumb, size) in uploads.iter() {
-                let q = query::<(i64,)>(
-                    "INSERT INTO attachments (site_id, attachable_type, attachable_id, filename, content_type, byte_size,
-                                              checksum, thumbnail, alt_text, created_at, updated_at)
-                     VALUES (1,'Post',2,?,?,?,?,?,NULL,?,?) RETURNING id",
-                )
-                .bind(name.to_string())
-                .bind(ct.to_string())
-                .bind(*size)
-                .bind(empty_sum.clone());
-                let q = match thumb {
-                    Some(b) => q.bind(b.clone()),
-                    None => q.bind_null::<Vec<u8>>(),
-                };
-                let (id,) = q.bind(now()).bind(now()).one(tx).await?;
-                let (t,) = query::<(Option<Vec<u8>>,)>("SELECT thumbnail FROM attachments WHERE id = ?")
-                    .bind(id)
-                    .one(tx)
+                let made = Attachment::new()
+                    .site_id(1)
+                    .attachable_type(Some("Post".to_string()))
+                    .attachable_id(Some(2))
+                    .filename(*name)
+                    .content_type(*ct)
+                    .byte_size(*size)
+                    .checksum(empty_sum.as_str())
+                    .thumbnail(thumb.clone())
+                    .alt_text(None)
+                    .create(tx)
                     .await?;
-                out.push(json!({"id": id, "thumbnail": t.map(|b| hex(&b))}));
+                let id = *made.id.get();
+                let back = Attachment::find(made.id, tx).await?;
+                out.push(json!({"id": id, "thumbnail": back.thumbnail.map(|b| hex(&b))}));
             }
             Ok(Value::Array(out))
         })
@@ -1249,10 +1280,8 @@ async fn s38(db: &Db) -> Value {
 async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
-                .one(tx)
-                .await?;
-            let mut doc: Value = serde_json::from_str(&text).unwrap();
+            let page_id = Id::<Page>::new(1);
+            let mut doc: Value = Page::find(page_id, tx).await?.metadata.0;
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
@@ -1264,15 +1293,16 @@ async fn s39(db: &Db) -> Value {
                 obj.insert("big".into(), json!(9007199254740993i64));
                 obj.remove("nav");
             }
-            execute("UPDATE pages SET metadata = ?, updated_at = ? WHERE id = 1")
-                .bind(serde_json::to_string(&doc).unwrap())
-                .bind(now())
-                .run(tx)
+            // Rails `update_all`: the stamp is set by hand and the lock version stays.
+            Page::filter(Page::id.eq(page_id))
+                .change()
+                .metadata(loco_orm::Json(doc))
+                .updated_at(now())
+                .keep_version()
+                .update_all(tx)
                 .await?;
-            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
-                .one(tx)
-                .await?;
-            Ok(json!({"metadata": parse_json(&back)}))
+            let back = Page::find(page_id, tx).await?;
+            Ok(json!({"metadata": back.metadata.0}))
         })
         .await;
     r.unwrap_or_else(eval)
@@ -1318,12 +1348,12 @@ async fn s40(db: &Db) -> Value {
 
 async fn sp_tag(e: &(impl Executor + Primary), k: i64) -> Result<(), E> {
     let name = format!("sp-{k}");
-    execute("INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at) VALUES (1,?,?,0,?,?)")
-        .bind(name.clone())
-        .bind(name)
-        .bind(now())
-        .bind(now())
-        .run(e)
+    Tag::new()
+        .site_id(1)
+        .name(name.as_str())
+        .slug(name.as_str())
+        .taggings_count(0)
+        .create(e)
         .await?;
     Ok(())
 }
@@ -1347,12 +1377,12 @@ async fn s41(db: &Db) -> Value {
             s3.rollback().await?;
             s2.release().await?;
             s1.release().await?;
-            let tags = query::<(String,)>(
-                "SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug",
-            )
-            .all(tx)
-            .await?;
-            Ok(json!({"tags": tags.into_iter().map(|t| t.0).collect::<Vec<_>>()}))
+            let tags = Tag::filter(Tag::slug.starts_with("sp-"))
+                .order_by(Tag::slug)
+                .select(Tag::slug)
+                .all(tx)
+                .await?;
+            Ok(json!({"tags": tags}))
         })
         .await;
     r.unwrap_or_else(eval)
@@ -1364,25 +1394,46 @@ async fn s44(db: &Db) -> Value {
     let mut batches = 0u64;
     let mut deleted = 0u64;
     loop {
-        let ids = query::<(i64,)>("SELECT id FROM pages WHERE id > ? ORDER BY id LIMIT 500")
-            .bind(lo)
-            .all(db)
+        let ids = Page::filter(Page::id.gt(Id::<Page>::new(lo)))
+            .order_by(Page::id)
+            .limit(500)
+            .ids(db)
             .await
             .unwrap();
-        let Some(hi) = ids.last().map(|r| r.0) else {
+        let Some(hi) = ids.last().map(|k| *k.get()) else {
             break;
         };
         let r: Result<u64, E> = db
             .transaction(async |tx| {
-                Ok(execute(
-                    "DELETE FROM page_versions WHERE page_id > ? AND page_id <= ?
-                       AND version_number <= (SELECT MAX(v.version_number) FROM page_versions v WHERE v.page_id = page_versions.page_id) - 2
-                       AND id NOT IN (SELECT current_version_id FROM pages WHERE current_version_id IS NOT NULL)",
+                // Versions kept: the two newest of a page and any page's current one.
+                let current = Page::filter(Page::current_version_id.is_not_null())
+                    .select(Page::current_version_id)
+                    .all(tx)
+                    .await?;
+                let current: Vec<Id<PageVersion>> =
+                    current.into_iter().flatten().map(Id::new).collect();
+                let mut n = 0;
+                for page in Page::filter(
+                    Page::id.gt(Id::<Page>::new(lo)) & Page::id.le(Id::<Page>::new(hi)),
                 )
-                .bind(lo)
-                .bind(hi)
-                .run(tx)
-                .await?)
+                .ids(tx)
+                .await?
+                {
+                    let of_page = PageVersion::filter(PageVersion::page_id.eq(*page.get()));
+                    let Some(newest) = of_page
+                        .clone()
+                        .maximum(PageVersion::version_number, tx)
+                        .await?
+                    else {
+                        continue;
+                    };
+                    n += of_page
+                        .filter(PageVersion::version_number.le(newest - 2))
+                        .filter(PageVersion::id.not_in_list(current.clone()))
+                        .delete_all(tx)
+                        .await?;
+                }
+                Ok(n)
             })
             .await;
         match r {
@@ -1397,28 +1448,19 @@ async fn s44(db: &Db) -> Value {
 
 /// cms.45 export_posts_stream.
 async fn s45(db: &Db) -> Value {
-    let mut last = 0i64;
     let mut rows = 0u64;
     let mut buf: Vec<u8> = Vec::new();
-    loop {
-        let batch = query::<(i64, String, String)>(
-            "SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500",
-        )
-        .bind(last)
-        .all(db)
-        .await
-        .unwrap();
-        let Some(l) = batch.last().map(|r| r.0) else {
-            break;
-        };
-        for (id, slug, body) in &batch {
+    Post::query()
+        .find_each(500, db, async |post| {
+            let (id, slug) = (*post.id.get(), post.slug);
             buf.extend_from_slice(
-                format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes(),
+                format!("{id}\t{slug}\t{}\n", sha_hex(post.body.as_bytes())).as_bytes(),
             );
             rows += 1;
-        }
-        last = l;
-    }
+            Ok(())
+        })
+        .await
+        .unwrap();
     json!({"rows": rows, "sha256": sha_hex(&buf)})
 }
 
@@ -1487,31 +1529,33 @@ async fn s37(db: &Db) -> Value {
         ("Post", 8),
         ("Page", 1),
     ];
+    let by_slug = || Tag::filter(Tag::site_id.eq(1) & Tag::slug.eq("concurrency"));
     let results = together(8, async |i| {
         let (ty, id) = targets[i];
         retrying(async || {
             db.transaction(async |tx| {
-                let find = async || -> Result<Option<(i64,)>, E> {
-                    Ok(query::<(i64,)>("SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency'").first(tx).await?)
-                };
-                let tag = match find().await? {
-                    Some((t,)) => t,
+                let tag = match by_slug().first(tx).await? {
+                    Some(tag) => *tag.id.get(),
                     None => {
-                        let ins: Result<(i64,), E> = tx
+                        let ins: Result<Tag, E> = tx
                             .transaction(async |sp| {
-                                Ok(query::<(i64,)>(
-                                    "INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at)
-                                     VALUES (1,'Concurrency','concurrency',0,?,?) RETURNING id",
-                                )
-                                .bind(now())
-                                .bind(now())
-                                .one(sp)
-                                .await?)
+                                Ok(Tag::new()
+                                    .site_id(1)
+                                    .name("Concurrency")
+                                    .slug("concurrency")
+                                    .taggings_count(0)
+                                    .create(sp)
+                                    .await?)
                             })
                             .await;
                         match ins {
-                            Ok((t,)) => t,
-                            Err(E::Db(e)) if e.label() == "unique_violation" => find().await?.ok_or(E::App("conflict"))?.0,
+                            Ok(tag) => *tag.id.get(),
+                            Err(E::Db(e)) if e.label() == "unique_violation" => *by_slug()
+                                .first(tx)
+                                .await?
+                                .ok_or(E::App("conflict"))?
+                                .id
+                                .get(),
                             Err(e) => return Err(e),
                         }
                     }
@@ -1529,37 +1573,33 @@ async fn s37(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (tags,) =
-        query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
-            .one(db)
-            .await
-            .unwrap();
-    let (taggings,) = query::<(i64,)>(
-        "SELECT COUNT(*) FROM taggings WHERE tag_id IN (SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency')",
-    )
-    .one(db)
-    .await
-    .unwrap();
-    let (count,) = query::<(i64,)>(
-        "SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'",
-    )
-    .one(db)
-    .await
-    .unwrap();
-    json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": count})
+    let tags = by_slug().count(db).await.unwrap();
+    let tag = by_slug().first(db).await.unwrap().unwrap();
+    let taggings = Tagging::filter(Tagging::tag_id.eq(*tag.id.get()))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": tag.taggings_count})
 }
 
 /// cms.42 concurrent_redirect_hits.
 async fn s42(db: &Db) -> Value {
+    let id = Id::<Redirect>::new(7);
     let results = together(32, async |_| {
         for _ in 0..10 {
             retrying(async || {
-                Ok(
-                    execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
-                        .bind(now())
-                        .run(db)
-                        .await?,
-                )
+                // Rails `update_all("hits = hits + 1, last_hit_at = ?")`: one delta, no stamp.
+                Redirect::counters([id])
+                    .add(Redirect::hits, 1)
+                    .update(db)
+                    .await?;
+                Redirect::filter(Redirect::id.eq(id))
+                    .change()
+                    .last_hit_at(Some(now()))
+                    .no_touch()
+                    .update_all(db)
+                    .await?;
+                Ok(())
             })
             .await?;
         }
@@ -1571,9 +1611,5 @@ async fn s42(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7")
-        .one(db)
-        .await
-        .unwrap();
-    json!({"hits": hits})
+    json!({"hits": Redirect::find(id, db).await.unwrap().hits})
 }

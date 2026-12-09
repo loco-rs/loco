@@ -4,7 +4,8 @@ use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, TruncUnit,
+    WindowAst,
 };
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
@@ -196,6 +197,16 @@ pub struct Maybe<I>(PhantomData<fn() -> I>);
 impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
     fn into_cond_node(self) -> Node {
         self.node
+    }
+}
+
+/// Witness for a raw fragment condition ([`crate::raw::condition`]).
+#[doc(hidden)]
+pub struct RawFragment;
+
+impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
+    fn into_cond_node(self) -> Node {
+        self.into_node()
     }
 }
 
@@ -1477,6 +1488,9 @@ pub trait JsonType: SqlType {}
 
 impl<T> JsonType for Json<T> where Self: SqlType {}
 
+/// A bare `serde_json::Value` column is a JSON document too.
+impl JsonType for serde_json::Value {}
+
 /// Operators of a `Json<T>` expression. PostgreSQL only (`jsonb`): on SQLite the
 /// operator is `Error::Unsupported`.
 pub trait JsonDoc: IntoExpr
@@ -1497,6 +1511,40 @@ where
 }
 
 impl<X: IntoExpr> JsonDoc for X where X::Type: JsonType {}
+
+/// Typed reads into a `Json<T>` expression, on both dialects (D643).
+pub trait JsonPath: IntoExpr
+where
+    Self::Type: JsonType,
+{
+    /// The JSON **number** at `path` (object keys, outermost first) as an `f64`; NULL when
+    /// the key is missing or the value is not a number, so the string `"42"` never equals
+    /// `42.0` while `42` and `42.0` both do. SQLite `json_extract`, PostgreSQL
+    /// `jsonb_extract_path`. Integers beyond 2^53 lose precision.
+    fn number_at(self, path: &[&str]) -> Expr<Self::Scope, f64, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonNumberAt, self.into_node(), path))
+    }
+    /// The JSON **string** at `path` as text; NULL when missing or not a string.
+    fn text_at(self, path: &[&str]) -> Expr<Self::Scope, String, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonTextAt, self.into_node(), path))
+    }
+    /// The JSON **boolean** at `path`; NULL when missing or not `true`/`false`, so the string
+    /// `"true"` is not a boolean `true` (CM, D905).
+    fn bool_at(self, path: &[&str]) -> Expr<Self::Scope, bool, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonBoolAt, self.into_node(), path))
+    }
+}
+
+impl<X: IntoExpr> JsonPath for X where X::Type: JsonType {}
+
+fn json_at_node(func: Func, doc: Node, path: &[&str]) -> Node {
+    let mut args = vec![doc];
+    args.extend(
+        path.iter()
+            .map(|k| Node::Bind(Bind::Text((*k).to_string()))),
+    );
+    Node::Func(func, args)
+}
 
 /// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
 #[doc(hidden)]
@@ -2022,6 +2070,24 @@ pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))
 }
 
+/// `expr COLLATE collation`: compare, sort or group text under a collation for one statement
+/// (Arel's `Attribute#collate`). `Collation::Binary` is `BINARY` on SQLite and `"C"` on
+/// PostgreSQL; `Collation::NoCase` is SQLite's `NOCASE` and an `Error::Unsupported` on
+/// PostgreSQL (use `lower`); `Collation::Named` is the quoted name on both.
+pub fn collate<X: IntoExpr<Type = String>>(
+    expr: X,
+    collation: crate::migrate::Collation,
+) -> Expr<X::Scope, String, X::Null> {
+    use crate::ast::ddl::CollationDef;
+    use crate::migrate::Collation;
+    let def = match collation {
+        Collation::Binary => CollationDef::Binary,
+        Collation::NoCase => CollationDef::NoCase,
+        Collation::Named(name) => CollationDef::Named(name),
+    };
+    Expr::from_node(Node::Collate(Box::new(expr.into_node()), def))
+}
+
 /// `upper(expr)`.
 pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
@@ -2056,10 +2122,76 @@ pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null>
     Expr::from_node(Node::Func(Func::Date, vec![expr.into_node()]))
 }
 
+/// A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
+/// PostgreSQL, `strftime` on SQLite. Group by it for per-hour buckets. NULL for a NULL argument.
+pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
+    unit: TruncUnit,
+    expr: X,
+) -> Expr<X::Scope, Timestamp, X::Null> {
+    Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
+}
+
+/// A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on
+/// SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. NULL for a NULL argument. The
+/// step of a recursive day series (`Query::recursive_cte`).
+pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null> {
+    Expr::from_node(Node::Func(Func::AddDays(days), vec![expr.into_node()]))
+}
+
+/// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
+/// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
+/// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
+where
+    A: IntoExpr<Type = Timestamp>,
+    B: IntoExpr<Type = Timestamp>,
+{
+    Expr::from_node(Node::Func(
+        Func::SecondsBetween,
+        vec![later.into_node(), earlier.into_node()],
+    ))
+}
+
+/// The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`.
+/// The key is a literal, never a path, so a dotted key such as `a.b` names one key. NULL when
+/// the key is absent, the value is JSON null or the value is not a string; compare it with
+/// `.eq("pro")`.
+pub fn json_text<X>(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>
+where
+    X: IntoExpr,
+    X::Type: JsonType,
+{
+    doc.text_at(&[key])
+}
+
+/// Whole days from `earlier` to `later` (`later - earlier`, truncated toward zero). SQLite
+/// renders `CAST(julianday(a) - julianday(b) AS INTEGER)`, PostgreSQL `(a::date - b::date)`.
+/// NULL when either side is NULL.
+pub fn days_between<A: IntoExpr, B: IntoExpr>(
+    later: A,
+    earlier: B,
+) -> Expr<A::Scope, i64, Nullable> {
+    Expr::from_node(Node::Func(
+        Func::DaysBetween,
+        vec![later.into_node(), earlier.into_node()],
+    ))
+}
+
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
 /// argument's.
 pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
     Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
+}
+
+/// `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as
+/// SQLite's `round` and PostgreSQL's numeric `round` do. The type and nullability are the
+/// argument's. `digits` is bound as a 32-bit integer, the width PostgreSQL's `round(numeric, int)`
+/// takes.
+pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null> {
+    Expr::from_node(Node::Func(
+        Func::Round,
+        vec![expr.into_node(), Node::Bind(Bind::I32(digits))],
+    ))
 }
 
 /// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the

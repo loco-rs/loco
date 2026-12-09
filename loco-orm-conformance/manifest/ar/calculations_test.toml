@@ -1264,7 +1264,8 @@ area = "querying"
 ruby = "test_from_option_with_specified_index"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(raw-from)"
+status = "port"
+decision = "D768"
 
 [[test]]
 id = "calculations__test_from_option_with_table_different_than_class"

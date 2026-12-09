@@ -472,7 +472,7 @@ impl Catalog {
                     }
                 }
             }
-            DdlOp::ChangeColumn { table, column } => {
+            DdlOp::ChangeColumn { table, column, .. } => {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {

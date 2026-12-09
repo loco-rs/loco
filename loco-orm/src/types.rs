@@ -43,6 +43,9 @@ pub enum LogicalType {
     Json,
     /// A PostgreSQL array of the element type.
     Array(Element),
+    /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
+    /// infinite-capable date (D960).
+    Pg(crate::pg::PgKind),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -86,6 +89,9 @@ pub enum Bind {
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
+    /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
+    /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
+    Pg(crate::pg::PgKind, Held),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -240,6 +246,7 @@ impl Bind {
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
+            Self::Pg(_, held) => Value::Text(held.message().to_owned()),
             Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }
@@ -906,6 +913,35 @@ pub fn truncate_to<const N: u32, T: Precision>(value: T) -> T {
 #[must_use]
 pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
     Some(value.truncated(N))
+}
+
+/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D788).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char<const N: u32>(value: String) -> String {
+    let width = N as usize;
+    let have = value.chars().count();
+    if have >= width {
+        value
+    } else {
+        let mut out = value;
+        out.extend(std::iter::repeat(' ').take(width - have));
+        out
+    }
+}
+
+/// What `#[column(char = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char_opt<const N: u32>(value: String) -> Option<String> {
+    Some(pad_char::<N>(value))
+}
+
+/// What a `#[column(char = N)]` read does: drop the padding (ActiveRecord's `char` strips it too).
+#[doc(hidden)]
+#[must_use]
+pub fn trim_char(value: String) -> String {
+    value.trim_end_matches(' ').to_owned()
 }
 
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the

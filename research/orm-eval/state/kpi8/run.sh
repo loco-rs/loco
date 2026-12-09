@@ -31,7 +31,7 @@ git -C "$WT" reset -q --hard && git -C "$WT" checkout -q --detach "$BASE" && git
 if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/${KPI8_PATCHES:-patches}" | sed 's/\.patch$//')); fi
 rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
 # Debug info off: the link of ~120 test binaries is what makes a mutant slow.
-export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0   # incremental off: the conformance crate compile was OOM-killed with it on
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=${KPI8_INCR:-0}   # incremental off: the conformance crate compile was OOM-killed with it on
 
 first_fail() { # log -> "<test target>::<first failing test>" (or a TIMEOUT / panic marker)
   local f
@@ -52,6 +52,8 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
     pkill -f "$CARGO_TARGET_DIR/debug/deps" 2>/dev/null
     hung="$(grep -E 'has been running for over' "$log" | head -1)"
     echo "TIMEOUT: ${hung:-stage timed out after ${STAGE_TIMEOUT:-${KPI8_TIMEOUT:-1500}}s}" >>"$log"
+    # a timeout while still compiling (no test binary ever started) says nothing about the tests
+    if ! grep -qE '^\s+Running |^test result' "$log"; then echo "INCONCLUSIVE: build did not finish" >>"$log"; return 3; fi
     return 1
   fi
   [ $rc -eq 0 ] && return 0
@@ -116,7 +118,7 @@ for c in "${classes[@]}"; do
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
   git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
   status=missed; caught=false; ff=""; stage=""
-  deadline=$((SECONDS+${KPI8_BUDGET:-300})); export DEADLINE=$deadline
+  deadline=$((SECONDS+${KPI8_BUDGET:-900})); export DEADLINE=$deadline
   left() { local l=$((deadline-SECONDS)); [ $l -lt 20 ] && l=20; echo $l; }
   if [ -n "${KPI8_FAST:-}" ]; then
     cfiles="$(grep -m1 '^+++ ' "$p" | sed 's#^+++ b/##')"
@@ -129,17 +131,27 @@ for c in "${classes[@]}"; do
     # then the targeted assertions of this unit alone (cargo runs targets in its own order, so a
     # defect that also hangs an older test is still caught by assertion), then everything else
     if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --test mu_features; rc=$?; fi
-    if [ $rc -eq 0 ] && [ -z "${KPI8_FAST:-}" ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
+    if [ $rc -eq 0 ] && [ -n "${KPI8_MAP:-}" ]; then
+      # file->tests map: only the integration targets that mention the patched module
+      # (its file stem, as a word), at most KPI8_MAP_MAX; the full suite is KPI8_FULLORM's job
+      pf="$(grep -m1 '^+++ ' "$p" | sed 's#^+++ b/##')"; stem="$(basename "$pf" .rs)"
+      mt=(); for t in $(grep -liw -- "$stem" tests/*.rs 2>/dev/null | head -"${KPI8_MAP_MAX:-12}"); do n="$(basename "$t" .rs)"; case "$n" in ui|mu_features|i1_features) ;; *) mt+=(--test "$n");; esac; done
+      echo "map $pf -> ${mt[*]:-none}" >>"$LOGS/$c.loco-orm.log"
+      if [ ${#mt[@]} -gt 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${mt[@]}"; rc=$?; fi
+    elif [ $rc -eq 0 ] && { [ -z "${KPI8_FAST:-}" ] || [ -n "${KPI8_FULLORM:-}" ]; }; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
     echo $rc >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
+  elif [ "$rc1" = 3 ]; then status=invalid; stage=loco-orm; ff="inconclusive: build did not finish"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
+  elif [ -n "${KPI8_NOCONF:-}" ]; then :   # loco-orm-only mode: lib + mu_features decide
   else
     ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; [ -n "${KPI8_FAST:-}" ] && unset STAGE_TIMEOUT; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
+    elif [ "$rc2" = 3 ]; then status=invalid; stage=conformance; ff="inconclusive: conformance build did not finish in the budget"
     elif [ "$rc2" != 0 ]; then status=invalid; stage=conformance; ff="unexpected exit $rc2"; fi
   fi
   git -C "$WT" checkout -q -- . 

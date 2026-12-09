@@ -20,6 +20,16 @@ pub(super) fn is_in_memory(url: &str) -> bool {
     url.contains(":memory:") || url.contains("mode=memory")
 }
 
+/// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
+pub(super) fn file_exists(url: &str) -> bool {
+    if is_in_memory(url) {
+        return true;
+    }
+    SqliteConnectOptions::from_str(url)
+        .map(|o| o.get_filename().exists())
+        .unwrap_or(false)
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
@@ -31,12 +41,27 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
+    if config.read_only {
+        options = options.read_only(true);
+    }
+    if config.shared_cache {
+        options = options.shared_cache(true);
+    }
     if !in_memory {
-        options = options.create_if_missing(true);
+        // Rails creates the missing parent directories of the database file.
+        if let Some(parent) = options.get_filename().parent() {
+            if !parent.as_os_str().is_empty() && !config.read_only {
+                std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
+            }
+        }
+        options = options.create_if_missing(!config.read_only);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
+        if !config.read_only {
+            // Switching the journal mode writes the file, which a read-only open cannot do.
+            options = options.pragma("journal_mode", JournalMode::Wal.as_str());
+        }
         options = options
-            .pragma("journal_mode", JournalMode::Wal.as_str())
             .pragma("synchronous", Synchronous::Normal.as_str())
             .pragma("mmap_size", "134217728")
             .pragma("journal_size_limit", "67108864")
@@ -166,6 +191,12 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
+            Bind::Pg(kind, _) => {
+                return Err(Error::Unsupported {
+                    feature: kind.feature(),
+                    dialect: Dialect::Sqlite,
+                })
+            }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
             Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
@@ -418,6 +449,13 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a decimal: {e}"))),
     }
+}
+
+pub(super) fn get_raw(_row: &SqliteRow, _index: usize) -> Result<Option<Vec<u8>>> {
+    Err(Error::Unsupported {
+        feature: "PostgreSQL value types",
+        dialect: Dialect::Sqlite,
+    })
 }
 
 pub(super) fn get_json(row: &SqliteRow, index: usize) -> Result<Option<serde_json::Value>> {

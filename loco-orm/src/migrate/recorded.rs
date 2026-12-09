@@ -39,6 +39,8 @@ pub enum ColumnType {
     EnumInt(Vec<i16>),
     EnumNative(String),
     Array(Box<Self>),
+    /// A PostgreSQL value type, by its SQL name.
+    Pg(&'static str),
 }
 
 impl ColumnType {
@@ -66,6 +68,7 @@ impl ColumnType {
             ColType::EnumInt(v) => Self::EnumInt(v.clone()),
             ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
             ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
+            ColType::Pg(kind) => Self::Pg(kind.cast()),
         }
     }
 }
@@ -85,6 +88,7 @@ pub struct ColumnSpec {
     pub check: Option<String>,
     pub comment: Option<String>,
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 impl ColumnSpec {
@@ -104,6 +108,7 @@ impl ColumnSpec {
             check: def.check.clone(),
             comment: def.comment.clone(),
             generated: def.generated.clone(),
+            generated_virtual: def.generated_virtual,
         }
     }
 }

@@ -41,6 +41,9 @@ pub enum ColType {
         values: Vec<String>,
     },
     Array(Box<Self>),
+    /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
+    /// on SQLite.
+    Pg(crate::pg::PgKind),
 }
 
 /// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
@@ -96,6 +99,8 @@ pub struct ColumnDef {
     pub comment: Option<String>,
     /// A stored generated column's expression.
     pub generated: Option<String>,
+    /// The generated column is `VIRTUAL` (computed on read), not `STORED`.
+    pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
 }
@@ -114,6 +119,7 @@ impl ColumnDef {
             check: None,
             comment: None,
             generated: None,
+            generated_virtual: false,
             precision: Precision::Default,
         }
     }
@@ -300,6 +306,8 @@ pub enum DdlOp {
     ChangeColumn {
         table: String,
         column: ColumnDef,
+        /// PostgreSQL `USING <expr>`; `None` casts the column to its new type.
+        using: Option<String>,
     },
     /// PostgreSQL only; SQLite rebuilds.
     ChangeNull {

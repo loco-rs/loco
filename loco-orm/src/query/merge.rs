@@ -127,7 +127,8 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
         | Node::BitNot(a)
         | Node::IsNull(a)
         | Node::IsNotNull(a)
-        | Node::Cast(a, _) => {
+        | Node::Cast(a, _)
+        | Node::Collate(a, _) => {
             tables_of(a, out);
         }
         Node::In { expr, list, .. } => {
@@ -354,12 +355,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut other_ast = other.ast;
         let from = other_ast.from.take();
         let from_table = other_ast.from_table.take();
+        let from_raw = other_ast.from_raw.take();
         merge_ast(&mut self.ast, other_ast);
         if self.ast.from.is_none() {
             self.ast.from = from;
         }
         if self.ast.from_table.is_none() {
             self.ast.from_table = from_table;
+        }
+        if self.ast.from_raw.is_none() {
+            self.ast.from_raw = from_raw;
         }
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;
@@ -456,6 +461,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::Lock,
             Clause::Having,
             Clause::Annotate,
+            Clause::OptimizerHints,
         ] {
             if !keep.contains(&clause) {
                 clause.apply(&mut self.ast);

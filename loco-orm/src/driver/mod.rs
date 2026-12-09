@@ -20,6 +20,19 @@ pub(crate) fn is_in_memory(url: &str) -> bool {
     sqlite::is_in_memory(url)
 }
 
+/// Whether the file a `sqlite:` URL names exists (in-memory: always).
+pub(crate) fn sqlite_file_exists(url: &str) -> bool {
+    #[cfg(feature = "sqlite")]
+    {
+        sqlite::file_exists(url)
+    }
+    #[cfg(not(feature = "sqlite"))]
+    {
+        let _ = url;
+        false
+    }
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {
@@ -40,6 +53,12 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// PostgreSQL session variables `(name, value)` sent as startup options.
+    pub session_variables: Vec<(String, String)>,
+    /// SQLite: open the database read only.
+    pub read_only: bool,
+    /// SQLite shared-cache mode.
+    pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -414,6 +433,44 @@ impl Pool {
         }
     }
 
+    /// Close idle connections, keeping `keep` of them open (Rails `flush!` with
+    /// `min_connections` kept). Connections in use are not touched. Returns how many closed.
+    pub(crate) async fn flush(&self, keep: usize) -> usize {
+        macro_rules! flush {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                while let Some(conn) = $pool.try_acquire() {
+                    held.push(conn);
+                }
+                let mut closed = 0;
+                for (n, conn) in held.iter_mut().enumerate() {
+                    if n >= keep {
+                        conn.close_on_drop();
+                        closed += 1;
+                    }
+                }
+                drop(held);
+                closed
+            }};
+        }
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => flush!(pool),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => flush!(pool),
+        }
+    }
+
+    /// Open connections until `target` exist (Rails `prepopulate`). Returns the size reached.
+    pub(crate) async fn prepopulate(&self, target: u32) -> Result<u32> {
+        let mut held = Vec::new();
+        while self.status().0 < target {
+            held.push(self.acquire().await?);
+        }
+        drop(held);
+        Ok(self.status().0)
+    }
+
     /// `(size, idle)`.
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
@@ -426,6 +483,19 @@ impl Pool {
 }
 
 impl Conn {
+    /// Close this connection when it goes back to the pool instead of keeping it (Rails
+    /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
+    pub(crate) fn retire(&mut self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(Some(conn), _) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(None, _) => {}
+        }
+    }
+
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
@@ -910,6 +980,7 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_raw -> Vec<u8>;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;

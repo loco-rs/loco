@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """KPI 13 corpus diff (PLAN 5A.3, CONVENTIONS sections 1 and 3).
 
-usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR]
+usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR] [--pg ADMIN_URL]
 
 Seeds one SQLite snapshot with the Loco binary (`ledger setup`: Loco's migrations + gen.rs), runs
 the Loco side and the ActiveRecord side on per-side copies of it, then compares every step line
 (canonicalised: keys sorted, no whitespace) and a canonical dump of every table. Exit 0 = no
 differences. Rows compare as multisets unless a step declares total order (pilot: dump only).
+
+PG tier (`--pg postgres://user:pw@host/db`, needs `pip install "psycopg[binary]"` and the `pg` gem; D646): the same
+SQLite-seeded snapshot is loaded into a PostgreSQL database whose schema the app binary created
+(`<app> schema <url>`: migrations only), cloned per side with CREATE DATABASE .. TEMPLATE, and both sides run
+with a `postgres://` URL in place of the file path (`<app> run <url> [steps]`, `ruby/run.rb <url> [steps]`; the Ruby
+side connects with `scripts/ar_connect.rb`). ADMIN_URL names any database the role can use to create others.
+Rows are loaded by column type (see `pg_load`); any app adopts the tier by providing `schema` and URL-aware `run`.
 """
 import argparse, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 
@@ -46,10 +53,15 @@ def norm(v):
 SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
 
 
-def dump(path, unordered=()):
+# D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+                                              "messages": ["seq"], "reactions": ["user_id"]})}
+
+
+def dump(path, unordered=(), mask=None):
     for attempt in range(6):
         try:
-            return _dump(path, unordered)
+            return _dump(path, unordered, mask or {})
         except sqlite3.DatabaseError:
             if attempt == 5:
                 raise
@@ -60,18 +72,144 @@ def dump(path, unordered=()):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
-
-def _dump(path, unordered=()):
+def _dump(path, unordered=(), mask=None):
+    mask = mask or {}
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-        if t in unordered:
+        if t in mask:
+            idx = [cols.index(m) for m in mask[t]]
+            rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
+        elif t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
         res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[norm(x) for x in r] for r in rows]))
     return res
+
+
+def pg_conn(url, dbname=None):
+    try:
+        import psycopg
+    except ImportError:
+        sys.exit('corpus_diff --pg needs: pip install "psycopg[binary]"')
+    if dbname:
+        url = re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
+    return psycopg.connect(url, autocommit=True)
+
+
+def pg_url(url, dbname):
+    return re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
+
+
+def pg_val(v, u):
+    if v is None:
+        return None
+    if u == "bool":
+        return bool(v)
+    if u in ("json", "jsonb") and not isinstance(v, str):
+        # SQLite numeric affinity turned a bare JSON number into REAL/INT; 1e400 overflowed to inf
+        if isinstance(v, float) and v in (float("inf"), float("-inf")):
+            return "1e400" if v > 0 else "-1e400"
+        return repr(v) if isinstance(v, float) else str(v)
+    if u in ("json", "jsonb") and isinstance(v, str):
+        # jsonb cannot hold U+0000 (the cms "json-nul" seed row); replace it for the PG tier only.
+        return v.replace("\\u0000", "\\ufffd")
+    return v
+
+
+def pg_load(url, sqlite_path):
+    """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
+    Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
+    src = sqlite3.connect(sqlite_path)
+    with pg_conn(url) as pg:
+        pg.execute("set session_replication_role = replica")
+        pg.execute("set timezone = 'UTC'")
+        for (t,) in src.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
+            cols = pg.execute("select column_name, udt_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,)).fetchall()
+            if not cols:
+                continue  # schema_* bookkeeping the other engine did not create
+            sq = [r[1] for r in src.execute(f'pragma table_info("{t}")')]
+            use = [(c, u) for c, u in cols if c in sq]
+            sel = ",".join(f'"{c}"' for c, _ in use)
+            ph = ",".join(f"%s::{u}" if u not in ("bool", "bytea") else "%s" for _, u in use)
+            sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
+            rows = []
+            for r in src.execute(f'select {sel} from "{t}"'):
+                rows.append([pg_val(v, u) for v, (_, u) in zip(r, use)])
+            if rows:
+                with pg.cursor() as cur:
+                    cur.executemany(sql, rows)
+            for c, _ in use:
+                seq = pg.execute("select pg_get_serial_sequence(%s, %s)", (f'"{t}"', c)).fetchone()[0]
+                if seq:
+                    pg.execute(f'select setval(%s, greatest((select coalesce(max("{c}"), 0) from "{t}"), 1), (select count(*) > 0 from "{t}"))', (seq,))
+        pg.execute("set session_replication_role = origin")
+
+
+def pg_dump(url, unordered=()):
+    res = {}
+    with pg_conn(url) as pg:
+        tables = [r[0] for r in pg.execute("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not like 'schema_%' and table_name not like 'ar_internal%' order by 1")]
+        for t in tables:
+            cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
+            pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
+            rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+            if t in unordered:
+                rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
+            res[t] = canon([[x for x in r] for r in rows])
+    return res
+
+
+def main_pg(a, app_dir, exe, steps, wd):
+    base = os.path.join(wd, "snapshot.db")
+    subprocess.run([exe, "setup", base], check=True)
+    tag = f"cd_{re.sub(r'[^a-z0-9]', '_', a.app.lower())}_{os.getpid()}"
+    names = {k: f"{tag}_{k}" for k in ("snap", "loco", "ar")}
+    admin = pg_conn(a.pg)
+    try:
+        admin.execute(f'create database "{names["snap"]}"')
+        snap = pg_url(a.pg, names["snap"])
+        subprocess.run([exe, "schema", snap], check=True)
+        pg_load(snap, base)
+        for k in ("loco", "ar"):
+            admin.execute(f'create database "{names[k]}" template "{names["snap"]}"')
+        lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
+        loco, rc1, e1 = lines([exe, "run", lurl, *steps])
+        ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
+                            env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+        un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
+        report(a, loco, ar, pg_dump(lurl, un), pg_dump(aurl, un), rc1, rc2, e1, e2, steps)
+    finally:
+        for n in names.values():
+            admin.execute(f'drop database if exists "{n}" with (force)')
+
+
+def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
+    bad = 0
+    for s in sorted(set(loco) | set(ar)):
+        if loco.get(s) != ar.get(s):
+            bad += 1
+            print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+        else:
+            print(f"ok   {s}" + (f"  {loco.get(s)}" if os.environ.get("CORPUS_DIFF_SHOW") else ""))
+    for t in sorted(set(dl) | set(da)):
+        if dl.get(t) != da.get(t):
+            bad += 1
+            print(f"DIFF table {t}")
+            a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
+            for i in range(max(len(a_rows), len(b_rows))):
+                x = a_rows[i] if i < len(a_rows) else None
+                y = b_rows[i] if i < len(b_rows) else None
+                if x != y:
+                    print(f"  row {i}\n  loco: {x}\n  ar:   {y}")
+                    break
+    if rc1 or rc2:
+        print(f"exit codes loco={rc1} ar={rc2}\n{e1}\n{e2}", file=sys.stderr)
+        bad += 1
+    print(f"{a.app}: {len(set(loco) | set(ar))} steps, {bad} differences")
+    sys.exit(1 if bad else 0)
 
 
 def main():
@@ -79,12 +217,16 @@ def main():
     ap.add_argument("app")
     ap.add_argument("--steps", default="")
     ap.add_argument("--workdir", default=None)
+    ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
+    ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
     base = os.path.join(wd, "snapshot.db")
     app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
+    if a.pg:
+        return main_pg(a, app_dir, exe, steps, wd)
     subprocess.run([exe, "setup", base], check=True)
     loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
     for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
@@ -103,7 +245,10 @@ def main():
         else:
             print(f"ok   {s}")
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
-    dl, da = dump(loco_db, un), dump(ar_db, un)
+    un += [t for t in a.unordered.split(",") if t]
+    racy, mask = RACY.get(a.app, (set(), {}))
+    mask = mask if (racy & set(steps) or (not steps and racy)) else {}
+    dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
