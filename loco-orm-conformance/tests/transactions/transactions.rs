@@ -1212,3 +1212,38 @@ async fn transactions__test_after_current_transaction_commit_multidb_nested_tran
     check("L87", &after_inner);
     check("L89", &seen(&called));
 }
+
+// `break` and `return` out of a transaction block (Rails 7.1+) commit the work done so
+// far. A block's value is its `Result`: leaving early is returning `Ok` before the dead
+// code, and the block commits (D575, was R09).
+#[tokio::test]
+async fn transactions__test_break_from_transaction_commits() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _block: Result<()> = tx
+        .transaction(async |sp| {
+            check("L501", &approved(sp, topics::FIRST).await.map(|a| !a));
+            set_approved(sp, topics::FIRST, true).await?;
+            // `break if true`: nothing after this runs.
+            Ok(())
+        })
+        .await;
+    check("L511", &approved(&tx, topics::FIRST).await);
+    check("L512", &approved(&tx, topics::SECOND).await);
+}
+
+#[tokio::test]
+async fn transactions__test_return_from_transaction_commits() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _block: Result<()> = tx
+        .transaction(async |sp| {
+            check("L534", &approved(sp, topics::FIRST).await.map(|a| !a));
+            set_approved(sp, topics::FIRST, true).await?;
+            // `return if true`.
+            Ok(())
+        })
+        .await;
+    check("L547", &approved(&tx, topics::FIRST).await);
+    check("L548", &approved(&tx, topics::SECOND).await);
+}
