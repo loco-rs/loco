@@ -6578,6 +6578,20 @@ let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
 No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
 `belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
 
+A counter column against the live related count (`related_count`, `related_count_where`, HP, D1021) is one correlated
+statement, with no application-side comparison:
+
+```rust,ignore
+// SELECT .. FROM "users" WHERE CAST("users"."followers_count" AS BIGINT) <>
+//   (SELECT COUNT(*) FROM "follows" WHERE "follows"."followee_id" = "users"."id" AND "follows"."status" = ?)
+let drifted = User::filter(
+    cast::<i64, _>(User::followers_count)
+        .ne(User::followers.related_count_where(Follow::status.eq("accepted"))),
+)
+.count(&db)
+.await?;
+```
+
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).

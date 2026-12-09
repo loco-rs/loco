@@ -37,6 +37,10 @@ path = "apps/messaging/src/main.rs"
 name = "booking"
 path = "apps/booking/src/main.rs"
 
+[[bin]]
+name = "social"
+path = "apps/social/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
