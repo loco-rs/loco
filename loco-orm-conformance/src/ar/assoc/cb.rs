@@ -140,3 +140,49 @@ pub struct CbTreasureAfter {
     pub looter_id: Option<i64>,
 }
 crate::ser_model!(CbTreasureAfter);
+
+// ---- `after_initialize` sees the association's key (has_one_associations_test L709) ---------
+
+/// The `car_id` the last `Bulb.after_initialize` saw (`attributes_after_initialize["car_id"]`).
+pub static BULB_CAR_ID: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(None);
+
+/// `Car`: `has_one :bulb`.
+#[model(table = "cars")]
+#[has_one(bulb: CbBulb, foreign_key = car_id)]
+pub struct CbCar {
+    pub id: Id<CbCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CbCar);
+
+/// `Bulb`: `after_initialize { @attributes_after_initialize = attributes.dup }`.
+#[model(table = "bulbs", callbacks)]
+#[belongs_to(car: CbCar, foreign_key = car_id)]
+pub struct CbBulb {
+    #[column(name = "ID")]
+    pub id: Id<CbBulb>,
+    pub car_id: Option<Id<CbCar>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbBulb);
+
+impl Callbacks for CbBulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| {
+            *BULB_CAR_ID
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                values.get(Self::car_id).map(|id| *id.get());
+        });
+    }
+}

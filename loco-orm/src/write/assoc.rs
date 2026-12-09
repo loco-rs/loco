@@ -572,7 +572,9 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(with_scope_defaults::<R>(values))
+        let values = with_scope_defaults::<R>(values);
+        run_after_build::<R::Target>(&values);
+        Built::new(values)
     }
 
     /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
@@ -1027,7 +1029,9 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(with_scope_defaults::<R>(values))
+        let values = with_scope_defaults::<R>(values);
+        run_after_build::<R::Target>(&values);
+        Built::new(values)
     }
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
@@ -2974,5 +2978,12 @@ fn key_text(bind: &crate::types::Bind) -> String {
         Bind::Text(v) => v.clone(),
         Bind::Uuid(v) => v.to_string(),
         other => format!("{other:?}"),
+    }
+}
+
+/// The target's `after_build` callbacks, once the owner's key is set on its values.
+fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
+    if let Some(chain) = M::__chain() {
+        chain.__built(values);
     }
 }
