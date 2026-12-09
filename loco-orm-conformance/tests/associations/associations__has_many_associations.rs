@@ -2181,7 +2181,8 @@ mod sti {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order_for_through() {
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order_for_through(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Comment.find(10)` (the expected side) is a load of its own in the trace.
