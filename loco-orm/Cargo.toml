@@ -31,7 +31,7 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 bigdecimal = { version = "0.4", default-features = false, optional = true }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
-uuid = { version = "1.29.3", features = ["serde", "v4"] }
+uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.154" }
 # D802: fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
