@@ -1532,3 +1532,7 @@ Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`
 ## D418
 
 verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.
+
+## D420
+
+SR: model-table-name-affixes closed (L848/L850/L858 via Model::TABLE on plain and affixed Reminder fixtures); sti-namespaced-record was already ported (D404). See decisions/D420.md.
