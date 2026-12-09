@@ -5,6 +5,7 @@
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
+use loco_orm::__private::SqlType;
 use loco_orm::{Keyed, Member, Owner};
 
 static LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
