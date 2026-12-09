@@ -200,6 +200,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::ShiftRight => Op::Shr,
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
+        BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
     }
@@ -621,6 +622,9 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             if dialect != Dialect::Postgres =>
         {
             Err(unsupported("array operators", dialect))
+        }
+        Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
+            Err(unsupported("PostgreSQL value-type operators", dialect))
         }
         Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
             Err(unsupported("jsonb containment", dialect))
@@ -1153,8 +1157,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => unreachable!("rendered above"),
+        Func::Date | Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {
