@@ -478,6 +478,18 @@ pub fn reason_holds(
     }
     if term_order {
         // Only the order of the top-level `AND` terms of a `WHERE` / `ON` differs (D195, D214).
+        // With `redundant-parentheses` claimed too, a parenthesised group of terms (a scope's
+        // `AND (..)` wrapper) is compared flat: the parentheses go first, then the terms move.
+        if drop_paren {
+            let paren = |t: &Tok| matches!(t, Tok::Op(o) if o == "(" || o == ")");
+            let (r0, l0) = (rails.clone(), loco.clone());
+            rails.retain(|t| !paren(t));
+            loco.retain(|t| !paren(t));
+            if reorder_and_terms(&rails, &loco).is_none() {
+                rails = r0;
+                loco = l0;
+            }
+        }
         match reorder_and_terms(&rails, &loco) {
             Some(r) if r != rails => rails = r,
             _ => return Some(false),
@@ -1501,6 +1513,7 @@ mod tests {
         // A parenthesised `OR` is one term.
         assert!(re("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"));
     }
+
 
     #[test]
     fn normalises_quotes_case_and_placeholders() {
