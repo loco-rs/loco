@@ -1749,3 +1749,4 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
+D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
