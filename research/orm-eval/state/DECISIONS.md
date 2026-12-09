@@ -1792,3 +1792,4 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 | D626 | HP | KPI 15: seven PG fault scenarios (deadlock, serialization failure, statement timeout, dropped connection, exhausted pool, cancelled future, concurrent writers) in loco-orm/tests/kpi15_faults.rs; proxy-only scenarios stay open | decisions/D626.md |
 | D627 | HP | A connection lost under a statement of an open transaction reports `ConnectionLost{InTransaction}` (was BeforeSend/AutocommitWrite); found by D626 | decisions/D627.md |
 | D689 | EA | na(R17) re-triage of traced files (570 rows audited); first ports batch: 21 rows flipped to port | decisions/D689.md |
+| D604 | AR | D575 R04 in a–m: 61 rows read (73 R04 rows have traces, 13 adapters rows none); 0 ported, all proposed n/a (string/untyped input, before_type_cast, type registry, no-rounding decimal); 6 sqlite3 quoting rows have a typed form but need a trace | decisions/D604.md |
