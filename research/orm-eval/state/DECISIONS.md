@@ -1557,3 +1557,7 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D442
 
 `async-multi-db` is stale: its two rows are already `na(R13)` under D406; docs-only verdict, GAPS-PP row closed, see `research/orm-eval/state/decisions/D442.md`.
+
+## D444
+
+`validation-contexts-associated` and `validations-composite-key` are stale: their rows are already ported and passing; docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444.md`.
