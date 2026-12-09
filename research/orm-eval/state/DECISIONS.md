@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1400 | ST | KPI 14 random-query rounds: 3 seeds x 1500 trees, 0 mismatches | decisions/D1400.md |
 | D1013 | ST | ltree type and column collation in the schema dump | decisions/D1013.md |
 | D1012 | ST | i18n generated-message validation rows na(R14) | decisions/D1012.md |
 | D1011 | ST | has_many dynamic-find order and Kernel-name scope rows ported with typed API | decisions/D1011.md |
