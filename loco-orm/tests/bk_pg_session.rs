@@ -48,22 +48,35 @@ async fn postgres_session_variables() {
     let with = |name: &str, v: SessionValue| {
         Db::connect_with(ConnectOptions::new(url.clone()).session_variable(name, v))
     };
-    let db = with("debug_print_plan", SessionValue::from(true)).await.unwrap();
+    let db = with("debug_print_plan", SessionValue::from(true))
+        .await
+        .unwrap();
     assert_eq!(show(&db, "debug_print_plan").await, "on");
-    let db = with("debug_print_plan", SessionValue::from(false)).await.unwrap();
+    let db = with("debug_print_plan", SessionValue::from(false))
+        .await
+        .unwrap();
     assert_eq!(show(&db, "debug_print_plan").await, "off");
     // nil and :default are no-ops that do not raise.
     let db = with("debug_print_plan", SessionValue::Unset).await.unwrap();
     assert_eq!(show(&db, "debug_print_plan").await, "off");
-    let db = with("debug_print_plan", SessionValue::Default).await.unwrap();
+    let db = with("debug_print_plan", SessionValue::Default)
+        .await
+        .unwrap();
     assert_eq!(show(&db, "debug_print_plan").await, "off");
-    let db = with("timezone", SessionValue::text("America/New_York")).await.unwrap();
+    let db = with("timezone", SessionValue::text("America/New_York"))
+        .await
+        .unwrap();
     assert_eq!(show(&db, "TimeZone").await, "America/New_York");
     // a space in a value survives
-    let db = with("application_name", SessionValue::text("a b")).await.unwrap();
+    let db = with("application_name", SessionValue::text("a b"))
+        .await
+        .unwrap();
     assert_eq!(show(&db, "application_name").await, "a b");
     // a hostile name is refused before connecting
-    let err = with("x; DROP TABLE t", SessionValue::On).await.err().unwrap();
+    let err = with("x; DROP TABLE t", SessionValue::On)
+        .await
+        .err()
+        .unwrap();
     assert!(matches!(err, Error::Configuration(_)));
 }
 
@@ -112,12 +125,14 @@ async fn postgres_set_constraints() {
     assert!(matches!(r, Err(Error::ForeignKeyViolation(_))), "{r:?}");
     // an unknown name is the server's error
     let r = db
-        .transaction(async |tx| {
-            set_constraints(tx, ConstraintMode::Deferred, &["nope"]).await
-        })
+        .transaction(async |tx| set_constraints(tx, ConstraintMode::Deferred, &["nope"]).await)
         .await;
     assert!(r.is_err());
-    for sql in ["DROP TABLE bk_other", "DROP TABLE bk_child", "DROP TABLE bk_parent"] {
+    for sql in [
+        "DROP TABLE bk_other",
+        "DROP TABLE bk_child",
+        "DROP TABLE bk_parent",
+    ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
 }

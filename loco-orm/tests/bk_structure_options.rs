@@ -37,7 +37,9 @@ async fn sqlite_ignore_named_and_path_with_spaces() {
     assert!(text.contains("keep") && text.contains("skip_too"), "{text}");
     assert!(!text.contains("skip_me"), "{text}");
     // Loading a missing file and a broken file both fail, with no panic.
-    assert!(structure::load(&url, &dir.join("missing.sql")).await.is_err());
+    assert!(structure::load(&url, &dir.join("missing.sql"))
+        .await
+        .is_err());
     std::fs::write(&file, "CREATE TABLE ;\n\n").unwrap();
     assert!(structure::load_with(&url, &file, &StructureLoad::default())
         .await

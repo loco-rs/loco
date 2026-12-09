@@ -51,7 +51,9 @@ pub(super) async fn connect(
             Box::pin(async move {
                 for (name, rhs) in &variables {
                     let sql = format!("SET {name} TO {rhs}");
-                    sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&mut *conn).await?;
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *conn)
+                        .await?;
                 }
                 Ok(())
             })

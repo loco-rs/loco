@@ -37,15 +37,26 @@ async fn postgres_extension_migrations() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     let reset = async || -> Result<()> {
-        raw::execute("DROP TABLE IF EXISTS bk_citexts").run(&db).await?;
-        raw::execute("DROP EXTENSION IF EXISTS citext CASCADE").run(&db).await?;
-        raw::execute("DROP SCHEMA IF EXISTS bk_other_schema CASCADE").run(&db).await?;
-        raw::execute("DELETE FROM schema_migrations").run(&db).await.ok();
+        raw::execute("DROP TABLE IF EXISTS bk_citexts")
+            .run(&db)
+            .await?;
+        raw::execute("DROP EXTENSION IF EXISTS citext CASCADE")
+            .run(&db)
+            .await?;
+        raw::execute("DROP SCHEMA IF EXISTS bk_other_schema CASCADE")
+            .run(&db)
+            .await?;
+        raw::execute("DELETE FROM schema_migrations")
+            .run(&db)
+            .await
+            .ok();
         Ok(())
     };
     reset().await?;
     // test_enable_extension_migration_with_schema
-    raw::execute("CREATE SCHEMA bk_other_schema").run(&db).await?;
+    raw::execute("CREATE SCHEMA bk_other_schema")
+        .run(&db)
+        .await?;
     up(&db, 1, |s| s.enable_extension("bk_other_schema.citext")).await?;
     assert!(db.schema().extension_enabled("citext").await?);
     let (ns,) = raw::query::<(String,)>(
@@ -60,8 +71,12 @@ async fn postgres_extension_migrations() -> Result<()> {
     up(&db, 2, |s| s.enable_extension("citext")).await?;
     assert!(db.schema().extension_enabled("citext").await?);
     // test_disable_extension_raises_when_dependent_objects_exist
-    raw::execute("CREATE TABLE bk_citexts (settings citext)").run(&db).await?;
-    let err = up(&db, 3, |s| s.disable_extension("citext")).await.unwrap_err();
+    raw::execute("CREATE TABLE bk_citexts (settings citext)")
+        .run(&db)
+        .await?;
+    let err = up(&db, 3, |s| s.disable_extension("citext"))
+        .await
+        .unwrap_err();
     assert!(
         err.to_string()
             .to_lowercase()
@@ -69,7 +84,10 @@ async fn postgres_extension_migrations() -> Result<()> {
         "{err}"
     );
     // test_disable_extension_drops_extension_when_cascading
-    raw::execute("DELETE FROM schema_migrations WHERE version = 3").run(&db).await.ok();
+    raw::execute("DELETE FROM schema_migrations WHERE version = 3")
+        .run(&db)
+        .await
+        .ok();
     up(&db, 4, |s| s.disable_extension_cascade("citext")).await?;
     assert!(!db.schema().extension_enabled("citext").await?);
     // test_disable_extension_migration_ignores_prefix_and_suffix

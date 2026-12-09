@@ -49,7 +49,10 @@ async fn postgres_foreign_tables() -> Result<()> {
     assert!(!s.table_exists("bk_foreign_professors").await?);
     // test_foreign_tables_are_valid_data_sources
     assert!(s.data_source_exists("bk_foreign_professors").await?);
-    assert!(s.data_sources().await?.contains(&"bk_foreign_professors".to_owned()));
+    assert!(s
+        .data_sources()
+        .await?
+        .contains(&"bk_foreign_professors".to_owned()));
     // test_foreign_tables
     assert_eq!(s.foreign_tables().await?, ["bk_foreign_professors"]);
     // test_foreign_table_exists
@@ -67,9 +70,13 @@ async fn postgres_foreign_tables() -> Result<()> {
     assert_eq!(cols, ["id", "name"]);
     // test_attributes: a model over the foreign table reads it.
     assert_eq!(ForeignProfessor::find(1, &db).await?.name, "Nicola");
-    raw::execute("DROP SERVER bk_foreign_server CASCADE").run(&db).await?;
+    raw::execute("DROP SERVER bk_foreign_server CASCADE")
+        .run(&db)
+        .await?;
     raw::execute("DROP TABLE bk_professors").run(&db).await?;
-    raw::execute("DROP EXTENSION IF EXISTS file_fdw").run(&db).await?;
+    raw::execute("DROP EXTENSION IF EXISTS file_fdw")
+        .run(&db)
+        .await?;
     std::fs::remove_file(csv).ok();
     Ok(())
 }

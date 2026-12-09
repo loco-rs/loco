@@ -421,7 +421,10 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(!self.rows(Read::HasForeignTable, &[Some(name)]).await?.is_empty())
+        Ok(!self
+            .rows(Read::HasForeignTable, &[Some(name)])
+            .await?
+            .is_empty())
     }
 
     /// Rails' `data_source_exists?`: a table, a view or a foreign table.
