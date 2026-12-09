@@ -1532,6 +1532,9 @@ Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`
 ## D416
 
 AG batch 6 (coordinator GO): a `before_save` / `before_create` hook can build children through a `Pending` handle. Additive: `Chain::before_save_with_children` and `before_create_with_children` (hooks are registered through `Callbacks::callbacks`, there is no attribute syntax); the existing hooks are unchanged. `pending.build(Model::relation, child)` takes a has_many (`build_one` a has_one) of the hook's own model, so a mismatched relation does not compile (ui probe `bk_pending_build_not_has_many`). The built children travel on `Staged` and are inserted by the existing autosave path (`Has::__after_at` at the `autosave(relation)` marker, else after the after-callbacks) inside the write's transaction, so a failing child rolls the parent back (`tests/bk_built_children.rs`). A hidden `Executor::__tx_ref` gives erased code the concrete `Transaction` / `Savepoint`; outside a transaction the save returns `Unsupported`. Ports `callback-writes` (autosave L911) and `callback-built-children` (associations L592). `persistence__reload_association_cache` is not served (record identity, D407). No in-memory target API (D93 stands).
+## D415
+
+See `research/orm-eval/state/decisions/D415.md` (AH): `#[morph_to(.., id_text)]` for a varchar id column closes `morph-string-key` (`test_polymorphic_assignment_foreign_key_type_string`); `primary_key = col` per target (`Author = "Author", primary_key = name`) closes the two Essay rows and `test_polymorphic_assignment_with_nil` (`morph-primary-key`).
 ## D418
 
 verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.
@@ -1554,8 +1557,62 @@ Oracle re-record findings (has_one L905 fixture arithmetic, three migration__ind
 
 Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.
 
+## D433
+
+Coordinator ruling: `touch-statement-count` (has_one_associations_test.rb:813, a query count around a touching create) to na(R17); loco-orm touches inline per D262 §7, Rails defers with touch_later. See `research/orm-eval/state/decisions/D433.md`.
 ## D429
 
 Migrations SQLite engine gaps: (1) sqlite-real-decimal-readback is a write-path overlay (`__with_binds`), no DDL change; (2) sqlite-rebuild-statement-count is a candidate with a written reason (matching 14 means emulating Rails' PRAGMA/temp-copy sequence); bigint stays gapped. See `research/orm-eval/state/decisions/D429.md`.
+## D436
+
+See `research/orm-eval/state/decisions/D436.md` (AH): a stored record adopted by a new owner is already `Graph::of(&record)` under `has_one`/`has_many`; join_model L145 `test_set_polymorphic_has_one_on_new_record` ported as a persisted outcome, no API change. The other two N2 rows stay gapped as `association-target-memory`.
+
+## D443
+
+See `research/orm-eval/state/decisions/D443.md` (coordinator): `cache-key-raw-select` row is na(R17); a raw select string in the cache-key digest is an owner exclusion (raw SQL fragments); stub removed.
+## D437
+
+GAPS-PP L34 `no-touch` (with `returning-keys`, `schema-qualified-table`) was stale: `.no_touch()` is a macro-generated changeset method honoured by `update` / `update_all` (ported in `tests/persistence/p3b.rs`), `NoTouch` is the class-level guard (D219), and D103 had already closed all three. The row is deleted; no code. See `research/orm-eval/state/decisions/D437.md`.
+
+## D438
+
+GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the named rows ported or na). Widened by the coordinator to every D413-audit STALE-CLOSE row still in GAPS-PP: 197 defining rows deleted (history rows stay), 11 slugs kept as doubtful. One line per deleted row and the kept list: `research/orm-eval/state/decisions/D438.md`.
+- D440: composite-FK belongs_to writers probed; already ported (H3), GAPS-PP `association-writers` row deleted, no code change. D438b: 4 more stale GAPS-PP rows deleted (`polymorphic-writer`, `create-many`, `replace-failure`, `autosave`). See decisions/D440.md, D438.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
 | D447 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D447.md |
+## D431
+
+See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+| D452 | coord | Push cadence (owner, 2026-12-09): push the base after a merge batch whose items each have a unit's green targeted verify plus a clean coordinator cargo check and manifest lint; the full base verify (V0-V4) runs every ~3 h and is the KPI/status record. A full-verify failure is fixed forward on the branch. | — |
+## D452
+
+Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a full V0-V4 run before a push. Gate for a push: every merged item has its unit's GREEN (targeted verify, V0-V4 over the touched binaries, plus `cargo test -p loco-orm --doc` when guide or public API changed), and the coordinator's post-merge checks are clean (no conflict markers, no duplicate D rows, `manifest.py lint` ok, `cargo check --all-targets --all-features` over loco-orm, loco-orm-macros and loco-orm-conformance). The full base verify still runs about every 3 hours; its green records STATE.json `last_green`, KPI.md and the status page. A failure in it is fixed forward with a new commit, never by rewriting history. Reason: a full run takes 40-65 min on this 2-core environment, and one small failure (verify 103, a guide doctest) held back a whole batch for an hour.
+## D442
+
+`async-multi-db` is stale: its two rows are already `na(R13)` under D406; docs-only verdict, GAPS-PP row closed, see `research/orm-eval/state/decisions/D442.md`.
+
+## D444
+
+`validation-contexts-associated` and `validations-composite-key` are stale: their rows are already ported and passing; docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444.md`.
+
+### D444b
+
+The three `associated-*` validation rows are stale (built by D249, rows already ported); docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444b.md`.
+
+## D446
+
+OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped per size, with lane and where to build; docs-only, see `research/orm-eval/state/OPEN-RANKED.md`.
+
+## D451
+
+The default load list reaches `related` and `merge`: `association-scope-includes` (2) and `preload-default-scope-merge` (1) ported with a same-table second model + `default_load`; `default-scope-includes` stays gapped. OPEN-RANKED.md §3.1 lists the 38 R17 rows by manifest id. See `research/orm-eval/state/decisions/D451.md`.
+| D453 | coord | 25 typed-only divergence rows (OPEN-RANKED 3.1) marked na(R17): a record is a value, an association is a query; stub tests removed | decisions/D453.md |
+## D453
+
+Owner/coordinator ruling: the OPEN-RANKED.md section 3.1 rows assert an in-memory association target, collection proxy, mutable callback chain or attribute writer, which loco-orm does not have by design (SPEC 1.1). 25 rows are marked `na(R17)` and their stub tests removed; `destroy-returns-false` is left for BE to check against D407, and 9 rows whose tests are real ported checks stay as they are. See `research/orm-eval/state/decisions/D453.md`.
+
+| D454 | coord | Owner exclusions (OPEN-RANKED 4): 7 STI rows na(R05), 6 raw SQL / string join rows na(R03), 1 destroy_async row na(R13), 1 timing row na(R17); stub tests removed | decisions/D454.md |
+## D454
+
+Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with their specific reason, not R17: STI (R05), raw SQL and string-join text (R03), async queueing (R13) and the wall-clock timing row (R17, no oracle value). 15 rows across 10 slugs, their stub tests removed, GAPS-PP rows closed; `cache-key-raw-select` (D443) and `async-load` (D406) were already done. See `research/orm-eval/state/decisions/D454.md`.
+

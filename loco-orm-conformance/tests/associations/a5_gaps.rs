@@ -208,10 +208,30 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
-    if gap("through-ids-new-owner") {
-        return;
-    }
-    unreachable!("known gap: through-ids-new-owner");
+    use loco_orm_conformance::ar::assoc::c2::CCompany;
+    use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
+    let cx = Cx::new(&["companies", "developers"]).await;
+    let tx = cx.tx().await;
+    // `firm.developer_ids = [poor_jamis.id, david.id]` on a new firm, through `has_many :contracts`.
+    let jamis = HDeveloper::find(2, &tx).await.unwrap();
+    let david = HDeveloper::find(1, &tx).await.unwrap();
+    let firm = Graph::create(CCompany::new().type_("Firm").name("Apple"))
+        .through(CCompany::developers, Graph::of(&jamis))
+        .through(CCompany::developers, Graph::of(&david))
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1026",
+        &firm.related(CCompany::developers).count(&tx).await.unwrap(),
+    );
+    // `firm.developers` has no order of its own; the port reads it by id so every run sees one order.
+    let developers = firm
+        .related(CCompany::developers)
+        .order_by(HDeveloper::id)
+        .all(&tx)
+        .await;
+    check("L1027", &crate::common::relation("Developer", &developers));
 }
 
 #[tokio::test]

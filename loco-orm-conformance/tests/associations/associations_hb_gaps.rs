@@ -36,22 +36,57 @@ async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_
     unreachable!("known gap: association-callbacks");
 }
 
+const PRECONFIGURED_FIXTURES: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "author_addresses",
+    "categories",
+    "categories_posts",
+];
+
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_habtm() {
-    // Rails L1124: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:david).posts_with_categories`, `-> { includes(:categories) }`: the posts come
+    // with their categories, and the reads inside `assert_no_queries` are on the loaded rows.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1127/0:assert_equal", &posts.len());
+    check("L1127/2:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many_and_habtm() {
-    // Rails L1133: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: association-scope-includes");
+    use loco_orm_conformance::ar::inc::InAuthor;
+    use loco_orm_conformance::fixtures::authors;
+    let cx = Cx::new(PRECONFIGURED_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_with_comments_and_categories`, `-> { includes(:comments, :categories) }`.
+    let david = InAuthor::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(InAuthor::posts_with_comments_and_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1136/0:assert_equal", &posts.len());
+    check("L1136/2:assert_equal", &one.comments().len());
+    check("L1136/4:assert_equal", &one.categories().len());
 }
 
 #[tokio::test]

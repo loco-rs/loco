@@ -125,8 +125,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R03)"
+decision = "D454"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key"
@@ -222,8 +223,8 @@ ruby = "test_set_polymorphic_has_one_on_new_record"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D209"
-tags = ["was:na(R18)", "au:was:deferred(autosave)"]
+decision = "D436"
+tags = ["was:na(R18)", "au:was:deferred(autosave)", "ah:was:association-target-memory"]
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_many_with_scope"

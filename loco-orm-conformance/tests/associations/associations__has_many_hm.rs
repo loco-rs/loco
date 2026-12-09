@@ -556,24 +556,6 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
 // ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
 
 #[tokio::test]
-async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    // Rails L53: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
-    // Rails L155: default-scope-closure-state
-    if gap("default-scope-closure-state") {
-        return;
-    }
-    unreachable!("known gap: default-scope-closure-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     // Rails L287: a new row built through the association starts from the link's scope. Rails
     // builds from `Author.new`; an association handle needs a stored owner, and the scope's
@@ -981,15 +963,6 @@ async fn associations__has_many_associations__test_replace_failure() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
-    // Rails L2122: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
     // Rails L2147: `company.clients.reload`, then `client_ids` twice under `assert_no_queries`.
     let cx = Cx::new(FIXTURES).await;
@@ -1290,21 +1263,15 @@ async fn associations__has_many_associations__test_prevent_double_firing_the_bef
 #[tokio::test]
 async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
 ) {
-    // Rails L3137: destroy-returns-false
-    if gap("destroy-returns-false") {
-        return;
-    }
-    unreachable!("known gap: destroy-returns-false");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
-) {
-    // Rails L3231: dependent-destroy-async
-    if gap("dependent-destroy-async") {
-        return;
-    }
-    unreachable!("known gap: dependent-destroy-async");
+    // `assert_not author.destroy`: the post's `before_destroy` halts, so the destroy answers
+    // an error (the observable of Rails' `false`, D407) and no author row goes.
+    use loco_orm_conformance::ar::assoc::f2::AuthorWithErrorDestroyingAssociation as Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = Author::query().count(&tx).await.unwrap();
+    let author = Author::query().first(&tx).await.unwrap().unwrap();
+    author.delete(&tx).await.unwrap_err();
+    check("L3138", &(Author::query().count(&tx).await.unwrap() - before));
 }
 
 #[tokio::test]

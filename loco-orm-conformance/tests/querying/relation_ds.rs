@@ -17,7 +17,6 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
     let cx = Cx::new(JOIN_FIXTURES).await;
@@ -66,14 +65,6 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
         return;
     }
     unreachable!("known gap: create-with-nested");
-}
-
-#[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
-    if gap("touch-default-scope") {
-        return;
-    }
-    unreachable!("known gap: touch-default-scope");
 }
 
 // ---- ported rows ---------------------------------------------------------------------------------

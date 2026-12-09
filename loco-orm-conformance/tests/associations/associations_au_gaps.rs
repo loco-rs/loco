@@ -1,6 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (associations); see GAPS-PP.
 #![allow(non_snake_case)]
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::h1::select_all;
@@ -268,16 +268,6 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works(
-) {
-    // associations/has_one_associations_test.rb:813: `assert_queries_count(6)` around a `Chef.create` with a polymorphic has_one that touches: the statement count of the in-memory create is the assertion.
-    if gap("touch-statement-count") {
-        return;
-    }
-    unreachable!("known gap: touch-statement-count");
-}
-
-#[tokio::test]
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through(
 ) {
     let cx = Cx::new(&[
@@ -330,21 +320,30 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
 
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() {
-    // associations/join_model_test.rb:145: `post.tagging = tagging` on a new post (a polymorphic has_one assigned in memory), then `tagging.taggable` read from the assigned object.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
-) {
-    // associations/nested_through_associations_test.rb:602: `c.post_taggings.to_a` on a new `Categorization` reads a through from the in-memory `author` target of an unsaved record.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // associations/join_model_test.rb:145: a stored tagging is assigned to a new post
+    // (`post.tagging = tagging; post.save!`); the post save writes the pair, and `taggable` reads
+    // the post back. Every value Rails asserts is the stored row after the save.
+    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTagging};
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
+    let cx = Cx::new(&["tags", "taggings", "posts"]).await;
+    let tx = cx.tx().await;
+    let tagging = AhOneTagging::new()
+        .tag_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    Graph::create(AhOnePost::new().title("foo").body("bar"))
+        .has_one(AhOnePost::tagging, Graph::of(&tagging))
+        .save(&tx)
+        .await
+        .unwrap();
+    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    check("L151", &stored.taggable_type);
+    check("L152", &stored.taggable_id);
+    let owner = Post::find(i64::from(stored.taggable_id.unwrap()), &tx)
+        .await
+        .unwrap();
+    check("L153", &owner);
 }
 
 #[tokio::test]

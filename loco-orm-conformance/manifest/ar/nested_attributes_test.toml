@@ -1353,9 +1353,9 @@ area = "associations"
 ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "port"
-decision = "D194"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "nested_attributes__test_nested_singular_associations_are_validated"

@@ -119,6 +119,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// (Rails `to_sql`) lists the columns instead of `"table".*`.
     #[doc(hidden)]
     const IGNORED_COLUMNS: bool = false;
+    /// `#[model(ignored_columns = ["a", "b"])]` (Rails `ignored_columns`): the names the table
+    /// has and the struct leaves out, for reflection only.
+    #[doc(hidden)]
+    const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[];
     /// `#[model(param_delimiter = ",")]`: what joins a composite key in `to_param`.
     #[doc(hidden)]
     const PARAM_DELIMITER: &'static str = "_";
@@ -501,6 +505,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     #[doc(hidden)]
     fn __loaded<L: LoadSet<Self>>(model: Self, values: L::Values) -> Self::Loaded<L>;
+
+    /// The record and the loaded values of a loaded row (`__loaded` undone).
+    #[doc(hidden)]
+    fn __unloaded<L: LoadSet<Self>>(loaded: Self::Loaded<L>) -> (Self, L::Values);
 
     /// Read a record from the columns starting at `start`.
     #[doc(hidden)]

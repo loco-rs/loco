@@ -1,0 +1,5 @@
+error: `primary_key = column` and `id_text` do not combine: the column's text is the reference already
+  --> tests/ui/pl_morph_primary_key_with_id_text.rs:14:5
+   |
+14 |     #[morph_to(Author, primary_key = name, id_text)]
+   |     ^
