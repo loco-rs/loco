@@ -956,3 +956,30 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt
     let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
     check("L231", &history);
 }
+
+/// `tx.commit` raises: the write was not committed, so `after_rollback` runs and `after_commit`
+/// does not (`transaction_callbacks_test.rb:311`). Rails stubs `tx.commit` to raise; here a
+/// `before_commit` aborts the commit with an error, which rolls the transaction back (D163).
+#[tokio::test]
+async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
+    use loco_orm_conformance::ar::assoc::ea::{EaFcChild, FC_HISTORY};
+    let cx = Cx::isolated(FIXTURES).await;
+    for sql in [
+        "DROP TABLE IF EXISTS ea_fc_children",
+        "CREATE TABLE ea_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL)",
+    ] {
+        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+    }
+    FC_HISTORY.lock().unwrap().clear();
+    let committed = cx
+        .db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            EaFcChild::new().id(Id::new(1)).parent_id(99).create(tx).await?;
+            Ok(())
+        })
+        .await;
+    check_err("L315", &committed);
+    let history: Vec<Sym> = FC_HISTORY.lock().unwrap().iter().map(|e| Sym::new(e)).collect();
+    check("L326", &history);
+    loco_orm::raw::execute("DROP TABLE ea_fc_children").run(cx.db()).await.unwrap();
+}
