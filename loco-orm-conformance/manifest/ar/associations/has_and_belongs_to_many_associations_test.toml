@@ -683,8 +683,9 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_manys_works"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D231"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_symbols_as_keys"

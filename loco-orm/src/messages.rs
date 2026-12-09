@@ -46,6 +46,11 @@ pub struct Messages {
     attributes: Vec<(&'static str, &'static str, &'static str, String)>,
     /// `activerecord.attributes.<model>.<attr>`.
     names: Vec<(&'static str, String, String)>,
+    /// `activerecord.models.<model>`: the name `Model.model_name.human` gives.
+    model_names: Vec<(&'static str, String)>,
+    /// `lookup_ancestors`: a single-table-inheritance model and the model it inherits from, asked
+    /// about a name it has no entry for (`inherits`).
+    ancestry: Vec<(&'static str, &'static str)>,
     /// `activerecord.errors.models.<owner>/<relation>.format`: how `full_messages_in` writes the
     /// errors of a relation's records (Rails `i18n_customize_full_message`).
     formats: Vec<(&'static str, &'static str, String)>,
@@ -120,6 +125,58 @@ impl Messages {
         self.names
             .push((<C::Model as Model>::NAME, C::NAME.to_owned(), name.into()));
         self
+    }
+
+    /// `activerecord.models.<model>`: the name [`human_model_name`](Self::human_model_name)
+    /// gives.
+    #[must_use]
+    pub fn model_name<M: Model>(mut self, name: impl Into<String>) -> Self {
+        self.model_names.push((M::NAME, name.into()));
+        self
+    }
+
+    /// `Child < Parent` (`lookup_ancestors`): a name `Child` has no entry for is looked up under
+    /// `Parent`, for attribute names and model names.
+    #[must_use]
+    pub fn inherits<Child: Model, Parent: Model>(mut self) -> Self {
+        self.ancestry.push((Child::NAME, Parent::NAME));
+        self
+    }
+
+    /// `Model.model_name.human`: the registered name for the model or the nearest model it
+    /// inherits from, else the humanised model name.
+    #[must_use]
+    pub fn human_model_name<M: Model>(&self) -> String {
+        self.lineage(M::NAME)
+            .into_iter()
+            .find_map(|model| {
+                self.chain().find_map(|c| {
+                    c.model_names
+                        .iter()
+                        .rev()
+                        .find(|(m, _)| *m == model)
+                        .map(|(_, n)| n.clone())
+                })
+            })
+            .unwrap_or_else(|| humanize(M::NAME))
+    }
+
+    /// The model, then each model it inherits from.
+    fn lineage(&self, model: &str) -> Vec<String> {
+        let mut out = vec![model.to_owned()];
+        while let Some(parent) = self
+            .chain()
+            .find_map(|c| {
+                c.ancestry
+                    .iter()
+                    .find(|(m, _)| out.last().is_some_and(|last| last == m))
+            })
+            .map(|(_, p)| (*p).to_owned())
+            .filter(|p| !out.contains(p))
+        {
+            out.push(parent);
+        }
+        out
     }
 
     /// `activerecord.attributes.<owner>.<relation>`: the name a message calls the relation
@@ -219,12 +276,14 @@ impl Messages {
 
     /// The name registered for an attribute, if any (an empty name counts).
     fn registered_name(&self, model: &str, attribute: &str) -> Option<String> {
-        self.chain().find_map(|c| {
-            c.names
-                .iter()
-                .rev()
-                .find(|(m, a, _)| *m == model && a == attribute)
-                .map(|(_, _, n)| n.clone())
+        self.lineage(model).into_iter().find_map(|model| {
+            self.chain().find_map(|c| {
+                c.names
+                    .iter()
+                    .rev()
+                    .find(|(m, a, _)| *m == model && a == attribute)
+                    .map(|(_, _, n)| n.clone())
+            })
         })
     }
 
