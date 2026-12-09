@@ -423,17 +423,6 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
 // ---- rows whose subject has no counterpart yet (GAPS-PP) ----
 
 #[tokio::test]
-async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
-) {
-    // Rails asserts only `book.association(:order).loaded?` after `author.save!` (the in-memory
-    // target state); the keys the save writes are ported in `belongs_to` L397-L398.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2(
 ) {
     let cx = Cx::new(FIXTURES).await;

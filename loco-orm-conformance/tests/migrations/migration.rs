@@ -2365,8 +2365,7 @@ async fn migration__test_add_table_with_decimals() {
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
     // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
     // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
-    // is gapped (`sqlite-real-decimal-readback`): every other check runs first, and the
-    // whole-record and value checks that carry it come after the gap.
+    // is read from the database (L507, L532) while `created` keeps the assigned value (L492).
 
     let b = BigNumber::query()
         .order_by(BigNumber::id.asc())
@@ -2412,12 +2411,8 @@ async fn migration__test_add_table_with_decimals() {
     check("L507", &b.value_of_e);
     check(if m.dialect() == Dialect::Sqlite { "L532" } else { "L528" }, &b.value_of_e);
     // L492 is `created`, the object Rails built in memory: it keeps the assigned `BigDecimal`
-    // (`2.7182818284590452353602875`), where loco-orm builds the created record from the
-    // `INSERT .. RETURNING` row, which SQLite's NUMERIC affinity already stored as a REAL.
-    // Gapped on SQLite only; every other check above runs.
-    if loco_orm_conformance::oracle::known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
-        return;
-    }
+    // (`2.7182818284590452353602875`). loco-orm's insert hands back the row it was given the
+    // decimals of, not SQLite's REAL readback of them (D429).
     check("L492", &big_number_record(&created));
 }
 

@@ -286,17 +286,6 @@ fn tx_err<T>(what: &str, r: loco_orm::Result<T>) -> T {
 }
 
 #[tokio::test]
-async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit() {
-    // `developers.select("developers.*")` is a raw select list: its text is part of the digest
-    // (`hexdigest(to_sql)`), and loco-orm has no raw select fragment.
-    if known_gap(OracleDialect::Sqlite, "cache-key-raw-select")
-        || known_gap(OracleDialect::Postgres, "cache-key-raw-select")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
@@ -1311,20 +1300,6 @@ async fn secure_password__test_authenticate_by_does_not_authenticate_when_passwo
         )
         .await;
     check("L24", &tx_err("authenticate_by", found));
-}
-
-#[tokio::test]
-async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
-) {
-    // Rails times 1000 runs of each lookup and asserts the two averages are within 0.5 ms. The
-    // oracle records no observable value for that, only a wall-clock property, so no check here
-    // can fail on the feature. The equal bcrypt work is pinned by the loco-orm unit test
-    // `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
-    if known_gap(OracleDialect::Sqlite, "timing-oracle")
-        || known_gap(OracleDialect::Postgres, "timing-oracle")
-    {
-        return;
-    }
 }
 
 #[tokio::test]

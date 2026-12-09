@@ -17,7 +17,6 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
     let cx = Cx::new(JOIN_FIXTURES).await;
@@ -68,14 +67,6 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
     unreachable!("known gap: create-with-nested");
 }
 
-#[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
-    if gap("touch-default-scope") {
-        return;
-    }
-    unreachable!("known gap: touch-default-scope");
-}
-
 // ---- ported rows ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::ds::{AnonymousExtension, DsTopic};
@@ -115,8 +106,11 @@ async fn dup__test_dup_with_default_scope() {
 
 #[tokio::test]
 async fn scoping__named_scoping__test_model_class_should_respond_to_extending() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::f1::Comment as F1Comment;
+    use loco_orm_conformance::ar::assoc::hb::OopsExtension;
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`
+    let outcome = F1Comment::query().extending().destroy_all(&tx).await;
+    check_err("L600", &outcome);
 }

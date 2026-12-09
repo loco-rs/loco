@@ -2522,6 +2522,13 @@ let cat: Cat = rex.becomes()?;                               // keeps kind = 'Do
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
+`(Dog, Cat)` (Rails `cat.kind_change`).
+
+A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
+(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
@@ -3256,6 +3263,9 @@ pub struct Topic { /* .. */ }
 
 // Topic.reset_counters(id, :replies, :unique_replies, touch: true)
 Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+
+// Topic.counter_cache_column?("replies_count")
+Topic::counter_cache_columns().contains(&"replies_count");
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
@@ -6400,6 +6410,8 @@ A `has_one` with `touch` stamps the owned row at the end of the save, so a child
 
 A time in the record dump is `2006-08-01T00:00:00` (a `NaiveDateTime`) or RFC 3339 at full precision (a `Timestamp`), not Rails' `to_json` shape `2006-08-01T00:00:00.000Z`. Changing the dump would change every response, so Rails' shape is opt-in per field: `#[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]` (`serialize` for a non-`Option` field) writes RFC 3339 with milliseconds and a `Z`, a naive time taken as UTC (D404).
 
+`#[model(ignored_columns = ["first_name", "last_name"])]` records the columns the table has and the struct leaves out (Rails `ignored_columns`); `Model::IGNORED_COLUMN_NAMES` reflects them, and a read lists its columns in `to_sql_inline` instead of `"table".*`. `Query::from_table("developers")` (Rails `Developer.from("developers")`) reads `FROM "developers" AS "<model table>"`, so the columns and conditions still name the model's table (D411).
+
 A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
 
 ## 151. Trimming a model's JSON (serializable_hash, D396)
@@ -6515,7 +6527,7 @@ Not supported: `has_many(.., as = ..)` over an `id_text` morph.
 
 ### `primary_key = column` per target
 
-```rust
+```rust,ignore
 #[morph_to(Author = "Author", primary_key = name)]
 pub writer: Option<EssayWriter>,
 ```
@@ -6547,6 +6559,51 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 159. Reading a built row (`Built::read`, CW, D459)
+
+```rust,ignore
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
+```
+
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
+
+## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
+
+```rust,ignore
+#[has_many(people: Person, through = readers, source = person,
+           before_add = log_add, after_add = log_added,
+           before_remove = log_remove, after_remove = log_removed)]
+
+let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
+post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
+
+impl Callbacks for Bulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
+    }
+}
+```
+
+`build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
+not stored, as `Member::New(NewValues)`; nothing is written. `discard_built` is the matching
+`before_remove` / `after_remove`. Rails: `collection.build` fires the add callbacks and `collection.delete` of a
+built record fires the remove ones.
+
+A `through` association's `create` / `linked` also fires the callbacks of the **join** association
+(`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
+target already stored (Rails: the child is visible to the join model's add callbacks).
+
+`Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
+`car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
+reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
+itself still runs, without the key, when the builder is created.
 
 ## 158. Preloading a scope that reads the owner (AH, D448)
 

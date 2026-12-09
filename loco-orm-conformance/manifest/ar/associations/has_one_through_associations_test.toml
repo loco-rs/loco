@@ -42,9 +42,9 @@ area = "associations"
 ruby = "test_association_create_constructor_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D194"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record"

@@ -135,7 +135,6 @@ async fn associations__eager__test_loading_with_one_association() {
     check("L77", &by_title.comments().len());
 }
 
-
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association() {
     let cx = Cx::new(FIXTURES).await;
@@ -964,14 +963,6 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     // `assert_no_queries { assert_nil book.order }`: the accessor is a plain read of the loaded value.
     check("L350/0:assert_nil", &book.order());
 }
-#[tokio::test]
-async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
-    // Rails L380: the recorded value is an unloaded relation with its own SQL text
-    if gap("relation-to-sql-value") {
-        return;
-    }
-    unreachable!("known gap: relation-to-sql-value");
-}
 
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
@@ -997,7 +988,19 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
         .unwrap()
         .unwrap();
     check("L398", &post.ser());
-    let _ = gap("morph-nested-preload");
+    // `Post.preload(comments: [{ author: :essays }]).find(post_id)`: the third level exists on the
+    // `Author` type only, so it is named under that variant (`Person` has no `essays`).
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPolyComment, MpPost};
+    let nested = MpPost::query()
+        .with(MpPost::comments.with(MpPolyComment::author.under::<MpAuthor, _>(MpAuthor::essays)))
+        .filter(MpPost::id.eq(Id::<MpPost>::new(*post.id.get())))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    if nested.id.get() != post.id.get() {
+        panic!("the nested preload found another post");
+    }
 }
 
 #[tokio::test]
@@ -2541,14 +2544,21 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: morph-target-primary-key (`Essay.writer`, `primary_key: :name`)
-    if gap("morph-target-primary-key") {
-        return;
-    }
-    unreachable!(
-        "known gap: morph-target-primary-key (needs #[morph_to(.., primary_key = name)]: the id \
-         column holds a target's non-key column, resolved by preload, eq and the writers)"
-    );
+    use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay};
+    let cx = Cx::new(&["authors", "essays"]).await;
+    let tx = cx.tx().await;
+    let david = AgAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
+    // Rails answers `.writer` from the `as: :writer` inverse (the loaded author itself), so only
+    // the essay read is a statement. The SQL is not compared: the morph pair is selected as
+    // (`writer_type`, `writer_id`) where the schema (and Rails' `*`) has `writer_id` first, which
+    // `star-vs-columns` does not cover (D447).
+    let essay = david.related(AgAuthor::essays).with(AgEssay::writer).first(&tx).await.unwrap().unwrap();
+    check("L1473", &essay.writer().map(|w| w.ser()));
+    // `assert_nothing_raised { .. }` (L1475): each read is the `unwrap`.
+    let essays = david.related(AgAuthor::essays);
+    essays.clone().with(AgEssay::writer).all(&tx).await.unwrap();
+    essays.clone().with(AgEssay::writer).exists(&tx).await.unwrap();
+    essays.with(AgEssay::writer).filter(AgEssay::name.is_not_null()).exists(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -2604,21 +2614,94 @@ async fn associations__eager__test_eager_loading_a_polymorphic_association_with_
 #[tokio::test]
 async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist(
 ) {
-    // Rails L1636: a nested include under a polymorphic belongs_to
-    if gap("morph-nested-preload") {
-        return;
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpMember, MpSponsor, MpSponsorableRecord};
+    let _cx = Cx::new(FIXTURES_EG).await;
+    let tx = _cx.tx().await;
+    // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [:post, :membership])`: the sponsors,
+    // each target class once (author, member), then each nested association once, in the
+    // declared order (posts of the authors, memberships of the members).
+    let (sponsors, sql) = capture(async {
+        MpSponsor::query()
+            .filter(MpSponsor::id.in_list([Id::<MpSponsor>::new(256_486_143), Id::<MpSponsor>::new(258_575_788)]))
+            .with(
+                MpSponsor::sponsorable
+                    .under::<MpAuthor, _>(MpAuthor::post)
+                    .under::<MpMember, _>(MpMember::membership),
+            )
+            .all(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1638/1:assert_equal", &sql.statements.len());
+    // `sponsors.map(&:sponsorable).map { |s| s.respond_to?(:posts) ? s.post.author : s.membership }`
+    let (seen, sql) = capture(async {
+        sponsors
+            .iter()
+            .map(|sponsor| {
+                let loaded = sponsor.sponsorable();
+                match loaded.as_ref().expect("sponsorable") {
+                    MpSponsorableRecord::MpAuthor(_) => {
+                        loaded.nested::<MpAuthor, _>().expect("author slot").is_some()
+                    }
+                    MpSponsorableRecord::MpMember(_) => {
+                        loaded.nested::<MpMember, _>().expect("member slot").is_some()
+                    }
+                }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await;
+    if seen.is_empty() {
+        panic!("no sponsors loaded");
     }
-    unreachable!("known gap: morph-nested-preload");
+    check("L1642/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_through_a_polymorphic_association_doesn_t_require_the_association_to_exist_on_all_types(
 ) {
-    // Rails L1647: a nested include under a polymorphic belongs_to
-    if gap("morph-nested-preload") {
-        return;
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpMember, MpPost, MpSponsor, MpSponsorableRecord};
+    let _cx = Cx::new(FIXTURES_EG).await;
+    let tx = _cx.tx().await;
+    // `preload(sponsorable: [{ post: :first_comment }, :membership])`: the L1636 five, then the
+    // comments of the posts (a regular association, only on the types that have it).
+    let (sponsors, sql) = capture(async {
+        MpSponsor::query()
+            .filter(MpSponsor::id.in_list([Id::<MpSponsor>::new(256_486_143), Id::<MpSponsor>::new(258_575_788)]))
+            .with(
+                MpSponsor::sponsorable
+                    .under::<MpAuthor, _>(MpAuthor::post.with(MpPost::first_comment))
+                    .under::<MpMember, _>(MpMember::membership),
+            )
+            .all(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1649/1:assert_equal", &sql.statements.len());
+    // `sponsors.map(&:sponsorable).map { |s| s.respond_to?(:posts) ? s.post.author : s.membership }`
+    let (seen, sql) = capture(async {
+        sponsors
+            .iter()
+            .map(|sponsor| {
+                let loaded = sponsor.sponsorable();
+                match loaded.as_ref().expect("sponsorable") {
+                    MpSponsorableRecord::MpAuthor(_) => {
+                        loaded.nested::<MpAuthor, _>().expect("author slot").is_some()
+                    }
+                    MpSponsorableRecord::MpMember(_) => {
+                        loaded.nested::<MpMember, _>().expect("member slot").is_some()
+                    }
+                }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await;
+    if seen.is_empty() {
+        panic!("no sponsors loaded");
     }
-    unreachable!("known gap: morph-nested-preload");
+    check("L1653/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]

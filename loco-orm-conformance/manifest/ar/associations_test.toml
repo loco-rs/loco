@@ -39,9 +39,9 @@ area = "associations"
 ruby = "test_loading_the_association_target_should_keep_child_records_marked_for_destruction"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)", "was:port"]
 
 [[test]]
 id = "associations__test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction"
@@ -339,9 +339,9 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["t1e:was:port", "h3:was:deferred(association-writers)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["t1e:was:port", "h3:was:deferred(association-writers)", "was:port"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"

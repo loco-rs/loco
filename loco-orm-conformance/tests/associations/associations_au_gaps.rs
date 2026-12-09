@@ -1,6 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (associations); see GAPS-PP.
 #![allow(non_snake_case)]
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::h1::select_all;
@@ -268,16 +268,6 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works(
-) {
-    // associations/has_one_associations_test.rb:813: `assert_queries_count(6)` around a `Chef.create` with a polymorphic has_one that touches: the statement count of the in-memory create is the assertion.
-    if gap("touch-statement-count") {
-        return;
-    }
-    unreachable!("known gap: touch-statement-count");
-}
-
-#[tokio::test]
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through(
 ) {
     let cx = Cx::new(&[
@@ -354,16 +344,6 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
         .await
         .unwrap();
     check("L153", &owner);
-}
-
-#[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
-) {
-    // associations/nested_through_associations_test.rb:602: `c.post_taggings.to_a` on a new `Categorization` reads a through from the in-memory `author` target of an unsaved record.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

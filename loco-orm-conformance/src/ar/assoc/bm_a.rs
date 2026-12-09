@@ -322,7 +322,7 @@ pub const fn developer_salary() -> i32 {
 }
 
 /// `Developer`: `first_name` is an ignored column, so the model does not declare it.
-#[model(table = "developers")]
+#[model(table = "developers", ignored_columns = ["first_name", "last_name"])]
 #[has_and_belongs_to_many(
     shared_computers: BmComputer,
     join_table = "computers_developers",
@@ -423,6 +423,14 @@ crate::ser_model!(ReadonlyTitlePostWithAbstractParent);
 pub struct BmComputer {
     pub id: Id<BmComputer>,
     pub system: Option<String>,
+    pub developer: i32,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i32,
+    pub timezone: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(none)]
+    pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(BmComputer);
 

@@ -22,6 +22,10 @@ pub mod hc;
 #[path = "../../../src/ar/ht.rs"]
 pub mod ht;
 
+/// Unit IN (D451): `Author`'s preconfigured-includes associations (`src/ar/inc.rs`).
+#[path = "../../../src/ar/inc.rs"]
+pub mod inc;
+
 #[path = "../../../src/ar/ij.rs"]
 pub mod ij;
 

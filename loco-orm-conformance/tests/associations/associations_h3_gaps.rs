@@ -24,16 +24,6 @@ async fn first_author(tx: &Transaction<'_>) -> AuAuthor {
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors(
-) {
-    // Rails asserts the unsaved record itself (`Category.create` answers the invalid draft, `c.categorizations.size` counts the unbuilt join records); a draft is not a record (D93), so only the save's outcome is expressible and that is another row.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_assign_array_to_new_record_builds_join_records(
 ) {
     // `Category.new(name:, authors: [Author.first])`: the graph holds the join record the
@@ -113,34 +103,21 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records(
-) {
-    // one new `Seminar` shared by two built sections, saved once through a circular graph: a graph holds one shape per attachment.
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
-) {
-    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: Rails asserts the
-    // flag survives loading the association target. `Destroy(part)` on a graph answers the mark
-    // from its own wrapper (a constant), not from a load, so it cannot show survival; a mark on a
-    // loaded row has no counterpart (D264: `Graph::targets` reads a graph being built only).
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
+    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
+    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
+    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    let cx = Cx::new(&["pets", "owners"]).await;
+    let tx = cx.tx().await;
+    let mochi = CbPet::find(3, &tx).await.unwrap();
+    let before = CbTreasure::new().name("sentient").create(&tx).await.unwrap();
+    before.assoc(CbTreasure::pets).push(&mochi, &tx).await.unwrap();
+    let pets = before.related(CbTreasure::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
+    let after = CbTreasureAfter::new().name("sentient").create(&tx).await.unwrap();
+    after.assoc(CbTreasureAfter::pets).push(&mochi, &tx).await.unwrap();
+    let pets = after.related(CbTreasureAfter::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
 }
 
 #[tokio::test]
@@ -339,17 +316,6 @@ async fn associations__test_nullify_composite_foreign_key_belongs_to_association
         .await
         .unwrap();
     check("L369", &parent);
-}
-
-#[tokio::test]
-async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    // `comment.blog_post = BlogPost.new(..)` with no save: every value Rails asserts is the
-    // in-memory target and the unsaved owner's attributes (the keys a save writes are ported in
-    // `_with_autosave`).
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
@@ -798,13 +764,90 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
     check("L1029", &relation("Comment", &rel(&found[2])));
 }
 
+/// Rails L1032: both chains' `discounts` read is one statement (five in all), and rows that carry
+/// the `line_items` chain already need only the other chain (three).
 #[tokio::test]
 async fn associations__test_some_already_loaded_associations() {
-    // Rails L1032: 5 statements need the discounts of both chains in one statement (only the first level is grouped), and 3 need a loaded level skipped
-    if gap("preload-grouped-levels") {
-        return;
+    use loco_orm::Preloader;
+    use loco_orm_conformance::ar::assoc::pl::{
+        PlDiscount, PlInvoice, PlLineItem, PlLineItemDiscountApplication, PlShippingLine,
+        PlShippingLineDiscountApplication,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let item_discount = PlDiscount::new().amount(5).create(&tx).await.unwrap();
+    let shipping_discount = PlDiscount::new().amount(20).create(&tx).await.unwrap();
+    let invoice = PlInvoice::new().create(&tx).await.unwrap();
+    let line_item = PlLineItem::new().amount(20).invoice_id(invoice.id).create(&tx).await.unwrap();
+    PlLineItemDiscountApplication::new()
+        .line_item_id(line_item.id)
+        .discount_id(item_discount.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let shipping_line =
+        PlShippingLine::new().amount(50).invoice_id(invoice.id).create(&tx).await.unwrap();
+    PlShippingLineDiscountApplication::new()
+        .shipping_line_id(shipping_line.id)
+        .discount_id(shipping_discount.id)
+        .create(&tx)
+        .await
+        .unwrap();
+
+    let (loaded, sql) = capture(
+        Preloader::on(vec![invoice.clone()])
+            .with(PlInvoice::line_items.with(
+                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            ))
+            .with(PlInvoice::shipping_lines.with(
+                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
+            ))
+            .run(&tx),
+    )
+    .await;
+    check("L1053", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (none, reads) = capture(async {
+        let invoice = &loaded[0];
+        invoice.line_items()[0].discount_applications()[0].discount().is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+    })
+    .await;
+    if !none {
+        panic!("a discount was not loaded");
     }
-    unreachable!("known gap: preload-grouped-levels");
+    check("L1061", &reads.statements.len());
+
+    // `invoice.reload` and the lazy reads of `line_items` and their discount applications.
+    let (rows, _) = capture(
+        PlInvoice::query()
+            .filter(PlInvoice::id.eq(invoice.id))
+            .with(PlInvoice::line_items.with(
+                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            ))
+            .all(&tx),
+    )
+    .await;
+    let (loaded, sql) = capture(
+        Preloader::loaded(rows.unwrap())
+            .with(PlInvoice::shipping_lines.with(
+                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
+            ))
+            .run(&tx),
+    )
+    .await;
+    check("L1072", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (none, reads) = capture(async {
+        let invoice = &loaded[0];
+        invoice.line_items()[0].discount_applications()[0].discount().is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+    })
+    .await;
+    if !none {
+        panic!("a discount was not loaded");
+    }
+    check("L1080", &reads.statements.len());
 }
 
 /// `PreloaderTest`'s fixtures the second-level rows read.
@@ -886,6 +929,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_separate_levels() {
+    // Rails L1168: 3 statements; the `posts` read for authors 2 and 3 is one `IN (2, 3)` statement shared by two different levels of the preload tree. `Preloader::also` groups only the first level, so a port would count more.
     if gap("instrumentation") {
         return;
     }

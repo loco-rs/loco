@@ -420,12 +420,3 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     unreachable!("known gap: select-with-loads");
 }
 
-#[tokio::test]
-async fn finder__test_last_with_irreversible_order_value() {
-    // `order(Arel.sql("coalesce(author_name, title)")).last` raises `IrreversibleOrderError` because the
-    // order is raw text; loco-orm has no raw order form, and a typed `coalesce(..)` order reverses.
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}

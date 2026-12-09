@@ -5,6 +5,8 @@
 //! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
 //! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
 //! on term order).
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::sql::Sql;
 use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
@@ -15,11 +17,13 @@ use loco_orm_conformance::ar::au::{
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
+use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::cw::{CwBulb, CwCar};
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -556,24 +560,6 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
 // ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
 
 #[tokio::test]
-async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    // Rails L53: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
-    // Rails L155: default-scope-closure-state
-    if gap("default-scope-closure-state") {
-        return;
-    }
-    unreachable!("known gap: default-scope-closure-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     // Rails L287: a new row built through the association starts from the link's scope. Rails
     // builds from `Author.new`; an association handle needs a stored owner, and the scope's
@@ -588,11 +574,18 @@ async fn associations__has_many_associations__test_build_from_association_should
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
 {
-    // Rails L505: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
+    // class scope (`name = 'defaulty'`), not under the association's scope.
+    let cx = Cx::new(&["cars", "bulbs"]).await;
+    let tx = cx.tx().await;
+    let car = CwCar::find(Id::new(1), &tx).await.unwrap();
+    let at_init = |q: loco_orm::Query<CwBulb>| {
+        serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) })
+    };
+    check("L510", &at_init(CwBulb::query()));
+    let _ = car.assoc(CwCar::foo_bulbs).build(CwBulb::new()).create(&tx).await.unwrap();
+    check("L513", &at_init(CwBulb::query()));
+    check("L516", &at_init(CwBulb::query()));
 }
 
 #[tokio::test]
@@ -770,11 +763,23 @@ async fn associations__has_many_associations__test_deleting_models_with_composit
 
 #[tokio::test]
 async fn associations__has_many_associations__test_sharded_deleting_models() {
-    // Rails L1308: has-many-delete-many
-    if gap("has-many-delete-many") {
-        return;
-    }
-    unreachable!("known gap: has-many-delete-many");
+    // Rails L1308: `blog_post.delete_comments.delete(first, second)` over the `(blog_id, blog_post_id)` key.
+    const BLOG: i32 = 969_142_904;
+    const POST: i64 = 357_271_355;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((BLOG, POST), &tx).await.unwrap();
+    check("L1312", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
+    let comments = blog_post.related(ShBlogPost::delete_comments).order_by(ShComment::id).all(&tx).await.unwrap();
+    let (_, sql) = capture(blog_post.assoc(ShBlogPost::delete_comments).delete_many(&comments[..2], &tx)).await;
+    let delete = sql.statements.iter().find(|s| s.starts_with("DELETE")).unwrap();
+    // Rails' pattern, with the redundant parentheses (`redundant-parentheses`) around each key term optional.
+    check_match(
+        "L1326",
+        delete,
+        r#"DELETE.*WHERE.* \(\(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)? OR \(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)?\)"#,
+    );
+    check("L1330", &blog_post.related(ShBlogPost::delete_comments).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -947,12 +952,12 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 #[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
-    // `AND (1=0)`), and a draft without its key sends no statement.
-    if gap("collection-for-new-record-owner-cpk") {
-        return;
-    }
-    unreachable!("known gap: collection-for-new-record-owner-cpk");
+    // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let relation = CrBook::new().author_id(Id::new(1)).related(CrBook::chapters);
+    let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
+    let sql = Sql { statements: vec![text], binds: vec![Vec::new()] };
+    check_relation_sql("L2057", &sql);
 }
 
 #[tokio::test]
@@ -978,15 +983,6 @@ async fn associations__has_many_associations__test_replace_failure() {
     let after = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
     check("L2105", &Relation("Account", after));
     check("L2106", &result.unwrap_err().to_string());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
-    // Rails L2122: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
 }
 
 #[tokio::test]
@@ -1290,21 +1286,15 @@ async fn associations__has_many_associations__test_prevent_double_firing_the_bef
 #[tokio::test]
 async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
 ) {
-    // Rails L3137: destroy-returns-false
-    if gap("destroy-returns-false") {
-        return;
-    }
-    unreachable!("known gap: destroy-returns-false");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
-) {
-    // Rails L3231: dependent-destroy-async
-    if gap("dependent-destroy-async") {
-        return;
-    }
-    unreachable!("known gap: dependent-destroy-async");
+    // `assert_not author.destroy`: the post's `before_destroy` halts, so the destroy answers
+    // an error (the observable of Rails' `false`, D407) and no author row goes.
+    use loco_orm_conformance::ar::assoc::f2::AuthorWithErrorDestroyingAssociation as Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = Author::query().count(&tx).await.unwrap();
+    let author = Author::query().first(&tx).await.unwrap().unwrap();
+    author.delete(&tx).await.unwrap_err();
+    check("L3138", &(Author::query().count(&tx).await.unwrap() - before));
 }
 
 #[tokio::test]
@@ -1369,11 +1359,34 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
 
 #[tokio::test]
 async fn associations__has_many_associations__test_async_load_has_many() {
-    // Rails L3295: async-load
-    if gap("async-load") {
-        return;
-    }
-    unreachable!("known gap: async-load");
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+        // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
+    // read the clients, and whether each ran for a `load_async` handle.
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
+    let mut loading = EgClient::query()
+        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
+        .order_by(EgClient::id)
+        .load_async(db);
+    loading.get().await.unwrap();
+    // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
+    let (rows, sql) = capture(async { loading.get().await.map(Clone::clone) }).await;
+    let rows = rows.unwrap();
+    check("L3307", &rows.len());
+    check("L3310", &sql.statements.len());
+    check("L3310/0:refute_nil", &rows.get(2).map(AsRails));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L3314", &seen.len());
+    check("L3315", &seen.first().copied());
 }
 
 #[tokio::test]

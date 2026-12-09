@@ -6,7 +6,6 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::sr::{SrDeveloper, SrShipDefault, SrShipDefaultFirst};
 use loco_orm_conformance::prelude::*;
 
-
 #[tokio::test]
 async fn associations__belongs_to_associations__test_default() {
     let cx = Cx::new(&["developers", "ships"]).await;
@@ -34,14 +33,6 @@ async fn associations__belongs_to_associations__test_default_with_lambda() {
 
     let ship = SrShipDefaultFirst::new().developer_id(jamis.id).create(&tx).await.unwrap();
     check("L232", &ship.related(SrShipDefaultFirst::developer).first(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached() {
-    if gap("default-scope-lambda-sql") {
-        return;
-    }
-    unreachable!("known gap: default-scope-lambda-sql");
 }
 
 #[tokio::test]
@@ -168,22 +159,6 @@ async fn associations__nested_through_associations__test_joins_and_includes_from
         return;
     }
     unreachable!("known gap: default-scope-includes");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_build_and_create_should_not_happen_within_scope() {
-    if gap("scope-after-initialize") {
-        return;
-    }
-    unreachable!("known gap: scope-after-initialize");
-}
-
-#[tokio::test]
-async fn associations__extension__test_extension_with_dirty_target() {
-    if gap("collection-proxy") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
 }
 
 #[tokio::test]
@@ -409,8 +384,16 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
 
 #[tokio::test]
 async fn associations__extension__test_association_with_default_scope() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::hb::{ExtPost, OopsExtension};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    // `assert_raises(OopsError) { posts(:welcome).comments.destroy_all }`
+    let outcome = welcome
+        .assoc(ExtPost::comments)
+        .extending()
+        .destroy_all(&tx)
+        .await;
+    check_err("L84", &outcome);
 }

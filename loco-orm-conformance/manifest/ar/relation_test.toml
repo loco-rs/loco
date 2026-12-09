@@ -381,8 +381,9 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)"]
+status = "na(R05)"
+decision = "D454"
+tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)", "was:na(R03)"]
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"

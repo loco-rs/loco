@@ -5,8 +5,8 @@
 //! `.with(Model::x)` and its loaded accessor cannot send a statement, so Rails'
 //! `assert_no_queries` is `capture(accessor)` with zero statements; the recorded preload
 //! statement counts are not compared (D99 R5). `assert_includes_and_joins_equal` is the typed
-//! `.join(..)` half (one statement); its `includes` half is an eager-load over a JOIN
-//! (GAPS-PP `eager-load-join`), left out. Rails' `assert_empty` on an unloaded relation records
+//! `.join(..)` half (L665/L666, one statement) plus its `includes` half, `.eager_load(..)` over a
+//! LEFT JOIN (L668/L669, one statement, parents deduped). Rails' `assert_empty` on an unloaded relation records
 //! the statement, not rows, and is asserted here without an oracle key.
 //!
 //! A table a chain visits twice (`similar_posts`, `Job#agents`, `Member#nested_sponsors`) is read
@@ -69,6 +69,16 @@ const FOUNDING: i64 = 1;
 
 /// The `joins` half of `assert_includes_and_joins_equal`: one statement, `query.order(:id)`,
 /// `.to_a.uniq`. Records `L665` (the statement count) and `L666` (the rows).
+macro_rules! includes_equal {
+    ($tx:expr, $query:expr) => {{
+        let (rows, sql) = capture($query.all($tx)).await;
+        check("L668", &sql.statements.len());
+        let mut rows: Vec<_> = rows.unwrap().iter().map(|r| (**r).clone()).collect();
+        rows.dedup_by_key(|r| r.id);
+        check("L669", &rows);
+    }};
+}
+
 macro_rules! joins_equal {
     ($tx:expr, $query:expr) => {{
         let (rows, sql) = capture($query.all($tx)).await;
@@ -166,6 +176,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
             .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
             .order_by(Author::id)
     );
+    includes_equal!(
+        &tx,
+        Author::query()
+            .eager_load(Author::tags)
+            .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
+            .order_by(Author::id)
+    );
 }
 
 #[tokio::test]
@@ -206,6 +223,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         &tx,
         Author::query()
             .join(Author::subscribers)
+            .filter(Subscriber::nick.eq("alterself"))
+            .order_by(Author::id)
+    );
+    includes_equal!(
+        &tx,
+        Author::query()
+            .eager_load(Author::subscribers)
             .filter(Subscriber::nick.eq("alterself"))
             .order_by(Author::id)
     );
@@ -257,6 +281,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         &tx,
         Member::query()
             .join(Member::nested_member_types)
+            .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
+            .order_by(Member::id)
+    );
+    includes_equal!(
+        &tx,
+        Member::query()
+            .eager_load(Member::nested_member_types)
             .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
             .order_by(Member::id)
     );
@@ -313,6 +344,15 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
             )))
             .order_by(Member::id)
     );
+    includes_equal!(
+        &tx,
+        Member::query()
+            .eager_load(Member::nested_sponsors)
+            .filter(Sponsor::id.eq(Id::<Sponsor>::new(
+                sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO
+            )))
+            .order_by(Member::id)
+    );
 }
 
 #[tokio::test]
@@ -360,6 +400,14 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         &tx,
         Member::query()
             .join(Member::organization_member_details)
+            .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
+            .order_by(MemberDetail::id)
+            .order_by(Member::id)
+    );
+    includes_equal!(
+        &tx,
+        Member::query()
+            .eager_load(Member::organization_member_details)
             .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
             .order_by(MemberDetail::id)
             .order_by(Member::id)
@@ -418,6 +466,14 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         &tx,
         Member::query()
             .join(Member::organization_member_details_2)
+            .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
+            .order_by(MemberDetail::id)
+            .order_by(Member::id)
+    );
+    includes_equal!(
+        &tx,
+        Member::query()
+            .eager_load(Member::organization_member_details_2)
             .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
             .order_by(MemberDetail::id)
             .order_by(Member::id)
@@ -481,6 +537,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
             .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
             .order_by(Author::id)
     );
+    includes_equal!(
+        &tx,
+        Author::query()
+            .eager_load(Author::tagging_tags)
+            .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
+            .order_by(Author::id)
+    );
 }
 
 #[tokio::test]
@@ -523,6 +586,14 @@ async fn associations__nested_through_associations__test_has_many_through_belong
         &tx,
         Categorization::query()
             .join(Categorization::post_taggings)
+            .filter(PostTagging::id.eq(Id::<PostTagging>::new(1)))
+            .order_by(PostTagging::id)
+            .order_by(Categorization::id)
+    );
+    includes_equal!(
+        &tx,
+        Categorization::query()
+            .eager_load(Categorization::post_taggings)
             .filter(PostTagging::id.eq(Id::<PostTagging>::new(1)))
             .order_by(PostTagging::id)
             .order_by(Categorization::id)
@@ -571,6 +642,13 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
         &tx,
         Member::query()
             .join(Member::nested_member_type)
+            .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
+            .order_by(Member::id)
+    );
+    includes_equal!(
+        &tx,
+        Member::query()
+            .eager_load(Member::nested_member_type)
             .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
             .order_by(Member::id)
     );
@@ -1067,12 +1145,21 @@ async fn associations__nested_through_associations__test_through_association_pre
 async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; the `includes` half
-    // is an eager-load over a JOIN (GAPS-PP `eager-load-join`), as for the other `*_via_joins` rows.
+    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; it only matters to
+    // the `includes` half, where it drops the authors the LEFT JOIN left without a tag.
     joins_equal!(
         &tx,
         Author::query()
             .join(Author::misc_post_first_blue_tags_2)
+            .order_by(Author::id)
+    );
+    includes_equal!(
+        &tx,
+        Author::query()
+            .eager_load(Author::misc_post_first_blue_tags_2)
+            // Rails' `where("tags.id = tags.id")`: true only for a joined tag, so it drops authors
+            // the LEFT JOIN left without one (`IS NOT NULL` is the same predicate).
+            .filter(Tag::id.is_not_null())
             .order_by(Author::id)
     );
 }
@@ -1110,12 +1197,21 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; the `includes` half
-    // is an eager-load over a JOIN (GAPS-PP `eager-load-join`), as for the other `*_via_joins` rows.
+    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; it only matters to
+    // the `includes` half, where it drops the authors the LEFT JOIN left without a tag.
     joins_equal!(
         &tx,
         Author::query()
             .join(Author::misc_post_first_blue_tags)
+            .order_by(Author::id)
+    );
+    includes_equal!(
+        &tx,
+        Author::query()
+            .eager_load(Author::misc_post_first_blue_tags)
+            // Rails' `where("tags.id = tags.id")`: true only for a joined tag, so it drops authors
+            // the LEFT JOIN left without one (`IS NOT NULL` is the same predicate).
+            .filter(Tag::id.is_not_null())
             .order_by(Author::id)
     );
 }
