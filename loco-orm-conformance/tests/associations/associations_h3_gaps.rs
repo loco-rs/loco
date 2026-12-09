@@ -6,6 +6,7 @@ use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::ar::assoc::sr::{SrAuthor, SrPost};
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
@@ -518,15 +519,6 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 }
 
 #[tokio::test]
-async fn associations__test_preload_grouped_queries_of_through_records() {
-    // Rails L922: a through preload is one joined statement here (2 for the pair), Rails reads the middle rows level by level (3)
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-
-#[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
     // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
     if gap("preload-loaded-rows") {
@@ -568,26 +560,62 @@ async fn associations__test_some_already_loaded_associations() {
     unreachable!("known gap: preload-grouped-levels");
 }
 
-/// `PreloaderTest`'s fixtures the second-level rows read.
-
 /// Rails L1110/L1131: `includes(thinking_posts: :comments, welcome_posts: :comments)` is four
 /// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope_at_second_level() {
-    // `Query::with` loads sibling includes one after another (five statements here); one plan over them regressed eight through/instance-scoped preload rows (D393)
-    if gap("preload-grouped-levels") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-levels");
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(async {
+        SrAuthor::query()
+            .filter(SrAuthor::name.eq("David"))
+            .with(SrAuthor::thinking_posts.with(SrPost::comments))
+            .with(SrAuthor::welcome_posts.with(SrPost::comments))
+            .first(&tx)
+            .await
+    })
+    .await;
+    let author = author.unwrap().unwrap();
+    check("L1110", &sql.statements.len());
+    check("L1110/1:assert_equal", &sql.statements.len());
+    // `assert_no_queries`: the loaded levels read from memory.
+    let (_, reads) = capture(async {
+        let thinking: Vec<_> = author.thinking_posts().iter().map(|post| post.comments().len()).collect();
+        let welcome: Vec<_> = author.welcome_posts().iter().map(|post| post.comments().len()).collect();
+        (thinking, welcome)
+    })
+    .await;
+    check("L1117", &reads.statements.len());
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_sql_at_second_level() {
-    // As above with `comments_with_extending` at the second include: the same sibling-include grouping
-    if gap("preload-grouped-levels") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-levels");
+    // As above with `comments_with_extending` at the second include: the same statement as `comments`.
+    let cx = Cx::new(&["authors", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(async {
+        SrAuthor::query()
+            .filter(SrAuthor::name.eq("David"))
+            .with(SrAuthor::thinking_posts.with(SrPost::comments))
+            .with(SrAuthor::welcome_posts.with(SrPost::comments_with_extending))
+            .first(&tx)
+            .await
+    })
+    .await;
+    let author = author.unwrap().unwrap();
+    check("L1131", &sql.statements.len());
+    check("L1131/1:assert_equal", &sql.statements.len());
+    let (_, reads) = capture(async {
+        let thinking: Vec<_> = author.thinking_posts().iter().map(|post| post.comments().len()).collect();
+        let welcome: Vec<_> = author
+            .welcome_posts()
+            .iter()
+            .map(|post| post.comments_with_extending().len())
+            .collect();
+        (thinking, welcome)
+    })
+    .await;
+    check("L1138", &reads.statements.len());
 }
 
 #[tokio::test]

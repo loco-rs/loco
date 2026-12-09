@@ -39,3 +39,7 @@ pub mod hy;
 /// Unit AG (D392): association write models (`src/ar/assoc/ag.rs`).
 #[path = "../../../src/ar/assoc/ag.rs"]
 pub mod ag;
+
+/// Unit SR (D393 addendum): models of the grouped second-level preload rows (`src/ar/assoc/sr.rs`).
+#[path = "../../../src/ar/assoc/sr.rs"]
+pub mod sr;

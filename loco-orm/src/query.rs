@@ -1158,9 +1158,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = if skip {
-            self.loads.load(&models, &crate::exec::Skipping(db)).await?
+            self.loads.load_batched(&models, &crate::exec::Skipping(db)).await?
         } else {
-            self.loads.load(&models, db).await?
+            self.loads.load_batched(&models, db).await?
         };
         Ok(models
             .into_iter()
@@ -1177,7 +1177,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let values = self.loads.load(&rows, db).await?;
+        let values = self.loads.load_batched(&rows, db).await?;
         Ok(rows.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
     }
 
