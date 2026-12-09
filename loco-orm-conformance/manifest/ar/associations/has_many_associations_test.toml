@@ -3073,9 +3073,9 @@ area = "associations"
 ruby = "test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "port"
-decision = "D166"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D401"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback"

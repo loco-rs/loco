@@ -303,8 +303,9 @@ area = "associations"
 ruby = "test_reset_counter_works_with_select_declared_on_association"
 class = "CounterCacheTest"
 kind = "test"
-status = "port"
-decision = "D165"
+status = "na(R17)"
+decision = "D401"
+tags = ["was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create"

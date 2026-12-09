@@ -7,12 +7,7 @@ use loco_orm_conformance::ar::assoc::q3::{AliasedAccount, AliasedTopic};
 use loco_orm_conformance::ar::ms::MsCompany;
 use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::models::Developer;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// `EnsureRoundTripTypeCasting`: `cast` turns "value from user" into "cast value", `serialize`
 /// writes "type cast for database", `deserialize` reads it back as "type cast from database"; any
@@ -126,22 +121,6 @@ async fn calculations__test_pick_loaded_relation_aliased_attribute() {
     let (name, sql) = capture(async { companies.pick(MsCompany::new_name) }).await;
     check("L1471/0:assert_equal", &name.unwrap());
     check("L1471/3:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn relation__select__test_aliased_select_using_as_with_joins_and_includes() {
-    if gap("string-select-alias") {
-        return;
-    }
-    unreachable!("known gap: string-select-alias");
-}
-
-#[tokio::test]
-async fn relation__select__test_aliased_select_not_using_as_with_joins_and_includes() {
-    if gap("string-select-alias") {
-        return;
-    }
-    unreachable!("known gap: string-select-alias");
 }
 
 #[tokio::test]
