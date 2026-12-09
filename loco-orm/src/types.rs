@@ -45,7 +45,7 @@ pub enum LogicalType {
     Array(Element),
     /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
     /// infinite-capable date (D960).
-    Pg(crate::pg::PgKind),
+    Pg(crate::pg_value::PgKind),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -91,7 +91,7 @@ pub enum Bind {
     Array(Element, Vec<Self>),
     /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
     /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
-    Pg(crate::pg::PgKind, Held),
+    Pg(crate::pg_value::PgKind, Held),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -109,6 +109,8 @@ pub enum Bind {
 #[doc(hidden)]
 pub struct Held {
     message: String,
+    /// Equal when the text is: a PostgreSQL value's text is its canonical form (D1030).
+    by_text: bool,
     value: std::sync::Arc<dyn HeldValue>,
 }
 
@@ -126,7 +128,16 @@ impl Held {
     pub(crate) fn new<V: Send + Sync + 'static>(message: String, value: V) -> Self {
         Self {
             message,
+            by_text: false,
             value: std::sync::Arc::new(value),
+        }
+    }
+
+    /// A value two binds share when their text does (a PostgreSQL value type).
+    pub(crate) fn by_text<V: Send + Sync + 'static>(message: String, value: V) -> Self {
+        Self {
+            by_text: true,
+            ..Self::new(message, value)
         }
     }
 
@@ -148,7 +159,8 @@ impl std::fmt::Debug for Held {
 }
 impl PartialEq for Held {
     fn eq(&self, other: &Self) -> bool {
-        self.message == other.message && std::sync::Arc::ptr_eq(&self.value, &other.value)
+        self.message == other.message
+            && (self.by_text && other.by_text || std::sync::Arc::ptr_eq(&self.value, &other.value))
     }
 }
 

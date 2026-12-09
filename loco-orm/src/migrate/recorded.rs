@@ -41,6 +41,11 @@ pub enum ColumnType {
     Array(Box<Self>),
     /// A PostgreSQL value type, by its SQL name.
     Pg(&'static str),
+    /// `bit(n)` / `bit varying(n)`.
+    Bits {
+        varying: bool,
+        length: Option<u32>,
+    },
 }
 
 impl ColumnType {
@@ -69,6 +74,10 @@ impl ColumnType {
             ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
             ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
             ColType::Pg(kind) => Self::Pg(kind.cast()),
+            ColType::Bits { varying, length } => Self::Bits {
+                varying: *varying,
+                length: *length,
+            },
         }
     }
 }
@@ -476,6 +485,14 @@ pub enum RecordedOp {
         name: String,
         values: Vec<String>,
     },
+    CreateType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
+    DropType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
     AddEnumValue {
         name: String,
         value: String,
@@ -603,6 +620,8 @@ impl RecordedOp {
             Self::ValidateCheck { .. } => "validate_check",
             Self::CreateEnum { .. } => "create_enum",
             Self::DropEnum { .. } => "drop_enum",
+            Self::CreateType { .. } => "create_type",
+            Self::DropType { .. } => "drop_type",
             Self::AddEnumValue { .. } => "add_enum_value",
             Self::EnableExtension { .. } => "enable_extension",
             Self::DisableExtension { .. } => "disable_extension",

@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1011 | ST | has_many dynamic-find order and Kernel-name scope rows ported with typed API | decisions/D1011.md |
 | D1010 | ST | Filtered binds in the SQL log; 3 bind_parameter log-line rows ported | decisions/D1010.md |
 | D1009 | ST | join_model has_many_array_methods_called_by_method_missing ported (explicit load + Vec methods) | decisions/D1009.md |
 | D1008 | ST | Coordinator ruling: Ruby-dispatch-only na(R02) rows (attribute_methods declared/method_missing, migration method_missing, relation_scoping forwarding) stay n/a | decisions/D1008.md |
@@ -1829,6 +1830,9 @@ D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 | D630 | HP | KPI 15: the remaining conn.blackhole scenarios (streamed read, preload, savepoint, COMMIT, migration) in kpi15_proxy; streamed read between batches ends as PoolTimeout (reconnect blocked until acquire_timeout), accepted alongside ConnectionLost | decisions/D630.md |
 | D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
+| D744 | MG | Newcomer trial (KPI 9, before): 20 fresh tasks from the four guide chapters, 17/20 compile first try (85%), 19/20 pass after one repair (95%). Causes: hidden `sql::*` / `MigrationState` imports (2), `NotFound` documented without `lookup` (1), SQLite RESTRICT surfaced as `Database` (1). Scratch tasks stay uncommitted | decision |
+| D745 | MG | `migrate::prelude` re-exports `Migrator` and `MigrationState`; guide shows the `sql::*` import where `count()` first appears (querying §3.6, §7) and the migrate import path (migrations §5.1); basics §12 documents `NotFound { model, lookup }`, `is_not_found()`, and how to fail a transaction on purpose | decision |
+| D746 | MG | SQLite reports a `RESTRICT` parent delete as extended code 1811 (trigger constraint) with the foreign key message; `driver::translate_for` maps that to `Error::ForeignKeyViolation`, as the guide promised. After the fixes the 20 newcomer tasks all pass (t17 included) | decision |
 | D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
 | D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
 | D768 | IN | `Query::from_raw`: verbatim source after `FROM` (Rails `from("edges /*! USE INDEX .. */")`); DELETE/UPDATE ignore it. Ports calculations from_option_with_specified_index and delete_all_with_index_hint | decisions/D768.md |
@@ -1895,6 +1899,13 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
 | D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
 | D886 | cms.36-45 typed rewrite; Ruby runner runs steps in numeric order | BK |
+| D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
+| D966 | RF | SUM over money columns | decisions/D966.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
+| D968 | RF | Citext column type | decisions/D968.md |
 | D589 | coord | coverage.py honours applicability [pairs] modes (matches count.py): axis pairs are cells per their mode (cross / facet / declared / uses / carrier) with pending apps and dialect-disjoint pairs handled as in maturity/tools/count.py; 2-way 7,650 applicable of 27,755, 3-way F×D×S 4,140 applicable |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
@@ -1909,6 +1920,7 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D1100 | coord | layers.py: `constraints` rank 6 (BK D889 module) | decisions/D1100.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
+| D906 | CM | PG parity across the corpus: untyped bind for blank-padded char(n) lookups on PG, adapter-conditional Ruby and dialect placeholders in the six apps, harness SCHED_IDS/PG_SKIP; 0 differences on booking, legacy, messaging, saas, ledger, analytics | decisions/D906.md |
 | D648 | SX | jobs SPEC 5.3 shapes via CORPUS_SHAPES/CORPUS_SCALE env on setup; 2 shape sets x SQLite+PG 0 diffs; pg_load jsonb number fix | decisions/D648.md |
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D1022 | HP | `Query::limit_per(partition, order, n)`: ROW_NUMBER per partition in a derived table keeping the model's columns; social.10 switched | decisions/D1022.md |
@@ -1924,16 +1936,38 @@ D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
 D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
-| D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
-| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
+| D650 | SX | fixtures loader: FK-violation check after load, record_timestamps=false honoured, !omap files; SQLite+PG tests; rows stay deferred(fixtures) | decisions/D650.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
 | D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
-| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
 | D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
 | D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
+| D891 | BK | prevent-writes: existing guard (ST D1000) verified; verb/transaction behaviour tests | decisions/D891.md |
+| D892 | BK | SPEC 5.3 shapes harness (CORPUS_SHAPES/CORPUS_SCALE, seed_with + apply_shapes) in booking and cms; 0 diffs on SQLite (both apps) and PG (cms), two shape sets each | decisions/D892.md |
+| D893 | BK | cms S.rows.empty: both engines return `{"error":"not_found"}` for missing anchors (runner mapping + step read-order fixes); 45/45 | decisions/D893.md |
+| D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
+| D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |
+| D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
+| D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |
+| D651 | SX | fixtures groups 1-3: identify_uuid + uuid keys, file-format tests, fixtures_features flake fix; PG sequence reset limited to integer keys | decisions/D651.md |
+| D652 | SX | fixtures group 4: composite-key refs, habtm given owner id + join-table timestamps, STI | decisions/D652.md |
+| D653 | SX | fixtures (a): typed accessors — get_all/all and fixture_accessors! macro | decisions/D653.md |
+| D654 | SX | fixtures (b): create_fixtures cache — FixtureCache, fingerprint, clear | decisions/D654.md |
+| D655 | SX | fixtures (c): insert chunking — chunk_rows/chunk_bytes multi-row INSERT | decisions/D655.md |
+| D656 | SX | fixtures (d): load_atomic/load_in + after_commit hooks fired once after commit | decisions/D656.md |
+| D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
+| D658 | SX | fixtures: map of the 95 deferred(fixtures) rows to groups (a)-(e); 0 traced; beyond-(a)-(e) list | decisions/D658.md |
+| D772 | IN | attribute_methods time_zone-aware custom attributes ported: epoch `AttributeType` over a bigint column, volatile epochs related with `check_instants` | decisions/D772.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
+| D747 | MG | Correction to D746: base already maps SQLite 1811 plus the foreign key message to `ForeignKeyViolation` in `by_code` (SX), so MG removed its duplicate `translate_for` arm. D744 and D745 stand | decision |
+| D748 | MG | KPI 9 measured AFTER: a fresh guide-only agent wrote 20 new tasks (different, harder set than D744): 14/20 compile first try (70%), 20/20 pass after one repair (100%). Open causes, not fixed here: validations return shapes (basics 18.1: `ValidationErrors::on` is an iterator, `validate_with` returns `Error`), `#[morph_to]` placement (associations 4.1), `raw::query().bind(&str)` and no `order_by` after `group_by` | decision |
+| D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
+| D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
+| D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
+| D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |

@@ -23,7 +23,7 @@ pub use batches::{
 };
 pub use load_async::Loading;
 
-pub use alias::TableAlias;
+pub use alias::{correlate_alias, TableAlias};
 pub use compose::{
     aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
     Convert, ConvertNil, Correlated, InQuery, Locked, Part,
