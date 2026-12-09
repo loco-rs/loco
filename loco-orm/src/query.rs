@@ -1377,7 +1377,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let extra = self.loads.eager_columns();
         if !extra.is_empty() {
-            return self.all_joined(extra, db).await;
+            let rows = self.all_joined(extra, Vec::new(), &|_, _| Ok(()), db).await?;
+            return Ok(rows.into_iter().map(|(out, ())| out).collect());
         }
         let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
@@ -1407,10 +1408,17 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
     /// the joined targets; a parent that appears on several rows is one record.
-    async fn all_joined<E: Executor>(mut self, extra: Vec<Node>, db: &E) -> Result<Vec<L::Output>>
+    async fn all_joined<E: Executor, T>(
+        mut self,
+        extra: Vec<Node>,
+        lead: Vec<Node>,
+        read_lead: &(dyn Fn(&Row, &mut usize) -> Result<T> + Sync),
+        db: &E,
+    ) -> Result<Vec<(L::Output, T)>>
     where
         L: LoadSet<M>,
     {
+        let lead_len = lead.len();
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1456,7 +1464,8 @@ impl<M: Model, S, L> Query<M, S, L> {
                 );
             }
         }
-        let mut columns = model_columns::<M>();
+        let mut columns = lead;
+        columns.extend(model_columns::<M>());
         columns.extend(extra);
         self.ast.columns = columns;
         self.ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -1468,7 +1477,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut keys: Vec<crate::types::Bind> = Vec::new();
         let mut slots: Vec<usize> = Vec::new();
         for (index, row) in rows.iter().enumerate() {
-            let parent = M::__found(row, 0)?;
+            let parent = M::__found(row, lead_len)?;
             let slot = match parent.__key_bind().map(|(_, bind)| bind) {
                 Some(key) => match keys.iter().position(|k| *k == key) {
                     Some(at) => slots[at],
@@ -1490,13 +1499,37 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         let values = self
             .loads
-            .load_rows(&parents, &groups, &rows, M::COLUMNS.len(), db)
+            .load_rows(&parents, &groups, &rows, lead_len + M::COLUMNS.len(), db)
             .await?;
-        Ok(parents
-            .into_iter()
-            .zip(values)
-            .map(|(m, v)| L::wrap(m, v))
-            .collect())
+        let mut out = Vec::with_capacity(parents.len());
+        for ((m, v), group) in parents.into_iter().zip(values).zip(&groups) {
+            let first = group.first().and_then(|i| rows.get(*i));
+            let read = match first {
+                Some(row) => read_lead(row, &mut 0)?,
+                None => return Err(Error::decode(0, "a joined parent has no row")),
+            };
+            out.push((L::wrap(m, v), read));
+        }
+        Ok(out)
+    }
+
+    /// `all` with an extra projection read beside each record (Rails
+    /// `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries
+    /// the extra attribute): the projection leads the select list, the records and their
+    /// `eager_load`ed targets follow, and each result is the loaded record with the projected
+    /// value of its first row. Needs an `eager_load` (the joined statement is the one that
+    /// carries both).
+    pub async fn all_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<(L::Output, P::Output)>>
+    where
+        L: LoadSet<M>,
+        P: Projection<S, I>,
+        E: Executor,
+    {
+        let extra = self.loads.eager_columns();
+        let mut lead = Vec::new();
+        projection.nodes(&mut lead);
+        let read: DecodeFn<P::Output> = decoder::<S, I, P>();
+        self.all_joined(extra, lead, &*read, db).await
     }
 
     /// `LEFT JOIN` the target of a relation and read it from the same statement, so the

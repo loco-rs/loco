@@ -3525,3 +3525,8 @@ Lateral joins (D562): `Query::join_lateral::<N>(select, cond)` / `left_join_late
 
 `group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
 Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).
+
+### 4.6.2 An extra projection beside eager-loaded records (D567)
+
+`Query::all_with(projection, db)` on an `eager_load` query reads `projection` first, then the records and their loaded targets, in one statement, and answers `(record, value)`: the value is that of the parent's first joined row. A `limit`/`offset` window cuts parents (the usual distinct-key pre-read).
+

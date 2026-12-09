@@ -6825,3 +6825,24 @@ keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table
 `left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
 Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
 (`guide_lateral`).
+
+## 168. An extra value beside each record, with `eager_load` (AR, D567)
+
+`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
+joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
+
+```rust,ignore
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
+let rows = Shop::query()
+    .eager_load(Shop::items)
+    .order_by(Shop::id.asc())
+    .all_with(Shop::rank * 10_i64, &db)
+    .await?;
+for (shop, ten) in &rows {
+    println!("{} {} {}", shop.name, shop.items().len(), ten);
+}
+```
+
+Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
+A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
