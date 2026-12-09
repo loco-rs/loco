@@ -82,7 +82,7 @@ area = "misc"
 ruby = "test_module_table_name_prefix"
 class = "ModulesTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -92,7 +92,7 @@ area = "misc"
 ruby = "test_module_table_name_prefix_with_global_prefix"
 class = "ModulesTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -102,7 +102,7 @@ area = "misc"
 ruby = "test_module_table_name_suffix"
 class = "ModulesTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -112,7 +112,7 @@ area = "misc"
 ruby = "test_module_table_name_suffix_with_global_suffix"
 class = "ModulesTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 decision = "D255"
 
 [[test]]
