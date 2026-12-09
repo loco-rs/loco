@@ -1158,12 +1158,10 @@ fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Op
     }
 }
 
-/// A list of file paths Rails recorded as absolute paths of the recording host's scratch
-/// directory (`copied.map(&:filename)`). Both sides are rewritten to the path below the
-/// directory that holds the fixture folders: the recorded text loses everything up to
-/// and including `/migrations/`, the port's paths lose `root` (the directory that
-/// holds its own copy of the fixture folders). The oracle text is never edited; the
-/// rewrite is only this comparison's.
+/// A list of file paths Rails recorded for a copy (`copied.map(&:filename)`). Both sides are
+/// compared relative to the destination folder: the port's paths lose `root` (the destination),
+/// and a recording that still holds `<abs>/migrations/<dir>/<file>` loses everything up to the
+/// file. The oracle text is never edited; the rewrite is only this comparison's.
 ///
 /// # Panics
 /// On a mismatch, with both lists.
@@ -1184,7 +1182,11 @@ pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::pa
                 items
                     .iter()
                     .map(|i| match i.as_str() {
-                        Some(t) => json!(t.rsplit_once("/migrations/").map_or(t, |(_, rest)| rest)),
+                        Some(t) => json!(match t.rsplit_once("/migrations/") {
+                            // an older recording: `<abs>/migrations/<dir>/<file>`; the file is below `<dir>`
+                            Some((_, rest)) => rest.split_once('/').map_or(rest, |(_, f)| f),
+                            None => t,
+                        }),
                         None => i.clone(),
                     })
                     .collect(),

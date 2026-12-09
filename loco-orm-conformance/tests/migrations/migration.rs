@@ -1706,7 +1706,7 @@ async fn migration__test_copying_migrations_without_timestamps() {
     check("L1657", &dest.join("4_people_have_hobbies.bukkits.rb").exists());
     check("L1658", &dest.join("5_people_have_descriptions.bukkits.rb").exists());
     let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
-    loco_orm_conformance::oracle::check_files_below("L1659", &made, tree.root());
+    loco_orm_conformance::oracle::check_files_below("L1659", &made, &dest);
     check("L1662", &head_lines(&dest.join("4_people_have_hobbies.bukkits.rb"), 2, 2));
     check("L1666", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
@@ -1745,7 +1745,7 @@ async fn migration__test_copying_migrations_with_timestamps() {
     check("L1699", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
     check("L1700", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
     let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
-    loco_orm_conformance::oracle::check_files_below("L1703", &made, tree.root());
+    loco_orm_conformance::oracle::check_files_below("L1703", &made, &dest);
     check("L1707", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
     check("L1708", &file_names(&again));
@@ -1799,7 +1799,7 @@ async fn migration__test_copying_migrations_preserving_magic_comments() {
         .unwrap_or_else(|e| panic!("copy: {e}"));
     check("L1762", &dest.join("4_currencies_have_symbols.bukkits.rb").exists());
     let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
-    loco_orm_conformance::oracle::check_files_below("L1763", &made, tree.root());
+    loco_orm_conformance::oracle::check_files_below("L1763", &made, &dest);
     check("L1766", &head_lines(&dest.join("4_currencies_have_symbols.bukkits.rb"), 0, 3));
     check("L1770", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
