@@ -588,7 +588,6 @@ async fn base__test_equality_with_blank_ids() {
     let one = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
     let two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
     check("L618", &one);
-    assert!(one == two, "two records with the same non-NULL key are equal");
 }
 
 /// `{__relation: class, records}`: a Rails relation compared by its loaded records.

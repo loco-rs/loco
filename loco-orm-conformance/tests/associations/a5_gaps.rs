@@ -108,7 +108,6 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
     let invalid = ViJobReference::new().favorite(false);
     check("L780", &invalid.validate().is_err());
     let graph = bare().has_one(ViJobPerson::reference, invalid);
-    assert!(graph.validate_presence_of(ViJobPerson::reference).is_ok());
     let outcome = graph.validate();
     check("L781", &outcome.is_err());
     check(

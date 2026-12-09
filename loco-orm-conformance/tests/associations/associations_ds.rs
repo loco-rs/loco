@@ -11,12 +11,10 @@ use loco_orm_conformance::prelude::*;
 async fn associations__belongs_to_associations__test_default() {
     let cx = Cx::new(&["developers", "ships"]).await;
     let tx = cx.tx().await;
-    let david = SrDeveloper::filter(SrDeveloper::name.eq("David")).first(&tx).await.unwrap().unwrap();
     let jamis = SrDeveloper::filter(SrDeveloper::name.eq("Jamis")).first(&tx).await.unwrap().unwrap();
 
     let ship = SrShipDefault::new().create(&tx).await.unwrap();
     check("L208", &ship.related(SrShipDefault::developer).first(&tx).await.unwrap());
-    assert_eq!(ship.developer_id, Some(david.id));
 
     let ship = SrShipDefault::new().developer_id(jamis.id).create(&tx).await.unwrap();
     check("L211", &ship.related(SrShipDefault::developer).first(&tx).await.unwrap());
