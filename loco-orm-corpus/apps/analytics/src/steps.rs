@@ -51,6 +51,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("A34", |db| Box::pin(a34(db))),
     ("A35", |db| Box::pin(a35(db))),
     ("A36", |db| Box::pin(a36(db))),
+    ("A37", |db| Box::pin(a37(db))),
     ("A38", |db| Box::pin(a38(db))),
     ("A39", |db| Box::pin(a39(db))),
     ("A43", |db| Box::pin(a43(db))),
@@ -1319,6 +1320,65 @@ async fn a36(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"closed": closed})
+}
+
+/// analytics.37 retention_purge: per property with retention, batches of 5,000 events by id (one
+/// transaction each), then visits left without events, their visitors' counters, and old rollups.
+async fn a37(db: &Db) -> Value {
+    let (mut events, mut visits, mut rollups, mut batches) = (0u64, 0u64, 0u64, 0i64);
+    for (property, days) in [(2i64, 365i64), (3, 30)] {
+        let cutoff = now() - chrono::Duration::days(days);
+        loop {
+            let ids: Vec<Id<Event>> = Event::filter(Event::property_id.eq(property))
+                .filter(Event::occurred_at.lt(cutoff))
+                .order_by(Event::id)
+                .limit(5000)
+                .select(Event::id)
+                .all(db)
+                .await
+                .unwrap();
+            if ids.is_empty() {
+                break;
+            }
+            events += db
+                .transaction(async |tx| {
+                    let n = Event::filter(Event::id.in_list(ids)).delete_all(tx).await?;
+                    Ok::<_, E>(n)
+                })
+                .await
+                .unwrap();
+            batches += 1;
+        }
+        visits += Visit::filter(Visit::property_id.eq(property))
+            .filter(not_exists(
+                Event::query()
+                    .correlate::<Visit>()
+                    .filter(Event::visit_id.eq(Visit::id)),
+            ))
+            .delete_all(db)
+            .await
+            .unwrap();
+        Visitor::filter(Visitor::property_id.eq(property))
+            .change()
+            .visits_count(coalesce_of(
+                cast::<i32, _>(
+                    Visit::query()
+                        .correlate::<Visitor>()
+                        .filter(Visit::visitor_id.eq(Visitor::id))
+                        .scalar(count()),
+                ),
+                val(0i32),
+            ))
+            .update_all(db)
+            .await
+            .unwrap();
+        rollups += Rollup::filter(Rollup::property_id.eq(property))
+            .filter(Rollup::day.lt(cutoff.date_naive()))
+            .delete_all(db)
+            .await
+            .unwrap();
+    }
+    json!({"events_deleted": events, "visits_deleted": visits, "rollups_deleted": rollups, "batches": batches})
 }
 
 /// analytics.48 bulk_device_update: 300 anonymous ids become bots, their events are flagged and the

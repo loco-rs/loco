@@ -521,6 +521,27 @@ STEPS["A36"] = lambda do
   { closed: closed }
 end
 
+# A37 analytics.37 retention_purge.
+STEPS["A37"] = lambda do
+  events = visits = rollups = batches = 0
+  [[2, 365], [3, 30]].each do |property, days|
+    cutoff = NOW - days * 86_400
+    loop do
+      ids = Event.where(property_id: property).where("occurred_at < ?", cutoff).order(:id).limit(5000).pluck(:id)
+      break if ids.empty?
+      ActiveRecord::Base.transaction { events += Event.where(id: ids).delete_all }
+      batches += 1
+    end
+    visits += Visit.where(property_id: property)
+                   .where("NOT EXISTS (SELECT 1 FROM events e WHERE e.visit_id = visits.id)").delete_all
+    Visitor.where(property_id: property).update_all([
+      "visits_count = (SELECT COUNT(*) FROM visits v WHERE v.visitor_id = visitors.id), updated_at = ?", NOW
+    ])
+    rollups += DailyRollup.where(property_id: property).where("day < ?", cutoff.to_date).delete_all
+  end
+  { events_deleted: events, visits_deleted: visits, rollups_deleted: rollups, batches: batches }
+end
+
 # A43 analytics.43 merge_visitor_identity.
 STEPS["A43"] = lambda do
   ActiveRecord::Base.transaction do
