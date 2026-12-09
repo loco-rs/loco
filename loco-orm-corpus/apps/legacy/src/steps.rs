@@ -370,20 +370,11 @@ async fn l12(db: &Db) -> Value {
     Value::Array(rows.iter().map(stock_json).collect())
 }
 
-/// L13 group_subtree_items: recursive CTE of the subtree, then items in it.
+/// L13 group_subtree_items: items in the subtree under HARDWARE (G-TREE closed: `descendants_of`).
 async fn l13(db: &Db) -> Value {
-    let walk = Query::<GroupWalk>::recursive_cte_distinct(
-        Group::filter(Group::code.eq("HARDWARE")).select((Group::code, Group::parent)),
-        |w| {
-            w.join_on::<Group, _, _>(Group::parent.eq(GroupWalk::code))
-                .select((Group::code, Group::parent))
-        },
-    );
-    let q = Item::filter(
-        Item::active.eq("Y")
-            & Item::group_code.in_query(GroupWalk::query().select(GroupWalk::code)),
-    )
-    .with_cte(&walk);
+    let tree = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE");
+    let q =
+        Item::filter(Item::active.eq("Y") & Item::group_code.in_query(tree.select(Group::code)));
     let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Item::itemno)
@@ -395,21 +386,14 @@ async fn l13(db: &Db) -> Value {
     json!({"count": count, "first": first})
 }
 
-/// L14 group_path: ancestors by recursive CTE, ordered root first in the app.
+/// L14 group_path: `ancestors_of`, ordered root first in the app.
 async fn l14(db: &Db) -> Value {
-    let up = Query::<GroupWalk>::recursive_cte_distinct(
-        Group::filter(Group::code.eq("BOLTM6")).select((Group::code, Group::parent)),
-        |w| {
-            w.join_on::<Group, _, _>(Group::code.eq(GroupWalk::parent))
-                .select((Group::code, Group::parent))
-        },
-    );
-    let rows: Vec<(String, Option<String>)> = GroupWalk::query()
-        .with_cte(&up)
-        .select((GroupWalk::code, GroupWalk::parent))
-        .all(db)
-        .await
-        .unwrap();
+    let rows: Vec<(String, Option<String>)> =
+        Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6")
+            .select((Group::code, Group::parent))
+            .all(db)
+            .await
+            .unwrap();
     let mut path = Vec::new();
     let mut cur = rows.iter().find(|r| r.1.is_none()).map(|r| r.0.clone());
     while let Some(c) = cur {
@@ -422,26 +406,36 @@ async fn l14(db: &Db) -> Value {
     json!(path)
 }
 
-/// L15 rep_hierarchy: breadth-first, one typed query per level (no tree helper; see gap G-TREE).
+/// L15 rep_hierarchy: everyone under JMS by `descendants_of`; depth is read off the parent links.
 async fn l15(db: &Db) -> Value {
-    let mut out = Vec::new();
+    let rows: Vec<(String, Option<String>)> = Query::<SalesRep>::descendants_of(
+        SalesRep::rep_code,
+        SalesRep::manager,
+        format!("{:<3}", "JMS"),
+    )
+    .select((SalesRep::rep_code, SalesRep::manager))
+    .all(db)
+    .await
+    .unwrap();
+    let mut out: Vec<(usize, String)> = Vec::new();
     let mut frontier = vec![format!("{:<3}", "JMS")];
     let mut depth = 1;
     while !frontier.is_empty() && depth < 50 {
-        let mut reps: Vec<String> = SalesRep::filter(SalesRep::manager.in_list(frontier.clone()))
-            .select(SalesRep::rep_code)
-            .order_by(SalesRep::rep_code)
-            .all(db)
-            .await
-            .unwrap();
-        reps.retain(|r| trim(r) != "JMS");
-        for r in &reps {
-            out.push(json!({"RepCode": trim(r), "depth": depth}));
-        }
-        frontier = reps;
+        let mut level: Vec<String> = rows
+            .iter()
+            .filter(|r| r.1.as_ref().is_some_and(|m| frontier.contains(m)) && trim(&r.0) != "JMS")
+            .map(|r| r.0.clone())
+            .collect();
+        level.sort();
+        out.extend(level.iter().map(|r| (depth, trim(r).to_owned())));
+        frontier = level;
         depth += 1;
     }
-    Value::Array(out)
+    Value::Array(
+        out.into_iter()
+            .map(|(d, r)| json!({"RepCode": r, "depth": d}))
+            .collect(),
+    )
 }
 
 /// L16 customers_without_orders.

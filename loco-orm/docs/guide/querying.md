@@ -6971,3 +6971,25 @@ Rails writes the date subtraction by hand, per adapter (`julianday(a) - julianda
 `days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
 `CAST(julianday(a) - julianday(b) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
 `i64`, nullable, and NULL when either side is NULL. Test: `tests/sr_days_between.rs` (`guide_days_between`).
+
+## 173. Trees, `descendants_of` and `ancestors_of` (SR, D787)
+
+```rust,ignore
+let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
+    .order_by(Group::code)
+    .all(db)
+    .await?;
+let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all(db).await?;
+// As a subquery: the items in a subtree.
+let items = Item::filter(Item::group_code.in_query(
+    Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE").select(Group::code),
+));
+```
+
+Rails reaches for `acts_as_tree` or `closure_tree` (`self_and_descendants`, `self_and_ancestors`), which write a
+`WITH RECURSIVE` by hand. `descendants_of(key, parent, root)` is the row with key `root` and every row below it;
+`ancestors_of` walks up through `parent`. `key` is the single-column key and `parent` the column holding the parent's
+key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. UNION ..) SELECT .. WHERE key IN
+(SELECT key FROM loco_tree)`; a `UNION`, so a cycle in the data ends the walk. The result is an ordinary `Query`:
+filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
+PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
