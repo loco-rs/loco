@@ -6303,6 +6303,28 @@ The first failure (a validation, an `Error::Aborted` from a hook) stops the run 
 `update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
 `relation.update(ids, attrs_list)` is `update_ids` above.
 
+## 152. Nested entries as targets, and their add callbacks (AG, D392)
+
+`Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
+`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
+key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
+`marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
+loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
+
+```rust,ignore
+let graph = Graph::of(&pirate).nested(Pirate::birds, params);
+for bird in graph.targets(Pirate::birds) {
+    if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
+}
+graph.save(db).await?;
+```
+
+`before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
+destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
+inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
+save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+
 ## 150. Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and

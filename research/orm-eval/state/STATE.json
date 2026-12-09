@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "87 verify 87 green (BE D395 batch 2 + AH D393 batch merged); next: merge GREEN AG b525bc1, BE 31cdd57 (+QR if GREEN) into verify 88",
+ "step": "88 verify 88 green (AG D392 batch 2 + BE D395 batch 3 merged); next: merge GREEN units (QR, SR, BE sti, AG batch 3, IN) into verify 89. n/a batch note: has_many_hm test_find_should_append_to_association_order reslug sti -> order_values (BE)",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 87,
+ "last_green": 88,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
