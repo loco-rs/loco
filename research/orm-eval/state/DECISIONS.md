@@ -1806,3 +1806,4 @@ D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
 | D903 | CM | cms concurrency on SQLite: whole-unit retry (200x, short sleep) on deadlock/serialization_failure/busy and lock_timeout (SQLite busy codes map to lock_timeout; no BEGIN IMMEDIATE in TxOptions); scheduling-dependent ids of cms.37 taggings compared as multisets | decisions/D903.md |
 | D904 | CM | `update_all` bumps `#[lock_version]` by default (Rails hash form, matches the code); new `Changes::keep_version()` is the typed form of Rails' string `update_all("hits = hits + 1")` that leaves the version alone; SPEC 6.5 and basics.md corrected; test cm_update_all_expr on SQLite+PG | decisions/D904.md |
+| D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |

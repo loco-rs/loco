@@ -55,6 +55,11 @@ pub enum Func {
     Upper,
     Length,
     Abs,
+    /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
+    /// as a number (NULL unless it is a JSON number).
+    JsonNumberAt,
+    /// Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string).
+    JsonTextAt,
     RowNumber,
     Rank,
     DenseRank,
