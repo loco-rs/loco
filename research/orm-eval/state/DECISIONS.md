@@ -1956,6 +1956,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D664 | SX | proof_pg: do_not_recommend on tuple Within impls, ui recordings re-recorded | decisions/D664.md |
 | D665 | SX | inverse-on-related-find (2 rows): `Query::with_owner(inverse, &owner)` seeds the inverse slot of a `related` read; `Loaded<M>: Borrow<M>` | decisions/D665.md |
 | D666 | SX | filter-attributes-inherit (2 rows): per-model `filter_attributes` lists, each model masks only its own; test only | decisions/D666.md |
-| D667 | SX | stale-target (3 rows): a read after a key / morph reassignment gives the new target; snapshots stay as loaded; test only | decisions/D667.md |
+| D667 | SX | withdrawn: stale-target (3 rows) belongs to CB; no port here | decisions/D667.md |
 | D668 | SX | polymorphic-preload-multi-type (2 rows): multi-model morph preload and NULL taggable; test only | decisions/D668.md |
 | D669 | SX | custom-pk-hm-source (1 row): through over a has_many source with a custom primary key; test only | decisions/D669.md |
