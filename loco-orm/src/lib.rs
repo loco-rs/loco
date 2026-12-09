@@ -76,12 +76,12 @@ pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
-    after_all_commit, CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db,
-    DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
-    FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
-    Operation, Primary, Purpose, QueuesCommit, Replica, Savepoint, Signing, StatementEvent,
-    Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle,
-    TransactionKind, TransactionOutcome, TransactionState,
+    after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
+    Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
+    ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
+    MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
+    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
+    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};

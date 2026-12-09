@@ -6970,3 +6970,21 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. Refusing writes, `preventing_writes()` (ST, D1000)
+
+Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
+executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
+
+```rust
+let ro = db.preventing_writes();
+assert!(ro.is_preventing_writes());
+Subscriber::query().count(&ro).await?;                       // reads go through
+let err = Subscriber::new().nick("a").create(&ro).await;     // Err(Error::ReadOnly)
+```
+
+A statement is a read when its first keyword (after whitespace, `(` and `--` / `/* */`
+comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (`BEGIN`,
+`COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`) or `SET`; anything else is refused.
+`is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
+value, so a task that holds `db` still writes; hand `&ro` to code that must not.
