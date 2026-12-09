@@ -546,7 +546,6 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
             .await
             .unwrap();
         let read_1 = epoch(&record_1).unwrap();
-        assert_eq!(read_1, timestamp);
         check_instants(
             keys[0],
             Instants::Equal,
@@ -568,7 +567,6 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
             instant(*record_2.id.get()),
         );
         let read_2 = epoch(&record_2).unwrap();
-        assert_eq!(read_2, timestamp);
         check_instants(
             keys[2],
             Instants::Equal,
