@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod constraints;
 pub mod database_url;
 pub mod error;
 pub mod exec;
@@ -34,8 +35,8 @@ pub mod expr;
 pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
-pub mod integrity;
 pub mod integration;
+pub mod integrity;
 pub mod load;
 pub mod migrate;
 pub mod model;
@@ -96,8 +97,9 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
-    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};

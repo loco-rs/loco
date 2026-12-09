@@ -6598,6 +6598,18 @@ let drifted = User::filter(
 .await?;
 ```
 
+The first `n` rows of each group (`limit_per`, HP, D1022): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
+the rows are still the model's and preloads still apply:
+
+```rust,ignore
+// the three newest likes of each of three posts, newest first, with their users
+let likes = Like::filter(Like::post_id.in_list(post_ids))
+    .with(Like::user)
+    .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
+    .all(&db)
+    .await?;
+```
+
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
@@ -7391,8 +7403,6 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 
 ## 182. Database tasks, create and drop (ST, D1005)
 
-## 194. Database tasks, create and drop (ST, D1005)
-
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
 `false` when the database was already there / already gone. On Postgres `options` is the
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
@@ -7668,6 +7678,26 @@ before `group_by`.
 Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
 
 ```rust
+## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true).max_connections(2)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
+    // sees rows another connection has written but not committed
+    Ok(())
+}).await?;
+```
+
+SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
+for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
+
+## 199. Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust,ignore
 use loco_orm::pg::{PgRange, RangeOps};
 
 // Rows whose range is empty, or starts at 5, or never ends.

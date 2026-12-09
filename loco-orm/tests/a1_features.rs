@@ -327,6 +327,16 @@ fn snapshots() {
             r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE "a1_authors"."posts_count" <> (SELECT COUNT(*) FROM "a1_posts" WHERE "a1_posts"."author_id" = "a1_authors"."id")"#,
         ),
         (
+            "limit per",
+            Box::new(|d| {
+                Comment::filter(Comment::body.ne("x"))
+                    .limit_per(Comment::author_id, Comment::id.desc(), 2)
+                    .to_sql(d)
+            }),
+            r#"SELECT "a1_comments"."id", "a1_comments"."author_id", "a1_comments"."body", "a1_comments"."commentable_type", "a1_comments"."commentable_id" FROM (SELECT "a1_comments"."id", "a1_comments"."author_id", "a1_comments"."body", "a1_comments"."commentable_type", "a1_comments"."commentable_id", ROW_NUMBER() OVER (PARTITION BY "a1_comments"."author_id" ORDER BY "a1_comments"."id" DESC) AS "__rn" FROM "a1_comments" WHERE "a1_comments"."body" <> ?) AS "a1_comments" WHERE "__rn" <= ? ORDER BY "a1_comments"."author_id" ASC, "a1_comments"."id" DESC"#,
+            r#"SELECT "a1_comments"."id", "a1_comments"."author_id", "a1_comments"."body", "a1_comments"."commentable_type", "a1_comments"."commentable_id" FROM (SELECT "a1_comments"."id", "a1_comments"."author_id", "a1_comments"."body", "a1_comments"."commentable_type", "a1_comments"."commentable_id", ROW_NUMBER() OVER (PARTITION BY "a1_comments"."author_id" ORDER BY "a1_comments"."id" DESC) AS "__rn" FROM "a1_comments" WHERE "a1_comments"."body" <> $1) AS "a1_comments" WHERE "__rn" <= $2 ORDER BY "a1_comments"."author_id" ASC, "a1_comments"."id" DESC"#,
+        ),
+        (
             "source_type exists",
             Box::new(|d| Author::filter(Author::commented_photos.exists()).to_sql(d)),
             r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE EXISTS(SELECT 1 FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id")"#,
@@ -497,6 +507,26 @@ async fn through_scopes(db: &Db) -> Result<()> {
         ["ann"]
     );
     assert_eq!(who(by(Author::comments.missing()).all(db).await?), ["bob"]);
+    // At most one comment per author, the newest.
+    let newest = Comment::query()
+        .limit_per(Comment::author_id, Comment::id.desc(), 1)
+        .all(db)
+        .await?;
+    let all = Comment::query().order_by(Comment::id).all(db).await?;
+    let mut expected: Vec<(i64, i64)> = Vec::new();
+    for c in &all {
+        let a = c.author_id.get().to_owned();
+        match expected.iter_mut().find(|e| e.0 == a) {
+            Some(e) => e.1 = c.id.get().to_owned(),
+            None => expected.push((a, c.id.get().to_owned())),
+        }
+    }
+    expected.sort_unstable();
+    let got: Vec<(i64, i64)> = newest
+        .iter()
+        .map(|c| (c.author_id.get().to_owned(), c.id.get().to_owned()))
+        .collect();
+    assert_eq!(got, expected);
     // The recount: a counter column against the live related count (Rails `reset_counters`).
     assert_eq!(
         who(Author::query()

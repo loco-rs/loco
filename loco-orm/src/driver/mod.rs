@@ -53,6 +53,8 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// PostgreSQL session variables `(name, value)` sent as startup options.
+    pub session_variables: Vec<(String, String)>,
     /// SQLite: open the database read only.
     pub read_only: bool,
     /// SQLite shared-cache mode.

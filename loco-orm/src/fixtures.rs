@@ -61,6 +61,16 @@ pub fn identify(label: &str) -> i64 {
     i64::from(crc32(label.as_bytes()) % MAX_ID)
 }
 
+/// The ids Rails gives a fixture with a composite primary key of `width` columns:
+/// `(identify(label) << i) % MAX_ID` for the i-th key column (`ActiveRecord::FixtureSet.composite_identify`).
+#[must_use]
+pub fn composite_identify(label: &str, width: usize) -> Vec<i64> {
+    let base = identify(label);
+    (0..width)
+        .map(|i| (base << i) % i64::from(MAX_ID))
+        .collect()
+}
+
 /// CRC-32 (IEEE), as zlib computes it.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
@@ -303,6 +313,31 @@ impl Fixtures {
         for statement in statements {
             db.__execute(statement).await?;
         }
+        if db.dialect() == Dialect::Postgres {
+            // Rows were written with explicit ids, so each serial sequence is moved to the
+            // largest id: the next plain insert must not collide (Rails' `reset_pk_sequence!`).
+            for set in &self.tables {
+                let keys: Vec<&ColumnInfo> = set.columns.iter().filter(|c| c.primary_key).collect();
+                let [key] = keys.as_slice() else { continue };
+                let (table, column) = (set.table, key.name);
+                let sql = format!(
+                    "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
+                     (SELECT COALESCE(MAX(\"{column}\"), 1) FROM \"{table}\"), \
+                     (SELECT COUNT(*) > 0 FROM \"{table}\")) \
+                     WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
+                );
+                db.__execute(Statement {
+                    reports: Vec::new(),
+                    skip_cache: false,
+                    asynchronous: false,
+                    internal: false,
+                    label: None,
+                    sql: sql.into(),
+                    binds: Vec::new(),
+                })
+                .await?;
+            }
+        }
         Ok(count)
     }
 
@@ -497,14 +532,28 @@ impl TableSet {
                 bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?;
             given.insert(column.name, bind);
         }
+        let pk_width = self.columns.iter().filter(|c| c.primary_key).count();
+        let composite = composite_identify(&row.label, pk_width);
+        let mut pk_position = 0usize;
         for column in self.columns {
+            let position = if column.primary_key {
+                pk_position += 1;
+                pk_position - 1
+            } else {
+                0
+            };
             if given.contains_key(column.name) {
                 continue;
             }
             if column.primary_key && column.logical == LogicalType::BigInt
                 || column.primary_key && column.logical == LogicalType::Integer
             {
-                given.insert(column.name, Bind::I64(identify(&row.label)));
+                let value = if pk_width > 1 {
+                    composite[position]
+                } else {
+                    identify(&row.label)
+                };
+                given.insert(column.name, Bind::I64(value));
             } else if self.created.contains(&column.name) || self.updated.contains(&column.name) {
                 given.insert(column.name, Bind::Timestamp(now));
             }

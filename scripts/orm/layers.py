@@ -27,7 +27,7 @@ RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
         "query_logs": 5, "statement_cache": 6, "integration": 6, "password": 6,
         "present": 6, "filter": 6, "serialized": 6, "coded": 6, "serializable": 6,
         "pg_value": 1, "pg_func": 6, "fixtures": 6, "structure": 6,
-        "pool_settings": 6, "database_url": 6, "integrity": 6}  # D399: coded text columns and trimmed JSON (D396 modules) sit with the API layer; D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
+        "pool_settings": 6, "database_url": 6, "integrity": 6, "constraints": 6}  # D399: coded text columns and trimmed JSON (D396 modules) sit with the API layer; D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
 # driver's `Row` through the re-export `crate::driver::Row` (D63.6).

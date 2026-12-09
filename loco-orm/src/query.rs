@@ -1355,6 +1355,71 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(out)
     }
 
+    /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
+    /// `limit_per_parent` of an eager load, D1022): the query's rows are numbered
+    /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
+    /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
+    /// The result is ordered by `partition`, then by `order`. Call it after the filters and
+    /// joins; an `order_by` or `limit` set earlier applies inside the derived table.
+    ///
+    /// ```rust,ignore
+    /// // The three newest likes of each of three posts, newest first.
+    /// Like::filter(Like::post_id.in_list(post_ids))
+    ///     .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
+    ///     .all(db)
+    ///     .await?;
+    /// ```
+    #[must_use]
+    pub fn limit_per<P, O, I, J>(self, partition: P, order: O, n: u64) -> Self
+    where
+        P: Projection<S, I>,
+        O: IntoOrder<S, J>,
+    {
+        use crate::ast::{Func, WindowAst};
+        const NUMBER: &str = "__rn";
+        let mut window = WindowAst {
+            partition: Vec::new(),
+            order: Vec::new(),
+            frame: None,
+            named: None,
+        };
+        partition.nodes(&mut window.partition);
+        order.into_orders(&mut window.order);
+        let mut outer_order: Vec<OrderAst> = window
+            .partition
+            .iter()
+            .cloned()
+            .map(|expr| OrderAst {
+                expr,
+                desc: false,
+                nulls: None,
+            })
+            .collect();
+        outer_order.extend(window.order.iter().cloned());
+        let mut inner = self.ast;
+        inner.columns.push(Node::Aliased(
+            Box::new(Node::Over {
+                func: Box::new(Node::Func(Func::RowNumber, Vec::new())),
+                window: Box::new(window),
+            }),
+            NUMBER,
+        ));
+        let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+        ast.model = Some(M::NAME);
+        ast.from = Some(Box::new(inner));
+        ast.and_filter(Node::AliasRef(NUMBER).binary(
+            BinOp::Le,
+            Node::Bind(Bind::I64(i64::try_from(n).unwrap_or(i64::MAX))),
+        ));
+        ast.order = outer_order;
+        Self {
+            ast,
+            loads: self.loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Read the rows of this query from another query of the same model instead of its table
     /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
     /// aliased as the model's table, so the conditions, joins and projection of this query
