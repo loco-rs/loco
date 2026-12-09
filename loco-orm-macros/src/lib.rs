@@ -893,6 +893,7 @@ struct RelationDecl {
     scope_with: Option<Expr>,
     /// `scope_on = |q: Query<Link>| ..` on a `through` relation: a scope on the intermediate link
     /// that reaches `Link` (Rails `where(posts: { .. })` in the through relation's own scope).
+    /// A `Link` that no hop of the relation reaches panics the first time the relation is read.
     scope_on: Option<Expr>,
     /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
     join_table: Option<syn::LitStr>,

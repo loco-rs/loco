@@ -6292,7 +6292,7 @@ A relation's `scope = |q: Query<Target>| ..` conditions the last table a `throug
     scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 ```
 
-Naming a model no link of the relation reaches panics when the relation is first built, never silently drops the condition.
+Naming a model no link of the relation reaches panics the first time the relation is read (not when it is declared), never silently drops the condition.
 
 ## 149. Updating each row of a query through its callbacks (QR, D394)
 
