@@ -337,7 +337,7 @@ ruby = "test_transaction_state_is_cleared_when_record_is_persisted"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D575"
+decision = "D740"
 tags = ["was:na(R09)"]
 
 [[test]]

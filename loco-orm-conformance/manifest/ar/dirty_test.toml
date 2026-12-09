@@ -293,7 +293,7 @@ ruby = "test_dup_objects_should_not_copy_dirty_flag_from_creator"
 class = "DirtyTest"
 kind = "def"
 status = "port"
-decision = "D575"
+decision = "D740"
 tags = ["was:na(R09)"]
 
 [[test]]
