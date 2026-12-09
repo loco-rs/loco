@@ -7381,7 +7381,7 @@ let n = Edge::query()
 # Ok(()) }
 ```
 
-## 188. `tsvector` and domain columns (AH, D1010)
+## 188. `tsvector` and domain columns (AH, D1250)
 
 ```rust,ignore
 use loco_orm::pg::Tsvector;
