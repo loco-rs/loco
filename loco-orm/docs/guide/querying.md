@@ -7380,3 +7380,40 @@ let n = Edge::query()
 # let _ = n;
 # Ok(()) }
 ```
+
+## PostgreSQL intervals (RF, D961)
+
+`PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
+because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
+
+```rust,ignore
+#[model(table = "spans")]
+pub struct Span {
+    pub id: Id<Span>,
+    pub len: Option<PgInterval>,           // interval
+}
+
+Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(&db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
+```
+
+Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
+(time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
+Rails: `t.interval`.
+
+## Schema-qualified enum types (RF, D962)
+
+Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
+
+```rust,ignore
+s.create_schema("app");
+s.create_enum("app.mood", ["sad", "ok"]);
+s.create_table("app.people", |t| { t.id(); t.enum_native("feel", "app.mood"); });
+s.add_enum_value("app.mood", "happy");
+s.rename_enum_value("app.mood", "ok", "fine");
+s.rename_enum("app.mood", "feeling");      // stays in `app`
+```
+
+`create_enum` / `drop_enum` / `add_enum_value` / `rename_enum` / `rename_enum_value` and the
+`enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
+column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
