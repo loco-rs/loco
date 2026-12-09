@@ -6294,6 +6294,17 @@ assert_eq!(
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
 
+## 148. A scope on one link of a `through` (AH, D393)
+
+A relation's `scope = |q: Query<Target>| ..` conditions the last table a `through` reaches. Rails' `-> { where(posts: { title: [..] }) }` on a through names an *intermediate* table instead; loco-orm spells that `scope_on = |q: Query<Link>| ..`. The closure's model annotation picks the link: the first hop that reaches `Link`'s table receives the filter, on `related`, `join` and `with` alike.
+
+```text
+#[has_many(misc_post_first_blue_tags: Tag, through = posts, source = first_blue_tags,
+    scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
+```
+
+Naming a model no link of the relation reaches panics the first time the relation is read (not when it is declared), never silently drops the condition.
+
 ## 149. Updating each row of a query through its callbacks (QR, D394)
 
 `Query::update_all` is one `UPDATE` and runs no callbacks. Rails' `relation.update(attrs)` loads each row and

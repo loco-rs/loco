@@ -203,7 +203,7 @@ pub mod __private {
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, load_by_keys, morph_hop,
         morph_id_column, morph_source_hop, morph_type_column, owner_only_last, same_str,
-        scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here, Hop, HopScope,
+        scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here, Hop, HopScope,
         Include, Inverse, InverseOf, KeyField, KeyProbe, Load, LoadSet, Many, MorphView, NoInverse,
         One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation,
         RelationInfo, SameSet, Seeded, SingleCard, There, ViaKeyed, ViaNone, With,

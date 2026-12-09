@@ -549,6 +549,18 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
     }
 }
 
+/// Give the first link of `hops` that reaches `M`'s table the scope `f` builds on a fresh query
+/// of `M` (a `scope_on` on a `through` relation: the condition sits on an intermediate link).
+#[doc(hidden)]
+pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
+    let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    let link = hops
+        .iter_mut()
+        .find(|hop| hop.to_table == M::TABLE)
+        .expect("`scope_on` names a model no link of the relation reaches");
+    link.scope.merge_over(scope);
+}
+
 /// Take the terms `M`'s `default_scope` adds off a select (`Target.unscoped { .. }`).
 pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
     for term in default_hop_scope::<M>().unscopable {
