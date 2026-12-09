@@ -5,7 +5,8 @@ require "json"
 require "bigdecimal"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 8, timeout: 5000,
+                                        default_transaction_mode: :immediate)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 
 class Customer < ActiveRecord::Base
@@ -59,6 +60,15 @@ end
 class CustOpen < ActiveRecord::Base
   self.table_name = "V_CUST_OPEN"
   self.primary_key = "CUSTNO"
+end
+
+class NextNum < ActiveRecord::Base
+  self.table_name = "NEXTNUM"
+  self.primary_key = "key"
+end
+class User < ActiveRecord::Base
+  self.table_name = "user"
+  self.primary_key = "UserID"
 end
 
 STEPS = {}
@@ -377,6 +387,231 @@ STEPS["L27"] = lambda do
     y = Customer.where(REP: r.RepCode).sum("SLS01 + SLS02")
     { RepCode: trim(r.RepCode), ytd: dec(y, 2) }
   end
+end
+
+TODAY = "2026-03-01"
+def ext(q, p) = (BigDecimal(q.to_s) * BigDecimal(p.to_s)).round(2, :half_up)
+def pad(s, n) = s.ljust(n)
+def recompute(no)
+  t = BigDecimal(OrdLine.where(order_no: no).sum(:EXT).to_s).round(2, :half_up)
+  Order.where(order_no: no).update_all(total: t)
+  t
+end
+
+# L28
+STEPS["L28"] = lambda do
+  ActiveRecord::Base.transaction do
+    ctr = NextNum.lock.find("ORDER")
+    no = ctr.value
+    ctr.update!(value: no + 1)
+    lines = [[1, "WIDGET-01", "3.000", "12.3450"], [2, "BOLT-M6x20", "100.000", "0.0725"]]
+    total = lines.sum { |l| ext(l[2], l[3]) }
+    Order.create!(order_no: no, CustNo: pad("C0000001", 8), OrderDate: TODAY, total: total, EnteredBy: "JSMITH")
+    lines.each { |n, i, q, p| OrdLine.create!(order_no: no, LINE_NO: n, ITEMNO: i, QTY: q, PRICE: p, EXT: ext(q, p)) }
+    AuditLog.create!(TS_DATE: TODAY, TS_TIME: "120000", UserID: "JSMITH", TABLE_NAME: "order", ACTION: "A", KEYVAL: no.to_s)
+    { order_no: no, total: dec(total, 2), lines: lines.map { |l| { LINE_NO: l[0], EXT: dec(ext(l[2], l[3]), 2) } },
+      next_value: no + 1 }
+  end
+end
+
+# L29
+STEPS["L29"] = lambda do
+  ActiveRecord::Base.transaction do
+    n = (OrdLine.where(order_no: 100003).maximum(:LINE_NO) || 0) + 1
+    e = ext("1.000", "9.9950")
+    OrdLine.create!(order_no: 100003, LINE_NO: n, ITEMNO: "WIDGET-01", QTY: "1.000", PRICE: "9.9950", EXT: e)
+    { LINE_NO: n, EXT: dec(e, 2), total: dec(recompute(100003), 2) }
+  end
+end
+
+# L30
+STEPS["L30"] = lambda do
+  ActiveRecord::Base.transaction do
+    l = OrdLine.find([100001, 2])
+    e = ext("7.500", l.PRICE)
+    l.update!(QTY: "7.500", EXT: e)
+    { EXT: dec(e, 2), total: dec(recompute(100001), 2) }
+  end
+end
+
+# L31
+STEPS["L31"] = lambda do
+  ActiveRecord::Base.transaction do
+    OrdLine.find([100001, 3]).destroy!
+    t = recompute(100001)
+    { lines: OrdLine.where(order_no: 100001).order(:LINE_NO).pluck(:LINE_NO), total: dec(t, 2) }
+  end
+end
+
+def stock_row(i, w, b)
+  s = WhseStock.find([i, pad(w, 3), pad(b, 6)])
+  { ITEMNO: s.ITEMNO, WHSE: trim(s.WHSE), BIN: trim(s.BIN), QTY: dec(s.QTY, 3), LASTCOUNT: s.LASTCOUNT&.to_s }
+end
+
+# L32
+STEPS["L32"] = lambda do
+  WhseStock.upsert_all(
+    [["MAI", "A01-01", "55.000"], ["WST", "C01-01", "5.000"]].map do |w, b, q|
+      { ITEMNO: "WIDGET-01", WHSE: pad(w, 3), BIN: pad(b, 6), QTY: q, LASTCOUNT: TODAY }
+    end,
+    unique_by: %i[ITEMNO WHSE BIN]
+  )
+  [stock_row("WIDGET-01", "MAI", "A01-01"), stock_row("WIDGET-01", "WST", "C01-01")]
+end
+
+class Insufficient < StandardError; end
+def transfer(n)
+  ActiveRecord::Base.transaction do
+    src = WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad("MAI", 3), BIN: pad("A01-01", 6)).where("QTY >= ?", n)
+    raise Insufficient if src.update_all(["QTY = QTY - ?", n]).zero?
+    dst = { ITEMNO: "WIDGET-01", WHSE: pad("EST", 3), BIN: pad("B02-01", 6) }
+    row = WhseStock.find_by(dst)
+    row ? row.update!(QTY: row.QTY + n) : WhseStock.create!(dst.merge(QTY: n))
+  end
+end
+def qty_of(w, b) = dec(WhseStock.find(["WIDGET-01", pad(w, 3), pad(b, 6)]).QTY, 3)
+
+# L33
+STEPS["L33"] = lambda do
+  transfer(BigDecimal("10.000"))
+  a = { source_qty: qty_of("MAI", "A01-01"), dest_qty: qty_of("EST", "B02-01") }
+  b = begin
+    transfer(BigDecimal("9999.000"))
+    { error: "unexpected" }
+  rescue Insufficient
+    { error: "validation:insufficient_stock" }
+  end
+  { a: a, b: b, source_after_b: qty_of("MAI", "A01-01") }
+end
+
+# L34
+STEPS["L34"] = lambda do
+  ActiveRecord::Base.transaction do
+    c = Customer.where(REP: "OLD").update_all(REP: nil)
+    o = Order.where(Rep: "OLD").update_all(Rep: nil)
+    SalesRep.find("OLD").destroy!
+    { customers: c, orders: o, deleted: 1 }
+  end
+end
+
+# L35
+STEPS["L35"] = lambda do
+  Customer.find(pad("ACME", 8)).destroy!
+  { error: "unexpected" }
+rescue ActiveRecord::InvalidForeignKey
+  { error: "foreign_key_violation" }
+end
+
+# L36
+STEPS["L36"] = lambda do
+  ActiveRecord::Base.transaction do
+    n = Note.where(NOTE_TYPE: "C", NOTE_KEY: "C0000002").delete_all
+    Customer.find(pad("C0000002", 8)).destroy!
+    { notes_deleted: n, customer_deleted: 1 }
+  end
+end
+
+# L37
+STEPS["L37"] = lambda do
+  lines, stock = ActiveRecord::Base.transaction do
+    old = Item.find("GADGET-10")
+    Item.create!(old.attributes.merge("ITEMNO" => "GADGET-010"))
+    l = OrdLine.where(ITEMNO: "GADGET-10").update_all(ITEMNO: "GADGET-010")
+    s = WhseStock.where(ITEMNO: "GADGET-10").update_all(ITEMNO: "GADGET-010")
+    Note.where(NOTE_TYPE: "I", NOTE_KEY: "GADGET-10").update_all(NOTE_KEY: "GADGET-010")
+    old.destroy!
+    AuditLog.create!(TS_DATE: TODAY, TS_TIME: "120000", UserID: "ADMIN", TABLE_NAME: "ITEM", ACTION: "C",
+                     KEYVAL: "GADGET-10/GADGET-010")
+    [l, s]
+  end
+  { lines_moved: lines, stock_moved: stock, old_exists: Item.where(ITEMNO: "GADGET-10").exists?,
+    new_exists: Item.where(ITEMNO: "GADGET-010").exists? }
+end
+
+# L38
+STEPS["L38"] = lambda do
+  rows = %w[120001 120002 120003].map do |t|
+    { TS_DATE: TODAY, TS_TIME: t, UserID: "ADMIN", TABLE_NAME: "ITEM", ACTION: "C", KEYVAL: "WIDGET-01" }
+  end
+  AuditLog.insert_all(rows)
+  purged = AuditLog.where("TS_DATE < ?", "1999-01-01").delete_all
+  { inserted: rows.size, purged: purged,
+    remaining_for_widget: AuditLog.where(TABLE_NAME: "ITEM", KEYVAL: "WIDGET-01").count }
+end
+
+# L39
+STEPS["L39"] = lambda do
+  ActiveRecord::Base.transaction do
+    Customer.find(pad("C0000001", 8)).update!(STATUS: "H")
+    n = Order.where(status: "OP", CustNo: Customer.where(STATUS: "H").select(:CUSTNO)).update_all(status: "HD")
+    st = Order.where(CustNo: pad("C0000001", 8)).order(:order_no).pluck(:status).map { |s| trim(s) }
+    { updated: n, statuses: st }
+  end
+end
+
+# L40
+STEPS["L40"] = lambda do
+  u = User.find("ADMIN")
+  u.update!(LastLogin: TODAY)
+  { UserID: u.UserID, LastLogin: u.LastLogin.to_s, orders: Order.where(EnteredBy: "ADMIN").count }
+end
+
+# L41
+STEPS["L41"] = lambda do
+  c = Customer.find(pad("C0000001", 8))
+  c.update!(BAL03: BigDecimal("1234.56"), UDF17: "ROUTE-9")
+  { BAL03: dec(c.BAL03, 2), UDF17: c.UDF17 }
+end
+
+# L42
+STEPS["L42"] = lambda do
+  nos = 8.times.map do
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        tries = 0
+        begin
+          ActiveRecord::Base.transaction do
+            ctr = NextNum.lock.find("ORDER")
+            no = ctr.value
+            ctr.update!(value: no + 1)
+            Order.create!(order_no: no, CustNo: pad("C0000003", 8), OrderDate: TODAY, total: "1.00", EnteredBy: "JSMITH")
+            OrdLine.create!(order_no: no, LINE_NO: 1, ITEMNO: "WIDGET-01", QTY: "1.000", PRICE: "1.0000", EXT: "1.00")
+            no
+          end
+        rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked
+          tries += 1
+          retry if tries < 5
+          raise
+        end
+      end
+    end
+  end.map(&:value).sort
+  { order_nos: nos, next_value: NextNum.find("ORDER").value }
+end
+
+# L43
+STEPS["L43"] = lambda do
+  WhseStock.upsert_all([{ ITEMNO: "WIDGET-01", WHSE: pad("EST", 3), BIN: pad("B02-01", 6), QTY: "5.000" }],
+                       unique_by: %i[ITEMNO WHSE BIN])
+  mv = lambda do |from, to|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        tries = 0
+        begin
+          ActiveRecord::Base.transaction do
+            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(from[0], 3), BIN: pad(from[1], 6)).update_all("QTY = QTY - 1")
+            WhseStock.where(ITEMNO: "WIDGET-01", WHSE: pad(to[0], 3), BIN: pad(to[1], 6)).update_all("QTY = QTY + 1")
+          end
+        rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked
+          tries += 1
+          retry if tries < 5
+          raise
+        end
+      end
+    end
+  end
+  [mv.call(%w[MAI A01-01], %w[EST B02-01]), mv.call(%w[EST B02-01], %w[MAI A01-01])].each(&:join)
+  { MAI_qty: qty_of("MAI", "A01-01"), EST_qty: qty_of("EST", "B02-01") }
 end
 
 STEPS.each do |id, f|

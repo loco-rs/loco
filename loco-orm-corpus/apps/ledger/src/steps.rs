@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::expr::{count_distinct, sum, Window};
+use loco_orm::expr::{count_distinct, count_of, sum, Window};
 use loco_orm::prelude::*;
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
@@ -34,6 +34,16 @@ pub const ALL: &[(&str, Step)] = &[
     ("G17", |db| Box::pin(g17(db))),
     ("G18", |db| Box::pin(g18(db))),
     ("G19", |db| Box::pin(g19(db))),
+    ("G20", |db| Box::pin(g20(db))),
+    ("G21", |db| Box::pin(g21(db))),
+    ("G22", |db| Box::pin(g22(db))),
+    ("G23", |db| Box::pin(g23(db))),
+    ("G24", |db| Box::pin(g24(db))),
+    ("G25", |db| Box::pin(g25(db))),
+    ("G26", |db| Box::pin(g26(db))),
+    ("G27", |db| Box::pin(g27(db))),
+    ("G28", |db| Box::pin(g28(db))),
+    ("G29", |db| Box::pin(g29(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -587,4 +597,309 @@ async fn g19(db: &Db) -> Value {
         Ok(p) => json!({"created": p.created, "journal_id": p.journal_id}),
         Err(e) => post_error(e),
     }
+}
+
+/// G20 post_multi_currency.
+async fn g20(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [
+        ("1200", d("50.0000")),
+        ("2901", d("-50.0000")),
+        ("2900", d("54.1200")),
+        ("1000", d("-54.1200")),
+    ];
+    match post_tx(db, book, Some("step-g20"), "2026-03-01", &legs).await {
+        Ok(p) => {
+            json!({"entries": Entry::filter(Entry::journal_id.eq(p.journal_id)).count(db).await.unwrap(),
+                        "balances": balances(db, book, &["1000", "1200", "2900", "2901"], false).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G21 post_zero_decimal_currency.
+async fn g21(db: &Db) -> Value {
+    let book = book_id(db, "acme-jp").await;
+    let a = post_tx(
+        db,
+        book,
+        None,
+        "2026-03-01",
+        &[("1000", d("1500")), ("4000", d("-1500"))],
+    )
+    .await;
+    if let Err(e) = a {
+        return post_error(e);
+    }
+    let bal = balances(db, book, &["1000"], false).await;
+    let b = match post_tx(
+        db,
+        book,
+        None,
+        "2026-03-01",
+        &[("1000", d("10.5")), ("4000", d("-10.5"))],
+    )
+    .await
+    {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    };
+    json!({"a": {"balance_1000": bal[0]["balance"]}, "b": b})
+}
+
+/// G22 allocate_with_remainder: 100.00 over 5100..5102, remainder one minor unit at a time.
+async fn g22(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let total = d("100.00");
+    let codes = ["5100", "5101", "5102"];
+    let share = (total / Decimal::from(3)).round_dp_with_strategy(2, RoundingStrategy::ToZero);
+    let mut rest = total - share * Decimal::from(3);
+    let cent = d("0.01");
+    let mut amounts = Vec::new();
+    for _ in codes {
+        let extra = if rest > Decimal::ZERO {
+            cent
+        } else {
+            Decimal::ZERO
+        };
+        rest -= extra;
+        amounts.push(share + extra);
+    }
+    let mut legs: Vec<(&str, Decimal)> = vec![("1000", -total)];
+    legs.extend(codes.iter().copied().zip(amounts.iter().copied()));
+    match post_tx(db, book, Some("step-g22"), "2026-03-01", &legs).await {
+        Ok(_) => json!({"allocations": codes.iter().zip(&amounts)
+                            .map(|(c, a)| json!({"code": c, "amount": dec(*a, 2)})).collect::<Vec<_>>(),
+                        "credit_1000": dec(total, 2)}),
+        Err(e) => post_error(e),
+    }
+}
+
+/// Reverse the journal `reference` (mirrored legs, same line_no) dated TODAY.
+async fn reverse(db: &Db, book: i64, reference: &str) -> Result<(String, i64), PostError> {
+    let by_id: BTreeMap<i64, Account> = accounts(db, book).await;
+    let orig = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(reference))
+        .first(db)
+        .await?
+        .unwrap();
+    let entries = Entry::filter(Entry::journal_id.eq(*orig.id.get()))
+        .order_by(Entry::line_no)
+        .all(db)
+        .await?;
+    let legs: Vec<(&str, Decimal)> = entries
+        .iter()
+        .map(|e| (by_id[&e.account_id].code.as_str(), -e.amount))
+        .collect();
+    let rref = format!("rev:{reference}");
+    let oid = *orig.id.get();
+    let p = db
+        .transaction(async |tx| {
+            posting::post(
+                tx,
+                book,
+                Some(&rref),
+                day("2026-03-01"),
+                "reversal",
+                &legs,
+                Some(oid),
+            )
+            .await
+        })
+        .await?;
+    Ok((rref, p.journal_id))
+}
+
+/// G23 reverse_journal.
+async fn g23(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    match reverse(db, book, "anchor-j-2").await {
+        Ok((_, jid)) => {
+            let by_id = accounts(db, book).await;
+            let es = Entry::filter(Entry::journal_id.eq(jid))
+                .order_by(Entry::line_no)
+                .all(db)
+                .await
+                .unwrap();
+            json!({"reverses_ref": "anchor-j-2",
+                   "entries": es.iter().map(|e| json!({"line_no": e.line_no,
+                        "code": by_id[&e.account_id].code, "amount": dec(e.amount, 4)})).collect::<Vec<_>>(),
+                   "balances": balances(db, book, &["1000", "5000"], false).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G24 reverse_twice: the unique index on `reverses_id` is the guard.
+async fn g24(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    match reverse(db, book, "anchor-j-3").await {
+        Ok(_) => json!("reversed"),
+        Err(e) => post_error(e),
+    }
+}
+
+/// Close the period starting `starts`: no pending journals, one snapshot per non-header
+/// account with posted entries up to the period end, then `closed`. One transaction.
+async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError> {
+    db.transaction(async |tx| {
+        let period = Period::filter(Period::book_id.eq(book) & Period::starts_on.eq(day(starts)))
+            .first(tx)
+            .await?
+            .unwrap();
+        let pending = Journal::filter(
+            Journal::period_id.eq(*period.id.get()) & Journal::status.eq("pending"),
+        )
+        .count(tx)
+        .await?;
+        if pending > 0 {
+            return Err(PostError::Validation("pending_journals"));
+        }
+        let rows: Vec<(i64, Option<Decimal>, i64)> = posted!(book)
+            .filter(Journal::effective_date.le(period.ends_on) & Account::is_header.eq(false))
+            .group_by(Entry::account_id)
+            .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
+            .all(tx)
+            .await?;
+        let n = rows.len() as i64;
+        for (account, balance, entries) in rows {
+            BalanceSnapshot::new()
+                .account_id(account)
+                .as_of(period.ends_on)
+                .balance(z(balance))
+                .entries_count(entries as i32)
+                .create(tx)
+                .await?;
+        }
+        period
+            .change()
+            .status("closed".to_string())
+            .closed_at(Some(posting::now()))
+            .update(tx)
+            .await?;
+        Ok::<_, PostError>(n)
+    })
+    .await
+}
+
+/// G25 close_period.
+async fn g25(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let jan = match close_period(db, book, "2026-01-01").await {
+        Ok(n) => json!({"snapshots": n, "status": "closed"}),
+        Err(e) => post_error(e),
+    };
+    let feb = match close_period(db, book, "2026-02-01").await {
+        Ok(_) => json!("closed"),
+        Err(e) => post_error(e),
+    };
+    json!({"jan": jan, "feb": feb})
+}
+
+async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
+    Account::filter(Account::book_id.eq(book) & Account::code.eq(code))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// Place a hold of `amount` on `code` under the account's transaction lock.
+async fn place_hold(db: &Db, book: i64, code: &str, reference: &str, amount: Decimal) -> Value {
+    let r = db
+        .transaction(async |tx| {
+            let a = wallet(tx, book, code).await;
+            let avail = display(&a.kind, a.balance) - posting::held(tx, *a.id.get()).await?;
+            if avail < amount {
+                return Err(PostError::Validation("insufficient_funds"));
+            }
+            Hold::new()
+                .reference(reference.to_string())
+                .account_id(*a.id.get())
+                .amount(amount)
+                .status("active".to_string())
+                .expires_at(posting::now() + chrono::Duration::days(7))
+                .create(tx)
+                .await?;
+            Ok::<_, PostError>(avail - amount)
+        })
+        .await;
+    match r {
+        Ok(after) => json!({"status": "active", "available_after": dec(after, 4)}),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G26 place_hold.
+async fn g26(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    place_hold(db, book, "W-BOB", "step-g26", d("50.0000")).await
+}
+
+/// G27 place_hold_insufficient.
+async fn g27(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    place_hold(db, book, "W-ALICE", "step-g27", d("800.0000")).await
+}
+
+/// G28 capture_hold.
+async fn g28(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let r = db
+        .transaction(async |tx| {
+            let hold = Hold::filter(Hold::reference.eq("H-1"))
+                .first(tx)
+                .await?
+                .unwrap();
+            let p = posting::post(
+                tx,
+                book,
+                Some("capture:H-1"),
+                day("2026-03-01"),
+                "capture",
+                &[("W-ALICE", d("200.0000")), ("4100", d("-200.0000"))],
+                None,
+            )
+            .await?;
+            hold.change()
+                .status("captured".to_string())
+                .journal_id(Some(p.journal_id))
+                .update(tx)
+                .await?;
+            Ok::<_, PostError>(())
+        })
+        .await;
+    if let Err(e) = r {
+        return post_error(e);
+    }
+    let a = wallet(db, book, "W-ALICE").await;
+    let disp = display(&a.kind, a.balance);
+    let held = posting::held(db, *a.id.get()).await.unwrap();
+    let status = Hold::filter(Hold::reference.eq("H-1"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .status;
+    json!({"hold_status": status, "display": dec(disp, 4), "available": dec(disp - held, 4)})
+}
+
+/// G29 expire_holds.
+async fn g29(db: &Db) -> Value {
+    let due = Hold::filter(Hold::status.eq("active") & Hold::expires_at.le(posting::now()));
+    let mut refs: Vec<String> = due
+        .clone()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|h| h.reference)
+        .collect();
+    refs.sort();
+    let n = due
+        .change()
+        .status("expired".to_string())
+        .update_all(db)
+        .await
+        .unwrap();
+    json!({"expired": n, "references": refs})
 }

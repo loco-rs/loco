@@ -683,8 +683,9 @@ area = "attributes"
 ruby = "test_declared_prefixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R02)"
-decision = "D254"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "attribute_methods__test_declared_suffixed_attribute_method_affects_respond_to_and_method_missing"
@@ -693,8 +694,9 @@ area = "attributes"
 ruby = "test_declared_suffixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R02)"
-decision = "D254"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "attribute_methods__test_declared_affixed_attribute_method_affects_respond_to_and_method_missing"
@@ -703,8 +705,9 @@ area = "attributes"
 ruby = "test_declared_affixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R02)"
-decision = "D254"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "attribute_methods__test_should_unserialize_attributes_for_frozen_records"
@@ -1099,8 +1102,9 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R02)"
-decision = "D254"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "attribute_methods__test_method_missing_define_methods_on_the_fly_in_a_thread_safe_way_even_when_decorated"
@@ -1109,8 +1113,9 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way,_even_when_decorated"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R02)"
-decision = "D254"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "attribute_methods__test_read_attribute_with_nil_should_not_asplode"

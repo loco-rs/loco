@@ -159,6 +159,7 @@ fn inspect(value: &Value) -> String {
 
 /// `[["name", value], ..]`, the binds as Rails' `exec_explain` prints them after the SQL.
 #[must_use]
+#[doc(hidden)]
 pub fn inspect_binds(binds: &[ExplainBind]) -> String {
     let items: Vec<String> = binds
         .iter()

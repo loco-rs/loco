@@ -43,6 +43,9 @@ pub enum LogicalType {
     Json,
     /// A PostgreSQL array of the element type.
     Array(Element),
+    /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
+    /// infinite-capable date (D960).
+    Pg(crate::pg::PgKind),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -86,6 +89,9 @@ pub enum Bind {
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
+    /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
+    /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
+    Pg(crate::pg::PgKind, Held),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -240,6 +246,7 @@ impl Bind {
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
+            Self::Pg(_, held) => Value::Text(held.message().to_owned()),
             Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }

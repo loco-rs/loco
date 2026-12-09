@@ -40,6 +40,8 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// SQLite: open the database read only.
+    pub read_only: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -136,6 +138,8 @@ pub struct PgOpts {
     /// Set when a returned connection failed its deadline ping, cleared by the next acquire
     /// that gets a connection: the next connect is then bounded by the deadline (D631).
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Column types read for `COPY`, per table (D767); cleared with the schema cache.
+    pub(crate) types: std::sync::Arc<postgres::TypeCache>,
 }
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
@@ -238,6 +242,7 @@ impl Pool {
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,
+                        types: std::sync::Arc::default(),
                     },
                 ))
             }
@@ -326,7 +331,7 @@ impl Pool {
                     let opts = copy_at.clone();
                     detached(async move {
                         let mut conn = pg_acquire(&pool, &opts).await?;
-                        postgres::copy_or_run(&mut conn, plan, statement).await
+                        postgres::copy_or_run(&mut conn, plan, statement, &opts).await
                     })
                     .await?
                 }
@@ -364,6 +369,14 @@ impl Pool {
     /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
     pub(crate) async fn begin_pending(&self) -> Result<Tx> {
         Ok(Tx::Pending(self.acquire().await?))
+    }
+
+    /// Forget the column types read for `COPY` (schema-cache reset).
+    pub(crate) fn clear_copy_types(&self) {
+        #[cfg(feature = "postgres")]
+        if let Self::Postgres(_, copy) = self {
+            copy.types.clear();
+        }
     }
 
     pub(crate) async fn close(&self) {
@@ -443,9 +456,10 @@ impl Conn {
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut conn = slot.take().ok_or_else(gone)?;
                     let (conn, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut conn, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
                         (conn, result)
                     })
                     .await?;
@@ -554,9 +568,10 @@ impl Tx {
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut tx = slot.take().ok_or_else(gone)?;
                     let (tx, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut tx, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
                         (tx, result)
                     })
                     .await?;
@@ -745,14 +760,6 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
-                // SQLite reports the refusal of an `ON DELETE RESTRICT` foreign key as the
-                // constraint-trigger code (1811), which sqlx does not classify as a foreign key.
-                _ if dialect == Dialect::Sqlite
-                    && code.as_deref() == Some("1811")
-                    && violation.message.starts_with("FOREIGN KEY") =>
-                {
-                    Error::ForeignKeyViolation(violation)
-                }
                 _ => by_code(code, violation.message, dialect),
             }
         }
@@ -807,6 +814,16 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         }),
         (Dialect::Sqlite, Some("5" | "6" | "261" | "517")) => Some(Error::LockTimeout),
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
+        // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
+        // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
+        (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
+            Some(Error::ForeignKeyViolation(Violation {
+                constraint: None,
+                table: None,
+                column: None,
+                message: message.clone(),
+            }))
+        }
         _ => None,
     };
     known.unwrap_or(Error::Database(DatabaseError {
@@ -895,6 +912,7 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_raw -> Vec<u8>;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;
@@ -953,5 +971,24 @@ impl Row {
 impl std::fmt::Debug for Row {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Row({} columns)", self.len())
+    }
+}
+
+#[cfg(test)]
+mod by_code_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation() {
+        // SQLITE_CONSTRAINT_TRIGGER (1811) is what `ON DELETE RESTRICT` raises.
+        let e = by_code(
+            Some("1811".into()),
+            "FOREIGN KEY constraint failed".into(),
+            Dialect::Sqlite,
+        );
+        assert_eq!(e.label(), "foreign_key_violation");
+        // Any other 1811 stays a plain database error.
+        let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
+        assert_eq!(e.label(), "database");
     }
 }

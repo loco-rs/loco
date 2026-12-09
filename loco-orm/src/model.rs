@@ -1789,6 +1789,21 @@ pub trait ExecutorGuards: Executor {
     {
         crate::exec::Suppressed::over(self, vec![M::TABLE], false)
     }
+
+    /// Rails `ActiveRecord::Base.while_preventing_writes { .. }` as a value: an executor on
+    /// which every statement that changes data is `Error::ReadOnly` and never sent. Reads,
+    /// `WITH` queries and comment-prefixed `SELECT`s go through.
+    fn preventing_writes(&self) -> crate::exec::PreventWrites<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::PreventWrites::over(self)
+    }
+
+    /// Rails `connection.preventing_writes?`.
+    fn is_preventing_writes(&self) -> bool {
+        self.__preventing_writes()
+    }
 }
 
 impl<E: Executor> ExecutorGuards for E {}

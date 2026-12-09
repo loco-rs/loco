@@ -261,7 +261,7 @@ Amounts in inputs are given as decimal strings and are exact.
 
 **G19 `post_idempotent_existing_ref`.** Post with `external_ref` `anchor-j-1` and different amounts. Returns `{created, journal_id}`: `false` and the existing journal's id; nothing written.
 
-**G20 `post_multi_currency`.** Effective `2026-03-01`: debit `1200` `50.0000` EUR, credit `2901` `50.0000` EUR, debit `2900` `54.1250` USD, credit `1000` `54.1250` USD. Returns `{entries, balances:[{code, balance}]}` for `1000`, `1200`, `2900`, `2901`.
+**G20 `post_multi_currency`.** Effective `2026-03-01`: debit `1200` `50.0000` EUR, credit `2901` `50.0000` EUR, debit `2900` `54.1200` USD, credit `1000` `54.1200` USD. Returns `{entries, balances:[{code, balance}]}` for `1000`, `1200`, `2900`, `2901`.
 
 **G21 `post_zero_decimal_currency`.** In `acme-jp`: (a) debit `1000` `1500`, credit `4000` `1500` (ok); (b) the same with `10.5` (rejected). Returns `{a:{balance_1000}, b:{"error":"validation:precision"}}`.
 
