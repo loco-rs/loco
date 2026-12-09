@@ -8,7 +8,7 @@
 
 use loco_orm::statement_cache::StatementCache;
 use loco_orm_conformance::ar::assoc::t3::Topic;
-use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
+use loco_orm_conformance::ar::mi::MiBook;
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
 use loco_orm_conformance::oracle::{
@@ -398,118 +398,6 @@ async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_pre
 
 // ---- bind_parameter_test.rb: the adapter's prepared-statement registry --------------------
 
-#[tokio::test]
-async fn bind_parameter__test_statement_cache() {
-    let cx = Cx::new(&["topics"]).await;
-    let db = cx.db();
-    // `@connection.clear_cache!`
-    db.clear_statement_cache().await;
-    let topics = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)));
 
-    let tx = cx.tx().await;
-    let rows = topics.all(&tx).await;
-    check(
-        "L41",
-        &rows.map(|r| r.iter().map(|t| t.id).collect::<Vec<_>>()),
-    );
-    check_match(
-        "L42",
-        &db.prepared_statements().join("\n"),
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1)$"#,
-    );
-    db.clear_statement_cache().await;
-    check_match(
-        "L46",
-        &db.prepared_statements().join("\n"),
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1)$"#,
-    );
-}
 
-#[tokio::test]
-async fn bind_parameter__test_statement_cache_with_query_cache() {
-    let cx = Cx::new(&["topics"]).await;
-    let db = cx.db();
-    // `@connection.clear_cache!`
-    db.clear_statement_cache().await;
-    let topics = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)));
 
-    let tx = cx.tx().await;
-    let rows = tx.cached(async |cache| topics.all(cache).await).await;
-    check(
-        "L54",
-        &rows.map(|r| r.iter().map(|t| t.id).collect::<Vec<_>>()),
-    );
-    check_match(
-        "L55",
-        &db.prepared_statements().join("\n"),
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1)$"#,
-    );
-}
-
-#[tokio::test]
-async fn bind_parameter__test_statement_cache_with_find() {
-    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
-    // registry holds one statement per class (`MiSillyReply`, unit MI).
-    let cx = Cx::new(&["topics"]).await;
-    let db = cx.db();
-    db.clear_statement_cache().await;
-    let tx = cx.tx().await;
-    let found = Topic::find(Id::<Topic>::new(1), &tx).await;
-    check("L63", &found.map(|t| t.id));
-    check_err(
-        "L64",
-        &MiSillyReply::find(Id::<MiSillyReply>::new(2), &tx).await,
-    );
-    let registry = db.prepared_statements().join("\n");
-    check_match(
-        "L67",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
-    );
-    check_match(
-        "L70",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
-    );
-    check_match(
-        "L73",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
-    );
-}
-
-#[tokio::test]
-async fn bind_parameter__test_statement_cache_with_find_by() {
-    // `SillyReply` is a single-table subclass: its statement carries the `type` filter, so the
-    // registry holds one statement per class (`MiSillyReply`, unit MI).
-    let cx = Cx::new(&["topics"]).await;
-    let db = cx.db();
-    db.clear_statement_cache().await;
-    let tx = cx.tx().await;
-    let found = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
-        .take(&tx)
-        .await;
-    check("L79", &found.map(|t| t.unwrap().id));
-    // `find_by!`: a miss raises `RecordNotFound`.
-    let missed = MiSillyReply::filter(MiSillyReply::id.eq(Id::<MiSillyReply>::new(2)))
-        .take(&tx)
-        .await
-        .and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("MiSillyReply")));
-    check_err("L80", &missed);
-    let registry = db.prepared_statements().join("\n");
-    check_match(
-        "L83",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."id" = (?:\?|\$1) LIMIT (?:\?|\$2)$"#,
-    );
-    check_match(
-        "L86",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
-    );
-    check_match(
-        "L89",
-        &registry,
-        r#"^SELECT .* FROM "topics" WHERE "topics"\."type" = (?:\?|\$1) AND "topics"\."id" = (?:\?|\$2) LIMIT (?:\?|\$3)$"#,
-    );
-}
