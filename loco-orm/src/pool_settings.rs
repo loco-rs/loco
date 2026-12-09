@@ -28,6 +28,10 @@ pub struct PoolSettings {
     pub reaping_frequency: Option<Duration>,
     /// Idle time after which a connection is closed; `None` when `<= 0`. Default 300 s.
     pub idle_timeout: Option<Duration>,
+    /// Threads the pool is sized for, when set with `max_threads`; see [`PoolSettings::max_threads`].
+    pub threads: Option<u32>,
+    /// Least threads (`min_threads`). Default 0.
+    pub min_threads: u32,
 }
 
 fn bad(message: String) -> Error {
@@ -118,7 +122,19 @@ impl PoolSettings {
                 (v > 0.0).then(|| duration(v))
             }
         };
+        let threads = match get("max_threads").flatten() {
+            None => None,
+            Some(text) => u32::try_from(count("max_threads", text)?)
+                .ok()
+                .filter(|n| *n > 0),
+        };
+        let min_threads = match get("min_threads").flatten() {
+            None => 0,
+            Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
+        };
         Ok(Self {
+            threads,
+            min_threads,
             max_connections,
             min_connections,
             max_age,
@@ -129,10 +145,11 @@ impl PoolSettings {
         })
     }
 
-    /// Threads the pool is sized for: `max_connections`, or 5 when it is unlimited.
+    /// Threads the pool is sized for: `max_threads` when set, else `max_connections`, or 5
+    /// when that is unlimited.
     #[must_use]
     pub fn max_threads(&self) -> u32 {
-        self.max_connections.unwrap_or(5)
+        self.threads.or(self.max_connections).unwrap_or(5)
     }
 
     /// Callers allowed to wait for a connection: four per thread.
@@ -142,8 +159,8 @@ impl PoolSettings {
     }
 
     /// Copy the settings onto `options`. An unlimited `max_connections` leaves the options'
-    /// own limit; a `keepalive` turns on `test_before_acquire` (the driver has no timer-based
-    /// keepalive, so an idle connection is validated when it is next handed out).
+    /// own limit; a `keepalive` turns on `test_before_acquire` and a timer that pings idle
+    /// connections each `reaping_frequency` (`keepalive` when that is unset).
     #[must_use]
     pub fn apply(&self, options: ConnectOptions) -> ConnectOptions {
         let mut options = options
@@ -154,8 +171,10 @@ impl PoolSettings {
         if let Some(max) = self.max_connections {
             options = options.max_connections(max);
         }
-        if self.keepalive.is_some() {
-            options = options.test_before_acquire(true);
+        if let Some(keepalive) = self.keepalive {
+            options = options
+                .keepalive_interval(Some(self.reaping_frequency.unwrap_or(keepalive)))
+                .test_before_acquire(true);
         }
         options
     }

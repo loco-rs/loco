@@ -353,7 +353,17 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
         parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
     }
     if let Some(generated) = &column.generated {
-        parts.push(format!("GENERATED ALWAYS AS ({generated}) STORED"));
+        let kind = match (column.generated_virtual, dialect) {
+            (false, _) => "STORED",
+            (true, Dialect::Sqlite) => "VIRTUAL",
+            (true, Dialect::Postgres) => {
+                return Err(unsupported(
+                    "a virtual generated column (use `generated`, a stored one)",
+                    dialect,
+                ));
+            }
+        };
+        parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
     if column.primary_key {
         parts.push("PRIMARY KEY".to_owned());
@@ -1094,17 +1104,32 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
         DdlOp::EnableExtension { name } if pg => {
-            vec![format!("CREATE EXTENSION IF NOT EXISTS {}", quote(name))]
+            // Rails: `schema.name` is `CREATE EXTENSION IF NOT EXISTS "name" SCHEMA schema`.
+            let (schema, ext) = match name.rsplit_once('.') {
+                Some((schema, ext)) => (Some(schema), ext),
+                None => (None, name.as_str()),
+            };
+            vec![format!(
+                "CREATE EXTENSION IF NOT EXISTS {}{}",
+                quote(ext),
+                schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
+            )]
         }
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
-            quote(name),
+            quote(name.rsplit('.').next().unwrap_or(name)),
             if *cascade { " CASCADE" } else { "" }
         )],
         DdlOp::CreateSchema { name } if pg => vec![format!("CREATE SCHEMA {}", quote(name))],
         DdlOp::DropSchema { name } if pg => {
             vec![format!("DROP SCHEMA {} CASCADE", quote(name))]
         }
+        DdlOp::RenameSchema { from, to } if pg => vec![format!(
+            "ALTER SCHEMA {} RENAME TO {}",
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
         DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
         DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),

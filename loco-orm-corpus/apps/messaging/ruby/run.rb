@@ -5,7 +5,14 @@ require "json"
 require "digest"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, timeout: 5000)
+$db_path = path
+
+# Concurrent steps give every task its own connection (CONVENTIONS section 9): pool of 48.
+def connect(pool: 48, checkout_timeout: 30)
+  ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: $db_path, timeout: 5000,
+                                          pool: pool, checkout_timeout: checkout_timeout)
+end
+connect
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 ActiveRecord.default_timezone = :utc
 
@@ -552,6 +559,143 @@ STEPS["M37"] = lambda do
     t = (Attachment.find(u(0x31 + k)).thumbnail || "").b
     { id: u(0x31 + k), length: t.bytesize, sha256: Digest::SHA256.hexdigest(t), head: t.byteslice(0, 16).unpack1("H*") }
   end
+end
+
+class Barrier
+  def initialize(n)
+    @n, @count, @gen = n, 0, 0
+    @m, @cv = Mutex.new, ConditionVariable.new
+  end
+
+  def wait
+    @m.synchronize do
+      gen = @gen
+      @count += 1
+      if @count == @n
+        @count = 0
+        @gen += 1
+        @cv.broadcast
+      else
+        @cv.wait(@m) while gen == @gen
+      end
+    end
+  end
+end
+
+# N threads released together by a barrier, each on its own pooled connection.
+def race(n)
+  barrier = Barrier.new(n)
+  (0...n).map do |k|
+    Thread.new do
+      Thread.current.report_on_exception = false
+      ActiveRecord::Base.connection_pool.with_connection { yield k, barrier }
+    end
+  end.map(&:value)
+end
+
+def busy?(e) = e.message.match?(/locked|busy/i)
+
+STEPS["M38"] = lambda do
+  conv = a(210)
+  sent = race(32) do |k, barrier|
+    barrier.wait
+    ok = false
+    5.times do
+      send_message(conv, a(501 + k), u(0x40 + k), "race #{k}", "m38-#{k}")
+      ok = true
+      break
+    rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked => e
+      raise unless e.is_a?(ActiveRecord::Deadlocked) || busy?(e)
+    end
+    ok
+  end
+  seqs = Message.where(id: (0...32).map { |k| u(0x40 + k) }).pluck(:seq).sort
+  c = Conversation.find(conv)
+  { sent: sent.count(true), seqs_contiguous: seqs == (11..42).to_a, last_message_seq: c.last_message_seq,
+    message_count: c.message_count }
+end
+
+STEPS["M39"] = lambda do
+  res = race(8) do |t, barrier|
+    barrier.wait
+    dm_get_or_create(a(101), a(105), u(0x60 + t))
+  end
+  { dm_rows: Conversation.where(dm_key: dm_key(a(101), a(105))).count,
+    distinct_ids_returned: res.map(&:first).uniq.size,
+    outcomes: res.map { |_, created| created ? "created" : "existing" }.sort }
+end
+
+STEPS["M40"] = lambda do
+  seq4, tiny_c, popular = tiny_msg(4).id, a(3), a(321)
+  react = lambda do |msg, user, emoji|
+    Reaction.insert_all([{ message_id: msg, user_id: user, emoji: emoji, created_at: NOW }],
+                        unique_by: [:message_id, :user_id, :emoji])
+  end
+  race(16) do |k, barrier|
+    barrier.wait
+    react.call(seq4, tiny_c, "\u{1f525}")
+    barrier.wait
+    react.call(popular, a(501 + k), "\u{1f680}")
+  end
+  { same_user_rows: Reaction.where(message_id: seq4, emoji: "\u{1f525}").count,
+    distinct_user_rows: Reaction.where(message_id: popular, emoji: "\u{1f680}").count }
+end
+
+STEPS["M41"] = lambda do
+  conv, alice = a(202), a(101)
+  race(8) do |t, barrier|
+    barrier.wait
+    n = [1000 + 5 * (t + 1), Conversation.find(conv).last_message_seq].min
+    Membership.where(conversation_id: conv, user_id: alice).where("last_read_seq < ?", n).update_all(last_read_seq: n)
+  end
+  Membership.find_by!(conversation_id: conv, user_id: alice).last_read_seq
+end
+
+STEPS["M42"] = lambda do
+  connect(pool: 1, checkout_timeout: 5)
+  # pool of 1: tasks queue for the single connection, so no barrier inside the lease.
+  res = (0...8).map do
+    Thread.new do
+      Thread.current.report_on_exception = false
+      ActiveRecord::Base.connection_pool.with_connection { STEPS["M16"].call }
+    end
+  end.map(&:value)
+  connect
+  { completed: res.size, all_equal: res.all? { |r| r == res[0] } }
+end
+
+class Cancelled < StandardError; end
+
+STEPS["M43"] = lambda do
+  conv = u(0x11)
+  make_import_conv(conv)
+  2.times { |k| import_chunk(conv, 0x20_0000, k * 1000 + 1, (k + 1) * 1000) }
+  reached = Queue.new
+  t = Thread.new do
+    Thread.current.report_on_exception = false
+    rows = (2001..3000).map do |i|
+      { id: u(0x20_0000 + i), conversation_id: conv, seq: i, sender_id: i.odd? ? a(102) : a(101),
+        body: "imported #{i}", reply_count: 0, created_at: ts(Time.utc(2025, 1, 1) + i) }
+    end
+    ActiveRecord::Base.connection_pool.with_connection do
+      ActiveRecord::Base.transaction do
+        Message.insert_all!(rows)
+        reached << true
+        Queue.new.pop # parked until cancelled
+      end
+    end
+  end
+  reached.pop
+  t.raise(Cancelled)
+  begin
+    t.join
+  rescue Cancelled
+    nil
+  end
+  recount(conv)
+  c = Conversation.find(conv)
+  { messages: Message.where(conversation_id: conv).count, message_count: c.message_count,
+    open_transactions: Message.where(conversation_id: conv).where("seq > 2000").count > 0 }
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|

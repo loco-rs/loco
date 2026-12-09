@@ -11,8 +11,9 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
+use crate::ast::ddl::CollationDef;
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -212,12 +213,13 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
             Prec::Atom
         }
-        Node::Bind(_) | Node::NoRows => Prec::Atom,
+        Node::Bind(_) | Node::NoRows | Node::Fragment { .. } => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
         | Node::Over { .. }
         | Node::Filter { .. }
+        | Node::Collate(..)
         | Node::CountStar
         | Node::Star
         | Node::TableStar(_) => Prec::Custom,
@@ -590,6 +592,8 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push("(1=0)");
             Ok(())
         }
+        // Rails wraps an interpolated string condition in parentheses.
+        Node::Fragment { text, binds } => fragment(text, binds, out),
         // SQLite has no XOR operator: the bits of either side less the bits of both.
         Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
             let (lp, rp) = (prec::<D>(left), prec::<D>(right));
@@ -1000,6 +1004,30 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 Ok(())
             }),
         ),
+        Node::Collate(inner, collation) => {
+            let name = match (collation, dialect) {
+                (CollationDef::Binary, Dialect::Postgres) => "\"C\"".to_owned(),
+                (CollationDef::Binary, _) => "BINARY".to_owned(),
+                (CollationDef::NoCase, Dialect::Postgres) => {
+                    return Err(unsupported(
+                        "Collation::NoCase (use lower(col) or a nondeterministic collation)",
+                        dialect,
+                    ));
+                }
+                (CollationDef::NoCase, _) => "NOCASE".to_owned(),
+                (CollationDef::Named(name), _) => {
+                    let mut quoted = SqlBuf::<D>::default();
+                    quoted.ident(name);
+                    quoted.as_sql().to_owned()
+                }
+            };
+            operand(out, prec::<D>(inner) != Prec::Atom, |o| {
+                expr::<D, S>(inner, o)
+            })?;
+            out.push(" COLLATE ");
+            out.push(&name);
+            Ok(())
+        }
         Node::Cast(inner, to) => {
             let name = match to {
                 LogicalType::BigInt => "BIGINT",
@@ -1054,7 +1082,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
 /// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
 /// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
 /// `jsonb_typeof`.
-fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> R {
+fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R {
     let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
     let (doc, keys) = args.split_first().ok_or_else(bad)?;
     let mut names = Vec::with_capacity(keys.len());
@@ -1080,10 +1108,10 @@ fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> 
             out.push("CASE WHEN json_type(");
             expr::<D, S>(doc, out)?;
             out.push(&format!(", {path}) "));
-            out.push(if number {
-                "IN ('integer', 'real')"
-            } else {
-                "= 'text'"
+            out.push(match kind {
+                Func::JsonNumberAt => "IN ('integer', 'real')",
+                Func::JsonBoolAt => "IN ('true', 'false')",
+                _ => "= 'text'",
             });
             out.push(" THEN json_extract(");
             expr::<D, S>(doc, out)?;
@@ -1095,15 +1123,45 @@ fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> 
             expr::<D, S>(doc, out)?;
             out.push(&format!(
                 "{keys})) = '{}' THEN jsonb_extract_path_text(",
-                if number { "number" } else { "string" }
+                match kind {
+                    Func::JsonNumberAt => "number",
+                    Func::JsonBoolAt => "boolean",
+                    _ => "string",
+                }
             ));
             expr::<D, S>(doc, out)?;
             out.push(&format!(
                 "{keys}){} END",
-                if number { "::float8" } else { "" }
+                match kind {
+                    Func::JsonNumberAt => "::float8",
+                    Func::JsonBoolAt => "::boolean",
+                    _ => "",
+                }
             ));
         }
     }
+    Ok(())
+}
+
+fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let [later, earlier] = args else {
+        return Err(Error::Configuration(
+            "days_between needs two arguments".to_string(),
+        ));
+    };
+    let (open, mid, close) = match D::DIALECT {
+        Dialect::Sqlite => (
+            "CAST(julianday(date(",
+            ")) - julianday(date(",
+            ")) AS INTEGER)",
+        ),
+        Dialect::Postgres => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
+    };
+    out.push(open);
+    expr::<D, S>(later, out)?;
+    out.push(mid);
+    expr::<D, S>(earlier, out)?;
+    out.push(close);
     Ok(())
 }
 
@@ -1111,10 +1169,84 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
     }
-    if matches!(func, Func::JsonNumberAt | Func::JsonTextAt) {
-        return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
+    if matches!(
+        func,
+        Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt
+    ) {
+        return json_at::<D, S>(func, args, out);
+    }
+    if let Func::DaysBetween = func {
+        return days_between::<D, S>(args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
+    if let Func::AddDays(days) = func {
+        let Some(date) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("date(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(", '{days:+} day')"));
+            }
+            Dialect::Postgres => {
+                out.push("CAST(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(" + INTERVAL '{days} day' AS DATE)"));
+            }
+        }
+        return Ok(());
+    }
+    if func == Func::SecondsBetween {
+        let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("CAST((julianday(");
+                expr::<D, S>(later, out)?;
+                out.push(") - julianday(");
+                expr::<D, S>(earlier, out)?;
+                out.push(")) * 86400 AS INTEGER)");
+            }
+            Dialect::Postgres => {
+                out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
+                expr::<D, S>(later, out)?;
+                out.push(" - ");
+                expr::<D, S>(earlier, out)?;
+                out.push("))) AS BIGINT)");
+            }
+        }
+        return Ok(());
+    }
+    if let Func::DateTrunc(unit) = func {
+        let Some(arg) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push(match unit {
+                    TruncUnit::Hour => "strftime('%Y-%m-%d %H:00:00', ",
+                    TruncUnit::Day => "strftime('%Y-%m-%d 00:00:00', ",
+                    TruncUnit::Month => "strftime('%Y-%m-01 00:00:00', ",
+                    TruncUnit::Year => "strftime('%Y-01-01 00:00:00', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+            Dialect::Postgres => {
+                out.push(match unit {
+                    TruncUnit::Hour => "date_trunc('hour', ",
+                    TruncUnit::Day => "date_trunc('day', ",
+                    TruncUnit::Month => "date_trunc('month', ",
+                    TruncUnit::Year => "date_trunc('year', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+        }
+        return Ok(());
+    }
     if func == Func::Date {
         let Some(arg) = args.first() else {
             return Err(missing());
@@ -1152,6 +1284,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Trim => ("TRIM", false, 1),
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
+        Func::Round => ("ROUND", false, 2),
         Func::RowNumber => ("ROW_NUMBER", false, 0),
         Func::Rank => ("RANK", false, 0),
         Func::DenseRank => ("DENSE_RANK", false, 0),
@@ -1163,7 +1296,15 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
             }
             (name, false, usize::MAX)
         }
-        Func::Date | Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => {
+        Func::Date
+        | Func::Extract(_)
+        | Func::JsonNumberAt
+        | Func::JsonTextAt
+        | Func::JsonBoolAt
+        | Func::DateTrunc(_)
+        | Func::DaysBetween
+        | Func::SecondsBetween
+        | Func::AddDays(_) => {
             unreachable!("rendered above")
         }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
@@ -1200,3 +1341,37 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// Write a raw fragment: each `?` outside a quoted string takes the next bind.
+fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
+    let mut next = binds.iter();
+    let mut quote: Option<char> = None;
+    let mut chunk = String::from("(");
+    for c in text.chars() {
+        match (quote, c) {
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                chunk.push(c);
+            }
+            (Some(q), c) if c == q => {
+                quote = None;
+                chunk.push(c);
+            }
+            (None, '?') => {
+                out.push(&chunk);
+                chunk.clear();
+                let bind = next
+                    .next()
+                    .ok_or_else(|| Error::Configuration(format!("too few binds for `{text}`")))?;
+                out.bind(bind)?;
+            }
+            _ => chunk.push(c),
+        }
+    }
+    if next.next().is_some() {
+        return Err(Error::Configuration(format!("too many binds for `{text}`")));
+    }
+    chunk.push(')');
+    out.push(&chunk);
+    Ok(())
+}

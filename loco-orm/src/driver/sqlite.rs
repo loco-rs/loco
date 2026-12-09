@@ -20,6 +20,16 @@ pub(super) fn is_in_memory(url: &str) -> bool {
     url.contains(":memory:") || url.contains("mode=memory")
 }
 
+/// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
+pub(super) fn file_exists(url: &str) -> bool {
+    if is_in_memory(url) {
+        return true;
+    }
+    SqliteConnectOptions::from_str(url)
+        .map(|o| o.get_filename().exists())
+        .unwrap_or(false)
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)

@@ -20,6 +20,19 @@ pub(crate) fn is_in_memory(url: &str) -> bool {
     sqlite::is_in_memory(url)
 }
 
+/// Whether the file a `sqlite:` URL names exists (in-memory: always).
+pub(crate) fn sqlite_file_exists(url: &str) -> bool {
+    #[cfg(feature = "sqlite")]
+    {
+        sqlite::file_exists(url)
+    }
+    #[cfg(not(feature = "sqlite"))]
+    {
+        let _ = url;
+        false
+    }
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {
@@ -40,9 +53,11 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// PostgreSQL session variables `(name, value)` sent as startup options.
+    pub session_variables: Vec<(String, String)>,
     /// SQLite: open the database read only.
     pub read_only: bool,
-    /// SQLite: shared-cache mode.
+    /// SQLite shared-cache mode.
     pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
@@ -218,8 +233,7 @@ pub enum Conn {
 /// An open transaction. Dropping it rolls back.
 pub enum Tx {
     #[cfg(feature = "sqlite")]
-    /// The second field is the `read_uncommitted` value to put back, when the transaction set it.
-    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>, Option<i64>),
+    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
     Postgres(Option<sqlx::Transaction<'static, sqlx::Postgres>>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
@@ -419,19 +433,23 @@ impl Pool {
         }
     }
 
-    /// Close every idle connection (Rails `pool.flush!`); one in use is left alone and
-    /// returns to the pool as normal. Returns how many were closed.
-    pub(crate) async fn flush(&self) -> usize {
+    /// Close idle connections, keeping `keep` of them open (Rails `flush!` with
+    /// `min_connections` kept). Connections in use are not touched. Returns how many closed.
+    pub(crate) async fn flush(&self, keep: usize) -> usize {
         macro_rules! flush {
             ($pool:expr) => {{
                 let mut held = Vec::new();
                 while let Some(conn) = $pool.try_acquire() {
                     held.push(conn);
                 }
-                let closed = held.len();
-                for mut conn in held {
-                    conn.close_on_drop();
+                let mut closed = 0;
+                for (n, conn) in held.iter_mut().enumerate() {
+                    if n >= keep {
+                        conn.close_on_drop();
+                        closed += 1;
+                    }
                 }
+                drop(held);
                 closed
             }};
         }
@@ -443,30 +461,61 @@ impl Pool {
         }
     }
 
-    /// Open connections until `min_connections` are open (Rails `pool.prepopulate`).
-    pub(crate) async fn prepopulate(&self) -> Result<()> {
-        let (min, _) = self.limits();
+    /// Open connections until `target` exist (Rails `prepopulate`). Returns the size reached.
+    pub(crate) async fn prepopulate(&self, target: u32) -> Result<u32> {
         let mut held = Vec::new();
-        while self.status().0 < min {
+        while self.status().0 < target {
             held.push(self.acquire().await?);
         }
         drop(held);
-        Ok(())
+        Ok(self.status().0)
     }
 
-    /// `(min, max)` connections the pool was built with.
-    pub(crate) fn limits(&self) -> (u32, u32) {
+    /// Ping every idle connection now and close the ones that fail (the work of one
+    /// keepalive tick). Returns how many were closed.
+    pub(crate) async fn ping_idle(&self) -> usize {
+        use sqlx::Connection as _;
+        macro_rules! ping {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                while let Some(conn) = $pool.try_acquire() {
+                    held.push(conn);
+                }
+                let mut closed = 0;
+                for conn in &mut held {
+                    if conn.ping().await.is_err() {
+                        conn.close_on_drop();
+                        closed += 1;
+                    }
+                }
+                closed
+            }};
+        }
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => {
-                let o = pool.options();
-                (o.get_min_connections(), o.get_max_connections())
-            }
+            Self::Sqlite(pool) => ping!(pool),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => {
-                let o = pool.options();
-                (o.get_min_connections(), o.get_max_connections())
-            }
+            Self::Postgres(pool, _) => ping!(pool),
+        }
+    }
+
+    /// Whether the pool was closed.
+    pub(crate) fn is_closed(&self) -> bool {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool.is_closed(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool.is_closed(),
+        }
+    }
+
+    /// A handle to the same pool (the driver pools are reference counted).
+    pub(crate) fn share(&self) -> Self {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => Self::Sqlite(pool.clone()),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, o) => Self::Postgres(pool.clone(), o.clone()),
         }
     }
 
@@ -482,6 +531,19 @@ impl Pool {
 }
 
 impl Conn {
+    /// Close this connection when it goes back to the pool instead of keeping it (Rails
+    /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
+    pub(crate) fn retire(&mut self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(Some(conn), _) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(None, _) => {}
+        }
+    }
+
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
@@ -542,7 +604,7 @@ impl Tx {
     /// Send the `BEGIN` of a pending transaction (`sql`: `BEGIN IMMEDIATE`, `BEGIN ISOLATION
     /// LEVEL ..`). A transaction already begun is left alone. If the `BEGIN` fails the
     /// connection goes with it.
-    pub(crate) async fn materialize(&mut self, sql: String, read_uncommitted: bool) -> Result<()> {
+    pub(crate) async fn materialize(&mut self, sql: String) -> Result<()> {
         let Self::Pending(_) = self else {
             return Ok(());
         };
@@ -552,20 +614,12 @@ impl Tx {
         let statement = sqlx::AssertSqlSafe(sql);
         match conn {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(mut conn) => {
-                let mut restore = None;
-                if read_uncommitted {
-                    restore = Some(
-                        sqlite::set_read_uncommitted(&mut conn)
-                            .await
-                            .map_err(|e| translate(e, Dialect::Sqlite))?,
-                    );
-                }
+            Conn::Sqlite(conn) => {
                 let tx =
                     sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
                         .await
                         .map_err(|e| translate(e, Dialect::Sqlite))?;
-                *self = Self::Sqlite(tx, restore);
+                *self = Self::Sqlite(tx);
             }
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
@@ -602,7 +656,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx, _) => sqlite::fetch(&mut **tx, statement).await,
+            Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(
@@ -625,7 +679,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx, _) => sqlite::execute(&mut **tx, statement).await,
+            Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
@@ -657,12 +711,10 @@ impl Tx {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(mut tx, restore) => {
-                sqlite::restore_read_uncommitted(&mut tx, restore).await;
-                tx.commit()
-                    .await
-                    .map_err(|e| commit_error(e, Dialect::Sqlite))
-            }
+            Self::Sqlite(tx) => tx
+                .commit()
+                .await
+                .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::Commit, async move {
@@ -681,12 +733,10 @@ impl Tx {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(mut tx, restore) => {
-                sqlite::restore_read_uncommitted(&mut tx, restore).await;
-                tx.rollback()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))
-            }
+            Self::Sqlite(tx) => tx
+                .rollback()
+                .await
+                .map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::InTransaction, async move {

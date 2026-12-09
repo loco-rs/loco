@@ -927,6 +927,35 @@ pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
     Some(value.truncated(N))
 }
 
+/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D788).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char<const N: u32>(value: String) -> String {
+    let width = N as usize;
+    let have = value.chars().count();
+    if have >= width {
+        value
+    } else {
+        let mut out = value;
+        out.extend(std::iter::repeat(' ').take(width - have));
+        out
+    }
+}
+
+/// What `#[column(char = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char_opt<const N: u32>(value: String) -> Option<String> {
+    Some(pad_char::<N>(value))
+}
+
+/// What a `#[column(char = N)]` read does: drop the padding (ActiveRecord's `char` strips it too).
+#[doc(hidden)]
+#[must_use]
+pub fn trim_char(value: String) -> String {
+    value.trim_end_matches(' ').to_owned()
+}
+
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
 // column stores (D266, Rails `attribute :name, Type, default:`) ----
 

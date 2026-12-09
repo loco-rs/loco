@@ -5,7 +5,7 @@ use std::pin::Pin;
 
 use loco_orm::expr::JsonPath;
 use loco_orm::prelude::*;
-use loco_orm::Primary;
+use loco_orm::{Dialect, Primary};
 use serde_json::{json, Value};
 
 use crate::schema::{Batch, Job, JobExecution, Queue, RecurringExecution, RecurringTask, Worker};
@@ -56,6 +56,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("J41", |db| Box::pin(j41(db))),
     ("J42", |db| Box::pin(j42(db))),
     ("J43", |db| Box::pin(j43(db))),
+    ("J44", |db| Box::pin(j44(db))),
 ];
 
 fn ts(t: NaiveDateTime) -> String {
@@ -697,7 +698,9 @@ async fn claim<E: Primary>(
             }
         }
         let attempt = j.attempts + 1;
-        let j = j
+        // Another worker claimed it between our read and write (READ COMMITTED on PG;
+        // SQLite serialises writers so this never fires there): skip it, as Ruby does.
+        let j = match j
             .change()
             .status("claimed".to_string())
             .locked_by(Some(worker.to_string()))
@@ -705,7 +708,11 @@ async fn claim<E: Primary>(
             .attempts(attempt)
             .update(db)
             .await
-            .unwrap();
+        {
+            Ok(j) => j,
+            Err(loco_orm::error::Error::Stale { .. }) => continue,
+            Err(e) => panic!("claim: {e}"),
+        };
         JobExecution::new()
             .job_id(j.id)
             .attempt(attempt)
@@ -1401,4 +1408,88 @@ async fn j43(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"status": j.status, "attempts": j.attempts, "executions": executions, "pool_ok": pool_ok})
+}
+
+/// J44 lock_timeout_vs_skip (PG only, SPEC [D]: n/a on SQLite). A holds `FOR UPDATE` on
+/// `anchor:ready-1`; B (200 ms lock timeout) fails a plain update on it, then claims the first
+/// other ready `default` job with `FOR UPDATE SKIP LOCKED`.
+async fn j44(db: &Db) -> Value {
+    if db.dialect() != Dialect::Postgres {
+        return json!({"n_a": "sqlite"});
+    }
+    let (locked_tx, locked_rx) = tokio::sync::oneshot::channel::<()>();
+    let (done_tx, done_rx) = tokio::sync::oneshot::channel::<()>();
+    let a = async {
+        let r = db
+            .transaction(async |tx| {
+                Job::filter(Job::idempotency_key.eq("anchor:ready-1".to_string()))
+                    .for_update()
+                    .first(tx)
+                    .await?;
+                locked_tx.send(()).ok();
+                done_rx.await.ok();
+                Err::<(), _>(loco_orm::Error::RolledBack)
+            })
+            .await;
+        assert!(r.is_err());
+    };
+    let b = async {
+        locked_rx.await.unwrap();
+        let b_update = db
+            .transaction_with(
+                TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
+                async |tx| {
+                    let j = find_job(tx, "anchor:ready-1").await;
+                    j.change().priority(5).update(tx).await?;
+                    Ok::<_, loco_orm::Error>(())
+                },
+            )
+            .await;
+        let b_update = match b_update {
+            Ok(()) => json!({"error": null}),
+            Err(e) => json!({"error": e.label()}),
+        };
+        let anchor = find_job(db, "anchor:ready-1").await;
+        let claimed = db
+            .transaction(async |tx| {
+                let q = Queue::filter(Queue::name.eq("default".to_string()))
+                    .first(tx)
+                    .await?
+                    .unwrap();
+                let j = Job::filter(Job::queue_id.eq(*q.id.get()))
+                    .filter(Job::status.eq("ready".to_string()))
+                    .filter(Job::run_at.le(now()))
+                    .order_by((Job::priority, Job::run_at, Job::id))
+                    .limit(1)
+                    .for_update()
+                    .skip_locked()
+                    .first(tx)
+                    .await?
+                    .unwrap();
+                let attempt = j.attempts + 1;
+                let j = j
+                    .change()
+                    .status("claimed".to_string())
+                    .locked_by(Some("w-skip".to_string()))
+                    .locked_at(Some(now()))
+                    .attempts(attempt)
+                    .update(tx)
+                    .await?;
+                JobExecution::new()
+                    .job_id(j.id)
+                    .attempt(attempt)
+                    .worker_name("w-skip".to_string())
+                    .started_at(now())
+                    .outcome("running".to_string())
+                    .create(tx)
+                    .await?;
+                Ok::<_, loco_orm::Error>(jid(&j) != jid(&anchor))
+            })
+            .await
+            .unwrap();
+        done_tx.send(()).ok();
+        json!({"b_update": b_update, "b_skip_claimed_other": claimed})
+    };
+    let ((), v) = futures::future::join(a, b).await;
+    v
 }
