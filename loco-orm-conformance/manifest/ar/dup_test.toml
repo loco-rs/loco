@@ -22,7 +22,9 @@ area = "persistence"
 ruby = "test_not_readonly"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D742"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_is_readonly"

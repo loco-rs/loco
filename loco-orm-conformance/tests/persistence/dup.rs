@@ -192,3 +192,13 @@ async fn dup__test_dup_locking_column_is_not_dirty() {
         &!copy.changes().iter().any(|c| c.column().name() == "lock_version"),
     );
 }
+
+/// `topic.dup.readonly?` is false. A draft has no readonly state; "readonly" is a write that
+/// fails, so the copy is writable when `create` does not fail (D742).
+#[tokio::test]
+async fn dup__test_not_readonly() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    check("L21", &Topic::new_from(&topic).create(&tx).await.is_err());
+}
