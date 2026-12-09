@@ -1110,7 +1110,7 @@ column_values! {
 
 // ----- operators -------------------------------------------------------------------------
 
-use crate::ast::{BinOp, Node};
+use crate::ast::{BinOp, Func, Node};
 use crate::expr::{Cond, Expr, IntoExpr, Operand};
 use crate::types::Nullable;
 
@@ -1173,6 +1173,52 @@ where
     /// `self -|- other`: the ranges touch without overlapping.
     fn adjacent_to<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "-|-", other)
+    }
+    /// `self + other`: the union of two ranges that touch or overlap.
+    fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), other.operand_node().0),
+        )
+    }
+    /// `self * other`: the part both ranges share.
+    fn intersection<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("*"), other.operand_node().0),
+        )
+    }
+    /// `self - other`: this range without the part `other` covers.
+    fn difference<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+    /// `range_merge(self, other)`: the smallest range holding both.
+    fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("range_merge"),
+            vec![self.into_node(), other.operand_node().0],
+        ))
+    }
+    /// `isempty(self)`: the range holds no point.
+    fn is_empty(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
+    }
+    /// `lower(self)`: the lower bound, NULL when unbounded or empty.
+    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
+    }
+    /// `upper(self)`: the upper bound, NULL when unbounded or empty.
+    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
     }
 }
 impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}

@@ -72,6 +72,8 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
