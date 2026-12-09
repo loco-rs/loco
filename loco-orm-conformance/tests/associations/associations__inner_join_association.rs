@@ -435,3 +435,42 @@ async fn associations__inner_join_association__test_eager_load_with_arel_joins()
     check("L101", &n.unwrap());
     check_sql("L101", &sql);
 }
+
+/// `Person.joins(string_join).joins(arel_join)`: a user-supplied join is kept in the order it
+/// was written; typed, the `agents_people_2` join then the `agents_people` join (D840).
+#[tokio::test]
+async fn associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let people = Person::query()
+        .join_as::<AgentsPeople2, _, _>(
+            AgentsPeople2::col(Person::primary_contact_id).eq(Person::id),
+        )
+        .join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .all(&tx)
+        .await;
+    check("L74", &relation("Person", &people));
+}
+
+/// `Person.eager_load(:agents).joins("LEFT JOIN people agents_people ON ..").count`: the
+/// association's own join is aliased `agents_people_2`; the string is a left join of
+/// `agents_people` (D840).
+#[tokio::test]
+async fn associations__inner_join_association__test_eager_load_with_string_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = Person::query()
+        .eager_load_as::<AgentsPeople2, _, _>(Person::agents)
+        .left_join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L92", &count);
+}
