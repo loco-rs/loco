@@ -2180,6 +2180,37 @@ mod sti {
     }
 }
 
+/// `first_firm.clients_sorted_desc.where("type = 'Client'").first` and the dynamic
+/// `find_by_type("Client")` are the typed `filter` / `find_by` on the ordered association (D575).
+#[tokio::test]
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `companies(:another_first_firm_client)` (the expected side) is a load of its own in the trace.
+    Company::find(11, &tx).await.unwrap();
+    let firm = first_firm(&tx).await;
+    let rel = || firm.related(Company::clients_sorted_desc);
+    check(
+        "L679",
+        &rel()
+            .filter(Client::type_.eq("Client"))
+            .first(&tx)
+            .await
+            .unwrap()
+            .as_ref()
+            .map(AsRails),
+    );
+    check(
+        "L680",
+        &rel()
+            .find_by(Client::type_.eq("Client"), &tx)
+            .await
+            .unwrap()
+            .as_ref()
+            .map(AsRails),
+    );
+}
+
 #[tokio::test]
 async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order_for_through(
 ) {
