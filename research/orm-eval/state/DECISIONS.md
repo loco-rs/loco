@@ -1613,7 +1613,10 @@ The default load list reaches `related` and `merge`: `association-scope-includes
 Owner/coordinator ruling: the OPEN-RANKED.md section 3.1 rows assert an in-memory association target, collection proxy, mutable callback chain or attribute writer, which loco-orm does not have by design (SPEC 1.1). 25 rows are marked `na(R17)` and their stub tests removed; `destroy-returns-false` is left for BE to check against D407, and 9 rows whose tests are real ported checks stay as they are. See `research/orm-eval/state/decisions/D453.md`.
 
 | D454 | coord | Owner exclusions (OPEN-RANKED 4): 7 STI rows na(R05), 6 raw SQL / string join rows na(R03), 1 destroy_async row na(R13), 1 timing row na(R17); stub tests removed | decisions/D454.md |
+| D457 | coord | Fast loop: units verify only touched bins, report GREEN per slug without re-merging the base, start the next slug without waiting; coordinator merges and runs post-merge checks. Three new units MG (D458), CW (D459), CB (D460) split off AG/QR/BE queues | - |
 ## D454
 
 Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with their specific reason, not R17: STI (R05), raw SQL and string-join text (R03), async queueing (R13) and the wall-clock timing row (R17, no oracle value). 15 rows across 10 slugs, their stub tests removed, GAPS-PP rows closed; `cache-key-raw-select` (D443) and `async-load` (D406) were already done. See `research/orm-eval/state/decisions/D454.md`.
 
+## D457
+Owner asked for half the remaining time. Two changes. (1) Unit loop: per slug, failing test, implement, `verify.sh unit --through V4 --only <bins>`, push, GREEN, next slug at once; no base re-merge and re-verify on the unit (the coordinator merges and runs the post-merge checks, D452); doc tests only when docs change. (2) Three more Sonnet units on disjoint lanes: MG takes the query.rs merge/select/eager slugs from QR, CW the create_with/Built/touch slugs from AG, CB the association-callback and attribute-type slugs from BE. Guide sections 158-160.
