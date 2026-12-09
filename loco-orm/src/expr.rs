@@ -455,6 +455,26 @@ where
     }
 }
 
+impl<X, T> Operand<X, Self> for crate::types::LenientJson<T>
+where
+    Self: SqlType,
+    X: IntoExpr<Type = Self>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T> Value<X, Self> for crate::types::LenientJson<T>
+where
+    Self: SqlType,
+{
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
 /// Anything but `Option<_>`: what the setter of a NOT NULL column takes, next to
 /// [`Operand`]. It exists for its diagnostic, so it does not look at the type: a
 /// value of the wrong type is reported by `Operand`.

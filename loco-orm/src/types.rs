@@ -713,6 +713,67 @@ where
     }
 }
 
+/// A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
+/// shape `T`) is `value: None`, and the text stays in `raw` (`payload` is `nil`,
+/// `payload_before_type_cast` is the text), where [`Json`] fails the load. Writing it back
+/// replaces the text (`update(payload: ..)`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct LenientJson<T> {
+    /// The document, or `None` when the stored text did not decode.
+    pub value: Option<T>,
+    /// The stored text, as read.
+    pub raw: String,
+}
+
+impl<T: Serialize> LenientJson<T> {
+    /// A document to store.
+    pub fn new(value: T) -> Self {
+        let raw = serde_json::to_string(&value).unwrap_or_default();
+        Self {
+            value: Some(value),
+            raw,
+        }
+    }
+}
+
+impl<T> SqlType for LenientJson<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        match &self.value {
+            Some(v) => match serde_json::to_value(v) {
+                Ok(value) => Bind::Json(value),
+                Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            },
+            None => Bind::Null(LogicalType::Json),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        // The text first (SQLite stores JSON as text, so invalid text can be there); a typed
+        // `json` / `jsonb` column cannot hold invalid JSON and reads through the JSON decoder.
+        let raw = match row.get_string(index) {
+            Ok(None) => return Ok(None),
+            Ok(Some(text)) => text,
+            Err(_) => match row.get_json(index)? {
+                None => return Ok(None),
+                Some(doc) => doc.to_string(),
+            },
+        };
+        let value = serde_json::from_str(&raw).ok();
+        Ok(Some(Self { value, raw }))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(value) => serde_json::from_value(value.clone())
+                .ok()
+                .map(|v: T| Self::new(v)),
+            _ => None,
+        }
+    }
+}
+
 /// An enum stored as text (`#[db_enum]`).
 pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     /// The stored text of every variant, in declaration order.

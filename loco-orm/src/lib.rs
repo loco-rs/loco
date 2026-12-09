@@ -125,7 +125,7 @@ pub use query::{
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
-    CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value,
+    CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Pending};
@@ -153,7 +153,7 @@ pub mod prelude {
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
-        CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid,
+        CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
