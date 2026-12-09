@@ -453,7 +453,7 @@ area = "attributes"
 ruby = "test_write_attribute_does_not_raise_when_the_attribute_isn't_selected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(partial-select)"
+status = "port"
 decision = "D254"
 
 [[test]]
