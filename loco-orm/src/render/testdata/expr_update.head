@@ -40,8 +40,8 @@
 19 Postgres OK UPDATE "we""ird" SET "title" = (left(left(CAST($1 AS integer[]), length($2)) = $3, length($4)) = $5) = (CASE $6 WHEN $7 THEN ("a"."b.c"."c""d" NOT LIKE "total") ELSE (TRUE) END), "title" = ~"a"."b.c"."id" WHERE (CASE WHEN (LOWER(CAST($8 AS integer[]))) THEN "users"."id" ELSE strpos("a"."b.c"."c""d", $9) > $10 END) LIKE (COUNT(*)) ESCAPE $11 RETURNING "n", "n" | [Text("{1,2}"), Text("50%_"), Text("50%_"), Text("a"), Text("a"), NaiveDateTime(1986-03-22T13:36:28.000000005), Null(Integer), Text("{1,2}"), Text("ü🦀"), I32(0), Text("\\")] | [] false
 20 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 20 Postgres OK UPDATE "s"."t" SET "title" = COALESCE(("users"."n" NOT LIKE (TRUE) ESCAPE $1) IS NULL, ("we""ird"."title" BETWEEN $2 AND "posts"."title") NOT LIKE "we""ird"."title" ESCAPE $3) WHERE (TRUE) NOT ILIKE ("s"."t"."title" BETWEEN "s"."t"."c""d" AND (strpos(CAST($4 AS text[]), $5) > $6)) ESCAPE $7 | [Text("\""), I64(0), Text("\""), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("ü🦀"), I32(0), Text("\\")] | [] false
-21 Sqlite OK UPDATE "posts" SET "n" = ("we""ird"."id" || CAST(? AS BIGINT)) <> ("we""ird"."n" OR ? FILTER (WHERE CAST(? AS BIGINT))), "c""d" = TRUE, "n" = ? RETURNING "id" | [I64(6), I64(6), NaiveDateTime(1990-12-15T03:31:34.000000005), I64(4)] | [] false
-21 Postgres OK UPDATE "posts" SET "n" = ("we""ird"."id" || CAST($1 AS BIGINT)) <> ("we""ird"."n" OR $2 FILTER (WHERE CAST($3 AS BIGINT))), "c""d" = TRUE, "n" = $4 RETURNING "id" | [I64(6), I64(6), NaiveDateTime(1990-12-15T03:31:34.000000005), I64(4)] | [] false
+21 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+21 Postgres OK UPDATE "posts" SET "n" = ("we""ird"."id" || CAST($1 AS BIGINT)) <> ("we""ird"."n" OR $2 FILTER (WHERE CAST($3 AS BIGINT))), "c""d" = right("a"."b.c"."n" OVER (ROWS CURRENT ROW), length($4)) = $5, "title" = CAST($6 AS boolean[]) RETURNING "id" | [I64(6), I64(6), NaiveDateTime(1990-12-15T03:31:34.000000005), Text("it's"), Text("it's"), Text("{}")] | [] false
 22 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 22 Postgres OK UPDATE "posts" SET "n" = NOT $1, "n" = (right(~"users"."n", length($2)) = $3) - (($4 BETWEEN "t"."c""d" AND $5) IS NOT NULL) WHERE (($6 BETWEEN "s"."t"."c""d" AND "we""ird"."title") | ("posts"."title" IS DISTINCT FROM $7)) && (strpos("s"."t"."c""d" ILIKE "posts"."id", $8) > $9) RETURNING "c""d", "title" | [Json(Object {"a": Array [Number(1), Number(2)]}), Text("ü🦀"), Text("ü🦀"), Text("50%_"), Bool(true), I64(3), F32(NaN), Text("it's"), I32(0)] | [] false
 23 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
@@ -52,149 +52,149 @@
 25 Postgres OK UPDATE "we""ird" SET  WHERE SUM("posts"."n" @> $1) RETURNING "c""d" | [I64(8)] | [] false
 26 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 26 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-27 Sqlite OK UPDATE "a"."b.c" SET "id" = ABS(("t"."c""d" AND ?) = ? + (FALSE)), "c""d" = (substr(?, ?, length(?)) = ?) <> ((TRUE) IS NOT "posts"."title"), "c""d" = (CAST("s"."t"."n" AS BIGINT) <> ("posts"."n" FILTER (WHERE "t"."id"))) IS NULL WHERE (? BETWEEN "users"."c""d" AND "t"."c""d" OVER (ROWS BETWEEN CURRENT ROW AND 0 PRECEDING)) AND ? >> (~"t"."id") | [I64(9), I64(8), I64(0), I32(1), Text("it's"), Text("it's"), Bytes([1, 2, 3]), Null(Integer)] | [] false
-27 Postgres OK UPDATE "a"."b.c" SET "id" = ABS(("t"."c""d" AND $1) = $2 + (FALSE)), "c""d" = (left($3, length($4)) = $5) <> ((TRUE) IS DISTINCT FROM "posts"."title"), "c""d" = (CAST("s"."t"."n" AS BIGINT) <> ("posts"."n" FILTER (WHERE "t"."id"))) IS NULL WHERE ($6 BETWEEN "users"."c""d" AND "t"."c""d" OVER (ROWS BETWEEN CURRENT ROW AND 0 PRECEDING)) AND $7 >> (~"t"."id") | [I64(9), I64(8), I64(0), Text("it's"), Text("it's"), Bytes([1, 2, 3]), Null(Integer)] | [] false
-28 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-28 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-29 Sqlite OK UPDATE "users" SET  WHERE * RETURNING "c""d" | [] | [] false
-29 Postgres OK UPDATE "users" SET  WHERE * RETURNING "c""d" | [] | [] false
-30 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-30 Postgres OK UPDATE "a"."b.c" SET "n" = (AVG(DISTINCT COUNT("t"."c""d"))) && (CASE UPPER($1) WHEN ($2 < (TRUE)) THEN (SUM(DISTINCT $3)) WHEN ("a"."b.c"."title" @> CAST($4 AS integer[])) THEN (NOT "t"."id") ELSE RANK() END) RETURNING "id", "n" | [Time(15:05:06), Null(Text), NaiveDateTime(2021-12-09T15:37:49.000000005), Text("{1,2}")] | [] false
-31 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-31 Postgres OK UPDATE "we""ird" SET "title" = "t"."id" WHERE LOWER(($1 && "s"."t"."id") IS DISTINCT FROM (~(TRUE))) RETURNING "id", "title" | [Date(2020-02-29)] | [] false
-32 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-32 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-33 Sqlite ERR configuration Configuration("function called without an argument")
-33 Postgres ERR configuration Configuration("function called without an argument")
-34 Sqlite OK UPDATE "users" SET "c""d" = substr((NOT "posts"."n") = ("posts"."title" NOT IN ("users"."title", ?, ?)), ?, length(?)) = ? WHERE ((? / ?) | UPPER(? OVER (PARTITION BY ? ORDER BY "we""ird" ASC NULLS FIRST, "users"."id" DESC))) - ((? / ?) & UPPER(? OVER (PARTITION BY ? ORDER BY "we""ird" ASC NULLS FIRST, "users"."id" DESC))) RETURNING "n" | [Decimal(-479.24), Date(2020-02-29), I32(1), Text("50%_"), Text("50%_"), Null(Text), Decimal(-613.68), I64(0), I32(-237957586), Null(Text), Decimal(-613.68), I64(0), I32(-237957586)] | [] false
-34 Postgres OK UPDATE "users" SET "c""d" = left((NOT "posts"."n") = ("posts"."title" NOT IN ("users"."title", $1, $2)), length($3)) = $4 WHERE ($5 / $6) # UPPER($7 OVER (PARTITION BY $8 ORDER BY "we""ird" ASC NULLS FIRST, "users"."id" DESC)) RETURNING "n" | [Decimal(-479.24), Date(2020-02-29), Text("50%_"), Text("50%_"), Null(Text), Decimal(-613.68), I64(0), I32(-237957586)] | [] false
-35 Sqlite ERR configuration Configuration("function called without an argument")
-35 Postgres ERR configuration Configuration("function called without an argument")
-36 Sqlite OK UPDATE "t" SET  WHERE ~((SUM(DISTINCT FALSE)) > ?) RETURNING "n" | [I64(6)] | [] false
-36 Postgres OK UPDATE "t" SET  WHERE ~((SUM(DISTINCT FALSE)) > $1) RETURNING "n" | [I64(6)] | [] false
-37 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-37 Postgres OK UPDATE "s"."t" SET "title" = "t"."c""d" BETWEEN (("a"."b.c"."id" <= $1) IS NULL) AND (("we""ird"."c""d" @> $2) && ($3 IS NOT NULL)), "id" = NOT "posts"."id" WHERE (TRUE) BETWEEN ($4 >> "users"."n") AND ("a"."b.c"."c""d" * "a"."b.c"."title") FILTER (WHERE strpos(LAG($5), $6) > $7) | [Null(Integer), Text("ü🦀"), I64(4), Time(12:05:06), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), I32(0)] | [] false
-38 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-38 Postgres OK UPDATE "t" SET "id" = $1, "title" = ("a"."b.c"."title" IS NOT NULL) IS NOT DISTINCT FROM (TRUE) OVER (ORDER BY ((CASE WHEN (COUNT(*)) THEN "a"."b.c"."id" WHEN ("s"."t"."title") THEN $2 ELSE TRUE END) IN ("users"."n" = ANY(TRUE))) DESC ROWS BETWEEN 0 FOLLOWING AND 3 PRECEDING) | [F32(1.5), Date(2020-02-29)] | [] false
+27 Sqlite OK UPDATE "a"."b.c" SET "id" = ABS(("t"."c""d" AND ?) = ? + (FALSE)), "c""d" = (substr(?, ?, length(?)) = ?) <> ((TRUE) IS NOT "posts"."title"), "c""d" = (CAST("s"."t"."n" AS BIGINT) <> ("posts"."n" FILTER (WHERE "t"."id"))) IS NULL WHERE (? BETWEEN "users"."c""d" AND "t"."c""d" OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)) AND ? >> (~"t"."id") | [I64(9), I64(8), I64(0), I32(1), Text("it's"), Text("it's"), Bytes([1, 2, 3]), Null(Integer)] | [] false
+27 Postgres OK UPDATE "a"."b.c" SET "id" = ABS(("t"."c""d" AND $1) = $2 + (FALSE)), "c""d" = (left($3, length($4)) = $5) <> ((TRUE) IS DISTINCT FROM "posts"."title"), "c""d" = (CAST("s"."t"."n" AS BIGINT) <> ("posts"."n" FILTER (WHERE "t"."id"))) IS NULL WHERE ($6 BETWEEN "users"."c""d" AND "t"."c""d" OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)) AND $7 >> (~"t"."id") | [I64(9), I64(8), I64(0), Text("it's"), Text("it's"), Bytes([1, 2, 3]), Null(Integer)] | [] false
+28 Sqlite OK UPDATE "a"."b.c" SET "title" = LOWER(TRUE), "n" = LOWER(((NOT (*)) | (LOWER(TRUE) LIKE LOWER("s"."t"."id"))) - ((NOT (*)) & (LOWER(TRUE) LIKE LOWER("s"."t"."id")))) NOT LIKE LOWER("a"."b.c"."title") ESCAPE ?, "title" = instr((TRUE) NOT LIKE ? ESCAPE ?, ?) > ? OVER (PARTITION BY "users"."n" ORDER BY (("s"."t"."title" | "s"."t"."n") + ((TRUE) OR (*))) ASC, (~("posts"."n" > "__k26")) DESC RANGE BETWEEN 3 FOLLOWING AND 0 PRECEDING) WHERE (substr("a"."b.c"."n" IS NULL, ? - length(?)) = ?) - ((? NOT IN ("we""ird"."c""d", ?)) = (? BETWEEN "s"."t"."n" AND "__k95")) | [Text("\""), I64(3), Text("!"), Text("a"), I32(0), I32(0), Text("it's"), Text("it's"), I32(1518858997), Null(Integer), Time(19:05:06)] | [] false
+28 Postgres OK UPDATE "a"."b.c" SET "title" = LOWER(TRUE), "n" = ((NOT (*)) # ((TRUE) ILIKE "s"."t"."id")) NOT ILIKE "a"."b.c"."title" ESCAPE $1, "title" = strpos((TRUE) NOT LIKE $2 ESCAPE $3, $4) > $5 OVER (PARTITION BY "users"."n" ORDER BY (("s"."t"."title" | "s"."t"."n") + ((TRUE) OR (*))) ASC, (~("posts"."n" > "__k26")) DESC RANGE BETWEEN 3 FOLLOWING AND 0 PRECEDING) WHERE (right("a"."b.c"."n" IS NULL, length($6)) = $7) - (($8 NOT IN ("we""ird"."c""d", $9)) = ($10 BETWEEN "s"."t"."n" AND "__k95")) | [Text("\""), I64(3), Text("!"), Text("a"), I32(0), Text("it's"), Text("it's"), I32(1518858997), Null(Integer), Time(19:05:06)] | [] false
+29 Sqlite OK UPDATE "we""ird" SET  RETURNING "title" | [] | [] false
+29 Postgres OK UPDATE "we""ird" SET  RETURNING "title" | [] | [] false
+30 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+30 Postgres OK UPDATE "s"."t" SET "c""d" = COUNT(*), "title" = LEAD("total") < (("a"."b.c"."title" @> CAST($1 AS integer[])) NOT LIKE (NOT "t"."id") ESCAPE $2) | [Text("{1,2}"), Text("\"")] | [] false
+31 Sqlite OK UPDATE "t" SET  WHERE (CASE WHEN (("a"."b.c"."title" IS NOT NULL) = (FALSE)) THEN ? IS NOT NULL ELSE (instr(?, ?) > ?) & COALESCE(TRUE) END) RETURNING "title" | [I64(7), I64(0), Text("it's"), I32(0)] | [] false
+31 Postgres OK UPDATE "t" SET  WHERE (CASE WHEN (("a"."b.c"."title" IS NOT NULL) = (FALSE)) THEN $1 IS NOT NULL ELSE (strpos($2, $3) > $4) & COALESCE(TRUE) END) RETURNING "title" | [I64(7), I64(0), Text("it's"), I32(0)] | [] false
+32 Sqlite OK UPDATE "s"."t" SET "n" = CAST((? NOT LIKE "t"."c""d" ESCAPE ? FILTER (WHERE substr(TRUE, ?, length(?)) = ?)) AS TEXT) RETURNING "id" | [NaiveDateTime(2021-10-03T12:52:44.000000005), Text("\\"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
+32 Postgres OK UPDATE "s"."t" SET "n" = CAST(($1 NOT LIKE "t"."c""d" ESCAPE $2 FILTER (WHERE left(TRUE, length($3)) = $4)) AS TEXT) RETURNING "id" | [NaiveDateTime(2021-10-03T12:52:44.000000005), Text("\\"), Text("ü🦀"), Text("ü🦀")] | [] false
+33 Sqlite ERR configuration Configuration("nope")
+33 Postgres ERR configuration Configuration("nope")
+34 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+34 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+35 Sqlite OK UPDATE "users" SET "title" = ? RETURNING "title", "id" | [Null(Text)] | [] false
+35 Postgres OK UPDATE "users" SET "title" = $1 RETURNING "title", "id" | [Null(Text)] | [] false
+36 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+36 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+37 Sqlite ERR configuration Configuration("nope")
+37 Postgres ERR configuration Configuration("nope")
+38 Sqlite OK UPDATE "t" SET "id" = NOT "posts"."id", "n" = (TRUE) BETWEEN (? >> "users"."n") AND ("a"."b.c"."c""d" * "a"."b.c"."title") FILTER (WHERE instr(LAG(?), ?) > ?) WHERE "we""ird"."id" RETURNING "n", "id" | [Time(12:05:06), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), I32(0)] | [] false
+38 Postgres OK UPDATE "t" SET "id" = NOT "posts"."id", "n" = (TRUE) BETWEEN ($1 >> "users"."n") AND ("a"."b.c"."c""d" * "a"."b.c"."title") FILTER (WHERE strpos(LAG($2), $3) > $4) WHERE "we""ird"."id" RETURNING "n", "id" | [Time(12:05:06), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), I32(0)] | [] false
 39 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-39 Postgres OK UPDATE "we""ird" SET "c""d" = (right("we""ird"."c""d", length($1)) = $2 FILTER (WHERE FALSE)) = ANY("t"."title") WHERE ~(("we""ird"."c""d" BETWEEN (FALSE) AND "t"."n") IS NOT NULL) RETURNING "c""d", "c""d" | [Text("50%_"), Text("50%_")] | [] false
-40 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-40 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-41 Sqlite OK UPDATE "s"."t" SET  | [] | [] false
-41 Postgres OK UPDATE "s"."t" SET  | [] | [] false
-42 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-42 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-43 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-43 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-44 Sqlite ERR configuration Configuration("function called without an argument")
-44 Postgres ERR configuration Configuration("function called without an argument")
-45 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-45 Postgres OK UPDATE "s"."t" SET "title" = ("t"."c""d" FILTER (WHERE $1)) = ANY(FALSE) WHERE ($2 FILTER (WHERE *)) > $3 RETURNING "c""d" | [I64(8), I32(1211838801), I64(9)] | [] false
-46 Sqlite OK UPDATE "users" SET "n" = (*) <> (TRUE) WHERE ~"t"."n" | [] | [] false
-46 Postgres OK UPDATE "users" SET "n" = (*) <> (TRUE) WHERE ~"t"."n" | [] | [] false
-47 Sqlite OK UPDATE "s"."t" SET  WHERE (*) NOT LIKE ? OVER (PARTITION BY "we""ird"."id" ORDER BY (CASE WHEN (ROW_NUMBER()) THEN instr(*, ?) > ? WHEN (? FILTER (WHERE *)) THEN ? ELSE "posts"."c""d" END) DESC NULLS LAST) RETURNING "n", "n" | [I64(3), Text("a"), I32(0), Uuid(00000000-0000-0000-fc4a-fe3115966664), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
-47 Postgres OK UPDATE "s"."t" SET  WHERE (*) NOT LIKE $1 OVER (PARTITION BY "we""ird"."id" ORDER BY (CASE WHEN (ROW_NUMBER()) THEN strpos(*, $2) > $3 WHEN ($4 FILTER (WHERE *)) THEN $5 ELSE "posts"."c""d" END) DESC NULLS LAST) RETURNING "n", "n" | [I64(3), Text("a"), I32(0), Uuid(00000000-0000-0000-fc4a-fe3115966664), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
-48 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-48 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-49 Sqlite ERR configuration Configuration("nope")
-49 Postgres ERR configuration Configuration("nope")
+39 Postgres ERR configuration Configuration("nope")
+40 Sqlite OK UPDATE "users" SET "id" = TRUE OVER (PARTITION BY (TRUE), ? ORDER BY "a"."b.c"."c""d" DESC NULLS FIRST) WHERE LOWER("posts"."c""d" << (substr("s"."t"."c""d", ?, length(?)) = ?)) NOT LIKE LOWER((CASE WHEN ("a"."b.c"."n") THEN ? - "users"."c""d" END)) | [I64(1), I32(1), Text("it's"), Text("it's"), I64(4)] | [] false
+40 Postgres OK UPDATE "users" SET "id" = TRUE OVER (PARTITION BY (TRUE), $1 ORDER BY "a"."b.c"."c""d" DESC NULLS FIRST) WHERE ("posts"."c""d" << (left("s"."t"."c""d", length($2)) = $3)) NOT ILIKE (CASE WHEN ("a"."b.c"."n") THEN $4 - "users"."c""d" END) | [I64(1), Text("it's"), Text("it's"), I64(4)] | [] false
+41 Sqlite OK UPDATE "users" SET "c""d" = ((NOT "posts"."id") - (? NOT IN ("posts"."n"))) IS NOT NULL WHERE NOT (("t"."title" BETWEEN (COUNT(*)) AND (FALSE)) AND LAG(?)) RETURNING "c""d" | [Null(Integer), F32(NaN)] | [] false
+41 Postgres OK UPDATE "users" SET "c""d" = ((NOT "posts"."id") - ($1 NOT IN ("posts"."n"))) IS NOT NULL WHERE NOT (("t"."title" BETWEEN (COUNT(*)) AND (FALSE)) AND LAG($2)) RETURNING "c""d" | [Null(Integer), F32(NaN)] | [] false
+42 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+42 Postgres OK UPDATE "users" SET "n" = "users"."id" WHERE COUNT(DISTINCT "posts"."title") || (~(strpos($1, $2) > $3)) | [Json(Object {"a": Array [Number(1), Number(2)]}), Text("a"), I32(0)] | [] false
+43 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+43 Postgres ERR configuration Configuration("function called without an argument")
+44 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+44 Postgres OK UPDATE "s"."t" SET "title" = ("t"."c""d" FILTER (WHERE $1)) = ANY(FALSE) WHERE ($2 FILTER (WHERE *)) > $3 RETURNING "c""d" | [I64(8), I32(1211838801), I64(9)] | [] false
+45 Sqlite OK UPDATE "users" SET "n" = (*) <> (TRUE) WHERE ~"t"."n" | [] | [] false
+45 Postgres OK UPDATE "users" SET "n" = (*) <> (TRUE) WHERE ~"t"."n" | [] | [] false
+46 Sqlite OK UPDATE "s"."t" SET  WHERE (*) NOT LIKE ? OVER (PARTITION BY "we""ird"."id" ORDER BY (CASE WHEN (ROW_NUMBER()) THEN instr(*, ?) > ? WHEN (? FILTER (WHERE *)) THEN ? ELSE "posts"."c""d" END) DESC NULLS LAST) RETURNING "n", "n" | [I64(3), Text("a"), I32(0), Uuid(00000000-0000-0000-fc4a-fe3115966664), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+46 Postgres OK UPDATE "s"."t" SET  WHERE (*) NOT LIKE $1 OVER (PARTITION BY "we""ird"."id" ORDER BY (CASE WHEN (ROW_NUMBER()) THEN strpos(*, $2) > $3 WHEN ($4 FILTER (WHERE *)) THEN $5 ELSE "posts"."c""d" END) DESC NULLS LAST) RETURNING "n", "n" | [I64(3), Text("a"), I32(0), Uuid(00000000-0000-0000-fc4a-fe3115966664), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+47 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+47 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+48 Sqlite ERR configuration Configuration("nope")
+48 Postgres ERR configuration Configuration("nope")
+49 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+49 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 50 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-50 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-51 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-51 Postgres OK UPDATE "posts" SET "n" = "users"."title" OVER (PARTITION BY ((left("__k78", length($1)) = $2) >= "we""ird"."id") ORDER BY ($3 LIKE $4) ASC NULLS LAST), "c""d" = "s"."t"."c""d", "c""d" = $5 IS NULL WHERE (("we""ird"."id" && "a"."b.c"."n") IS NOT NULL) BETWEEN ROW_NUMBER() AND ("a"."b.c"."id" << "a"."b.c"."c""d" LIKE ($6 * "s"."t"."c""d") ESCAPE $7) | [Text("it's"), Text("it's"), I64(1), I64(7), Text("a"), I64(3), Text("\"")] | [] false
-52 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-52 Postgres OK UPDATE "a"."b.c" SET "id" = left("users"."n", length($1)) = $2 OVER (PARTITION BY ($3 < (CAST($4 AS integer[]) IS NOT DISTINCT FROM "t"."n")), (($5 FILTER (WHERE "we""ird"."c""d")) NOT ILIKE (strpos("users"."c""d", $6) > $7)) ORDER BY (COALESCE($8) BETWEEN ("posts"."c""d" BETWEEN "we""ird"."n" AND "__k77") AND ("users"."id" - CAST($9 AS text[]))) ASC) | [Text("50%_"), Text("50%_"), I64(6), Text("{1,2}"), Uuid(00000000-0000-0000-739e-0712b6707752), Text("a"), I32(0), I64(1), Null(Text)] | [] false
-53 Sqlite ERR configuration Configuration("function called without an argument")
-53 Postgres ERR configuration Configuration("function called without an argument")
-54 Sqlite OK UPDATE "users" SET "c""d" = substr(RANK(), ? - length(?)) = ?, "id" = AVG((CASE WHEN ("users"."id") THEN ? WHEN (?) THEN "s"."t"."id" END)) BETWEEN (ROW_NUMBER() OVER (PARTITION BY ?, "a"."b.c"."c""d" ORDER BY ("s"."t"."n" / ?) ASC NULLS LAST)) AND "t"."id" | [I32(0), Text("50%_"), Text("50%_"), Date(2020-02-29), I64(5), Decimal(-9.84), Bytes([1, 2, 3])] | [] false
-54 Postgres OK UPDATE "users" SET "c""d" = right(RANK(), length($1)) = $2, "id" = AVG((CASE WHEN ("users"."id") THEN $3 WHEN ($4) THEN "s"."t"."id" END)) BETWEEN (ROW_NUMBER() OVER (PARTITION BY $5, "a"."b.c"."c""d" ORDER BY ("s"."t"."n" / $6) ASC NULLS LAST)) AND "t"."id" | [Text("50%_"), Text("50%_"), Date(2020-02-29), I64(5), Decimal(-9.84), Bytes([1, 2, 3])] | [] false
-55 Sqlite OK UPDATE "posts" SET  | [] | [] false
-55 Postgres OK UPDATE "posts" SET  | [] | [] false
-56 Sqlite OK UPDATE "a"."b.c" SET  WHERE "t"."c""d" RETURNING "c""d", "id" | [] | [] false
-56 Postgres OK UPDATE "a"."b.c" SET  WHERE "t"."c""d" RETURNING "c""d", "id" | [] | [] false
-57 Sqlite OK UPDATE "a"."b.c" SET "id" = LOWER((CASE WHEN (TRUE) THEN "posts"."c""d" IS NULL ELSE "s"."t"."c""d" + "__k21" END)) NOT LIKE LOWER("t"."title") ESCAPE ?, "c""d" = (? NOT LIKE (instr("users"."c""d", ?) > ?)) IS NOT NULL, "title" = (substr(? OVER (PARTITION BY (COUNT(*)), ? GROUPS BETWEEN 2 PRECEDING AND 2 PRECEDING), ? - length(?)) = ?) IS NOT NULL | [Text("\""), I64(6), Text("it's"), I32(0), I64(3), Bool(false), I32(0), Text("ü🦀"), Text("ü🦀")] | [] false
-57 Postgres OK UPDATE "a"."b.c" SET "id" = (CASE WHEN (TRUE) THEN "posts"."c""d" IS NULL ELSE "s"."t"."c""d" + "__k21" END) NOT ILIKE "t"."title" ESCAPE $1, "c""d" = ($2 NOT LIKE (strpos("users"."c""d", $3) > $4)) IS NOT NULL, "title" = (right($5 OVER (PARTITION BY (COUNT(*)), $6 GROUPS BETWEEN 2 PRECEDING AND 2 PRECEDING), length($7)) = $8) IS NOT NULL | [Text("\""), I64(6), Text("it's"), I32(0), I64(3), Bool(false), Text("ü🦀"), Text("ü🦀")] | [] false
-58 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-58 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-59 Sqlite OK UPDATE "we""ird" SET "id" = (substr("__k103" FILTER (WHERE ?), ?, length(?)) = ?) BETWEEN (NOT CAST(? AS DOUBLE PRECISION)) AND ((CASE WHEN ("posts"."c""d") THEN "t"."c""d" ELSE ? END) NOT IN (?, "we""ird" IS NULL, ? <> ?)), "n" = substr(? LIKE "a"."b.c"."id" ESCAPE ?, ? - length(?)) = ?, "n" = ? RETURNING "id" | [I64(7), I32(1), Text("ü🦀"), Text("ü🦀"), I64(5), I64(0), I64(9), Null(Text), Null(Text), Bytes([1, 2, 3]), Text("!"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
-59 Postgres OK UPDATE "we""ird" SET "id" = (left("__k103" FILTER (WHERE $1), length($2)) = $3) BETWEEN (NOT CAST($4 AS DOUBLE PRECISION)) AND ((CASE WHEN ("posts"."c""d") THEN "t"."c""d" ELSE $5 END) NOT IN ($6, "we""ird" IS NULL, $7 <> $8)), "n" = right($9 LIKE "a"."b.c"."id" ESCAPE $10, length($11)) = $12, "n" = $13 RETURNING "id" | [I64(7), Text("ü🦀"), Text("ü🦀"), I64(5), I64(0), I64(9), Null(Text), Null(Text), Bytes([1, 2, 3]), Text("!"), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
-60 Sqlite OK UPDATE "posts" SET  WHERE (("total" & "we""ird"."id") IS NULL) = (instr(instr(?, ?) > ?, ?) > ?) RETURNING "c""d" | [I64(6), Text("a"), I32(0), Text("50%_"), I32(0)] | [] false
-60 Postgres OK UPDATE "posts" SET  WHERE (("total" & "we""ird"."id") IS NULL) = (strpos(strpos($1, $2) > $3, $4) > $5) RETURNING "c""d" | [I64(6), Text("a"), I32(0), Text("50%_"), I32(0)] | [] false
-61 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-61 Postgres OK UPDATE "s"."t" SET "title" = ((CASE (*) WHEN "users"."n" THEN "we""ird"."title" WHEN $1 THEN "posts"."c""d" ELSE CAST($2 AS boolean[]) END) NOT LIKE ("__k0" IS NOT NULL)) BETWEEN (TRUE) AND CAST("s"."t"."title" AS DOUBLE PRECISION) RETURNING "c""d", "c""d" | [I64(1), Null(Text)] | [] false
-62 Sqlite OK UPDATE "we""ird" SET  WHERE * RETURNING "title", "c""d" | [] | [] false
-62 Postgres OK UPDATE "we""ird" SET  WHERE * RETURNING "title", "c""d" | [] | [] false
-63 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-63 Postgres OK UPDATE "s"."t" SET "title" = (("s"."t"."id" @> $1) <= ("we""ird"."c""d" FILTER (WHERE $2))) >> ((*) IS NOT NULL) RETURNING "title" | [F64(-2.25), I64(8)] | [] false
-64 Sqlite OK UPDATE "posts" SET  WHERE ABS(substr(CASE "posts"."n" WHEN "posts"."c""d" THEN ? END, ? - length(?)) = ?) RETURNING "c""d", "title" | [I64(5), I32(0), Text("50%_"), Text("50%_")] | [] false
-64 Postgres OK UPDATE "posts" SET  WHERE ABS(right(CASE "posts"."n" WHEN "posts"."c""d" THEN $1 END, length($2)) = $3) RETURNING "c""d", "title" | [I64(5), Text("50%_"), Text("50%_")] | [] false
-65 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-65 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
-66 Sqlite OK UPDATE "users" SET "c""d" = (CASE WHEN (?) THEN ? END) LIKE (("t"."c""d" IS NULL) NOT LIKE ("a"."b.c"."n" OVER (PARTITION BY "__k103" ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)) ESCAPE ?), "title" = TRUE, "title" = ? WHERE DENSE_RANK() RETURNING "id", "id" | [Null(Integer), I64(3), Text("\""), I64(0)] | [] false
-66 Postgres OK UPDATE "users" SET "c""d" = (CASE WHEN ($1) THEN $2 END) LIKE (("t"."c""d" IS NULL) NOT LIKE ("a"."b.c"."n" OVER (PARTITION BY "__k103" ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)) ESCAPE $3), "title" = TRUE, "title" = $4 WHERE DENSE_RANK() RETURNING "id", "id" | [Null(Integer), I64(3), Text("\""), I64(0)] | [] false
-67 Sqlite OK UPDATE "posts" SET  WHERE ~? RETURNING "id" | [Bytes([1, 2, 3])] | [] false
-67 Postgres OK UPDATE "posts" SET  WHERE ~$1 RETURNING "id" | [Bytes([1, 2, 3])] | [] false
-68 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-68 Postgres OK UPDATE "s"."t" SET "c""d" = (left($1, length($2)) = $3) IN ($4 && "a"."b.c"."n", $5, $6 # CAST($7 AS text[])) FILTER (WHERE $8 @> (FALSE) FILTER (WHERE $9 / "t"."c""d")) WHERE "a"."b.c"."n" RETURNING "id" | [I16(-3857), Text("50%_"), Text("50%_"), I32(-858299751), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), Null(Text), Decimal(458.83), NaiveDateTime(2009-01-18T06:21:37.000000005)] | [] false
+50 Postgres OK UPDATE "posts" SET "n" = "users"."title" OVER (PARTITION BY ((left("__k78", length($1)) = $2) >= "we""ird"."id") ORDER BY ($3 LIKE $4) ASC NULLS LAST), "c""d" = "s"."t"."c""d", "c""d" = $5 IS NULL WHERE (("we""ird"."id" && "a"."b.c"."n") IS NOT NULL) BETWEEN ROW_NUMBER() AND ("a"."b.c"."id" << "a"."b.c"."c""d" LIKE ($6 * "s"."t"."c""d") ESCAPE $7) | [Text("it's"), Text("it's"), I64(1), I64(7), Text("a"), I64(3), Text("\"")] | [] false
+51 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+51 Postgres OK UPDATE "a"."b.c" SET "id" = left("users"."n", length($1)) = $2 OVER (PARTITION BY ($3 < (CAST($4 AS integer[]) IS NOT DISTINCT FROM "t"."n")), (($5 FILTER (WHERE "we""ird"."c""d")) NOT ILIKE (strpos("users"."c""d", $6) > $7)) ORDER BY (COALESCE($8) BETWEEN ("posts"."c""d" BETWEEN "we""ird"."n" AND "__k77") AND ("users"."id" - CAST($9 AS text[]))) ASC) | [Text("50%_"), Text("50%_"), I64(6), Text("{1,2}"), Uuid(00000000-0000-0000-739e-0712b6707752), Text("a"), I32(0), I64(1), Null(Text)] | [] false
+52 Sqlite ERR configuration Configuration("function called without an argument")
+52 Postgres ERR configuration Configuration("function called without an argument")
+53 Sqlite OK UPDATE "users" SET "c""d" = substr(RANK(), ? - length(?)) = ?, "id" = AVG((CASE WHEN ("users"."id") THEN ? WHEN (?) THEN "s"."t"."id" END)) BETWEEN (ROW_NUMBER() OVER (PARTITION BY ?, "a"."b.c"."c""d" ORDER BY ("s"."t"."n" / ?) ASC NULLS LAST)) AND "t"."id" | [I32(0), Text("50%_"), Text("50%_"), Date(2020-02-29), I64(5), Decimal(-9.84), Bytes([1, 2, 3])] | [] false
+53 Postgres OK UPDATE "users" SET "c""d" = right(RANK(), length($1)) = $2, "id" = AVG((CASE WHEN ("users"."id") THEN $3 WHEN ($4) THEN "s"."t"."id" END)) BETWEEN (ROW_NUMBER() OVER (PARTITION BY $5, "a"."b.c"."c""d" ORDER BY ("s"."t"."n" / $6) ASC NULLS LAST)) AND "t"."id" | [Text("50%_"), Text("50%_"), Date(2020-02-29), I64(5), Decimal(-9.84), Bytes([1, 2, 3])] | [] false
+54 Sqlite OK UPDATE "posts" SET  | [] | [] false
+54 Postgres OK UPDATE "posts" SET  | [] | [] false
+55 Sqlite OK UPDATE "a"."b.c" SET  WHERE "t"."c""d" RETURNING "c""d", "id" | [] | [] false
+55 Postgres OK UPDATE "a"."b.c" SET  WHERE "t"."c""d" RETURNING "c""d", "id" | [] | [] false
+56 Sqlite OK UPDATE "a"."b.c" SET "id" = LOWER((CASE WHEN (TRUE) THEN "posts"."c""d" IS NULL ELSE "s"."t"."c""d" + "__k21" END)) NOT LIKE LOWER("t"."title") ESCAPE ?, "c""d" = (? NOT LIKE (instr("users"."c""d", ?) > ?)) IS NOT NULL, "title" = (substr(? OVER (PARTITION BY (COUNT(*)), ? GROUPS BETWEEN 2 PRECEDING AND UNBOUNDED FOLLOWING), ? - length(?)) = ?) IS NOT NULL | [Text("\""), I64(6), Text("it's"), I32(0), I64(3), Bool(false), I32(0), Text("ü🦀"), Text("ü🦀")] | [] false
+56 Postgres OK UPDATE "a"."b.c" SET "id" = (CASE WHEN (TRUE) THEN "posts"."c""d" IS NULL ELSE "s"."t"."c""d" + "__k21" END) NOT ILIKE "t"."title" ESCAPE $1, "c""d" = ($2 NOT LIKE (strpos("users"."c""d", $3) > $4)) IS NOT NULL, "title" = (right($5 OVER (PARTITION BY (COUNT(*)), $6 GROUPS BETWEEN 2 PRECEDING AND UNBOUNDED FOLLOWING), length($7)) = $8) IS NOT NULL | [Text("\""), I64(6), Text("it's"), I32(0), I64(3), Bool(false), Text("ü🦀"), Text("ü🦀")] | [] false
+57 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+57 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+58 Sqlite OK UPDATE "we""ird" SET "id" = (substr("__k103" FILTER (WHERE ?), ?, length(?)) = ?) BETWEEN (NOT CAST(? AS DOUBLE PRECISION)) AND ((CASE WHEN ("posts"."c""d") THEN "t"."c""d" ELSE ? END) NOT IN (?, "we""ird" IS NULL, ? <> ?)), "n" = substr(? LIKE "a"."b.c"."id" ESCAPE ?, ? - length(?)) = ?, "n" = ? RETURNING "id" | [I64(7), I32(1), Text("ü🦀"), Text("ü🦀"), I64(5), I64(0), I64(9), Null(Text), Null(Text), Bytes([1, 2, 3]), Text("!"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
+58 Postgres OK UPDATE "we""ird" SET "id" = (left("__k103" FILTER (WHERE $1), length($2)) = $3) BETWEEN (NOT CAST($4 AS DOUBLE PRECISION)) AND ((CASE WHEN ("posts"."c""d") THEN "t"."c""d" ELSE $5 END) NOT IN ($6, "we""ird" IS NULL, $7 <> $8)), "n" = right($9 LIKE "a"."b.c"."id" ESCAPE $10, length($11)) = $12, "n" = $13 RETURNING "id" | [I64(7), Text("ü🦀"), Text("ü🦀"), I64(5), I64(0), I64(9), Null(Text), Null(Text), Bytes([1, 2, 3]), Text("!"), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
+59 Sqlite OK UPDATE "posts" SET  WHERE (("total" & "we""ird"."id") IS NULL) = (instr(instr(?, ?) > ?, ?) > ?) RETURNING "c""d" | [I64(6), Text("a"), I32(0), Text("50%_"), I32(0)] | [] false
+59 Postgres OK UPDATE "posts" SET  WHERE (("total" & "we""ird"."id") IS NULL) = (strpos(strpos($1, $2) > $3, $4) > $5) RETURNING "c""d" | [I64(6), Text("a"), I32(0), Text("50%_"), I32(0)] | [] false
+60 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+60 Postgres OK UPDATE "s"."t" SET "title" = ((CASE (*) WHEN "users"."n" THEN "we""ird"."title" WHEN $1 THEN "posts"."c""d" ELSE CAST($2 AS boolean[]) END) NOT LIKE ("__k0" IS NOT NULL)) BETWEEN (TRUE) AND CAST("s"."t"."title" AS DOUBLE PRECISION) RETURNING "c""d", "c""d" | [I64(1), Null(Text)] | [] false
+61 Sqlite OK UPDATE "we""ird" SET  WHERE * RETURNING "title", "c""d" | [] | [] false
+61 Postgres OK UPDATE "we""ird" SET  WHERE * RETURNING "title", "c""d" | [] | [] false
+62 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+62 Postgres OK UPDATE "s"."t" SET "title" = (("s"."t"."id" @> $1) <= ("we""ird"."c""d" FILTER (WHERE $2))) >> ((*) IS NOT NULL) RETURNING "title" | [F64(-2.25), I64(8)] | [] false
+63 Sqlite OK UPDATE "posts" SET  WHERE ABS(substr(CASE "posts"."n" WHEN "posts"."c""d" THEN ? END, ? - length(?)) = ?) RETURNING "id", "title" | [I64(5), I32(0), Text("50%_"), Text("50%_")] | [] false
+63 Postgres OK UPDATE "posts" SET  WHERE ABS(right(CASE "posts"."n" WHEN "posts"."c""d" THEN $1 END, length($2)) = $3) RETURNING "id", "title" | [I64(5), Text("50%_"), Text("50%_")] | [] false
+64 Sqlite OK UPDATE "posts" SET "c""d" = (instr(COUNT(*), ?) > ?) & ((COUNT(*)) IS NULL) WHERE LOWER("t"."n") LIKE LOWER(substr(((FALSE) | ?) - ((FALSE) & ?), ?, length(?)) = ?) ESCAPE ? | [Text("50%_"), I32(0), I64(1), I64(1), I32(1), Text("it's"), Text("it's"), Text("!")] | [] false
+64 Postgres OK UPDATE "posts" SET "c""d" = (strpos(COUNT(*), $1) > $2) & ((COUNT(*)) IS NULL) WHERE "t"."n" ILIKE (left((FALSE) # $3, length($4)) = $5) ESCAPE $6 | [Text("50%_"), I32(0), I64(1), Text("it's"), Text("it's"), Text("!")] | [] false
+65 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+65 Postgres OK UPDATE "t" SET "title" = FALSE, "id" = CASE ((right($1, length($2)) = $3) LIKE "posts"."n" ESCAPE $4) WHEN (CASE (* OVER (PARTITION BY "users"."c""d")) WHEN ("a"."b.c"."n" NOT ILIKE "we""ird"."n") THEN (right(FALSE, length($5)) = $6) WHEN $7 THEN ((TRUE) + "s"."t"."c""d") ELSE CAST("posts"."c""d" AS BIGINT) END) THEN (($8 # (COUNT(*))) & ("a"."b.c"."title" OR (*))) WHEN CAST($9 AS text[]) THEN ($10 IS NOT NULL) END RETURNING "title" | [Json(Object {"a": Array [Number(1), Number(2)]}), Text("it's"), Text("it's"), Text("\\"), Text("a"), Text("a"), I64(-2195546556451871881), F32(NaN), Text("{\"a\\\"b\\\\c\",\"d\"}"), NaiveDateTime(1996-07-17T12:32:28.000000005)] | [] false
+66 Sqlite OK UPDATE "t" SET  WHERE substr(? FILTER (WHERE DENSE_RANK()), ? - length(?)) = ? RETURNING "id", "c""d" | [I64(0), I32(0), Text("ü🦀"), Text("ü🦀")] | [] false
+66 Postgres OK UPDATE "t" SET  WHERE right($1 FILTER (WHERE DENSE_RANK()), length($2)) = $3 RETURNING "id", "c""d" | [I64(0), Text("ü🦀"), Text("ü🦀")] | [] false
+67 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+67 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+68 Sqlite OK UPDATE "a"."b.c" SET "title" = ~(TRUE OVER (PARTITION BY (TRUE))) WHERE SUM(COUNT(*)) - (("we""ird"."title" <> "t"."c""d") || ("posts"."title" > "we""ird"."n")) RETURNING "title", "title" | [] | [] false
+68 Postgres OK UPDATE "a"."b.c" SET "title" = ~(TRUE OVER (PARTITION BY (TRUE))) WHERE SUM(COUNT(*)) - (("we""ird"."title" <> "t"."c""d") || ("posts"."title" > "we""ird"."n")) RETURNING "title", "title" | [] | [] false
 69 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-69 Postgres OK UPDATE "we""ird" SET "c""d" = ("a"."b.c"."n" BETWEEN ((COUNT(*)) BETWEEN "we""ird"."c""d" AND $1) AND (~"posts"."title")) NOT ILIKE (TRUE OVER (ORDER BY (CAST($2 AS integer[]) IS NULL) ASC, (NOT $3) ASC)), "id" = SUM(COUNT(*)) | [NaiveDateTime(1990-07-24T18:43:06.000000005), Text("{1,2}"), Text("")] | [] false
-70 Sqlite OK UPDATE "t" SET "c""d" = ? LIKE "a"."b.c"."id" FILTER (WHERE ?), "n" = LOWER(TRUE) LIKE LOWER((CASE "we""ird"."title" WHEN "posts"."n" THEN "a"."b.c"."n" WHEN "a"."b.c"."title" THEN "t"."id" END) BETWEEN "posts"."n" AND "we""ird"."n") ESCAPE ?, "c""d" = ? RETURNING "title" | [I64(6), I64(7139419165395477721), Text("\""), Text("")] | [] false
-70 Postgres OK UPDATE "t" SET "c""d" = $1 LIKE "a"."b.c"."id" FILTER (WHERE $2), "n" = (TRUE) ILIKE ((CASE "we""ird"."title" WHEN "posts"."n" THEN "a"."b.c"."n" WHEN "a"."b.c"."title" THEN "t"."id" END) BETWEEN "posts"."n" AND "we""ird"."n") ESCAPE $3, "c""d" = $4 RETURNING "title" | [I64(6), I64(7139419165395477721), Text("\""), Text("")] | [] false
-71 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-71 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-72 Sqlite OK UPDATE "t" SET  WHERE (NOT "t"."n") BETWEEN (((TRUE) AND (TRUE)) IS NOT NULL) AND ? RETURNING "title" | [I16(9969)] | [] false
-72 Postgres OK UPDATE "t" SET  WHERE (NOT "t"."n") BETWEEN (((TRUE) AND (TRUE)) IS NOT NULL) AND $1 RETURNING "title" | [I16(9969)] | [] false
-73 Sqlite OK UPDATE "t" SET  WHERE FALSE RETURNING "id" | [] | [] false
-73 Postgres OK UPDATE "t" SET  WHERE FALSE RETURNING "id" | [] | [] false
-74 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-74 Postgres OK UPDATE "a"."b.c" SET "n" = (COUNT(*) FILTER (WHERE "posts"."id" = ANY(FALSE))) @> (("users"."n" = "t"."c""d") = $1 >> "users"."c""d") RETURNING "id", "n" | [I32(1850656359)] | [] false
-75 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-75 Postgres OK UPDATE "we""ird" SET "title" = ($1 IS NULL) ILIKE (TRUE) WHERE "s"."t"."id" @> ("s"."t"."c""d" LIKE "users"."n" ESCAPE $2) FILTER (WHERE NOT ((1 = 1))) | [Bytes([1, 2, 3]), Text("!")] | [] false
-76 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+69 Postgres OK UPDATE "users" SET "id" = left((NOT "a"."b.c"."id") # (left(CAST($1 AS text[]), length($2)) = $3), length($4)) = $5, "title" = CASE (("a"."b.c"."n" OVER ()) # (NOT $6)) WHEN ROW_NUMBER() THEN (strpos("t"."n", $7) > $8) ELSE ($9 BETWEEN $10 AND ("we""ird" IS NULL)) END WHERE $11 | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("a"), Text("a"), Text("50%_"), Text("50%_"), I64(5), Text("it's"), I32(0), Decimal(-190.44), I64(-1110782001561400976), Null(Integer)] | [] false
+70 Sqlite OK UPDATE "t" SET  WHERE ? RETURNING "id" | [Timestamp(1989-12-26T08:21:41Z)] | [] false
+70 Postgres OK UPDATE "t" SET  WHERE $1 RETURNING "id" | [Timestamp(1989-12-26T08:21:41Z)] | [] false
+71 Sqlite OK UPDATE "posts" SET "c""d" = ~((NOT (COUNT(*))) || CAST("posts"."id" AS INTEGER)) WHERE (substr(? BETWEEN "a"."b.c"."title" AND ?, ? - length(?)) = ?) * (TRUE) RETURNING "id" | [I64(3), NaiveDateTime(1997-05-28T06:11:24.000000005), I32(0), Text("a"), Text("a")] | [] false
+71 Postgres OK UPDATE "posts" SET "c""d" = ~((NOT (COUNT(*))) || CAST("posts"."id" AS INTEGER)) WHERE (right($1 BETWEEN "a"."b.c"."title" AND $2, length($3)) = $4) * (TRUE) RETURNING "id" | [I64(3), NaiveDateTime(1997-05-28T06:11:24.000000005), Text("a"), Text("a")] | [] false
+72 Sqlite OK UPDATE "we""ird" SET "n" = "users"."c""d", "c""d" = ~(NOT "total" IN (?, "t"."id")) RETURNING "c""d", "c""d" | [Date(2020-02-29)] | [] false
+72 Postgres OK UPDATE "we""ird" SET "n" = "users"."c""d", "c""d" = ~(NOT "total" IN ($1, "t"."id")) RETURNING "c""d", "c""d" | [Date(2020-02-29)] | [] false
+73 Sqlite ERR configuration Configuration("nope")
+73 Postgres ERR configuration Configuration("nope")
+74 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+74 Postgres OK UPDATE "s"."t" SET "title" = (("we""ird"."title" <> (COUNT(*))) > $1) BETWEEN (TRUE) AND ("posts"."n" <> (COUNT(*))), "id" = (CASE COUNT(DISTINCT "users"."c""d") WHEN ((*) IS DISTINCT FROM "posts"."c""d") THEN ("t"."n" FILTER (WHERE "t"."n")) END) LIKE (("users"."title" # "t"."title") NOT ILIKE COALESCE($2)), "id" = (CASE "__k63" WHEN CAST($3 AS boolean[]) THEN $4 WHEN "posts"."id" THEN CAST($5 AS boolean[]) ELSE $6 END) OR (NOT $7 + $8) WHERE CAST("users"."title" AS BIGINT) | [Time(06:05:06), I32(174964073), Text("{}"), Timestamp(2012-09-03T16:36:57Z), Text("{}"), Uuid(00000000-0000-0000-d156-e6bf83eab750), I64(2), NaiveDateTime(1996-01-23T17:49:13.000000005)] | [] false
+75 Sqlite ERR configuration Configuration("function called without an argument")
+75 Postgres ERR configuration Configuration("function called without an argument")
+76 Sqlite ERR configuration Configuration("function called without an argument")
 76 Postgres ERR configuration Configuration("function called without an argument")
-77 Sqlite ERR configuration Configuration("function called without an argument")
-77 Postgres ERR configuration Configuration("function called without an argument")
-78 Sqlite ERR configuration Configuration("function called without an argument")
-78 Postgres ERR configuration Configuration("function called without an argument")
-79 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-79 Postgres OK UPDATE "we""ird" SET "n" = left(NOT $1, length($2)) = $3 AND CAST($4 AS integer[]) WHERE SUM((TRUE) IS NOT DISTINCT FROM (COUNT(*))) OR ($5 BETWEEN $6 AND "posts"."title") < CAST($7 AS boolean[]) RETURNING "c""d" | [Time(21:05:06), Text("a"), Text("a"), Null(Text), Text("a"), Uuid(00000000-0000-0000-bbbf-860dc1c54c4f), Text("{}")] | [] false
-80 Sqlite OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = MIN("s"."t"."n") WHERE substr(substr("s"."t"."n", ? - length(?)) = ?, ?, length(?)) = ? | [I32(0), Text("ü🦀"), Text("ü🦀"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
-80 Postgres OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = MIN("s"."t"."n") WHERE left(right("s"."t"."n", length($1)) = $2, length($3)) = $4 | [Text("ü🦀"), Text("ü🦀"), Text("ü🦀"), Text("ü🦀")] | [] false
-81 Sqlite OK UPDATE "posts" SET  WHERE substr((? = (FALSE)) LIKE ("we""ird"."id" BETWEEN (*) AND ?), ?, length(?)) = ? RETURNING "title" | [Null(Integer), Text(""), I32(1), Text("a"), Text("a")] | [] false
-81 Postgres OK UPDATE "posts" SET  WHERE left(($1 = (FALSE)) LIKE ("we""ird"."id" BETWEEN (*) AND $2), length($3)) = $4 RETURNING "title" | [Null(Integer), Text(""), Text("a"), Text("a")] | [] false
-82 Sqlite OK UPDATE "posts" SET "id" = TRUE WHERE NOT ((FALSE) NOT LIKE "posts"."id") < (COUNT(*)) RETURNING "id" | [] | [] false
-82 Postgres OK UPDATE "posts" SET "id" = TRUE WHERE NOT ((FALSE) NOT LIKE "posts"."id") < (COUNT(*)) RETURNING "id" | [] | [] false
-83 Sqlite OK UPDATE "we""ird" SET "title" = (TRUE) << (CASE WHEN ("__k88") THEN ? ELSE "a"."b.c"."id" END) OVER (PARTITION BY (~"a"."b.c"."n")) WHERE TRUE | [Text("")] | [] false
-83 Postgres OK UPDATE "we""ird" SET "title" = (TRUE) << (CASE WHEN ("__k88") THEN $1 ELSE "a"."b.c"."id" END) OVER (PARTITION BY (~"a"."b.c"."n")) WHERE TRUE | [Text("")] | [] false
-84 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-84 Postgres OK UPDATE "users" SET "c""d" = CAST((CAST($1 AS integer[]) IS NULL OVER (PARTITION BY ("t"."title" @> $2) ORDER BY "total" DESC)) AS BIGINT), "id" = $3, "id" = ($4 * ($5 # "a"."b.c"."id")) - $6 WHERE ((COUNT(*)) IS NULL) * ($7 IS NULL) LIKE (NOT ($8 IS NOT DISTINCT FROM "a"."b.c"."n")) | [Text("{1,2}"), F32(1.5), Timestamp(1975-06-21T02:15:48Z), I64(6), I64(9), F64(NaN), Decimal(60.88), I64(7)] | [] false
-85 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-85 Postgres OK UPDATE "s"."t" SET "title" = COUNT((1 = 1)) WHERE ~(("t"."title" < (TRUE)) LIKE (NOT CAST($1 AS text[])) ESCAPE $2) | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("\"")] | [] false
-86 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-86 Postgres OK UPDATE "t" SET "title" = ($1 IS NOT NULL OVER (PARTITION BY ("s"."t"."title" IS DISTINCT FROM $2), ($3 IS NOT DISTINCT FROM (FALSE)) ORDER BY $4 ASC)) = ANY((CAST($5 AS boolean[]) >= "a"."b.c"."title") BETWEEN ($6 <> $7) AND ($8 ILIKE "posts"."c""d" ESCAPE $9)), "id" = $10, "c""d" = COALESCE("s"."t"."n", $11) / (COUNT(*)) | [Bytes([1, 2, 3]), Null(Integer), Null(Text), Bytes([1, 2, 3]), Text("{}"), Text("a"), I64(8), F32(1.5), Text("\\"), I16(9225), Text("a")] | [] false
-87 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-87 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
-88 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
-88 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-89 Sqlite ERR configuration Configuration("function called without an argument")
-89 Postgres ERR configuration Configuration("function called without an argument")
-90 Sqlite OK UPDATE "we""ird" SET "n" = (("users"."title" IS NULL) >> ((*) <> (COUNT(*)))) << (((TRUE) BETWEEN "__k96" AND "users"."c""d") >= ?), "title" = "t"."id" WHERE CAST((? > (LOWER(?) LIKE LOWER("s"."t"."title"))) AS INTEGER) RETURNING "c""d", "n" | [Date(2020-02-29), I64(3), NaiveDateTime(2001-05-18T14:49:43.000000005)] | [] false
-90 Postgres OK UPDATE "we""ird" SET "n" = (("users"."title" IS NULL) >> ((*) <> (COUNT(*)))) << (((TRUE) BETWEEN "__k96" AND "users"."c""d") >= $1), "title" = "t"."id" WHERE CAST(($2 > ($3 ILIKE "s"."t"."title")) AS INTEGER) RETURNING "c""d", "n" | [Date(2020-02-29), I64(3), NaiveDateTime(2001-05-18T14:49:43.000000005)] | [] false
-91 Sqlite OK UPDATE "we""ird" SET "n" = substr((*) NOT LIKE "t"."title", ?, length(?)) = ? OVER (PARTITION BY (substr(?, ? - length(?)) = ?), (("we""ird"."n" FILTER (WHERE "__k105")) || (? <> "t"."c""d")) ORDER BY (? BETWEEN (LOWER(?) LIKE LOWER(?)) AND CAST(? AS INTEGER)) ASC NULLS FIRST) RETURNING "title" | [I32(1), Text("it's"), Text("it's"), I64(5), I32(0), Text("a"), Text("a"), Date(2020-02-29), Text("ü🦀"), I16(10800), Date(2020-02-29), Null(Integer)] | [] false
-91 Postgres OK UPDATE "we""ird" SET "n" = left((*) NOT LIKE "t"."title", length($1)) = $2 OVER (PARTITION BY (right($3, length($4)) = $5), (("we""ird"."n" FILTER (WHERE "__k105")) || ($6 <> "t"."c""d")) ORDER BY ($7 BETWEEN ($8 ILIKE $9) AND CAST($10 AS INTEGER)) ASC NULLS FIRST) RETURNING "title" | [Text("it's"), Text("it's"), I64(5), Text("a"), Text("a"), Date(2020-02-29), Text("ü🦀"), I16(10800), Date(2020-02-29), Null(Integer)] | [] false
-92 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-92 Postgres OK UPDATE "s"."t" SET "c""d" = COUNT(DISTINCT "we""ird"."n" ILIKE ($1 <> CAST($2 AS boolean[]))), "n" = (CAST($3 AS TEXT) # ($4 = (*))) = ANY(TRUE) WHERE CAST((TRUE) AS DOUBLE PRECISION) || (($5 && "s"."t"."title") IS NULL) | [Bool(true), Text("{}"), I64(1), I64(9), F64(-2.25)] | [] false
-93 Sqlite OK UPDATE "we""ird" SET "id" = ?, "title" = CAST((~"we""ird"."c""d") AS BIGINT) BETWEEN ? AND (COUNT(*)) RETURNING "c""d", "n" | [Bytes([1, 2, 3]), I64(-2373949523850456527)] | [] false
-93 Postgres OK UPDATE "we""ird" SET "id" = $1, "title" = CAST((~"we""ird"."c""d") AS BIGINT) BETWEEN $2 AND (COUNT(*)) RETURNING "c""d", "n" | [Bytes([1, 2, 3]), I64(-2373949523850456527)] | [] false
-94 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-94 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-95 Sqlite OK UPDATE "a"."b.c" SET "title" = ~(? BETWEEN (substr("__k98", ?, length(?)) = ?) AND ?), "n" = substr((~"a"."b.c"."id") | (NOT ?), ? - length(?)) = ?, "n" = LEAD("s"."t"."title" IS NOT NULL) IN ("t"."n" <= "a"."b.c"."title", RANK(), "__k5" LIKE ((TRUE) IS NOT NULL) ESCAPE ?) WHERE TRUE RETURNING "n" | [F64(-2.25), I32(1), Text("ü🦀"), Text("ü🦀"), Timestamp(2023-12-09T07:12:16Z), Bool(false), I32(0), Text("a"), Text("a"), Text("\"")] | [] false
-95 Postgres OK UPDATE "a"."b.c" SET "title" = ~($1 BETWEEN (left("__k98", length($2)) = $3) AND $4), "n" = right((~"a"."b.c"."id") | (NOT $5), length($6)) = $7, "n" = LEAD("s"."t"."title" IS NOT NULL) IN ("t"."n" <= "a"."b.c"."title", RANK(), "__k5" LIKE ((TRUE) IS NOT NULL) ESCAPE $8) WHERE TRUE RETURNING "n" | [F64(-2.25), Text("ü🦀"), Text("ü🦀"), Timestamp(2023-12-09T07:12:16Z), Bool(false), Text("a"), Text("a"), Text("\"")] | [] false
-96 Sqlite OK UPDATE "s"."t" SET "id" = CAST(("posts"."c""d" & (*)) AS TEXT) < ? WHERE LOWER((NOT ?) IS NULL) NOT LIKE LOWER(NOT "users"."title") ESCAPE ? RETURNING "id" | [I64(5), Text(""), Text("\"")] | [] false
-96 Postgres OK UPDATE "s"."t" SET "id" = CAST(("posts"."c""d" & (*)) AS TEXT) < $1 WHERE ((NOT $2) IS NULL) NOT ILIKE (NOT "users"."title") ESCAPE $3 RETURNING "id" | [I64(5), Text(""), Text("\"")] | [] false
-97 Sqlite OK UPDATE "s"."t" SET "n" = "posts"."c""d", "n" = CAST("users"."title" AS DOUBLE PRECISION) FILTER (WHERE "users"."n" = ? - (FALSE)) WHERE ? RETURNING "n" | [Text("50%_"), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
-97 Postgres OK UPDATE "s"."t" SET "n" = "posts"."c""d", "n" = CAST("users"."title" AS DOUBLE PRECISION) FILTER (WHERE "users"."n" = $1 - (FALSE)) WHERE $2 RETURNING "n" | [Text("50%_"), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+77 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+77 Postgres OK UPDATE "we""ird" SET "n" = left(NOT $1, length($2)) = $3 AND CAST($4 AS integer[]) WHERE SUM((TRUE) IS NOT DISTINCT FROM (COUNT(*))) OR ($5 BETWEEN $6 AND "posts"."title") < CAST($7 AS boolean[]) RETURNING "c""d" | [Time(21:05:06), Text("a"), Text("a"), Null(Text), Text("a"), Uuid(00000000-0000-0000-bbbf-860dc1c54c4f), Text("{}")] | [] false
+78 Sqlite OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = MIN("s"."t"."n") WHERE substr(substr("s"."t"."n", ? - length(?)) = ?, ?, length(?)) = ? | [I32(0), Text("ü🦀"), Text("ü🦀"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
+78 Postgres OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = MIN("s"."t"."n") WHERE left(right("s"."t"."n", length($1)) = $2, length($3)) = $4 | [Text("ü🦀"), Text("ü🦀"), Text("ü🦀"), Text("ü🦀")] | [] false
+79 Sqlite OK UPDATE "posts" SET  WHERE substr((? = (FALSE)) LIKE ("we""ird"."id" BETWEEN (*) AND ?), ?, length(?)) = ? RETURNING "title" | [Null(Integer), Text(""), I32(1), Text("a"), Text("a")] | [] false
+79 Postgres OK UPDATE "posts" SET  WHERE left(($1 = (FALSE)) LIKE ("we""ird"."id" BETWEEN (*) AND $2), length($3)) = $4 RETURNING "title" | [Null(Integer), Text(""), Text("a"), Text("a")] | [] false
+80 Sqlite OK UPDATE "posts" SET "id" = TRUE WHERE NOT ((FALSE) NOT LIKE "posts"."id") < (COUNT(*)) RETURNING "id" | [] | [] false
+80 Postgres OK UPDATE "posts" SET "id" = TRUE WHERE NOT ((FALSE) NOT LIKE "posts"."id") < (COUNT(*)) RETURNING "id" | [] | [] false
+81 Sqlite OK UPDATE "we""ird" SET "title" = (TRUE) << (CASE WHEN ("__k88") THEN ? ELSE "a"."b.c"."id" END) OVER (PARTITION BY (~"a"."b.c"."n")) WHERE TRUE | [Text("")] | [] false
+81 Postgres OK UPDATE "we""ird" SET "title" = (TRUE) << (CASE WHEN ("__k88") THEN $1 ELSE "a"."b.c"."id" END) OVER (PARTITION BY (~"a"."b.c"."n")) WHERE TRUE | [Text("")] | [] false
+82 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+82 Postgres OK UPDATE "users" SET "c""d" = CAST((CAST($1 AS integer[]) IS NULL OVER (PARTITION BY ("t"."title" @> $2) ORDER BY "total" DESC)) AS BIGINT), "id" = $3, "id" = ($4 * ($5 # "a"."b.c"."id")) - $6 WHERE ((COUNT(*)) IS NULL) * ($7 IS NULL) LIKE (NOT ($8 IS NOT DISTINCT FROM "a"."b.c"."n")) | [Text("{1,2}"), F32(1.5), Timestamp(1975-06-21T02:15:48Z), I64(6), I64(9), F64(NaN), Decimal(60.88), I64(7)] | [] false
+83 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+83 Postgres OK UPDATE "s"."t" SET "title" = COUNT((1 = 1)) WHERE ~(("t"."title" < (TRUE)) LIKE (NOT CAST($1 AS text[])) ESCAPE $2) | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("\"")] | [] false
+84 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+84 Postgres OK UPDATE "t" SET "title" = ($1 IS NOT NULL OVER (PARTITION BY ("s"."t"."title" IS DISTINCT FROM $2), ($3 IS NOT DISTINCT FROM (FALSE)) ORDER BY $4 ASC)) = ANY((CAST($5 AS boolean[]) >= "a"."b.c"."title") BETWEEN ($6 <> $7) AND ($8 ILIKE "posts"."c""d" ESCAPE $9)), "id" = $10, "c""d" = COALESCE("s"."t"."n", $11) / (COUNT(*)) | [Bytes([1, 2, 3]), Null(Integer), Null(Text), Bytes([1, 2, 3]), Text("{}"), Text("a"), I64(8), F32(1.5), Text("\\"), I16(9225), Text("a")] | [] false
+85 Sqlite ERR configuration Configuration("function called without an argument")
+85 Postgres ERR configuration Configuration("function called without an argument")
+86 Sqlite OK UPDATE "t" SET  WHERE ((COUNT(*)) IS NOT NULL) NOT LIKE ("posts"."n" IN (?, ?)) ESCAPE ? RETURNING "title" | [F32(1.5), I64(7), Text("\"")] | [] false
+86 Postgres OK UPDATE "t" SET  WHERE ((COUNT(*)) IS NOT NULL) NOT LIKE ("posts"."n" IN ($1, $2)) ESCAPE $3 RETURNING "title" | [F32(1.5), I64(7), Text("\"")] | [] false
+87 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+87 Postgres ERR configuration Configuration("function called without an argument")
+88 Sqlite OK UPDATE "we""ird" SET "title" = CASE ((TRUE) BETWEEN "__k96" AND "users"."c""d") WHEN ? THEN ("t"."id" BETWEEN ? AND ?) WHEN (instr(?, ?) > ?) THEN ("s"."t"."title" NOT LIKE ?) ELSE ((FALSE) <= ?) END FILTER (WHERE (TRUE) IS NOT NULL) | [Date(2020-02-29), Bool(false), Json(Object {"a": Array [Number(1), Number(2)]}), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), I32(0), Uuid(00000000-0000-0000-861c-58a5be9d7fd9), Decimal(-85.48)] | [] false
+88 Postgres OK UPDATE "we""ird" SET "title" = CASE ((TRUE) BETWEEN "__k96" AND "users"."c""d") WHEN $1 THEN ("t"."id" BETWEEN $2 AND $3) WHEN (strpos($4, $5) > $6) THEN ("s"."t"."title" NOT LIKE $7) ELSE ((FALSE) <= $8) END FILTER (WHERE (TRUE) IS NOT NULL) | [Date(2020-02-29), Bool(false), Json(Object {"a": Array [Number(1), Number(2)]}), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), I32(0), Uuid(00000000-0000-0000-861c-58a5be9d7fd9), Decimal(-85.48)] | [] false
+89 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+89 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+90 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+90 Postgres OK UPDATE "t" SET "title" = ("a"."b.c"."c""d" LIKE "we""ird"."title" AND "we""ird"."n" NOT LIKE "t"."id" ESCAPE $1) OR ((TRUE) <= $2 FILTER (WHERE left("t"."title", length($3)) = $4)), "n" = AVG(DISTINCT (TRUE) IN ("t"."id")) | [Text("!"), Decimal(-292.50), Text("ü🦀"), Text("ü🦀")] | [] false
+91 Sqlite ERR configuration Configuration("function called without an argument")
+91 Postgres ERR configuration Configuration("function called without an argument")
+92 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+92 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+93 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+93 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+94 Sqlite OK UPDATE "we""ird" SET  WHERE "posts"."id" | [] | [] false
+94 Postgres OK UPDATE "we""ird" SET  WHERE "posts"."id" | [] | [] false
+95 Sqlite OK UPDATE "a"."b.c" SET  | [] | [] false
+95 Postgres OK UPDATE "a"."b.c" SET  | [] | [] false
+96 Sqlite OK UPDATE "users" SET "n" = (("s"."t"."title" AND ?) IS NOT ("posts"."c""d" & (*))) < ?, "n" = LOWER((NOT ?) IS NULL) NOT LIKE LOWER(NOT "users"."title") ESCAPE ?, "title" = substr("posts"."c""d" <= ("we""ird"."c""d" FILTER (WHERE FALSE)), ? - length(?)) = ? WHERE (LOWER(FALSE) NOT LIKE LOWER(LOWER(?) LIKE LOWER("__k17") ESCAPE ?) ESCAPE ?) <> LOWER(NOT (TRUE)) | [Time(05:05:06), I64(5), Text(""), Text("\""), I32(0), Text("it's"), Text("it's"), I64(-7347999928975040480), Text("\\"), Text("\"")] | [] false
+96 Postgres OK UPDATE "users" SET "n" = (("s"."t"."title" AND $1) IS DISTINCT FROM ("posts"."c""d" & (*))) < $2, "n" = ((NOT $3) IS NULL) NOT ILIKE (NOT "users"."title") ESCAPE $4, "title" = right("posts"."c""d" <= ("we""ird"."c""d" FILTER (WHERE FALSE)), length($5)) = $6 WHERE ((FALSE) NOT ILIKE ($7 ILIKE "__k17" ESCAPE $8) ESCAPE $9) <> LOWER(NOT (TRUE)) | [Time(05:05:06), I64(5), Text(""), Text("\""), Text("it's"), Text("it's"), I64(-7347999928975040480), Text("\\"), Text("\"")] | [] false
+97 Sqlite OK UPDATE "a"."b.c" SET  WHERE "we""ird"."c""d" RETURNING "title" | [] | [] false
+97 Postgres OK UPDATE "a"."b.c" SET  WHERE "we""ird"."c""d" RETURNING "title" | [] | [] false
 98 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-98 Postgres OK UPDATE "t" SET "c""d" = (NOT "a"."b.c"."id" IS NOT NULL) IS NULL, "id" = "we""ird"."c""d" NOT LIKE CAST($1 AS integer[]) FILTER (WHERE $2 - (*)) WHERE NOT ($3 FILTER (WHERE FALSE)) >> ((1 = 0)) RETURNING "title", "id" | [Text("{1,2}"), Text("a"), I64(8)] | [] false
-99 Sqlite OK UPDATE "posts" SET "title" = FALSE, "c""d" = "a"."b.c"."n", "n" = TRUE WHERE ((FALSE) NOT IN (?, "s"."t"."title", ?)) + (~(substr("t"."c""d", ? - length(?)) = ?)) | [Null(Text), I16(-17287), I32(0), Text("a"), Text("a")] | [] false
-99 Postgres OK UPDATE "posts" SET "title" = FALSE, "c""d" = "a"."b.c"."n", "n" = TRUE WHERE ((FALSE) NOT IN ($1, "s"."t"."title", $2)) + (~(right("t"."c""d", length($3)) = $4)) | [Null(Text), I16(-17287), Text("a"), Text("a")] | [] false
+98 Postgres OK UPDATE "we""ird" SET "title" = ~(CAST($1 AS integer[]) IS NULL FILTER (WHERE (CASE WHEN ($2) THEN $3 ELSE "a"."b.c"."n" END))), "id" = (right(CAST("we""ird"."c""d" AS BIGINT), length($4)) = $5) IS NULL, "id" = ("t"."n" | ("__k65" LIKE "we""ird"."c""d" ESCAPE $6)) IS DISTINCT FROM ("posts"."title" && CAST($7 AS DOUBLE PRECISION)) WHERE SUM(TRUE) | [Text("{1,2}"), Text(""), I64(8), Text("a"), Text("a"), Text("\\"), I64(5)] | [] false
+99 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+99 Postgres OK UPDATE "users" SET "id" = ~(right($1, length($2)) = $3), "title" = ($4 IS NOT NULL) @> ((strpos("posts"."title", $5) > $6) IS NULL) WHERE strpos(~"a"."b.c"."c""d", $7) > $8 AND $9 RETURNING "title" | [I64(3563195908846459383), Text("50%_"), Text("50%_"), I64(5), Text("50%_"), I32(0), Text("ü🦀"), I32(0), I64(2)] | [] false

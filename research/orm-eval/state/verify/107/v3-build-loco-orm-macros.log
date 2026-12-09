@@ -1,0 +1,4 @@
+   Compiling syn v2.0.119
+error: failed to build archive at `/home/user/wt96/target/debug/deps/libsyn-a1fb804d7886d44e.rlib`: No space left on device (os error 28)
+
+error: could not compile `syn` (lib) due to 1 previous error
