@@ -1896,3 +1896,4 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
+| D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |

@@ -227,16 +227,27 @@ impl TxOptions {
         dialect: Dialect,
         default: Option<Isolation>,
         lazy: bool,
+        shared_cache: bool,
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
         match dialect {
             Dialect::Sqlite => {
-                if isolation.is_some() {
-                    return Err(Error::TransactionIsolation(
-                        "SQLite transactions are serializable; an isolation level cannot be set",
-                    ));
-                }
+                let read_uncommitted = match isolation {
+                    None => false,
+                    Some(Isolation::ReadUncommitted) if shared_cache => true,
+                    Some(Isolation::ReadUncommitted) => {
+                        return Err(Error::TransactionIsolation(
+                            "SQLite runs read uncommitted only in shared-cache mode \
+                             (ConnectOptions::shared_cache)",
+                        ));
+                    }
+                    Some(_) => {
+                        return Err(Error::TransactionIsolation(
+                            "SQLite transactions are serializable; only read uncommitted can be set",
+                        ));
+                    }
+                };
                 for (set, feature) in [
                     (self.read_only, "read_only"),
                     (self.deferrable, "deferrable"),
@@ -255,7 +266,8 @@ impl TxOptions {
                     }
                     .to_owned(),
                     setup: Vec::new(),
-                    isolation: None,
+                    isolation: if read_uncommitted { isolation } else { None },
+                    read_uncommitted,
                     lazy,
                 })
             }
@@ -285,6 +297,7 @@ impl TxOptions {
                     sql,
                     setup,
                     isolation,
+                    read_uncommitted: false,
                     lazy,
                 })
             }
@@ -299,5 +312,7 @@ pub(crate) struct BeginPlan {
     /// `SET LOCAL ..`, run right after the `BEGIN`.
     pub setup: Vec<String>,
     pub isolation: Option<Isolation>,
+    /// SQLite: `PRAGMA read_uncommitted = 1` for the life of the transaction.
+    pub read_uncommitted: bool,
     pub lazy: bool,
 }
