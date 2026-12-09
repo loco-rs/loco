@@ -1,5 +1,4 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
 use loco_orm_conformance::ar::assoc::Author;
