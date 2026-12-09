@@ -4,6 +4,7 @@
 
 #[path = "../gen.rs"]
 mod r#gen;
+mod faults;
 mod schema;
 mod steps;
 
@@ -34,6 +35,7 @@ async fn main() {
             drop(db);
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
+        "faults" => faults::run(&url).await,
         "run" => {
             let opts = loco_orm::ConnectOptions::new(url.clone())
                 .max_connections(8)
