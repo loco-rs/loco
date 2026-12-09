@@ -30,6 +30,7 @@ pub enum PgKind {
     TstzRange,
     Hstore,
     HstoreArray,
+    IntervalArray,
     Citext,
     Bits,
     Point,
@@ -67,6 +68,7 @@ impl PgKind {
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
             Self::HstoreArray => "hstore[]",
+            Self::IntervalArray => "interval[]",
             Self::Citext => "citext",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
@@ -128,7 +130,7 @@ impl PgKind {
             | Self::Polygon
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
-            Self::Interval => "interval columns",
+            Self::Interval | Self::IntervalArray => "interval columns",
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
@@ -159,7 +161,7 @@ impl PgKind {
             Self::Polygon => "polygon",
             Self::Circle => "circle",
             Self::Bits => return ty == "bit" || ty == "bit varying",
-            Self::HstoreArray => return ty == "array",
+            Self::HstoreArray | Self::IntervalArray => return ty == "array",
             // Ranges and hstore are extension or non-base types.
             _ => return ty == "user-defined" || ty == self.cast(),
         };
@@ -588,6 +590,109 @@ impl PgInterval {
             self.micros + other.micros,
         )
     }
+    /// The ISO 8601 duration of this interval (`P1Y2M3DT4H5M6.234567S`); zero is `PT0S`.
+    /// Months fold into years and months, days stay days, and the time part is split into
+    /// hours, minutes and (fractional) seconds, as Rails' `ActiveSupport::Duration#iso8601`.
+    #[must_use]
+    pub fn iso8601(self) -> String {
+        let (years, months) = (self.months / 12, self.months % 12);
+        let mut out = String::from("P");
+        for (n, unit) in [(years, 'Y'), (months, 'M'), (self.days, 'D')] {
+            if n != 0 {
+                out.push_str(&format!("{n}{unit}"));
+            }
+        }
+        if self.micros != 0 {
+            let neg = self.micros < 0;
+            let m = self.micros.unsigned_abs();
+            let (h, rem) = (m / 3_600_000_000, m % 3_600_000_000);
+            let (min, rem) = (rem / 60_000_000, rem % 60_000_000);
+            let (sec, frac) = (rem / 1_000_000, rem % 1_000_000);
+            let sign = if neg { "-" } else { "" };
+            out.push('T');
+            if h != 0 {
+                out.push_str(&format!("{sign}{h}H"));
+            }
+            if min != 0 {
+                out.push_str(&format!("{sign}{min}M"));
+            }
+            if sec != 0 || frac != 0 {
+                let f = format!("{frac:06}");
+                let f = f.trim_end_matches('0');
+                if f.is_empty() {
+                    out.push_str(&format!("{sign}{sec}S"));
+                } else {
+                    out.push_str(&format!("{sign}{sec}.{f}S"));
+                }
+            }
+        }
+        if out == "P" {
+            out.push_str("T0S");
+        }
+        out
+    }
+
+    /// Parse an ISO 8601 duration (`P1Y2M3DT4H5M6.5S`); `None` for anything else (Rails casts
+    /// a string that is not one to nil). Weeks count as seven days.
+    #[must_use]
+    pub fn parse_iso8601(text: &str) -> Option<Self> {
+        let rest = text.strip_prefix('P')?;
+        if rest.is_empty() {
+            return None;
+        }
+        let (date, time) = match rest.split_once('T') {
+            Some((d, t)) if !t.is_empty() => (d, t),
+            Some(_) => return None,
+            None => (rest, ""),
+        };
+        let (mut months, mut days, mut micros) = (0i64, 0i64, 0i64);
+        let mut num = String::new();
+        for c in date.chars() {
+            if c.is_ascii_digit() || (c == '-' && num.is_empty()) {
+                num.push(c);
+                continue;
+            }
+            let n: i64 = num.parse().ok()?;
+            num.clear();
+            match c {
+                'Y' => months += n * 12,
+                'M' => months += n,
+                'W' => days += n * 7,
+                'D' => days += n,
+                _ => return None,
+            }
+        }
+        if !num.is_empty() {
+            return None;
+        }
+        for c in time.chars() {
+            if c.is_ascii_digit() || c == '.' || (c == '-' && num.is_empty()) {
+                num.push(c);
+                continue;
+            }
+            let secs: f64 = num.parse().ok()?;
+            num.clear();
+            let unit = match c {
+                'H' => 3_600_000_000.0,
+                'M' => 60_000_000.0,
+                'S' => 1_000_000.0,
+                _ => return None,
+            };
+            #[allow(clippy::cast_possible_truncation)]
+            {
+                micros += (secs * unit).round() as i64;
+            }
+        }
+        if !num.is_empty() {
+            return None;
+        }
+        Some(Self::new(
+            i32::try_from(months).ok()?,
+            i32::try_from(days).ok()?,
+            micros,
+        ))
+    }
+
     /// The microsecond part as a `chrono::Duration`.
     #[must_use]
     pub fn time(self) -> Duration {
@@ -621,6 +726,113 @@ pg_type!(
             micros,
         })
     }
+);
+
+/// A string attribute over an `interval` column (Rails `attribute :legacy_term, :string`).
+///
+/// A write sends the text for PostgreSQL to parse (`"33 years"`, `"1 day 02:00"`, ISO 8601), and
+/// a read gives the interval back as ISO 8601 (`"P33Y"`), as Rails does with `intervalstyle`
+/// set to `iso_8601`. A string PostgreSQL cannot parse is a database error.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct IntervalText(pub String);
+
+impl IntervalText {
+    /// A text value.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+}
+
+pg_type!(
+    IntervalText,
+    PgKind::Interval,
+    "interval",
+    |v| v.0.clone(),
+    |c| {
+        let b = c.take(8)?;
+        let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let days = c.i32()?;
+        let months = c.i32()?;
+        Ok::<_, Error>(IntervalText(
+            PgInterval {
+                months,
+                days,
+                micros,
+            }
+            .iso8601(),
+        ))
+    }
+);
+
+/// An `interval[]` column: a one-dimensional array of intervals, each possibly `NULL`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct IntervalArray(pub Vec<Option<PgInterval>>);
+
+impl IntervalArray {
+    /// An array of non-null intervals.
+    #[must_use]
+    pub fn of(items: impl IntoIterator<Item = PgInterval>) -> Self {
+        Self(items.into_iter().map(Some).collect())
+    }
+}
+
+fn interval_array_text(array: &IntervalArray) -> String {
+    let items: Vec<String> = array
+        .0
+        .iter()
+        .map(|i| match i {
+            Some(v) => format!(
+                "\"{} months {} days {} microseconds\"",
+                v.months, v.days, v.micros
+            ),
+            None => "NULL".to_owned(),
+        })
+        .collect();
+    format!("{{{}}}", items.join(","))
+}
+
+fn read_interval_array(cur: &mut Cur<'_>) -> Result<IntervalArray> {
+    let dims = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _element_oid = cur.i32()?;
+    if dims == 0 {
+        return Ok(IntervalArray::default());
+    }
+    if dims != 1 {
+        return Err(bad(cur.index, cur.what));
+    }
+    let count = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let _lower_bound = cur.i32()?;
+    let mut items = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = cur.i32()?;
+        items.push(match usize::try_from(len) {
+            Ok(n) => {
+                let mut inner = Cur::new(cur.take(n)?, cur.index, cur.what);
+                let b = inner.take(8)?;
+                let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+                let days = inner.i32()?;
+                let months = inner.i32()?;
+                inner.done()?;
+                Some(PgInterval {
+                    months,
+                    days,
+                    micros,
+                })
+            }
+            Err(_) => None,
+        });
+    }
+    Ok(IntervalArray(items))
+}
+
+pg_type!(
+    IntervalArray,
+    PgKind::IntervalArray,
+    "interval array",
+    |v| interval_array_text(v),
+    |c| read_interval_array(&mut c)
 );
 
 // ----- network addresses -----------------------------------------------------------------

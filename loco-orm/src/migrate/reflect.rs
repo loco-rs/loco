@@ -1594,6 +1594,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "bytea" | "blob" | "binary" | "varbinary" => {
             (DbColumnType::Blob, args.first().copied(), None, None)
         }
+        "interval" => (DbColumnType::Other, None, args.first().copied(), None),
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),

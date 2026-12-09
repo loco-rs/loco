@@ -1981,6 +1981,15 @@ where
     Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
 }
 
+/// `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a
+/// duration); NULL over no rows.
+pub fn avg_interval<X>(expr: X) -> Expr<Agg<X::Scope>, crate::pg_value::PgInterval, Nullable>
+where
+    X: IntoExpr<Type = crate::pg_value::PgInterval>,
+{
+    Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
+}
+
 /// `MIN(expr)`; NULL over no rows.
 pub fn min<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     Expr::from_node(Node::Func(Func::Min, vec![expr.into_node()]))
