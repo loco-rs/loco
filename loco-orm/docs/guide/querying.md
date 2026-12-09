@@ -308,6 +308,9 @@ let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
 
 ### 3.6 Lists and subqueries
 
+The SQL function helpers (`count()`, `sum(col)`, `avg`, `min`, `max`, …) live in `loco_orm::sql`;
+import them with `use loco_orm::sql::*;` (the examples below hide that line).
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, ids: Vec<Id<Customer>>) -> Result<()> {
@@ -521,6 +524,8 @@ rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Ti
 serde.
 
 ## 7. Grouping
+
+Aggregates need `use loco_orm::sql::*;` (not in the prelude).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
