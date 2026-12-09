@@ -717,6 +717,24 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Keep the rows whose join-model row matches a condition on a table the relation's links
+    /// already joined (Rails `company.special_developers.where.not("contracts.id": nil)`, SX D535).
+    /// `K` is a link model of the relation this query came from (`record.related(..)` of a
+    /// `through`); the condition reads `K`'s columns, which a plain `filter` over the target cannot.
+    ///
+    /// # Panics
+    /// When no join of the query reads `K`'s table: the query did not come from a relation
+    /// that passes through `K`.
+    #[must_use]
+    pub fn filter_link<K: Model>(mut self, condition: Cond<K>) -> Self {
+        assert!(
+            self.ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == K::TABLE),
+            "`filter_link` names a model no link of the relation joins"
+        );
+        self.ast.and_filter(condition.node());
+        self
+    }
+
     /// Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
     /// column (`Post::title`). The default scope is part of the query, so it goes too
     /// (Rails `unscope`, D109). A tuple removes several.
@@ -2652,6 +2670,24 @@ impl<M: Writable, S> Query<M, S, ()> {
             self.create_with.push((column, bind));
         }
         self
+    }
+
+    /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
+    /// nested entries for the relation (D459). `create(new, db)` and
+    /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
+    #[must_use]
+    pub fn create_with_nested<R, N>(
+        self,
+        relation: R,
+        params: N,
+    ) -> crate::write::ScopedGraph<M, S, (crate::write::Nested<R>, ())>
+    where
+        M: Keyed,
+        R: crate::write::NestedRel<Source = M>,
+        R::Target: crate::write::NestedModel,
+        N: crate::write::IntoEntries<<R::Target as crate::write::NestedModel>::Params>,
+    {
+        crate::write::ScopedGraph::new(self).nested(relation, params)
     }
 
     /// Forget every `create_with` value (Rails `create_with(nil)`).

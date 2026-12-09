@@ -70,3 +70,153 @@ pub struct CbDeveloper {
     pub name: Option<String>,
 }
 crate::ser_model!(CbDeveloper);
+
+// ---- the join model sees the child in its add callbacks (has_many_through_associations_test.rb) ----
+
+fn join_sees_pet(join: Member<'_, CbPetTreasure>) -> Result<()> {
+    // `raise "No pet!" if added.pet.nil?`
+    let pet = match join {
+        Member::New(values) => values.get(CbPetTreasure::pet_id),
+        Member::Stored(row) => row.pet_id,
+    };
+    if pet.is_none() {
+        return Err(Error::aborted::<CbPetTreasure>(loco_orm::model::Op::Create));
+    }
+    Ok(())
+}
+fn check_pet(_: Owner<'_, CbTreasure>, join: Member<'_, CbPetTreasure>) -> Result<()> {
+    join_sees_pet(join)
+}
+fn check_pet_after(_: Owner<'_, CbTreasureAfter>, join: Member<'_, CbPetTreasure>) -> Result<()> {
+    join_sees_pet(join)
+}
+
+/// `Pet`, keyed on `pet_id`.
+#[model(table = "pets")]
+pub struct CbPet {
+    #[key]
+    pub pet_id: Id<CbPet>,
+    pub name: Option<String>,
+    pub owner_id: Option<i64>,
+    pub integer: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CbPet);
+
+/// `PetTreasure`: `belongs_to :pet`.
+#[model(table = "pets_treasures")]
+#[belongs_to(pet: CbPet, foreign_key = pet_id)]
+pub struct CbPetTreasure {
+    pub id: Id<CbPetTreasure>,
+    pub treasure_id: Option<i64>,
+    pub pet_id: Option<Id<CbPet>>,
+    pub rainbow_color: Option<String>,
+}
+crate::ser_model!(CbPetTreasure);
+
+/// `SentientTreasure` with `before_add: :check_pet!` on the join association.
+#[model(table = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, before_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct CbTreasure {
+    pub id: Id<CbTreasure>,
+    pub name: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+}
+crate::ser_model!(CbTreasure);
+
+/// `SentientTreasure` with `after_add: :check_pet!` on the join association.
+#[model(table = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, after_add = check_pet_after)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct CbTreasureAfter {
+    pub id: Id<CbTreasureAfter>,
+    pub name: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+}
+crate::ser_model!(CbTreasureAfter);
+
+// ---- `after_initialize` sees the association's key (has_one_associations_test L709) ---------
+
+/// The `car_id` the last `Bulb.after_initialize` saw (`attributes_after_initialize["car_id"]`).
+pub static BULB_CAR_ID: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(None);
+
+/// `Car`: `has_one :bulb`.
+#[model(table = "cars")]
+#[has_one(bulb: CbBulb, foreign_key = car_id)]
+pub struct CbCar {
+    pub id: Id<CbCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CbCar);
+
+/// `Bulb`: `after_initialize { @attributes_after_initialize = attributes.dup }`.
+#[model(table = "bulbs", callbacks)]
+#[belongs_to(car: CbCar, foreign_key = car_id)]
+pub struct CbBulb {
+    #[column(name = "ID")]
+    pub id: Id<CbBulb>,
+    pub car_id: Option<Id<CbCar>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbBulb);
+
+impl Callbacks for CbBulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| {
+            *BULB_CAR_ID
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                values.get(Self::car_id).map(|id| *id.get());
+        });
+    }
+}
+
+// ---- `Comment.joins(:post).merge(Post.preload(:readers))` (relations_test.rb L711) ------------
+
+/// `Reader` of a `MpPost`.
+#[model(table = "readers")]
+pub struct MpReader {
+    pub id: Id<MpReader>,
+    pub post_id: i32,
+    pub person_id: i32,
+    #[column(default)]
+    pub skimmer: Option<bool>,
+    pub first_post_id: Option<i32>,
+}
+crate::ser_model!(MpReader);
+
+/// `Post`: `has_many :readers`.
+#[model(table = "posts")]
+#[has_many(readers: MpReader, foreign_key = post_id)]
+pub struct MpPost {
+    pub id: Id<MpPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(MpPost);
+
+/// `Comment`: `belongs_to :post`.
+#[model(table = "comments")]
+#[belongs_to(post: MpPost)]
+pub struct MpComment {
+    pub id: Id<MpComment>,
+    pub post_id: Id<MpPost>,
+    pub body: String,
+}
+crate::ser_model!(MpComment);

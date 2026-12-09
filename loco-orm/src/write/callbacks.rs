@@ -21,7 +21,7 @@
 use std::future::Future;
 
 use super::assoc::Owns;
-use super::graph::{Has, IntoChild, Kid};
+use super::graph::{Has, IntoChild, Kid, NewValues};
 use super::Writable;
 use crate::error::{Op, Result, ValidationErrors};
 use crate::exec::{Executor, Savepoint, Transaction, TxRef};
@@ -40,6 +40,9 @@ pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 pub type Fetched<M> = Box<dyn Fn(&M) + Send + Sync>;
 /// `after_initialize`: `None` for a new record, the row for a loaded one.
 pub type Initialized<M> = Box<dyn Fn(Option<&M>) + Send + Sync>;
+/// `after_initialize` for a record an association builds: it sees the values the owner set
+/// (the foreign key included), as Rails' `car.build_bulb` does.
+pub type Built<M> = Box<dyn for<'a> Fn(NewValues<'a, M>) + Send + Sync>;
 /// A `validate` callback: it adds to the errors.
 pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync>;
 /// The after half of an `around_*` callback.
@@ -57,6 +60,7 @@ pub type Settled<M> = Box<dyn Fn(&M, Op) -> Result<()> + Send + Sync>;
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
 pub struct Chain<M: Model> {
     after_initialize: Vec<Initialized<M>>,
+    after_build: Vec<Built<M>>,
     after_find: Vec<Fetched<M>>,
     before_validation: Vec<(Option<Op>, Before<M>)>,
     validate: Vec<(Option<Op>, Check<M>)>,
@@ -112,6 +116,7 @@ impl<M: Model> Default for Chain<M> {
     fn default() -> Self {
         Self {
             after_initialize: Vec::new(),
+            after_build: Vec::new(),
             after_find: Vec::new(),
             before_validation: Vec::new(),
             validate: Vec::new(),
@@ -179,6 +184,16 @@ impl<M: Model> Chain<M> {
         callback: impl Fn(Option<&M>) + Send + Sync + 'static,
     ) -> &mut Self {
         self.after_initialize.push(Box::new(callback));
+        self
+    }
+
+    /// `after_initialize` of a record an association builds (`car.build_bulb`,
+    /// `car.create_bulb`): it runs once the owner's key is set, and reads it from the values.
+    pub fn after_build(
+        &mut self,
+        callback: impl for<'a> Fn(NewValues<'a, M>) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_build.push(Box::new(callback));
         self
     }
 
@@ -629,6 +644,13 @@ impl<M: Model> Chain<M> {
     pub fn __initialized(&self, row: Option<&M>) {
         for callback in &self.after_initialize {
             callback(row);
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn __built(&self, values: &[(&'static str, crate::types::Bind)]) {
+        for callback in &self.after_build {
+            callback(NewValues::of(values));
         }
     }
 
