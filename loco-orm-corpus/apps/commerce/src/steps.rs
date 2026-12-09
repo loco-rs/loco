@@ -6,7 +6,7 @@ use std::pin::Pin;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::sql::{count, date, coalesce, coalesce_joined, exists, lower, not_exists, rank, sum, Window};
+use loco_orm::sql::{cast, count, date, coalesce, coalesce_joined, exists, lower, not_exists, rank, sum, Window};
 use serde_json::{json, Value};
 
 use crate::r#gen::d2;
@@ -157,14 +157,17 @@ async fn s02(db: &Db) -> Value {
 
 /// 03 legacy_compare_at: integer cents against a decimal price in SQL.
 async fn s03(db: &Db) -> Value {
-    let rows = raw::query::<(String,)>(
-        "SELECT handle FROM products WHERE status = 'active' \
-         AND compare_at_price_cents > price * 100 ORDER BY id",
-    )
-    .all(db)
-    .await
-    .unwrap();
-    let handles: Vec<String> = rows.into_iter().map(|r| r.0).collect();
+    let handles: Vec<String> = Product::query()
+        .filter(Product::status.eq("active"))
+        .filter(
+            cast::<Decimal, _>(Product::compare_at_price_cents)
+                .gt(Product::price * Decimal::from(100)),
+        )
+        .order_by(Product::id.asc())
+        .select(Product::handle)
+        .all(db)
+        .await
+        .unwrap();
     json!({"count": handles.len(), "handles": handles.iter().take(10).collect::<Vec<_>>()})
 }
 
