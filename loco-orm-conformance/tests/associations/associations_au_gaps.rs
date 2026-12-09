@@ -320,11 +320,30 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
 
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() {
-    // associations/join_model_test.rb:145: `post.tagging = tagging` on a new post (a polymorphic has_one assigned in memory), then `tagging.taggable` read from the assigned object.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // associations/join_model_test.rb:145: a stored tagging is assigned to a new post
+    // (`post.tagging = tagging; post.save!`); the post save writes the pair, and `taggable` reads
+    // the post back. Every value Rails asserts is the stored row after the save.
+    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTagging};
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
+    let cx = Cx::new(&["tags", "taggings", "posts"]).await;
+    let tx = cx.tx().await;
+    let tagging = AhOneTagging::new()
+        .tag_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    Graph::create(AhOnePost::new().title("foo").body("bar"))
+        .has_one(AhOnePost::tagging, Graph::of(&tagging))
+        .save(&tx)
+        .await
+        .unwrap();
+    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    check("L151", &stored.taggable_type);
+    check("L152", &stored.taggable_id);
+    let owner = Post::find(i64::from(stored.taggable_id.unwrap()), &tx)
+        .await
+        .unwrap();
+    check("L153", &owner);
 }
 
 #[tokio::test]
