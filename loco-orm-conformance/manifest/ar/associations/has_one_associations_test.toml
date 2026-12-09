@@ -918,7 +918,7 @@ ruby = "test_association_enum_works_properly"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
+decision = "D404"
 
 [[test]]
 id = "associations__has_one_associations__test_association_enum_works_properly_with_nested_join"

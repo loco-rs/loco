@@ -275,10 +275,25 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_enum_works_properly() {
-    if gap("integer-enum") {
-        return;
-    }
-    unreachable!("known gap: integer-enum");
+    use loco_orm_conformance::int_enums::BookStatus;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = SpecialAuthor::new().name("Test").create(&tx).await.unwrap();
+    let book = SpecialBook::new()
+        .status(BookStatus::Published)
+        .create(&tx)
+        .await
+        .unwrap();
+    author.assoc(SpecialAuthor::book).set(&book, &tx).await.unwrap();
+    // `book.status` reads back as the enum's name, `"published"`.
+    check("L904", &book.status.map(BookStatus::name));
+    let joined = SpecialAuthor::query()
+        .join(SpecialAuthor::book)
+        .filter(SpecialBook::status.eq(BookStatus::Published))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L905", &joined);
 }
 
 #[tokio::test]
