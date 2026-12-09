@@ -280,6 +280,11 @@ impl<S: Scheme> PartialEq for Encrypted<S> {
 
 impl<S: Scheme> SqlType for Encrypted<S> {
     const LOGICAL: LogicalType = LogicalType::Text;
+    const ENCRYPTION: Option<crate::types::EncryptedColumn> = Some(crate::types::EncryptedColumn {
+        deterministic: S::DETERMINISTIC,
+        downcase: S::DOWNCASE,
+        open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
+    });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
             return Bind::Text(text.clone());
@@ -325,3 +330,40 @@ impl<X, S: Scheme> Value<X, Self> for Encrypted<S> {
 }
 
 impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
+
+// ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
+
+/// What a record does with its encrypted columns beyond reading and writing them.
+pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
+    /// The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
+    /// the column is not encrypted or holds NULL. A non-deterministic value seals afresh.
+    #[must_use]
+    fn ciphertext_for(&self, attribute: &str) -> Option<String> {
+        let column = Self::COLUMNS
+            .iter()
+            .find(|c| c.name == attribute && c.encryption.is_some())?;
+        match crate::model::bind_of(self, column.name)? {
+            Bind::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// Rewrite every encrypted column of this row as ciphertext, without callbacks or validation
+    /// (Rails `encrypt`: `update_columns`). Rows already encrypted are sealed again.
+    fn encrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
+    where
+        E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
+    {
+        async move { crate::write::rewrite_encrypted(self, false, db).await }
+    }
+
+    /// Rewrite every encrypted column of this row as plaintext (Rails `decrypt`).
+    fn decrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
+    where
+        E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
+    {
+        async move { crate::write::rewrite_encrypted(self, true, db).await }
+    }
+}
+
+impl<M: crate::model::Keyed + crate::model::Writable> EncryptedRecord for M {}

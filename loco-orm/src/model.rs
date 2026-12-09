@@ -39,7 +39,11 @@ pub struct ColumnInfo {
     pub readonly: bool,
     /// The database computes the column (`#[column(generated)]`): no insert or update names it.
     pub generated: bool,
+    /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
+    pub encryption: Option<EncryptedColumn>,
 }
+
+pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -558,6 +562,27 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The names of the encrypted columns (Rails `encrypted_attributes`).
+    #[must_use]
+    fn encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some())
+            .map(|c| c.name)
+            .collect()
+    }
+
+    /// The names of the deterministically encrypted columns (Rails
+    /// `deterministic_encrypted_attributes`).
+    #[must_use]
+    fn deterministic_encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some_and(|e| e.deterministic))
+            .map(|c| c.name)
+            .collect()
+    }
 
     /// A query over every row, with the model's default scope (D109).
     #[must_use]

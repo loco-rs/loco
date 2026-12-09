@@ -121,8 +121,8 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required,
-    SoftDelete, StiWithin, Writable,
+    Callbacks, Column, DelegatedInfo, Draft, EncryptedColumn, Keyed, Model, Op, Ordered, Record,
+    Required, SoftDelete, StiWithin, Writable,
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
@@ -154,6 +154,7 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::coded::{Codec, Coded};
+    pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
