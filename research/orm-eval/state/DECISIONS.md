@@ -1746,3 +1746,5 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
 | D625 | HP | D575 re-triage of na(R13)/na(R07) approved by the coordinator: 7 groups stay na with their codes (schema_dumper datetime-type rows move to na(R15)), s* R09 leftovers stay na(R09); per_thread and structural_compatibility ported (D623/D624) | decisions/D625.md |
+| D626 | HP | KPI 15: seven PG fault scenarios (deadlock, serialization failure, statement timeout, dropped connection, exhausted pool, cancelled future, concurrent writers) in loco-orm/tests/kpi15_faults.rs; proxy-only scenarios stay open | decisions/D626.md |
+| D627 | HP | A connection lost under a statement of an open transaction reports `ConnectionLost{InTransaction}` (was BeforeSend/AutocommitWrite); found by D626 | decisions/D627.md |
