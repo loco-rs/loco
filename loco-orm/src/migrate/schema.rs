@@ -14,7 +14,7 @@ use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
     UniqueSpec,
 };
-use crate::pg::PgKind;
+use crate::pg_value::PgKind;
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 

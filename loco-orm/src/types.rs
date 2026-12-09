@@ -45,7 +45,7 @@ pub enum LogicalType {
     Array(Element),
     /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
     /// infinite-capable date (D960).
-    Pg(crate::pg::PgKind),
+    Pg(crate::pg_value::PgKind),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -91,7 +91,7 @@ pub enum Bind {
     Array(Element, Vec<Self>),
     /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
     /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
-    Pg(crate::pg::PgKind, Held),
+    Pg(crate::pg_value::PgKind, Held),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
