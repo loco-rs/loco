@@ -1485,6 +1485,8 @@ Outcome: the four `table-name-prefix` rows stay gapped (D395); the habtm strict_
 
 - `relation-unloaded-sql` nested_through STI x2 (`test_has_many_through_with_sti_on_through_reflection` / `..._on_nested_through_reflection`): CLOSED. Ported with a Post/SpecialComment(STI, default scope)/Rating/Tagging model set (`ah.rs`); each `check_relation_sql` key (L479-L481, L489, L490) sends the link-by-link join (a typed filter on `comments.type` is not expressible on a through join) and compares it with the recorded unloaded SQL; the recorded relation values L475/L486 go through `check`. Per-dialect equivalences in `sql-equivalences.d/ah.toml`; `on-term-order` now also holds when `redundant-parentheses` is claimed (the scope's `AND (..)` group is flattened first).
 - Still gapped: `eager-load-self-join` x1 (limit over a windowed has_many plus a condition on the self-joined `number1_fans_people`; no cheap path), `preload-loaded-rows` x2 (a `Preloader` over rows that already carry a loaded relation is a type-level API change; coordinator ruling r7).
+- `morph-optional` / `morph-to-optional` / `polymorphic-optional-morph` (5 rows): CLOSED as real ports (join_model `set_polymorphic_has_many` / `_has_one`, has_one nullify + replace on a polymorphic, eager L398). Caveat: join_model L142 (`tags_count`) is unchecked, Rails records its in-memory 2 where the stored counter is 1; eager L398 has no typed nested level through a multi-type morph.
+- `association-scope-link` x3: stay gapped; a scope on a named link of a `through` needs a `scope_on(link, ..)` macro surface and a `HopScope` change, beyond the 300-line / 2-hour budget.
 
 ## D395
 
