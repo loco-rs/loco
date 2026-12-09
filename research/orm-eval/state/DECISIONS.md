@@ -1973,3 +1973,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D1450 | BK | pg-session-variables / pg-deferred-constraints re-check: no traces, features built (D889), statuses unchanged | decisions/D1450.md |
 | D1451 | BK | KPI 15 extra fault scenarios: statement timeout in a nested savepoint, pool exhaustion with an open savepoint, cancelled insert_many, restart between prepare and execute; 8 tests in kpi15_faults2.rs, all typed, no bug | decisions/D1451.md |
+| D1452 | BK | KPI 16 round: warehouse/inventory app, 20 steps agree PG+SQLite (also large shape, racers x3); 0 loco-orm bugs, 3 Ruby-mirror harness fixes | decisions/D1452.md |
