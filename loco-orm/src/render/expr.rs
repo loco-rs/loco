@@ -1107,12 +1107,37 @@ fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> 
     Ok(())
 }
 
+fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let [later, earlier] = args else {
+        return Err(Error::Configuration(
+            "days_between needs two arguments".to_string(),
+        ));
+    };
+    let (open, mid, close) = match D::DIALECT {
+        Dialect::Sqlite => (
+            "CAST(julianday(date(",
+            ")) - julianday(date(",
+            ")) AS INTEGER)",
+        ),
+        Dialect::Postgres => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
+    };
+    out.push(open);
+    expr::<D, S>(later, out)?;
+    out.push(mid);
+    expr::<D, S>(earlier, out)?;
+    out.push(close);
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
     }
     if matches!(func, Func::JsonNumberAt | Func::JsonTextAt) {
         return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
+    }
+    if let Func::DaysBetween = func {
+        return days_between::<D, S>(args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
     if matches!(func, Func::JsonText) {
@@ -1216,7 +1241,8 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::JsonNumberAt
         | Func::JsonTextAt
         | Func::DateTrunc(_)
-        | Func::JsonText => {
+        | Func::JsonText
+        | Func::DaysBetween => {
             unreachable!("rendered above")
         }
         Func::Coalesce => ("COALESCE", false, usize::MAX),

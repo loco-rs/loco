@@ -1033,3 +1033,34 @@ fn ltrim_and_trim_render_on_both_dialects() {
         }
     }
 }
+
+#[test]
+fn days_between_renders_per_dialect() {
+    let col = |c| Node::Column {
+        table: "t",
+        column: c,
+    };
+    let f = Node::Func(Func::DaysBetween, vec![col("a"), col("b")]);
+    let sql = |d| {
+        dml::delete(
+            &delete_of("t", f.clone().binary(BinOp::Eq, Node::Bind(Bind::I64(3)))),
+            d,
+        )
+        .ok()
+        .unwrap()
+        .sql
+    };
+    assert!(
+        sql(Dialect::Sqlite).contains(
+            "CAST(julianday(date(\"t\".\"a\")) - julianday(date(\"t\".\"b\")) AS INTEGER) = "
+        ),
+        "{}",
+        sql(Dialect::Sqlite)
+    );
+    assert!(
+        sql(Dialect::Postgres)
+            .contains("(CAST(\"t\".\"a\" AS DATE) - CAST(\"t\".\"b\" AS DATE)) = "),
+        "{}",
+        sql(Dialect::Postgres)
+    );
+}

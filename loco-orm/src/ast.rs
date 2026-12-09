@@ -77,6 +77,8 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// `later - earlier` in whole days (two arguments).
+    DaysBetween,
     /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
     /// `strftime(..)` of the unit's fields on SQLite.
     DateTrunc(TruncUnit),

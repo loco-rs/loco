@@ -188,9 +188,9 @@ pub mod sql {
     pub use crate::expr::{
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
         coalesce_joined, coalesce_of, concat, count, count_distinct, count_of, cube, date,
-        date_trunc, dense_rank, extract, greatest, grouping_sets, joined, json_text, lag, lead,
-        least, length, lower, ltrim, max, min, null, rank, rollup, row_number, rtrim, sum,
-        sum_distinct, together, trim, upper, val, Bound, Frame, GroupingElement, Window,
+        date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
+        lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, row_number, rtrim,
+        sum, sum_distinct, together, trim, upper, val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
