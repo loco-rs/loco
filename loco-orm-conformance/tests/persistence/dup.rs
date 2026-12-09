@@ -2,11 +2,11 @@
 //! columns but not its key or its managed timestamps. A draft is a different type from a
 //! stored record, so "is a new record" is that it has no row until `create`.
 
-use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::ar::{DupTopic, LockedCar, DUP_TOPIC_INITIALIZED};
-use std::sync::atomic::Ordering;
+use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &["topics"];
 

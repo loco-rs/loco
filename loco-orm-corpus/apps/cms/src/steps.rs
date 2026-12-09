@@ -41,7 +41,9 @@ pub const ALL: &[(&str, Step)] = &[
 
 /// NOW of the workload (CONVENTIONS section 1): the only clock a step may use.
 pub fn now() -> Timestamp {
-    chrono::Utc.with_ymd_and_hms(2024, 10, 27, 1, 30, 0).unwrap()
+    chrono::Utc
+        .with_ymd_and_hms(2024, 10, 27, 1, 30, 0)
+        .unwrap()
 }
 
 fn fmt(t: Timestamp) -> String {
@@ -71,7 +73,9 @@ fn err(e: &loco_orm::Error) -> Value {
 
 /// `LIKE` pattern text for user input: escape `\`, `%`, `_` (SPEC 2.11).
 fn like_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
 }
 
 fn in_list(n: usize) -> String {
@@ -220,12 +224,13 @@ async fn s04(db: &Db) -> Value {
 
 /// cms.05 post_index_with_tags.
 async fn s05(db: &Db) -> Value {
-    let total = query::<(i64,)>("SELECT COUNT(*) FROM posts WHERE site_id = ? AND status = 'published'")
-        .bind(1i64)
-        .one(db)
-        .await
-        .unwrap()
-        .0;
+    let total =
+        query::<(i64,)>("SELECT COUNT(*) FROM posts WHERE site_id = ? AND status = 'published'")
+            .bind(1i64)
+            .one(db)
+            .await
+            .unwrap()
+            .0;
     let posts = query::<(i64, String, String, Option<i64>, Option<Timestamp>)>(
         "SELECT id, slug, title, author_id, published_at FROM posts
          WHERE site_id = ? AND status = 'published' ORDER BY published_at DESC, id DESC LIMIT 10 OFFSET 0",
@@ -238,7 +243,10 @@ async fn s05(db: &Db) -> Value {
     let authors: Vec<i64> = posts.iter().filter_map(|p| p.3).collect();
     let mut names: BTreeMap<i64, String> = BTreeMap::new();
     if !authors.is_empty() {
-        let sql = format!("SELECT id, display_name FROM authors WHERE id IN ({})", in_list(authors.len()));
+        let sql = format!(
+            "SELECT id, display_name FROM authors WHERE id IN ({})",
+            in_list(authors.len())
+        );
         let mut q = query::<(i64, String)>(&sql);
         for a in &authors {
             q = q.bind(*a);
@@ -326,7 +334,11 @@ async fn s08(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(s, c)| json!({"slug": s, "count": c})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(s, c)| json!({"slug": s, "count": c}))
+            .collect(),
+    )
 }
 
 /// cms.09 featured_posts_json (SQLite JSON form).
@@ -365,7 +377,11 @@ async fn s11(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(s, p)| json!({"slug": s, "part": p})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(s, p)| json!({"slug": s, "part": p}))
+            .collect(),
+    )
 }
 
 /// cms.12 version_history_digest.
@@ -486,7 +502,11 @@ async fn s17(db: &Db) -> Value {
                 break;
             }
         }
-        out.push(result.unwrap_or_else(|| json!({"final": path, "hops": codes.len(), "status_codes": codes})));
+        out.push(
+            result.unwrap_or_else(
+                || json!({"final": path, "hops": codes.len(), "status_codes": codes}),
+            ),
+        );
     }
     Value::Array(out)
 }
@@ -535,5 +555,9 @@ async fn s20(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(p, c)| json!({"path": p, "children": c})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(p, c)| json!({"path": p, "children": c}))
+            .collect(),
+    )
 }

@@ -1293,7 +1293,8 @@ pub struct HumanInterest {
 crate::ser_model!(HumanInterest);
 
 /// Whether `DupTopic`'s `after_initialize` has run (`Topic.after_initialize_called`).
-pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// `Topic` with an `after_initialize` that sets a flag (`dup_test.rb` `test_dup_after_initialize_callbacks`, D743).
 #[model(table = "topics", callbacks)]
@@ -1304,6 +1305,8 @@ pub struct DupTopic {
 
 impl Callbacks for DupTopic {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.after_initialize(|_| DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst));
+        chain.after_initialize(|_| {
+            DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst)
+        });
     }
 }
