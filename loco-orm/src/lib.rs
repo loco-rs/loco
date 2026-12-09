@@ -28,6 +28,7 @@ mod render;
 
 pub mod coded;
 pub mod database_url;
+pub mod encryption;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -89,6 +90,7 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
+pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Scheme};
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
