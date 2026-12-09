@@ -4,6 +4,8 @@
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
+use loco_orm::types::Date;
+use rust_decimal::Decimal;
 
 const DEVICES: [&str; 5] = ["desktop", "mobile", "tablet", "bot", "unknown"];
 
@@ -209,6 +211,12 @@ pub struct Property {
     pub domain: String,
     pub name: String,
     pub time_zone: String,
+    pub currency: String,
+    pub retention_days: Option<i32>,
+    pub public: bool,
+    pub archived_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -216,23 +224,36 @@ pub struct Visitor {
     pub id: Id<Visitor>,
     pub property_id: i64,
     pub anonymous_id: String,
-    pub device: String,
+    pub first_seen_at: Timestamp,
+    pub last_seen_at: Timestamp,
     pub country_code: Option<String>,
+    pub device: String,
     pub screen_scale: Option<f64>,
+    pub visits_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
 pub struct Visit {
     pub id: Id<Visit>,
     pub property_id: i64,
-    pub visitor_id: i64,
+    pub visitor_id: Id<Visitor>,
     pub started_at: Timestamp,
     pub ended_at: Option<Timestamp>,
+    pub landing_path: String,
+    pub exit_path: Option<String>,
     pub referrer_host: Option<String>,
     pub utm_source: Option<String>,
     pub utm_medium: Option<String>,
     pub utm_campaign: Option<String>,
+    pub pageviews: i32,
+    pub events_count: i32,
+    pub duration_s: Option<i32>,
     pub bounced: Option<bool>,
+    pub revenue: Decimal,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -243,8 +264,41 @@ pub struct Event {
     pub visitor_id: i64,
     pub name: String,
     pub occurred_at: Timestamp,
+    pub occurred_on: Date,
+    pub received_at: Timestamp,
     pub path: String,
+    pub query_string: Option<String>,
+    pub title: Option<String>,
+    pub referrer_url: Option<String>,
+    pub referrer_host: Option<String>,
+    pub utm_source: Option<String>,
+    pub utm_medium: Option<String>,
+    pub utm_campaign: Option<String>,
+    pub country_code: Option<String>,
+    pub device: String,
+    pub browser: Option<String>,
+    pub browser_version: Option<String>,
+    pub os: Option<String>,
+    pub os_version: Option<String>,
+    pub screen_width: Option<i16>,
+    pub screen_height: Option<i16>,
+    pub viewport_width: Option<i16>,
+    pub duration_ms: Option<i32>,
+    pub scroll_depth: Option<i16>,
+    pub revenue: Option<Decimal>,
+    pub value_int: Option<i64>,
+    pub properties: Option<Json<serde_json::Value>>,
     pub is_bot: bool,
+}
+
+#[model(table = "daily_rollups", key = (property_id, day, metric, dimension))]
+pub struct Rollup {
+    pub property_id: i64,
+    pub day: Date,
+    pub metric: String,
+    pub dimension: String,
+    pub value: i64,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -253,7 +307,10 @@ pub struct Goal {
     pub property_id: i64,
     pub kind: String,
     pub path_pattern: Option<String>,
+    pub event_name: Option<String>,
     pub display_name: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -261,4 +318,42 @@ pub struct GoalConversion {
     pub id: Id<GoalConversion>,
     pub goal_id: i64,
     pub visit_id: Id<Visit>,
+    pub converted_at: Timestamp,
+    pub revenue: Option<Decimal>,
+}
+
+#[model]
+pub struct Funnel {
+    pub id: Id<Funnel>,
+    pub property_id: i64,
+    pub name: String,
+    pub window_minutes: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct FunnelStep {
+    pub id: Id<FunnelStep>,
+    pub funnel_id: i64,
+    pub position: i32,
+    pub goal_id: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct ImportJob {
+    pub id: Id<ImportJob>,
+    pub property_id: i64,
+    pub source: String,
+    pub status: String,
+    pub total_rows: Option<i32>,
+    pub imported_rows: i32,
+    pub cursor: Option<String>,
+    pub error: Option<String>,
+    pub started_at: Option<Timestamp>,
+    pub finished_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
