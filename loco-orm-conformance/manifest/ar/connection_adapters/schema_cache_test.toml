@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_cached?"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_dump_and_load"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_yaml_dump_and_load"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_cache_path_can_be_in_directory"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_cache_path_can_be_in_directory"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_dump_and_load_with_gzip"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_yaml_dump_and_load_with_gzip"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_loads_5_1_dump"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_yaml_loads_5_1_dump"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_primary_key_for_existent_table"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_primary_key_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_primary_key_for_non_existent_table"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_primary_key_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_for_existent_table"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_columns_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_for_non_existent_table"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_columns_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_for_existent_table"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_columns_hash_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_for_non_existent_table"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_columns_hash_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_indexes_for_existent_table"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_indexes_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_indexes_for_non_existent_table"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_indexes_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_clearing"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_clearing"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_via_disk"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_via_disk"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_with_ignored_tables"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_with_ignored_tables"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_with_gzip"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_with_gzip"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_gzip_dumps_identical"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_gzip_dumps_identical"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_data_source_exist"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_data_source_exist"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_clear_data_source_cache"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_clear_data_source_cache"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_is_populated_by_columns_hash"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_#columns_hash?_is_populated_by_#columns_hash"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_is_not_populated_by_data_source_exists"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_#columns_hash?_is_not_populated_by_#data_source_exists?"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_init_with_skips_deduplication_if_told_to"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_#init_with_skips_deduplication_if_told_to"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_encode_with_sorts_members"
@@ -254,4 +254,4 @@ area = "adapters"
 ruby = "test_#encode_with_sorts_members"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"

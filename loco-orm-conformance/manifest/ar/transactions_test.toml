@@ -543,8 +543,8 @@ area = "transactions"
 ruby = "test_savepoints_name"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["was:na(R09)", "spec:D621"]
 
 [[test]]
 id = "transactions__test_rollback_when_commit_raises"

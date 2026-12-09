@@ -545,6 +545,24 @@ impl HopScope {
     }
 }
 
+/// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
+/// :comments, ->(developer) { where(..) }`, `has_many :ratings, through: :comments`): its
+/// condition on the middle table joins the read of `owner`'s target rows.
+#[doc(hidden)]
+#[must_use]
+pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
+    if !R::OWNER_SCOPED {
+        return query;
+    }
+    match R::owner_scope(Query::<R::Target>::raw(), owner)
+        .into_ast()
+        .filter
+    {
+        Some(node) => query.filter_node(node),
+        None => query,
+    }
+}
+
 /// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
 #[doc(hidden)]
 pub type LinkScope = Option<(SelectAst, SelectAst)>;
@@ -1554,6 +1572,14 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 #[doc(hidden)]
 pub trait Habtm: Relation {}
 
+/// The scope of a query over a `through` relation's target: the target and the middle table the
+/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+#[doc(hidden)]
+pub trait ThroughScope: Relation {
+    /// `(Target, Middle)`.
+    type Scope;
+}
+
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.
@@ -1664,6 +1690,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     #[doc(hidden)]
     fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
         None
+    }
+    /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    #[doc(hidden)]
+    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
     }
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
