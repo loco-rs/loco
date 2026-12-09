@@ -101,7 +101,7 @@ impl<S, M> Renders for loco_orm::Grouped<S, M> {
     }
 }
 
-type Buffer = Option<(Vec<String>, Vec<Vec<Value>>)>;
+type Buffer = Option<(Vec<String>, Vec<Vec<Value>>, usize)>;
 
 static BUFFER: Mutex<Buffer> = Mutex::new(None);
 
@@ -113,9 +113,12 @@ fn buffer() -> MutexGuard<'static, Buffer> {
 /// every statement but transaction control, with its binds.
 pub fn record(event: &StatementEvent<'_>) {
     if event.is_transaction_control() {
+        if let Some((_, _, control)) = buffer().as_mut() {
+            *control += 1;
+        }
         return;
     }
-    if let Some((statements, binds)) = buffer().as_mut() {
+    if let Some((statements, binds, _)) = buffer().as_mut() {
         statements.push(event.sql().trim().to_owned());
         binds.push(event.binds().to_vec());
     }
@@ -123,10 +126,17 @@ pub fn record(event: &StatementEvent<'_>) {
 
 /// Run `fut` and return its output together with the statements it sent.
 pub async fn capture<F: Future>(fut: F) -> (F::Output, Sql) {
-    *buffer() = Some((Vec::new(), Vec::new()));
+    let (out, sql, _) = capture_counted(fut).await;
+    (out, sql)
+}
+
+/// [`capture`], plus how many transaction-control statements (`SAVEPOINT`, `RELEASE`, ..) the
+/// hook saw. `sql.statements.len() + control` is what Rails' `assert_queries_count` counts.
+pub async fn capture_counted<F: Future>(fut: F) -> (F::Output, Sql, usize) {
+    *buffer() = Some((Vec::new(), Vec::new(), 0));
     let out = fut.await;
-    let (statements, binds) = buffer().take().unwrap_or_default();
-    (out, Sql { statements, binds })
+    let (statements, binds, control) = buffer().take().unwrap_or_default();
+    (out, Sql { statements, binds }, control)
 }
 
 // ---- §5.4 normalisation ------------------------------------------------------
