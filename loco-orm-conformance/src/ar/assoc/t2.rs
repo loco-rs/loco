@@ -29,6 +29,8 @@ pub enum WhichCompany {
     ExclusivelyDependentFirm,
     #[stored("Client")]
     Client,
+    #[stored("SpecialClient")]
+    SpecialClient,
     #[stored("VerySpecialClient")]
     VerySpecialClient,
 }
@@ -78,7 +80,10 @@ crate::ser_model!(Firm);
 /// `belongs_to :firm`.
 #[model(
     table = "companies",
-    sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
+    sti(
+        column = type_,
+        kinds = [WhichCompany::Client, WhichCompany::SpecialClient, WhichCompany::VerySpecialClient]
+    )
 )]
 #[belongs_to(firm: Firm, foreign_key = firm_id)]
 pub struct Client {
@@ -98,6 +103,29 @@ pub struct Client {
     pub status: Option<i32>,
 }
 crate::ser_model!(Client);
+
+/// `SpecialClient < Client`, with `VerySpecialClient` below it.
+#[model(
+    table = "companies",
+    sti(column = type_, kinds = [WhichCompany::SpecialClient, WhichCompany::VerySpecialClient])
+)]
+pub struct SpecialClient {
+    pub id: Id<SpecialClient>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(SpecialClient);
 
 /// `VerySpecialClient < SpecialClient < Client`.
 #[model(table = "companies", sti(column = type_, kinds = [WhichCompany::VerySpecialClient]))]
@@ -171,6 +199,7 @@ pub enum AnyCompany {
     DependentFirm(DependentFirm),
     ExclusivelyDependentFirm(ExclusivelyDependentFirm),
     Client(Client),
+    SpecialClient(SpecialClient),
     VerySpecialClient(VerySpecialClient),
 }
 
