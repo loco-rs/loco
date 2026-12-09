@@ -758,14 +758,6 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
-                // SQLite reports a `RESTRICT` parent delete as extended code 1811
-                // (`SQLITE_CONSTRAINT_TRIGGER`) with the plain foreign key message (D744).
-                _ if dialect == Dialect::Sqlite
-                    && code.as_deref() == Some("1811")
-                    && violation.message.contains("FOREIGN KEY constraint failed") =>
-                {
-                    Error::ForeignKeyViolation(violation)
-                }
                 _ => by_code(code, violation.message, dialect),
             }
         }
