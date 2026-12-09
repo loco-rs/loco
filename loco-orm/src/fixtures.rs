@@ -640,6 +640,92 @@ impl Fixtures {
     }
 }
 
+impl Fixtures {
+    /// Load this set into every named handle (shards with one schema, Rails' per-pool fixture
+    /// load). Each load is atomic per database ([`load_atomic`](Self::load_atomic)); the
+    /// databases do not commit together. Returns `(name, statements)` in the order given.
+    pub async fn load_each<'a>(
+        &self,
+        dbs: &[(&'a str, &crate::exec::Db)],
+    ) -> Result<Vec<(&'a str, usize)>> {
+        let mut out = Vec::with_capacity(dbs.len());
+        for (name, db) in dbs {
+            let count = self.load_atomic(db).await.map_err(|e| match e {
+                Error::Configuration(m) => Error::Configuration(format!("[{name}] {m}")),
+                other => other,
+            })?;
+            out.push((*name, count));
+        }
+        Ok(out)
+    }
+}
+
+/// Fixture sets per named database (Rails' fixtures for a multi-database app: each connection
+/// pool gets the tables of its own models).
+///
+/// ```ignore
+/// let sets = FixtureSets::new()
+///     .on("primary", Fixtures::new().table::<User>(users)?)
+///     .on("animals", Fixtures::new().table::<Dog>(dogs)?);
+/// sets.load(&[("primary", &primary), ("animals", &animals)]).await?;
+/// ```
+#[derive(Clone, Debug, Default)]
+pub struct FixtureSets {
+    sets: Vec<(String, Fixtures)>,
+}
+
+impl FixtureSets {
+    /// No databases yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The fixtures for the database called `name`.
+    #[must_use]
+    pub fn on(mut self, name: &str, fixtures: Fixtures) -> Self {
+        self.sets.push((name.to_owned(), fixtures));
+        self
+    }
+
+    /// The fixtures for `name`.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&Fixtures> {
+        self.sets.iter().find(|(n, _)| n == name).map(|(_, f)| f)
+    }
+
+    /// Load each set into the handle of the same name. A set with no handle, or a handle
+    /// with no set, is a [`Configuration`](Error::Configuration) error naming it (nothing is
+    /// written then). Each load is atomic per database; the databases do not commit together.
+    pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
+        for (name, _) in &self.sets {
+            if !dbs.iter().any(|(n, _)| n == name) {
+                return Err(Error::Configuration(format!(
+                    "fixtures: no database handle named `{name}`"
+                )));
+            }
+        }
+        for (name, _) in dbs {
+            if self.get(name).is_none() {
+                return Err(Error::Configuration(format!(
+                    "fixtures: no fixtures for the database `{name}`"
+                )));
+            }
+        }
+        let mut out = Vec::with_capacity(self.sets.len());
+        for (name, fixtures) in &self.sets {
+            let db = dbs
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, db)| *db)
+                .expect("checked above");
+            let count = fixtures.load_atomic(db).await?;
+            out.push((name.clone(), count));
+        }
+        Ok(out)
+    }
+}
+
 /// Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
 /// unchanged since, is not loaded again.
 ///

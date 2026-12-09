@@ -1935,3 +1935,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D654 | SX | fixtures (b): create_fixtures cache — FixtureCache, fingerprint, clear | decisions/D654.md |
 | D655 | SX | fixtures (c): insert chunking — chunk_rows/chunk_bytes multi-row INSERT | decisions/D655.md |
 | D656 | SX | fixtures (d): load_atomic/load_in + after_commit hooks fired once after commit | decisions/D656.md |
+| D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
