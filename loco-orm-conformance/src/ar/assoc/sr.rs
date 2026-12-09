@@ -1,39 +1,76 @@
-//! Unit SR (D393 addendum): models of the grouped second-level preload rows
-//! (`PreloaderTest#test_preload_groups_queries_with_same_*_at_second_level`).
+//! Unit SR (D393 addendum): the `modules_test.rb` models that carry a module `table_name_prefix` /
+//! `table_name_suffix`. Rails sets these on the module and reads the global
+//! `ActiveRecord::Base.table_name_prefix` at run time; here each model is declared with the
+//! setting that wins for it (D395 `#[model(table_prefix, table_suffix)]`), and `Model::TABLE`
+//! is the table name. An explicit `table = ".."` is used as written.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
 
-/// `Author` (`author.rb`): `has_many :thinking_posts` and `:welcome_posts`, two scopes over
-/// `posts` that differ in the title they read.
-#[model(table = "authors")]
-#[has_many(thinking_posts: SrPost, foreign_key = author_id, scope = |q| q.filter(SrPost::title.eq("So I was thinking")))]
-#[has_many(welcome_posts: SrPost, foreign_key = author_id, scope = |q| q.filter(SrPost::title.eq("Welcome to the weblog")))]
-pub struct SrAuthor {
-    pub id: Id<SrAuthor>,
-    pub name: String,
+/// `MyApplication::Business::Company` under `ActiveRecord::Base.table_name_prefix = "global_"`.
+#[model(table_prefix = "global_")]
+pub struct Company {
+    pub id: Id<Company>,
 }
-crate::ser_model!(SrAuthor);
 
-/// `Post` (`post.rb`): `has_many :comments` and `has_many :comments_with_extending, extend: ..`
-/// (the same statement as `comments`).
-#[model(table = "posts")]
-#[belongs_to(author: SrAuthor)]
-#[has_many(comments: SrComment, foreign_key = post_id)]
-#[has_many(comments_with_extending: SrComment, foreign_key = post_id)]
-pub struct SrPost {
-    pub id: Id<SrPost>,
-    pub author_id: Option<Id<SrAuthor>>,
-    pub title: String,
-    pub body: String,
-}
-crate::ser_model!(SrPost);
+/// `MyApplication::Business::Company` under `ActiveRecord::Base.table_name_suffix = "_global"`.
+pub mod global_suffix {
+    use loco_orm::prelude::*;
 
-#[model(table = "comments")]
-#[belongs_to(post: SrPost)]
-pub struct SrComment {
-    pub id: Id<SrComment>,
-    pub post_id: Id<SrPost>,
-    pub body: String,
+    #[model(table_suffix = "_global")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
 }
-crate::ser_model!(SrComment);
+
+/// `Prefixed::Company` and `Prefixed::Nested::Company`: the module's `table_name_prefix =
+/// "prefixed_"`, which the global prefix does not replace.
+pub mod prefixed {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "prefixed_")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
+
+    pub mod nested {
+        use loco_orm::prelude::*;
+
+        #[model(table_prefix = "prefixed_")]
+        pub struct Company {
+            pub id: Id<Company>,
+        }
+    }
+
+    /// `Prefixed::Firm`: `self.table_name = "companies"`.
+    #[model(table = "companies")]
+    pub struct Firm {
+        pub id: Id<Firm>,
+    }
+}
+
+/// `Suffixed::Company` and `Suffixed::Nested::Company`: the module's `table_name_suffix =
+/// "_suffixed"`.
+pub mod suffixed {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_suffixed")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
+
+    pub mod nested {
+        use loco_orm::prelude::*;
+
+        #[model(table_suffix = "_suffixed")]
+        pub struct Company {
+            pub id: Id<Company>,
+        }
+    }
+
+    /// `Suffixed::Firm`: `self.table_name = "companies"`.
+    #[model(table = "companies")]
+    pub struct Firm {
+        pub id: Id<Firm>,
+    }
+}
