@@ -251,3 +251,41 @@ async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_q
     rows.expect("query");
     check_sql("L1232", &sql);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_group_takes_an_attribute() {
+    let cx = Cx::arel().await;
+    let q = User::query().group_by(User::id).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L697", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_group_takes_multiple_args() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by((User::id, User::name))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L713", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    let q = User::query().offset(10).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L181", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_chain() {
+    let cx = Cx::arel().await;
+    let q = User::query().offset(10).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L187", &sql);
+}
