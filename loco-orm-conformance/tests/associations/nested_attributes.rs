@@ -1799,10 +1799,28 @@ async fn nested_attributes__test_index_unaffected_by_reject_if() {
 
 #[tokio::test]
 async fn nested_attributes__test_extend_affects_nested_attributes() {
-    // `has_many :treasures, as: :looter, extend: PostTreasuresExtension` overrides `build`;
-    // an association extension module is not declared on a relation.
-    if gap("relation-extending") {
-        return;
-    }
-    unreachable!("known gap: relation-extending");
+    use loco_orm_conformance::ar::assoc::hb::{
+        PostTreasuresExtension, SuperPirate, SuperTreasureParams,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let super_pirate = SuperPirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `pirate.treasures_attributes = [{ id: nil }]`, built through the extension.
+    let params = SuperTreasureParams::build(serde_json::json!({ "id": null }));
+    Graph::of(&super_pirate)
+        .nested(SuperPirate::treasures, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    let treasures = super_pirate
+        .related(SuperPirate::treasures)
+        .all(&tx)
+        .await
+        .unwrap();
+    let first_name = treasures.first().and_then(|t| t.name.clone());
+    check("L1233", &first_name.as_deref());
 }

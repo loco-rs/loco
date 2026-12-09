@@ -1621,3 +1621,7 @@ IN queue slug 3 prerequisite: oracle `[exceptions]` maps `OopsError` (comment.rb
 ## D483
 
 IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_with_default_scope` and `named_scoping_test.rb:600 test_model_class_should_respond_to_extending` ported. An extension that replaces an inherent method (`destroy_all`) cannot be a trait, so `extending(OopsExtension)` returns a wrapper relation (`OopsRelation`) whose own `destroy_all` is the override and which answers `Error::Configuration` for the raised `OopsError` (mapping D482). The gap row is removed.
+
+## D484
+
+IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_extend_affects_nested_attributes` ported (D205: built, not kept as a closed gap). The association extension is a typed trait (`PostTreasuresExtension::build`) on the nested params type of a `SuperPirate` model (`has_many treasures, as: looter, nested`); it merges its defaults under the given attributes before they become the nested params, so the saved child carries `from extension`. The gap row is removed.
