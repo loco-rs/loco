@@ -22,6 +22,7 @@ use crate::ser::Ser;
 /// as: :writer` (the `writer_type` test is the relation's filter, as in T4), the `has_one`s of
 /// the cascaded rows and the categorizations.
 #[model(table = "authors")]
+#[belongs_to(author_address: AuthorAddress, foreign_key = author_address_id)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(thinking_posts: Post, foreign_key = author_id,
     scope = |q| q.filter(Post::title.eq("So I was thinking")))]
@@ -40,13 +41,20 @@ use crate::ser::Ser;
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
-    pub author_address_id: Option<i64>,
+    pub author_address_id: Option<Id<AuthorAddress>>,
     pub author_address_extra_id: Option<i64>,
     pub organization_id: Option<String>,
     pub owned_essay_id: Option<String>,
     pub published_author_id: Option<i32>,
 }
 crate::ser_model!(Author);
+
+/// An `author_addresses` row.
+#[model(table = "author_addresses")]
+pub struct AuthorAddress {
+    pub id: Id<AuthorAddress>,
+}
+crate::ser_model!(AuthorAddress);
 
 /// `Post` over `posts` (no STI: the rows here never read the `type` column).
 #[model(table = "posts")]
