@@ -1515,6 +1515,11 @@ where
     fn text_at(self, path: &[&str]) -> Expr<Self::Scope, String, Nullable> {
         Expr::from_node(json_at_node(Func::JsonTextAt, self.into_node(), path))
     }
+    /// The JSON **boolean** at `path`; NULL when missing or not `true`/`false`, so the string
+    /// `"true"` is not a boolean `true` (CM, D905).
+    fn bool_at(self, path: &[&str]) -> Expr<Self::Scope, bool, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonBoolAt, self.into_node(), path))
+    }
 }
 
 impl<X: IntoExpr> JsonPath for X where X::Type: JsonType {}

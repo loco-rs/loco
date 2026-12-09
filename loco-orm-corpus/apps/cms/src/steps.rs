@@ -17,6 +17,7 @@ use crate::schema::{
     Attachment, Author, Comment, Page, PageLineage, PageSubtree, PageVersion, Post, RankedPost,
     Redirect, Tag, Tagging,
 };
+use loco_orm::expr::JsonPath;
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
 
 loco_orm::alias!(Child = Page as "children");
@@ -408,43 +409,42 @@ async fn s08(db: &Db) -> Value {
 
 /// cms.09 featured_posts_json (SQLite JSON form).
 async fn s09(db: &Db) -> Value {
-    let rows = query::<(String,)>(
-        "SELECT slug FROM posts WHERE site_id = ? AND json_extract(metadata, '$.featured') = 1 ORDER BY id",
-    )
-    .bind(1i64)
-    .all(db)
-    .await
-    .unwrap();
-    Value::Array(rows.into_iter().map(|r| Value::String(r.0)).collect())
+    let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|p| Value::String(p.slug)).collect())
 }
 
 /// cms.10 json_null_vs_sql_null.
 async fn s10(db: &Db) -> Value {
-    let (sql_null, json_null, other) = query::<(i64, i64, i64)>(
-        "SELECT COALESCE(SUM(metadata IS NULL), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) = 'null'), 0),
-                COALESCE(SUM(metadata IS NOT NULL AND json_type(metadata) <> 'null'), 0)
-         FROM posts",
-    )
-    .one(db)
-    .await
-    .unwrap();
+    let posts = Post::all(db).await.unwrap();
+    let sql_null = posts.iter().filter(|p| p.metadata.is_none()).count();
+    let json_null = posts
+        .iter()
+        .filter(|p| matches!(&p.metadata, Some(loco_orm::Json(serde_json::Value::Null))))
+        .count();
+    let other = posts.len() - sql_null - json_null;
     json!({"sql_null": sql_null, "json_null": json_null, "other": other})
 }
 
 /// cms.11 series_lookup_json.
 async fn s11(db: &Db) -> Value {
-    let rows = query::<(String, i64)>(
-        "SELECT slug, json_extract(metadata, '$.series.part') FROM posts
-         WHERE json_extract(metadata, '$.series.name') = ? ORDER BY id",
-    )
-    .bind("Counters".to_string())
-    .all(db)
-    .await
-    .unwrap();
+    let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.into_iter()
-            .map(|(s, p)| json!({"slug": s, "part": p}))
+            .map(|p| {
+                let part = p
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.0["series"]["part"].as_i64());
+                json!({"slug": p.slug, "part": part})
+            })
             .collect(),
     )
 }

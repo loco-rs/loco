@@ -60,6 +60,8 @@ pub enum Func {
     JsonNumberAt,
     /// Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string).
     JsonTextAt,
+    /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
+    JsonBoolAt,
     RowNumber,
     Rank,
     DenseRank,

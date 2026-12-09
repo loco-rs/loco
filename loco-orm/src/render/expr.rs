@@ -1040,7 +1040,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
 /// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
 /// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
 /// `jsonb_typeof`.
-fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> R {
+fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R {
     let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
     let (doc, keys) = args.split_first().ok_or_else(bad)?;
     let mut names = Vec::with_capacity(keys.len());
@@ -1066,10 +1066,10 @@ fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> 
             out.push("CASE WHEN json_type(");
             expr::<D, S>(doc, out)?;
             out.push(&format!(", {path}) "));
-            out.push(if number {
-                "IN ('integer', 'real')"
-            } else {
-                "= 'text'"
+            out.push(match kind {
+                Func::JsonNumberAt => "IN ('integer', 'real')",
+                Func::JsonBoolAt => "IN ('true', 'false')",
+                _ => "= 'text'",
             });
             out.push(" THEN json_extract(");
             expr::<D, S>(doc, out)?;
@@ -1081,12 +1081,20 @@ fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> 
             expr::<D, S>(doc, out)?;
             out.push(&format!(
                 "{keys})) = '{}' THEN jsonb_extract_path_text(",
-                if number { "number" } else { "string" }
+                match kind {
+                    Func::JsonNumberAt => "number",
+                    Func::JsonBoolAt => "boolean",
+                    _ => "string",
+                }
             ));
             expr::<D, S>(doc, out)?;
             out.push(&format!(
                 "{keys}){} END",
-                if number { "::float8" } else { "" }
+                match kind {
+                    Func::JsonNumberAt => "::float8",
+                    Func::JsonBoolAt => "::boolean",
+                    _ => "",
+                }
             ));
         }
     }
@@ -1097,8 +1105,11 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
     }
-    if matches!(func, Func::JsonNumberAt | Func::JsonTextAt) {
-        return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
+    if matches!(
+        func,
+        Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt
+    ) {
+        return json_at::<D, S>(func, args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
@@ -1121,7 +1132,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => unreachable!("rendered above"),
+        Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {
