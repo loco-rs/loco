@@ -65,6 +65,11 @@ pub enum Func {
     Abs,
     /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
     Round,
+    /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
+    /// as a number (NULL unless it is a JSON number).
+    JsonNumberAt,
+    /// Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string).
+    JsonTextAt,
     /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
     JsonBoolAt,
     /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
