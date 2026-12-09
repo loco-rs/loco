@@ -8,6 +8,7 @@ use chrono::TimeZone;
 use loco_orm::prelude::*;
 use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::raw::FromRow;
+use loco_orm::Primary;
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
@@ -46,7 +47,18 @@ pub const ALL: &[(&str, Step)] = &[
     ("cms.28", |db| Box::pin(s28(db))),
     ("cms.29", |db| Box::pin(s29(db))),
     ("cms.30", |db| Box::pin(s30(db))),
+    ("cms.32", |db| Box::pin(s32(db))),
+    ("cms.33", |db| Box::pin(s33(db))),
+    ("cms.34", |db| Box::pin(s34(db))),
+    ("cms.35", |db| Box::pin(s35(db))),
+    ("cms.36", |db| Box::pin(s36(db))),
+    ("cms.38", |db| Box::pin(s38(db))),
+    ("cms.39", |db| Box::pin(s39(db))),
+    ("cms.40", |db| Box::pin(s40(db))),
+    ("cms.41", |db| Box::pin(s41(db))),
     ("cms.43", |db| Box::pin(s43(db))),
+    ("cms.44", |db| Box::pin(s44(db))),
+    ("cms.45", |db| Box::pin(s45(db))),
 ];
 
 // ---------------------------------------------------------------- helpers
@@ -573,7 +585,7 @@ fn eval(e: E) -> Value {
 
 /// Insert a page and its version 1 and point `current_version_id` at it (cms.21/22/23/40).
 async fn create_page(
-    tx: &Transaction<'_>,
+    tx: &(impl Executor + Primary),
     site: i64,
     parent: Option<i64>,
     slug: &str,
@@ -948,4 +960,369 @@ async fn s43(db: &Db) -> Value {
         })
         .await;
     r.unwrap_or_else(eval)
+}
+
+/// cms.32 schedule_local_time: Berlin local times to UTC (ambiguous: earlier; gap: shifted forward).
+async fn s32(db: &Db) -> Value {
+    use chrono::{Duration, LocalResult, NaiveDateTime, Utc};
+    let tz = chrono_tz::Europe::Berlin;
+    let mut out = Vec::new();
+    for local in ["2024-10-27T02:30:00", "2025-03-30T02:30:00", "2024-12-24T18:00:00"] {
+        let naive = NaiveDateTime::parse_from_str(local, "%Y-%m-%dT%H:%M:%S").unwrap();
+        let utc = match tz.from_local_datetime(&naive) {
+            LocalResult::Single(t) => t,
+            LocalResult::Ambiguous(first, _) => first,
+            LocalResult::None => tz.from_local_datetime(&(naive + Duration::hours(1))).unwrap(),
+        }
+        .with_timezone(&Utc);
+        let r = execute("UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3")
+            .bind(utc)
+            .bind(now())
+            .run(db)
+            .await;
+        if let Err(e) = r {
+            return err(&e);
+        }
+        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3").one(db).await.unwrap();
+        out.push(Value::String(fmt(p)));
+    }
+    Value::Array(out)
+}
+
+/// cms.33 approve_comment.
+async fn s33(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            execute("UPDATE comments SET status = 1, updated_at = ? WHERE id = 5")
+                .bind(now())
+                .run(tx)
+                .await?;
+            execute("UPDATE posts SET comments_count = comments_count + 1 WHERE id = (SELECT commentable_id FROM comments WHERE id = 5 AND commentable_type = 'Post')")
+                .run(tx)
+                .await?;
+            let (status, count) = query::<(i64, i64)>(
+                "SELECT c.status, p.comments_count FROM comments c JOIN posts p ON p.id = c.commentable_id WHERE c.id = 5",
+            )
+            .one(tx)
+            .await?;
+            Ok(json!({"status": status, "comments_count": count}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.34 mark_spam_bulk.
+async fn s34(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let per_post = query::<(i64, i64)>(
+                "SELECT commentable_id, COUNT(*) FROM comments
+                 WHERE ip_address = '203.0.113.7' AND status = 1 AND commentable_type = 'Post'
+                 GROUP BY commentable_id ORDER BY commentable_id",
+            )
+            .all(tx)
+            .await?;
+            let updated = execute(
+                "UPDATE comments SET status = 2, updated_at = ? WHERE ip_address = '203.0.113.7' AND status IN (0, 1)",
+            )
+            .bind(now())
+            .run(tx)
+            .await?;
+            for (post, n) in &per_post {
+                execute("UPDATE posts SET comments_count = comments_count - ? WHERE id = ?")
+                    .bind(*n)
+                    .bind(*post)
+                    .run(tx)
+                    .await?;
+            }
+            Ok(json!({"updated": updated, "posts_touched": per_post.len()}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.35 delete_comment_thread.
+async fn s35(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let (post,) = query::<(i64,)>("SELECT commentable_id FROM comments WHERE id = 1").one(tx).await?;
+            let (n,) = query::<(i64,)>(
+                "WITH RECURSIVE t(id) AS (SELECT id FROM comments WHERE id = 1
+                   UNION ALL SELECT c.id FROM comments c JOIN t ON c.parent_id = t.id)
+                 SELECT COUNT(*) FROM t",
+            )
+            .one(tx)
+            .await?;
+            execute("DELETE FROM comments WHERE id = 1").run(tx).await?;
+            execute("UPDATE posts SET comments_count = (SELECT COUNT(*) FROM comments WHERE commentable_type = 'Post' AND commentable_id = ? AND status = 1) WHERE id = ?")
+                .bind(post)
+                .bind(post)
+                .run(tx)
+                .await?;
+            let (cc,) = query::<(i64,)>("SELECT comments_count FROM posts WHERE id = ?").bind(post).one(tx).await?;
+            Ok(json!({"deleted": n, "comments_count": cc}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// Tag slug per SPEC 2.11: NFC, Unicode lowercase, trim, whitespace runs to `-`.
+fn tag_slug(name: &str) -> String {
+    nfc(&nfc(name).to_lowercase()).split_whitespace().collect::<Vec<_>>().join("-")
+}
+
+/// Attach tag `tag` to a taggable unless present (taggings_count + 1).
+async fn attach_tag(tx: &(impl Executor + Primary), tag: i64, ty: &str, id: i64) -> Result<(), E> {
+    let have = query::<(i64,)>(
+        "SELECT id FROM taggings WHERE tag_id = ? AND taggable_type = ? AND taggable_id = ? AND context = 'tags'",
+    )
+    .bind(tag)
+    .bind(ty.to_string())
+    .bind(id)
+    .first(tx)
+    .await?;
+    if have.is_none() {
+        execute("INSERT INTO taggings (tag_id, taggable_type, taggable_id, context, created_at) VALUES (?,?,?,'tags',?)")
+            .bind(tag)
+            .bind(ty.to_string())
+            .bind(id)
+            .bind(now())
+            .run(tx)
+            .await?;
+        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?").bind(tag).run(tx).await?;
+    }
+    Ok(())
+}
+
+/// cms.36 tag_find_or_create.
+async fn s36(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let mut out = Vec::new();
+            for name in ["Rust", "STRASSE", "Straße", "  New   Tag ", "🦀", "İstanbul"] {
+                let slug = tag_slug(name);
+                let found = query::<(i64,)>("SELECT id FROM tags WHERE site_id = 1 AND slug = ?")
+                    .bind(slug.clone())
+                    .first(tx)
+                    .await?;
+                let (id, created) = match found {
+                    Some((id,)) => (id, false),
+                    None => {
+                        let (id,) = query::<(i64,)>(
+                            "INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at)
+                             VALUES (1,?,?,0,?,?) RETURNING id",
+                        )
+                        .bind(nfc(name))
+                        .bind(slug.clone())
+                        .bind(now())
+                        .bind(now())
+                        .one(tx)
+                        .await?;
+                        (id, true)
+                    }
+                };
+                attach_tag(tx, id, "Post", 3).await?;
+                out.push(json!({"slug": slug, "created": created}));
+            }
+            Ok(Value::Array(out))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.38 upload_attachments.
+async fn s38(db: &Db) -> Value {
+    let empty_sum = sha_hex(b"");
+    let uploads: [(&str, &str, Option<Vec<u8>>, i64); 3] = [
+        ("a.png", "image/png", Some(crate::r#gen::PNG_1X1.to_vec()), 1),
+        ("empty.txt", "text/plain", Some(vec![]), 0),
+        ("none.txt", "text/plain", None, 0),
+    ];
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let mut out = Vec::new();
+            for (name, ct, thumb, size) in uploads.iter() {
+                let q = query::<(i64,)>(
+                    "INSERT INTO attachments (site_id, attachable_type, attachable_id, filename, content_type, byte_size,
+                                              checksum, thumbnail, alt_text, created_at, updated_at)
+                     VALUES (1,'Post',2,?,?,?,?,?,NULL,?,?) RETURNING id",
+                )
+                .bind(name.to_string())
+                .bind(ct.to_string())
+                .bind(*size)
+                .bind(empty_sum.clone());
+                let q = match thumb {
+                    Some(b) => q.bind(b.clone()),
+                    None => q.bind_null::<Vec<u8>>(),
+                };
+                let (id,) = q.bind(now()).bind(now()).one(tx).await?;
+                let (t,) = query::<(Option<Vec<u8>>,)>("SELECT thumbnail FROM attachments WHERE id = ?")
+                    .bind(id)
+                    .one(tx)
+                    .await?;
+                out.push(json!({"id": id, "thumbnail": t.map(|b| hex(&b))}));
+            }
+            Ok(Value::Array(out))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.39 update_json_metadata.
+async fn s39(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            let mut doc: Value = serde_json::from_str(&text).unwrap();
+            {
+                let obj = doc.as_object_mut().unwrap();
+                obj.entry("seo").or_insert_with(|| json!({}));
+                obj.get_mut("seo").unwrap().as_object_mut().unwrap().insert("description".into(), json!("Café & more"));
+                obj.insert("big".into(), json!(9007199254740993i64));
+                obj.remove("nav");
+            }
+            execute("UPDATE pages SET metadata = ?, updated_at = ? WHERE id = 1")
+                .bind(serde_json::to_string(&doc).unwrap())
+                .bind(now())
+                .run(tx)
+                .await?;
+            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            Ok(json!({"metadata": parse_json(&back)}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.40 savepoint_import_pages.
+async fn s40(db: &Db) -> Value {
+    let long = "x".repeat(300);
+    let items: [(&str, String); 5] = [
+        ("intro", "Intro".into()),
+        ("setup", "Setup".into()),
+        ("intro", "Intro again".into()),
+        ("x", long),
+        ("faq", "FAQ".into()),
+    ];
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let mut created = Vec::new();
+            let mut errors = Vec::new();
+            tx.transaction(async |outer| {
+                for (i, (slug, title)) in items.iter().enumerate() {
+                    let res = outer
+                        .transaction(async |sp| {
+                            if title.chars().count() > 255 {
+                                return Err(E::App("validation"));
+                            }
+                            create_page(sp, 2, Some(11), slug, title, "imported\n", 4).await
+                        })
+                        .await;
+                    match res {
+                        Ok(_) => created.push(json!(slug)),
+                        Err(e) => errors.push(json!({"index": i, "error": eval(e)["error"]})),
+                    }
+                }
+                Ok::<_, E>(())
+            })
+            .await?;
+            Ok(json!({"created": created, "errors": errors}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+async fn sp_tag(e: &(impl Executor + Primary), k: i64) -> Result<(), E> {
+    let name = format!("sp-{k}");
+    execute("INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at) VALUES (1,?,?,0,?,?)")
+        .bind(name.clone())
+        .bind(name)
+        .bind(now())
+        .bind(now())
+        .run(e)
+        .await?;
+    Ok(())
+}
+
+/// cms.41 deep_savepoints.
+async fn s41(db: &Db) -> Value {
+    let r: Result<Value, E> = db
+        .transaction(async |tx| {
+            let s1 = tx.begin_savepoint().await?;
+            sp_tag(&s1, 1).await?;
+            let s2 = s1.begin_savepoint().await?;
+            sp_tag(&s2, 2).await?;
+            let s3 = s2.begin_savepoint().await?;
+            sp_tag(&s3, 3).await?;
+            let s4 = s3.begin_savepoint().await?;
+            sp_tag(&s4, 4).await?;
+            let s5 = s4.begin_savepoint().await?;
+            sp_tag(&s5, 5).await?;
+            s5.rollback().await?;
+            s4.release().await?;
+            s3.rollback().await?;
+            s2.release().await?;
+            s1.release().await?;
+            let tags = query::<(String,)>("SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug")
+                .all(tx)
+                .await?;
+            Ok(json!({"tags": tags.into_iter().map(|t| t.0).collect::<Vec<_>>()}))
+        })
+        .await;
+    r.unwrap_or_else(eval)
+}
+
+/// cms.44 purge_old_versions.
+async fn s44(db: &Db) -> Value {
+    let mut lo = 0i64;
+    let mut batches = 0u64;
+    let mut deleted = 0u64;
+    loop {
+        let ids = query::<(i64,)>("SELECT id FROM pages WHERE id > ? ORDER BY id LIMIT 500")
+            .bind(lo)
+            .all(db)
+            .await
+            .unwrap();
+        let Some(hi) = ids.last().map(|r| r.0) else { break };
+        let r: Result<u64, E> = db
+            .transaction(async |tx| {
+                Ok(execute(
+                    "DELETE FROM page_versions WHERE page_id > ? AND page_id <= ?
+                       AND version_number <= (SELECT MAX(v.version_number) FROM page_versions v WHERE v.page_id = page_versions.page_id) - 2
+                       AND id NOT IN (SELECT current_version_id FROM pages WHERE current_version_id IS NOT NULL)",
+                )
+                .bind(lo)
+                .bind(hi)
+                .run(tx)
+                .await?)
+            })
+            .await;
+        match r {
+            Ok(n) => deleted += n,
+            Err(e) => return eval(e),
+        }
+        batches += 1;
+        lo = hi;
+    }
+    json!({"batches": batches, "deleted": deleted})
+}
+
+/// cms.45 export_posts_stream.
+async fn s45(db: &Db) -> Value {
+    let mut last = 0i64;
+    let mut rows = 0u64;
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        let batch = query::<(i64, String, String)>("SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500")
+            .bind(last)
+            .all(db)
+            .await
+            .unwrap();
+        let Some(l) = batch.last().map(|r| r.0) else { break };
+        for (id, slug, body) in &batch {
+            buf.extend_from_slice(format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes());
+            rows += 1;
+        }
+        last = l;
+    }
+    json!({"rows": rows, "sha256": sha_hex(&buf)})
 }
