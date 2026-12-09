@@ -117,7 +117,9 @@ def pg_load(url, sqlite_path):
             sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
             rows = []
             for r in src.execute(f'select {sel} from "{t}"'):
-                rows.append([bool(v) if (u == "bool" and v is not None) else v for v, (_, u) in zip(r, use)])
+                # jsonb cannot hold U+0000 (the cms "json-nul" seed row); both engines load the same snapshot,
+                # so replace it with U+FFFD for the PG tier only.
+                rows.append([bool(v) if (u == "bool" and v is not None) else v.replace("\\u0000", "\\ufffd") if (u in ("json", "jsonb") and isinstance(v, str)) else v for v, (_, u) in zip(r, use)])
             if rows:
                 with pg.cursor() as cur:
                     cur.executemany(sql, rows)

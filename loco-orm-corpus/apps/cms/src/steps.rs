@@ -1202,24 +1202,32 @@ async fn s36(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let mut out = Vec::new();
-            for name in ["Rust", "STRASSE", "Straße", "  New   Tag ", "🦀", "İstanbul"] {
+            for name in [
+                "Rust",
+                "STRASSE",
+                "Straße",
+                "  New   Tag ",
+                "🦀",
+                "İstanbul",
+            ] {
                 let slug = tag_slug(name);
-                let (tag, created) = match Tag::filter(Tag::site_id.eq(1) & Tag::slug.eq(slug.as_str()))
-                    .first(tx)
-                    .await?
-                {
-                    Some(tag) => (tag, false),
-                    None => (
-                        Tag::new()
-                            .site_id(1)
-                            .name(nfc(name))
-                            .slug(slug.as_str())
-                            .taggings_count(0)
-                            .create(tx)
-                            .await?,
-                        true,
-                    ),
-                };
+                let (tag, created) =
+                    match Tag::filter(Tag::site_id.eq(1) & Tag::slug.eq(slug.as_str()))
+                        .first(tx)
+                        .await?
+                    {
+                        Some(tag) => (tag, false),
+                        None => (
+                            Tag::new()
+                                .site_id(1)
+                                .name(nfc(name))
+                                .slug(slug.as_str())
+                                .taggings_count(0)
+                                .create(tx)
+                                .await?,
+                            true,
+                        ),
+                    };
                 attach_tag(tx, *tag.id.get(), "Post", 3).await?;
                 out.push(json!({"slug": slug, "created": created}));
             }
@@ -1273,7 +1281,8 @@ async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let page_id = Id::<Page>::new(1);
-            let mut doc: Value = serde_json::from_str(&Page::find(page_id, tx).await?.metadata).unwrap();
+            let mut doc: Value =
+                serde_json::from_str(&Page::find(page_id, tx).await?.metadata).unwrap();
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
@@ -1405,12 +1414,18 @@ async fn s44(db: &Db) -> Value {
                 let current: Vec<Id<PageVersion>> =
                     current.into_iter().flatten().map(Id::new).collect();
                 let mut n = 0;
-                for page in Page::filter(Page::id.gt(Id::<Page>::new(lo)) & Page::id.le(Id::<Page>::new(hi)))
-                    .ids(tx)
-                    .await?
+                for page in Page::filter(
+                    Page::id.gt(Id::<Page>::new(lo)) & Page::id.le(Id::<Page>::new(hi)),
+                )
+                .ids(tx)
+                .await?
                 {
                     let of_page = PageVersion::filter(PageVersion::page_id.eq(*page.get()));
-                    let Some(newest) = of_page.clone().maximum(PageVersion::version_number, tx).await? else {
+                    let Some(newest) = of_page
+                        .clone()
+                        .maximum(PageVersion::version_number, tx)
+                        .await?
+                    else {
                         continue;
                     };
                     n += of_page
@@ -1536,9 +1551,12 @@ async fn s37(db: &Db) -> Value {
                             .await;
                         match ins {
                             Ok(tag) => *tag.id.get(),
-                            Err(E::Db(e)) if e.label() == "unique_violation" => {
-                                *by_slug().first(tx).await?.ok_or(E::App("conflict"))?.id.get()
-                            }
+                            Err(E::Db(e)) if e.label() == "unique_violation" => *by_slug()
+                                .first(tx)
+                                .await?
+                                .ok_or(E::App("conflict"))?
+                                .id
+                                .get(),
                             Err(e) => return Err(e),
                         }
                     }
@@ -1558,7 +1576,10 @@ async fn s37(db: &Db) -> Value {
     }
     let tags = by_slug().count(db).await.unwrap();
     let tag = by_slug().first(db).await.unwrap().unwrap();
-    let taggings = Tagging::filter(Tagging::tag_id.eq(*tag.id.get())).count(db).await.unwrap();
+    let taggings = Tagging::filter(Tagging::tag_id.eq(*tag.id.get()))
+        .count(db)
+        .await
+        .unwrap();
     json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": tag.taggings_count})
 }
 
