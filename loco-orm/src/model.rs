@@ -50,6 +50,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Every attribute name: the columns, then the `#[transient]` fields, each in declaration
     /// order (Rails `attribute_names`, which lists virtual attributes after the columns).
     const ATTRIBUTES: &'static [&'static str];
+    /// `alias_attribute` pairs, `(alias, attribute)` (`#[model(alias_attribute(new_name =
+    /// "name"))]`).
+    const ALIASES: &'static [(&'static str, &'static str)] = &[];
     /// The columns Loco sets on create (`created_at`, and Rails' second spelling
     /// `created_on`: every field marked `#[timestamp(created)]`).
     const CREATED_AT: &'static [&'static str];
@@ -84,6 +87,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const SOFT_DELETE: Option<&'static str> = None;
 
     /// `#[model(filter_attributes = [..])]` (D254): the model's own filters, replacing the default.
+    /// Rails `has_attribute?`: a column, a `#[transient]` attribute or an `alias_attribute`
+    /// name.
+    #[must_use]
+    fn has_attribute(name: &str) -> bool {
+        Self::ATTRIBUTES.contains(&name) || Self::ALIASES.iter().any(|(alias, _)| *alias == name)
+    }
+
     #[doc(hidden)]
     #[must_use]
     fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {

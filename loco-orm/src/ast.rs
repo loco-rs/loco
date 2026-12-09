@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,

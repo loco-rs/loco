@@ -2180,6 +2180,32 @@ mod sti {
     }
 }
 
+#[tokio::test]
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order_for_through(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.find(10)` (the expected side) is a load of its own in the trace.
+    k::SpecialComment::find(10, &tx).await.unwrap();
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let rel = || david.related(k::Author::special_comments_desc);
+    check(
+        "L2247",
+        &rel()
+            .filter(k::SpecialComment::type_.eq("SpecialComment"))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L2248",
+        &rel()
+            .find_by(k::SpecialComment::type_.eq("SpecialComment"), &tx)
+            .await
+            .unwrap(),
+    );
+}
+
 // ---- R09 typed-form ports (D661): block forms are iterator adapters over the loaded rows -------------
 
 /// `Firm.order(:id).find { |f| f.id > 0 }.clients.length`: a block `find` is `Iterator::find`.
@@ -2260,4 +2286,73 @@ async fn associations__has_many_associations__test_select_with_block() {
         .map(|c| *c.id.get())
         .collect();
     check("L1010", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    // `force_signal37_to_load_all_clients_of_firm`: the proxy is loaded; a typed `find` is its
+    // own statement and returns the record (a `Vec` for the id list).
+    let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
+    check("L817", &loaded.is_loaded());
+    let client = firm
+        .related(CFirm::clients_of_firm)
+        .find(3, &tx)
+        .await
+        .unwrap();
+    check("L821", &serde_json::json!({ "__class": "Client" }));
+    let ary = firm
+        .related(CFirm::clients_of_firm)
+        .find_many([3], &tx)
+        .await
+        .unwrap();
+    check("L824", &serde_json::json!({ "__class": "Array" }));
+    // Rails' `Client` shows a virtual `metadata` attribute (`nil`) that no column backs.
+    let mut first = loco_orm_conformance::ser::Ser::ser(ary.first().unwrap());
+    first["attributes"]["metadata"] = serde_json::Value::Null;
+    check("L825", &first);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_or_doesnt_set_inverse_instance_key(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let accounts = firm
+        .related(Firm::accounts)
+        .or(Account::query().filter(Account::firm_id.is_null()))
+        .order_by(Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<Option<i64>> = accounts
+        .iter()
+        .map(|a| a.firm_id.map(|id| *id.get()))
+        .collect();
+    check("L2732", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_rewhere_doesnt_set_inverse_instance_key(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let accounts = firm
+        .related(Firm::accounts)
+        .rewhere(Account::firm_id.eq(Id::<Firm>::new(*firm.id.get())) | Account::firm_id.is_null())
+        .order_by(Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<Option<i64>> = accounts
+        .iter()
+        .map(|a| a.firm_id.map(|id| *id.get()))
+        .collect();
+    check("L2738", &ids);
 }

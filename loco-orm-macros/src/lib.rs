@@ -323,6 +323,8 @@ struct ModelArgs {
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
+    /// `#[model(alias_attribute(new_name = "name"))]`: Rails `alias_attribute :new_name, :name`.
+    aliases: Vec<(String, String)>,
     /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
     /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
     /// derived table name only; an explicit `table = ".."` is used as written.
@@ -560,6 +562,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         constraints: Vec::new(),
         callbacks: false,
         enumerate_columns: false,
+        aliases: Vec::new(),
         table_prefix: None,
         table_suffix: None,
         singular: false,
@@ -599,6 +602,24 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("alias_attribute", Meta::List(list)) => {
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                for pair in pairs {
+                    let Meta::NameValue(pair) = &pair else {
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `alias_attribute(new_name = \"column\")`",
+                        ));
+                    };
+                    let alias = pair
+                        .path
+                        .get_ident()
+                        .map(std::string::ToString::to_string)
+                        .unwrap_or_default();
+                    out.aliases.push((alias, string_value(&pair.value)?));
+                }
+            }
             ("cache_versioning", Meta::Path(_)) => out.extras.cache_versioning = true,
             ("collection_cache_versioning", Meta::Path(_)) => {
                 out.extras.collection_cache_versioning = true;
@@ -3202,6 +3223,8 @@ struct Generator<'a> {
     callbacks: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
     enumerate_columns: bool,
+    /// `#[model(alias_attribute(..))]` pairs.
+    aliases: Vec<(String, String)>,
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
@@ -3268,6 +3291,7 @@ impl<'a> Generator<'a> {
             writable: !args.view,
             callbacks: args.callbacks,
             enumerate_columns: args.enumerate_columns,
+            aliases: args.aliases.clone(),
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
@@ -4961,6 +4985,8 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
+        let alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
         let attribute_names: Vec<&str> = self
             .fields
             .iter()
@@ -5140,6 +5166,8 @@ impl<'a> Generator<'a> {
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
                 const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
+                const ALIASES: &'static [(&'static str, &'static str)] =
+                    &[#((#alias_names, #alias_targets)),*];
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
@@ -5349,6 +5377,7 @@ impl<'a> Generator<'a> {
                             (quote!(Sub), quote!(sub), quote!(Sub)),
                             (quote!(Mul), quote!(mul), quote!(Mul)),
                             (quote!(Div), quote!(div), quote!(Div)),
+                            (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
                                 impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
@@ -7690,12 +7719,15 @@ impl<'a> Generator<'a> {
                 }
 
                 /// A new record that starts from another record's attributes (Rails `dup` /
-                /// `clone` of a stored record): every column but the key and the managed
-                /// timestamps is copied, so the draft holds what the record holds and is dirty
+                /// `clone` of a stored record): every column but the key, the managed
+                /// timestamps and the lock version (D741: a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
                 pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
-                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = ::std::vec::Vec::new();
+                    #init
+                    // Start from what `new()` holds, so a column the copy leaves out (the lock
+                    // version) keeps its default instead of going missing.
+                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = Self::column_defaults();
                     for (info, bind) in <#model as #p::Model>::COLUMNS
                         .iter()
                         .zip(<#model as #p::Model>::__binds(record))
@@ -7703,10 +7735,14 @@ impl<'a> Generator<'a> {
                         if info.primary_key
                             || <#model as #p::Model>::CREATED_AT.contains(&info.name)
                             || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
+                            || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
                         {
                             continue;
                         }
-                        values.push((info.name, bind));
+                        match values.iter_mut().find(|(name, _)| *name == info.name) {
+                            ::core::option::Option::Some(slot) => slot.1 = bind,
+                            ::core::option::Option::None => values.push((info.name, bind)),
+                        }
                     }
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }

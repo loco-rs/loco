@@ -1472,7 +1472,7 @@ area = "misc"
 ruby = "test_has_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1482,7 +1482,7 @@ area = "misc"
 ruby = "test_has_attribute_with_symbol"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]

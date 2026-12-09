@@ -803,9 +803,9 @@ area = "associations"
 ruby = "test_unscope_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect"
@@ -814,9 +814,9 @@ area = "associations"
 ruby = "test_or_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_child_instance_should_be_shared_with_replaced_via_accessor_parent_2"

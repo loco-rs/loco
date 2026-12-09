@@ -9,6 +9,7 @@ use crate::error::ErrorKind;
 /// What Rails calls `blank?`.
 pub trait Blank {
     /// Nil-like or whitespace only.
+    #[doc(hidden)]
     fn is_blank(&self) -> bool;
 }
 
@@ -41,6 +42,7 @@ impl<M, K> Blank for crate::types::Id<M, K> {
 }
 
 /// What `length` counts.
+#[doc(hidden)]
 pub trait Measure {
     /// Characters of a string, items of a list.
     fn measure(&self) -> usize;
@@ -72,6 +74,7 @@ pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
 
 /// A column type `numericality` accepts: a number. A text column is refused at compile time
 /// (it would pass any text).
+#[doc(hidden)]
 pub trait Numeric {}
 macro_rules! numeric {
     ($($t:ty),*) => {$(impl Numeric for $t {})*};
@@ -189,6 +192,7 @@ impl<T: Into<DecimalInput>> From<Option<T>> for DecimalInput {
 /// without a precision it is its shortest text, rounded to the scale as a `BigDecimal` is; text
 /// is `String#to_d` (a numeric prefix, `0` when there is none; blank is nil); a decimal is only
 /// scaled.
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecimalCast {
     /// Significant digits.
@@ -350,6 +354,7 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
 }
 
 /// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.
+#[doc(hidden)]
 #[must_use]
 pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::Decimal {
     value
@@ -360,6 +365,7 @@ pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::
 /// `range(min, max, digits = n)` on a decimal: Rails' numericality compares the value and the
 /// bounds each rounded to `digits` significant digits (`Float::DIG`, 15, unless the column says
 /// less); a NULL value passes.
+#[doc(hidden)]
 #[must_use]
 pub fn range_digits(
     value: Option<&rust_decimal::Decimal>,
@@ -402,6 +408,7 @@ pub fn format<T>(value: Option<&T>, ok: fn(&T) -> bool) -> Option<ErrorKind> {
 }
 
 /// `format(predicate)` on text: the predicate takes `&str` (no `&String`).
+#[doc(hidden)]
 #[must_use]
 pub fn format_str(value: Option<&str>, ok: fn(&str) -> bool) -> Option<ErrorKind> {
     value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
@@ -454,6 +461,7 @@ pub fn uuid(value: Option<&str>) -> Option<ErrorKind> {
 }
 
 /// What `inclusion` and `exclusion` take: a list or a range of the value's type.
+#[doc(hidden)]
 pub trait Members<T> {
     /// Whether the value is one of them.
     fn has(&self, value: &T) -> bool;

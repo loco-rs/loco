@@ -2969,6 +2969,10 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 a block; transactions and explainable statements are events you subscribe to. The tested version is
 `guide_section_66` in `loco-orm/tests/z1_features.rs`.
 
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
 ```rust,ignore
 #[model(table = "shops")]
 #[has_many(items: Item)]
@@ -6596,6 +6600,22 @@ One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type
 the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
 `t.*` and its keys are found by column name (`through-annotation-sql`, D542).
 
+### A client deadline for a silent server (`ConnectOptions::client_timeout`, HP, D629)
+
+PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
+otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
+and the connection is discarded, so the pool serves the next query:
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("postgres://app@db/app").client_timeout(Duration::from_secs(5)),
+)
+.await?;
+// a read: ConnectionLost { phase: BeforeSend }, retryable
+// an autocommit write: ConnectionLost { phase: AutocommitWrite }, outcome unknown, not retryable
+// in a transaction: ConnectionLost { phase: InTransaction }, retryable, nothing applied
+```
+
 ### Savepoint names (D621)
 
 ```rust,ignore
@@ -6615,6 +6635,19 @@ db.transaction::<_, _, Error>(async |tx| {
 
 Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
 (`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
+
+
+### Transaction state (D622)
+
+`commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
+
+```rust,ignore
+let tx = db.begin().await?;
+let handle = tx.handle();
+assert_eq!(handle.state(), TransactionState::Open);
+tx.rollback().await?;
+assert_eq!(handle.state(), TransactionState::RolledBack);
+```
 
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
@@ -6818,6 +6851,25 @@ let cells = User::query()
 ```
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+
+```rust,ignore
+#[model(table = "companies", alias_attribute(new_name = "name"))]
+pub struct Company { /* .. */ #[transient] pub metadata: String }
+
+assert!(Company::has_attribute("name"));
+assert!(Company::has_attribute("new_name"));
+assert!(!Company::has_attribute("nope"));
+```
+
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+subselect or a self-join can name its own table.
+
+Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 158. Preloading a scope that reads the owner (AH, D448)
 

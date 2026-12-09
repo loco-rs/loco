@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""KPI 13 corpus diff (PLAN 5A.3, CONVENTIONS sections 1 and 3).
+
+usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR]
+
+Seeds one SQLite snapshot with the Loco binary (`ledger setup`: Loco's migrations + gen.rs), runs
+the Loco side and the ActiveRecord side on per-side copies of it, then compares every step line
+(canonicalised: keys sorted, no whitespace) and a canonical dump of every table. Exit 0 = no
+differences. Rows compare as multisets unless a step declares total order (pilot: dump only).
+"""
+import argparse, json, os, shutil, sqlite3, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def canon(v):
+    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      default=lambda b: {"blob": b.hex()} if isinstance(b, (bytes, bytearray)) else str(b))
+
+
+def lines(cmd, **kw):
+    p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    out = {}
+    for ln in p.stdout.splitlines():
+        if ln.startswith("{"):
+            d = json.loads(ln)
+            out[d["step"]] = canon(d["value"])
+    return out, p.returncode, p.stderr
+
+
+def dump(path):
+    c = sqlite3.connect(path)
+    res = {}
+    for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
+        cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
+        pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
+        rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+        res[t] = canon([list(r) for r in rows])
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("app")
+    ap.add_argument("--steps", default="")
+    ap.add_argument("--workdir", default=None)
+    a = ap.parse_args()
+    steps = [s for s in a.steps.split(",") if s]
+    wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
+    base = os.path.join(wd, "snapshot.db")
+    app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)
+    exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
+    subprocess.run([exe, "setup", base], check=True)
+    loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
+    for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
+        src_c, dst_c = sqlite3.connect(base), sqlite3.connect(dst)
+        src_c.backup(dst_c)
+        src_c.close()
+        dst_c.close()
+    loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
+    ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
+                        env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+    bad = 0
+    for s in sorted(set(loco) | set(ar)):
+        if loco.get(s) != ar.get(s):
+            bad += 1
+            print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+        else:
+            print(f"ok   {s}")
+    dl, da = dump(loco_db), dump(ar_db)
+    for t in sorted(set(dl) | set(da)):
+        if dl.get(t) != da.get(t):
+            bad += 1
+            print(f"DIFF table {t}")
+    if rc1 or rc2:
+        print(f"exit codes loco={rc1} ar={rc2}\n{e1}\n{e2}", file=sys.stderr)
+        bad += 1
+    print(f"{a.app}: {len(set(loco) | set(ar))} steps, {bad} differences")
+    sys.exit(1 if bad else 0)
+
+
+main()
