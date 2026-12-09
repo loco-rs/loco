@@ -160,6 +160,8 @@ pub struct DbColumn {
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
     pub comment: Option<String>,
+    /// The column's collation when it is not the type's default (`"C"`, `NOCASE`, `en_US`).
+    pub collation: Option<String>,
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
@@ -174,9 +176,6 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
-    /// The column's own collation (`"C"`, `NOCASE`), `None` for the type's default
-    /// (Rails `column.collation`).
-    pub collation: Option<String>,
 }
 
 impl DbColumn {
@@ -809,6 +808,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_string(4)?.as_deref(),
                 );
                 c.default_sql = r.get_string(4)?;
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
                     && r.get_i64(7)?.unwrap_or(0) == 1
@@ -1780,12 +1782,12 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         primary_key: false,
         auto_increment: false,
         comment: None,
+        collation: None,
         generated: None,
         generated_virtual: false,
         identity: false,
         serial: false,
         default_sql: None,
-        collation: None,
     }
 }
 

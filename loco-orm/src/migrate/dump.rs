@@ -104,6 +104,8 @@ struct DumpColumn {
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
     pub comment: Option<String>,
+    /// A collation other than the type's default.
+    pub collation: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
     pub generated_virtual: bool,
@@ -543,6 +545,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         primary_key: c.primary_key,
         identity: c.identity,
         comment: c.comment.clone(),
+        collation: c.collation.clone(),
         generated,
         generated_virtual: c.generated_virtual,
         default,
