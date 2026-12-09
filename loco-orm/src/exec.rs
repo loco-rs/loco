@@ -88,6 +88,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     shared_cache: bool,
+    read_only: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -117,6 +118,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             shared_cache: false,
+            read_only: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -142,6 +144,8 @@ impl ConnectOptions {
                     Some("pragma")
                 } else if self.shared_cache {
                     Some("shared_cache")
+                } else if self.read_only {
+                    Some("read_only")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -292,6 +296,14 @@ impl ConnectOptions {
                 dialect,
             }),
         }
+    }
+
+    /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
+    /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
+    #[must_use]
+    pub const fn read_only(mut self, on: bool) -> Self {
+        self.read_only = on;
+        self
     }
 
     /// Prepared statements each connection keeps (least recently used out; default 100).
@@ -913,6 +925,21 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
 }
 
 impl Db {
+    /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
+    /// not there answers `false` (it is not created); an in-memory database answers `true`;
+    /// PostgreSQL asks the server.
+    ///
+    /// # Errors
+    /// When the URL is unusable.
+    pub async fn database_exists(url: &str) -> Result<bool> {
+        match driver::dialect_of(url)? {
+            Dialect::Sqlite => {
+                Ok(sqlite_file(url).is_none_or(|p| std::path::Path::new(p).exists()))
+            }
+            Dialect::Postgres => Ok(Self::connect(url).await.map(|_| true).unwrap_or(false)),
+        }
+    }
+
     /// `rails db:create`: `true` when created, `false` when it already existed.
     /// PostgreSQL connects to the server's `postgres` database and runs
     /// `CREATE DATABASE .. WITH <options>` (`options` defaults to `ENCODING='UTF8'`);
@@ -1036,6 +1063,7 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             shared_cache: options.shared_cache,
+            read_only: options.read_only,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),

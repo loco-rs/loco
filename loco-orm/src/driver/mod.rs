@@ -55,6 +55,8 @@ pub struct PoolConfig {
     pub pragmas: Vec<(String, String)>,
     /// SQLite shared-cache mode.
     pub shared_cache: bool,
+    /// SQLite: open the database read only.
+    pub read_only: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
