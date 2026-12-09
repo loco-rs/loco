@@ -142,8 +142,8 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "deferred(reflection-inverse)"
-decision = "D407"
+status = "port"
+decision = "D1200"
 tags = ["was:na(R09)", "was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]
@@ -153,8 +153,8 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "deferred(reflection-inverse)"
-decision = "D407"
+status = "port"
+decision = "D1200"
 tags = ["was:na(R09)", "was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]

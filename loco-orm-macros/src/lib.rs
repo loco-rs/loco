@@ -5805,6 +5805,7 @@ impl<'a> Generator<'a> {
                     }
                 };
                 if relation.kind == RelationKind::BelongsTo {
+                    let mut return_composite_belongs = None;
                     let mut columns = Vec::new();
                     let mut nullable = false;
                     for fk in &fks {
@@ -5817,29 +5818,81 @@ impl<'a> Generator<'a> {
                         nullable |= field.nullable;
                         columns.push(field.column.clone());
                     }
-                    if relation.primary_key.is_some() {
-                        return Err(Error::new(
-                            name.span(),
-                            "`primary_key` over a composite foreign key is not built: the link follows the target's key",
+                    if let Some(pk) = &relation.primary_key {
+                        // The target side is named, not its key: `primary_key = (a, b)` are
+                        // columns of the target, matched in order with the foreign-key fields.
+                        let mut pks = vec![pk.clone()];
+                        pks.extend(relation.primary_key_rest.iter().cloned());
+                        if pks.len() != n {
+                            return Err(Error::new(
+                                pk.span(),
+                                "`primary_key` and `foreign_key` name a different number of fields",
+                            ));
+                        }
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let types: Vec<_> = fks
+                            .iter()
+                            .map(|fk| {
+                                let f = self.fields.iter().find(|f| &f.ident == fk).unwrap();
+                                f.ty.clone()
+                            })
+                            .collect();
+                        let first = &columns[0];
+                        let to_first = pks[0].unraw().to_string();
+                        let rest = columns[1..].iter().zip(&pks[1..]).map(|(c, t)| {
+                            let t = t.unraw().to_string();
+                            quote!((#c, #t))
+                        });
+                        let parts = fks
+                            .iter()
+                            .zip(&types)
+                            .map(|(f, ty)| quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?));
+                        let key_ty = quote!(#p::CompositeKey<(#(#types,)*)>);
+                        return_composite_belongs = Some((
+                            card,
+                            key_ty,
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: #to_first,
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         ));
                     }
-                    checks.push(arity(
-                        "the target",
-                        quote!(<#target as #p::Keyed>::KEY_COLUMNS),
-                    ));
-                    let card = if nullable {
-                        quote!(#p::OptionalOne)
+                    if let Some(done) = return_composite_belongs.take() {
+                        done
                     } else {
-                        quote!(#p::One)
-                    };
-                    let rest = columns[1..].iter().enumerate().map(|(i, c)| {
-                        let i = i + 1;
-                        quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
-                    });
-                    let first = &columns[0];
-                    // One typed read per foreign-key field: the target's key component is the
-                    // type asked for, so a field that cannot hold it is named, with both types.
-                    let parts = fks.iter().enumerate().map(|(i, fk)| {
+                        checks.push(arity(
+                            "the target",
+                            quote!(<#target as #p::Keyed>::KEY_COLUMNS),
+                        ));
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let rest = columns[1..].iter().enumerate().map(|(i, c)| {
+                            let i = i + 1;
+                            quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
+                        });
+                        let first = &columns[0];
+                        // One typed read per foreign-key field: the target's key component is the
+                        // type asked for, so a field that cannot hold it is named, with both types.
+                        let parts = fks.iter().enumerate().map(|(i, fk)| {
                         let message = format!(
                             "`belongs_to({relation_name}: ..)`: foreign key column `{fk}` is `{{Self}}`, \
                              but component {i} of the key of the target is `{{__T}}`"
@@ -5862,26 +5915,27 @@ impl<'a> Generator<'a> {
                             #read
                         }}
                     });
-                    (
-                        card,
-                        quote!(<#target as #p::Keyed>::Key),
-                        quote! {
-                            ::std::vec![#p::Hop {
-                                from_table: <#model as #p::Model>::TABLE,
-                                key: ::core::option::Option::None,
-                                from_col: #first,
-                                to_table: <#target as #p::Model>::TABLE,
-                                to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
-                                extra: ::core::option::Option::None,
-                                scope: #p::default_hop_scope::<#target>(),
-                                rest: {
-                                    const REST: &[(&str, &str)] = &[#(#rest),*];
-                                    REST
-                                },
-                            }]
-                        },
-                        quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
-                    )
+                        (
+                            card,
+                            quote!(<#target as #p::Keyed>::Key),
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
+                        )
+                    }
                 } else {
                     let card = if relation.kind == RelationKind::HasMany {
                         quote!(#p::Many)
