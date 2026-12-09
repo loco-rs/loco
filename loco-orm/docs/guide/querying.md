@@ -7507,3 +7507,21 @@ for column in db.schema().columns("places").await? {
     if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
 }
 ```
+
+## Encrypted attributes that ignore case (RF, D972)
+
+Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
+and an `original_name` column that keeps the case. Here that is two typed fields tied by
+`IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
+(checked at compile time), `Original` a plain scheme.
+
+```rust,ignore
+type Name = IgnoreCase<NameFolded, NameOriginal>;
+let (name, original) = Name::pair("Alice Smith");
+Person::new().name(Some(name)).original_name(Some(original)).create(&db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(&db).await?; // finds it
+Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
+```
+
+`read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
+gives the `in_list` candidates over previous schemes and unencrypted data.
