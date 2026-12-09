@@ -7308,3 +7308,30 @@ form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite 
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
+
+## 179. Structure dump, load and purge (ST, D1003)
+
+`structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
+`structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
+`StructureDump` takes `ignore_tables` (`IgnoreTable::Named` / `IgnoreTable::Prefix`), `schemas` and
+`extra_flags`. PostgreSQL shells out to `pg_dump -s -x -O` / `psql -v ON_ERROR_STOP=1`; the dump has
+the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite reads `sqlite_master`.
+`db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
+argument: nothing reads `DATABASE_URL` from the environment.
+
+## 180. SQLite connection config (ST, D1004)
+
+A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
+`ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
+(WAL, `synchronous=NORMAL`, `mmap_size`, `journal_size_limit`, `cache_size`); a pragma that is not
+plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens the file read only (no
+create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
+`preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
+
+## 181. Database tasks, create and drop (ST, D1005)
+
+`Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
+`false` when the database was already there / already gone. On Postgres `options` is the
+`CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
+(default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
+`Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.

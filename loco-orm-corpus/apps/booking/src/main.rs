@@ -34,6 +34,7 @@ async fn main() {
                 .lock_timeout(Some(std::time::Duration::from_millis(5000)))
                 .clock(FixedClock(now));
             let db = Db::connect_with(opts).await.expect("connect");
+            let _ = steps::DB_URL.set(url.clone());
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
