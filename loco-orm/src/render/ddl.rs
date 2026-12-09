@@ -15,6 +15,7 @@ use crate::ast::ddl::{
     FkAction, ForeignKeyDef, IndexDef, Precision, TableDef, UniqueDef,
 };
 use crate::error::{Dialect, Error, Result};
+use crate::pg_value::PgKind;
 use crate::types::Bind;
 
 const MAX_NAME: usize = 63;
@@ -240,6 +241,11 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
+        // `interval(p)`: the fractional-second digits of the seconds field.
+        ColType::Pg(PgKind::Interval) if pg => match digits(None) {
+            Some(n) => format!("interval({n})"),
+            None => "interval".to_owned(),
+        },
         ColType::Pg(kind) if pg => kind.cast().to_owned(),
         ColType::Pg(kind) => return Err(unsupported(kind.feature(), dialect)),
         ColType::Bits { varying, length } if pg => {

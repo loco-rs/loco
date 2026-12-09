@@ -34,7 +34,7 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] Citext;
+    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] IntervalArray; [] Citext;
     [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
