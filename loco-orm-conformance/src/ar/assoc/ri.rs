@@ -1,4 +1,4 @@
-//! Unit CB (D1060): the models of the `reflection-inverse` rows.
+//! Unit CB (D1200): the models of the `reflection-inverse` rows.
 //!
 //! Rails finds the inverse of a scoped association only when `automatic_scope_inversing` is on;
 //! here an inverse is declared (`inverse_of = ..`), so the declaration stands for that flag. A

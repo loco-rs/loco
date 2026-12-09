@@ -112,6 +112,6 @@ pub mod sr;
 #[path = "../../../src/ar/assoc/cw.rs"]
 pub mod cw;
 
-/// Unit CB (D1060): the `reflection-inverse` models (`src/ar/assoc/ri.rs`).
+/// Unit CB (D1200): the `reflection-inverse` models (`src/ar/assoc/ri.rs`).
 #[path = "../../../src/ar/assoc/ri.rs"]
 pub mod ri;

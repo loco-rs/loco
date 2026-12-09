@@ -630,7 +630,7 @@ async fn associations__inverse_associations__test_or_does_not_set_inverse_when_i
 }
 
 /// `with_automatic_scope_inversing(contacts, company)`: an inverse is declared here, so the
-/// block is the declaration (D246, D1060).
+/// block is the declaration (D246, D1200).
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
 ) {
