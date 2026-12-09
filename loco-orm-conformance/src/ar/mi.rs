@@ -45,6 +45,52 @@ pub struct MiWizard {
 }
 crate::ser_model!(MiWizard);
 
+/// `Cpk::BookWithUniqueRevision` (`uniqueness_validation_test.rb`): `validates_uniqueness_of :revision`
+/// over the composite-key `cpk_books`, so the rule excludes the record itself by the whole key.
+#[model(table = "cpk_books", key = (author_id, id))]
+pub struct MiBookUniqueRevision {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    #[validate(unique)]
+    pub revision: Option<i32>,
+}
+crate::ser_model!(MiBookUniqueRevision);
+
+/// `Firm < Company` with the virtual `attribute :metadata, :json` of `inheritance_test.rb:402`: a
+/// `#[transient]` field, which the record serialization does not list, so `ser` adds it as Rails
+/// reads it (`nil` until assigned).
+#[model(
+    table = "companies",
+    sti(column = type_, kinds = [crate::ar::assoc::t2::WhichCompany::Firm])
+)]
+pub struct MiMetaFirm {
+    pub id: Id<MiMetaFirm>,
+    #[column(name = "type")]
+    pub type_: crate::ar::assoc::t2::WhichCompany,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+    #[transient]
+    pub metadata: Option<String>,
+}
+
+impl crate::ser::Ser for MiMetaFirm {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["metadata"] = serde_json::json!(self.metadata);
+        v
+    }
+}
+
 /// `Company` with `type` as plain text (`inheritance_test.rb:46`): the stored discriminator is read
 /// back as written, including a blank one that Rails' `Company` reads as the base class.
 #[model(table = "companies")]

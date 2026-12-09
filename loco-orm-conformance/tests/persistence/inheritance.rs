@@ -11,7 +11,6 @@
 use loco_orm_conformance::ar::assoc::t2::{
     AnyCompany, AnyVegetable, Cabbage, Client, Company, Cucumber, Firm, Vegetable, VegetableKind,
 };
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -160,15 +159,11 @@ async fn inheritance__test_alt_inheritance_condition() {
 
 #[tokio::test]
 async fn inheritance__test_finding_incorrect_type_data() {
-    // The recorded row is a whole `Firm`: `status` reads back by name now (D191), but
-    // `metadata` is a virtual JSON attribute (`attribute :metadata, :json`) the model has no
-    // column for.
-    if known_gap(OracleDialect::Sqlite, "virtual-json-attribute")
-        || known_gap(OracleDialect::Postgres, "virtual-json-attribute")
-    {
-        return;
-    }
-    unreachable!("known gap: virtual-json-attribute");
+    use loco_orm_conformance::ar::mi::MiMetaFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check_err("L403", &MiMetaFirm::find(Id::new(2), &tx).await);
+    check("L404", &MiMetaFirm::find(Id::new(1), &tx).await);
 }
 
 #[tokio::test]
