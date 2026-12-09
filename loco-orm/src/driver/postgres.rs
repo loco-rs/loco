@@ -162,6 +162,46 @@ where
         .collect())
 }
 
+/// Column names and types per table, read for `COPY` (D767).
+#[derive(Default)]
+pub struct TypeCache(
+    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<Vec<(String, String)>>>>,
+);
+
+impl TypeCache {
+    fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(table)
+            .cloned()
+    }
+
+    fn put(
+        &self,
+        table: &str,
+        types: Vec<(String, String)>,
+    ) -> std::sync::Arc<Vec<(String, String)>> {
+        let types = std::sync::Arc::new(types);
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(table.to_owned(), types.clone());
+        types
+    }
+
+    fn forget(&self, table: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(table);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+}
+
 /// The copy `statement` should be sent as, when it is a plain multi-row `INSERT` of at
 /// least `copy_at` rows (see `copy.rs`).
 pub(super) fn copy_plan(
@@ -179,16 +219,24 @@ pub(super) async fn copy_or_run(
     conn: &mut sqlx::PgConnection,
     plan: super::copy::Plan,
     statement: Statement,
+    cfg: &super::CopyCfg,
 ) -> Result<u64> {
     let fail = |e| translate(e, Dialect::Postgres);
-    let types: Vec<(String, String)> = sqlx::query_as(
-        "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
-         WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
-    )
-    .bind(&plan.table)
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(fail)?;
+    let cached = cfg.types.get(&plan.table);
+    let types: std::sync::Arc<Vec<(String, String)>> = match cached {
+        Some(types) => types,
+        None => {
+            let read: Vec<(String, String)> = sqlx::query_as(
+                "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+                 WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+            )
+            .bind(&plan.table)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(fail)?;
+            cfg.types.put(&plan.table, read)
+        }
+    };
     let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
         let column = &plan.columns[i % plan.width];
         types
@@ -199,8 +247,15 @@ pub(super) async fn copy_or_run(
     if matches {
         if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
             let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
-            copy.send(data).await.map_err(fail)?;
-            return copy.finish().await.map_err(fail);
+            let sent = match copy.send(data).await {
+                Ok(_) => copy.finish().await,
+                Err(e) => Err(e),
+            };
+            if sent.is_err() {
+                // A table changed outside a migration: read its types afresh next time.
+                cfg.types.forget(&plan.table);
+            }
+            return sent.map_err(fail);
         }
     }
     let done = prepare(statement)?

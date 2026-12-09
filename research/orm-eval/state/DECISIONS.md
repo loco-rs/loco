@@ -1781,3 +1781,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D602 | AR | R12 batch 9: postgres bindparam_increments ported; distinct/distinct_on stay na(R12) (bare SelectCore, no typed form); repaired JoinAst literals after base merge (lateral/right) |
 | D603 | AR | R12 batch 10: select_manager where_sql x2 and from_chains ported (bind-vs-literal equivalences); rest stay na(R12) with reasons |
 | D840 | AH | D575 R03 string-join rows with a typed alias/left join: user_supplied_joins_order, eager_load_with_string_joins, left_outer_joins_with_string_join (3 rows); 3 proposed n/a under D118 | decisions/D840.md |
+| D767 | IN | copy_threshold default 1000→5000 (kpi17 PG insert_many(1000) 1.33–1.47→1.04); COPY column types cached per table, cleared by clear_schema_cache/migrate | decisions/D767.md |

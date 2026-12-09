@@ -116,12 +116,31 @@ fn disabled(feature: &'static str) -> Error {
     ))
 }
 
+/// PostgreSQL `COPY` settings of a pool: the row threshold and the column types read per
+/// table (D767), forgotten with the schema cache.
+#[cfg(feature = "postgres")]
+#[derive(Clone)]
+pub struct CopyCfg {
+    pub(crate) at: Option<usize>,
+    pub(crate) types: std::sync::Arc<postgres::TypeCache>,
+}
+
+#[cfg(feature = "postgres")]
+impl CopyCfg {
+    fn new(at: Option<usize>) -> Self {
+        Self {
+            at,
+            types: std::sync::Arc::default(),
+        }
+    }
+}
+
 /// A connection pool.
 pub enum Pool {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::SqlitePool),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::PgPool, Option<usize>),
+    Postgres(sqlx::PgPool, CopyCfg),
 }
 
 /// One pooled connection.
@@ -129,10 +148,7 @@ pub enum Conn {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(
-        Option<sqlx::pool::PoolConnection<sqlx::Postgres>>,
-        Option<usize>,
-    ),
+    Postgres(Option<sqlx::pool::PoolConnection<sqlx::Postgres>>, CopyCfg),
 }
 
 /// An open transaction. Dropping it rolls back.
@@ -140,10 +156,7 @@ pub enum Tx {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(
-        Option<sqlx::Transaction<'static, sqlx::Postgres>>,
-        Option<usize>,
-    ),
+    Postgres(Option<sqlx::Transaction<'static, sqlx::Postgres>>, CopyCfg),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
     /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
     Pending(Conn),
@@ -161,7 +174,7 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Dialect::Postgres => Ok(Self::Postgres(
                 postgres::connect(config).await?,
-                config.copy_threshold,
+                CopyCfg::new(config.copy_threshold),
             )),
             #[cfg(not(feature = "postgres"))]
             Dialect::Postgres => Err(disabled("postgres")),
@@ -217,15 +230,16 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, copy_at.at) {
                 Some(plan) => {
                     let pool = pool.clone();
+                    let copy = copy_at.clone();
                     detached(async move {
                         let mut conn = pool
                             .acquire()
                             .await
                             .map_err(|e| translate(e, Dialect::Postgres))?;
-                        postgres::copy_or_run(&mut conn, plan, statement).await
+                        postgres::copy_or_run(&mut conn, plan, statement, &copy).await
                     })
                     .await?
                 }
@@ -249,7 +263,7 @@ impl Pool {
                         .await
                         .map_err(|e| translate(e, Dialect::Postgres))?,
                 ),
-                *copy_at,
+                copy_at.clone(),
             )),
         }
     }
@@ -257,6 +271,14 @@ impl Pool {
     /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
     pub(crate) async fn begin_pending(&self) -> Result<Tx> {
         Ok(Tx::Pending(self.acquire().await?))
+    }
+
+    /// Forget the column types read for `COPY` (schema-cache reset).
+    pub(crate) fn clear_copy_types(&self) {
+        #[cfg(feature = "postgres")]
+        if let Self::Postgres(_, copy) = self {
+            copy.types.clear();
+        }
     }
 
     pub(crate) async fn close(&self) {
@@ -322,11 +344,12 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.at) {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut conn = slot.take().ok_or_else(gone)?;
                     let (conn, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut conn, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
                         (conn, result)
                     })
                     .await?;
@@ -394,11 +417,12 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.at) {
                 Some(plan) => {
+                    let copy = copy_at.clone();
                     let mut tx = slot.take().ok_or_else(gone)?;
                     let (tx, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut tx, plan, statement).await;
+                        let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
                         (tx, result)
                     })
                     .await?;
