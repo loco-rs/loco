@@ -51,7 +51,5 @@ chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
 
 [[bin]]
-
-[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
