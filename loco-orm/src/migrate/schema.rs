@@ -274,8 +274,6 @@ column_types! {
     time => ColType::Time;
     /// A timestamp with time zone (`Timestamp`).
     timestamp => ColType::Timestamp;
-    /// A timestamp without time zone (`NaiveDateTime`).
-    datetime => ColType::DateTime;
     /// `numeric` with no precision or scale (Rails `t.decimal :x`): any number of
     /// digits on PostgreSQL.
     decimal_unbounded => ColType::Decimal(None);
@@ -1381,6 +1379,66 @@ enum TableItem {
     Change(usize),
     Null(usize),
     Default(String, DefaultValue, DefaultValue),
+}
+
+/// What `datetime` means on PostgreSQL (Rails `PostgreSQLAdapter.datetime_type`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DatetimeType {
+    /// `timestamp` (without time zone), the default.
+    #[default]
+    Timestamp,
+    /// `timestamptz`.
+    Timestamptz,
+    /// A named PostgreSQL type (a native-database-types entry such as an enum).
+    Named(&'static str),
+}
+
+static DATETIME_TYPE: std::sync::Mutex<DatetimeType> =
+    std::sync::Mutex::new(DatetimeType::Timestamp);
+
+/// Rails `PostgreSQLAdapter.datetime_type = :timestamptz`: what `datetime` columns become.
+pub fn set_datetime_type(ty: DatetimeType) {
+    if let Ok(mut t) = DATETIME_TYPE.lock() {
+        *t = ty;
+    }
+}
+
+/// The `datetime_type` setting.
+#[must_use]
+pub fn datetime_type() -> DatetimeType {
+    DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default()
+}
+
+fn datetime_col() -> ColType {
+    match datetime_type() {
+        DatetimeType::Timestamp => ColType::DateTime,
+        DatetimeType::Timestamptz => ColType::Timestamp,
+        DatetimeType::Named(name) => ColType::Pg(PgKind::Composite(name)),
+    }
+}
+
+impl ColumnBuilder {
+    /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
+    pub fn timestamp_naive(&mut self) -> &mut Self {
+        self.set_type(ColType::DateTime)
+    }
+
+    /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
+    pub fn datetime(&mut self) -> &mut Self {
+        self.set_type(datetime_col())
+    }
+}
+
+impl TableBuilder {
+    /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
+    pub fn timestamp_naive(&mut self, name: &str) -> &mut ColumnBuilder {
+        self.push_column(name, ColType::DateTime)
+    }
+
+    /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
+    pub fn datetime(&mut self, name: &str) -> &mut ColumnBuilder {
+        self.push_column(name, datetime_col())
+    }
 }
 
 static CREATE_UNLOGGED_TABLES: std::sync::atomic::AtomicBool =

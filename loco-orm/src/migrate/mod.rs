@@ -54,7 +54,8 @@ pub use schema::{
     exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
     Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
     IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
-    UniqueBuilder, create_unlogged_tables, set_create_unlogged_tables,
+    UniqueBuilder, DatetimeType, create_unlogged_tables, datetime_type, set_create_unlogged_tables,
+    set_datetime_type,
 };
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
