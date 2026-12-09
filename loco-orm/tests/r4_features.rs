@@ -73,6 +73,19 @@ fn snapshots() {
         rows,
         rows,
     );
+    // One tuple is Rails' `a = ? AND b = ?`, binds in column order; `NOT IN` negates it as one.
+    let one = r#"SELECT "r4_items".* FROM "r4_items" WHERE "r4_items"."name" = 'Tea' AND "r4_items"."score" = 1"#;
+    both(
+        &Item::filter((Item::name, Item::score).in_list([("Tea".to_owned(), 1)])),
+        one,
+        one,
+    );
+    let not_one = r#"SELECT "r4_items".* FROM "r4_items" WHERE NOT ("r4_items"."name" = 'Tea' AND "r4_items"."score" = 1)"#;
+    both(
+        &Item::filter((Item::name, Item::score).not_in_list([("Tea".to_owned(), 1)])),
+        not_one,
+        not_one,
+    );
 }
 
 /// The statements the block sent, in order.
