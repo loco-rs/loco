@@ -2009,6 +2009,12 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// its own statements.
     #[doc(hidden)]
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
+    /// False keeps it on its own path: a hop-by-hop through chain.
+    #[doc(hidden)]
+    fn groups(&self) -> bool {
+        true
+    }
     /// As [`Load::load`], reading the rows a batch's [`Plan`] already fetched.
     #[doc(hidden)]
     fn load_planned<E: Executor>(
@@ -2069,10 +2075,20 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
-    /// Load every member of a set of two or more through one [`Plan`], so that members whose
-    /// statements (and filter binds) are equal send one (Rails' `Preloader` groups by shape, D422).
-    /// A set of one, and any member that plans nothing (an owner-scoped, `disable_joins` or joined
-    /// include), keeps its own path.
+    /// Plan the members that group (see [`Load::groups`]).
+    #[doc(hidden)]
+    fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
+    /// Read the members: a grouped one from `fetched`, any other by its own statements.
+    #[doc(hidden)]
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    /// Load a set of two or more through one [`Plan`], so that members whose statements (and
+    /// filter binds) are equal send one (Rails' `Preloader` groups by shape, D422). A set of one,
+    /// and a member that does not group, keeps its own path.
     #[doc(hidden)]
     fn load_together<E: Executor>(
         &self,
@@ -2084,12 +2100,11 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
                 return self.load(parents, db).await;
             }
             let mut plan = Plan::default();
-            self.plan(parents, &mut plan);
+            self.plan_grouped(parents, &mut plan);
             let fetched = plan.run(db).await?;
-            self.load_planned(parents, &fetched, db).await
+            self.load_grouped(parents, &fetched, db).await
         }
     }
-    #[doc(hidden)]
     fn load_planned<E: Executor>(
         &self,
         parents: &[M],
@@ -2130,6 +2145,16 @@ impl<M: Model> LoadSet<M> for () {
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
     fn size(&self) -> usize {
         0
+    }
+    fn plan_grouped(&self, _parents: &[M], _plan: &mut Plan) {}
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
     }
     fn load_planned<E: Executor>(
         &self,
@@ -2188,6 +2213,28 @@ where
     }
     fn size(&self) -> usize {
         1 + self.1.size()
+    }
+    fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
+        if self.0.groups() {
+            self.0.plan(parents, plan);
+        }
+        self.1.plan_grouped(parents, plan);
+    }
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let heads = if self.0.groups() {
+                self.0.load_planned(parents, fetched, db).await?
+            } else {
+                self.0.load(parents, db).await?
+            };
+            let tails = self.1.load_grouped(parents, fetched, db).await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
     }
     fn load_planned<E: Executor>(
         &self,
@@ -2294,6 +2341,9 @@ where
     }
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
         self.0.plan(parents, plan);
+    }
+    fn groups(&self) -> bool {
+        self.0.groups()
     }
     fn load_planned<E: Executor>(
         &self,
@@ -2584,6 +2634,10 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
         self.load_with(parents, None, db)
+    }
+
+    fn groups(&self) -> bool {
+        !self.hop_mode()
     }
 
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
