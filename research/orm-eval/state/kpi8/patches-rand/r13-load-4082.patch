@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..068a5bbd7 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -4079,7 +4079,7 @@ where
+                     }
+                     let target = <R::Target as Model>::__found(row, offset)?;
+                     if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
+-                        if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
++                        if let Some((_, at)) = seen.iter().find(|(known, _)| *known != key) {
+                             target_rows[*at].push(index);
+                             continue;
+                         }

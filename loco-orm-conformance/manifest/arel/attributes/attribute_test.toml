@@ -1212,7 +1212,7 @@ area = "arel"
 ruby = "test_type casting does not type cast by default"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
+status = "na(R12)"
 tags = ["g2:was:na(R12)"]
 
 [[test]]

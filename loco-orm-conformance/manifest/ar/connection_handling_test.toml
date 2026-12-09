@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_#with_connection_lease_the_connection_for_the_duration_of_the_block"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_#lease_connection_makes_the_lease_permanent_even_inside_#with_connection"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection_prevent_permanent_checkout_true"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_#lease_connection_makes_the_lease_permanent_even_inside_#with_connection(prevent_permanent_checkout:_true)"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_with_connection_prevent_permanent_checkout_true_won_t_clear_sticky_lease_set_before_by_lease_connection"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_#with_connection(prevent_permanent_checkout:_true)_won't_clear_sticky_lease_set_before_by_#lease_connection"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_with_connection_use_the_already_leased_connection_if_available"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_#with_connection_use_the_already_leased_connection_if_available"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_with_connection_is_reentrant"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_#with_connection_is_reentrant"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_connection_is_a_soft_deprecated_alias_to_lease_connection"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_#connection_is_a_soft-deprecated_alias_to_#lease_connection"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_connection_emits_a_deprecation_warning_if_activerecord_permanent_connection_checkout_deprecated"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_#connection_emits_a_deprecation_warning_if_ActiveRecord.permanent_connection_checkout_==_:deprecated"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_connection_raises_an_error_if_activerecord_permanent_connection_checkout_disallowed"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_#connection_raises_an_error_if_ActiveRecord.permanent_connection_checkout_==_:disallowed"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_connection_doesn_t_make_the_lease_permanent_if_inside_with_connection_prevent_permanent_checkout_true"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_#connection_doesn't_make_the_lease_permanent_if_inside_#with_connection(prevent_permanent_checkout:_true)"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_handling__test_common_apis_don_t_permanently_hold_a_connection_when_permanent_checkout_is_deprecated_or_disallowed"
@@ -101,4 +101,4 @@ area = "adapters"
 ruby = "test_common_APIs_don't_permanently_hold_a_connection_when_permanent_checkout_is_deprecated_or_disallowed"
 class = "ActiveRecord::ConnectionHandlingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R07)"

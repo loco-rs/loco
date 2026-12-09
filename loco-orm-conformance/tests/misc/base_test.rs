@@ -7,7 +7,7 @@
 //! a time column holds one UTC instant, so those blocks are plain statements here.
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
-use loco_orm::NewRow;
+use loco_orm::{Model as _, NewRow};
 use loco_orm_conformance::ar::assoc::bm_a::*;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
@@ -1587,4 +1587,54 @@ async fn base__test_dup_for_a_composite_primary_key_model() {
             draft.attribute(CpkBook::id)
         ]),
     );
+}
+
+/// `Company.has_attribute?` / `company.has_attribute?` (base_test.rb:1604): a column, the
+/// `alias_attribute :new_name, :name` alias and the virtual `metadata`; `lastname` and `age`
+/// are none of them. The typed form reads the model's attribute list, so the instance form is
+/// the same check.
+#[tokio::test]
+async fn base__test_has_attribute() {
+    use loco_orm_conformance::ar::be::BeAttrCompany as C;
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let has = |n: &str| C::has_attribute(n);
+    check("L1605", &has("id"));
+    check("L1606", &has("type"));
+    check("L1607", &has("name"));
+    check("L1608", &has("new_name"));
+    check("L1609", &has("metadata"));
+    check("L1610", &has("lastname"));
+    check("L1611", &has("age"));
+    check("L1614", &has("id"));
+    check("L1615", &has("type"));
+    check("L1616", &has("name"));
+    check("L1617", &has("new_name"));
+    check("L1618", &has("metadata"));
+    check("L1619", &has("lastname"));
+    check("L1620", &has("age"));
+}
+
+/// `has_attribute?` with a symbol (base_test.rb:1623): a typed name is one spelling, so the
+/// answers are the string form's.
+#[tokio::test]
+async fn base__test_has_attribute_with_symbol() {
+    use loco_orm_conformance::ar::be::BeAttrCompany as C;
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let has = |n: &str| C::has_attribute(n);
+    check("L1624", &has("id"));
+    check("L1625", &has("type"));
+    check("L1626", &has("name"));
+    check("L1627", &has("new_name"));
+    check("L1628", &has("metadata"));
+    check("L1629", &has("lastname"));
+    check("L1630", &has("age"));
+    check("L1633", &has("id"));
+    check("L1634", &has("type"));
+    check("L1635", &has("name"));
+    check("L1636", &has("new_name"));
+    check("L1637", &has("metadata"));
+    check("L1638", &has("lastname"));
+    check("L1639", &has("age"));
 }

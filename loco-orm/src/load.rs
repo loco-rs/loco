@@ -545,6 +545,24 @@ impl HopScope {
     }
 }
 
+/// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
+/// :comments, ->(developer) { where(..) }`, `has_many :ratings, through: :comments`): its
+/// condition on the middle table joins the read of `owner`'s target rows.
+#[doc(hidden)]
+#[must_use]
+pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
+    if !R::OWNER_SCOPED {
+        return query;
+    }
+    match R::owner_scope(Query::<R::Target>::raw(), owner)
+        .into_ast()
+        .filter
+    {
+        Some(node) => query.filter_node(node),
+        None => query,
+    }
+}
+
 /// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
 #[doc(hidden)]
 pub type LinkScope = Option<(SelectAst, SelectAst)>;
@@ -1025,6 +1043,8 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
     }
     let mut used: Vec<&'static str> = vec![ast.table];
+    // The name the query reads its own table under (`from_alias`) is taken too.
+    used.extend(ast.alias);
     used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
@@ -1052,7 +1072,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         if used.contains(&hops[at].to_table) {
             // An eager load names a chain link as Rails does, `<table>_<parent>_join`
             // (`developers_projects_projects_join`); the other joins keep `table_n`.
-            names[at] = if target_alias.is_some() {
+            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
                 chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
             } else {
                 fresh_alias(hops[at].to_table, &used)
@@ -1552,6 +1572,14 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 #[doc(hidden)]
 pub trait Habtm: Relation {}
 
+/// The scope of a query over a `through` relation's target: the target and the middle table the
+/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+#[doc(hidden)]
+pub trait ThroughScope: Relation {
+    /// `(Target, Middle)`.
+    type Scope;
+}
+
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.
@@ -1662,6 +1690,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     #[doc(hidden)]
     fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
         None
+    }
+    /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    #[doc(hidden)]
+    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
     }
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
@@ -2841,12 +2875,10 @@ where
     }
 
     fn anticipate(&self, plan: &mut Plan) {
-        if self.joined
-            || R::DISABLE_JOINS
-            || R::OWNER_SCOPED
-            || R::LINK_OWNER_SCOPED
-            || self.hop_mode()
-        {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+            return;
+        }
+        if self.hop_mode() {
             return;
         }
         plan.expect(self.shape());
@@ -3391,7 +3423,11 @@ where
                     let statement = crate::render::select(&ast, db.dialect())?;
                     let mut taken = std::collections::HashSet::new();
                     for row in &db.__fetch(statement).await? {
-                        let (Some(m), Some(n)) = (decode_match(row, 0)?, decode_next(row, 1)?)
+                        // The link table is read as `t.*` (D542): its keys are found by name.
+                        let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
+                        let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
+                        let (Some(m), Some(n)) =
+                            (decode_match(row, at_match)?, decode_next(row, at_next)?)
                         else {
                             continue;
                         };
@@ -3406,7 +3442,8 @@ where
                 }
             }
             let rest = hops[1..].to_vec();
-            let width = <R::Target as Model>::COLUMNS.len();
+            // The key sits where the target's own column is when it has one (D542).
+            let width = owner_slot::<R>(&rest);
             let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
                 Default::default();
             for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
@@ -3667,11 +3704,8 @@ where
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
     fn nests_planned(&self) -> bool {
-        !self.joined
-            && !R::DISABLE_JOINS
-            && !R::OWNER_SCOPED
-            && !R::LINK_OWNER_SCOPED
-            && !self.hop_mode()
+        // A hop-by-hop through nests too: the level below asks once the last stage is in (D449f).
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED
     }
 
     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
@@ -3823,7 +3857,7 @@ where
                     shared.push((at, binds));
                 }
                 let mut read: Vec<(Vec<usize>, Vec<(R::Target, Option<R::Key>)>)> = Vec::new();
-                let width = <R::Target as Model>::COLUMNS.len();
+                let width = owner_slot::<R>(&self.hops());
                 for (at, binds) in &shared {
                     let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
                     let members: Vec<usize> = (0..parents.len())

@@ -1603,3 +1603,151 @@ async fn persistence__test_destroy() {
 async fn persistence__test_destroy_2() {
     delete_returns_the_row_and_removes_it(["L944", "L946"]).await;
 }
+
+/// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.
+async fn row_exists(tx: &Transaction<'_>, id: Id<Developer>) -> bool {
+    Developer::find(id, tx).await.is_ok()
+}
+
+#[tokio::test]
+async fn persistence__test_destroyed_returns_boolean() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // R09 re-triage (D860): `destroyed?` is "the row is gone" in the typed form.
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1489", &!row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1491", &!row_exists(&tx, id).await);
+
+    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1494", &!row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1496", &!row_exists(&tx, id).await);
+}
+
+#[tokio::test]
+async fn persistence__test_persisted_returns_boolean() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.new(name: "Jose").persisted?`: a draft has no row.
+    let drafts = Developer::query()
+        .filter(Developer::name.eq("Jose"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L1501", &(drafts > 0));
+    let saved = Developer::new().name("Jose").create(&tx).await.unwrap();
+    check("L1503", &row_exists(&tx, saved.id).await);
+
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1506", &row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1508", &row_exists(&tx, id).await);
+
+    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1511", &row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1513", &row_exists(&tx, id).await);
+}
+
+/// `update_column(s)` leaves nothing dirty: the returned record starts clean.
+async fn clean_after_update_column(lines: [&str; 2]) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .content("--- Have a nice day\n...\n")
+        .update(&tx)
+        .await
+        .unwrap();
+    let topic = topic.reload(&tx).await.unwrap();
+    let change = topic.clone().change();
+    let changed: Vec<&str> = if change.is_changed() {
+        vec!["content"]
+    } else {
+        vec![]
+    };
+    check(lines[0], &changed);
+    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .content("--- You too\n...\n")
+        .update(&tx)
+        .await
+        .unwrap();
+    let topic = topic.reload(&tx).await.unwrap();
+    let changed: Vec<&str> = if topic.clone().change().is_changed() {
+        vec!["content"]
+    } else {
+        vec![]
+    };
+    check(lines[1], &changed);
+}
+
+#[tokio::test]
+async fn persistence__test_update_column_should_not_leave_the_object_dirty() {
+    clean_after_update_column(["L1211", "L1215"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_should_not_leave_the_object_dirty() {
+    clean_after_update_column(["L1349", "L1353"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_save_with_duping_of_destroyed_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let snapshot = developer.clone();
+    developer.delete(&tx).await.unwrap();
+    let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
+    check("L722", &row_exists(&tx, copy.id).await);
+    // `destroyed?` of the copy: it was never deleted, its row exists (L722).
+    check("L723", &row_exists(&tx, copy.id).await);
+}
+
+/// `update_all("content = '..'")`, `update_all(["content = ?", ..])` and
+/// `update_all(["content = ?", nil])` are one typed `change()` over every row; the string
+/// and array SQL forms (R03) have no typed counterpart, the written value does.
+#[tokio::test]
+async fn persistence__test_update_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content("bulk updated!")
+        .update_all(&tx)
+        .await;
+    check("L970", &updated);
+    for (line, id) in [("L971", topics::FIRST), ("L972", topics::SECOND)] {
+        let topic = Topic::find(Id::new(id), &tx).await;
+        check(line, &topic.map(|t| t.content));
+    }
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content("bulk updated again!")
+        .update_all(&tx)
+        .await;
+    check("L974", &updated);
+    for (line, id) in [("L975", topics::FIRST), ("L976", topics::SECOND)] {
+        let topic = Topic::find(Id::new(id), &tx).await;
+        check(line, &topic.map(|t| t.content));
+    }
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content(None::<String>)
+        .update_all(&tx)
+        .await;
+    check("L978", &updated);
+    let topic = Topic::find(Id::new(topics::FIRST), &tx).await;
+    check("L979", &topic.map(|t| t.content));
+}

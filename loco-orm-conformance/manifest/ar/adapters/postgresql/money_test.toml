@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_default"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_default"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_money_values"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_money_values"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_money_type_cast"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_money_type_cast"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_money_regex_backtracking"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_money_regex_backtracking"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_sum_with_type_cast"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_sum_with_type_cast"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_pluck_with_type_cast"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_pluck_with_type_cast"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_schema_dumping"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__money__test_create_and_update_money"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_create_and_update_money"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_update_all_with_money_string"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_update_all_with_money_string"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_update_all_with_money_big_decimal"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_update_all_with_money_big_decimal"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"
 
 [[test]]
 id = "adapters__postgresql__money__test_update_all_with_money_numeric"
@@ -110,4 +110,4 @@ area = "adapters"
 ruby = "test_update_all_with_money_numeric"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-money)"

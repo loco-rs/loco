@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/exec/instrument.rs b/loco-orm/src/exec/instrument.rs
+index bb802952a..ada16087e 100644
+--- a/loco-orm/src/exec/instrument.rs
++++ b/loco-orm/src/exec/instrument.rs
+@@ -199,7 +199,7 @@ impl Hooks {
+             list.remove(at);
+         }
+         list.push(sql.to_owned());
+-        while list.len() > cap {
++        while list.len() >= cap {
+             list.remove(0);
+         }
+     }

@@ -41,6 +41,16 @@ async fn calculations__test_should_count_manual_with_count_all() {
     check_sql("L687", &sql);
 }
 
+/// D761: `assert_not_deprecated { Account.count }`; a plain `count` is the whole behaviour.
+#[tokio::test]
+async fn calculations__test_count_with_no_parameters_isnt_deprecated() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L763", &n.is_ok());
+    check_sql("L763", &sql);
+}
+
 #[tokio::test]
 async fn calculations__test_count_with_column_parameter() {
     let cx = Cx::new(FIXTURES).await;

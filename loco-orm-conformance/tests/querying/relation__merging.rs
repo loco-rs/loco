@@ -5,6 +5,7 @@
 //! that is the rows it loads.
 
 use loco_orm::sql::abs;
+use loco_orm_conformance::ar::assoc::ag::{AgDev, AgDevComment, AgDevRating};
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::ar::ms::MsPopularPosts;
@@ -637,10 +638,51 @@ async fn relation__merging__test_merging_order_relations_using_a_hash_argument()
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_using_a_proc_argument() {
-    if gap("merge-through-proc-scope") {
-        return;
-    }
-    unreachable!("known gap: merge-through-proc-scope");
+    let cx = Cx::new(&["developers", "authors", "author_addresses", "posts"]).await;
+    let tx = cx.tx().await;
+    let dev = AgDev::filter(AgDev::name.eq("Jamis"))
+        .order_by(AgDev::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post = Post::query()
+        .order_by(Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment_1 = dev
+        .assoc(AgDev::comments)
+        .create(
+            AgDevComment::new()
+                .post_id(*post.id.get())
+                .body("I'm Jamis"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let rating_1 = comment_1
+        .assoc(AgDevComment::ratings)
+        .create(AgDevRating::new(), &tx)
+        .await
+        .unwrap();
+    let comment_2 = dev
+        .assoc(AgDev::comments)
+        .create(
+            AgDevComment::new().post_id(*post.id.get()).body("I'm John"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    comment_2
+        .assoc(AgDevComment::ratings)
+        .create(AgDevRating::new(), &tx)
+        .await
+        .unwrap();
+    let ratings = dev.related(AgDev::ratings).all(&tx).await.unwrap();
+    check("L363", &ratings);
+    let _ = rating_1;
 }
 
 #[tokio::test]

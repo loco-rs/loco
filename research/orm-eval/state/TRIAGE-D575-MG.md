@@ -36,3 +36,14 @@ persistence delete/destroy/destroy_2, relations select_with_block, dirty dup-fla
 ## Not classified
 
 a-m files not yet read row by row: attribute_methods (27), core (24), autosave (24), batches (10), dirty (7 more), json_serialization (7), attributes (7), message_pack/marshal (12), calculations (6), cache_key (5), finder (4+3), clone (4), asynchronous_queries (4), and 20 more singles. Projected by the 40-row sample at ~18% firm, ~35 flips.
+
+## a–f pass, remaining R09 rows (MG) — left `na(R09)`, no typed form
+
+- batches_test (5): enumerator-without-block query counts and the "modified array" row; Rust has no lazy enumerator. (2 sized rows ported.)
+- dirty_test (7): in-place mutation detection, attribute-reader overrides, getters with side effects, subclass `changes`; a Rust value cannot be mutated behind the record, so there is nothing to detect.
+- calculations_test (6): `count`/`sum` with a Ruby block, enumerable-sum overshadowing, attribute-type precedence (`ArgumentError`/`TypeError` raised by Ruby arguments the typed API cannot express).
+- cache_key_test (5): count/skip calls to `updated_at`; a Ruby method-call property.
+- asynchronous_queries_test (4): async select failure/foreground fallback/query cache; every Rust query is already async.
+- clone_test (4): `FrozenError` and shallow `clone` identity; ownership replaces freezing, and the predicates hold by construction.
+- aggregations_test (3): `composed_of` value objects and `FrozenError`; no typed composed_of.
+- dup_test (11): see above; missing features (`changes()` on drafts, readonly, after_initialize, lock_version) are open gaps, not n/a.

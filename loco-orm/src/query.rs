@@ -712,7 +712,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    fn rescope<S2>(self) -> Query<M, S2, L> {
+    pub(crate) fn rescope<S2>(self) -> Query<M, S2, L> {
         Query {
             ast: self.ast,
             loads: self.loads,
@@ -2356,7 +2356,7 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
-    R::owner_scope(query, owner)
+    R::owner_scope(R::link_scope_merge(query, owner), owner)
 }
 
 /// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the
@@ -3003,11 +3003,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         let mut given = new.__partial();
-        for (column, bind) in self.scope_for_create().values {
-            if !given.iter().any(|(name, _)| *name == column) {
-                given.push((column, bind));
-            }
-        }
+        crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one (D126).
         crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
@@ -3023,11 +3019,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         rows.into_iter()
             .map(|new| {
                 let mut given = new.__partial();
-                for (column, bind) in &scope {
-                    if !given.iter().any(|(name, _)| name == column) {
-                        given.push((column, bind.clone()));
-                    }
-                }
+                crate::write::apply_scope::<M>(&mut given, &scope);
                 crate::write::Built::new(given)
             })
             .collect()

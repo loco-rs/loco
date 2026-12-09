@@ -290,9 +290,9 @@ area = "associations"
 ruby = "test_associate_new_by_building"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_save_with_has_many_inverse"
@@ -301,9 +301,9 @@ area = "associations"
 ruby = "test_build_then_save_with_has_many_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_save_with_has_one_inverse"
@@ -312,9 +312,9 @@ area = "associations"
 ruby = "test_build_then_save_with_has_one_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_remove_then_save"
@@ -323,9 +323,9 @@ area = "associations"
 ruby = "test_build_then_remove_then_save"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new"
@@ -1103,9 +1103,9 @@ area = "associations"
 ruby = "test_through_association_readonly_should_be_false"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:no-readonly", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_can_update_through_association"
@@ -1343,9 +1343,9 @@ area = "associations"
 ruby = "test_assign_array_to_new_record_builds_join_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_create_bang_should_raise_exception_when_join_record_has_errors"

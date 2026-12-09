@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_pooled_connection_checkin_one"
 class = "PooledConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "pooled_connections__test_pooled_connection_checkin_two"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_pooled_connection_checkin_two"
 class = "PooledConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "pooled_connections__test_pooled_connection_remove"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_pooled_connection_remove"
 class = "PooledConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

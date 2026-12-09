@@ -81,3 +81,99 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "authors".* FROM "authors" WHERE "authors"."id" = ? LIMIT ?'
 loco = 'SELECT "authors"."id", "authors"."name", "authors"."author_address_id", "authors"."author_address_extra_id", "authors"."organization_id", "authors"."owned_essay_id", "authors"."published_author_id" FROM "authors" WHERE "authors"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_affects_the_wheres"
+key = "L2232"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_affects_the_wheres"
+key = "L2232"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" AS "omg_posts" WHERE "omg_posts"."title" = ? LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" AS "omg_posts" WHERE "omg_posts"."title" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_with_joins_affects_the_joins"
+key = "L2238"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_with_joins_affects_the_joins"
+key = "L2238"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" AS "omg_posts" INNER JOIN "authors" ON "authors"."id" = "omg_posts"."author_id" WHERE "omg_posts"."title" = ? LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" AS "omg_posts" INNER JOIN "authors" ON "authors"."id" = "omg_posts"."author_id" WHERE "omg_posts"."title" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_arel_table_respects_a_custom_table"
+key = "L2242"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_alias_tracker_respects_a_custom_table"
+key = "L2246"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_arel_table_respects_a_custom_table"
+key = "L2242"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" AS "omg_posts" ORDER BY "omg_posts"."legacy_comments_count" DESC LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" AS "omg_posts" ORDER BY "omg_posts"."legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_alias_tracker_respects_a_custom_table"
+key = "L2246"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "categories_posts".* FROM "posts" AS "categories_posts" INNER JOIN "categories_posts" AS "categories_posts_posts_join" ON "categories_posts_posts_join"."post_id" = "categories_posts"."id" INNER JOIN "categories" ON "categories"."id" = "categories_posts_posts_join"."category_id" ORDER BY "categories_posts"."id" ASC LIMIT ?'
+loco = 'SELECT "categories_posts"."id", "categories_posts"."author_id", "categories_posts"."title", "categories_posts"."body", "categories_posts"."type", "categories_posts"."legacy_comments_count", "categories_posts"."taggings_with_delete_all_count", "categories_posts"."taggings_with_destroy_count", "categories_posts"."tags_count", "categories_posts"."indestructible_tags_count", "categories_posts"."tags_with_destroy_count", "categories_posts"."tags_with_nullify_count", "categories_posts"."deleted_at" FROM "posts" AS "categories_posts" INNER JOIN "categories_posts" AS "categories_posts_posts_join" ON "categories_posts_posts_join"."post_id" = "categories_posts"."id" INNER JOIN "categories" ON "categories"."id" = "categories_posts_posts_join"."category_id" ORDER BY "categories_posts"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_affects_the_wheres"
+key = "L2232"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" "omg_posts" WHERE "omg_posts"."title" = ? LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" "omg_posts" WHERE "omg_posts"."title" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_using_a_custom_table_with_joins_affects_the_joins"
+key = "L2238"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" "omg_posts" INNER JOIN "authors" ON "authors"."id" = "omg_posts"."author_id" WHERE "omg_posts"."title" = ? LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" "omg_posts" INNER JOIN "authors" ON "authors"."id" = "omg_posts"."author_id" WHERE "omg_posts"."title" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_arel_table_respects_a_custom_table"
+key = "L2242"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "omg_posts".* FROM "posts" "omg_posts" ORDER BY "omg_posts"."legacy_comments_count" DESC LIMIT ?'
+loco = 'SELECT "omg_posts"."id", "omg_posts"."author_id", "omg_posts"."title", "omg_posts"."body", "omg_posts"."type", "omg_posts"."legacy_comments_count", "omg_posts"."taggings_with_delete_all_count", "omg_posts"."taggings_with_destroy_count", "omg_posts"."tags_count", "omg_posts"."indestructible_tags_count", "omg_posts"."tags_with_destroy_count", "omg_posts"."tags_with_nullify_count", "omg_posts"."deleted_at" FROM "posts" "omg_posts" ORDER BY "omg_posts"."legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_alias_tracker_respects_a_custom_table"
+key = "L2246"
+dialect = "postgres"
+reason = "explicit-as+star-vs-columns"
+rails = 'SELECT "categories_posts".* FROM "posts" "categories_posts" INNER JOIN "categories_posts" "categories_posts_posts_join" ON "categories_posts_posts_join"."post_id" = "categories_posts"."id" INNER JOIN "categories" ON "categories"."id" = "categories_posts_posts_join"."category_id" ORDER BY "categories_posts"."id" ASC LIMIT ?'
+loco = 'SELECT "categories_posts"."id", "categories_posts"."author_id", "categories_posts"."title", "categories_posts"."body", "categories_posts"."type", "categories_posts"."legacy_comments_count", "categories_posts"."taggings_with_delete_all_count", "categories_posts"."taggings_with_destroy_count", "categories_posts"."tags_count", "categories_posts"."indestructible_tags_count", "categories_posts"."tags_with_destroy_count", "categories_posts"."tags_with_nullify_count", "categories_posts"."deleted_at" FROM "posts" "categories_posts" INNER JOIN "categories_posts" AS "categories_posts_posts_join" ON "categories_posts_posts_join"."post_id" = "categories_posts"."id" INNER JOIN "categories" ON "categories"."id" = "categories_posts_posts_join"."category_id" ORDER BY "categories_posts"."id" ASC LIMIT ?'

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_bad_connection"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_no_automatic_reconnection_after_timeout"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_no_automatic_reconnection_after_timeout"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_successful_reconnection_after_timeout_with_manual_reconnect"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_successful_reconnection_after_timeout_with_manual_reconnect"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_successful_reconnection_after_timeout_with_verify"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_successful_reconnection_after_timeout_with_verify"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_execute_after_disconnect_reconnects"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_execute_after_disconnect_reconnects"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_quote_after_disconnect_reconnects"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_quote_after_disconnect_reconnects"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_active_after_disconnect"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_active_after_disconnect"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_wait_timeout_as_string"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_wait_timeout_as_string"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_wait_timeout_as_url"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_wait_timeout_as_url"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_character_set_connection_is_configured"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_character_set_connection_is_configured"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_collation_connection_is_configured"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_collation_connection_is_configured"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_default_in_strict_mode"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_mysql_default_in_strict_mode"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_strict_mode_disabled"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_mysql_strict_mode_disabled"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_strict_mode_specified_default"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_mysql_strict_mode_specified_default"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_sql_mode_variable_overrides_strict_mode"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_mysql_sql_mode_variable_overrides_strict_mode"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_passing_arbitrary_flags_to_adapter"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_passing_arbitrary_flags_to_adapter"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_passing_flags_by_array_to_adapter"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_passing_flags_by_array_to_adapter"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_set_session_variable"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_mysql_set_session_variable"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_mysql_set_session_variable_to_default"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_mysql_set_session_variable_to_default"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_logs_name_show_variable"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_logs_name_show_variable"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_logs_name_rename_column_for_alter"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_logs_name_rename_column_for_alter"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_get_and_release_advisory_lock"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_get_and_release_advisory_lock"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_release_non_existent_advisory_lock"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_release_non_existent_advisory_lock"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_version_string"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_version_string"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_version_string_with_mariadb"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_version_string_with_mariadb"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_version_string_invalid"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_version_string_invalid"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__connection__test_lock_free"
@@ -245,4 +245,4 @@ area = "adapters"
 ruby = "test_lock_free"
 class = "ConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

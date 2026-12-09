@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_columns_include_collation_different_from_table"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_sensitive"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_case_sensitive"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_insensitive_comparison_for_ci_column"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_case_insensitive_comparison_for_ci_column"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_insensitive_comparison_for_cs_column"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_case_insensitive_comparison_for_cs_column"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_sensitive_comparison_for_ci_column"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_case_sensitive_comparison_for_ci_column"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_sensitive_comparison_for_cs_column"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_case_sensitive_comparison_for_cs_column"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__case_sensitivity__test_case_sensitive_comparison_for_binary_column"
@@ -65,4 +65,4 @@ area = "adapters"
 ruby = "test_case_sensitive_comparison_for_binary_column"
 class = "CaseSensitivityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

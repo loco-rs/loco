@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_optimizer_hints"
 class = "OptimizerHintsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__optimizer_hints__test_optimizer_hints_with_count_subquery"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_optimizer_hints_with_count_subquery"
 class = "OptimizerHintsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__optimizer_hints__test_optimizer_hints_is_sanitized"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_optimizer_hints_is_sanitized"
 class = "OptimizerHintsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__optimizer_hints__test_optimizer_hints_with_unscope"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_optimizer_hints_with_unscope"
 class = "OptimizerHintsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__optimizer_hints__test_optimizer_hints_with_or"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_optimizer_hints_with_or"
 class = "OptimizerHintsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_float_limits"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_schema"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_schema"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_primary_key"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_data_source_exists"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_data_source_exists?"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_data_source_exists_wrong_schema"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_data_source_exists_wrong_schema"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_dump_indexes"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_dump_indexes"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_drop_temporary_table"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_drop_temporary_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_primary_key_method_with_ansi_quotes"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_primary_key_method_with_ansi_quotes"
 class = "MysqlAnsiQuotesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema__test_foreign_keys_method_with_ansi_quotes"
@@ -83,4 +83,4 @@ area = "adapters"
 ruby = "test_foreign_keys_method_with_ansi_quotes"
 class = "MysqlAnsiQuotesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

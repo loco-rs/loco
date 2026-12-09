@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_deadlock_correctly_raises_Deadlocked_inside_nested_SavepointTransaction"
 class = "ActiveRecord::NestedDeadlockTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__nested_deadlock__test_rollback_exception_is_swallowed_after_a_rollback"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_rollback_exception_is_swallowed_after_a_rollback"
 class = "ActiveRecord::NestedDeadlockTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__nested_deadlock__test_deadlock_inside_nested_savepointtransaction_is_recoverable"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_deadlock_inside_nested_SavepointTransaction_is_recoverable"
 class = "ActiveRecord::NestedDeadlockTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

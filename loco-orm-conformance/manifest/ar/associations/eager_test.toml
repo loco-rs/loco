@@ -672,9 +672,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_a_belongs_to_association"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_an_sti_join_model"
@@ -746,9 +746,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_join_model_with_include"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:loaded-accessor-sync"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include"

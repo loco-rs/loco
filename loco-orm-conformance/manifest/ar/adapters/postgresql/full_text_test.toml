@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_tsvector_column"
 class = "PostgresqlFullTextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-tsvector)"
 
 [[test]]
 id = "adapters__postgresql__full_text__test_update_tsvector"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_update_tsvector"
 class = "PostgresqlFullTextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-tsvector)"
 
 [[test]]
 id = "adapters__postgresql__full_text__test_schema_dump_with_shorthand"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlFullTextTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

@@ -207,6 +207,23 @@ async fn associations__join_model__test_count_polymorphic_has_many() {
 }
 
 #[tokio::test]
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_find() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
+    check("L71", &tag);
+    let tag = welcome
+        .related(Post::tags)
+        .with(Tag::tagging)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    no_queries!("L72", tag.tagging());
+}
+
+#[tokio::test]
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection(
 ) {
     let cx = Cx::new(FIXTURES).await;

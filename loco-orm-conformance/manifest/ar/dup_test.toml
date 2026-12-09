@@ -22,7 +22,9 @@ area = "persistence"
 ruby = "test_not_readonly"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D742"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_is_readonly"
@@ -95,7 +97,9 @@ area = "persistence"
 ruby = "test_dup_with_changes"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D740"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_topics_are_independent"
@@ -104,7 +108,9 @@ area = "persistence"
 ruby = "test_dup_topics_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D740"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_attributes_are_independent"
@@ -133,7 +139,9 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_cleared"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D741"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_locking_column_is_not_dirty"
@@ -142,7 +150,9 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_not_dirty"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D741"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_after_initialize_callbacks"
