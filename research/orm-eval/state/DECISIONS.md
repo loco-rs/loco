@@ -1599,6 +1599,7 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 - D440: composite-FK belongs_to writers probed; already ported (H3), GAPS-PP `association-writers` row deleted, no code change. D438b: 4 more stale GAPS-PP rows deleted (`polymorphic-writer`, `create-many`, `replace-failure`, `autosave`). See decisions/D440.md, D438.md.
 - D447: `morph-target-primary-key` ported (no new attribute; L1473 SQL not compared, morph pair column order). Rest of the morph group awaits an API decision. See decisions/D447.md.
 - D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
+- D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
 | D461 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D461.md |
 ## D431
@@ -1611,24 +1612,6 @@ Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a fu
 
 ## D480
 
-## D444
-
-`validation-contexts-associated` and `validations-composite-key` are stale: their rows are already ported and passing; docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444.md`.
-
-### D444b
-
-The three `associated-*` validation rows are stale (built by D249, rows already ported); docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444b.md`.
-
-## D446
-
-OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped per size, with lane and where to build; docs-only, see `research/orm-eval/state/OPEN-RANKED.md`.
-- D447: `morph-target-primary-key` ported (no new attribute; L1473 SQL not compared, morph pair column order). Rest of the morph group awaits an API decision. See decisions/D447.md.
-- D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
-- D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
-| D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
-## D451
-
-The default load list reaches `related` and `merge`: `association-scope-includes` (2) and `preload-default-scope-merge` (1) ported with a same-table second model + `default_load`; `default-scope-includes` stays gapped. OPEN-RANKED.md §3.1 lists the 38 R17 rows by manifest id. See `research/orm-eval/state/decisions/D451.md`.
 | D453 | coord | 25 typed-only divergence rows (OPEN-RANKED 3.1) marked na(R17): a record is a value, an association is a query; stub tests removed | decisions/D453.md |
 ## D453
 
@@ -1636,6 +1619,7 @@ Owner/coordinator ruling: the OPEN-RANKED.md section 3.1 rows assert an in-memor
 
 | D454 | coord | Owner exclusions (OPEN-RANKED 4): 7 STI rows na(R05), 6 raw SQL / string join rows na(R03), 1 destroy_async row na(R13), 1 timing row na(R17); stub tests removed | decisions/D454.md |
 | D457 | coord | Fast loop: units verify only touched bins, report GREEN per slug without re-merging the base, start the next slug without waiting; coordinator merges and runs post-merge checks. Three new units MG (D458), CW (D459), CB (D460) split off AG/QR/BE queues | - |
+| D466 | coord | order_values (merging_test L281/L286) ruled na under D118/D247: both rows assert raw order-fragment text; Loco has no raw order term by design. Also: per-unit D ranges (SR D470-474, AH D475-479, IN D480-484, QR D464/D485-489, MG D490-494, CW D495-499, CB D500-504, BE D505-509, AG D510-514) | decision |
 ## D454
 
 Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with their specific reason, not R17: STI (R05), raw SQL and string-join text (R03), async queueing (R13) and the wall-clock timing row (R17, no oracle value). 15 rows across 10 slugs, their stub tests removed, GAPS-PP rows closed; `cache-key-raw-select` (D443) and `async-load` (D406) were already done. See `research/orm-eval/state/decisions/D454.md`.
@@ -1645,3 +1629,7 @@ Owner asked for half the remaining time. Two changes. (1) Unit loop: per slug, f
 | D462 | SR | composite-key-large-to-sql closed: the 1500-key `to_sql` text is checked through `check_relation_sql`; no ORM change | decisions/D462.md |
 | D463 | SR | harness-schema-computers_developers closed (join row inserted, full Computer model, star-vs-columns entries); order_values candidate; fixture-date-postgres skipped (protected fixtures); D462 gains a redundant-parentheses entry | decisions/D463.md |
 IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_test.rb:36 test_extension_with_scopes` ported. An extension that must reach a scoped relation (`offset(1)`, a named scope) is a trait implemented for the relation's `Query` (`CommentsQueryExtension` for `Query<F1Comment, F1Comment, ()>`), as `NamedExtension` already is; the proxy trait covers the unscoped call. The `association-extensions` gap row is removed.
+
+## D466
+
+Coordinator ruling: `order_values` (merging_test L281, L286) asserts `order_values == ["title LIKE '%suffix'"]`, the text of a raw SQL order fragment. D118/D247 exclude raw string order terms by design, so these rows are na, not a missing feature (D205 does not apply: the feature is excluded, not absent). D-number collisions between parallel units (D462 used by SR and IN; IN renumbered to D480) are prevented by per-unit ranges listed in the row.
