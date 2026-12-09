@@ -66,7 +66,9 @@ impl<C: Codec> SqlType for Coded<C> {
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         let text = row.get_string(index)?;
-        C::load(text.as_deref()).map(|v| Some(Self(v))).map_err(|e| Error::decode(index, e))
+        C::load(text.as_deref())
+            .map(|v| Some(Self(v)))
+            .map_err(|e| Error::decode(index, e))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {

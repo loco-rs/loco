@@ -1,7 +1,6 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
-use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
-use loco_orm_conformance::ar::assoc::Author;
+use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::e3::PkClient;
 use loco_orm_conformance::ar::assoc::e3::{EAddress, EAuthor, ETreeComment};
 use loco_orm_conformance::ar::assoc::k1::Toy;
@@ -9,6 +8,7 @@ use loco_orm_conformance::ar::assoc::n1::Sponsor;
 use loco_orm_conformance::ar::assoc::n1::{Member, MemberSponsor};
 use loco_orm_conformance::ar::assoc::z1::Car;
 use loco_orm_conformance::ar::assoc::Account;
+use loco_orm_conformance::ar::assoc::Author;
 use loco_orm_conformance::ar::assoc::{AsRails, Client, Company};
 use loco_orm_conformance::ar::assoc::{Invoice, LineItem};
 use loco_orm_conformance::oracle::{check_instants, Instants};
@@ -612,7 +612,9 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .create(&tx)
         .await
         .unwrap();
-    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx)
+        .await
+        .unwrap();
     check("L1128", &stored.writer_type);
     check("L1134", &stored.writer_type);
 }
@@ -662,6 +664,8 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .create(&tx)
         .await
         .unwrap();
-    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx)
+        .await
+        .unwrap();
     check("L1167", &stored.writer_id);
 }

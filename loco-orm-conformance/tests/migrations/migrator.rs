@@ -6,7 +6,9 @@
 //! `Migrator.new(:up, migrations, …, target)` is `up_to(target)`; `:down` to a
 //! target is `down_to(target)`; `current_version` is the highest applied version
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
-use loco_orm::migrate::{class_name, Applied, Direction, MigrationState, Migrations, Migrator, Status};
+use loco_orm::migrate::{
+    class_name, Applied, Direction, MigrationState, Migrations, Migrator, Status,
+};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 
@@ -507,7 +509,10 @@ async fn migrator__test_finds_migrations_in_subdirectories() {
 async fn migrator__test_finds_migrations_from_two_directories() {
     let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
-    let (one, two) = (tree.path("valid_with_timestamps"), tree.path("to_copy_with_timestamps"));
+    let (one, two) = (
+        tree.path("valid_with_timestamps"),
+        tree.path("to_copy_with_timestamps"),
+    );
     let dirs = [one.as_path(), two.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
@@ -525,7 +530,8 @@ async fn migrator__test_finds_migrations_from_two_directories() {
 async fn migrator__test_finds_migrations_in_numbered_directory() {
     let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["10_urban"]);
-    let migrations = Migrations::from_dir(tree.path("10_urban")).unwrap_or_else(|e| panic!("from_dir: {e}"));
+    let migrations =
+        Migrations::from_dir(tree.path("10_urban")).unwrap_or_else(|e| panic!("from_dir: {e}"));
     let list = migrations.list();
     check("L126", &list.first().map(|m| m.0));
     check("L127", &list.first().map(|m| class_name(&m.1)));
@@ -538,7 +544,8 @@ async fn migrator__test_relative_migrations() {
     // `Dir.chdir(MIGRATIONS_ROOT) { MigrationContext.new("valid") }`: the path "valid" read
     // relative to a base directory.
     let tree = mig::FixtureTree::new(&["valid"]);
-    let migrations = Migrations::from_dir_in(tree.path(""), "valid").unwrap_or_else(|e| panic!("from_dir_in: {e}"));
+    let migrations = Migrations::from_dir_in(tree.path(""), "valid")
+        .unwrap_or_else(|e| panic!("from_dir_in: {e}"));
     let found = migrations
         .list()
         .into_iter()
@@ -567,7 +574,10 @@ async fn migrator__test_migrations_status_with_schema_define_in_subdirectories()
     let migrator = Migrator::new(m.db(), migrations);
     // `Schema.define(version: 3)` records every version up to 3 as run; file migrations
     // do nothing, so running them up to 3 is the same ledger.
-    migrator.up_to(3).await.unwrap_or_else(|e| panic!("up_to: {e}"));
+    migrator
+        .up_to(3)
+        .await
+        .unwrap_or_else(|e| panic!("up_to: {e}"));
     let status = migrator.status().await;
     check("L221", &status.map(|s| migrations_status(&s)));
 }

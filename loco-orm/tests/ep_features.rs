@@ -69,8 +69,16 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").meta(Json(Meta { note: "n".into() })).create(db).await?;
-    let south = Shop::new().name("South").meta(Json(Meta { note: "s".into() })).create(db).await?;
+    let north = Shop::new()
+        .name("North")
+        .meta(Json(Meta { note: "n".into() }))
+        .create(db)
+        .await?;
+    let south = Shop::new()
+        .name("South")
+        .meta(Json(Meta { note: "s".into() }))
+        .create(db)
+        .await?;
     for (shop, name) in [
         (north.id, "North Tea"),
         (north.id, "Coffee"),
@@ -79,8 +87,17 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     ] {
         // Two items share the home `South`: their owner scopes tell them apart.
         let home = name.ends_with("Mug").then_some(south.id);
-        let item = Item::new().shop_id(shop).home_id(home).name(name).create(db).await?;
-        Tag::new().item_id(item.id).label(format!("tag of {name}")).create(db).await?;
+        let item = Item::new()
+            .shop_id(shop)
+            .home_id(home)
+            .name(name)
+            .create(db)
+            .await?;
+        Tag::new()
+            .item_id(item.id)
+            .label(format!("tag of {name}"))
+            .create(db)
+            .await?;
     }
     Ok(())
 }
@@ -100,7 +117,10 @@ async fn guide_owner_scope_preload(db: &Db) -> Result<()> {
     // `eager_load` joins every owner at once, so a scope that reads one owner is refused.
     let refused = Shop::query().eager_load(Shop::own_items).all(db).await;
     let message = refused.unwrap_err().to_string();
-    assert!(message.contains("association scope 'own_items' is instance dependent"), "{message}");
+    assert!(
+        message.contains("association scope 'own_items' is instance dependent"),
+        "{message}"
+    );
     Ok(())
 }
 
@@ -136,7 +156,11 @@ async fn postgres() -> Result<()> {
     nested_eager_load(&db).await?;
     nested_alias_eager_load(&db).await?;
     nested_eager_refusals(&db).await?;
-    for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
+    for statement in [
+        "DROP TABLE ep_tags",
+        "DROP TABLE ep_items",
+        "DROP TABLE ep_shops",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
@@ -145,7 +169,11 @@ async fn postgres() -> Result<()> {
 /// A `belongs_to` whose scope reads the owner keeps each owner's row apart, though two owners
 /// share the key (Rails `Preloader::Branch` reads one scope per record).
 async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
-    let items = Item::query().with(Item::home).order_by(Item::id).all(db).await?;
+    let items = Item::query()
+        .with(Item::home)
+        .order_by(Item::id)
+        .all(db)
+        .await?;
     let homes: Vec<(&str, Option<&str>)> = items
         .iter()
         .map(|i| (i.name.as_str(), i.home().map(|s| s.name.as_str())))
@@ -227,7 +255,11 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
     assert_eq!(sent.len(), 1, "{sent:?}");
     assert!(sent[0].contains("north_items_ep_shops"), "{}", sent[0]);
     // Rails names the nested link `<plural>_<parent table>`: the parent's table, not its alias.
-    assert!(sent[0].contains("\"ep_tags\" AS \"tags_ep_items\""), "{}", sent[0]);
+    assert!(
+        sent[0].contains("\"ep_tags\" AS \"tags_ep_items\""),
+        "{}",
+        sent[0]
+    );
     let read: Vec<(&str, Vec<&str>, Vec<&str>)> = shops
         .iter()
         .map(|s| {
@@ -245,8 +277,16 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
     assert_eq!(
         read,
         [
-            ("North", vec!["Coffee", "North Tea"], vec!["tag of North Tea"]),
-            ("South", vec!["North Mug", "South Mug"], vec!["tag of North Mug"]),
+            (
+                "North",
+                vec!["Coffee", "North Tea"],
+                vec!["tag of North Tea"]
+            ),
+            (
+                "South",
+                vec!["North Mug", "South Mug"],
+                vec!["tag of North Mug"]
+            ),
         ]
     );
     // The first visit keeps its table's name: its tags are the whole tree's, not the second's.
@@ -325,7 +365,11 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 3, "{sent:?}");
-    let mut north_tags: Vec<&str> = loaded[0].north_tags().iter().map(|t| t.label.as_str()).collect();
+    let mut north_tags: Vec<&str> = loaded[0]
+        .north_tags()
+        .iter()
+        .map(|t| t.label.as_str())
+        .collect();
     north_tags.sort_unstable();
     assert_eq!(north_tags, ["tag of North Tea"]);
     let mut all_tags: Vec<&str> = loaded[0].tags().iter().map(|t| t.label.as_str()).collect();
@@ -348,7 +392,10 @@ async fn hop_sql(db: &Db) -> Result<()> {
     std::mem::take(&mut *log.lock().unwrap());
     Preloader::on(vec![shop]).with(Shop::tags).run(db).await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
-    let sent: Vec<String> = sent.iter().map(|s| s.replace("$1", "?").replace("$2", "?")).collect();
+    let sent: Vec<String> = sent
+        .iter()
+        .map(|s| s.replace("$1", "?").replace("$2", "?"))
+        .collect();
     assert_eq!(
         sent,
         [

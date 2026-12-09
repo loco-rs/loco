@@ -15,14 +15,17 @@ use loco_orm_conformance::prelude::*;
 /// `Speedometer.upsert_all [{ speedometer_id: "s1", .. }]` with no unique index on its configured
 /// primary key: `ArgumentError`, "No unique index found for speedometer_id", before any statement.
 #[tokio::test]
-async fn insert_all__test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target() {
+async fn insert_all__test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target(
+) {
     let cx = Cx::new(&["speedometers"]).await;
     let tx = cx.tx().await;
-    let result = Speedometer::upsert_many([Speedometer::new().speedometer_id("s1").name("New Speedometer")])
-        .on_conflict(Speedometer::speedometer_id)
-        .update_all_columns()
-        .run(&tx)
-        .await;
+    let result = Speedometer::upsert_many([Speedometer::new()
+        .speedometer_id("s1")
+        .name("New Speedometer")])
+    .on_conflict(Speedometer::speedometer_id)
+    .update_all_columns()
+    .run(&tx)
+    .await;
     check_err("L487", &result);
     let message = match &result {
         Err(loco_orm::Error::Configuration(message)) => Some(message.clone()),

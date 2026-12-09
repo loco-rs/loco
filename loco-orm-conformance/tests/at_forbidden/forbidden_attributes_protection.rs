@@ -175,7 +175,11 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
     // `params = ProtectedParams.new(type: "Client"); params.permit!; Company.new(params)`: the
     // permitted `type` picks the subclass. Typed, `type_` is a builder field of the base, and
     // the row reads back as the `Client` variant of the family (D454 -> D575, STI exists, D455).
-    let made = Company::new().type_(WhichCompany::Client).create(&tx).await.unwrap();
+    let made = Company::new()
+        .type_(WhichCompany::Client)
+        .create(&tx)
+        .await
+        .unwrap();
     let class = match AnyCompany::from_base(Company::find(made.id, &tx).await.unwrap()).unwrap() {
         AnyCompany::Client(_) => "Client",
         _ => "other",

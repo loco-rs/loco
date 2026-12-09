@@ -139,7 +139,7 @@ area = "associations"
 ruby = "test_add_record_to_collection_should_change_its_updated_at"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 tags = ["t1e:was:port"]
 
@@ -150,7 +150,7 @@ area = "associations"
 ruby = "test_clear_collection_should_not_change_updated_at"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 tags = ["t1e:was:port"]
 

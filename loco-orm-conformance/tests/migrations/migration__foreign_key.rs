@@ -1276,7 +1276,8 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_to_alre
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets").if_not_exists();
+        s.add_foreign_key_to("astronauts", "rockets")
+            .if_not_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key if_not_exists: {e}"));
@@ -1284,10 +1285,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_to_alre
     check("L242", &fks.len());
     check("L243", &fks.iter().all(|f| f.1 == "rockets"));
     // `triples` is sorted by column.
-    check(
-        "L244",
-        &fks.iter().map(|f| f.2.clone()).collect::<Vec<_>>(),
-    );
+    check("L244", &fks.iter().map(|f| f.2.clone()).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -1384,7 +1382,8 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_set() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L897", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets").if_not_exists();
+        s.add_foreign_key_to("astronauts", "rockets")
+            .if_not_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key if_not_exists: {e}"));
@@ -1437,7 +1436,8 @@ async fn migration__foreign_key__test_validate_foreign_key_infers_column() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets").validate(false);
+        s.add_foreign_key_to("astronauts", "rockets")
+            .validate(false);
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -1608,9 +1608,11 @@ fn schools_and_classes() -> Step {
 /// table, then read the keys of `table`.
 async fn keys_under(names: &TableNames, more: Option<Step>, table: &str) -> (Mig, Vec<String>) {
     let mut m = Mig::new().await;
-    let mut migrations = Migrations::new()
-        .table_names(names)
-        .add(1, "create_schools_and_classes", schools_and_classes());
+    let mut migrations = Migrations::new().table_names(names).add(
+        1,
+        "create_schools_and_classes",
+        schools_and_classes(),
+    );
     if let Some(step) = more {
         migrations = migrations.add(2, "more", step);
     }

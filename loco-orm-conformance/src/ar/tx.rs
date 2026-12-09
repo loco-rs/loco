@@ -265,7 +265,10 @@ impl Callbacks for TopicWithTitleHistory {
             Op::Update => "Updated",
             _ => "Destroyed",
         };
-        let title = self.title.as_deref().map_or("nil".to_owned(), |t| format!("{t:?}"));
+        let title = self
+            .title
+            .as_deref()
+            .map_or("nil".to_owned(), |t| format!("{t:?}"));
         HISTORY.with(|h| h.borrow_mut().push(format!("{name} (title = {title})")));
     }
 }

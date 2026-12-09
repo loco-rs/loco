@@ -204,7 +204,10 @@ async fn lazy(db: &Db) -> Result<()> {
     .await?;
     let sent = take(&log);
     assert_eq!(starts(&sent, "SAVEPOINT"), 0, "{sent:?}");
-    let kept = Item::query().filter(Item::name.eq("joined-b")).all(db).await?;
+    let kept = Item::query()
+        .filter(Item::name.eq("joined-b"))
+        .all(db)
+        .await?;
     assert_eq!(kept.len(), 1);
     take(&log);
     // `begin()` is eager; `materialize` makes a lazy one send its BEGIN.
@@ -503,7 +506,9 @@ async fn postgres() -> Result<()> {
     Item::find(made.id, &scoped).await?;
     let sent = take(&log);
     assert_eq!(
-        sent.iter().filter(|s| s.starts_with("BEGIN ISOLATION LEVEL READ COMMITTED")).count(),
+        sent.iter()
+            .filter(|s| s.starts_with("BEGIN ISOLATION LEVEL READ COMMITTED"))
+            .count(),
         1,
         "{sent:?}"
     );
@@ -520,23 +525,35 @@ async fn postgres() -> Result<()> {
     ] {
         raw::execute(sql).run(&scoped).await?;
         let sent = take(&log);
-        assert!(sent[0].starts_with("BEGIN ISOLATION LEVEL READ COMMITTED"), "{sql}: {sent:?}");
+        assert!(
+            sent[0].starts_with("BEGIN ISOLATION LEVEL READ COMMITTED"),
+            "{sql}: {sent:?}"
+        );
         assert_eq!(starts(&sent, "COMMIT"), 1, "{sql}: {sent:?}");
     }
-    raw::query::<(i64,)>("-- read\nSELECT count(*) FROM to_items").one(&scoped).await?;
+    raw::query::<(i64,)>("-- read\nSELECT count(*) FROM to_items")
+        .one(&scoped)
+        .await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // `with_lock(isolation:)`: the row is re-read FOR UPDATE inside the transaction.
     let name = db
-        .with_lock(&made, TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx, locked| {
-            assert_eq!(tx.isolation(), Some(Isolation::ReadUncommitted));
-            // PostgreSQL runs it as read committed but reports the level it was asked for.
-            assert_eq!(show(tx, "transaction_isolation").await?, "read uncommitted");
-            Ok::<_, Error>(locked.name)
-        })
+        .with_lock(
+            &made,
+            TxOptions::new().isolation(Isolation::ReadUncommitted),
+            async |tx, locked| {
+                assert_eq!(tx.isolation(), Some(Isolation::ReadUncommitted));
+                // PostgreSQL runs it as read committed but reports the level it was asked for.
+                assert_eq!(show(tx, "transaction_isolation").await?, "read uncommitted");
+                Ok::<_, Error>(locked.name)
+            },
+        )
         .await?;
     assert_eq!(name, "implicit");
     let sent = take(&log);
-    assert!(sent[0].starts_with("BEGIN ISOLATION LEVEL READ UNCOMMITTED"), "{sent:?}");
+    assert!(
+        sent[0].starts_with("BEGIN ISOLATION LEVEL READ UNCOMMITTED"),
+        "{sent:?}"
+    );
     assert!(sent[1].contains("FOR UPDATE"), "{sent:?}");
     // `ConnectOptions::default_isolation`.
     let pooled =
