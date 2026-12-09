@@ -1815,3 +1815,5 @@ D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 | D630 | HP | KPI 15: the remaining conn.blackhole scenarios (streamed read, preload, savepoint, COMMIT, migration) in kpi15_proxy; streamed read between batches ends as PoolTimeout (reconnect blocked until acquire_timeout), accepted alongside ConnectionLost | decisions/D630.md |
 | D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
+| D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
+| D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |

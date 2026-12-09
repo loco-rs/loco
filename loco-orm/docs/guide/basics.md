@@ -677,6 +677,67 @@ There is no `save` / `save!` pair: one method returns `Result`, and `?` is the b
 `unique` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
 handle `Error::UniqueViolation`.
 
+### Error kinds, relation errors and message text
+
+A failure has a *kind* (`ErrorKind`: `Blank`, `TooShort { count }`, `Taken`, …) as well
+as a message, so a test or a handler can ask what went wrong without comparing text.
+Rails' `errors.add(:title, :blank)` is `errors.add_kind(Post::title, ErrorKind::Blank)`;
+`errors.add_kind_with(Post::title, ErrorKind::Blank, "Empty")` adds your own message
+(`%{attribute}` and `%{count}` are filled in) and `errors.add_kind_named("developer",
+ErrorKind::Required)` files a failure under a name that is not a column, such as a
+relation. `errors.has_kind(Post::title, &ErrorKind::Blank)` is `errors.added?`.
+`errors.push_entry(name, kind, message)` files a failure exactly as given, and
+`errors.details_flagged()` lists every failure as `(name, kind, message, explicit)`,
+where `explicit` says the message was written by the rule or the caller, not taken from
+the kind's built-in text. `errors.record_invalid_message()` is Rails'
+`RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `.
+`Error::is_unique_violation()` tells a database unique-index failure from the rest, for
+the handler that must turn a lost race into a 409.
+
+A rule about the records an owner holds files under the relation, not under a column:
+
+- `errors.children(Owner::pets.holding(&pets))` validates the held children
+  (`validates_associated`); `errors.children_in(.., Some(context))` does so for an owner
+  validated in a named context.
+- `errors.size_of(Owner::pets, pets.len(), Some(1), Some(2))` is
+  `validates_size_of :pets, within: 1..2`: outside the range it files `TooShort` or
+  `TooLong` under the relation.
+- `errors.kinds_on_relation(Owner::pets)` reads the kinds filed on the relation, and
+  `errors.kinds_on_assoc(Owner::pets, Pet::name)` those filed on a child's column
+  (`kinds_on_assoc_at` for the child at one position).
+
+Message text is looked up, not hard-coded. `Messages` is the `config/locales` of the
+ORM: `default_message(kind, text)` is `errors.messages.<kind>`,
+`record_invalid(text)` is `errors.messages.record_invalid`, `relation_message` and
+`translate_in` set the text of a failure on a relation, `attribute_name(Post::title,
+"Headline")` renames a column in `full_messages`, and `inherits::<Child, Parent>()` makes
+a child model read its parent's names and messages. Read it back with
+`messages.generate_message(Post::title, &kind, value)` (the built-in text with
+`%{attribute}`, `%{count}` and `%{value}` interpolated), `messages.human_model_name::<Post>()`
+and `messages.record_invalid_message(&errors)`. The traits `HumanName`
+(`Model.model_name.human`, `human_attribute_name`) and `HumanColumn`
+(`column_for_attribute(..).human_name`) give the same names without a `Messages`. The two
+helpers they share are `error::humanize("price_estimate")`, which is `"Price estimate"`,
+and `error::interpolate(text, attribute, count, value)`.
+
+Rules run in a *context*. `Context` has the two every model has, `Create` and `Update`;
+a model with rules also gets a `<Model>Context` enum (the `ValidationContext` trait) that
+adds the names its rules give with `on = name`, and `.context(..)` takes one
+(`save(context: :name)`, `valid?(:name)`). When an owner is validated in a context, its
+children are asked in the same one, by a `ContextName` (`context.context_name()`); only a context can make one, so no
+record is ever asked for a context by a raw string. `Owner::pets.holding(&pets)` (the
+`Holding` trait) ties a list of children to their relation as `Children`, and
+`ChildCheck` is what `errors.children` accepts: one `Children`, or a tuple of up to three.
+`RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it.
+
+`Graph::save_ref(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
+was built, so a second `save_ref` writes it, as Rails keeps the objects across a rolled-back
+`save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
+`saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
+column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
+is the record as stored. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
+
 ### Patching a record
 
 A PATCH request carries only the fields the client sent. `set_some` writes a column
@@ -1572,6 +1633,18 @@ of callbacks per point, in Rails' order: `before_validation`, the rules and `val
 `after_validation`, `before_save`, `around_save`, `before_create` / `before_update`, the
 statement, `after_create` / `after_update`, `after_save`, and when the outermost
 transaction commits, `after_commit`.
+
+The chain has a few more spellings of the same points, each a Rails option:
+
+- `validate_on(op, ..)` and `after_validation_on(op, ..)` are `validate(on: op)` and
+  `after_validation(on: op)`; `around_update` is the update-only `around_save`.
+- `before_commit_on(ops, ..)` and `after_rollback_on(ops, ..)` take the operations they fire for
+  (`before_commit(on: [..])`, `after_rollback(on: [..])`); `after_commit_prepend` is
+  `after_commit(prepend: true)`, first in the list, ahead of everything registered so far.
+- `before_save_with_children` and `before_create_with_children` hand the callback the draft and a
+  `Pending` handle, so it can build children (`d.audit_logs.build ..`; `pending.build_one(rel,
+  child)` builds the record of a `has_one`). What it builds is inserted by the relation's
+  `autosave` marker, in the write's transaction; a failing child takes the parent back out.
 
 ### 19.2 Available callbacks
 
