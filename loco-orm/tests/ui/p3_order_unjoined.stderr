@@ -11,34 +11,16 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
   |
   | pub struct User {
   | ^^^^^^^^^^^^^^^
-help: the following other types implement trait `loco_orm::scope::Within<S, I>`
- --> src/scope.rs
-  |
-  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |____________________^ `(X, Y)` implements `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>`
-...
-  | / impl<S, X, I> Within<S, One<I>> for (X,)
-  | | where
-  | |     X: Within<S, I>,
-  | |____________________^ `(X,)` implements `loco_orm::scope::Within<S, loco_orm::scope::One<I>>`
-...
-  | / impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |     Z: Within<S, K>,
-  | |____________________^ `(X, Y, Z)` implements `loco_orm::scope::Within<S, loco_orm::scope::Three<I, J, K>>`
-...
-  | / impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |     Z: Within<S, K>,
-  | |     V: Within<S, L>,
-  | |____________________^ `(X, Y, Z, V)` implements `loco_orm::scope::Within<S, loco_orm::scope::Four<I, J, K, L>>`
+  = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
+            `()` implements `loco_orm::expr::IntoOrder<S, ()>`
+            `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
+            `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
+            `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`
+            `(O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I4, I5, I6, I7, I8)>`
+            `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
+            `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
+            `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
+            `Sort<T>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
   = note: required for `user::email` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
 note: required by a bound in `Query::<M, S, L>::order_by`
  --> src/query.rs

@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `kid::owner: Owns` is not satisfied
+error[E0277]: the trait bound `kid::owner: loco_orm::write::Owns` is not satisfied
   --> tests/ui/kq_cascade_belongs_to.rs:17:34
    |
 17 |     let _ = kid.change().cascade(Kid::owner);
@@ -6,7 +6,7 @@ error[E0277]: the trait bound `kid::owner: Owns` is not satisfied
    |                          |
    |                          required by a bound introduced by this call
    |
-help: the trait `Owns` is not implemented for `kid::owner`
+help: the trait `loco_orm::write::Owns` is not implemented for `kid::owner`
   --> tests/ui/kq_cascade_belongs_to.rs:9:1
    |
  9 | #[model(table = "ui_kids")]
