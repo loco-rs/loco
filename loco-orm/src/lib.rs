@@ -41,6 +41,7 @@ pub mod present;
 pub mod query;
 pub mod query_logs;
 pub mod statement_cache;
+pub mod rails_time;
 pub mod raw;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
