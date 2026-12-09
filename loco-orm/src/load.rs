@@ -35,6 +35,10 @@ fn chunk_of(width: usize) -> usize {
 pub struct Plan {
     entries: Vec<PlanEntry>,
     followers: Vec<Follower>,
+    /// Shapes a later round will ask for again (the leaf of a nested level): an entry of such a
+    /// shape waits while other statements are pending, so the later ask joins it (Rails'
+    /// `Preloader::Batch` holds a loader back while another can still load its class, D449e).
+    expected: Vec<SelectAst>,
 }
 
 /// Called after each round of statements with everything fetched so far; adds the next
@@ -84,6 +88,13 @@ impl Plan {
         }
     }
 
+    /// Note that a later round will ask for `shape` again: see [`Plan::expected`].
+    pub(crate) fn expect(&mut self, shape: SelectAst) {
+        if !self.expected.contains(&shape) {
+            self.expected.push(shape);
+        }
+    }
+
     /// Run `follow` after every round (it must be idempotent past its last stage).
     pub(crate) fn follow(&mut self, follow: Follower) {
         self.followers.push(follow);
@@ -94,8 +105,18 @@ impl Plan {
         let mut out: Vec<(SelectAst, Vec<crate::driver::Row>)> = Vec::new();
         loop {
             let mut sent = false;
-            for entry in &mut self.entries {
-                if entry.ran {
+            // An entry of an expected shape waits while any other statement is pending.
+            let others = self
+                .entries
+                .iter()
+                .any(|entry| !entry.ran && !self.expected.contains(&entry.shape));
+            let held: Vec<bool> = self
+                .entries
+                .iter()
+                .map(|entry| others && self.expected.contains(&entry.shape))
+                .collect();
+            for (entry, held) in self.entries.iter_mut().zip(held) {
+                if entry.ran || held {
                     continue;
                 }
                 entry.ran = true;
@@ -111,7 +132,13 @@ impl Plan {
                 }
                 out.push((entry.shape.clone(), rows));
             }
-            if !sent || self.followers.is_empty() {
+            if !sent {
+                break;
+            }
+            if self.followers.is_empty() {
+                if self.entries.iter().any(|entry| !entry.ran) {
+                    continue;
+                }
                 break;
             }
             let fetched = Fetched { entries: std::mem::take(&mut out) };
@@ -125,7 +152,7 @@ impl Plan {
             self.followers = followers;
             self.followers.extend(added);
             out = fetched.entries;
-            if self.entries.len() == before {
+            if self.entries.len() == before && !self.entries.iter().any(|entry| !entry.ran) {
                 break;
             }
         }
@@ -2012,6 +2039,9 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// its own statements.
     #[doc(hidden)]
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    /// Note the statements a later round of this load will ask for (see [`Plan::expect`]).
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
     /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
@@ -2078,6 +2108,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     #[doc(hidden)]
     fn plan(&self, parents: &[M], plan: &mut Plan);
+    /// Note the statements a later round of these loads will ask for.
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
@@ -2223,6 +2256,10 @@ where
         self.0.plan(parents, plan);
         self.1.plan(parents, plan);
     }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
+        self.1.anticipate(plan);
+    }
     fn size(&self) -> usize {
         1 + self.1.size()
     }
@@ -2353,6 +2390,9 @@ where
     }
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
         self.0.plan(parents, plan);
+    }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
     }
     fn groups(&self) -> bool {
         self.0.groups()
@@ -2684,12 +2724,22 @@ where
         !self.hop_mode()
     }
 
+    fn anticipate(&self, plan: &mut Plan) {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || self.hop_mode() {
+            return;
+        }
+        plan.expect(self.shape());
+        if self.nests_planned() {
+            self.nested.anticipate(plan);
+        }
+    }
+
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
         if self.joined || R::DISABLE_JOINS {
             return;
         }
         if self.hop_mode() {
-            self.plan_hops(parents, plan);
+            self.plan_hops(parents, plan, self.nests_planned());
             return;
         }
         let (_, to_read) = self.split_pool(parents);
@@ -3005,7 +3055,7 @@ where
     }
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
-    fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
+    fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
@@ -3067,7 +3117,47 @@ where
             }
         };
         ask(None, plan);
+        let asked = stage.clone();
+        let last_stage = hops.len();
         plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        if nested {
+            // The relations nested under this one are asked for once the last stage is in
+            // (Rails' `Preloader` takes the levels below a through together).
+            self.nested.anticipate(plan);
+            let this = self.clone();
+            let owners = parents.to_vec();
+            let armed = std::sync::atomic::AtomicBool::new(false);
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst) || asked.load(Ordering::SeqCst) < last_stage {
+                    return;
+                }
+                // The call that finds every stage asked is the round that fetched the last one
+                // only on the call after it.
+                if !armed.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                if let Ok(mut rows) = this.hop_targets(&owners, fetched) {
+                    let targets: Vec<R::Target> = rows.drain(..).map(|(target, _)| target).collect();
+                    this.nested.plan(&targets, plan);
+                }
+            }));
+        }
+    }
+
+    /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
+    fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<Vec<(R::Target, Option<R::Key>)>> {
+        let (pooled, _) = self.split_pool(parents);
+        let mut rows: Vec<(R::Target, Option<R::Key>)> =
+            pooled.into_iter().map(|(key, target)| (target, Some(key))).collect();
+        rows.extend(self.hop_rows(parents, fetched)?);
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
+        Ok(rows)
     }
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
@@ -3172,7 +3262,7 @@ where
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
     fn nests_planned(&self) -> bool {
-        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !self.hop_mode()
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED
     }
 
     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
@@ -3318,7 +3408,7 @@ where
                 && R::hops().split_last().is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
             {
                 let mut plan = Plan::default();
-                self.plan_hops(parents, &mut plan);
+                self.plan_hops(parents, &mut plan, false);
                 Some(plan.run(db).await?)
             } else {
                 None

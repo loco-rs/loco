@@ -651,11 +651,37 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_separate_levels() {
-    // Rails L1168: 3 statements; the `posts` read for authors 2 and 3 is one `IN (2, 3)` statement shared by two different levels of the preload tree. `Preloader::also` groups only the first level, so a port would count more.
-    if gap("instrumentation") {
-        return;
-    }
-    unreachable!("known gap: instrumentation");
+    // Rails L1168: 3 statements. The `posts` read for Mary and Bob is one `IN (2, 3)` statement
+    // shared by two levels of the tree: the planner holds the leaf `posts` read back while
+    // another statement is pending, so the nested level's ask joins it (D449f).
+    use loco_orm_conformance::ar::assoc::j1::{Author, AuthorFavorite};
+    let cx = Cx::new(&["authors", "posts", "author_favorites"]).await;
+    let tx = cx.tx().await;
+    let mary = Author::find(2, &tx).await.unwrap();
+    let bob = Author::find(3, &tx).await.unwrap();
+    AuthorFavorite::new()
+        .author_id(mary.id)
+        .favorite_author_id(bob.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![mary])
+            .with(Author::posts)
+            .with(Author::favorite_authors.with(Author::posts))
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1168", &sql.statements.len());
+    let (_, reads) = capture(async {
+        let mary = loaded.first().unwrap();
+        let _ = mary.posts();
+        mary.favorite_authors().iter().map(|author| author.posts().len()).sum::<usize>()
+    })
+    .await;
+    check("L1173", &reads.statements.len());
 }
 #[tokio::test]
 async fn associations__test_preload_with_some_records_already_loaded() {
