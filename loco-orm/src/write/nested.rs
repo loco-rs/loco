@@ -221,6 +221,24 @@ where
                 .map(Some)
                 .map_err(D::Error::custom)
         }
+        // A composite key arrives as a list (`["1", "2"]` from a form): each element is coerced the
+        // way a scalar key is, so the strings land on the key's own column types.
+        Some(Value::Array(items)) => {
+            let items = items
+                .into_iter()
+                .map(|item| match item {
+                    Value::String(text) => text
+                        .trim()
+                        .parse::<i64>()
+                        .map(Value::from)
+                        .unwrap_or(Value::String(text)),
+                    other => other,
+                })
+                .collect();
+            serde_json::from_value::<T>(Value::Array(items))
+                .map(Some)
+                .map_err(D::Error::custom)
+        }
         Some(other) => serde_json::from_value::<T>(other)
             .map(Some)
             .map_err(D::Error::custom),
@@ -391,13 +409,22 @@ where
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(
-                <R::Target as Model>::TABLE,
-                <R::Target as Keyed>::KEY_COLUMN,
-            )),
-            list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
-            negated: false,
+        ast.and_filter(if <R::Target as Keyed>::KEY_COLUMNS.len() == 1 {
+            Node::In {
+                expr: Box::new(Node::column(
+                    <R::Target as Model>::TABLE,
+                    <R::Target as Keyed>::KEY_COLUMNS[0],
+                )),
+                list: ids.iter().map(|b| Node::Bind(b.clone())).collect(),
+                negated: false,
+            }
+        } else {
+            // A composite key: `(a = ? AND b = ?) OR (..)`, the text Rails writes.
+            crate::load::balanced_or(
+                ids.iter()
+                    .map(|b| crate::model::key_filter_bind::<R::Target>(b.clone()))
+                    .collect(),
+            )
         });
         fetch_models::<R::Target, E>(ast, db).await
     }
@@ -563,13 +590,7 @@ where
         let parent_ast = || {
             fk.as_ref().map(|key| {
                 let mut ast = crate::query::Query::<R::Target>::new().into_ast();
-                ast.and_filter(
-                    Node::column(
-                        <R::Target as Model>::TABLE,
-                        <R::Target as Keyed>::KEY_COLUMN,
-                    )
-                    .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
-                );
+                ast.and_filter(crate::model::key_filter_bind::<R::Target>(key.to_bind()));
                 ast
             })
         };

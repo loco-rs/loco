@@ -5,6 +5,8 @@
 //! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
 //! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
 //! on term order).
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::sql::Sql;
 use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
@@ -19,7 +21,9 @@ use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
+use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::cw::{CwBulb, CwCar};
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -570,11 +574,18 @@ async fn associations__has_many_associations__test_build_from_association_should
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
 {
-    // Rails L505: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
+    // class scope (`name = 'defaulty'`), not under the association's scope.
+    let cx = Cx::new(&["cars", "bulbs"]).await;
+    let tx = cx.tx().await;
+    let car = CwCar::find(Id::new(1), &tx).await.unwrap();
+    let at_init = |q: loco_orm::Query<CwBulb>| {
+        serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) })
+    };
+    check("L510", &at_init(CwBulb::query()));
+    let _ = car.assoc(CwCar::foo_bulbs).build(CwBulb::new()).create(&tx).await.unwrap();
+    check("L513", &at_init(CwBulb::query()));
+    check("L516", &at_init(CwBulb::query()));
 }
 
 #[tokio::test]
@@ -941,12 +952,12 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 #[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
-    // `AND (1=0)`), and a draft without its key sends no statement.
-    if gap("collection-for-new-record-owner-cpk") {
-        return;
-    }
-    unreachable!("known gap: collection-for-new-record-owner-cpk");
+    // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let relation = CrBook::new().author_id(Id::new(1)).related(CrBook::chapters);
+    let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
+    let sql = Sql { statements: vec![text], binds: vec![Vec::new()] };
+    check_relation_sql("L2057", &sql);
 }
 
 #[tokio::test]
@@ -1348,11 +1359,34 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
 
 #[tokio::test]
 async fn associations__has_many_associations__test_async_load_has_many() {
-    // Rails L3295: async-load
-    if gap("async-load") {
-        return;
-    }
-    unreachable!("known gap: async-load");
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+        // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
+    // read the clients, and whether each ran for a `load_async` handle.
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
+    let mut loading = EgClient::query()
+        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
+        .order_by(EgClient::id)
+        .load_async(db);
+    loading.get().await.unwrap();
+    // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
+    let (rows, sql) = capture(async { loading.get().await.map(Clone::clone) }).await;
+    let rows = rows.unwrap();
+    check("L3307", &rows.len());
+    check("L3310", &sql.statements.len());
+    check("L3310/0:refute_nil", &rows.get(2).map(AsRails));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L3314", &seen.len());
+    check("L3315", &seen.first().copied());
 }
 
 #[tokio::test]

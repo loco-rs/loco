@@ -862,11 +862,17 @@ async fn associations__has_and_belongs_to_many_associations__test_include_return
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_with_merged_options() {
-    // `limited_developers` is `-> { limit 1 }`: a scope carries no limit.
-    if gap("association-scope-limit") {
-        return;
-    }
-    unreachable!("known gap: association-scope-limit");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let active_record = Project::find(1, &tx).await.unwrap();
+    let limited = || active_record.related(Project::limited_developers);
+    check("L569", &limited().count(&tx).await.unwrap());
+    check("L570", &limited().all(&tx).await.unwrap().len());
+    // `.limit(nil)` drops the scope's limit: the relation without one.
+    check(
+        "L571",
+        &active_record.related(Project::non_unique_developers).all(&tx).await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
@@ -1583,24 +1589,6 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     );
 }
 
-/// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_join_table_alias() {
-    if crate::common::gap("habtm-join-alias-name") {
-        return;
-    }
-    unreachable!("known gap: habtm-join-alias-name");
-}
-
-/// `developers_projects_projects_join` and `developers_projects_2` in a string `group` (GAPS-PP `habtm-join-alias-name`, JS D214).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_join_with_group() {
-    if crate::common::gap("habtm-join-alias-name") {
-        return;
-    }
-    unreachable!("known gap: habtm-join-alias-name");
-}
-
 /// `Professor`/`Course` are the second test database's tables, in the harness schema (D208).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {
@@ -1664,13 +1652,32 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     }
 }
 
-/// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).
+/// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the
+/// `shared_computers: laptop` label in `developers.yml`; the recorded fixtures hold no join rows,
+/// so the port inserts the one row that label stands for (david, the `laptop` computer).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures() {
-    if crate::common::gap("harness-schema-computers_developers") {
-        return;
-    }
-    unreachable!("known gap: harness-schema-computers_developers");
+    use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper, BmaComputersDeveloper};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    BmaComputersDeveloper::new()
+        .developer_id(Some(1))
+        .computer_id(Some(536_958_526))
+        .create(&tx)
+        .await
+        .unwrap();
+    let david = BmDeveloper::find(Id::new(1), &tx).await.unwrap();
+    // `assert_equal computers(:laptop), developers(:david).shared_computers.first`: the join read,
+    // then the fixture accessor's own load.
+    let (rows, sql) = capture(async {
+        let first = david.related(BmDeveloper::shared_computers).first(&tx).await?;
+        let laptop = BmComputer::find(Id::new(536_958_526), &tx).await?;
+        Ok::<_, loco_orm::Error>((first, laptop))
+    })
+    .await;
+    let (first, _laptop) = rows.unwrap();
+    check("L922", &first);
+    check_sql_tail("L922", &sql);
 }
 
 #[tokio::test]

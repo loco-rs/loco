@@ -1218,8 +1218,13 @@ fn find_statement<M: Keyed>(
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
 /// same rows as `(a, b) = (?, ?)`), so a condition on one key column still reads as one.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
+    key_filter_bind::<M>(key.to_bind())
+}
+
+/// `key_filter` over a key already turned into its bind (a `Bind::Row` for a composite key).
+pub(crate) fn key_filter_bind<M: Keyed>(bind: Bind) -> Node {
     use crate::ast::BinOp;
-    match key.to_bind() {
+    match bind {
         Bind::Row(items) => M::KEY_COLUMNS
             .iter()
             .zip(items)

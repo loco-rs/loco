@@ -395,10 +395,32 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
     // Rails L581
-    if gap("morph-second-relation") {
-        return;
-    }
-    unreachable!("known gap: morph-second-relation");
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorable};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(&["sponsors", "members"]).await;
+    let tx = cx.tx().await;
+    let sponsor = AgSponsor::new().create(&tx).await.unwrap();
+    let member = AhMember::new().name("Bert").create(&tx).await.unwrap();
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+        .change()
+        .sponsorable(AgSponsorable::AhMember(member.id))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let load = || {
+        AgSponsor::query()
+            .with(AgSponsor::sponsorable)
+            .with(AgSponsor::sponsorable_with_conditions)
+            .filter(AgSponsor::id.eq(sponsor.id))
+            .first(&tx)
+    };
+    let loaded = load().await.unwrap().unwrap();
+    check("L588", &loaded.sponsorable());
+    check("L589", &loaded.sponsorable_with_conditions());
+    // `Sponsor.preload(:sponsorable, :sponsorable_with_conditions).last`
+    let loaded = load().await.unwrap().unwrap();
+    check("L593", &loaded.sponsorable());
+    check("L594", &loaded.sponsorable_with_conditions());
 }
 
 #[tokio::test]

@@ -4,14 +4,20 @@ error[E0277]: the trait bound `{integer}: Relation` is not satisfied
 12 |     Author::query().with(10).all(db).await
    |                     ^^^^ the trait `Relation` is not implemented for `{integer}`
    |
-help: the trait `loco_orm::load::Preload<<R as Relation>::Source>` is implemented for `Include<R, N>`
+help: the following other types implement trait `loco_orm::load::Preload<M>`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
    | / impl<R, N> Preload<R::Source> for Include<R, N>
    | | where
    | |     R: Relation,
    | |     N: LoadSet<R::Target>,
-   | |__________________________^
+   | |__________________________^ `Include<R, N>` implements `loco_orm::load::Preload<<R as Relation>::Source>`
+...
+   | / impl<M, B, N> Preload<M> for MorphWith<B, N>
+   | | where
+   | |     M: Model,
+   | |     Self: Load<M>,
+   | |__________________^ `MorphWith<B, N>` implements `loco_orm::load::Preload<M>`
    = note: required for `{integer}` to implement `loco_orm::load::Preload<Author>`
 
 error[E0277]: the trait bound `{integer}: Relation` is not satisfied

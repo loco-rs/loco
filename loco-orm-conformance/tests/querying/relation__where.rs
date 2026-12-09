@@ -4,7 +4,8 @@
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::models::CpkBook;
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::sql::Sql;
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -685,14 +686,22 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
 #[tokio::test]
 async fn relation__where__test_with_tuple_syntax_and_large_values_list() {
     // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL the recorded value is the
-    // `to_sql` text of 1500 alternated keys. A harness limit, not an ORM one: `check` compares text
-    // literally and has no equivalence path (GAPS-PP `composite-key-large-to-sql`).
-    if rails_skipped()
-        || known_gap(OracleDialect::Sqlite, "composite-key-large-to-sql")
-        || known_gap(OracleDialect::Postgres, "composite-key-large-to-sql")
-    {
+    // `to_sql` text of 1500 alternated keys. The port renders the same query with `to_sql_inline` and
+    // compares it through the equivalence-aware text path (`check_relation_sql`).
+    if rails_skipped() {
         return;
     }
+    let cx = Cx::new(&[]).await;
+    let keys: Vec<(i32, i32)> = (0..1500).map(|_| (1, 2)).collect();
+    let text = CpkBook::query()
+        .filter_keys(keys)
+        .to_sql_inline(cx.db().dialect())
+        .unwrap_or_else(|e| panic!("to_sql_inline: {e}"));
+    let sql = Sql {
+        statements: vec![text],
+        binds: vec![Vec::new()],
+    };
+    check_relation_sql("L154", &sql);
 }
 
 #[tokio::test]
