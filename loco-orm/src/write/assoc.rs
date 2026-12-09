@@ -178,6 +178,10 @@ pub trait ThroughJoin: Relation {
     type Via;
     /// The join model.
     type Join: Joined;
+    /// The relation that leads to the join model (`has_many :pet_treasures`): its add
+    /// callbacks run on the join row a through attach writes (D460).
+    #[doc(hidden)]
+    type JoinRel: Relation<Source = Self::Source, Target = Self::Join>;
     /// The name of the relation that leads to the join model (`categorizations`).
     #[doc(hidden)]
     const JOIN_NAME: &'static str;
@@ -1570,6 +1574,14 @@ where
         Ok(Built::new(values))
     }
 
+    /// Drop a record [`build_added`](Self::build_added) shaped (`post.people = [..]` replacing
+    /// an unsaved member): the relation's `before_remove` / `after_remove` run on it as a new
+    /// record; nothing is written (D460).
+    pub fn discard_built(&self, built: &Built<R::Target>) -> Result<()> {
+        super::graph::before_remove::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(built.values())))?;
+        super::graph::after_remove::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(built.values())))
+    }
+
     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
     /// the target.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
@@ -1593,7 +1605,9 @@ where
             super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)?);
-            insert_in::<R::Join, E>(join, db).await?;
+            super::graph::before_add::<R::JoinRel>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&join)))?;
+            insert_in::<R::Join, E>(join.clone(), db).await?;
+            super::graph::after_add::<R::JoinRel>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&join)))?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
             Ok(target)
         }
@@ -1638,11 +1652,13 @@ where
         {
             super::graph::before_add::<R>(owner, super::graph::Member::Stored(target))?;
             super::scope_defaults::<R::Join>(&mut values);
-            let joined = insert_in::<R::Join, E>(values, db).await?;
+            super::graph::before_add::<R::JoinRel>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+            let joined = insert_in::<R::Join, E>(values.clone(), db).await?;
+            super::graph::after_add::<R::JoinRel>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
             Ok(joined)
         }
-        if R::AFTER_ADD.is_empty() {
+        if R::AFTER_ADD.is_empty() && <R::JoinRel as Relation>::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, target, values, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, target, values)

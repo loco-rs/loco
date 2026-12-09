@@ -5864,6 +5864,7 @@ impl<'a> Generator<'a> {
                             impl #p::ThroughJoin for #name {
                                 type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
+                                type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter

@@ -97,11 +97,21 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
+    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
+    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
+    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    let cx = Cx::new(&["pets", "owners"]).await;
+    let tx = cx.tx().await;
+    let mochi = CbPet::find(3, &tx).await.unwrap();
+    let before = CbTreasure::new().name("sentient").create(&tx).await.unwrap();
+    before.assoc(CbTreasure::pets).push(&mochi, &tx).await.unwrap();
+    let pets = before.related(CbTreasure::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
+    let after = CbTreasureAfter::new().name("sentient").create(&tx).await.unwrap();
+    after.assoc(CbTreasureAfter::pets).push(&mochi, &tx).await.unwrap();
+    let pets = after.related(CbTreasureAfter::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
 }
 
 #[tokio::test]

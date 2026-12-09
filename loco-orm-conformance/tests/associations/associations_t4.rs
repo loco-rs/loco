@@ -382,9 +382,9 @@ async fn associations__has_many_through_associations__test_association_callback_
     f1::reset_pwc_log();
     let post = thinking(&tx).await;
     let rel = || post.assoc(f1::Post::people_with_callbacks);
-    let last = |n: usize| -> Vec<(String, String, String)> {
+    let last = |n: usize| -> Vec<(loco_orm_conformance::mig::Sym, loco_orm_conformance::mig::Sym, String)> {
         let log = f1::pwc_log();
-        log[log.len() - n..].iter().map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), c.clone())).collect()
+        log[log.len() - n..].iter().map(|(a, b, c)| (loco_orm_conformance::mig::Sym::new(a), loco_orm_conformance::mig::Sym::new(b), c.clone())).collect()
     };
     let person = |name: &str| f1::Person::new().first_name(name);
 
@@ -399,7 +399,7 @@ async fn associations__has_many_through_associations__test_association_callback_
     rel().create(person("Lary"), &tx).await.unwrap();
     check("L840", &last(6));
 
-    rel().build_added(person("Ted")).unwrap();
+    let ted = rel().build_added(person("Ted")).unwrap();
     check("L850", &last(2));
 
     rel().create(person("Sam"), &tx).await.unwrap();
@@ -407,6 +407,8 @@ async fn associations__has_many_through_associations__test_association_callback_
 
     let julian = person("Julian").create(&tx).await.unwrap();
     let roger = person("Roger").create(&tx).await.unwrap();
+    // the unsaved `Ted` is in Rails' in-memory target, so `=` removes it too
+    rel().discard_built(&ted).unwrap();
     rel().replace(&[michael, david, julian, roger], &tx).await.unwrap();
     let log = f1::pwc_log();
     let mut removed: Vec<String> = log[log.len() - 12..log.len() - 4].iter().map(|e| e.2.clone()).collect();
@@ -414,7 +416,7 @@ async fn associations__has_many_through_associations__test_association_callback_
     check("L862", &removed);
     check("L863", &last(4));
 
-    rel().build_added(person("Ted")).unwrap();
+    let _ = rel().build_added(person("Ted")).unwrap();
     check("L871", &last(2));
 
     rel().create(person("Sam"), &tx).await.unwrap();

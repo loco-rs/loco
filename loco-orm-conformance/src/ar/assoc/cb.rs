@@ -70,3 +70,73 @@ pub struct CbDeveloper {
     pub name: Option<String>,
 }
 crate::ser_model!(CbDeveloper);
+
+// ---- the join model sees the child in its add callbacks (has_many_through_associations_test.rb) ----
+
+fn join_sees_pet(join: Member<'_, CbPetTreasure>) -> Result<()> {
+    // `raise "No pet!" if added.pet.nil?`
+    let pet = match join {
+        Member::New(values) => values.get(CbPetTreasure::pet_id),
+        Member::Stored(row) => row.pet_id,
+    };
+    if pet.is_none() {
+        return Err(Error::aborted::<CbPetTreasure>(loco_orm::model::Op::Create));
+    }
+    Ok(())
+}
+fn check_pet(_: Owner<'_, CbTreasure>, join: Member<'_, CbPetTreasure>) -> Result<()> {
+    join_sees_pet(join)
+}
+fn check_pet_after(_: Owner<'_, CbTreasureAfter>, join: Member<'_, CbPetTreasure>) -> Result<()> {
+    join_sees_pet(join)
+}
+
+/// `Pet`, keyed on `pet_id`.
+#[model(table = "pets")]
+pub struct CbPet {
+    #[key]
+    pub pet_id: Id<CbPet>,
+    pub name: Option<String>,
+    pub owner_id: Option<i64>,
+    pub integer: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CbPet);
+
+/// `PetTreasure`: `belongs_to :pet`.
+#[model(table = "pets_treasures")]
+#[belongs_to(pet: CbPet, foreign_key = pet_id)]
+pub struct CbPetTreasure {
+    pub id: Id<CbPetTreasure>,
+    pub treasure_id: Option<i64>,
+    pub pet_id: Option<Id<CbPet>>,
+    pub rainbow_color: Option<String>,
+}
+crate::ser_model!(CbPetTreasure);
+
+/// `SentientTreasure` with `before_add: :check_pet!` on the join association.
+#[model(table = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, before_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct CbTreasure {
+    pub id: Id<CbTreasure>,
+    pub name: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+}
+crate::ser_model!(CbTreasure);
+
+/// `SentientTreasure` with `after_add: :check_pet!` on the join association.
+#[model(table = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, after_add = check_pet_after)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct CbTreasureAfter {
+    pub id: Id<CbTreasureAfter>,
+    pub name: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+}
+crate::ser_model!(CbTreasureAfter);
