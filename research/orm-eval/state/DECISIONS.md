@@ -1879,3 +1879,5 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D790 | SR | generated columns on the model: #[column(generated)] read-only; generated_virtual migration (SQLite, PG Unsupported) | decisions/D790.md |
 | D791 | SR | expression collation sql::collate(expr, Collation) (Node::Collate) | decisions/D791.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
+| D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |

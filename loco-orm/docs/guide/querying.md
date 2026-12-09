@@ -7365,3 +7365,30 @@ Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
 Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
 (time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
 Rails: `t.interval`.
+
+## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
+
+The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+`Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+copied out of `psql` is a Rust value:
+
+```rust,ignore
+let p: Point = "(1.5, 2)".parse()?;
+let b: Box2D = "(0,0),(2,2)".parse()?;      // corners are put in order, as PostgreSQL does
+let l = Line::through(Point::new(0.0, 0.0), Point::new(1.0, 1.0))?;   // {1,-1,0}
+let host: Inet = "10.0.0.1".parse()?;        // /32 (or /128) unless a prefix is written
+let net: Cidr = "10.1.2.0/24".parse()?;      // bits right of the prefix must be zero
+let net = Cidr::masked("10.1.2.9".parse()?, 24);   // or clear them
+let nic: MacAddr = "08-00-2b-01-02-03".parse()?;   // ':' '-' '.' or none, any case
+```
+
+A bad value is a `pg::ParseError` (`invalid input syntax for type point: "x"`). `parse_blank_as_none`
+is for a form field: a blank string is `None`, anything else must parse.
+
+These types, and `PgInterval`, also make array columns: `Vec<Point>`, `Vec<Inet>`, `Vec<Polygon>`...
+(`point[]`, `inet[]`) bind and read like any array, as `Option<Vec<T>>` when null is allowed.
+There is no migration method for them; add the column with `s.execute("ALTER TABLE .. ADD COLUMN ..
+point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
+or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
+instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
+`Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
