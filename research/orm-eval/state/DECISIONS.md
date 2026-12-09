@@ -1982,3 +1982,15 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
 | D955 | SA | PG enum DDL: `drop_enum_if_exists`, schema-qualified `table_exists`; create/drop/rename-value revert, qualified and search_path-scoped enums; tests/pg_enum_ddl.rs; statuses stay per D960 | decisions/D955.md |
+| D659 | SX | collation: DbColumn.collation reflected on SQLite (CREATE text) and PG (attcollation); add/change_column keep it | decisions/D659.md |
+| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
+| D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
+| D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
+| D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D660 | SX | optimizer-hints: count over a limited/grouped query puts the hint on the outer COUNT select (Rails build_subquery); 5-row test | decisions/D660.md |
+| D661 | SX | disable-referential-integrity: already built (D1054), 5 PG rows re-verified live; SQLite test added | decisions/D661.md |
+| D662 | SX | multi-database: the 5 rows as explicit handles (courses/entrants/colleges), cross-handle associations and nested transactions; SQLite and PG test | decisions/D662.md |
+| D663 | SX | the 12 fixture rows beyond (a)-(e): `Fixtures::with_template` (ERB hook), `!binary` values, YAML merge keys; defaults/datetime/ignore verified; 6 tests | decisions/D663.md |
+| D664 | SX | proof_pg: do_not_recommend on tuple Within impls, ui recordings re-recorded | decisions/D664.md |

@@ -89,6 +89,9 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
+    /// The column's own collation (`"C"`, `NOCASE`), `None` for the type's default
+    /// (Rails `column.collation`).
+    pub collation: Option<String>,
 }
 
 impl DbColumn {
@@ -612,6 +615,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.default_sql = default.clone();
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
+                c.collation = r.get_string(9)?;
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
@@ -650,6 +654,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }
@@ -1610,7 +1617,58 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         identity: false,
         serial: false,
         default_sql: None,
+        collation: None,
     }
+}
+
+/// The `COLLATE` of one column in a SQLite `CREATE TABLE` text (the pragmas do not report
+/// it). The column list is split at top-level commas, so `decimal(6, 2)` stays whole.
+fn sqlite_collation(create: &str, column: &str) -> Option<String> {
+    let open = create.find('(')?;
+    let body = &create[open + 1..];
+    let (mut depth, mut start, mut quote) = (0i32, 0usize, None::<char>);
+    let mut parts = Vec::new();
+    for (at, ch) in body.char_indices() {
+        match (quote, ch) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'' | '`') => quote = Some(ch),
+            (None, '(') => depth += 1,
+            (None, ')') if depth == 0 => {
+                parts.push(&body[start..at]);
+                break;
+            }
+            (None, ')') => depth -= 1,
+            (None, ',') if depth == 0 => {
+                parts.push(&body[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    for part in parts {
+        let def = part.trim();
+        let name_end = match def.chars().next()? {
+            q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
+            '[' => def.find(']')? + 1,
+            _ => def.find(char::is_whitespace).unwrap_or(def.len()),
+        };
+        let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
+        if !name.eq_ignore_ascii_case(column) {
+            continue;
+        }
+        let rest = &def[name_end..];
+        let upper = rest.to_ascii_uppercase();
+        let at = upper.find("COLLATE")? + "COLLATE".len();
+        let word: String = rest[at..]
+            .trim_start()
+            .trim_start_matches(['"', '`', '\''])
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        return (!word.is_empty()).then_some(word);
+    }
+    None
 }
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).
