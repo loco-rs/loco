@@ -7060,3 +7060,16 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+
+## 178. Filtered binds in the SQL log (ST, D1010)
+
+The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each bind under the column it
+feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
+process-wide default filter hides is shown as `[FILTERED]`:
+
+```rust
+let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
+// select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
+```
+
+Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
