@@ -6596,6 +6596,26 @@ One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type
 the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
 `t.*` and its keys are found by column name (`through-annotation-sql`, D542).
 
+### Savepoint names (D621)
+
+```rust,ignore
+db.transaction::<_, _, Error>(async |tx| {
+    tx.transaction(async |sp| {
+        assert_eq!(sp.savepoint_name(), "active_record_1");
+        sp.transaction(async |inner| {
+            assert_eq!(inner.savepoint_name(), "active_record_2");
+            Ok(())
+        })
+        .await
+    })
+    .await
+})
+.await?;
+```
+
+Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
+(`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6691,6 +6711,17 @@ let posts = Post::query()
     .limit(3)
     .all(&tx)
     .await?;
+```
+
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
 ```
 
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)

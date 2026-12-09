@@ -61,8 +61,9 @@ area = "serialization"
 ruby = "test_methods_are_called_on_object"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_frozen_hash"
@@ -71,8 +72,9 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_frozen_hash"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_only_option"
@@ -81,8 +83,9 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_only_option"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_uses_serializable_hash_with_except_option"
@@ -91,8 +94,9 @@ area = "serialization"
 ruby = "test_uses_serializable_hash_with_except_option"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_does_not_include_inheritance_column_from_sti"
@@ -111,8 +115,9 @@ area = "serialization"
 ruby = "test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_serializable_hash_should_not_modify_options_in_argument"
@@ -121,8 +126,9 @@ area = "serialization"
 ruby = "test_serializable_hash_should_not_modify_options_in_argument"
 class = "JsonSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "json_serialization__test_includes_uses_association_name"

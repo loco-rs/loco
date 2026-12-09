@@ -526,6 +526,34 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
 }
 
+#[tokio::test]
+async fn associations__inverse_associations__test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models(
+) {
+    use loco_orm_conformance::ar::assoc::hs::{HsHuman, HsInterest, HsZine};
+    let cx = Cx::new(&["humans", "interests", "zines"]).await;
+    let tx = cx.tx().await;
+    // `interest.build_zine(..); interest.build_human(..); interest.save!`: the human is saved
+    // first (declaration order), then the zine, then one `UPDATE` of both foreign keys.
+    let interest = HsInterest::query()
+        .order_by(HsInterest::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = Graph::of(&interest)
+        .belongs_to(
+            HsInterest::zine,
+            Graph::create(HsZine::new().title("Get Some in Winter! 2008")),
+        )
+        .belongs_to(
+            HsInterest::human,
+            Graph::create(HsHuman::new().name("Gordon")),
+        )
+        .save(&tx)
+        .await;
+    check("L1071", &saved.is_ok());
+}
+
 /// `human.interests.find(interest.id)` is one scoped statement and leaves the association
 /// unloaded (`inverse_associations_test.rb:603`). The owner-scoped `related(..).find` is a
 /// query, so nothing is cached on the proxy.

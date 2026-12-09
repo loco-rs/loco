@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_citext_enabled"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_change_table_supports_json"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_change_table_supports_json"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_write"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_write"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_select_case_insensitive"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_select_case_insensitive"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_case_insensitiveness"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_case_insensitiveness"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-citext)"
 
 [[test]]
 id = "adapters__postgresql__citext__test_schema_dump_with_shorthand"
@@ -65,4 +65,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlCitextTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_app_delegation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_body_responds_to_each"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_body_responds_to_each"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_connections_are_cleared_after_body_close"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_connections_are_cleared_after_body_close"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_connections_are_cleared_even_if_inside_a_non_joinable_transaction"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_connections_are_cleared_even_if_inside_a_non-joinable_transaction"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_active_connections_are_not_cleared_on_body_close_during_transaction"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_active_connections_are_not_cleared_on_body_close_during_transaction"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_connections_closed_if_exception"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_connections_closed_if_exception"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_connections_not_closed_if_exception_inside_transaction"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_connections_not_closed_if_exception_inside_transaction"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_cancel_asynchronous_queries_if_an_exception_is_raised"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_cancel_asynchronous_queries_if_an_exception_is_raised"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_doesn_t_clear_active_connections_when_running_in_a_test_case"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_doesn't_clear_active_connections_when_running_in_a_test_case"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_proxy_is_polite_to_its_body_and_responds_to_it"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_proxy_is_polite_to_its_body_and_responds_to_it"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_management__test_doesn_t_mutate_the_original_response"
@@ -101,4 +101,4 @@ area = "adapters"
 ruby = "test_doesn't_mutate_the_original_response"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"

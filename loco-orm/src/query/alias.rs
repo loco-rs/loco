@@ -73,6 +73,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: None,
             left: false,
             full: false,
+            right: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -94,6 +95,30 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: None,
             left: true,
             full: false,
+            right: false,
+            assoc: None,
+            table: <A::Model as Model>::TABLE,
+            alias: Some(A::NAME),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+        });
+        self.rescope()
+    }
+
+    /// `RIGHT JOIN <table> AS <alias> ON <condition>`: the aliased table keeps its unmatched
+    /// rows (D601). The tables already in scope become the optional side, so project only the
+    /// alias's columns, or read the earlier tables' columns as nullable.
+    pub fn right_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<A>, L>
+    where
+        A: TableAlias,
+        S: Scope,
+        T: Within<S::Plus<A>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            lateral: false,
+            source: None,
+            left: false,
+            full: false,
+            right: true,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -115,6 +140,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             left: false,
             lateral: false,
             full: true,
+            right: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -275,6 +301,7 @@ fn alias_join<R: Relation>(
         source: None,
         left,
         full: false,
+        right: false,
         assoc: None,
         table: hop.to_table,
         alias: Some(to),
