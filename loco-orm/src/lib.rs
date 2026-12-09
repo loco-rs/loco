@@ -38,6 +38,7 @@ pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
+pub mod pool_settings;
 pub mod present;
 pub mod query;
 pub mod query_logs;

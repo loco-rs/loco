@@ -7013,3 +7013,23 @@ let effective = configs.resolve("production", found.as_deref())?;
 
 SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
 `sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
+
+## 174. Pool keys as values, `PoolSettings` (ST, D1002)
+
+A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
+`-1` keep their per-key meaning; an absent key takes its default.
+
+```rust
+use loco_orm::pool_settings::PoolSettings;
+
+let pool = PoolSettings::from_pairs(&[("max_connections", Some("10")), ("keepalive", Some("false"))])?;
+assert_eq!(pool.keepalive, None);                      // false or 0 disables it
+let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
+```
+
+`max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever;
+`keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
+`idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
+a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
+`max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
+turns on `test_before_acquire`, which validates an idle connection when it is handed out.
