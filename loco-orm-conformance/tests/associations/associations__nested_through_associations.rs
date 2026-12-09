@@ -781,10 +781,19 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     // `where(posts: { title: .. })` on the middle `posts` link of `through: :posts`: a condition
     // on a table other than the target of the relation.
-    if gap("association-scope") {
-        return;
-    }
-    unreachable!("known gap: association-scope");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bob = Author::find(BOB, &tx).await.unwrap();
+    check(
+        "L559",
+        &relation(
+            "Tag",
+            &bob.related(Author::misc_post_first_blue_tags_2)
+                .order_by(Tag::id)
+                .all(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
