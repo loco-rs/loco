@@ -29,6 +29,7 @@ mod calculations_fc;
 mod finder_fc;
 mod finder_ep;
 mod finder_qr;
+mod relations_qr;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
