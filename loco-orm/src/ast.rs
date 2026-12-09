@@ -68,6 +68,8 @@ pub enum Func {
     JsonNumberAt,
     /// Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string).
     JsonTextAt,
+    /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
+    Round,
     /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
     Date,
     RowNumber,

@@ -1231,6 +1231,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Trim => ("TRIM", false, 1),
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
+        Func::Round => ("ROUND", false, 2),
         Func::RowNumber => ("ROW_NUMBER", false, 0),
         Func::Rank => ("RANK", false, 0),
         Func::DenseRank => ("DENSE_RANK", false, 0),
