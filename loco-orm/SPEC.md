@@ -190,6 +190,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `bool` | boolean | `boolean` | `boolean` (0/1) |
 | `i16` / `i32` / `i64` | integer | `smallint` / `integer` / `bigint` | `integer` + range `CHECK` (§9.6) |
 | `f32` / `f64` | float | `real` / `double precision` | `real` |
+| `i128` / `Numeric` | numeric of any width (D404): the bind and the `to_sql_inline` literal only; no column type | `numeric` (bound as `BigDecimal`) | text bind, bare literal |
 | `Decimal` | decimal(p, s), or decimal with no precision | `numeric(p,s)`, or `numeric` | `decimal(p,s)`, or `decimal` (NUMERIC affinity, §9.2) |
 | `String` | string, text, char(n) | `varchar(n)`, `text`, `char(n)` | `varchar(n)`, `text`, `char(n)` (TEXT affinity) |
 | `Vec<u8>` | binary | `bytea` | `blob` |
