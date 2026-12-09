@@ -3,7 +3,7 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000)
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
 
@@ -652,78 +652,6 @@ STEPS["44"] = lambda do
     { "timeline_removed" => x("DELETE FROM timeline_entries WHERE author_id = 4 AND user_id <> 4") }
   end
 end
-
-
-# --- concurrency (32, 33, 34, 45): N threads, each on its own pool connection, one barrier ---
-def race(n)
-  ready = 0
-  m = Mutex.new
-  cv = ConditionVariable.new
-  threads = n.times.map do |k|
-    Thread.new do
-      ActiveRecord::Base.connection_pool.with_connection do |conn|
-        # A busy wait inside SQLite holds the GVL and would stall the writer; wait in Ruby.
-        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 }
-        m.synchronize do
-          ready += 1
-          cv.broadcast if ready == n
-          cv.wait(m) while ready < n
-        end
-        retries = 0
-        begin
-          yield k
-        rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked => e
-          raise unless e.message =~ /locked|busy/i && (retries += 1) <= 3
-          retry
-        end
-      end
-    end
-  end
-  threads.map(&:value)
-end
-
-def like_once(user, post)
-  ActiveRecord::Base.transaction do
-    begin
-      ActiveRecord::Base.transaction(requires_new: true) do
-        x("INSERT INTO likes (user_id, post_id, created_at) VALUES (#{user},#{post},'#{NOW}')")
-      end
-      x("UPDATE posts SET likes_count = likes_count + 1 WHERE id = #{post}")
-      notify(v("SELECT author_id FROM posts WHERE id = #{post}").to_i, user, "like", post)
-      "created"
-    rescue ActiveRecord::RecordNotUnique
-      "exists"
-    end
-  end
-end
-
-STEPS["32"] = lambda do
-  race(32) { |k| like_once(1000 + k, 1) }
-  { "likes_count" => v("SELECT likes_count FROM posts WHERE id = 1").to_i,
-    "likes_rows" => v("SELECT COUNT(*) FROM likes WHERE post_id = 1").to_i }
-end
-
-STEPS["33"] = lambda do
-  outs = race(8) { |_| like_once(7, 1) }
-  { "created" => outs.count("created"), "exists" => outs.count("exists"),
-    "likes_count" => v("SELECT likes_count FROM posts WHERE id = 1").to_i }
-end
-
-STEPS["34"] = lambda do
-  outs = race(2) do |k|
-    a, b = k == 0 ? [5, 7] : [7, 5]
-    ActiveRecord::Base.transaction do
-      x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'accepted','#{NOW}','#{NOW}')")
-      bump_follow_counters(a, b)
-      true
-    end
-  end
-  { "committed" => outs.count(true),
-    "followers" => { "5" => v("SELECT followers_count FROM users WHERE id = 5").to_i,
-                     "7" => v("SELECT followers_count FROM users WHERE id = 7").to_i } }
-end
-
-STEPS["45"] = STEPS["02"]
 
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)

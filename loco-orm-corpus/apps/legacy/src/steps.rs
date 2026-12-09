@@ -64,7 +64,7 @@ fn trim(s: &str) -> &str {
 
 /// L01 find_customer_padded_key.
 async fn l01(db: &Db) -> Value {
-    let key = format!("{:<8}", "ACME");
+    let key = "ACME".to_owned();
     let c = Customer::find(key, db).await;
     match c {
         Ok(c) => json!({"CUSTNO": trim(&c.custno), "CUSTNAME": c.custname, "CITY": trim(&c.city),
@@ -340,8 +340,8 @@ async fn l11(db: &Db) -> Value {
     let s = WhseStock::find(
         (
             "BOLT-M6x20".to_owned(),
-            format!("{:<3}", "MAI"),
-            format!("{:<6}", "A01-03"),
+            "MAI".to_owned(),
+            "A01-03".to_owned(),
         ),
         db,
     )
@@ -353,7 +353,7 @@ async fn l11(db: &Db) -> Value {
 
 /// L12 stock_by_triple_list (row-value IN).
 async fn l12(db: &Db) -> Value {
-    let k = |i: &str, w: &str, b: &str| (i.to_owned(), format!("{w:<3}"), format!("{b:<6}"));
+    let k = |i: &str, w: &str, b: &str| (i.to_owned(), w.to_owned(), b.to_owned());
     let keys = vec![
         k("WIDGET-01", "MAI", "A01-01"),
         k("GADGET-10", "WST", "C04-02"),
@@ -370,20 +370,11 @@ async fn l12(db: &Db) -> Value {
     Value::Array(rows.iter().map(stock_json).collect())
 }
 
-/// L13 group_subtree_items: recursive CTE of the subtree, then items in it.
+/// L13 group_subtree_items: items in the subtree under HARDWARE (G-TREE closed: `descendants_of`).
 async fn l13(db: &Db) -> Value {
-    let walk = Query::<GroupWalk>::recursive_cte_distinct(
-        Group::filter(Group::code.eq("HARDWARE")).select((Group::code, Group::parent)),
-        |w| {
-            w.join_on::<Group, _, _>(Group::parent.eq(GroupWalk::code))
-                .select((Group::code, Group::parent))
-        },
-    );
-    let q = Item::filter(
-        Item::active.eq("Y")
-            & Item::group_code.in_query(GroupWalk::query().select(GroupWalk::code)),
-    )
-    .with_cte(&walk);
+    let tree = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE");
+    let q =
+        Item::filter(Item::active.eq("Y") & Item::group_code.in_query(tree.select(Group::code)));
     let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Item::itemno)
@@ -395,21 +386,14 @@ async fn l13(db: &Db) -> Value {
     json!({"count": count, "first": first})
 }
 
-/// L14 group_path: ancestors by recursive CTE, ordered root first in the app.
+/// L14 group_path: `ancestors_of`, ordered root first in the app.
 async fn l14(db: &Db) -> Value {
-    let up = Query::<GroupWalk>::recursive_cte_distinct(
-        Group::filter(Group::code.eq("BOLTM6")).select((Group::code, Group::parent)),
-        |w| {
-            w.join_on::<Group, _, _>(Group::code.eq(GroupWalk::parent))
-                .select((Group::code, Group::parent))
-        },
-    );
-    let rows: Vec<(String, Option<String>)> = GroupWalk::query()
-        .with_cte(&up)
-        .select((GroupWalk::code, GroupWalk::parent))
-        .all(db)
-        .await
-        .unwrap();
+    let rows: Vec<(String, Option<String>)> =
+        Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6")
+            .select((Group::code, Group::parent))
+            .all(db)
+            .await
+            .unwrap();
     let mut path = Vec::new();
     let mut cur = rows.iter().find(|r| r.1.is_none()).map(|r| r.0.clone());
     while let Some(c) = cur {
@@ -422,26 +406,33 @@ async fn l14(db: &Db) -> Value {
     json!(path)
 }
 
-/// L15 rep_hierarchy: breadth-first, one typed query per level (no tree helper; see gap G-TREE).
+/// L15 rep_hierarchy: everyone under JMS by `descendants_of`; depth is read off the parent links.
 async fn l15(db: &Db) -> Value {
-    let mut out = Vec::new();
-    let mut frontier = vec![format!("{:<3}", "JMS")];
-    let mut depth = 1;
-    while !frontier.is_empty() && depth < 50 {
-        let mut reps: Vec<String> = SalesRep::filter(SalesRep::manager.in_list(frontier.clone()))
-            .select(SalesRep::rep_code)
-            .order_by(SalesRep::rep_code)
+    let rows: Vec<(String, Option<String>)> =
+        Query::<SalesRep>::descendants_of(SalesRep::rep_code, SalesRep::manager, "JMS".to_owned())
+            .select((SalesRep::rep_code, SalesRep::manager))
             .all(db)
             .await
             .unwrap();
-        reps.retain(|r| trim(r) != "JMS");
-        for r in &reps {
-            out.push(json!({"RepCode": trim(r), "depth": depth}));
-        }
-        frontier = reps;
+    let mut out: Vec<(usize, String)> = Vec::new();
+    let mut frontier = vec!["JMS".to_owned()];
+    let mut depth = 1;
+    while !frontier.is_empty() && depth < 50 {
+        let mut level: Vec<String> = rows
+            .iter()
+            .filter(|r| r.1.as_ref().is_some_and(|m| frontier.contains(m)) && trim(&r.0) != "JMS")
+            .map(|r| r.0.clone())
+            .collect();
+        level.sort();
+        out.extend(level.iter().map(|r| (depth, trim(r).to_owned())));
+        frontier = level;
         depth += 1;
     }
-    Value::Array(out)
+    Value::Array(
+        out.into_iter()
+            .map(|(d, r)| json!({"RepCode": r, "depth": d}))
+            .collect(),
+    )
 }
 
 /// L16 customers_without_orders.
@@ -480,7 +471,7 @@ async fn l17(db: &Db) -> Value {
 
 /// L18 view_single.
 async fn l18(db: &Db) -> Value {
-    let r = CustOpen::filter(CustOpen::custno.eq(format!("{:<8}", "ACME")))
+    let r = CustOpen::filter(CustOpen::custno.eq("ACME".to_owned()))
         .one(db)
         .await
         .unwrap();
@@ -504,7 +495,7 @@ async fn l19(db: &Db) -> Value {
 
 /// L20 notes_for_customer_orders.
 async fn l20(db: &Db) -> Value {
-    let orders: Vec<i32> = Order::filter(Order::cust_no.eq(format!("{:<8}", "ACME")))
+    let orders: Vec<i32> = Order::filter(Order::cust_no.eq("ACME".to_owned()))
         .select(Order::order_no)
         .order_by(Order::order_no)
         .all(db)
@@ -563,7 +554,7 @@ async fn l22(db: &Db) -> Value {
 
 /// L23 customer_prices.
 async fn l23(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "ACME"), db).await.unwrap();
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
     let disc = PriceLevel::find(c.pricelvl.unwrap(), db)
         .await
         .unwrap()
@@ -618,20 +609,19 @@ async fn l25(db: &Db) -> Value {
     )
 }
 
-/// L26 late_shipments_2025 (gap G2: day difference computed in the application, as the step allows).
+/// L26 late_shipments_2025 (G2 closed: `days_between` is the typed day difference).
 async fn l26(db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
-    let rows = Order::filter(Order::order_date.between(lo, hi) & Order::ship_date.is_not_null())
-        .order_by(Order::order_no)
-        .all(db)
-        .await
-        .unwrap();
-    let late: Vec<i32> = rows
-        .iter()
-        .filter(|o| (o.ship_date.unwrap() - o.order_date).num_days() > 14)
-        .map(|o| o.order_no)
-        .collect();
+    let late: Vec<i32> = Order::filter(
+        Order::order_date.between(lo, hi)
+            & days_between(Order::ship_date, Order::order_date).gt(14),
+    )
+    .order_by(Order::order_no)
+    .select(Order::order_no)
+    .all(db)
+    .await
+    .unwrap();
     json!({"count": late.len(), "first": late.iter().take(10).collect::<Vec<_>>()})
 }
 
@@ -672,7 +662,7 @@ fn ext(q: Decimal, p: Decimal) -> Decimal {
     }
 }
 fn wkey(item: &str, w: &str, b: &str) -> (String, String, String) {
-    (item.to_owned(), format!("{w:<3}"), format!("{b:<6}"))
+    (item.to_owned(), w.to_owned(), b.to_owned())
 }
 fn stock_cond(item: &str, w: &str, b: &str) -> Cond<WhseStock> {
     let (i, w, b) = wkey(item, w, b);
@@ -687,7 +677,7 @@ async fn l28(db: &Db) -> Value {
         ctr.change().value_n(no + 1).update(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
         let total: Decimal = lines.iter().map(|l| ext(l.2, l.3)).sum();
-        Order::new().order_no(no).cust_no(format!("{:<8}", "C0000001")).order_date(today()).total(total).entered_by("JSMITH")
+        Order::new().order_no(no).cust_no("C0000001".to_owned()).order_date(today()).total(total).entered_by("JSMITH")
             .create(tx).await?;
         for (n, item, q, p) in &lines {
             OrdLine::new().order_no(no).line_no(*n).itemno(*item).qty(*q).price(*p).ext(ext(*q, *p)).create(tx).await?;
@@ -877,7 +867,7 @@ async fn l34(db: &Db) -> Value {
 
 /// L35 delete_customer_restricted.
 async fn l35(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "ACME"), db).await.unwrap();
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
     match c.delete(db).await {
         Err(Error::ForeignKeyViolation(_)) => json!({"error": "foreign_key_violation"}),
         Ok(_) => json!({"error": "unexpected"}),
@@ -891,7 +881,7 @@ async fn l36(db: &Db) -> Value {
         let notes = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("C0000002"))
             .delete_all(tx)
             .await?;
-        Customer::find(format!("{:<8}", "C0000002"), tx)
+        Customer::find("C0000002".to_owned(), tx)
             .await?
             .delete(tx)
             .await?;
@@ -980,7 +970,7 @@ async fn l38(db: &Db) -> Value {
 /// L39 hold_customer_orders.
 async fn l39(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Customer::find(format!("{:<8}", "C0000001"), tx)
+        Customer::find("C0000001".to_owned(), tx)
             .await?
             .change()
             .status("H")
@@ -995,7 +985,7 @@ async fn l39(db: &Db) -> Value {
         .status("HD")
         .update_all(tx)
         .await?;
-        let st: Vec<String> = Order::filter(Order::cust_no.eq(format!("{:<8}", "C0000001")))
+        let st: Vec<String> = Order::filter(Order::cust_no.eq("C0000001".to_owned()))
             .select(Order::status)
             .order_by(Order::order_no)
             .all(tx)
@@ -1025,7 +1015,7 @@ async fn l40(db: &Db) -> Value {
 
 /// L41 update_one_wide_column.
 async fn l41(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "C0000001"), db)
+    let c = Customer::find("C0000001".to_owned(), db)
         .await
         .unwrap()
         .change()
@@ -1056,7 +1046,7 @@ async fn l42(db: &Db) -> Value {
                             ctr.change().value_n(no + 1).update(tx).await?;
                             Order::new()
                                 .order_no(no)
-                                .cust_no(format!("{:<8}", "C0000003"))
+                                .cust_no("C0000003".to_owned())
                                 .order_date(today())
                                 .total(d("1.00"))
                                 .entered_by("JSMITH")
@@ -1093,8 +1083,8 @@ async fn l42(db: &Db) -> Value {
     json!({"order_nos": nos, "next_value": next})
 }
 
-/// L43 stock_transfer_race: deadlock victim retry. n/a on SQLite (no row locks; writers serialize on the
-/// database lock), so the step reports the outcome of two opposing transfers run one after another.
+/// L43 stock_transfer_race: deadlock victim retry. SQLite has no row locks (writers serialize on the
+/// database lock): dialect skip here; the real PostgreSQL deadlock is `loco-orm/tests/sr_deadlock.rs` (D789). So the step reports the outcome of two opposing transfers run one after another.
 async fn l43(db: &Db) -> Value {
     let (i, w, b) = wkey("WIDGET-01", "EST", "B02-01");
     WhseStock::upsert(WhseStock::new().itemno(i).whse(w).bin(b).qty(d("5.000")))

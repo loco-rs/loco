@@ -679,7 +679,7 @@ pub async fn s18(db: &Db) -> Value {
 
 pub async fn s19(db: &Db) -> Value {
     // The recount is the database's: the counter column against the live count of accepted
-    // follows, per user (`related_count_where`).
+    // follows, per user (`related_count_where`, D1021).
     let popular = User::filter(User::followers_count.ge(100) & User::suspended_at.is_null());
     let users = popular.clone().count(db).await.unwrap();
     let mismatches = popular

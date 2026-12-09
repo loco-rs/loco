@@ -12,7 +12,7 @@ A step below is counted `deferred(<feature>)`, not `agree`, because one fragment
 Not gaps, but worth knowing (typed, output identical):
 - social.10: closed (D1022): `limit_per`.
 - social.18: same CTE form for `dense_rank()`.
-- social.19: closed (D1021): `User::followers.related_count_where(..)`, one correlated statement.
+- social.19: closed (D1021): `User::followers.related_count_where(..)`.
 - social.07/08: alias-only terms of a `join_as` condition cannot be `&`-combined with a condition on another table (the alias type has no `ScopeKey`); they are moved into a separate `.filter(..)`.
 
 ## date-functions (step 17)

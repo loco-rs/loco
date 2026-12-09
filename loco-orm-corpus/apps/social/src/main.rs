@@ -5,7 +5,6 @@
 mod r#gen;
 mod schema;
 mod steps;
-mod steps_c;
 mod steps_r;
 mod steps_w;
 
@@ -41,7 +40,6 @@ async fn main() {
             )
             .await
             .expect("connect");
-            let _ = steps_c::URL.set(url.clone());
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
