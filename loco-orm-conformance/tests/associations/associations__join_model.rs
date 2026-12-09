@@ -873,10 +873,7 @@ async fn associations__join_model__test_has_many_through_uses_correct_attributes
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_join_table_with_no_id() {
-    // Rails inserts into a keyless table with no RETURNING; loco-orm answers the stored row.
-    if gap("keyless-insert-returning") {
-        return;
-    }
+    // Rails inserts into a keyless table with no RETURNING and reads nothing back: `insert`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(async {
@@ -885,7 +882,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
         Edge::new()
             .source_id(v1.id)
             .sink_id(v5.id)
-            .create(&tx)
+            .insert(&tx)
             .await
             .unwrap();
     })
