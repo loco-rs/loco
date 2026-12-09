@@ -6681,3 +6681,18 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
 joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+
+## 162. A polymorphic reference's changes (PY, D530)
+
+`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
+polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
+`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
+write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
+so both answer true.
+
+```rust
+let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
+assert!(assigned.morph_changed(Comment::author));
+let saved = assigned.update_saved(&db).await?;
+assert!(saved.morph_previously_changed(Comment::author));
+```

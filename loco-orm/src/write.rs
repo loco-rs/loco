@@ -2317,6 +2317,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .any(|c| columns.contains(&c.column().name()))
     }
 
+    /// Whether the changeset changes the polymorphic reference `field` (Rails
+    /// `author_changed?` of a `belongs_to :author, polymorphic: true`): its key columns or its
+    /// kind column. Moving to another model with the same key still changes the kind.
+    #[must_use]
+    pub fn morph_changed<P: crate::model::Morph<Model = M>>(&self, _field: P) -> bool {
+        self.changes().iter().any(|c| {
+            let name = c.column().name();
+            name == P::TYPE_COLUMN || P::ID_COLUMNS.contains(&name)
+        })
+    }
+
     /// Drop every pending change (Rails `restore_attributes`).
     #[must_use]
     pub fn restore_all(mut self) -> Self {

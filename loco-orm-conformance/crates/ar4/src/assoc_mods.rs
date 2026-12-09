@@ -61,3 +61,7 @@ pub mod cb;
 /// Unit MG (D458): scopes that narrow the select list (`src/ar/assoc/mg.rs`).
 #[path = "../../../src/ar/assoc/mg.rs"]
 pub mod mg;
+
+/// Unit PY (D530): polymorphic change tracking and a column type hook (`src/ar/assoc/py.rs`).
+#[path = "../../../src/ar/assoc/py.rs"]
+pub mod py;

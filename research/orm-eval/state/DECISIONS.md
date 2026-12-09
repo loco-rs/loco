@@ -1689,3 +1689,4 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 
 See `research/orm-eval/state/decisions/D458.md`.
 | D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
+| D530 | PY | polymorphic: `morph_changed` / `morph_previously_changed` over a `#[morph_to]` field (key or kind column changed); `test_tracking_polymorphic_changes` ported | decisions/D530.md |

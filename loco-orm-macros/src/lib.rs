@@ -8666,6 +8666,11 @@ impl<'a> Generator<'a> {
                         self.0.association_changed(relation)
                     }
 
+                    /// Whether it changes the polymorphic reference `field` (`author_changed?`).
+                    pub fn morph_changed<P: #p::Morph<Model = #model>>(&self, field: P) -> bool {
+                        self.0.morph_changed(field)
+                    }
+
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
                     #[must_use]
                     pub fn skip_validation(self) -> Self {
