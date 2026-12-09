@@ -5349,6 +5349,7 @@ impl<'a> Generator<'a> {
                             (quote!(Sub), quote!(sub), quote!(Sub)),
                             (quote!(Mul), quote!(mul), quote!(Mul)),
                             (quote!(Div), quote!(div), quote!(Div)),
+                            (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
                                 impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {

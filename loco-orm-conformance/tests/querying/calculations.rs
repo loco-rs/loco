@@ -3,6 +3,7 @@
 use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
 const FIXTURES: &[&str] = &[
@@ -1575,4 +1576,25 @@ async fn calculations__test_should_return_type_casted_values_with_group_and_expr
             .ok()
             .and_then(|m| m.get("37signals").cloned()),
     );
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_all_with_custom_select_and_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `select("credit_limit % 10").distinct.order("credit_limit % 10")`: the remainder is
+    // the typed `%` operator.
+    let q = Account::query()
+        .select(Account::credit_limit % 10)
+        .distinct()
+        .order_by((Account::credit_limit % 10).asc());
+    // Both lines are `assert_queries_count(1) { count }`: the keyed value is the number of
+    // statements the count sent (loco counts with `COUNT(DISTINCT expr)`, not Rails' derived
+    // table, so the SQL text is not compared), and the first inner `assert_equal` is the count (3).
+    let (n, sql, control) = capture_counted(q.clone().count_values(&tx)).await;
+    check("L404", &(sql.statements.len() + control));
+    check("L404/0:assert_equal", &n);
+    let (m, sql, control) = capture_counted(q.count_values(&tx)).await;
+    check("L405", &(sql.statements.len() + control));
+    check("L405/0:assert_equal", &m);
 }
