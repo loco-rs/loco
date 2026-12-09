@@ -3026,6 +3026,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     message = "`{Self}` is not a list of timestamp columns of `{M}`",
     label = "`touch_columns` takes one column, or a tuple of columns, of `{M}` that are `Timestamp` or `NaiveDateTime`"
 )]
+#[doc(hidden)]
 pub trait StampColumns<M: Model> {
     /// The column names.
     #[doc(hidden)]

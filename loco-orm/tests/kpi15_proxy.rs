@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use faultproxy::{Mode, Proxy};
 use loco_orm::error::Phase;
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
@@ -45,7 +46,7 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
     let (proxy, via) = Proxy::start(&url).await;
     let mut options = ConnectOptions::new(&via).max_connections(1);
     if let Some(d) = deadline {
-        options = options.client_timeout(d);
+        options = options.client_timeout(d).acquire_timeout(d * 2);
     }
     let through = Db::connect_with(options).await.unwrap();
     Some(Rig {
@@ -419,4 +420,235 @@ async fn deadline_does_not_fire_below_its_value() {
         .run(&r.direct)
         .await
         .unwrap();
+}
+
+// -- the remaining blackhole rows (D630) ---------------------------------------------------
+
+#[model(table = "kp_shops")]
+#[has_many(items: Item)]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub n: i64,
+}
+
+#[model(table = "kp_items")]
+#[belongs_to(shop: Shop)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub n: i64,
+}
+
+/// `rig` makes `id bigint` with no default; the model writes need a generated id.
+async fn serial_shops(db: &Db) {
+    drop_tables(db, &["kp_items", "kp_shops"]).await;
+    raw::execute("CREATE TABLE kp_shops (id bigserial PRIMARY KEY, n bigint NOT NULL)")
+        .run(db)
+        .await
+        .unwrap();
+}
+
+async fn drop_tables(db: &Db, tables: &[&str]) {
+    for t in tables {
+        raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
+            .run(db)
+            .await
+            .unwrap();
+    }
+}
+
+/// A read that goes on after the first batch: the second batch hits the blackhole.
+#[tokio::test]
+async fn blackhole_streamed_read_ends_by_the_deadline() {
+    let Some(r) = rig_with("kp_shops", Some(DEADLINE)).await else {
+        return;
+    };
+    serial_shops(&r.direct).await;
+    for i in 1..=4 {
+        Shop::new().n(i).create(&r.direct).await.unwrap();
+    }
+    let started = Instant::now();
+    let err = Shop::query()
+        .find_each(2, &r.through, async |_| {
+            r.proxy.mode(Mode::Blackhole);
+            Ok(())
+        })
+        .await
+        .unwrap_err();
+    assert!(
+        started.elapsed() < DEADLINE * 4,
+        "{:?} {err:?}",
+        started.elapsed()
+    );
+    // Between two batches the pool's release ping meets the blackhole and drops the connection;
+    // the reconnect then waits in the same blackhole until `acquire_timeout`. Either end is
+    // retryable and bounded.
+    assert!(
+        matches!(
+            err,
+            Error::ConnectionLost {
+                phase: Phase::BeforeSend
+            } | Error::PoolTimeout
+        ) && err.is_retryable(),
+        "{err:?}"
+    );
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    drop_tables(&r.direct, &["kp_shops"]).await;
+}
+
+#[tokio::test]
+async fn blackhole_preload_ends_by_the_deadline() {
+    let Some(r) = rig_with("kp_shops", Some(DEADLINE)).await else {
+        return;
+    };
+    serial_shops(&r.direct).await;
+    raw::execute(
+        "CREATE TABLE kp_items (id bigserial PRIMARY KEY, shop_id bigint NOT NULL REFERENCES kp_shops(id), n bigint NOT NULL)",
+    )
+    .run(&r.direct)
+    .await
+    .unwrap();
+    let shop = Shop::new().n(1).create(&r.direct).await.unwrap();
+    Item::new()
+        .shop_id(shop.id)
+        .n(1)
+        .create(&r.direct)
+        .await
+        .unwrap();
+    r.proxy.mode(Mode::Blackhole);
+    let started = Instant::now();
+    let err = Shop::query()
+        .with(Shop::items)
+        .preload(vec![shop], &r.through)
+        .await
+        .unwrap_err();
+    assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
+    assert!(
+        matches!(err, Error::ConnectionLost { .. }) && err.is_retryable(),
+        "{err:?}"
+    );
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    drop_tables(&r.direct, &["kp_items", "kp_shops"]).await;
+}
+
+#[tokio::test]
+async fn blackhole_in_a_savepoint_applies_nothing() {
+    let Some(r) = rig_with("kp_commit", Some(DEADLINE)).await else {
+        return;
+    };
+    let started = Instant::now();
+    let err = r
+        .through
+        .transaction::<_, _, Error>(async |tx| {
+            raw::execute("INSERT INTO kp_commit VALUES (1, 1)")
+                .run(tx)
+                .await?;
+            let _sp = tx.savepoint("sp").await?;
+            raw::execute("INSERT INTO kp_commit VALUES (2, 2)")
+                .run(tx)
+                .await?;
+            r.proxy.mode(Mode::Blackhole);
+            raw::execute("INSERT INTO kp_commit VALUES (3, 3)")
+                .run(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap_err();
+    assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
+    assert!(
+        matches!(
+            err,
+            Error::ConnectionLost {
+                phase: Phase::InTransaction
+            }
+        ) && err.is_retryable(),
+        "{err:?}"
+    );
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    assert_eq!(count(&r.direct, "kp_commit").await, 0);
+    drop_tables(&r.direct, &["kp_commit"]).await;
+}
+
+/// The COMMIT itself goes into the blackhole: the outcome is unknown, so it is not retryable.
+#[tokio::test]
+async fn blackhole_during_commit_is_unknown() {
+    let Some(r) = rig_with("kp_commit", Some(DEADLINE)).await else {
+        return;
+    };
+    let started = Instant::now();
+    let err = r
+        .through
+        .transaction::<_, _, Error>(async |tx| {
+            raw::execute("INSERT INTO kp_commit VALUES (1, 1)")
+                .run(tx)
+                .await?;
+            r.proxy.mode(Mode::Blackhole);
+            Ok(())
+        })
+        .await
+        .unwrap_err();
+    assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
+    assert!(
+        matches!(
+            err,
+            Error::ConnectionLost {
+                phase: Phase::Commit
+            }
+        ) && err.outcome_unknown()
+            && !err.is_retryable(),
+        "{err:?}"
+    );
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    drop_tables(&r.direct, &["kp_commit"]).await;
+}
+
+struct KpMigration;
+
+impl Change for KpMigration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("kp_migrated", |t| {
+            t.id();
+        });
+    }
+}
+
+/// The migration runner meets a blackholed server: it ends by the deadline, nothing is
+/// applied, and a later run on a healthy network applies it.
+#[tokio::test]
+async fn blackhole_migration_ends_by_the_deadline() {
+    let Some(r) = rig_with("kp_commit", Some(DEADLINE)).await else {
+        return;
+    };
+    drop_tables(&r.direct, &["kp_migrated", "schema_migrations"]).await;
+    let migrations =
+        || Migrations::new().add(20_240_101_000_001, "create_kp_migrated", KpMigration);
+    r.proxy.mode(Mode::Blackhole);
+    let started = Instant::now();
+    let err = Migrator::new(&r.through, migrations())
+        .up()
+        .await
+        .unwrap_err();
+    assert!(started.elapsed() < DEADLINE * 6, "{:?}", started.elapsed());
+    assert!(matches!(err, Error::ConnectionLost { .. }), "{err:?}");
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    let present: i64 = raw::query::<(i64,)>(
+        "SELECT count(*) FROM information_schema.tables WHERE table_name = 'kp_migrated'",
+    )
+    .one(&r.direct)
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(present, 0);
+    Migrator::new(&r.through, migrations()).up().await.unwrap();
+    drop_tables(
+        &r.direct,
+        &["kp_migrated", "schema_migrations", "kp_commit"],
+    )
+    .await;
 }
