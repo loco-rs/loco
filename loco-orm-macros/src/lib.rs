@@ -4283,6 +4283,20 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
+                fn __before_commit_in(
+                    &self,
+                    op: #p::Op,
+                    db: &#p::Transaction<'_>,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_commit_in(self, op, db)
+                }
+                fn __after_commit_in(
+                    &self,
+                    op: #p::Op,
+                    db: &#p::Db,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_commit_in(self, op, db)
+                }
                 fn __before_commit(&self, op: #p::Op) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__before_committed(self, op)?;

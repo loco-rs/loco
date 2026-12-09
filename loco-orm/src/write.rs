@@ -903,7 +903,11 @@ where
         return Ok(());
     };
     let filter = hop.to_eq(hop.to_table, key.to_bind());
-    touch_rows::<R::Target, E>(filter, db).await
+    // Rails `touch_later`s the owned row: inside a savepoint block the `UPDATE` waits for the
+    // block's end, so a child the same save inserts is touched too (it matches by the owner's
+    // key). A child with callbacks to run is touched at once.
+    let later = format!("{}:{}:{:?}", hop.to_table, hop.to_col, key.to_bind());
+    touch_rows_with::<R::Target, E>(filter, &[], Some(later), None, db).await
 }
 
 /// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
@@ -1388,6 +1392,12 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
     defer_settled::<M, E>(record, op, db)?;
+    // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+    if !db.__in_transaction() {
+        if let Some(pool) = db.__pool() {
+            record.__after_commit_in(op, pool).await?;
+        }
+    }
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -1411,8 +1421,18 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
     }
+    let (writing_before, writing_after) = (shared.clone(), shared.clone());
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
         deferred = deferred.before(move |op| shared.__before_commit(op));
+    }
+    // `before_commit_in` / `after_commit_in` (D395): only a transaction can hold them.
+    if db.__in_transaction() {
+        deferred = deferred.writing(
+            move |op, tx| {
+                Box::pin(async move { writing_before.__before_commit_in(op, tx).await })
+            },
+            move |op, pool| Box::pin(async move { writing_after.__after_commit_in(op, pool).await }),
+        );
     }
     db.__defer(deferred)
 }
