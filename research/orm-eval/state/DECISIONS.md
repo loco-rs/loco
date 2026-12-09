@@ -1528,3 +1528,7 @@ See `research/orm-eval/state/decisions/D408.md` (SR batch 3): protected-environm
 ## D412
 
 Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`verify.sh unit --through V4 --only <bins>`: V0/V1 in full, V3/V4 on the touched binaries); the full suite runs once per batch at base, which still gates every push. Incremental builds stay off (D227, verify 85 disk). See `research/orm-eval/state/decisions/D412.md`.
+
+## D418
+
+verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.
