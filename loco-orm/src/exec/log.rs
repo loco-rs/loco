@@ -182,7 +182,16 @@ impl StatementEvent<'_> {
                     .cloned()
                     .flatten()
                     .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
-                format!("[{name}, {}]", show(value))
+                let shown = match names.get(i).and_then(Option::as_deref) {
+                    Some(column)
+                        if !matches!(value, Value::Null)
+                            && crate::filter::default_masks_bind(column) =>
+                    {
+                        format!("{:?}", crate::filter::MASK)
+                    }
+                    _ => show(value),
+                };
+                format!("[{name}, {shown}]")
             })
             .collect();
         format!("[{}]", pairs.join(", "))

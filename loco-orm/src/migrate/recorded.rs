@@ -88,6 +88,7 @@ pub struct ColumnSpec {
     pub check: Option<String>,
     pub comment: Option<String>,
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 impl ColumnSpec {
@@ -107,6 +108,7 @@ impl ColumnSpec {
             check: def.check.clone(),
             comment: def.comment.clone(),
             generated: def.generated.clone(),
+            generated_virtual: def.generated_virtual,
         }
     }
 }
@@ -496,6 +498,11 @@ pub enum RecordedOp {
     DropSchema {
         name: String,
     },
+    /// `rename_schema`; the inverse swaps the names.
+    RenameSchema {
+        from: String,
+        to: String,
+    },
     /// `create_virtual_table`; the inverse is `drop_virtual_table` with the definition.
     CreateVirtualTable {
         name: String,
@@ -598,6 +605,7 @@ impl RecordedOp {
             Self::DisableExtension { .. } => "disable_extension",
             Self::CreateSchema { .. } => "create_schema",
             Self::DropSchema { .. } => "drop_schema",
+            Self::RenameSchema { .. } => "rename_schema",
             Self::CreateVirtualTable { .. } => "create_virtual_table",
             Self::DropVirtualTable { .. } => "drop_virtual_table",
             Self::RenameEnum { .. } => "rename_enum",
