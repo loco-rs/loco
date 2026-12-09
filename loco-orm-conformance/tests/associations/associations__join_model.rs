@@ -495,6 +495,117 @@ async fn associations__join_model__test_include_polymorphic_has_many() {
 }
 
 #[tokio::test]
+async fn associations__join_model__test_preload_polymorphic_has_many_through() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let with = Post::query()
+        .with(Post::tags)
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L673", &with.len());
+    same(posts.len(), with.len());
+    for (post, loaded) in posts.iter().zip(&with) {
+        let n = post.related(Post::tags).count(&tx).await.unwrap();
+        let len = no_queries!("L675", loaded.tags().len());
+        check("L675", &len);
+        same(n as usize, len);
+    }
+}
+
+#[tokio::test]
+async fn associations__join_model__test_preload_polymorphic_has_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let with = Post::query()
+        .with(Post::taggings)
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L700", &with.len());
+    same(posts.len(), with.len());
+    for (post, loaded) in posts.iter().zip(&with) {
+        let n = post.related(Post::taggings).count(&tx).await.unwrap();
+        let len = no_queries!("L702", loaded.taggings().len());
+        check("L702", &len);
+        same(n as usize, len);
+    }
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_find_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(DAVID, &tx).await.unwrap();
+    check(
+        "L302",
+        &david
+            .related(Author::categories)
+            .filter(Category::name.eq("General"))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L303",
+        &david
+            .related(Author::categories)
+            .filter(Category::name.eq("Technology"))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_has_many_find_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(DAVID, &tx).await.unwrap();
+    let all = david
+        .related(Author::comments)
+        .order_by(Comment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L393", &all.first());
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_has_many_find_all_with_custom_class() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(DAVID, &tx).await.unwrap();
+    let all = david
+        .related(Author::funky_comments)
+        .order_by(Comment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L397", &all.first());
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_has_many_find_first() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(DAVID, &tx).await.unwrap();
+    check(
+        "L401",
+        &david
+            .related(Author::comments)
+            .order_by(Comment::id)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
 async fn associations__join_model__test_include_polymorphic_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

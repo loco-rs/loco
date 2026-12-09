@@ -38,6 +38,7 @@ crate::ser_model!(AuthorAddress);
 #[has_many(categorized_posts: Post, through = categorizations, source = post)]
 #[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = |q| q.distinct())]
 #[has_many(comments: Comment, through = posts, source = comments)]
+#[has_many(funky_comments: Comment, through = posts, source = comments)]
 #[has_many(
     ordered_uniq_comments: Comment,
     through = posts,
