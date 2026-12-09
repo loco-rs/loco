@@ -2386,7 +2386,7 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
 -> Option<Duration>` (time spent taking a pooled connection, measured when a hook listens, `None` on a held
 connection). `Db::on_instantiation(Fn(&InstantiationEvent))` is `instantiation.active_record`: `model()`
-and `record_count()` per result set (an eager-load JOIN counts every joined row). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
+and `record_count()` per non-empty result set (an eager-load JOIN counts every joined row; an empty one publishes nothing, as in Rails). `Model::counter_cache_columns()` lists the count columns the model's active `has_many(.., counter_cache = col)` keep (Rails `counter_cache_column?`, D450). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
 like the `no_touching` guards): nothing is ambient.
 
 **Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
@@ -3175,7 +3175,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `insert` without validations or callbacks | `insert`, `insert_only` | shipped | one row, the values as given, no callbacks; `insert_only` skips the read-back |
 | `insert_all returning: [:id]` | `Post::insert_many(rows).returning_keys(&db)` | shipped | keys in row order |
 | `create_with` / `scope.create_with(..)` | `rel.create_with(new, join, &db)`, `q.create_with(..)` | shipped | the scope's values seed the new row |
-| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as` | shipped | rows of one table read as a sibling model (D131) |
+| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as`, `becomes_as_changes` | shipped | rows of one table read as a sibling model (D131); `becomes_as_changes` keeps the discriminator change pending (D445) |
 | `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
 | `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |

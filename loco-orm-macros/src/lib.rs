@@ -4129,6 +4129,22 @@ impl<'a> Generator<'a> {
             }))
             .flatten()
             .collect();
+        // `has_many(.., counter_cache = col)` (active): the count columns this model keeps for its
+        // children (Rails `_counter_cache_columns`, D450).
+        let kept_columns: Vec<_> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::HasMany && !relation.counter_inactive)
+            .filter_map(|relation| relation.counter_cache.as_ref())
+            .map(|column| quote! { #p::counter_column::<Self, _>(<Self>::#column) })
+            .collect();
+        let kept_fn = (!kept_columns.is_empty()).then(|| {
+            quote! {
+                fn counter_cache_columns() -> ::std::vec::Vec<&'static str> {
+                    ::std::vec![#(#kept_columns),*]
+                }
+            }
+        });
         let counted_fn = (!counted_parents.is_empty()).then(|| {
             quote! {
                 fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
@@ -4837,6 +4853,7 @@ impl<'a> Generator<'a> {
                 #touches
                 #counts
                 #counted_fn
+                #kept_fn
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;

@@ -284,6 +284,10 @@ impl Hooks {
     /// `instantiation.active_record`). `record_count` is the rows read, so an eager load that
     /// joins reports every joined row.
     pub fn instantiated(&self, model: &'static str, record_count: usize) {
+        // Rails publishes nothing for an empty result set.
+        if record_count == 0 {
+            return;
+        }
         let hooks = match self.inst_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
