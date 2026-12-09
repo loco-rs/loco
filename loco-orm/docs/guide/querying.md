@@ -6426,3 +6426,5 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
+
+Addendum to §153 (D405): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
