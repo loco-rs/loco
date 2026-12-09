@@ -162,6 +162,88 @@ STEPS["saas.11"] = lambda do
   end
 end
 
+STEPS["saas.12"] = lambda do
+  base = AuditEvent.where(account_id: 1).order(created_at: :desc, id: :desc)
+  p1 = base.limit(50).to_a
+  next { page1: p1.map(&:id), cursor: nil, page2: [] } if p1.size < 50
+  l = p1.last
+  # SQLite stores text with six fractional digits; bind the same text so equality holds.
+  c = l.created_at.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
+  p2 = base.where("created_at < ? OR (created_at = ? AND id < ?)", c, c, l.id).limit(50).to_a
+  { page1: p1.map(&:id), cursor: "#{ts(l.created_at)}|#{l.id}", page2: p2.map(&:id) }
+end
+
+STEPS["saas.13"] = lambda do
+  evs = AuditEvent.where(auditable_type: "Issue", auditable_id: 1).order(:created_at, :id).to_a
+  users = User.where(id: evs.select { |e| e.actor_type == "User" }.map(&:actor_id)).index_by(&:id)
+  keys = ApiKey.where(id: evs.select { |e| e.actor_type == "ApiKey" }.map(&:actor_id)).index_by(&:id)
+  evs.map do |e|
+    actor = case e.actor_type when "User" then users[e.actor_id]&.name when "ApiKey" then keys[e.actor_id]&.name else "system" end
+    ch = e.audited_changes
+    { id: e.id, action: e.action, actor: actor, audited_changes: ch, created_at: ts(e.created_at) }
+  end
+end
+
+STEPS["saas.14"] = lambda do
+  live(Membership.where(account_id: 1)).includes(:user)
+    .order(Arel.sql("CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'member' THEN 2 ELSE 3 END"), :user_id).map do |m|
+    { user_id: m.user_id, email: m.user.email, role: m.role, accepted: !m.accepted_at.nil? }
+  end
+end
+
+STEPS["saas.15"] = lambda do
+  Account.where(id: 1..6).order(:id).map do |a|
+    used = live(Membership.where(account_id: a.id)).where.not(accepted_at: nil).where.not(role: "guest").count
+    { account_id: a.id, seats_used: used, seats_limit: a.seats_limit,
+      over_limit: !a.seats_limit.nil? && used > a.seats_limit }
+  end
+end
+
+STEPS["saas.16"] = lambda do
+  base = live(Issue.where(account_id: 1))
+  { empty: base.where(id: []).count, one: base.where(id: [1]).count, huge: base.where(id: (1000..70999).to_a).count }
+end
+
+STEPS["saas.17"] = lambda do
+  %w[1 2 3 4 8 0].map do |d|
+    k = ApiKey.find_by(token_digest: d * 64)
+    a = k && Account.where(deleted_at: nil).find_by(id: k.account_id)
+    if k && k.revoked_at.nil? && (k.expires_at.nil? || k.expires_at > NOW) && a && a.status == 0
+      { account_id: a.id, key_id: k.id, scopes: k.scopes.split(",").map(&:strip).reject(&:empty?).sort }
+    else
+      { error: "forbidden" }
+    end
+  end
+end
+
+STEPS["saas.18"] = lambda do
+  [1, 3].map do |aid|
+    base = live(Issue.where(account_id: aid))
+    { account_id: aid,
+      has_overdue: base.where("due_on < ?", TODAY).where(status: OPEN_STATUSES).exists?,
+      has_unassigned_urgent: base.where(assignee_id: nil, priority: 0).exists? }
+  end
+end
+
+STEPS["saas.19"] = lambda do
+  base = live(Issue.where(account_id: 1))
+  { reporters: base.distinct.count(:reporter_id), assignees: base.distinct.count(:assignee_id) }
+end
+
+STEPS["saas.20"] = lambda do
+  rel = live(Issue.where(account_id: 1)).where("closed_at >= ? AND closed_at < ?", Time.utc(2025, 2, 24), Time.utc(2025, 3, 10))
+  rel.group(Arel.sql("date(closed_at)")).order(Arel.sql("date(closed_at)"))
+     .pluck(Arel.sql("date(closed_at)"), Arel.sql("COUNT(*)"), Arel.sql("SUM(estimate_points)")).map do |d, n, p|
+    { day: d, issues: n, points: format("%.1f", BigDecimal((p || 0).to_s)) }
+  end
+end
+
+STEPS["saas.21"] = lambda do
+  from = Time.utc(2025, 3, 9, 5); to = Time.utc(2025, 3, 10, 4)
+  ids = live(Issue.where(account_id: 1)).where("created_at >= ? AND created_at < ?", from, to).order(:id).pluck(:id)
+  { from: ts(from), to: ts(to), issue_ids: ids }
+end
+
 STEPS["saas.22"] = lambda do
   rel = Project.where(account_id: 1)
   { live: rel.where(deleted_at: nil).count, with_deleted: rel.count, only_deleted: rel.where.not(deleted_at: nil).count }

@@ -24,6 +24,16 @@ pub const ALL: &[(&str, Step)] = &[
     ("saas.09", |db| Box::pin(s09(db))),
     ("saas.10", |db| Box::pin(s10(db))),
     ("saas.11", |db| Box::pin(s11(db))),
+    ("saas.12", |db| Box::pin(s12(db))),
+    ("saas.13", |db| Box::pin(s13(db))),
+    ("saas.14", |db| Box::pin(s14(db))),
+    ("saas.15", |db| Box::pin(s15(db))),
+    ("saas.16", |db| Box::pin(s16(db))),
+    ("saas.17", |db| Box::pin(s17(db))),
+    ("saas.18", |db| Box::pin(s18(db))),
+    ("saas.19", |db| Box::pin(s19(db))),
+    ("saas.20", |db| Box::pin(s20(db))),
+    ("saas.21", |db| Box::pin(s21(db))),
     ("saas.22", |db| Box::pin(s22(db))),
 ];
 
@@ -258,4 +268,212 @@ async fn s22(db: &Db) -> Value {
     let all = Project::filter(Project::account_id.eq(a)).with_deleted().count(db).await.unwrap();
     let only = Project::filter(Project::account_id.eq(a)).only_deleted().count(db).await.unwrap();
     json!({"live": live, "with_deleted": all, "only_deleted": only})
+}
+
+fn parse_ts(s: &str) -> Timestamp {
+    s.parse().unwrap()
+}
+
+fn now() -> Timestamp {
+    parse_ts("2025-03-10T15:30:00Z")
+}
+
+async fn s12(db: &Db) -> Value {
+    let acct = Some(1i64);
+    let _ = acct;
+    let page1 = AuditEvent::filter(AuditEvent::account_id.eq(1i64))
+        .order_by(AuditEvent::created_at.desc())
+        .order_by(AuditEvent::id.desc())
+        .limit(50)
+        .all(db)
+        .await
+        .unwrap();
+    if page1.len() < 50 {
+        return json!({"page1": page1.iter().map(|e| e.id.get()).collect::<Vec<_>>(), "cursor": null, "page2": []});
+    }
+    let last = page1.last().unwrap();
+    let cursor = format!("{}|{}", ts(&last.created_at), last.id.get());
+    let page2 = AuditEvent::filter(
+        AuditEvent::account_id.eq(1i64)
+            & (AuditEvent::created_at.lt(last.created_at)
+                | (AuditEvent::created_at.eq(last.created_at) & AuditEvent::id.lt(last.id))),
+    )
+    .order_by(AuditEvent::created_at.desc())
+    .order_by(AuditEvent::id.desc())
+    .limit(50)
+    .all(db)
+    .await
+    .unwrap();
+    json!({"page1": page1.iter().map(|e| e.id.get()).collect::<Vec<_>>(), "cursor": cursor,
+           "page2": page2.iter().map(|e| e.id.get()).collect::<Vec<_>>()})
+}
+
+async fn s13(db: &Db) -> Value {
+    let events = AuditEvent::filter(AuditEvent::auditable_type.eq("Issue") & AuditEvent::auditable_id.eq(1i64))
+        .order_by(AuditEvent::created_at)
+        .order_by(AuditEvent::id)
+        .all(db)
+        .await
+        .unwrap();
+    let uids: Vec<Id<User>> = events.iter().filter(|e| e.actor_type == "User").filter_map(|e| e.actor_id).map(Id::new).collect();
+    let kids: Vec<Id<ApiKey>> = events.iter().filter(|e| e.actor_type == "ApiKey").filter_map(|e| e.actor_id).map(Id::new).collect();
+    let users = if uids.is_empty() { vec![] } else { User::filter(User::id.in_list(uids)).all(db).await.unwrap() };
+    let keys = if kids.is_empty() { vec![] } else { ApiKey::filter(ApiKey::id.in_list(kids)).all(db).await.unwrap() };
+    Value::Array(
+        events
+            .iter()
+            .map(|e| {
+                let actor = match e.actor_type.as_str() {
+                    "User" => users.iter().find(|u| Some(*u.id.get()) == e.actor_id).map(|u| u.name.clone()).unwrap_or_default(),
+                    "ApiKey" => keys.iter().find(|k| Some(*k.id.get()) == e.actor_id).map(|k| k.name.clone()).unwrap_or_default(),
+                    _ => "system".to_string(),
+                };
+                json!({"id": e.id.get(), "action": e.action, "actor": actor,
+                       "audited_changes": e.audited_changes.as_ref().map(|j| j.0.clone()), "created_at": ts(&e.created_at)})
+            })
+            .collect(),
+    )
+}
+
+async fn s14(db: &Db) -> Value {
+    let rank = case()
+        .when(Membership::role.eq(Role::Owner), 0)
+        .when(Membership::role.eq(Role::Admin), 1)
+        .when(Membership::role.eq(Role::Member), 2)
+        .otherwise(3);
+    let ms = Membership::filter(Membership::account_id.eq(Id::new(1)))
+        .with(Membership::user)
+        .order_by(rank)
+        .order_by(Membership::user_id)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        ms.iter()
+            .map(|m| json!({"user_id": m.user_id.get(), "email": m.user().email, "role": m.role.as_db(),
+                            "accepted": m.accepted_at.is_some()}))
+            .collect(),
+    )
+}
+
+async fn s15(db: &Db) -> Value {
+    let accts = Account::filter(Account::id.in_list((1..=6).map(Id::new)))
+        .with_deleted()
+        .order_by(Account::id)
+        .all(db)
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for a in &accts {
+        let used = Membership::filter(
+            Membership::account_id.eq(a.id) & Membership::accepted_at.is_not_null() & Membership::role.ne(Role::Guest),
+        )
+        .count(db)
+        .await
+        .unwrap();
+        let over = a.seats_limit.map(|l| used > i64::from(l)).unwrap_or(false);
+        out.push(json!({"account_id": a.id.get(), "seats_used": used, "seats_limit": a.seats_limit, "over_limit": over}));
+    }
+    Value::Array(out)
+}
+
+async fn s16(db: &Db) -> Value {
+    let a = Id::new(1);
+    let empty = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list(Vec::<Id<Issue>>::new())).count(db).await.unwrap();
+    let one = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list([Id::new(1)])).count(db).await.unwrap();
+    let huge = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list((1000..=70999).map(Id::new)))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"empty": empty, "one": one, "huge": huge})
+}
+
+async fn s17(db: &Db) -> Value {
+    let mut out = Vec::new();
+    for d in ['1', '2', '3', '4', '8', '0'] {
+        let digest: String = std::iter::repeat(d).take(64).collect();
+        let k = ApiKey::filter(ApiKey::token_digest.eq(digest)).first(db).await.unwrap();
+        let ok = match k {
+            Some(k) if k.revoked_at.is_none() && k.expires_at.map(|e| e > now()).unwrap_or(true) => {
+                let acct = Account::find(k.account_id, db).await.ok();
+                match acct {
+                    Some(a) if a.status == AccountStatus::Active => Some((k, a)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        out.push(match ok {
+            Some((k, a)) => {
+                let mut sc: Vec<String> = k.scopes.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                sc.sort();
+                json!({"account_id": a.id.get(), "key_id": k.id.get(), "scopes": sc})
+            }
+            None => json!({"error": "forbidden"}),
+        });
+    }
+    Value::Array(out)
+}
+
+async fn s18(db: &Db) -> Value {
+    let today: Date = "2025-03-10".parse().unwrap();
+    let mut out = Vec::new();
+    for aid in [1i64, 3] {
+        let a = Id::<Account>::new(aid);
+        let overdue = Issue::filter(
+            Issue::account_id.eq(a)
+                & Issue::due_on.lt(today)
+                & Issue::status.in_list([IssueStatus::Open, IssueStatus::InProgress, IssueStatus::Blocked]),
+        )
+        .exists(db)
+        .await
+        .unwrap();
+        let urgent = Issue::filter(Issue::account_id.eq(a) & Issue::assignee_id.is_null() & Issue::priority.eq(0i16))
+            .exists(db)
+            .await
+            .unwrap();
+        out.push(json!({"account_id": aid, "has_overdue": overdue, "has_unassigned_urgent": urgent}));
+    }
+    Value::Array(out)
+}
+
+async fn s19(db: &Db) -> Value {
+    let (r, a): (i64, i64) = Issue::filter(Issue::account_id.eq(Id::new(1)))
+        .select((count_distinct(Issue::reporter_id), count_distinct(Issue::assignee_id)))
+        .one(db)
+        .await
+        .unwrap();
+    json!({"reporters": r, "assignees": a})
+}
+
+async fn s20(db: &Db) -> Value {
+    let from = parse_ts("2025-02-24T00:00:00Z");
+    let to = parse_ts("2025-03-10T00:00:00Z");
+    // `date()` has no typed form yet (deferred: date-functions); this step is dialect-specific.
+    let rows: Vec<(String, i64, f64)> = loco_orm::raw::query(
+        "SELECT date(closed_at), COUNT(*), COALESCE(SUM(estimate_points), 0) FROM issues \
+         WHERE account_id = 1 AND deleted_at IS NULL AND closed_at >= ? AND closed_at < ? \
+         GROUP BY date(closed_at) ORDER BY date(closed_at)",
+    )
+    .bind(from)
+    .bind(to)
+    .all(db)
+    .await
+    .unwrap();
+    Value::Array(
+        rows.iter()
+            .map(|(d, n, p)| json!({"day": d, "issues": n, "points": format!("{:.1}", p)}))
+            .collect(),
+    )
+}
+
+async fn s21(db: &Db) -> Value {
+    let from = parse_ts("2025-03-09T05:00:00Z");
+    let to = parse_ts("2025-03-10T04:00:00Z");
+    let ids = Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::created_at.ge(from) & Issue::created_at.lt(to))
+        .order_by(Issue::id)
+        .all(db)
+        .await
+        .unwrap();
+    json!({"from": ts(&from), "to": ts(&to), "issue_ids": ids.iter().map(|i| i.id.get()).collect::<Vec<_>>()})
 }
