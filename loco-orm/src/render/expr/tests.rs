@@ -1053,7 +1053,9 @@ fn greatest_and_least_are_plain_calls_per_dialect() {
             assert!(!got.contains("DISTINCT"), "{got}");
         }
     }
+}
 
+#[test]
 fn days_between_renders_per_dialect() {
     let col = |c| Node::Column {
         table: "t",

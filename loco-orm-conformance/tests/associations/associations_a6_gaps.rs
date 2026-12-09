@@ -239,3 +239,28 @@ async fn associations__test_preloads_model_with_query_constraints_by_explicitly_
         .unwrap();
     check("L315", &comments[0].blog_post_by_id());
 }
+
+/// `order.books.create!(id: [store_id, 4])` then `book.order`: the order read back through the
+/// book is the order with the book counted (D1060; the identity `assert_same` is the value).
+#[tokio::test]
+async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
+    use loco_orm_conformance::ar::cr::CrBook;
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::find((979_687_674, GROCERIES_ORDER), &tx)
+        .await
+        .unwrap();
+    let book = order
+        .assoc(CrOrder::books)
+        .build(
+            CrBook::new()
+                .author_id(Id::new(979_687_674))
+                .id(4)
+                .title("Book"),
+        )
+        .create(&tx)
+        .await
+        .unwrap();
+    let got = book.related(CrBook::order).first(&tx).await.unwrap();
+    check("L163", &got);
+}

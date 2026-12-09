@@ -111,3 +111,7 @@ pub mod sr;
 /// Unit CW (D459): create-with / built-record models (`src/ar/assoc/cw.rs`).
 #[path = "../../../src/ar/assoc/cw.rs"]
 pub mod cw;
+
+/// Unit CB (D1060): the `reflection-inverse` models (`src/ar/assoc/ri.rs`).
+#[path = "../../../src/ar/assoc/ri.rs"]
+pub mod ri;
