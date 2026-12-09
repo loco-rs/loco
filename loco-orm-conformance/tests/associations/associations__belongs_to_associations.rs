@@ -1653,7 +1653,8 @@ async fn associations__belongs_to_associations__test_clearing_an_association_cle
 /// read after the key moved answers the new owner (no proxy to go stale), and the "stale"
 /// predicate is the loaded key no longer matching the record's current key.
 #[tokio::test]
-async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object() {
+async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
+{
     use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1670,7 +1671,12 @@ async fn associations__belongs_to_associations__test_reassigning_the_parent_id_u
     check("L1296", &firm);
     check("L1297", &with_condition);
     let another = Id::<EgFirm>::new(4);
-    let client = client.change().client_of(another).update(&tx).await.unwrap();
+    let client = client
+        .change()
+        .client_of(another)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L1301", &!current(&client, &firm));
     check("L1302", &!current(&client, &with_condition));
     let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
@@ -1691,7 +1697,12 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let sid = Id::<AgSponsorMf>::new(258_575_788);
-    let load = || AgSponsorMf::query().with(AgSponsorMf::sponsorable).filter(AgSponsorMf::id.eq(sid)).first(&tx);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
     let sponsor = load().await.unwrap().unwrap();
     let held = sponsor.sponsorable().map(|r| r.ser());
     check("L1351", &held.is_some());
@@ -1703,7 +1714,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         .await
         .unwrap();
     let sponsor_after = load().await.unwrap().unwrap();
-    check("L1356", &(sponsor_after.sponsorable().map(|r| r.ser()) != held));
+    check(
+        "L1356",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
     check("L1357", &sponsor_after.sponsorable());
 }
 
@@ -1715,7 +1729,12 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let sid = Id::<AgSponsorMf>::new(258_575_788);
-    let load = || AgSponsorMf::query().with(AgSponsorMf::sponsorable).filter(AgSponsorMf::id.eq(sid)).first(&tx);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
     let sponsor = load().await.unwrap().unwrap();
     let held = sponsor.sponsorable().map(|r| r.ser());
     check("L1366", &held.is_some());
@@ -1727,6 +1746,9 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         .await
         .unwrap();
     let sponsor_after = load().await.unwrap().unwrap();
-    check("L1371", &(sponsor_after.sponsorable().map(|r| r.ser()) != held));
+    check(
+        "L1371",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
     check("L1372", &sponsor_after.sponsorable());
 }

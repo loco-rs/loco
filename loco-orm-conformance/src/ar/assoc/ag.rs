@@ -100,7 +100,11 @@ impl crate::ser::Ser for AgSponsorableRecord {
 pub struct AgSponsorMf {
     pub id: Id<AgSponsorMf>,
     pub club_id: Option<i32>,
-    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", crate::ar::eg::EgFirm = "Firm", no_from)]
+    #[morph_to(
+        crate::ar::assoc::ah::AhMember = "Member",
+        crate::ar::eg::EgFirm = "Firm",
+        no_from
+    )]
     pub sponsorable: Option<AgSponsorMfTarget>,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
