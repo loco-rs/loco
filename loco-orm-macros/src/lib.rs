@@ -7690,6 +7690,13 @@ impl<'a> Generator<'a> {
 
                 impl #changes<#p::ManyRows> {
                     /// One `UPDATE … WHERE`; returns the number of rows written.
+                    /// `SET key = <expr>` on every row of the query (Rails
+                    /// `update_all("id = id + 1")`): a single-column key.
+                    #[must_use]
+                    pub fn rekey_with<X: #p::IntoExpr>(self, expr: X) -> Self {
+                        Self(self.0.rekey_with(expr))
+                    }
+
                     pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
                     where
                         E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,

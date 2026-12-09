@@ -14,6 +14,39 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+/// `EnsureRoundTripTypeCasting`: `cast` turns "value from user" into "cast value", `serialize`
+/// writes "type cast for database", `deserialize` reads it back as "type cast from database"; any
+/// other value raises (a panic here).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoundTripValue(pub String);
+
+impl RoundTripValue {
+    fn cast(_value: &str) -> Self {
+        Self("cast value".to_owned())
+    }
+}
+
+pub struct RoundTrip;
+
+impl Codec for RoundTrip {
+    type Value = RoundTripValue;
+    fn dump(_value: &RoundTripValue) -> Option<String> {
+        Some("type cast for database".to_owned())
+    }
+    fn load(_text: Option<&str>) -> Result<RoundTripValue, String> {
+        Ok(RoundTripValue("type cast from database".to_owned()))
+    }
+}
+
+/// `attribute :body, EnsureRoundTripTypeCasting.new` over `posts`.
+#[model(table = "posts")]
+pub struct UpdateAllTestModel {
+    pub id: Id<UpdateAllTestModel>,
+    pub body: Option<Coded<RoundTrip>>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+
 const ACCOUNTS: &[&str] = &["companies", "accounts", "topics"];
 
 #[tokio::test]
@@ -113,10 +146,27 @@ async fn relation__select__test_aliased_select_not_using_as_with_joins_and_inclu
 
 #[tokio::test]
 async fn relation__test_update_all_goes_through_normal_type_casting() {
-    if gap("custom-attribute-type") {
-        return;
-    }
-    unreachable!("known gap: custom-attribute-type");
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    // `UpdateAllTestModel.update_all(body: "value from user", type: nil)`, then
+    // `UpdateAllTestModel.first.body`: the value goes through `cast` ("cast value"), `serialize`
+    // ("type cast for database") on the way in and `deserialize` on the way out.
+    UpdateAllTestModel::query()
+        .all_rows()
+        .change()
+        .body(Coded::<RoundTrip>(RoundTripValue::cast("value from user")))
+        .type_(None::<String>)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let first = UpdateAllTestModel::query()
+        .order_by(UpdateAllTestModel::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let body = first.body.map(|b| b.0 .0);
+    check("L446", &body);
 }
 
 #[tokio::test]

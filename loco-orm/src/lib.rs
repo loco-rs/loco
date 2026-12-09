@@ -26,6 +26,7 @@ pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
 
+pub mod coded;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -55,6 +56,7 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
+pub mod serializable;
 pub mod serialized;
 pub use model::{secure_token, SecureToken};
 pub use integration::{parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam};
@@ -100,6 +102,8 @@ pub use query::{
 };
 pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part, Writes};
 pub use present::{Attribute, Attributes};
+pub use coded::{Codec, Coded};
+pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
@@ -125,6 +129,7 @@ pub mod prelude {
     pub use crate::validate::Validator;
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::coded::{Codec, Coded};
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;

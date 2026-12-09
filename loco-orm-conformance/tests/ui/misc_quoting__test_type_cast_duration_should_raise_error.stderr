@@ -12,6 +12,6 @@ error[E0277]: column `topic::title` is `String`; it cannot be compared with `Dur
              `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
              `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
              `&str` implements `loco_orm::expr::Operand<X, String>`
-             `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
              `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
+             `Coded<C>` implements `loco_orm::expr::Operand<X, Coded<C>>`
            and $N others

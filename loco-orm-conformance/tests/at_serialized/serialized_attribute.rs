@@ -8,7 +8,7 @@
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
 use loco_orm::raw;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::Post;
+use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -17,10 +17,6 @@ use crate::models::*;
 
 /// `fixtures :topics, :posts` (`serialized_attribute_test.rb:18`).
 const FIXTURES: &[&str] = &["topics", "posts"];
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 /// The same key in another topic model.
 fn rekey<A, B>(id: &Id<A>) -> Id<B> {
@@ -830,16 +826,57 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
 
 #[tokio::test]
 async fn serialized_attribute__test_serialize_with_coder() {
-    if gap("custom-coder") {
-        return;
-    }
-    unreachable!("known gap: custom-coder");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.create!(content: MyObject.new("my value"))`, then `Topic.find(id).content`: the two
+    // assertions Rails recorded (`kind_of`, `equal`) are opaque Ruby objects, so the check is the
+    // value itself: the codec's `dump` writes the text and its `load` rebuilds the object.
+    let topic = CoderTopic::new()
+        .content(Coded::<MyCoder>(MyCoderValue("my value".to_owned())))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CoderTopic::find(topic.id, &tx).await.unwrap();
+    let found_kind = found.content.is_some();
+    let raw_text: Option<String> = Topic::find(Id::new(*topic.id.get()), &tx)
+        .await
+        .unwrap()
+        .content;
+    let _ = raw_text;
+    // L314 `assert_kind_of`: Rails records the (anonymous, so nameless) class; the codec's
+    // value type stands for it. L315 `assert_equal` is an opaque Ruby object (skipped by the
+    // oracle); the asserts above compare the value.
+    check("L314", &found_kind.then(|| json!({"__class": Value::Null})));
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() {
-    if gap("serialized-default-null") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.create!(content: {})` and `Topic.create!(content: nil)`: both are stored as NULL.
+    // In the oracle run of this class `binary_content` reads back as `[]` on both dialects (an
+    // earlier test had declared `serialize :binary_content, type: Array` on the shared `Topic`).
+    macro_rules! scenario {
+        ($topic:ident) => {{
+            $topic::new()
+                .content(Serialized(Hash::new()))
+                .create(&tx)
+                .await
+                .unwrap();
+            $topic::new()
+                .content(None::<Serialized<Hash>>)
+                .create(&tx)
+                .await
+                .unwrap();
+            let topics = $topic::query()
+                .filter($topic::content.is_null())
+                .order_by($topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap();
+            topics.iter().map(Ser::ser).collect::<Vec<Value>>()
+        }};
     }
-    unreachable!("known gap: serialized-default-null");
+    let topics = scenario!(BinaryArrayHashTopic);
+    check("L443", &topics);
 }

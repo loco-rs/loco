@@ -19,14 +19,6 @@ fn gap(slug: &str) -> bool {
 
 
 #[tokio::test]
-async fn relation__with__test_unscoping() {
-    if gap("relation-values") {
-        return;
-    }
-    unreachable!("known gap: relation-values");
-}
-
-#[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;

@@ -321,8 +321,8 @@ area = "attributes"
 ruby = "test_serialize_with_coder"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "deferred(custom-coder)"
-decision = "D254"
+status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialized_attribute__test_serialize_attribute_via_select_method_when_time_zone_available"
@@ -442,8 +442,8 @@ area = "attributes"
 ruby = "test_values_cast_from_nil_are_persisted_as_nil"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "deferred(serialized-default-null)"
-decision = "D254"
+status = "port"
+decision = "D396"
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes"

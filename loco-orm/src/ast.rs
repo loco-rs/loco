@@ -690,6 +690,8 @@ pub enum Clause {
     Having,
     /// The `annotate` comments.
     Annotate,
+    /// The `WITH` common table expressions.
+    With,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.

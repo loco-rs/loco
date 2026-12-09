@@ -184,7 +184,6 @@ topic!(
 loco_orm_conformance::ser_model!(
     AnyTopic,
     MyTopic,
-    HashTopic,
     AbstractSubTopic,
     TextAbstractSubTopic,
     EmptyHashTopic,
@@ -209,7 +208,33 @@ macro_rules! ser_array_blob {
         }
     )+};
 }
-ser_array_blob!(ArrayTopic, BinaryArrayHashTopic);
+ser_array_blob!(ArrayTopic);
+
+/// A topic whose `content` is a class-constrained `serialize`: the empty document is written as
+/// NULL (so the record's binds show `null`) and reads back as the empty value, which is what Ruby
+/// shows.
+macro_rules! ser_serialized_content {
+    ($($t:ty),+) => {$(
+        impl loco_orm_conformance::ser::Ser for $t {
+            fn ser(&self) -> Value {
+                let mut record = loco_orm_conformance::ser::record(self);
+                record["attributes"]["content"] = loco_orm_conformance::ser::Ser::ser(&self.content);
+                record["attributes"]["binary_content"] =
+                    loco_orm_conformance::ser::Ser::ser(&self.binary_content);
+                record
+            }
+        }
+    )+};
+}
+ser_serialized_content!(BinaryArrayHashTopic);
+
+impl loco_orm_conformance::ser::Ser for HashTopic {
+    fn ser(&self) -> Value {
+        let mut record = loco_orm_conformance::ser::record(self);
+        record["attributes"]["content"] = loco_orm_conformance::ser::Ser::ser(&self.content);
+        record
+    }
+}
 
 /// A topic whose `content` is a document in a `text` column: Ruby shows the document, the
 /// column holds its JSON text.
@@ -308,3 +333,27 @@ pub fn view(mut record: Value, patches: &[(&str, Value)]) -> Value {
 pub fn relation(records: Vec<Value>) -> Value {
     json!({ "__relation": "SerializedAttributeTest::Topic", "records": records })
 }
+
+/// `Class.new { def self.dump(obj) = obj.value; def self.load(text) = new(text) }` used as
+/// `serialize :content, coder: MyCoder` (`serialized_attribute_test.rb:299`): an app-defined
+/// text codec over the column.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MyCoderValue(pub String);
+
+pub struct MyCoder;
+
+impl Codec for MyCoder {
+    type Value = MyCoderValue;
+    fn dump(value: &MyCoderValue) -> Option<String> {
+        Some(value.0.clone())
+    }
+    fn load(text: Option<&str>) -> Result<MyCoderValue, String> {
+        Ok(MyCoderValue(text.unwrap_or_default().to_owned()))
+    }
+}
+
+topic!(
+    /// `Topic.serialize :content, coder: MyCoder`.
+    CoderTopic,
+    Coded<MyCoder>
+);
