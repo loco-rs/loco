@@ -458,7 +458,7 @@ area = "arel"
 ruby = "test_join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -469,7 +469,7 @@ area = "arel"
 ruby = "test_join takes a class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -520,7 +520,7 @@ area = "arel"
 ruby = "test_outer join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 

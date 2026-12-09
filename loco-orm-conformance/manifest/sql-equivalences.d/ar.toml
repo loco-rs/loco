@@ -264,3 +264,101 @@ dialect = "postgres"
 reason = "bind-vs-literal"
 rails = 'INSERT INTO "users" ( "id" ) VALUES ( 1 )'
 loco = 'INSERT INTO "users" ( "id" ) VALUES ( ? )'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_responds_to_join"
+key = "L542"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_responds_to_join"
+key = "L542"
+dialect = "postgres"
+reason = "empty-projection+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_a_class"
+key = "L557"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_a_class"
+key = "L557"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_outer_join_responds_to_join"
+key = "L619"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_outer_join_responds_to_join"
+key = "L619"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+# D600 R12 batch 7: arel/visitors/to_sql_test.rb ports; Rails records the node alone, loco binds values.
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10 AND "users" . "id" = 11'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ? AND "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10 OR "users" . "id" = 11'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ? OR "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array"
+key = "L744"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" NOT IN ( 1 , 2 , 3 )'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" NOT IN ( ? , ? , ? )'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect"
+key = "L558"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users" . "id" IN ( SELECT "users" . "id" FROM "users" WHERE "users" . "name" = 'Aaron' )'''
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" IN ( SELECT "users" . "id" FROM "users" WHERE "users" . "name" = ? )'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect"
+key = "L754"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users" . "id" NOT IN ( SELECT "users" . "id" FROM "users" WHERE "users" . "name" = 'Aaron' )'''
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" NOT IN ( SELECT "users" . "id" FROM "users" WHERE "users" . "name" = ? )'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array"
+key = "L548"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" IN ( 1 , 2 , 3 )'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" IN ( ? , ? , ? )'
