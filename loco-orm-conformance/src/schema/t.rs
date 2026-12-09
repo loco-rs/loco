@@ -88,6 +88,19 @@ pub struct TooooooooooooooooooooooooooooooooooLongTableName {
 }
 crate::ser_model!(TooooooooooooooooooooooooooooooooooLongTableName);
 
+/// The schema defaults of `topics.approved` and `topics.replies_count` (`t.boolean :approved,
+/// default: true`, `t.integer :replies_count, default: 0`): what `Topic.new` starts with, so a
+/// draft's `changes` reads them as the value before (D575).
+#[must_use]
+pub fn topic_approved() -> bool {
+    true
+}
+/// See [`topic_approved`].
+#[must_use]
+pub fn topic_replies_count() -> i32 {
+    0
+}
+
 /// Table `topics` (postgres+sqlite).
 #[model(table = "topics")]
 pub struct Topic {
@@ -102,9 +115,9 @@ pub struct Topic {
     pub content: Option<String>,
     pub important: Option<String>,
     pub binary_content: Option<Vec<u8>>,
-    #[column(default)]
+    #[column(default, initial = topic_approved)]
     pub approved: Option<bool>,
-    #[column(default)]
+    #[column(default, initial = topic_replies_count)]
     pub replies_count: Option<i32>,
     #[column(default)]
     pub unique_replies_count: Option<i32>,
