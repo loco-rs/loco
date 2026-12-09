@@ -60,8 +60,9 @@ area = "associations"
 ruby = "test_user_supplied_joins_order_should_be_preserved"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D840"
+tags = ["t1f:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_deduplicate_joins"
@@ -80,8 +81,9 @@ area = "associations"
 ruby = "test_eager_load_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D840"
+tags = ["t1f:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_eager_load_with_arel_joins"
