@@ -61,6 +61,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -80,6 +81,27 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             source: None,
             left: true,
+            full: false,
+            assoc: None,
+            table: <A::Model as Model>::TABLE,
+            alias: Some(A::NAME),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+        });
+        self.rescope()
+    }
+
+    /// `FULL JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
+    /// sides are kept, so the alias's columns are nullable in a projection.
+    pub fn full_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        A: TableAlias,
+        S: Scope,
+        T: Within<S::Plus<A>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: None,
+            left: false,
+            full: true,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -209,6 +231,7 @@ fn alias_join<R: Relation>(
     ast.joins.push(JoinAst {
         source: None,
         left,
+        full: false,
         assoc: None,
         table: hop.to_table,
         alias: Some(to),

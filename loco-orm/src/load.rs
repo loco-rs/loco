@@ -1025,6 +1025,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         ast.joins.push(JoinAst {
             source: None,
             left,
+            full: false,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
@@ -1400,6 +1401,7 @@ pub(crate) fn chain_select_in(
         ast.joins.push(JoinAst {
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
@@ -4244,6 +4246,7 @@ mod scope_join_tests {
         hop.scope.joins = vec![JoinAst {
             source: None,
             left: true,
+            full: false,
             assoc: Some(assoc),
             table: "shops",
             alias: None,
