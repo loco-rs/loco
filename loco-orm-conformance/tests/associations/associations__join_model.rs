@@ -1101,7 +1101,7 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
 
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    use crate::common::{gap, relation};
+    use crate::common::relation;
     use loco_orm_conformance::ar::assoc::t3::{
         Author, Category, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
     };

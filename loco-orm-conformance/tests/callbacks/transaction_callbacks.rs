@@ -23,7 +23,6 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).

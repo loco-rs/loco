@@ -1,7 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (callbacks); see GAPS-PP.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::au::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: a saved pirate with `Bird1` and `Bird2`; the callback log starts empty.
@@ -112,10 +111,6 @@ fn assignment_affects_records(pirate: &AuPirate, birds: &[AuBird]) {
         .find(|t| t.key_text() == Some(birds[1].id.get().to_string()))
         .unwrap();
     check("L143", &destroyed.marked_for_destruction());
-}
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
 #[tokio::test]

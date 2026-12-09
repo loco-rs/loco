@@ -1,6 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (associations); see GAPS-PP.
 #![allow(non_snake_case)]
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::h1::select_all;

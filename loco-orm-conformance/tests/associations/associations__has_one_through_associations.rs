@@ -9,7 +9,6 @@
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
 //! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
 //! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };

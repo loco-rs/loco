@@ -8,7 +8,7 @@ use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::oracle::{
-    check_instants, check_match, known_gap, Dialect as OracleDialect, Instants,
+    check_instants, check_match, Dialect as OracleDialect, Instants,
 };
 use loco_orm_conformance::prelude::*;
 use std::sync::atomic::Ordering;
@@ -488,11 +488,6 @@ async fn relation__update_all__test_klass_level_touch_all() {
     }
 }
 
-// ---- rows loco-orm cannot express (GAPS-PP) ------------------------------------------------
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
 /// kept in the key subselect.

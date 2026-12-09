@@ -6,7 +6,6 @@
 //! assert the refusal are `na(R17)`; the rows below assert what the permitted (or plain)
 //! assignment stores, read back from the database.
 use loco_orm_conformance::ar::Person;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 use crate::models::{Ship, ShipPart, Trinket, TrinketParams};
@@ -14,10 +13,6 @@ use loco_orm::write::NestedMany;
 use loco_orm::Graph;
 
 const FIXTURES: &[&str] = &["people"];
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_assignment(
