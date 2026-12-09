@@ -17,6 +17,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use loco_orm::prelude::*;
+use loco_orm::ConnectOptions;
 use sqlx::{Connection, Executor, Row};
 
 #[model(table = "k17_users")]
@@ -45,6 +46,14 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
     pub body: String,
+}
+
+/// Rows of the insert_many op: 1000, or `KPI17_IM_ROWS` to look for where `COPY` pays off.
+fn im_rows() -> usize {
+    std::env::var("KPI17_IM_ROWS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1000)
 }
 
 const USERS: i64 = 50;
@@ -343,7 +352,7 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 black_box(p);
             }
             3 => {
-                let r = Post::insert_many((0..1000).map(|j| {
+                let r = Post::insert_many((0..im_rows()).map(|j| {
                     Post::new()
                         .user_id(Id::<User>::new(1))
                         .title(format!("bulk {j}"))
@@ -351,7 +360,7 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 .run(db)
                 .await
                 .unwrap();
-                assert_eq!(r, 1000);
+                assert_eq!(r, im_rows() as u64);
             }
             4 => {
                 *n += 1;
@@ -393,7 +402,7 @@ async fn raw_op(op: usize, raw: &Raw, it: usize, n: &mut u64) {
             }
             1 => assert_eq!(rawcall!(raw, list()).len(), 100),
             2 => assert!(rawcall!(raw, insert(i)).id > SEEDED_POSTS),
-            3 => assert_eq!(rawcall!(raw, insert_many(1000)), 1000),
+            3 => assert_eq!(rawcall!(raw, insert_many(im_rows())), im_rows() as u64),
             4 => {
                 *n += 1;
                 let title = format!("t{n}");
@@ -444,7 +453,13 @@ async fn run(
             c.execute(sqlx::AssertSqlSafe(s)).await.unwrap();
         }
     }
-    let db = Db::connect(url).await.unwrap();
+    let db = Db::connect_with(if pg && std::env::var_os("KPI17_NOCOPY").is_some() {
+        ConnectOptions::new(url).copy_threshold(None)
+    } else {
+        ConnectOptions::new(url)
+    })
+    .await
+    .unwrap();
     let raw = if pg {
         Raw::Pg(
             sqlx::postgres::PgPoolOptions::new()
