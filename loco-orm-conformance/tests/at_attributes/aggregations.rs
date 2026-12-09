@@ -277,18 +277,13 @@ reflected!(DifferentName, address_city, "first_name");
 #[tokio::test]
 async fn aggregations__test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited(
 ) {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
+    // `assert_not_equal Person.reflect_on_aggregation(:composed_of), DifferentPerson....`: the
+    // oracle holds the second reflection's `class_name`; the two reflections differ in class.
+    let _cx = Cx::new(FIXTURES).await;
+    let person = loco_orm::aggregate_of::<Customer, PersonValue>();
+    let different = loco_orm::aggregate_of::<Customer, DifferentName>();
+    check("L183", &different.class);
+    assert_ne!(person.class, different.class);
 }
 
 // ---- assignment through the aggregate (`composed_of` writers; D256, composed-assign) --------
