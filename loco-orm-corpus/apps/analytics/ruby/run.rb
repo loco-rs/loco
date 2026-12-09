@@ -201,6 +201,132 @@ STEPS["A30"] = lambda do
   }
 end
 
+class Funnel < ActiveRecord::Base; end
+class FunnelStep < ActiveRecord::Base; end
+
+# A05 analytics.05 local_day_buckets (America/Los_Angeles bounds fixed in UTC, as on the loco side).
+STEPS["A05"] = lambda do
+  [
+    ["2024-11-02", Time.utc(2024, 11, 2, 7), Time.utc(2024, 11, 3, 7)],
+    ["2024-11-03", Time.utc(2024, 11, 3, 7), Time.utc(2024, 11, 4, 8)],
+    ["2024-11-04", Time.utc(2024, 11, 4, 8), Time.utc(2024, 11, 5, 8)],
+  ].map do |day, s, e|
+    n = Event.where(property_id: 1, is_bot: false, name: "pageview", occurred_at: s...e).count
+    { local_day: day, utc_start: ts(s), utc_end: ts(e), pageviews: n }
+  end
+end
+
+# A10 analytics.10 first_touch_attribution.
+STEPS["A10"] = lambda do
+  convs = GoalConversion.where(goal_id: 2, converted_at: R_START...NOW).pluck(:visit_id, :revenue)
+  visitor_of = Visit.where(id: convs.map(&:first)).pluck(:id, :visitor_id).to_h
+  first = {}
+  Visit.where(visitor_id: visitor_of.values).order(:started_at, :id).pluck(:visitor_id, :referrer_host).each do |v, h|
+    first[v] = h unless first.key?(v)
+  end
+  groups = Hash.new { |h, k| h[k] = [0, BigDecimal("0")] }
+  convs.each do |visit, rev|
+    g = groups[first[visitor_of[visit]]]
+    g[0] += 1
+    g[1] += (rev || 0).to_d
+  end
+  groups.sort_by { |src, (_, rev)| [-rev, src.nil? ? 0 : 1, src.to_s] }.map do |src, (n, rev)|
+    { source: src, conversions: n, revenue: dec(rev, 4) }
+  end
+end
+
+# A11 analytics.11 retention_cohorts.
+STEPS["A11"] = lambda do
+  month = ->(m) { Time.utc(2024 + (m - 1) / 12, (m - 1) % 12 + 1, 1) }
+  [10, 11, 12].map do |m|
+    cohort = Visitor.where(property_id: 1, first_seen_at: month.(m)...month.(m + 1))
+    ret = [1, 2].map do |k|
+      a, b = month.(m + k), month.(m + k + 1)
+      next nil if b > NOW
+      cohort.where(id: Visit.where(property_id: 1, started_at: a...b).select(:visitor_id)).count
+    end
+    { cohort: format("2024-%02d", m), size: cohort.count, m1: ret[0], m2: ret[1] }
+  end
+end
+
+# A16 analytics.16 funnel_conversion.
+STEPS["A16"] = lambda do
+  window = Funnel.find(1).window_minutes
+  prev = nil
+  first = nil
+  FunnelStep.where(funnel_id: 1).order(:position).map do |st|
+    g = Goal.find(st.goal_id)
+    q = events_in_r
+    q = g.kind == "pageview" ? q.where(name: "pageview").where("path LIKE ? ESCAPE '\\'", g.path_pattern) : q.where(name: g.event_name)
+    times = q.group(:visit_id).minimum(:occurred_at)
+    reached =
+      if prev.nil?
+        first = times
+        times
+      else
+        times.select { |v, t| prev.key?(v) && t >= prev[v] && (t - first[v]) * 1_000_000 <= window * 60_000_000 }
+      end
+    prev = reached
+    { position: st.position, goal: g.display_name, visits: reached.size }
+  end
+end
+
+# A19 analytics.19 batch_scan_revenue.
+STEPS["A19"] = lambda do
+  rows = 0
+  revenue = BigDecimal("0")
+  value_int = 0
+  Event.where(property_id: 1).find_each(batch_size: 10_000) do |e|
+    rows += 1
+    revenue += (e.revenue || 0).to_d
+    value_int += e.value_int || 0
+  end
+  { rows: rows, revenue_sum: dec(revenue, 4), value_int_sum: value_int.to_s }
+end
+
+# A20 analytics.20 stream_export_digest. JSON is written with keys sorted (CONVENTIONS section 3).
+def deep_sort(v)
+  case v
+  when Hash then v.sort_by { |k, _| k }.to_h { |k, x| [k, deep_sort(x)] }
+  when Array then v.map { |x| deep_sort(x) }
+  else v
+  end
+end
+
+STEPS["A20"] = lambda do
+  require "digest"
+  h = Digest::SHA256.new
+  rows = 0
+  Event.where(property_id: 1).find_each(batch_size: 10_000) do |e|
+    rows += 1
+    cols = [
+      e.id, e.property_id, e.visit_id, e.visitor_id, e.name, ts(e.occurred_at), e.occurred_on.strftime("%Y-%m-%d"),
+      ts(e.received_at), e.path, e.query_string, e.title, e.referrer_url, e.referrer_host, e.utm_source, e.utm_medium,
+      e.utm_campaign, e.country_code, e.device, e.browser, e.browser_version, e.os, e.os_version, e.screen_width,
+      e.screen_height, e.viewport_width, e.duration_ms, e.scroll_depth, e.revenue && dec(e.revenue, 4), e.value_int,
+      e.properties && JSON.generate(deep_sort(e.properties.is_a?(String) ? JSON.parse(e.properties) : e.properties)), e.is_bot,
+    ].map { |v| v.nil? ? "\\N" : v.to_s }
+    h.update(cols.join("\t") + "\n")
+  end
+  { rows: rows, sha256: h.hexdigest }
+end
+
+# A21 analytics.21 replica_dashboard: A01 on the reading role (the replica is the same snapshot).
+STEPS["A21"] = lambda do
+  ActiveRecord::Base.while_preventing_writes { STEPS["A01"].call }
+end
+
+# A22 analytics.22 replica_write_rejected.
+STEPS["A22"] = lambda do
+  ActiveRecord::Base.while_preventing_writes do
+    Event.create!(property_id: 1, visit_id: 1, visitor_id: 1, name: "pageview", occurred_at: NOW, occurred_on: NOW.to_date,
+                  received_at: NOW, path: "/replica", device: "desktop", is_bot: false)
+  end
+  { error: "none" }
+rescue ActiveRecord::ReadOnlyError
+  { error: "read_only" }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
