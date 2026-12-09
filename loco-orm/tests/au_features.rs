@@ -700,31 +700,55 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn sqlite() -> Result<()> {
-    let db = Db::connect("sqlite::memory:").await?;
-    Box::pin(every_check(&db, &SQLITE_DDL)).await
+/// The checks nest many futures; a debug build needs more than the 2 MiB of a test thread, so
+/// they run on a thread of their own with a larger stack.
+fn on_big_stack<F>(f: impl FnOnce() -> F + Send + 'static) -> Result<()>
+where
+    F: std::future::Future<Output = Result<()>>,
+{
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(f())
+        })
+        .expect("thread")
+        .join()
+        .expect("the checks panicked")
 }
 
-#[tokio::test]
-async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
-        eprintln!("au_features: ORM_PG_URL is not set; the Postgres run is skipped");
-        return Ok(());
-    };
-    let db = Db::connect(&url).await?;
-    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
-    for statement in [
-        "DROP TABLE au_posts_tags",
-        "DROP TABLE au_tags",
-        "DROP TABLE au_lenses",
-        "DROP TABLE au_irises",
-        "DROP TABLE au_eyes",
-        "DROP TABLE au_readers",
-        "DROP TABLE au_people",
-        "DROP TABLE au_posts",
-    ] {
-        raw::execute(statement).run(&db).await?;
-    }
-    Ok(())
+#[test]
+fn sqlite() -> Result<()> {
+    on_big_stack(|| async {
+        let db = Db::connect("sqlite::memory:").await?;
+        Box::pin(every_check(&db, &SQLITE_DDL)).await
+    })
+}
+
+#[test]
+fn postgres() -> Result<()> {
+    on_big_stack(|| async {
+        let Ok(url) = std::env::var("ORM_PG_URL") else {
+            eprintln!("au_features: ORM_PG_URL is not set; the Postgres run is skipped");
+            return Ok(());
+        };
+        let db = Db::connect(&url).await?;
+        Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
+        for statement in [
+            "DROP TABLE au_posts_tags",
+            "DROP TABLE au_tags",
+            "DROP TABLE au_lenses",
+            "DROP TABLE au_irises",
+            "DROP TABLE au_eyes",
+            "DROP TABLE au_readers",
+            "DROP TABLE au_people",
+            "DROP TABLE au_posts",
+        ] {
+            raw::execute(statement).run(&db).await?;
+        }
+        Ok(())
+    })
 }

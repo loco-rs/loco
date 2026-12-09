@@ -214,7 +214,7 @@ pub struct Author {
 pub struct Page {
     pub id: Id<Page>,
     pub site_id: i64,
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<Id<Page>>,
     pub slug: String,
     pub path: String,
     pub path_digest: String,
@@ -222,11 +222,16 @@ pub struct Page {
     pub position: i32,
     pub title: String,
     pub status: String,
+    pub metadata: String,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub author_id: Option<i64>,
     pub current_version_id: Option<i64>,
+    pub template: String,
+    #[lock_version]
     pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -241,6 +246,7 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub view_count: i64,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -278,7 +284,23 @@ pub struct Attachment {
     pub site_id: i64,
     pub filename: String,
     pub byte_size: i64,
+    pub attachable_type: Option<String>,
+    pub attachable_id: Option<i64>,
     pub thumbnail: Option<Vec<u8>>,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct PageVersion {
+    pub id: Id<PageVersion>,
+    pub page_id: i64,
+    pub version_number: i32,
+    pub title: String,
+    pub body: String,
+    pub body_format: String,
+    pub author_id: Option<i64>,
+    pub change_note: Option<String>,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -286,7 +308,42 @@ pub struct Redirect {
     pub id: Id<Redirect>,
     pub site_id: i64,
     pub from_path: String,
+    pub from_path_digest: String,
     pub to_path: String,
     pub status_code: i16,
     pub hits: i64,
+    pub last_hit_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// The ancestors walk of cms.02: a page and every page above it (a recursive CTE, not a table).
+#[model(table = "page_lineage")]
+pub struct PageLineage {
+    #[key]
+    pub id: Id<Page>,
+    pub parent_id: Option<Id<Page>>,
+    pub path: String,
+    pub title: String,
+    pub depth: i32,
+}
+
+/// The ranked posts of cms.18 (a CTE over `ROW_NUMBER()`, not a table).
+#[model(table = "ranked_posts")]
+pub struct RankedPost {
+    #[key]
+    pub id: Id<Post>,
+    pub author_id: Option<i64>,
+    pub slug: String,
+    pub view_count: i64,
+    pub rn: i64,
+}
+
+/// The subtree walk of cms.26/43: a page and every page below it (a recursive CTE).
+#[model(table = "page_subtree")]
+pub struct PageSubtree {
+    #[key]
+    pub id: Id<Page>,
+    pub path: String,
+    pub depth: i32,
 }

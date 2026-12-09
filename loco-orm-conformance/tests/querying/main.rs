@@ -24,6 +24,7 @@ mod bx_from;
 mod calculations;
 mod calculations_c3;
 mod calculations_fc;
+mod calculations_in;
 mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
@@ -46,6 +47,7 @@ mod finder_q4;
 mod finder_q5;
 mod finder_q6;
 mod finder_sr;
+mod finder_st;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
@@ -97,6 +99,7 @@ mod relation__with;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_cw;
+mod relations_p03;
 mod relations_q3;
 mod relations_r03;
 mod relations_r12;
