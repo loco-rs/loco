@@ -2501,7 +2501,8 @@ area = "querying"
 ruby = "test_arel_table_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_alias_tracker_respects_a_custom_table"
@@ -2510,7 +2511,8 @@ area = "querying"
 ruby = "test_alias_tracker_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "relations__test_load"
