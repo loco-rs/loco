@@ -2979,6 +2979,23 @@ impl<M: Writable, S> Query<M, S, ()> {
         self
     }
 
+    /// The column values the query's conditions pin down (Rails `where_values_hash`): each
+    /// top-level `AND`ed `column = value` or `column IS NULL` on the model's own table. `IN`,
+    /// ranges, `OR` and the `none()` marker pin nothing. Unlike [`scope_for_create`](Self::scope_for_create)
+    /// it ignores `create_with`.
+    #[must_use]
+    pub fn where_values_hash(&self) -> ScopeForCreate<M> {
+        ScopeForCreate {
+            values: self
+                .ast
+                .filter
+                .clone()
+                .map(crate::write::equalities::<M>)
+                .unwrap_or_default(),
+            _model: PhantomData,
+        }
+    }
+
     /// The values a new row of this query starts with (Rails `scope_for_create`).
     #[must_use]
     pub fn scope_for_create(&self) -> ScopeForCreate<M> {

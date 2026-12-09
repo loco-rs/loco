@@ -222,12 +222,16 @@ pub struct Page {
     pub position: i32,
     pub title: String,
     pub status: String,
-    pub metadata: String,
+    pub metadata: loco_orm::Json<serde_json::Value>,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub author_id: Option<i64>,
     pub current_version_id: Option<i64>,
+    pub template: String,
+    #[lock_version]
     pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -237,11 +241,14 @@ pub struct Post {
     pub author_id: Option<i64>,
     pub slug: String,
     pub title: String,
+    pub body: String,
     pub status: String,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub view_count: i64,
+    pub metadata: Option<loco_orm::Json<serde_json::Value>>,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -249,10 +256,12 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub commentable_type: String,
     pub commentable_id: i64,
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<Id<Comment>>,
     pub author_name: String,
     pub status: i16,
+    pub ip_address: Option<String>,
     pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -262,6 +271,8 @@ pub struct Tag {
     pub name: String,
     pub slug: String,
     pub taggings_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -271,6 +282,7 @@ pub struct Tagging {
     pub taggable_type: String,
     pub taggable_id: i64,
     pub context: String,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -278,10 +290,15 @@ pub struct Attachment {
     pub id: Id<Attachment>,
     pub site_id: i64,
     pub filename: String,
+    pub content_type: String,
     pub byte_size: i64,
+    pub checksum: String,
     pub attachable_type: Option<String>,
     pub attachable_id: Option<i64>,
     pub thumbnail: Option<Vec<u8>>,
+    pub alt_text: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -291,6 +308,10 @@ pub struct PageVersion {
     pub version_number: i32,
     pub title: String,
     pub body: String,
+    pub body_format: String,
+    pub author_id: Option<i64>,
+    pub change_note: Option<String>,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -302,6 +323,9 @@ pub struct Redirect {
     pub to_path: String,
     pub status_code: i16,
     pub hits: i64,
+    pub last_hit_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 /// The ancestors walk of cms.02: a page and every page above it (a recursive CTE, not a table).
@@ -324,4 +348,20 @@ pub struct RankedPost {
     pub slug: String,
     pub view_count: i64,
     pub rn: i64,
+}
+
+/// The subtree walk of cms.26/43: a page and every page below it (a recursive CTE).
+#[model(table = "page_subtree")]
+pub struct PageSubtree {
+    #[key]
+    pub id: Id<Page>,
+    pub path: String,
+    pub depth: i32,
+}
+
+/// The reply walk of cms.35: a comment and every reply below it (a recursive CTE).
+#[model(table = "comment_thread")]
+pub struct CommentThread {
+    #[key]
+    pub id: Id<Comment>,
 }

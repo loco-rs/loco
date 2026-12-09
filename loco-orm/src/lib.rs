@@ -32,6 +32,7 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
+pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod load;
@@ -184,13 +185,14 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::DatePart;
+    pub use crate::ast::{DatePart, TruncUnit};
     pub use crate::expr::{
-        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
-        coalesce_joined, coalesce_of, concat, count, count_distinct, count_of, cube, date,
-        dense_rank, extract, greatest, grouping_sets, joined, lag, lead, least, length, lower,
-        ltrim, max, min, null, rank, rollup, row_number, rtrim, sum, sum_distinct, together, trim,
-        upper, val, Bound, Frame, GroupingElement, Window,
+        abs, add_days, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
+        coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of, cube, date,
+        date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
+        lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round, row_number,
+        rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound, Frame,
+        GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -221,11 +223,11 @@ pub mod __private {
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
         uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here, Hop, HopScope, Include,
-        InfoInverseOf, Inverse, InverseOf, KeyField, KeyProbe, LinkScope, Load, LoadSet, LoadedRow,
-        Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
-        OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet, ViaKeyed,
-        ViaNone, With,
+        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LinkScope, Load,
+        LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
+        NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet,
+        ViaKeyed, ViaNone, With,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -249,7 +251,7 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
-        ChildCheck, ContextName, Valid, ValidationContext, Validator, CONTEXT,
+        ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
@@ -288,3 +290,6 @@ pub mod guide_associations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/migrations.md")]
 pub mod guide_migrations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/fixtures.md")]
+pub mod guide_fixtures {}

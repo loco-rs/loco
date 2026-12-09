@@ -246,7 +246,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Json if pg => "jsonb".to_owned(),
         ColType::Json => "json".to_owned(),
-        ColType::EnumNative { type_name, .. } if pg => quote(type_name),
+        ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
         ColType::String(None) | ColType::EnumText(_) | ColType::EnumNative { .. } => {
             "varchar".to_owned()
         }
@@ -340,7 +340,17 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
         parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
     }
     if let Some(generated) = &column.generated {
-        parts.push(format!("GENERATED ALWAYS AS ({generated}) STORED"));
+        let kind = match (column.generated_virtual, dialect) {
+            (false, _) => "STORED",
+            (true, Dialect::Sqlite) => "VIRTUAL",
+            (true, Dialect::Postgres) => {
+                return Err(unsupported(
+                    "a virtual generated column (use `generated`, a stored one)",
+                    dialect,
+                ));
+            }
+        };
+        parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
     if column.primary_key {
         parts.push("PRIMARY KEY".to_owned());
@@ -1057,14 +1067,14 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
             vec![format!(
                 "CREATE TYPE {} AS ENUM ({})",
-                quote(name),
+                quote_table(name),
                 list.join(", ")
             )]
         }
-        DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote(name))],
+        DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote_table(name))],
         DdlOp::AddEnumValue { name, value } if pg => vec![format!(
             "ALTER TYPE {} ADD VALUE {}",
-            quote(name),
+            quote_table(name),
             text_literal(value)
         )],
         // `module` and `args` are raw SQL, as in Rails.
@@ -1104,12 +1114,12 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
-            quote(from),
-            quote(to)
+            quote_table(from),
+            quote(to.rsplit_once('.').map_or(to.as_str(), |(_, t)| t))
         )],
         DdlOp::RenameEnumValue { name, from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME VALUE {} TO {}",
-            quote(name),
+            quote_table(name),
             text_literal(from),
             text_literal(to)
         )],
