@@ -1064,6 +1064,17 @@ where
         Built::new(values)
     }
 
+    /// [`build`](Self::build) that reports the use of a deprecated association (`build_account`
+    /// on a `deprecated: true` relation, D540); `db` only receives the report, no statement is sent.
+    ///
+    /// # Errors
+    ///
+    /// The relation is deprecated and the handle is set to raise.
+    pub fn build_on<E: Executor, N: PartialRow<R::Target>>(&self, new: N, db: &E) -> Result<Built<R::Target>> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Build)?;
+        Ok(self.build(new))
+    }
+
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
     /// says, as Rails does: the old target goes even when the new one fails to save.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
@@ -1282,6 +1293,17 @@ where
     /// [`set`](Self::set) then points the owner at it.
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         Built::new(with_scope_defaults::<R>(new.__partial()))
+    }
+
+    /// [`build`](Self::build) that reports the use of a deprecated association
+    /// (`build_deprecated_car`, D540); `db` only receives the report, no statement is sent.
+    ///
+    /// # Errors
+    ///
+    /// The relation is deprecated and the handle is set to raise.
+    pub fn build_on<E: Executor, N: PartialRow<R::Target>>(&self, new: N, db: &E) -> Result<Built<R::Target>> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Build)?;
+        Ok(self.build(new))
     }
 
     /// `comment.reload_post`: the owner's current target, read again (`None` when the key is

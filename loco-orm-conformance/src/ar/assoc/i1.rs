@@ -24,11 +24,39 @@ pub fn reflection(info: Option<RelationInfo>) -> serde_json::Value {
         Some(r) => serde_json::json!({
             "__reflection": r.kind,
             "name": r.name,
-            "active_record": r.model,
+            "active_record": rails_class(r.model),
         }),
         None => serde_json::Value::Null,
     }
 }
+
+/// The Rails class of a model struct: a model in a Ruby module is one struct whose name is the
+/// module then the class (`AdminUser` is `Admin::User`), as a Rust struct has no `::`.
+fn rails_class(model: &str) -> String {
+    match model.strip_prefix("Admin") {
+        Some(rest) if rest.starts_with(|c: char| c.is_ascii_uppercase()) => format!("Admin::{rest}"),
+        _ => model.to_string(),
+    }
+}
+
+/// `Admin::Account` (`admin/account.rb`): `has_many :users`, its inverse found by name.
+#[model(table = "admin_accounts")]
+#[has_many(users: AdminUser, foreign_key = account_id, inverse_of = account)]
+pub struct AdminAccount {
+    pub id: Id<AdminAccount>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AdminAccount);
+
+/// `Admin::User` (`admin/user.rb`): `belongs_to :account`.
+#[model(table = "admin_users")]
+#[belongs_to(account: AdminAccount, inverse_of = users)]
+pub struct AdminUser {
+    pub id: Id<AdminUser>,
+    pub name: Option<String>,
+    pub account_id: Option<Id<AdminAccount>>,
+}
+crate::ser_model!(AdminUser);
 
 /// `humans` (`human.rb`): `has_one :face`, `has_many :interests`, `has_one :mixed_case_monkey`.
 #[model(table = "humans")]

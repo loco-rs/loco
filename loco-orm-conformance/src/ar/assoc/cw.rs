@@ -39,3 +39,30 @@ pub struct CwBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(CwBulb);
+
+/// `Developer` (`developer.rb`) with `accepts_nested_attributes_for :projects`
+/// (`has_and_belongs_to_many :projects`); `ignored_columns = [:first_name, :last_name]`.
+#[model(table = "developers", params)]
+#[has_and_belongs_to_many(projects: CwProject, join_table = "developers_projects",
+    foreign_key = "developer_id", association_foreign_key = "project_id", nested)]
+pub struct CwDeveloper {
+    pub id: Id<CwDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(CwDeveloper);
+
+/// `Project` (`project.rb`): the target of the nested `projects`.
+#[model(table = "projects", params)]
+pub struct CwProject {
+    pub id: Id<CwProject>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CwProject);

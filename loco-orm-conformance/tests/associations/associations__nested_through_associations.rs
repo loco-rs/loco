@@ -17,7 +17,7 @@
 //! `as: :writer`) is `relation-primary-key`.
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::ah::*;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
@@ -987,10 +987,39 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_polymorphic_with_scope() {
     // `authors_of_essays_named_bob`: through `essays` whose `writer_id` names `authors.name`.
-    if gap("relation-primary-key-through") {
-        return;
-    }
-    unreachable!("known gap: relation-primary-key-through");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    SrNPost::query().all_rows().delete_all(&tx).await.unwrap();
+    let post = SrNPost::new()
+        .title("Catchy Title")
+        .body("Interesting body.")
+        .create(&tx)
+        .await
+        .unwrap();
+    let category = SrNCategory::new().name("Anything").create(&tx).await.unwrap();
+    SrNCategoryPost::new()
+        .category_id(category.id)
+        .post_id(post.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    SrNEssay::new()
+        .writer_id("Bob")
+        .writer_type("Author")
+        .category_id("Anything")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (n, sql) = capture(async {
+        SrNPost::query()
+            .join(SrNPost::authors_of_essays_named_bob)
+            .count(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check_sql_tail("L652", &sql);
+    check("L652", &n);
 }
 
 #[tokio::test]

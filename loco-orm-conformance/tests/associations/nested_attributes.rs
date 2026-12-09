@@ -1535,11 +1535,23 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
 #[tokio::test]
 async fn nested_attributes__test_should_not_create_duplicates_with_create_with() {
     // `Human.create_with(interests_attributes: [..]).find_or_create_by!(name: ..)`: the nested
-    // params ride on the relation's create shape; a relation holds columns, not a graph.
-    if gap("create-with-nested-attributes") {
-        return;
-    }
-    unreachable!("known gap: create-with-nested-attributes");
+    // params ride on the scoped create (`Query::create_with_nested`); a hit creates nothing.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = na::Interest::query().count(&tx).await.unwrap();
+    let params: Vec<na::InterestParams> =
+        serde_json::from_str(r#"[{"topic": "Pirate king"}]"#).unwrap();
+    na::Human::query()
+        .create_with_nested(na::Human::interests, params)
+        .find_or_create_by(
+            na::Human::name.eq("Monkey D. Luffy"),
+            na::Human::new().name("Monkey D. Luffy"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let after = na::Interest::query().count(&tx).await.unwrap();
+    check("L231/1:assert_equal", &(after - before));
 }
 
 #[tokio::test]

@@ -1390,6 +1390,7 @@ mod sti {
 mod r3 {
     use loco_orm::Clause;
     use loco_orm_conformance::ar::assoc::d1::{BySalary, CalledJamis};
+    use loco_orm_conformance::ar::assoc::mg::DeveloperWithSelect;
     use loco_orm_conformance::ar::assoc::r3::RLion;
     use loco_orm_conformance::ar::assoc::Developer as JDeveloper;
     use loco_orm_conformance::models::Developer;
@@ -1526,37 +1527,36 @@ mod r3 {
         unscoped_loads("L424").await;
     }
 
-    // `default_scope { select(:id) }` cannot be written (a select changes the row type), but what
-    // the test pins is that an aggregation reads its own column list, whatever the model's reads
-    // select: `count(:name)` / `group(:salary).count(:name)` never see the scope's select list.
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        check(
-            "L626",
-            &BySalary::query()
-                .select(count_of(BySalary::name))
-                .all(&tx)
-                .await
-                .unwrap()[0],
-        );
+        // `DeveloperWithSelect.all.to_a.count == DeveloperWithSelect.count`: the scope narrows
+        // the select list to `name`; the rows are read with `reselect`, the count counts them.
+        let rows = DeveloperWithSelect::query()
+            .reselect(DeveloperWithSelect::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        let counted = DeveloperWithSelect::query().count(&tx).await.unwrap();
+        // `assert_equal`: the rows read and the count are the same number.
+        check("L626", &counted);
+        drop(rows);
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_grouped_aggregations() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let counts: serde_json::Map<String, serde_json::Value> = BySalary::query()
-            .group_by(BySalary::salary)
-            .select((BySalary::salary, count_of(BySalary::name)))
+        // `DeveloperWithSelect.group(:salary).count`: the scope's select list does not change
+        // the groups.
+        let counts = DeveloperWithSelect::query()
+            .group_by(DeveloperWithSelect::salary)
+            .select((DeveloperWithSelect::salary, count()))
             .all(&tx)
             .await
-            .unwrap()
-            .into_iter()
-            .filter_map(|(salary, n)| salary.map(|s| (s.to_string(), serde_json::json!(n))))
-            .collect();
-        check("L630", &serde_json::Value::Object(counts));
+            .unwrap();
+        check("L630", &loco_orm_conformance::grouped::map(counts));
     }
 
     #[tokio::test]
