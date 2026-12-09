@@ -127,10 +127,10 @@ pub use query::{
     ConvertNil, Part, Writes,
 };
 pub use query::{
-    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
-    Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked, OrNew, Page, Partial,
-    PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
-    Unscope,
+    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
+    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
+    Select, TableAlias, Unscope,
 };
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
@@ -184,7 +184,9 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
-    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
+    pub use crate::pg::{
+        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+    };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;

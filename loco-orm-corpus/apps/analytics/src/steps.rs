@@ -846,10 +846,18 @@ pub static DB_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// analytics.22 replica_write_rejected. SPEC: on SQLite a second read-only connection
 /// (`mode=ro`) stands in for the replica; a typed write on it fails with `Error::ReadOnly`
 /// (a typed write on `db.replica()` does not compile: writes need `Primary`).
-async fn a22(_db: &Db) -> Value {
-    let ro = Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
-        .await
-        .unwrap();
+async fn a22(db: &Db) -> Value {
+    // PG has no read-only connection option; the guard (`while_preventing_writes`) is the
+    // typed stand-in there.
+    let ro_sqlite = if db.dialect() == loco_orm::Dialect::Sqlite {
+        Some(
+            Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
+                .await
+                .unwrap(),
+        )
+    } else {
+        None
+    };
     let t = now();
     let r = Event::new()
         .property_id(1)
@@ -861,9 +869,11 @@ async fn a22(_db: &Db) -> Value {
         .received_at(t)
         .path("/replica")
         .device("desktop")
-        .is_bot(false)
-        .create(&ro)
-        .await;
+        .is_bot(false);
+    let r = match &ro_sqlite {
+        Some(ro) => r.create(ro).await,
+        None => r.create(&db.preventing_writes()).await,
+    };
     json!({"error": r.unwrap_err().label()})
 }
 

@@ -52,11 +52,11 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
-    exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
-    Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
+    create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
+    set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
+    ColumnBuilder, Columns, DatetimeType, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
     IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
-    UniqueBuilder, DatetimeType, create_unlogged_tables, datetime_type, set_create_unlogged_tables,
-    set_datetime_type,
+    UniqueBuilder,
 };
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
@@ -67,7 +67,8 @@ use schema::Op;
 /// What a migration file imports.
 pub mod prelude {
     pub use super::{
-        Change, Collation, Columns, DefaultValue, Direction, Migrations, OnDelete, Schema,
+        Change, Collation, Columns, DefaultValue, Direction, MigrationState, Migrations, Migrator,
+        OnDelete, Schema,
     };
     pub use crate::error::Dialect;
 }

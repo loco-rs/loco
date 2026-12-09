@@ -594,6 +594,7 @@ end
 STEPS["cms.39"] = lambda do
   ActiveRecord::Base.transaction do
     text = Page.connection.select_value("SELECT metadata FROM pages WHERE id = 1")
+    raise ActiveRecord::RecordNotFound, "Couldn't find Page with 'id'=1" if text.nil?
     doc = JSON.parse(text)
     doc["seo"] ||= {}
     doc["seo"]["description"] = "Café & more"
@@ -779,5 +780,11 @@ end
 
 STEPS.sort_by { |id, _| id }.each do |id, f| # numeric order, as the Rust ALL table
   next unless wanted.empty? || wanted.include?(id)
-  puts JSON.generate({ step: id, value: f.call })
+  # A missing anchor (S.rows.empty) is the typed not-found value, as in the Rust runner.
+  value = begin
+    f.call
+  rescue ActiveRecord::RecordNotFound
+    { error: "not_found" }
+  end
+  puts JSON.generate({ step: id, value: value })
 end

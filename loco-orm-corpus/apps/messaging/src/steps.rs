@@ -619,6 +619,12 @@ async fn try_send(
         {
             return Ok((m, vec![]));
         }
+        // The row lock serialises the next-seq read on PostgreSQL (Rails `Conversation.lock.find`);
+        // SQLite has no row locks and already serialises writers.
+        Conversation::filter(Conversation::id.eq(conv))
+            .for_update()
+            .first(tx)
+            .await?;
         let c = Conversation::find(conv, tx).await?;
         let seq = c.last_message_seq + 1;
         let now = crate::r#gen::now();
@@ -1097,22 +1103,16 @@ async fn alice_marks(db: &Db) -> HashMap<Uuid, i64> {
 /// M27 mark_all_read: one statement; changed rows counted before and after.
 async fn m27(db: &Db) -> Value {
     let before = alice_marks(db).await;
-    let latest = Conversation::query()
-        .correlate::<Membership>()
-        .filter(Conversation::id.eq(Membership::conversation_id))
-        .scalar(Conversation::last_message_seq);
-    let in_acme = Conversation::query()
-        .filter(Conversation::workspace_id.eq(2))
-        .select(Conversation::id);
-    Membership::filter(
-        Membership::user_id.eq(uuid(&a(101))) & Membership::conversation_id.in_query(in_acme),
+    // GAP deferred(correlated-subquery-update): `Select::scalar` reads nothing from the enclosing
+    // statement, so `SET col = (SELECT .. WHERE outer.id = ..)` has no typed form (D587, D663).
+    loco_orm::raw::execute(
+        "UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations \
+         WHERE conversations.id = memberships.conversation_id) WHERE user_id = ? AND \
+         conversation_id IN (SELECT id FROM conversations WHERE workspace_id = 2)",
     )
-    .change()
-    .last_read_seq(loco_orm::expr::coalesce_of(
-        latest,
-        Membership::last_read_seq,
-    ))
-    .update_all(db)
+    .portable()
+    .bind(uuid(&a(101)))
+    .run(db)
     .await
     .unwrap();
     let after = alice_marks(db).await;

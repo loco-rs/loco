@@ -122,6 +122,7 @@ def pg_val(v, u):
 def pg_load(url, sqlite_path):
     """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
     Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
+    import psycopg
     src = sqlite3.connect(sqlite_path)
     with pg_conn(url) as pg:
         pg.execute("set session_replication_role = replica")
@@ -139,8 +140,19 @@ def pg_load(url, sqlite_path):
             for r in src.execute(f'select {sel} from "{t}"'):
                 rows.append([pg_val(v, u) for v, (_, u) in zip(r, use)])
             if rows:
-                with pg.cursor() as cur:
-                    cur.executemany(sql, rows)
+                try:
+                    with pg.transaction(), pg.cursor() as cur:
+                        cur.executemany(sql, rows)
+                except psycopg.errors.UniqueViolation:
+                    # A seed row the SQLite snapshot allows but PG's unique index refuses (e.g. saas
+                    # users JOSE/jose: SQLite lower() is ASCII-only, SPEC section 8). Load row by row
+                    # and skip those, as the SPEC's "insert the second only on SQLite" resolution says.
+                    for r in rows:
+                        try:
+                            with pg.transaction():
+                                pg.execute(sql, r)
+                        except psycopg.errors.UniqueViolation as e:
+                            print(f"pg_load: skipped {t} row {r[0]!r}: {e.diag.constraint_name}", file=sys.stderr)
             for c, _ in use:
                 seq = pg.execute("select pg_get_serial_sequence(%s, %s)", (f'"{t}"', c)).fetchone()[0]
                 if seq:
@@ -148,7 +160,8 @@ def pg_load(url, sqlite_path):
         pg.execute("set session_replication_role = origin")
 
 
-def pg_dump(url, unordered=()):
+def pg_dump(url, unordered=(), mask=None):
+    mask = mask or {}
     res = {}
     with pg_conn(url) as pg:
         tables = [r[0] for r in pg.execute("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not like 'schema_%' and table_name not like 'ar_internal%' order by 1")]
@@ -156,9 +169,12 @@ def pg_dump(url, unordered=()):
             cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-            if t in unordered:
+            if t in mask:
+                idx = [cols.index(m) for m in mask[t]]
+                rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
+            elif t in unordered:
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
-            res[t] = canon([[x for x in r] for r in rows])
+            res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[x for x in r] for r in rows]))
     return res
 
 
@@ -180,7 +196,9 @@ def main_pg(a, app_dir, exe, steps, wd):
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
                             env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
         un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
-        report(a, loco, ar, pg_dump(lurl, un), pg_dump(aurl, un), rc1, rc2, e1, e2, steps)
+        racy, mask = RACY.get(a.app, (set(), {}))
+        mask = mask if racy & set(steps or [s for s in loco]) else {}
+        report(a, loco, ar, pg_dump(lurl, un, mask), pg_dump(aurl, un, mask), rc1, rc2, e1, e2, steps)
     finally:
         for n in names.values():
             admin.execute(f'drop database if exists "{n}" with (force)')
@@ -247,7 +265,7 @@ def main():
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
     un += [t for t in a.unordered.split(",") if t]
     racy, mask = RACY.get(a.app, (set(), {}))
-    mask = mask if (racy & set(steps) or (not steps and racy)) else {}
+    mask = mask if racy & set(steps or list(loco)) else {}
     dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):

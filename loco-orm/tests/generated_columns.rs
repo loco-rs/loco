@@ -102,7 +102,15 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     let table = db.schema().table(TABLE).await?.unwrap();
     let col = |n: &str| table.columns.iter().find(|c| c.name == n).unwrap().clone();
     let upper = col("upper_name");
-    assert_eq!(upper.generated.as_deref().map(str::to_lowercase).as_deref().map(|s| s.contains("upper")), Some(true));
+    assert_eq!(
+        upper
+            .generated
+            .as_deref()
+            .map(str::to_lowercase)
+            .as_deref()
+            .map(|s| s.contains("upper")),
+        Some(true)
+    );
     assert!(!upper.generated_virtual);
     assert!(col("decr_column1").generated.is_some() && !col("decr_column1").generated_virtual);
     assert!(col("name").generated.is_none());
@@ -110,14 +118,20 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
         let lower = col("lower_name");
         assert!(lower.generated.is_some() && lower.generated_virtual);
         let mutated = col("mutated_name");
-        assert!(mutated.generated.as_deref().unwrap().contains("'l'"), "a comma in the definition");
+        assert!(
+            mutated.generated.as_deref().unwrap().contains("'l'"),
+            "a comma in the definition"
+        );
         assert!(col("incr_column1").generated_virtual);
         let sel = raw::query::<(Option<String>, Option<String>, Option<i64>)>(&format!(
             "SELECT lower_name, mutated_name, incr_column1 FROM {TABLE} ORDER BY id LIMIT 1"
         ))
         .all(db)
         .await?;
-        assert_eq!(sel, [(Some("rails".into()), Some("RaiLs".into()), Some(11))]);
+        assert_eq!(
+            sel,
+            [(Some("rails".into()), Some("RaiLs".into()), Some(11))]
+        );
     }
 
     // The dump writes each as the DSL that made it.
@@ -128,7 +142,11 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     assert!(dump.contains(".generated("), "{dump}");
     assert!(dump.contains("t.integer(\"column2\")"), "{dump}");
     if virtuals {
-        assert!(dump.contains(".virtual_as(\"LOWER(name)\")") || dump.contains(".virtual_as(\"lower(name)\")"), "{dump}");
+        assert!(
+            dump.contains(".virtual_as(\"LOWER(name)\")")
+                || dump.contains(".virtual_as(\"lower(name)\")"),
+            "{dump}"
+        );
     }
     Ok(())
 }

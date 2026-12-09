@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::expr::{count_distinct, count_of, sum, Window};
+use loco_orm::expr::{count_distinct, count_of, round, sum, Window};
 use loco_orm::prelude::*;
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
@@ -444,7 +444,7 @@ async fn g13(db: &Db) -> Value {
             BalanceSnapshot::as_of,
             BalanceSnapshot::balance,
         ))
-        .having(sum(Entry::amount).ne(BalanceSnapshot::balance))
+        .having(round(sum(Entry::amount), 4).ne(BalanceSnapshot::balance))
         .select((Account::code, BalanceSnapshot::as_of))
         .order_by((Account::code, BalanceSnapshot::as_of))
         .all(db)

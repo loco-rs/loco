@@ -51,6 +51,8 @@ pub enum PgKind {
     Date,
     Timestamp,
     Timestamptz,
+    /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
+    Array(&'static PgKind),
 }
 
 impl PgKind {
@@ -88,6 +90,20 @@ impl PgKind {
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
+            Self::Array(inner) => match inner {
+                Self::Point => "point[]",
+                Self::Line => "line[]",
+                Self::LSeg => "lseg[]",
+                Self::Box => "box[]",
+                Self::Path => "path[]",
+                Self::Polygon => "polygon[]",
+                Self::Circle => "circle[]",
+                Self::Interval => "interval[]",
+                Self::Inet => "inet[]",
+                Self::Cidr => "cidr[]",
+                Self::MacAddr => "macaddr[]",
+                _ => "text[]",
+            },
         }
     }
 }
@@ -119,6 +135,7 @@ impl PgKind {
             Self::Composite(_) => "composite columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
+            Self::Array(inner) => inner.feature(),
         }
     }
 
@@ -126,6 +143,7 @@ impl PgKind {
     #[must_use]
     pub fn reflects(self, ty: &str) -> bool {
         let want = match self {
+            Self::Array(_) => "ARRAY",
             Self::Date => "date",
             Self::Timestamp => "timestamp without time zone",
             Self::Timestamptz => "timestamp with time zone",
@@ -221,8 +239,21 @@ impl<'a> Cur<'a> {
     }
 }
 
+/// A value read from one binary value (a column, or an array element).
+trait PgElem: Sized {
+    fn read(bytes: &[u8], index: usize) -> Result<Self>;
+}
+
 macro_rules! pg_type {
     ($t:ty, $kind:expr, $what:literal, |$text:ident| $fmt:expr, |$cur:ident| $parse:expr) => {
+        impl PgElem for $t {
+            fn read(bytes: &[u8], index: usize) -> Result<Self> {
+                let mut $cur = Cur::new(bytes, index, $what);
+                let value: Self = $parse?;
+                $cur.done()?;
+                Ok(value)
+            }
+        }
         impl SqlType for $t {
             const LOGICAL: LogicalType = LogicalType::Pg($kind);
             fn to_bind(&self) -> Bind {
@@ -233,16 +264,88 @@ macro_rules! pg_type {
                 let Some(bytes) = raw(row, index)? else {
                     return Ok(None);
                 };
-                let mut $cur = Cur::new(&bytes, index, $what);
-                let value: Self = $parse?;
-                $cur.done()?;
-                Ok(Some(value))
+                Ok(Some(<$t as PgElem>::read(&bytes, index)?))
             }
             fn from_bind(bind: &Bind) -> Option<Self> {
                 typed(bind, $kind)
             }
         }
     };
+}
+
+/// Read a one-dimensional binary array of non-null elements.
+fn read_array<T: PgElem>(bytes: &[u8], index: usize) -> Result<Vec<T>> {
+    let mut cur = Cur::new(bytes, index, "array");
+    let ndim = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _oid = cur.i32()?;
+    if ndim == 0 {
+        cur.done()?;
+        return Ok(Vec::new());
+    }
+    if ndim != 1 {
+        return Err(bad(index, "array of more than one dimension"));
+    }
+    let len = cur.i32()?;
+    let _lower = cur.i32()?;
+    let mut out = Vec::new();
+    for _ in 0..len {
+        let n = cur.i32()?;
+        let n = usize::try_from(n).map_err(|_| bad(index, "array with a null element"))?;
+        out.push(T::read(cur.take(n)?, index)?);
+    }
+    cur.done()?;
+    Ok(out)
+}
+
+/// `{"a","b"}`: an array literal of the elements' text, quoted.
+fn array_text(items: impl IntoIterator<Item = String>) -> String {
+    let mut out = String::from("{");
+    for (i, item) in items.into_iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        for c in item.chars() {
+            if c == '"' || c == '\\' {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+        out.push('"');
+    }
+    out.push('}');
+    out
+}
+
+/// `Vec<T>` of a value type is an array column (`point[]`, `inet[]`).
+macro_rules! pg_array {
+    ($($t:ty, $kind:expr;)+) => {$(
+        impl SqlType for Vec<$t> {
+            const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&$kind));
+            fn to_bind(&self) -> Bind {
+                // `box[]` separates its elements with `;`, the others with `,`; quoting each
+                // element and joining with `,` is read by both because the quotes delimit.
+                let text = array_text(self.iter().map(|v| match v.to_bind() {
+                    Bind::Pg(_, held) => held.message().to_owned(),
+                    _ => String::new(),
+                }));
+                Bind::Pg(
+                    PgKind::Array(&$kind),
+                    Held::new(text, self.clone()),
+                )
+            }
+            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                let Some(bytes) = raw(row, index)? else {
+                    return Ok(None);
+                };
+                Ok(Some(read_array::<$t>(&bytes, index)?))
+            }
+            fn from_bind(bind: &Bind) -> Option<Self> {
+                typed(bind, PgKind::Array(&$kind))
+            }
+        }
+    )+};
 }
 
 // ----- geometric types -------------------------------------------------------------------
@@ -851,6 +954,44 @@ impl Hstore {
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.0.get(key).and_then(|v| v.as_deref())
+    }
+    /// Whether the key is present (its value may be `NULL`).
+    #[must_use]
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.0.contains_key(key)
+    }
+    /// The number of keys.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Whether there are no keys.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    /// The store without a key.
+    #[must_use]
+    pub fn without(mut self, key: &str) -> Self {
+        self.0.remove(key);
+        self
+    }
+    /// The keys of `other` added over this store's.
+    #[must_use]
+    pub fn merge(mut self, other: Self) -> Self {
+        self.0.extend(other.0);
+        self
+    }
+}
+
+impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Hstore {
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(pairs: I) -> Self {
+        Self(
+            pairs
+                .into_iter()
+                .map(|(k, v)| (k.into(), Some(v.into())))
+                .collect(),
+        )
     }
 }
 
@@ -1632,6 +1773,13 @@ impl<T: RangeBound> SqlType for PgRange<T> {
     }
 }
 
+pg_array! {
+    Point, PgKind::Point; Line, PgKind::Line; LSeg, PgKind::LSeg; Box2D, PgKind::Box;
+    Path, PgKind::Path; Polygon, PgKind::Polygon; Circle, PgKind::Circle;
+    PgInterval, PgKind::Interval; Inet, PgKind::Inet; Cidr, PgKind::Cidr;
+    MacAddr, PgKind::MacAddr;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1708,5 +1856,332 @@ mod tests {
             r#""k\"q"=>"v\\b","n"=>NULL,"sp ace"=>"a=>b""#
         );
         assert_eq!(hstore_text(&Hstore::new()), "");
+    }
+}
+
+// ----- parsing text forms (D792) ---------------------------------------------------------
+
+/// A text form that is not a value of the type: `"nonsense".parse::<Point>()`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParseError {
+    /// The type that was asked for (`point`, `inet`, ...).
+    pub kind: &'static str,
+    /// The text that was refused.
+    pub input: String,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid input syntax for type {}: \"{}\"",
+            self.kind, self.input
+        )
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+fn refused(kind: &'static str, input: &str) -> ParseError {
+    ParseError {
+        kind,
+        input: input.to_owned(),
+    }
+}
+
+/// `parse` that reads a blank string as no value, the way Rails reads `""` for a column.
+///
+/// ```
+/// use loco_orm::pg::{parse_blank_as_none, Point};
+/// assert_eq!(parse_blank_as_none::<Point>("  ").unwrap(), None);
+/// assert_eq!(parse_blank_as_none::<Point>("1,2").unwrap(), Some(Point::new(1.0, 2.0)));
+/// ```
+///
+/// # Errors
+/// The text is not blank and not a value of `T`.
+pub fn parse_blank_as_none<T: std::str::FromStr<Err = ParseError>>(
+    s: &str,
+) -> std::result::Result<Option<T>, ParseError> {
+    if s.trim().is_empty() {
+        Ok(None)
+    } else {
+        s.parse().map(Some)
+    }
+}
+
+/// Every number in a geometric literal, whichever brackets surround it (`(1,2)`, `[(1,2)]`,
+/// `{1,2,3}`, `<(1,2),3>`, `1,2`).
+fn numbers(kind: &'static str, s: &str) -> std::result::Result<Vec<f64>, ParseError> {
+    let body = s.trim();
+    if body.is_empty() {
+        return Err(refused(kind, s));
+    }
+    body.split(|c: char| {
+        matches!(c, '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | ',') || c.is_whitespace()
+    })
+    .filter(|t| !t.is_empty())
+    .map(|t| {
+        t.parse::<f64>()
+            .ok()
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| refused(kind, s))
+    })
+    .collect()
+}
+
+fn pairs(kind: &'static str, s: &str) -> std::result::Result<Vec<Point>, ParseError> {
+    let n = numbers(kind, s)?;
+    if n.is_empty() || n.len() % 2 != 0 {
+        return Err(refused(kind, s));
+    }
+    Ok(n.chunks(2).map(|p| Point::new(p[0], p[1])).collect())
+}
+
+impl std::str::FromStr for Point {
+    type Err = ParseError;
+    /// `(1,2)`, `1,2` or `[1,2]`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match numbers("point", s)?.as_slice() {
+            [x, y] => Ok(Self::new(*x, *y)),
+            _ => Err(refused("point", s)),
+        }
+    }
+}
+
+impl From<(f64, f64)> for Point {
+    fn from((x, y): (f64, f64)) -> Self {
+        Self::new(x, y)
+    }
+}
+
+impl From<[f64; 2]> for Point {
+    fn from([x, y]: [f64; 2]) -> Self {
+        Self::new(x, y)
+    }
+}
+
+impl Line {
+    /// The line through two points, as PostgreSQL builds it (`[(0,0),(1,1)]` is `{1,-1,0}`).
+    ///
+    /// # Errors
+    /// The points are the same point.
+    pub fn through(p: Point, q: Point) -> std::result::Result<Self, ParseError> {
+        if p == q {
+            return Err(refused("line", &format!("[{p},{q}]")));
+        }
+        Ok(if p.x == q.x {
+            Self {
+                a: -1.0,
+                b: 0.0,
+                c: p.x,
+            }
+        } else if p.y == q.y {
+            Self {
+                a: 0.0,
+                b: -1.0,
+                c: p.y,
+            }
+        } else {
+            let m = (q.y - p.y) / (q.x - p.x);
+            Self {
+                a: m,
+                b: -1.0,
+                c: p.y - m * p.x,
+            }
+        })
+    }
+}
+
+impl std::str::FromStr for Line {
+    type Err = ParseError;
+    /// `{a,b,c}`, or two points (`[(0,0),(1,1)]`, `(0,0),(1,1)`, `0,0,1,1`).
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let n = numbers("line", s)?;
+        match (s.trim_start().starts_with('{'), n.as_slice()) {
+            (true, [a, b, c]) if *a != 0.0 || *b != 0.0 => Ok(Self {
+                a: *a,
+                b: *b,
+                c: *c,
+            }),
+            (false, [x1, y1, x2, y2]) => Self::through(Point::new(*x1, *y1), Point::new(*x2, *y2))
+                .map_err(|_| refused("line", s)),
+            _ => Err(refused("line", s)),
+        }
+    }
+}
+
+impl std::str::FromStr for LSeg {
+    type Err = ParseError;
+    /// `[(1,2),(3,4)]`, `((1,2),(3,4))`, `(1,2),(3,4)` or `1,2,3,4`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match pairs("lseg", s)?.as_slice() {
+            [start, end] => Ok(Self {
+                start: *start,
+                end: *end,
+            }),
+            _ => Err(refused("lseg", s)),
+        }
+    }
+}
+
+impl Box2D {
+    /// The box with two opposite corners, kept as PostgreSQL keeps it: upper right, lower left.
+    #[must_use]
+    pub fn from_corners(p: Point, q: Point) -> Self {
+        Self {
+            upper_right: Point::new(p.x.max(q.x), p.y.max(q.y)),
+            lower_left: Point::new(p.x.min(q.x), p.y.min(q.y)),
+        }
+    }
+}
+
+impl std::str::FromStr for Box2D {
+    type Err = ParseError;
+    /// Two opposite corners in any order: `(1,2),(3,4)`, `((1,2),(3,4))` or `1,2,3,4`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match pairs("box", s)?.as_slice() {
+            [p, q] => Ok(Self::from_corners(*p, *q)),
+            _ => Err(refused("box", s)),
+        }
+    }
+}
+
+impl std::str::FromStr for Path {
+    type Err = ParseError;
+    /// `[(1,2),(3,4)]` is open; `((1,2),(3,4))`, `(1,2),(3,4)` and `1,2,3,4` are closed.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        Ok(Self {
+            closed: !s.trim_start().starts_with('['),
+            points: pairs("path", s)?,
+        })
+    }
+}
+
+impl std::str::FromStr for Polygon {
+    type Err = ParseError;
+    /// `((1,2),(3,4),(5,6))`, `(1,2),(3,4),(5,6)` or `1,2,3,4,5,6`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        Ok(Self {
+            points: pairs("polygon", s)?,
+        })
+    }
+}
+
+impl std::str::FromStr for Circle {
+    type Err = ParseError;
+    /// `<(1,2),3>`, `((1,2),3)`, `(1,2),3` or `1,2,3`; the radius cannot be negative.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        match numbers("circle", s)?.as_slice() {
+            [x, y, r] if *r >= 0.0 => Ok(Self {
+                center: Point::new(*x, *y),
+                radius: *r,
+            }),
+            _ => Err(refused("circle", s)),
+        }
+    }
+}
+
+fn parse_addr(kind: &'static str, s: &str) -> std::result::Result<(IpAddr, u8, bool), ParseError> {
+    let (host, mask) = match s.trim().split_once('/') {
+        Some((h, m)) => (h, Some(m)),
+        None => (s.trim(), None),
+    };
+    let addr: IpAddr = host.parse().map_err(|_| refused(kind, s))?;
+    let max = if addr.is_ipv4() { 32 } else { 128 };
+    let prefix = match mask {
+        Some(m) => m
+            .parse::<u8>()
+            .ok()
+            .filter(|p| *p <= max)
+            .ok_or_else(|| refused(kind, s))?,
+        None => max,
+    };
+    Ok((addr, prefix, mask.is_some()))
+}
+
+/// `addr` with every bit past `prefix` cleared.
+fn masked(addr: IpAddr, prefix: u8) -> IpAddr {
+    match addr {
+        IpAddr::V4(a) => {
+            let bits = u32::from(a);
+            let keep = u32::MAX.checked_shl(32 - u32::from(prefix)).unwrap_or(0);
+            IpAddr::V4(Ipv4Addr::from(bits & keep))
+        }
+        IpAddr::V6(a) => {
+            let bits = u128::from(a);
+            let keep = u128::MAX.checked_shl(128 - u32::from(prefix)).unwrap_or(0);
+            IpAddr::V6(Ipv6Addr::from(bits & keep))
+        }
+    }
+}
+
+impl std::str::FromStr for Inet {
+    type Err = ParseError;
+    /// `192.168.0.1`, `192.168.0.1/24` or an IPv6 address, with or without `/n`.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let (addr, prefix, _) = parse_addr("inet", s)?;
+        Ok(Self { addr, prefix })
+    }
+}
+
+impl From<IpAddr> for Inet {
+    /// A host address (`/32` or `/128`).
+    fn from(addr: IpAddr) -> Self {
+        Self::host(addr)
+    }
+}
+
+impl Cidr {
+    /// The network of `addr` under `prefix`: host bits are cleared (`192.168.1.7/24` is
+    /// `192.168.1.0/24`), the way Ruby's `IPAddr` masks a network.
+    #[must_use]
+    pub fn masked(addr: IpAddr, prefix: u8) -> Self {
+        let prefix = prefix.min(if addr.is_ipv4() { 32 } else { 128 });
+        Self {
+            addr: masked(addr, prefix),
+            prefix,
+        }
+    }
+}
+
+impl std::str::FromStr for Cidr {
+    type Err = ParseError;
+    /// `192.168.0.0/24`. PostgreSQL refuses host bits past the mask, so does this.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let (addr, prefix, _) = parse_addr("cidr", s)?;
+        if masked(addr, prefix) != addr {
+            return Err(refused("cidr", s));
+        }
+        Ok(Self { addr, prefix })
+    }
+}
+
+impl From<IpAddr> for Cidr {
+    /// The host network (`/32` or `/128`).
+    fn from(addr: IpAddr) -> Self {
+        let Inet { addr, prefix } = Inet::host(addr);
+        Self { addr, prefix }
+    }
+}
+
+impl std::str::FromStr for MacAddr {
+    type Err = ParseError;
+    /// `08:00:2b:01:02:03`, `08-00-2b-01-02-03`, `0800.2b01.0203` or `08002b010203`, in either
+    /// case, so `08:00:2B:01:02:03` is the same address.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let hex: String = s
+            .trim()
+            .chars()
+            .filter(|c| !matches!(c, ':' | '-' | '.'))
+            .collect();
+        if hex.len() != 12 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(refused("macaddr", s));
+        }
+        let mut bytes = [0u8; 6];
+        for (i, b) in bytes.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16)
+                .map_err(|_| refused("macaddr", s))?;
+        }
+        Ok(Self(bytes))
     }
 }
