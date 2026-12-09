@@ -660,11 +660,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.load_indexes_with(filter, false).await
     }
 
-    async fn load_indexes_with(
-        &self,
-        filter: Option<&str>,
-        automatic: bool,
-    ) -> Result<Vec<DbIndex>> {
+    async fn load_indexes_with(&self, filter: Option<&str>, automatic: bool) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
         let mut out = Vec::new();
         if self.postgres() {

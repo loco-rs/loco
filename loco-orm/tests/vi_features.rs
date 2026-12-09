@@ -16,8 +16,8 @@ use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::messages::Messages;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::validate::{Context, DecimalCast, DecimalInput, Valid, ValidationContext};
 use loco_orm::Dialect;
+use loco_orm::validate::{Context, DecimalCast, DecimalInput, Valid, ValidationContext};
 
 fn d(unscaled: i64, scale: u32) -> Decimal {
     Decimal::new(unscaled, scale)
@@ -116,28 +116,16 @@ fn guide_decimal_transient() {
         let price = Price::new().amount(raw);
         assert_eq!(price.attribute(Price::amount), Some(d(10_000, 2)));
         assert_eq!(
-            price
-                .validate()
-                .unwrap_err()
-                .kinds_on(Price::amount)
-                .collect::<Vec<_>>(),
-            [&ErrorKind::LessThanOrEqualTo {
-                count: "99.99".into()
-            }]
+            price.validate().unwrap_err().kinds_on(Price::amount).collect::<Vec<_>>(),
+            [&ErrorKind::LessThanOrEqualTo { count: "99.99".into() }]
         );
     }
     // The cast alone: scale rounds half away from zero, precision applies to floats.
     let cast = DecimalCast::new(Some(5), None);
     assert_eq!(cast.cast(123.455_f64), Some(d(12_346, 2)));
     assert_eq!(cast.cast(123.454_f64), Some(d(12_345, 2)));
-    assert_eq!(
-        DecimalCast::new(None, Some(2)).cast(1.001_f64),
-        Some(d(100, 2))
-    );
-    assert_eq!(
-        DecimalCast::new(None, None).cast("not a number"),
-        Some(Decimal::ZERO)
-    );
+    assert_eq!(DecimalCast::new(None, Some(2)).cast(1.001_f64), Some(d(100, 2)));
+    assert_eq!(DecimalCast::new(None, None).cast("not a number"), Some(Decimal::ZERO));
     assert_eq!(DecimalCast::new(None, None).cast(65.6_f64), Some(d(656, 1)));
     // `ActiveModel::Type::Decimal` on these inputs (values from the same casts run in Ruby)
     let cases: [(Option<u32>, Option<u32>, DecimalInput, Option<Decimal>); 23] = [
@@ -179,10 +167,7 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
     let one = Car::find("Hello World!".to_owned(), db).await.unwrap_err();
     assert!(one.is_not_found());
     assert_eq!(one.label(), "not_found");
-    assert_eq!(
-        one.to_string(),
-        "Couldn't find Car with 'name'=\"Hello World!\""
-    );
+    assert_eq!(one.to_string(), "Couldn't find Car with 'name'=\"Hello World!\"");
     let many = Car::find_many(["Hello".to_owned(), "World!".to_owned()], db)
         .await
         .unwrap_err();
@@ -200,22 +185,16 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
     );
     assert_eq!(Car::find("Beetle".to_owned(), db).await?.wheels, 4);
     // Rails' `ids.uniq`: a repeated id is named and counted once
-    let repeated = Car::find_many(
-        ["Ghost".to_owned(), "Ghost".to_owned(), "Wraith".to_owned()],
-        db,
-    )
-    .await
-    .unwrap_err();
+    let repeated = Car::find_many(["Ghost".to_owned(), "Ghost".to_owned(), "Wraith".to_owned()], db)
+        .await
+        .unwrap_err();
     assert_eq!(
         repeated.to_string(),
         "Couldn't find all Cars with 'name': (\"Ghost\", \"Wraith\") (found 0 results, but was looking for 2)."
     );
     // a composite key is an array in the message
     let pair = Pair::find((1, 2), db).await.unwrap_err();
-    assert_eq!(
-        pair.to_string(),
-        "Couldn't find Pair with '[\"a\", \"b\"]'=[1, 2]"
-    );
+    assert_eq!(pair.to_string(), "Couldn't find Pair with '[\"a\", \"b\"]'=[1, 2]");
     Ok(())
 }
 
@@ -227,19 +206,13 @@ fn empty_any_of_is_one_equals_zero() {
             .select(Note::id)
             .to_sql(dialect)
             .unwrap();
-        assert_eq!(
-            empty,
-            r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE (1 = 0)"#
-        );
+        assert_eq!(empty, r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE (1 = 0)"#);
         let never = Note::query()
             .filter(Cond::<Note>::never())
             .select(Note::id)
             .to_sql(dialect)
             .unwrap();
-        assert_eq!(
-            never,
-            r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE FALSE"#
-        );
+        assert_eq!(never, r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE FALSE"#);
     }
 }
 
@@ -252,14 +225,9 @@ async fn guide_associated_contexts(db: &Db) -> Result<()> {
     // the default context skips the rule; `:audit` runs it and passes the context along
     assert!(post.valid_with(notes()).is_ok());
     let errors = post.valid_in_with(PostContext::Audit, notes()).unwrap_err();
-    assert_eq!(
-        errors.on_relation(Post::notes).collect::<Vec<_>>(),
-        ["is invalid"]
-    );
+    assert_eq!(errors.on_relation(Post::notes).collect::<Vec<_>>(), ["is invalid"]);
     let worded = || notes().message("has blank reviews");
-    let errors = post
-        .valid_in_with(PostContext::Audit, worded())
-        .unwrap_err();
+    let errors = post.valid_in_with(PostContext::Audit, worded()).unwrap_err();
     assert_eq!(
         errors.on_relation(Post::notes).collect::<Vec<_>>(),
         ["has blank reviews"]
@@ -292,17 +260,12 @@ impl Valid for Stub {
 
 fn duck_typed_children() {
     let ok = [Stub(true), Stub(true)];
-    assert!(Post::new()
-        .validate_children(Post::notes.holding(&ok))
-        .is_ok());
+    assert!(Post::new().validate_children(Post::notes.holding(&ok)).is_ok());
     let mixed = [Stub(true), Stub(false)];
     let errors = Post::new()
         .validate_children(Post::notes.holding(&mixed))
         .unwrap_err();
-    assert_eq!(
-        errors.on_relation(Post::notes).collect::<Vec<_>>(),
-        ["is invalid"]
-    );
+    assert_eq!(errors.on_relation(Post::notes).collect::<Vec<_>>(), ["is invalid"]);
 }
 
 /// A catalogue names its parent locale; each scope asks the chain before the next scope.

@@ -183,7 +183,10 @@ async fn guide_a_document_of_another_type_is_an_error() {
         let error = Mismatched::find(Id::new(*topic.id.get()), &db)
             .await
             .unwrap_err();
-        assert!(error.to_string().contains("invalid type"), "{error}");
+        assert!(
+            error.to_string().contains("invalid type"),
+            "{error}"
+        );
 
         // A blob that is not JSON.
         let garbage = match db.dialect() {

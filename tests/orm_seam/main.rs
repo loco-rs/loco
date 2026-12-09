@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use loco_orm::error::{Op, Violation};
-use loco_orm::migrate::{Change, MigrationState, Migrations, Schema};
+use loco_orm::migrate::{Change, Migrations, MigrationState, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::Queue,
@@ -607,9 +607,7 @@ async fn truncate_status_and_reset() {
         assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
 
         // A missing fixture file is an error.
-        assert!(db::seed::<Note>(&ctx.db, FsPath::new("no-such-file.yaml"))
-            .await
-            .is_err());
+        assert!(db::seed::<Note>(&ctx.db, FsPath::new("no-such-file.yaml")).await.is_err());
         let dump = SeamApp::dump(&ctx, FsPath::new("x")).await;
         assert!(dump.is_err());
 

@@ -359,12 +359,10 @@ impl DatabaseTasks {
     /// which wins over `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` for another
     /// database than `primary`).
     #[must_use]
-    pub fn cache_dump_filename(
-        &self,
-        config: &DbConfig,
-        schema_cache_path: Option<&str>,
-    ) -> PathBuf {
-        if let Some(path) = schema_cache_path.or(config.schema_cache_path.as_deref()) {
+    pub fn cache_dump_filename(&self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf {
+        if let Some(path) = schema_cache_path
+            .or(config.schema_cache_path.as_deref())
+        {
             return PathBuf::from(path);
         }
         self.db_dir.join(if config.name == "primary" {
@@ -381,22 +379,11 @@ impl DatabaseTasks {
         let mut text = String::from("---\nversion: 1\ntables:\n");
         for table in db.schema().all_tables().await? {
             let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
-            text.push_str(&format!(
-                "  {:?}:\n    primary_key: [{}]\n    columns:\n",
-                table.name,
-                key.join(", ")
-            ));
+            text.push_str(&format!("  {:?}:\n    primary_key: [{}]\n    columns:\n", table.name, key.join(", ")));
             for column in &table.columns {
-                text.push_str(&format!(
-                    "    - name: {:?}\n      type: {:?}\n      null: {}\n",
-                    column.name, column.sql_type, column.null
-                ));
+                text.push_str(&format!("    - name: {:?}\n      type: {:?}\n      null: {}\n", column.name, column.sql_type, column.null));
             }
-            let indexes: Vec<String> = table
-                .indexes
-                .iter()
-                .map(|i| format!("{:?}", i.name))
-                .collect();
+            let indexes: Vec<String> = table.indexes.iter().map(|i| format!("{:?}", i.name)).collect();
             text.push_str(&format!("    indexes: [{}]\n", indexes.join(", ")));
         }
         if let Some(dir) = path.parent() {

@@ -181,12 +181,7 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     books.push(&other, db).await?;
     assert_eq!(books.delete(&other, db).await?, 1);
     assert_eq!(
-        books
-            .replace(&[made.clone()], db)
-            .await?
-            .iter()
-            .map(|b| b.id)
-            .collect::<Vec<_>>(),
+        books.replace(&[made.clone()], db).await?.iter().map(|b| b.id).collect::<Vec<_>>(),
         [made.id]
     );
     assert_eq!(books.set_ids([made.id], db).await?, 0);
@@ -338,18 +333,9 @@ async fn replace_answers_links_added(db: &Db) -> Result<()> {
     let has_many = ann.assoc(Author::books);
     let ids = |rows: Vec<Book>| rows.iter().map(|b| b.id).collect::<Vec<_>>();
     // `replace` answers the collection as it now is, in the order given
-    assert_eq!(
-        ids(has_many.replace(&books[..2], db).await?),
-        [books[0].id, books[1].id]
-    );
-    assert_eq!(
-        ids(has_many.replace(&books[1..], db).await?),
-        ids(books[1..].to_vec())
-    );
-    assert_eq!(
-        ids(has_many.replace(&books[1..], db).await?),
-        ids(books[1..].to_vec())
-    );
+    assert_eq!(ids(has_many.replace(&books[..2], db).await?), [books[0].id, books[1].id]);
+    assert_eq!(ids(has_many.replace(&books[1..], db).await?), ids(books[1..].to_vec()));
+    assert_eq!(ids(has_many.replace(&books[1..], db).await?), ids(books[1..].to_vec()));
     assert_eq!(has_many.set_ids([books[0].id], db).await?, 1);
 
     let club = Club::new().name("rep").create(db).await?;

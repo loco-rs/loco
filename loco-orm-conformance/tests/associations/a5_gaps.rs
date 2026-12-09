@@ -2,13 +2,12 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
-use loco_orm::error::ErrorKind;
-use loco_orm::messages::Messages;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
 use loco_orm_conformance::ar::vi::{
-    ViAccount, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
-    ViParrot, ViPerson, ViPirate, ViReference,
+    ViAccount, ViParrot, ViPirate, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
 };
+use loco_orm::error::ErrorKind;
+use loco_orm::messages::Messages;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -55,11 +54,7 @@ async fn autosave_association__test_errors_details_with_error_on_base_should_be_
     let outcome = graph.validate();
     check("L684", &outcome.is_err());
     let errors = outcome.unwrap_err();
-    let on_base = || {
-        errors
-            .details()
-            .filter(|(name, _, _)| *name == "references[1].base")
-    };
+    let on_base = || errors.details().filter(|(name, _, _)| *name == "references[1].base");
     check(
         "L685",
         &on_base()
@@ -92,13 +87,8 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     let cx = Cx::new(&["cpk_order_agreements", "cpk_orders"]).await;
     let tx = cx.tx().await;
     // `cpk_orders(:cpk_groceries_order_1)`, `cpk_order_agreements(:order_agreement_one / _two)`
-    let order = CrOrder::find((979_687_674, 885_633_525), &tx)
-        .await
-        .unwrap();
-    let agreements = [
-        Id::<CrOrderAgreement>::new(272_881_403),
-        Id::new(1_004_919_405),
-    ];
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    let agreements = [Id::<CrOrderAgreement>::new(272_881_403), Id::new(1_004_919_405)];
     // L987 `assert_empty order.order_agreements` records the relation's SQL text.
     let (rows, sql) = capture(order.related(CrOrder::order_agreements).all(&tx)).await;
     check_relation_sql("L987", &sql);
@@ -128,9 +118,7 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
     // `cpk_books(:cpk_great_author_first_book / _second_book)`, `cpk_orders(:cpk_groceries_order_1)`
-    let order = CrOrder::find((979_687_674, 885_633_525), &tx)
-        .await
-        .unwrap();
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
     let book_ids = [
         (Id::<CrAuthor>::new(550_090_038), 342_015_473),
         (Id::new(550_090_038), 385_957_113),
@@ -178,18 +166,9 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
         .await
         .unwrap();
     let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
-    order
-        .assoc(CrOrder::book_by_id)
-        .set(&book, &tx)
-        .await
-        .unwrap();
+    order.assoc(CrOrder::book_by_id).set(&book, &tx).await.unwrap();
     let book = book.reload(&tx).await.unwrap();
-    let owner = book
-        .related(CrBook::order)
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let owner = book.related(CrBook::order).first(&tx).await.unwrap().unwrap();
     check("L1018", &vec![i64::from(owner.shop_id), owner.id]);
 }
 
@@ -235,17 +214,9 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // The recorder's `birds` sequence stood at 2 on SQLite and at 1 on PostgreSQL.
-    let next = if Dialect::current() == Dialect::Sqlite {
-        2
-    } else {
-        1
-    };
+    let next = if Dialect::current() == Dialect::Sqlite { 2 } else { 1 };
     seed_next_id(&tx, "birds", next).await;
-    let pirate = AuPirate::new()
-        .catchphrase(CATCH)
-        .create(&tx)
-        .await
-        .expect("ok");
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
     let bird = pirate
         .assoc(AuPirate::birds_with_method_callbacks)
         .create(AuBird::new().name("Crowe the One-Eyed"), &tx)
@@ -281,11 +252,7 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     // The marked parrot leaves the join table; the parrot row stays.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let pirate = AuPirate::new()
-        .catchphrase(CATCH)
-        .create(&tx)
-        .await
-        .expect("ok");
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
     let parrot = pirate
         .assoc(AuPirate::parrots_with_method_callbacks)
         .create(AuParrot::new().name("Crowe the One-Eyed"), &tx)
@@ -316,11 +283,7 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     // `store_translations :en, activerecord: { errors: { models: { parrot: { blank: .. } } } }`,
     // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
     let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
-    let pirate = ViPirate::new()
-        .catchphrase(CATCH)
-        .create(&tx)
-        .await
-        .unwrap();
+    let pirate = ViPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().name(""));
     let invalid = graph.validate();
     check("L2074", &invalid.is_err());
@@ -353,11 +316,7 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
         .create(&tx)
         .await
         .unwrap();
-    let ship = ViFamousShip::new()
-        .pirate_id(pirate.id)
-        .create(&tx)
-        .await
-        .unwrap();
+    let ship = ViFamousShip::new().pirate_id(pirate.id).create(&tx).await.unwrap();
     let held = [ship];
     let ships = || ViFamousPirate::famous_ships.holding(&held);
     check("L2279", &pirate.valid_with(ships()).is_ok());
@@ -387,9 +346,7 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     check("L2326", &firm.valid_with(accounts()).is_ok());
     check(
         "L2327",
-        &firm
-            .valid_in_with(ViFirmContext::BankLoan, accounts())
-            .is_ok(),
+        &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_ok(),
     );
 }
 
@@ -418,3 +375,4 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     }
     unreachable!("known gap: nested-destroy-validation");
 }
+

@@ -24,15 +24,14 @@ use serde::de::{DeserializeOwned, Deserializer, Error as _};
 use serde::Deserialize;
 
 use super::assoc::{
-    habtm_link, habtm_unlink, link_values, null_bind, one_hop, through_hops, with_scope_defaults,
-    write_columns,
+    habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
 };
 use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
+use crate::load::Hop;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::Executor;
-use crate::load::Hop;
 use crate::load::{Inverse, Relation};
 use crate::model::{Keyed, Model, Writable};
 use crate::query::{fetch_models, related_query};

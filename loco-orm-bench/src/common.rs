@@ -258,17 +258,8 @@ impl Sums {
     pub fn seeded(n: i64) -> Sums {
         let mut s = Sums::default();
         for i in 1..=n {
-            let (u, p) = (
-                (i - 1) / POSTS_PER_USER as i64,
-                (i - 1) % POSTS_PER_USER as i64,
-            );
-            s.add(
-                i,
-                u + 1,
-                &format!("P{u}-{p}"),
-                Some(&format!("body {u}-{p}")),
-                p as i32,
-            );
+            let (u, p) = ((i - 1) / POSTS_PER_USER as i64, (i - 1) % POSTS_PER_USER as i64);
+            s.add(i, u + 1, &format!("P{u}-{p}"), Some(&format!("body {u}-{p}")), p as i32);
         }
         s
     }
@@ -276,9 +267,5 @@ impl Sums {
 
 /// id + name bytes + email bytes over users 1..=100 (the eager-load check).
 pub fn users_sum() -> i64 {
-    (1..=USERS as i64)
-        .map(|u| {
-            u + format!("User {}", u - 1).len() as i64 + format!("u{}@x.test", u - 1).len() as i64
-        })
-        .sum()
+    (1..=USERS as i64).map(|u| u + format!("User {}", u - 1).len() as i64 + format!("u{}@x.test", u - 1).len() as i64).sum()
 }

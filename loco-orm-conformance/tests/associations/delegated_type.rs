@@ -8,14 +8,11 @@
 //! explicit `entry.message(&tx).await`.
 #![allow(clippy::too_many_lines)]
 
-use loco_orm_conformance::ar::dt::{
-    DtAccount, DtUuidEntry, DtUuidEntryEntryable, Entry, EntryEntryableBuilt, EntryEntryableClass,
-    Message, Recipient,
-};
+use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, DtUuidEntryEntryable, Entry, EntryEntryableBuilt, EntryEntryableClass, Message, Recipient};
+use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 use loco_orm_conformance::models::{Comment, Post};
 use loco_orm_conformance::oracle::{check_instants, rails_skipped, Instants};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 
 /// `fixtures :comments, :accounts, :posts` (`delegated_type_test.rb:13`).
 const FIXTURES: &[&str] = &["comments", "accounts", "posts"];
@@ -147,17 +144,9 @@ async fn delegated_type__test_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let message = Entry::messages()
-        .order_by(Entry::id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let message = Entry::messages().order_by(Entry::id).first(&tx).await.unwrap();
     check("L65", &message.map(|e| e.is_message()));
-    let comment = Entry::comments()
-        .order_by(Entry::id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let comment = Entry::comments().order_by(Entry::id).first(&tx).await.unwrap();
     check("L66", &comment.map(|e| e.is_comment()));
 }
 
@@ -234,11 +223,7 @@ async fn delegated_type__test_association_uuid() {
 
 #[tokio::test]
 async fn delegated_type__test_touch_account() {
-    let cx = Cx::at(
-        FIXTURES,
-        loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default(),
-    )
-    .await;
+    let cx = Cx::at(FIXTURES, loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()).await;
     let tx = cx.tx().await;
     let s = setup(&tx).await;
     // `previous_*_updated_at`: stamped before the clock moves. `travel 5.seconds` is stamps set
@@ -274,24 +259,9 @@ async fn delegated_type__test_touch_account() {
     let entry = s.with_message.reload(&tx).await.unwrap();
     let account = DtAccount::find(Id::new(1), &tx).await.unwrap();
     let message = Message::find(s.message.id, &tx).await.unwrap();
-    check_instants(
-        "L108",
-        Instants::NotEqual,
-        account.updated_at.unwrap_or_default(),
-        before,
-    );
-    check_instants(
-        "L109",
-        Instants::NotEqual,
-        entry.updated_at.unwrap_or_default(),
-        before,
-    );
-    check_instants(
-        "L110",
-        Instants::NotEqual,
-        message.updated_at.unwrap_or_default(),
-        before,
-    );
+    check_instants("L108", Instants::NotEqual, account.updated_at.unwrap_or_default(), before);
+    check_instants("L109", Instants::NotEqual, entry.updated_at.unwrap_or_default(), before);
+    check_instants("L110", Instants::NotEqual, message.updated_at.unwrap_or_default(), before);
 }
 
 #[tokio::test]
@@ -315,12 +285,8 @@ async fn delegated_type__test_builder_method() {
     // from the built shape, is a `Message`.
     let class = match Entry::build_entryable(EntryEntryableClass::Message) {
         EntryEntryableBuilt::Message(shape) => class_of(&shape.create(&tx).await.unwrap()),
-        EntryEntryableBuilt::Comment(shape) => {
-            class_of(&shape.body("x").post_id(1).create(&tx).await.unwrap())
-        }
-        EntryEntryableBuilt::Post(shape) => {
-            class_of(&shape.title("x").body("y").create(&tx).await.unwrap())
-        }
+        EntryEntryableBuilt::Comment(shape) => class_of(&shape.body("x").post_id(1).create(&tx).await.unwrap()),
+        EntryEntryableBuilt::Post(shape) => class_of(&shape.title("x").body("y").create(&tx).await.unwrap()),
     };
     check("L115", &class);
 }

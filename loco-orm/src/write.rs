@@ -8,15 +8,11 @@ pub(crate) mod graph;
 mod nested;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, MorphVia,
-    Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
+    MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
-pub use graph::{
-    Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
-    IntoChild, Kid, Kids, Member, NestedError, NewValues, Owner, Parent, Pending, RawTarget,
-    SetIds, Through,
-};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -409,7 +405,9 @@ pub fn validate_new_rules<M: Model>(
 }
 
 /// Rails `valid?` on a stored record: every rule over every column (no query rules).
-pub(crate) fn valid_record<M: Model>(record: &M) -> Result<(), crate::error::ValidationErrors> {
+pub(crate) fn valid_record<M: Model>(
+    record: &M,
+) -> Result<(), crate::error::ValidationErrors> {
     valid_record_in(record, 0)
 }
 
@@ -559,8 +557,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
     if draft.record().is_some() && !always {
         let mut settled = true;
         for name in std::iter::once(&spec.column).chain(spec.scope) {
-            let filled =
-                matches!(draft.__effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
+            let filled = matches!(draft.__effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
             if draft.__sets(name) || !filled {
                 settled = false;
             }
@@ -614,30 +611,25 @@ pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
 pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
     db: &E,
 ) -> Result<std::sync::Arc<Vec<Vec<String>>>> {
-    Ok(
-        match db
-            .__hooks()
-            .and_then(|hooks| hooks.cached_indexes(M::TABLE))
-        {
-            Some(indexes) => indexes,
-            None => {
-                // Only the shapes that can make a check unnecessary are kept: unique, with no
-                // predicate and no expression key.
-                let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
-                    .indexes(M::TABLE)
-                    .await?
-                    .into_iter()
-                    .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
-                    .map(|i| i.columns)
-                    .collect();
-                let read = std::sync::Arc::new(read);
-                if let Some(hooks) = db.__hooks() {
-                    hooks.store_indexes(M::TABLE, read.clone());
-                }
-                read
+    Ok(match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
+        Some(indexes) => indexes,
+        None => {
+            // Only the shapes that can make a check unnecessary are kept: unique, with no
+            // predicate and no expression key.
+            let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
+                .indexes(M::TABLE)
+                .await?
+                .into_iter()
+                .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
+                .map(|i| i.columns)
+                .collect();
+            let read = std::sync::Arc::new(read);
+            if let Some(hooks) = db.__hooks() {
+                hooks.store_indexes(M::TABLE, read.clone());
             }
-        },
-    )
+            read
+        }
+    })
 }
 
 /// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
@@ -651,9 +643,9 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
     let attributes: Vec<&str> = std::iter::once(spec.column)
         .chain(spec.scope.iter().copied())
         .collect();
-    Ok(indexes.iter().any(|columns| {
-        !columns.is_empty() && columns.iter().all(|c| attributes.contains(&c.as_str()))
-    }))
+    Ok(indexes
+        .iter()
+        .any(|columns| !columns.is_empty() && columns.iter().all(|c| attributes.contains(&c.as_str()))))
 }
 
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
@@ -699,12 +691,7 @@ where
         // reads them (`self.born_at = created_at`).
         prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
-        M::__before_write_in(
-            &mut Draft::creating(&mut given),
-            Op::Create,
-            &AsPrimary::over(db),
-        )
-        .await?;
+        M::__before_write_in(&mut Draft::creating(&mut given), Op::Create, &AsPrimary::over(db)).await?;
     }
     if !skip {
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
@@ -771,14 +758,7 @@ where
         // loops back on itself would not end; the three-deep `Node` chain is
         // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
-        Box::pin(touch_rows_with::<P, E>(
-            key_filter::<P>(&key),
-            extra,
-            Some(later),
-            None,
-            db,
-        ))
-        .await?;
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), None, db)).await?;
     }
     Ok(())
 }
@@ -1448,10 +1428,10 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     // `before_commit_in` / `after_commit_in` (D395): only a transaction can hold them.
     if db.__in_transaction() {
         deferred = deferred.writing(
-            move |op, tx| Box::pin(async move { writing_before.__before_commit_in(op, tx).await }),
-            move |op, pool| {
-                Box::pin(async move { writing_after.__after_commit_in(op, pool).await })
+            move |op, tx| {
+                Box::pin(async move { writing_before.__before_commit_in(op, tx).await })
             },
+            move |op, pool| Box::pin(async move { writing_after.__after_commit_in(op, pool).await }),
         );
     }
     db.__defer(deferred)
@@ -1530,11 +1510,7 @@ pub(crate) fn stored_row<M: Model>(
         }
     }
     let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
-    for managed in stamps
-        .iter()
-        .chain(if record { M::UPDATED_AT } else { &[] })
-        .copied()
-    {
+    for managed in stamps.iter().chain(if record { M::UPDATED_AT } else { &[] }).copied() {
         if !values.iter().any(|(name, _)| *name == managed) {
             values.push((managed, stamp_bind::<M>(managed, now)));
         }
@@ -2164,10 +2140,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     /// The key's value before and after (Rails `color_change`); `None` when the key does not change.
     #[must_use]
-    pub fn attribute_change_key<T: Default, V: PartialEq>(
-        &self,
-        key: Key<M, T, V>,
-    ) -> Option<(V, V)> {
+    pub fn attribute_change_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
         key.of_changes(&self.changes())
     }
 
@@ -2348,12 +2321,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
-            M::__before_write_in(
-                &mut Draft::updating(&record, &mut sets),
-                Op::Update,
-                &AsPrimary::over(db),
-            )
-            .await?;
+            M::__before_write_in(&mut Draft::updating(&record, &mut sets), Op::Update, &AsPrimary::over(db)).await?;
         }
         if !skip_validation {
             validation_phase::<M, E>(
@@ -2421,9 +2389,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored.__touch_parents(Some(&record), false, db).await?;
         }
         if M::COUNTS {
-            stored
-                .__count_parents(Some(&record), 0, !no_touch, db)
-                .await?;
+            stored.__count_parents(Some(&record), 0, !no_touch, db).await?;
         }
         for hop in &cascades {
             assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
@@ -2746,10 +2712,7 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
 
 /// A delete a `dependent: :destroy` replace or clear makes: the `before_destroy` hooks see
 /// `destroyed_by_association()`.
-pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(
-    record: &M,
-    db: &E,
-) -> Result<()> {
+pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     delete_mode::<M, E>(record, db, false, true).await
 }
 
@@ -2774,12 +2737,7 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
-async fn delete_mode<M: Keyed, E: Executor>(
-    record: &M,
-    db: &E,
-    force: bool,
-    assoc: bool,
-) -> Result<()> {
+async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
             pool.transaction(async |tx| delete_in::<M, _>(record, tx, force, assoc).await)
@@ -2805,21 +2763,13 @@ async fn delete_mode<M: Keyed, E: Executor>(
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(
-    record: &M,
-    db: &E,
-    force: bool,
-    assoc: bool,
-) -> Result<()> {
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
         return delete_body::<M, E>(record, db, force, assoc).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
-    let lock = || {
-        rows.lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    };
+    let lock = || rows.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if lock().contains(&id) {
         return Ok(());
     }
@@ -3090,11 +3040,7 @@ where
         returning: Vec::new(),
     };
     let statement = crate::render::update(&ast, db.dialect())?;
-    db.__later(
-        format!("{}:{:?}", M::TABLE, record.key()),
-        columns,
-        statement,
-    );
+    db.__later(format!("{}:{:?}", M::TABLE, record.key()), columns, statement);
     Ok(record.__with_binds(&stamped))
 }
 

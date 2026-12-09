@@ -2,12 +2,7 @@
 //! follows from them, as a tuple; a left join makes the other side's columns optional.
 //! Guide: `querying.md` §13. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::type_complexity
-)]
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::type_complexity)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -46,17 +41,8 @@ async fn every_check(db: &Db) -> Result<()> {
     let alice = User::new().email("alice@x.test").create(db).await?;
     let bob = User::new().email("bob@x.test").create(db).await?;
     User::new().email("carol@x.test").create(db).await?;
-    for (user, title, votes) in [
-        (alice.id, "A1", 5),
-        (alice.id, "A2", 20),
-        (bob.id, "B1", 15),
-    ] {
-        Post::new()
-            .user_id(user)
-            .title(title)
-            .votes(votes)
-            .create(db)
-            .await?;
+    for (user, title, votes) in [(alice.id, "A1", 5), (alice.id, "A2", 20), (bob.id, "B1", 15)] {
+        Post::new().user_id(user).title(title).votes(votes).create(db).await?;
     }
 
     // Columns of both tables, in the order written; the type is a tuple of the column types.

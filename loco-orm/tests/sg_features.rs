@@ -106,29 +106,15 @@ fn verifier_round_trips_and_refuses_each_way_with_rails_reasons() {
     let now = chrono::Utc::now();
     let verifier = MessageVerifier::new("secret").unwrap();
     let token = verifier.generate(&vec![1, 2], Some("p"), None).unwrap();
-    assert_eq!(
-        verifier.verified::<Vec<i32>>(&token, Some("p"), now, None),
-        Some(vec![1, 2])
-    );
+    assert_eq!(verifier.verified::<Vec<i32>>(&token, Some("p"), now, None), Some(vec![1, 2]));
 
     // a flipped payload byte, a flipped signature, no separator, a wrong secret
     let (body, signature) = token.rsplit_once("--").unwrap();
     let forged = format!("{}--{signature}", body.replacen('e', "f", 1));
     let bad_signature = format!("{body}--{}", "0".repeat(signature.len()));
-    for broken in [
-        forged.as_str(),
-        bad_signature.as_str(),
-        "no separator",
-        "x--zz",
-        "",
-    ] {
-        let err = verifier
-            .verify::<Vec<i32>>(broken, Some("p"), now, None)
-            .unwrap_err();
-        assert!(
-            matches!(err, Error::InvalidSignature("mismatched digest")),
-            "{broken}: {err:?}"
-        );
+    for broken in [forged.as_str(), bad_signature.as_str(), "no separator", "x--zz", ""] {
+        let err = verifier.verify::<Vec<i32>>(broken, Some("p"), now, None).unwrap_err();
+        assert!(matches!(err, Error::InvalidSignature("mismatched digest")), "{broken}: {err:?}");
     }
     let other = MessageVerifier::new("other").unwrap();
     assert!(matches!(
@@ -151,15 +137,8 @@ fn verifier_round_trips_and_refuses_each_way_with_rails_reasons() {
 fn verifier_expiry_is_signed_in_and_checked_against_the_given_clock() {
     let now = chrono::Utc::now();
     let verifier = MessageVerifier::new("secret").unwrap();
-    let token = verifier
-        .generate("hello", None, Some(now + chrono::Duration::seconds(60)))
-        .unwrap();
-    assert_eq!(
-        verifier
-            .verified::<String>(&token, None, now, None)
-            .as_deref(),
-        Some("hello")
-    );
+    let token = verifier.generate("hello", None, Some(now + chrono::Duration::seconds(60))).unwrap();
+    assert_eq!(verifier.verified::<String>(&token, None, now, None).as_deref(), Some("hello"));
     let later = now + chrono::Duration::seconds(61);
     assert!(matches!(
         verifier.verify::<String>(&token, None, later, None),
@@ -198,27 +177,15 @@ fn rotation_accepts_old_secrets_and_calls_back() {
     let per_call = Arc::new(AtomicBool::new(false));
     let seen = per_call.clone();
     let callback = move || seen.store(true, Ordering::SeqCst);
-    assert_eq!(
-        current.verified::<i32>(&token, None, now, Some(&callback)),
-        Some(7)
-    );
+    assert_eq!(current.verified::<i32>(&token, None, now, Some(&callback)), Some(7));
     assert!(per_call.load(Ordering::SeqCst));
 }
 
 #[test]
 fn an_empty_secret_is_a_configuration_error() {
-    assert!(matches!(
-        MessageVerifier::new(""),
-        Err(Error::Configuration(_))
-    ));
-    assert!(matches!(
-        MessageVerifier::new("a").unwrap().rotate(""),
-        Err(Error::Configuration(_))
-    ));
-    assert!(matches!(
-        MessageVerifiers::new(""),
-        Err(Error::Configuration(_))
-    ));
+    assert!(matches!(MessageVerifier::new(""), Err(Error::Configuration(_))));
+    assert!(matches!(MessageVerifier::new("a").unwrap().rotate(""), Err(Error::Configuration(_))));
+    assert!(matches!(MessageVerifiers::new(""), Err(Error::Configuration(_))));
 }
 
 // ---- signed ids ----------------------------------------------------------------------------
@@ -261,17 +228,11 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
 
     // relations scope the lookup
     assert_eq!(
-        SgUser::query()
-            .filter(SgUser::name.eq("ada"))
-            .find_signed(&token, db)
-            .await?,
+        SgUser::query().filter(SgUser::name.eq("ada")).find_signed(&token, db).await?,
         Some(ada.clone())
     );
     assert_eq!(
-        SgUser::query()
-            .filter(SgUser::name.eq("bob"))
-            .find_signed(&token, db)
-            .await?,
+        SgUser::query().filter(SgUser::name.eq("bob")).find_signed(&token, db).await?,
         None
     );
     assert!(matches!(
@@ -281,10 +242,7 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
 
     // expiry, in and at, on the pool's clock
     let short = ada.signed_id_with(db, Signing::new().expires_in(Duration::from_secs(60)))?;
-    let at = ada.signed_id_with(
-        db,
-        Signing::new().expires_at(db.now() + chrono::Duration::seconds(60)),
-    )?;
+    let at = ada.signed_id_with(db, Signing::new().expires_at(db.now() + chrono::Duration::seconds(60)))?;
     assert_eq!(SgUser::find_signed(&short, db).await?, Some(ada.clone()));
     travel.by(120);
     assert_eq!(SgUser::find_signed(&short, db).await?, None);
@@ -305,34 +263,18 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
     ));
 
     // string and composite keys
-    let slug = SgSlug::new()
-        .slug("hello")
-        .title("Hello")
-        .create(db)
-        .await?;
-    assert_eq!(
-        SgSlug::find_signed(&slug.signed_id(db)?, db).await?,
-        Some(slug)
-    );
+    let slug = SgSlug::new().slug("hello").title("Hello").create(db).await?;
+    assert_eq!(SgSlug::find_signed(&slug.signed_id(db)?, db).await?, Some(slug));
     let pair = SgPair::new().shop_id(2).id(3).label("x").create(db).await?;
+    assert_eq!(SgPair::find_signed(&pair.signed_id(db)?, db).await?, Some(pair.clone()));
     assert_eq!(
-        SgPair::find_signed(&pair.signed_id(db)?, db).await?,
-        Some(pair.clone())
-    );
-    assert_eq!(
-        SgPair::query()
-            .none()
-            .find_signed(&pair.signed_id(db)?, db)
-            .await?,
+        SgPair::query().none().find_signed(&pair.signed_id(db)?, db).await?,
         None
     );
 
     // a transaction signs with its pool's verifiers
     let tx = db.begin().await?;
-    assert_eq!(
-        SgPair::find_signed(&pair.signed_id(&tx)?, &tx).await?,
-        Some(pair)
-    );
+    assert_eq!(SgPair::find_signed(&pair.signed_id(&tx)?, &tx).await?, Some(pair));
     tx.rollback().await?;
     Ok(())
 }
@@ -347,10 +289,7 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
     assert_eq!(SgUser::find_signed(&custom, db).await?, Some(bob.clone()));
     assert_eq!(SgUser::find_signed(&token, db).await?, None);
     let slug = SgSlug::new().slug("a-slug").title("T").create(db).await?;
-    assert_eq!(
-        SgSlug::find_signed(&slug.signed_id(db)?, db).await?,
-        Some(slug)
-    );
+    assert_eq!(SgSlug::find_signed(&slug.signed_id(db)?, db).await?, Some(slug));
 
     // rotation through the registry: an old per-model secret still opens, and says so
     db.set_message_verifiers(verifiers().for_model::<SgUser>(MessageVerifier::new("custom")?));
@@ -359,23 +298,14 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
     let called = Arc::new(AtomicBool::new(false));
     let seen = called.clone();
     let signing = Signing::new().on_rotation(move || seen.store(true, Ordering::SeqCst));
-    assert_eq!(
-        SgUser::find_signed_with(&custom, signing, db).await?,
-        Some(bob.clone())
-    );
+    assert_eq!(SgUser::find_signed_with(&custom, signing, db).await?, Some(bob.clone()));
     assert!(called.load(Ordering::SeqCst));
 
     // no verifiers: configuration errors, never a panic
     db.set_message_verifiers(MessageVerifiers::none());
     assert!(matches!(bob.signed_id(db), Err(Error::Configuration(m)) if m.contains("signed IDs")));
-    assert!(matches!(
-        SgUser::find_signed(&token, db).await,
-        Err(Error::Configuration(_))
-    ));
-    assert!(matches!(
-        bob.generate_token_for::<Login, _>(db),
-        Err(Error::Configuration(_))
-    ));
+    assert!(matches!(SgUser::find_signed(&token, db).await, Err(Error::Configuration(_))));
+    assert!(matches!(bob.generate_token_for::<Login, _>(db), Err(Error::Configuration(_))));
     db.set_message_verifiers(verifiers());
     Ok(())
 }
@@ -383,113 +313,61 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
 // ---- generates_token_for -------------------------------------------------------------------
 
 async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
-    let user = SgUser::new()
-        .name("eve")
-        .digest("salt-1")
-        .create(db)
-        .await?;
+    let user = SgUser::new().name("eve").digest("salt-1").create(db).await?;
     let login = user.generate_token_for::<Login, _>(db)?;
     let reset = user.generate_token_for::<PasswordReset, _>(db)?;
 
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>(&login, db).await?,
-        Some(user.clone())
-    );
-    assert_eq!(
-        SgUser::find_by_token_for_or_fail::<Login, _>(&login, db).await?,
-        user
-    );
+    assert_eq!(SgUser::find_by_token_for::<Login, _>(&login, db).await?, Some(user.clone()));
+    assert_eq!(SgUser::find_by_token_for_or_fail::<Login, _>(&login, db).await?, user);
     // a token is for its purpose only
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&login, db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&login, db).await?, None);
     assert!(matches!(
         SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&login, db).await,
         Err(Error::InvalidSignature("mismatched purpose"))
     ));
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>("bad", db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<Login, _>("bad", db).await?, None);
 
     // a token for another model's purpose of the same name does not open here
     let slug = SgSlug::new().slug("s").title("T").create(db).await?;
     let slug_token = slug.generate_token_for::<Slugged, _>(db)?;
-    assert_eq!(
-        SgSlug::find_by_token_for::<Slugged, _>(&slug_token, db).await?,
-        Some(slug)
-    );
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>(&slug_token, db).await?,
-        None
-    );
+    assert_eq!(SgSlug::find_by_token_for::<Slugged, _>(&slug_token, db).await?, Some(slug));
+    assert_eq!(SgUser::find_by_token_for::<Login, _>(&slug_token, db).await?, None);
 
     // relation form
     assert_eq!(
-        SgUser::query()
-            .filter(SgUser::name.eq("eve"))
-            .find_by_token_for::<Login, _>(&login, db)
-            .await?,
+        SgUser::query().filter(SgUser::name.eq("eve")).find_by_token_for::<Login, _>(&login, db).await?,
         Some(user.clone())
     );
-    assert_eq!(
-        SgUser::query()
-            .none()
-            .find_by_token_for::<Login, _>(&login, db)
-            .await?,
-        None
-    );
+    assert_eq!(SgUser::query().none().find_by_token_for::<Login, _>(&login, db).await?, None);
 
     // composite key
     let pair = SgPair::new().shop_id(1).id(1).label("p").create(db).await?;
     let pair_token = pair.generate_token_for::<PairLogin, _>(db)?;
-    assert_eq!(
-        SgPair::find_by_token_for::<PairLogin, _>(&pair_token, db).await?,
-        Some(pair)
-    );
+    assert_eq!(SgPair::find_by_token_for::<PairLogin, _>(&pair_token, db).await?, Some(pair));
 
     // the embedded data: a changed digest ends the reset token, the login token is unaffected
     let changed = user.change().digest("salt-2").update(db).await?;
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&reset, db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&reset, db).await?, None);
     assert!(matches!(
         SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&reset, db).await,
         Err(Error::InvalidSignature(_))
     ));
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>(&login, db).await?,
-        Some(changed.clone())
-    );
+    assert_eq!(SgUser::find_by_token_for::<Login, _>(&login, db).await?, Some(changed.clone()));
 
     // the expiry: the reset token lives 15 minutes, the login token forever
     let fresh = changed.generate_token_for::<PasswordReset, _>(db)?;
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&fresh, db).await?,
-        Some(changed.clone())
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&fresh, db).await?, Some(changed.clone()));
     travel.by(24 * 3600);
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&fresh, db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&fresh, db).await?, None);
     assert!(matches!(
         SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&fresh, db).await,
         Err(Error::InvalidSignature("expired"))
     ));
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>(&login, db).await?,
-        Some(changed.clone())
-    );
+    assert_eq!(SgUser::find_by_token_for::<Login, _>(&login, db).await?, Some(changed.clone()));
 
     // a vanished row: None, and NotFound on the bang
     changed.delete(db).await?;
-    assert_eq!(
-        SgUser::find_by_token_for::<Login, _>(&login, db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<Login, _>(&login, db).await?, None);
     assert!(matches!(
         SgUser::find_by_token_for_or_fail::<Login, _>(&login, db).await,
         Err(Error::NotFound { .. })
@@ -504,28 +382,17 @@ async fn guide_checks(db: &Db) -> Result<()> {
     assert_eq!(SgUser::find_signed(&token, db).await?, Some(user.clone()));
     let invite = user.signed_id_with(
         db,
-        Signing::new()
-            .purpose::<Invite>()
-            .expires_in(Duration::from_secs(3600)),
+        Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)),
     )?;
     assert_eq!(
         SgUser::find_signed_with(&invite, Signing::new().purpose::<Invite>(), db).await?,
         Some(user.clone())
     );
     let token = user.generate_token_for::<PasswordReset, _>(db)?;
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&token, db).await?,
-        Some(user.clone())
-    );
-    assert_eq!(
-        SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?,
-        user
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&token, db).await?, Some(user.clone()));
+    assert_eq!(SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?, user);
     db.set_message_verifiers(MessageVerifiers::new("another secret")?);
-    assert_eq!(
-        SgUser::find_by_token_for::<PasswordReset, _>(&token, db).await?,
-        None
-    );
+    assert_eq!(SgUser::find_by_token_for::<PasswordReset, _>(&token, db).await?, None);
     Ok(())
 }
 
@@ -567,9 +434,7 @@ async fn postgres() -> Result<()> {
     token_checks(&db, &travel).await?;
     guide_checks(&db).await?;
     for table in ["sg_users", "sg_slugs", "sg_pairs"] {
-        raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
-            .await?;
+        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())
 }

@@ -145,8 +145,7 @@ mod extended {
     const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "comments"];
 
     #[tokio::test]
-    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_early_with_scope_on_association(
-    ) {
+    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_early_with_scope_on_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
@@ -162,8 +161,7 @@ mod extended {
     }
 
     #[tokio::test]
-    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_late_with_scope_on_association(
-    ) {
+    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_late_with_scope_on_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
@@ -179,8 +177,7 @@ mod extended {
     }
 
     #[tokio::test]
-    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_early_with_scope_on_association(
-    ) {
+    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_early_with_scope_on_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
@@ -196,8 +193,7 @@ mod extended {
     }
 
     #[tokio::test]
-    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_late_with_scope_on_association(
-    ) {
+    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_late_with_scope_on_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
@@ -226,9 +222,9 @@ mod r3 {
         /// Rails' `author`: `where.missing(:author)` aliases the join to the association name.
         CpkAuthor = CrAuthor as "author"
     );
-    use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
+    use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::oracle::Dialect as OracleDialect;
     use loco_orm_conformance::prelude::*;
 
@@ -500,12 +496,7 @@ mod r3 {
         // `Cpk::Author.create!(..)`, `Cpk::Book.create!(id: [author.id, 2])`, then the read; Rails
         // records all three statements.
         let author = CrAuthor::new().create(&tx).await.unwrap();
-        CrBook::new()
-            .author_id(author.id)
-            .id(2)
-            .create(&tx)
-            .await
-            .unwrap();
+        CrBook::new().author_id(author.id).id(2).create(&tx).await.unwrap();
         let (any, sql) = capture(
             CrAuthor::query()
                 .join_alias::<CpkBooks, _, _>(CrAuthor::books)
@@ -526,12 +517,7 @@ mod r3 {
         let cx = Cx::new(&[]).await;
         let tx = cx.tx().await;
         // `Cpk::Book.create!(id: [1, 2])`: author 1 does not exist; Rails records both statements.
-        CrBook::new()
-            .author_id(Id::new(1))
-            .id(2)
-            .create(&tx)
-            .await
-            .unwrap();
+        CrBook::new().author_id(Id::new(1)).id(2).create(&tx).await.unwrap();
         let (any, sql) = capture(
             CrBook::query()
                 .left_join_alias::<CpkAuthor, _, _>(CrBook::author)
@@ -597,8 +583,7 @@ mod rewhere {
     }
 
     #[tokio::test]
-    async fn relation__where_chain__test_rewhere_with_one_overwriting_condition_and_one_unrelated()
-    {
+    async fn relation__where_chain__test_rewhere_with_one_overwriting_condition_and_one_unrelated() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let rows = DsPost::filter(DsPost::body.eq("hello"))
@@ -649,12 +634,16 @@ mod rewhere {
         let tx = cx.tx().await;
         // `where(writer: author)` is the pair `writer_type = 'Author' AND writer_id = '1'`;
         // both columns are replaced by the human's.
-        let rows = DsEssay::filter(DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"))
-            .rewhere(DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"))
-            .order_by(DsEssay::id.asc())
-            .all(&tx)
-            .await
-            .unwrap();
+        let rows = DsEssay::filter(
+            DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"),
+        )
+        .rewhere(
+            DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"),
+        )
+        .order_by(DsEssay::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
         check("L290", &rows);
     }
 

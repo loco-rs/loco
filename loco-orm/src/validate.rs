@@ -82,9 +82,7 @@ numeric!(i16, i32, i64, f32, f64);
 /// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
 #[must_use]
 pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
-    value
-        .is_none()
-        .then_some(ErrorKind::NotANumber { value: None })
+    value.is_none().then_some(ErrorKind::NotANumber { value: None })
 }
 
 /// `absence`: NULL or blank.
@@ -206,9 +204,7 @@ impl DecimalCast {
 
     fn apply_scale(self, d: rust_decimal::Decimal) -> rust_decimal::Decimal {
         match self.scale {
-            Some(s) => {
-                d.round_dp_with_strategy(s, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
-            }
+            Some(s) => d.round_dp_with_strategy(s, rust_decimal::RoundingStrategy::MidpointAwayFromZero),
             None => d,
         }
     }
@@ -246,22 +242,11 @@ fn ruby_float_round(x: f64, ndigits: u32) -> f64 {
     }
     let (_, exponent) = frexp(x);
     let digits = i32::try_from(ndigits).unwrap_or(i32::MAX);
-    let overflow = digits
-        >= 17
-            - if exponent > 0 {
-                exponent / 4
-            } else {
-                exponent / 3 - 1
-            };
+    let overflow = digits >= 17 - if exponent > 0 { exponent / 4 } else { exponent / 3 - 1 };
     if overflow || digits > 14 {
         return x;
     }
-    let underflow = digits
-        < -(if exponent > 0 {
-            exponent / 3 + 1
-        } else {
-            exponent / 4
-        });
+    let underflow = digits < -(if exponent > 0 { exponent / 3 + 1 } else { exponent / 4 });
     if x > 0.0 && underflow {
         return 0.0;
     }
@@ -287,10 +272,7 @@ fn frexp(x: f64) -> (f64, i32) {
         return (m, e - 54);
     }
     let exponent = raw - 1022;
-    (
-        f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)),
-        exponent,
-    )
+    (f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)), exponent)
 }
 
 /// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
@@ -632,7 +614,11 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     }
 
     /// `errors.add(:column, "message")`.
-    pub fn error<C: crate::model::Column<Model = M>>(&self, column: C, message: impl Into<String>) {
+    pub fn error<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        message: impl Into<String>,
+    ) {
         self.errors
             .borrow_mut()
             .add_kind_with(column, ErrorKind::Custom, &message.into());
@@ -778,11 +764,7 @@ impl crate::error::ValidationErrors {
     }
 
     /// [`children`](Self::children) for an owner validated in `context` (D249).
-    pub fn children_in(
-        &mut self,
-        children: impl crate::validate::ChildCheck,
-        context: Option<crate::validate::ContextName>,
-    ) {
+    pub fn children_in(&mut self, children: impl crate::validate::ChildCheck, context: Option<crate::validate::ContextName>) {
         children.__check(self, context);
     }
 }

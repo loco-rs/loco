@@ -141,9 +141,7 @@ pub struct ViFamousPirate {
 }
 
 fn good_credit(v: &Validator<ViAccount>) {
-    if v.get(ViAccount::credit_limit)
-        .is_none_or(|limit| limit <= 10_000)
-    {
+    if v.get(ViAccount::credit_limit).is_none_or(|limit| limit <= 10_000) {
         v.error(ViAccount::credit_limit, "too low");
     }
 }

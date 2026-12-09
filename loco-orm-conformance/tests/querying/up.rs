@@ -8,8 +8,7 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises(
-) {
+async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises() {
     use loco_orm_conformance::ar::cr::CrOrder;
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;

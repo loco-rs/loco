@@ -3,9 +3,9 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
-use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
 use loco_orm_conformance::ar::mi::{MiOwner, MiPet};

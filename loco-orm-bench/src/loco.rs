@@ -29,13 +29,7 @@ pub struct Post {
 fn sums<'a>(posts: impl Iterator<Item = &'a Post>) -> Sums {
     let mut t = Sums::default();
     for x in posts {
-        t.add(
-            *x.id.get(),
-            *x.user_id.get(),
-            &x.title,
-            x.body.as_deref(),
-            x.votes,
-        );
+        t.add(*x.id.get(), *x.user_id.get(), &x.title, x.body.as_deref(), x.votes);
     }
     t
 }
@@ -183,19 +177,12 @@ impl Bench {
                 assert!(users.iter().all(|u| u.posts().len() == POSTS_PER_USER
                     && u.posts().iter().all(|x| x.user_id.get() == u.id.get())));
                 assert_eq!(
-                    users
-                        .iter()
-                        .map(|u| u.id.get() + u.name.len() as i64 + u.email.len() as i64)
-                        .sum::<i64>(),
+                    users.iter().map(|u| u.id.get() + u.name.len() as i64 + u.email.len() as i64).sum::<i64>(),
                     users_sum()
                 );
                 sums(users.iter().flat_map(|u| u.posts().iter())).assert_seeded(
                     SEEDED_POSTS,
-                    users
-                        .iter()
-                        .flat_map(|u| u.posts().iter())
-                        .find(|x| *x.id.get() == 1)
-                        .map(|x| x.title.as_str()),
+                    users.iter().flat_map(|u| u.posts().iter()).find(|x| *x.id.get() == 1).map(|x| x.title.as_str()),
                 );
                 std::hint::black_box(users)
             }),

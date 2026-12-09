@@ -368,10 +368,7 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
     let first = topic.clone().change().title("Hello!").update(&tx).await;
     check("L448", &(first.unwrap().title.as_deref() == Some("Hello!")));
     let second = topic.change().title("Hello!").update(&tx).await;
-    check(
-        "L449",
-        &(second.unwrap().title.as_deref() == Some("Hello!")),
-    );
+    check("L449", &(second.unwrap().title.as_deref() == Some("Hello!")));
 }
 
 #[tokio::test]

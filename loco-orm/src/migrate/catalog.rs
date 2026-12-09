@@ -347,8 +347,7 @@ impl Catalog {
             }
         }
         match op {
-            DdlOp::CreateTable { def, cond, .. }
-                if cond.skip && self.tables.contains_key(&def.name) => {}
+            DdlOp::CreateTable { def, cond, .. } if cond.skip && self.tables.contains_key(&def.name) => {}
             DdlOp::CreateTable { def, indexes, .. } | DdlOp::Rebuild { def, indexes, .. } => {
                 self.tables.insert(
                     def.name.clone(),
@@ -389,11 +388,7 @@ impl Catalog {
                     }
                 }
             }
-            DdlOp::AddColumn {
-                table,
-                column,
-                cond,
-            } => {
+            DdlOp::AddColumn { table, column, cond } => {
                 if let Some(t) = self.table_mut(table)
                     && !(cond.skip && t.def.column(&column.name).is_some())
                 {
@@ -845,9 +840,7 @@ impl Catalog {
                             ),
                         );
                     };
-                    return Ok(Some(DdlOp::ValidateForeignKey(
-                        t.def.foreign_keys[at].clone(),
-                    )));
+                    return Ok(Some(DdlOp::ValidateForeignKey(t.def.foreign_keys[at].clone())));
                 }
             }
             DdlOp::RemoveUnique(u) => {
@@ -971,9 +964,9 @@ impl Catalog {
         };
         if let DdlOp::RenameEnumValue { name, .. } = op
             && self.tables.values().any(|t| {
-                t.def.columns.iter().any(
-                    |c| matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name),
-                )
+                t.def.columns.iter().any(|c| {
+                    matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name)
+                })
             })
         {
             // SQLite keeps an enum as text with a CHECK; the stored values would stay.

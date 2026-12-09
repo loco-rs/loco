@@ -374,10 +374,7 @@ async fn migration__check_constraint__test_add_check_constraint_with_if_not_exis
     // `assert_nothing_raised` records what `add_check_constraint` returned: nothing when
     // the constraint was there already (PostgreSQL), the rebuilt copy's name (SQLite).
     let one = checks(&mut m, "trades").await.len() == 1;
-    check(
-        "L122",
-        &mig::returned(one, mig::altered(m.dialect(), "trades")),
-    );
+    check("L122", &mig::returned(one, mig::altered(m.dialect(), "trades")));
 }
 
 #[tokio::test]
@@ -390,10 +387,7 @@ async fn migration__check_constraint__test_removing_check_constraint_with_if_exi
         .await
         .unwrap_or_else(|e| panic!("remove_check if_exists: {e}"));
     let none = checks(&mut m, "trades").await.is_empty();
-    check(
-        "L273",
-        &mig::returned(none, mig::altered(m.dialect(), "trades")),
-    );
+    check("L273", &mig::returned(none, mig::altered(m.dialect(), "trades")));
     // The expression form of the same removal: nothing is left to remove, and Rails
     // returns `nil`.
     m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))

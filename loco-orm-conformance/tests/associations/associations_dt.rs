@@ -1,6 +1,6 @@
 //! Unit DT (D235): polymorphic and inverse remainders of the associations area.
-use crate::common::gap;
 use loco_orm_conformance::ar::dt::{DtCar, DtWheel};
+use crate::common::gap;
 use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
@@ -11,8 +11,7 @@ fn touch_time() -> loco_orm::Timestamp {
 
 /// `wheel.update!(wheelable: nil)` moves the old parent's `wheels_owned_at` (`touch: :col`).
 #[tokio::test]
-async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_touch_old_belongs_to_model(
-) {
+async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_touch_old_belongs_to_model() {
     let cx = Cx::at(&[], touch_time()).await;
     let tx = cx.tx().await;
     let car = DtCar::new().create(&tx).await.unwrap();

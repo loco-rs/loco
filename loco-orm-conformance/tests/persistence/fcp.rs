@@ -4,8 +4,8 @@
 //! `ClothingItem` declares `query_constraints :clothing_type, :color`: a row is addressed by
 //! those two columns. In loco-orm that is a composite key over the table (`FcpClothing`).
 use loco_orm_conformance::ar::fcp::{
-    FcpAfterCreateTopic, FcpAfterUpdateTopic, FcpBestSeller, FcpClothing, FcpFailBook, FcpOrder,
-    FcpSizedClothing, FcpTriggerRecord, FcpUsedClothing,
+    FcpAfterCreateTopic, FcpAfterUpdateTopic, FcpClothing, FcpBestSeller, FcpFailBook, FcpOrder, FcpSizedClothing, FcpUsedClothing,
+    FcpTriggerRecord,
 };
 use loco_orm_conformance::fixtures::clothing_items;
 use loco_orm_conformance::models::Topic;
@@ -56,11 +56,7 @@ async fn persistence__test_update_uses_query_constraints_config() {
     .await;
     updated.unwrap();
     constraint_checks(["L1684", "L1685"], &sql, 0);
-    expect(
-        "update",
-        stored_description(&tx).await.as_deref(),
-        Some("Lovely green t-shirt"),
-    );
+    expect("update", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -77,11 +73,7 @@ async fn persistence__test_save_uses_query_constraints_config() {
     .await;
     saved.unwrap();
     constraint_checks(["L1692", "L1693"], &sql, 0);
-    expect(
-        "save",
-        stored_description(&tx).await.as_deref(),
-        Some("Lovely green t-shirt"),
-    );
+    expect("save", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -177,11 +169,7 @@ async fn persistence__test_update_attribute_uses_query_constraints_config() {
     .await;
     updated.unwrap();
     constraint_checks(["L1720", "L1721"], &sql, 0);
-    expect(
-        "update_attribute",
-        stored_description(&tx).await.as_deref(),
-        Some("Lovely green t-shirt"),
-    );
+    expect("update_attribute", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -198,11 +186,7 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
     .await;
     updated.unwrap();
     constraint_checks(["L1729", "L1730"], &sql, 0);
-    expect(
-        "update of parts",
-        stored_description(&tx).await.as_deref(),
-        Some("Now it's a blue t-shirt"),
-    );
+    expect("update of parts", stored_description(&tx).await.as_deref(), Some("Now it's a blue t-shirt"));
     let found = FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
         .first(&tx)
         .await

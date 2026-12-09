@@ -11,7 +11,7 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, secure_token, Compare, Cond, ConnectOptions, Dialect, FixedClock, Text};
+use loco_orm::{raw, secure_token, Compare, ConnectOptions, Cond, Dialect, FixedClock, Text};
 
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
@@ -192,31 +192,13 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     assert_eq!(shouted, "BB");
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let same = |a: Cond<_>, b: Cond<_>| {
-            assert_eq!(
-                Widget::filter(a).to_sql(d).unwrap(),
-                Widget::filter(b).to_sql(d).unwrap()
-            );
+            assert_eq!(Widget::filter(a).to_sql(d).unwrap(), Widget::filter(b).to_sql(d).unwrap());
         };
-        same(
-            Widget::code.ne(" bb "),
-            Compare::ne(Widget::code, "BB".to_owned()),
-        );
-        same(
-            Widget::code.gt(" bb "),
-            Compare::gt(Widget::code, "BB".to_owned()),
-        );
-        same(
-            Widget::code.ge(" bb "),
-            Compare::ge(Widget::code, "BB".to_owned()),
-        );
-        same(
-            Widget::code.lt(" bb "),
-            Compare::lt(Widget::code, "BB".to_owned()),
-        );
-        same(
-            Widget::code.le(" bb "),
-            Compare::le(Widget::code, "BB".to_owned()),
-        );
+        same(Widget::code.ne(" bb "), Compare::ne(Widget::code, "BB".to_owned()));
+        same(Widget::code.gt(" bb "), Compare::gt(Widget::code, "BB".to_owned()));
+        same(Widget::code.ge(" bb "), Compare::ge(Widget::code, "BB".to_owned()));
+        same(Widget::code.lt(" bb "), Compare::lt(Widget::code, "BB".to_owned()));
+        same(Widget::code.le(" bb "), Compare::le(Widget::code, "BB".to_owned()));
         same(
             Widget::code.between(" aa ", " cc "),
             Compare::between(Widget::code, "AA".to_owned(), "CC".to_owned()),
@@ -225,14 +207,8 @@ async fn guide_record_page(db: &Db) -> Result<()> {
             Widget::code.not_in_list([" aa ", "bb"]),
             Compare::not_in_list(Widget::code, ["AA".to_owned(), "BB".to_owned()]),
         );
-        same(
-            Widget::code.like(" b% "),
-            Text::like(Widget::code, "B%".to_owned()),
-        );
-        same(
-            Widget::code.not_like(" b% "),
-            Text::not_like(Widget::code, "B%".to_owned()),
-        );
+        same(Widget::code.like(" b% "), Text::like(Widget::code, "B%".to_owned()));
+        same(Widget::code.not_like(" b% "), Text::not_like(Widget::code, "B%".to_owned()));
     }
     // A nullable column's blank value compares with NULL: `gt("")` matches no row.
     assert_eq!(Widget::filter(Widget::name.gt("  ")).count(db).await?, 0);

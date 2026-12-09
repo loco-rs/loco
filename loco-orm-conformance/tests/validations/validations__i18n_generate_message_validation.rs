@@ -141,8 +141,11 @@ async fn validations__i18n_generate_message_validation__test_activerecord_attrib
     // `en-US`: the `en-US` catalogue names `en` as its parent, which it asks for the attribute scope
     // before it falls back to its own `errors` namespace. `generate_message(:heading, ..)` is a
     // column of the model here.
-    let en =
-        Messages::new().attribute_message(VaTopic::title, &ErrorKind::Taken, "custom en message");
+    let en = Messages::new().attribute_message(
+        VaTopic::title,
+        &ErrorKind::Taken,
+        "custom en message",
+    );
     let en_us = Messages::new()
         .default_message(&ErrorKind::Taken, "generic en-US fallback")
         .fallback(en);

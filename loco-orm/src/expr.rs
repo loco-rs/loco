@@ -679,16 +679,7 @@ macro_rules! order_tuples {
     };
 }
 
-order_tuples!(
-    (O1, I1),
-    (O2, I2),
-    (O3, I3),
-    (O4, I4),
-    (O5, I5),
-    (O6, I6),
-    (O7, I7),
-    (O8, I8)
-);
+order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {

@@ -187,12 +187,7 @@ async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()
         .has_one(Club::member, Member::new())
         .save(db)
         .await?;
-    let member = Member::query()
-        .order_by(Member::id)
-        .all(db)
-        .await?
-        .pop()
-        .unwrap();
+    let member = Member::query().order_by(Member::id).all(db).await?.pop().unwrap();
     assert_eq!(member.club_id, Some(*saved.id.get()));
     assert_eq!(member.updated_at, Some(stamp("2026-01-01T00:00:00")));
     Ok(())

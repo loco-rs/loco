@@ -469,11 +469,7 @@ impl Callbacks for AuCbPerson {
 
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create {
-            self.clone()
-                .change()
-                .first_name("first name")
-                .update_in_hook(db)
-                .await?;
+            self.clone().change().first_name("first name").update_in_hook(db).await?;
         }
         Ok(())
     }

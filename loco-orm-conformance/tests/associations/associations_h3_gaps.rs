@@ -2,11 +2,11 @@
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::ij;
-use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -55,16 +55,12 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
         .await
         .expect("joins");
     if joins.len() != 1 || joins[0].author_id != Some(author.id) {
-        panic!(
-            "expected one join row for the author, found {} rows",
-            joins.len()
-        );
+        panic!("expected one join row for the author, found {} rows", joins.len());
     }
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_create_bang_should_raise_exception_when_join_record_has_errors(
-) {
+async fn associations__has_many_through_associations__test_create_bang_should_raise_exception_when_join_record_has_errors() {
     // `Category.create!(name:, authors: [Author.first])` with an always-invalid join record:
     // one `Graph` carries the category and its author, the join's own rules fail the save (D209).
     let cx = Cx::new(THROUGH_FIXTURES).await;
@@ -78,8 +74,7 @@ async fn associations__has_many_through_associations__test_create_bang_should_ra
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_save_bang_should_raise_exception_when_join_record_has_errors(
-) {
+async fn associations__has_many_through_associations__test_save_bang_should_raise_exception_when_join_record_has_errors() {
     // `c = Category.new(.., authors: [Author.first]); c.save!`.
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
@@ -90,8 +85,7 @@ async fn associations__has_many_through_associations__test_save_bang_should_rais
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_save_returns_falsy_when_join_record_has_errors(
-) {
+async fn associations__has_many_through_associations__test_save_returns_falsy_when_join_record_has_errors() {
     // `assert_not c.save`: the failed save is `false`.
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
@@ -183,13 +177,7 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new()
-        .shop_id(1)
-        .id(2)
-        .status("paid")
-        .create(&tx)
-        .await
-        .unwrap();
+    let order = CrOrder::new().shop_id(1).id(2).status("paid").create(&tx).await.unwrap();
     let book = order
         .assoc(CrOrder::books)
         .create(CrBook::new().author_id(Id::new(3)).id(4).title("Book"), &tx)
@@ -197,17 +185,9 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
         .unwrap();
     // Another handle writes a different title; loading the collection does not touch `book`'s key.
     let other = CrBook::find((Id::new(3), 4), &tx).await.unwrap();
-    other
-        .change()
-        .title("A different title")
-        .update(&tx)
-        .await
-        .unwrap();
+    other.change().title("A different title").update(&tx).await.unwrap();
     order.related(CrOrder::books).all(&tx).await.unwrap();
-    check(
-        "L95",
-        &vec![i64::from(*book.author_id.get()), i64::from(book.id)],
-    );
+    check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
 }
 
 #[tokio::test]
@@ -232,17 +212,13 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
 ) {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = ShComment::find((969_142_904, 798_232_039), &tx)
-        .await
-        .unwrap();
+    let comment = ShComment::find((969_142_904, 798_232_039), &tx).await.unwrap();
     // `comment.blog_post_by_id = BlogPost.new(blog_id: comment.blog_id, ..); comment.save`: the
     // association names `primary_key: :id`, so the new parent's `id` alone is the foreign key.
     Graph::of(&comment)
         .belongs_to(
             ShComment::blog_post_by_id,
-            ShBlogPost::new()
-                .blog_id(comment.blog_id)
-                .title("Following best practices"),
+            ShBlogPost::new().blog_id(comment.blog_id).title("Following best practices"),
         )
         .save(&tx)
         .await
@@ -253,11 +229,7 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
         .await;
     check("L299", &persisted);
     let comment = comment.reload(&tx).await.unwrap();
-    let parent = comment
-        .related(ShComment::blog_post_by_id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let parent = comment.related(ShComment::blog_post_by_id).first(&tx).await.unwrap();
     check("L300", &parent);
 }
 
@@ -266,25 +238,15 @@ async fn associations__test_append_composite_foreign_key_has_many_association() 
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     // `Sharded::Comment.new(body:).save`: both constraint columns are NULL.
-    let saved = CkComment::new()
-        .body("Great post! :clap:")
-        .create(&tx)
-        .await
-        .unwrap();
+    let saved = CkComment::new().body("Great post! :clap:").create(&tx).await.unwrap();
     let comment = blog_post
         .assoc(CkBlogPost::comments)
         .push(&saved, &tx)
         .await
         .unwrap();
-    let included = blog_post
-        .assoc(CkBlogPost::comments)
-        .contains(&comment, &tx)
-        .await
-        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
     let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
     check_relation_sql("L324", &sql);
     check("L324/1:assert", &rows.map(|r| r.contains(&comment)));
@@ -298,9 +260,7 @@ async fn associations__test_nullify_composite_foreign_key_has_many_association()
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     let (before, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
     check_relation_sql("L333", &sql);
     check("L333/1:refute", &before.unwrap().is_empty());
@@ -325,13 +285,10 @@ async fn associations__test_nullify_composite_foreign_key_has_many_association()
 async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_association() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = ShComment::find((969_142_904, 798_232_039), &tx)
+    let comment = ShComment::find((969_142_904, 798_232_039), &tx).await.unwrap();
+    let another_blog = loco_orm_conformance::schema::s::ShardedBlog::find(Id::new(308_674_288), &tx)
         .await
         .unwrap();
-    let another_blog =
-        loco_orm_conformance::schema::s::ShardedBlog::find(Id::new(308_674_288), &tx)
-            .await
-            .unwrap();
     check("L347", &another_blog.id);
     // `Sharded::BlogPost.new(title:, blog_id:).save`: `id` is generated.
     let blog_post = ShBlogPost::new()
@@ -340,19 +297,9 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
         .create(&tx)
         .await
         .unwrap();
-    comment
-        .assoc(ShComment::blog_post)
-        .set(&blog_post, &tx)
-        .await
-        .unwrap();
-    let comment = ShComment::find((308_674_288, 798_232_039), &tx)
-        .await
-        .unwrap();
-    let found = comment
-        .related(ShComment::blog_post)
-        .first(&tx)
-        .await
-        .unwrap();
+    comment.assoc(ShComment::blog_post).set(&blog_post, &tx).await.unwrap();
+    let comment = ShComment::find((308_674_288, 798_232_039), &tx).await.unwrap();
+    let found = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
     check("L353", &found);
     check("L354", &blog_post.blog_id);
     check("L355", &comment.blog_id);
@@ -365,32 +312,16 @@ async fn associations__test_nullify_composite_foreign_key_belongs_to_association
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
     let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
-    let parent = comment
-        .related(CkComment::blog_post)
-        .first(&tx)
-        .await
-        .unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
     check("L361", &parent);
     // `comment.blog_post = nil; comment.save`
-    let comment = comment
-        .assoc(CkComment::blog_post)
-        .clear(&tx)
-        .await
-        .unwrap();
+    let comment = comment.assoc(CkComment::blog_post).clear(&tx).await.unwrap();
     check("L364", &comment.blog_id);
     check("L365", &comment.blog_post_id);
-    let parent = comment
-        .related(CkComment::blog_post)
-        .first(&tx)
-        .await
-        .unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
     check("L368", &parent);
     let comment = comment.reload(&tx).await.unwrap();
-    let parent = comment
-        .related(CkComment::blog_post)
-        .first(&tx)
-        .await
-        .unwrap();
+    let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
     check("L369", &parent);
 }
 
@@ -409,9 +340,7 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
 async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::find((979_687_674, 885_633_525), &tx)
-        .await
-        .unwrap();
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
     // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
     let agreement = CrOrderAgreement::new()
         .order_id(Some(order.id))
@@ -420,11 +349,7 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .await
         .unwrap();
     let agreement = agreement.reload(&tx).await.unwrap();
-    let found = agreement
-        .related(CrOrderAgreement::order)
-        .first(&tx)
-        .await
-        .unwrap();
+    let found = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
     check("L422", &found);
     check("L423", &agreement.order_id);
     check("L425", &found);
@@ -436,25 +361,16 @@ async fn associations__test_append_composite_foreign_key_has_many_association_wi
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     // `blog_post.comments << Sharded::Comment.new(body:)`: an unsaved record is saved by the append.
     let comment: CkComment = blog_post
         .assoc(CkBlogPost::comments)
         .create(CkComment::new().body("Great post! :clap:"), &tx)
         .await
         .unwrap();
-    let persisted = CkComment::query()
-        .filter(CkComment::id.eq(comment.id))
-        .exists(&tx)
-        .await;
+    let persisted = CkComment::query().filter(CkComment::id.eq(comment.id)).exists(&tx).await;
     check("L435", &persisted);
-    let included = blog_post
-        .assoc(CkBlogPost::comments)
-        .contains(&comment, &tx)
-        .await
-        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::comments).contains(&comment, &tx).await.unwrap();
     let (rows, sql) = capture(blog_post.related(CkBlogPost::comments).all(&tx)).await;
     check_relation_sql("L436", &sql);
     check("L436/1:assert", &rows.map(|r| r.contains(&comment)));
@@ -469,28 +385,20 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association_
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
     let comment = CkComment::find(Id::new(798_232_039), &tx).await.unwrap();
-    let another_blog = loco_orm_conformance::ar::kq::KqBlog::find(308_674_288, &tx)
-        .await
-        .unwrap();
+    let another_blog = loco_orm_conformance::ar::kq::KqBlog::find(308_674_288, &tx).await.unwrap();
     check("L444", &another_blog.id);
     // `comment.blog_post = BlogPost.new(title:, blog_id: another_blog.id); comment.save`: the new parent
     // is saved first and the comment takes both halves of the link.
     Graph::of(&comment)
         .belongs_to(
             CkComment::blog_post,
-            CkBlogPost::new()
-                .title("New post")
-                .blog_id(i32::try_from(another_blog.id).unwrap()),
+            CkBlogPost::new().title("New post").blog_id(i32::try_from(another_blog.id).unwrap()),
         )
         .save(&tx)
         .await
         .unwrap();
     let comment = comment.reload(&tx).await.unwrap();
-    let blog_post = comment
-        .related(CkComment::blog_post)
-        .first(&tx)
-        .await
-        .unwrap();
+    let blog_post = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
     check("L450", &blog_post.is_some());
     check("L451", &blog_post);
     check("L452", &blog_post.as_ref().map(|p| p.blog_id));
@@ -501,34 +409,18 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association_
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
-    let cx = Cx::new(&[
-        "sharded_blogs",
-        "sharded_blog_posts",
-        "sharded_tags",
-        "sharded_blog_posts_tags",
-    ])
-    .await;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     let tag = CkTag::new()
         .blog_id(blog_post.blog_id)
         .name("Ruby on Rails")
         .create(&tx)
         .await
         .unwrap();
-    blog_post
-        .assoc(CkBlogPost::tags)
-        .push(&tag, &tx)
-        .await
-        .unwrap();
+    blog_post.assoc(CkBlogPost::tags).push(&tag, &tx).await.unwrap();
     let blog_post = blog_post.reload(&tx).await.unwrap();
-    let included = blog_post
-        .assoc(CkBlogPost::tags)
-        .contains(&tag, &tx)
-        .await
-        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
     let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
     check_relation_sql("L464", &sql);
     check("L464/1:assert", &rows.map(|r| r.contains(&tag)));
@@ -545,34 +437,17 @@ async fn associations__test_append_composite_has_many_through_association() {
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag, CkTag};
-    let cx = Cx::new(&[
-        "sharded_blogs",
-        "sharded_blog_posts",
-        "sharded_tags",
-        "sharded_blog_posts_tags",
-    ])
-    .await;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     // `blog_post.tags << Sharded::Tag.new(..)`: the unsaved tag is saved by the append.
     let tag = blog_post
         .assoc(CkBlogPost::tags)
-        .create(
-            CkTag::new()
-                .blog_id(blog_post.blog_id)
-                .name("Ruby on Rails"),
-            &tx,
-        )
+        .create(CkTag::new().blog_id(blog_post.blog_id).name("Ruby on Rails"), &tx)
         .await
         .unwrap();
     let blog_post = blog_post.reload(&tx).await.unwrap();
-    let included = blog_post
-        .assoc(CkBlogPost::tags)
-        .contains(&tag, &tx)
-        .await
-        .unwrap();
+    let included = blog_post.assoc(CkBlogPost::tags).contains(&tag, &tx).await.unwrap();
     let (rows, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
     check_relation_sql("L474", &sql);
     check("L474/1:assert", &rows.map(|r| r.contains(&tag)));
@@ -589,26 +464,14 @@ async fn associations__test_append_composite_has_many_through_association_with_a
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkBlogPostTag};
-    let cx = Cx::new(&[
-        "sharded_blogs",
-        "sharded_blog_posts",
-        "sharded_tags",
-        "sharded_blog_posts_tags",
-    ])
-    .await;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
     let tx = cx.tx().await;
-    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx)
-        .await
-        .unwrap();
+    let blog_post = CkBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
     let (before, sql) = capture(blog_post.related(CkBlogPost::tags).all(&tx)).await;
     check_relation_sql("L480", &sql);
     check("L480/1:refute", &before.unwrap().is_empty());
     // `blog_post.tags = []`
-    blog_post
-        .assoc(CkBlogPost::tags)
-        .replace(&[], &tx)
-        .await
-        .unwrap();
+    blog_post.assoc(CkBlogPost::tags).replace(&[], &tx).await.unwrap();
     let after = blog_post.related(CkBlogPost::tags).all(&tx).await;
     check("L484", &relation("Sharded::Tag", &after));
     let blog_post = blog_post.reload(&tx).await.unwrap();
@@ -650,17 +513,8 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
     })
     .await;
     let (books, posts) = loaded.unwrap();
-    let (_, reads) = capture(async {
-        (
-            books[0].author().map(|a| a.id),
-            posts[0].author().map(|a| a.id),
-        )
-    })
-    .await;
-    check(
-        "L904/1:assert_equal",
-        &(sql.statements.len() + reads.statements.len()),
-    );
+    let (_, reads) = capture(async { (books[0].author().map(|a| a.id), posts[0].author().map(|a| a.id)) }).await;
+    check("L904/1:assert_equal", &(sql.statements.len() + reads.statements.len()));
 }
 
 #[tokio::test]
@@ -760,3 +614,4 @@ async fn associations__test_preload_with_some_records_already_loaded() {
     }
     unreachable!("known gap: preload-loaded-rows");
 }
+

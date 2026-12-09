@@ -99,9 +99,7 @@ async fn migration__command_recorder__test_invert_rename_enum_value() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let enum_value = inverse(SYM, |s| {
-        s.rename_enum_value("dog_breed", "retriever", "beagle")
-    });
+    let enum_value = inverse(SYM, |s| s.rename_enum_value("dog_breed", "retriever", "beagle"));
     check("L610", &enum_value);
 }
 
@@ -828,8 +826,7 @@ async fn migration__command_recorder__test_invert_change_column_comment_with_fro
 }
 
 #[tokio::test]
-async fn migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil()
-{
+async fn migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil() {
     if rails_skipped() {
         return;
     }

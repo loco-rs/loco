@@ -47,10 +47,7 @@ impl MigrationFile {
             Some((n, s)) => (n, Some(s)),
             None => (rest, None),
         };
-        let word = |s: &str| {
-            s.bytes()
-                .all(|b| b == b'_' || b.is_ascii_lowercase() || b.is_ascii_digit())
-        };
+        let word = |s: &str| s.bytes().all(|b| b == b'_' || b.is_ascii_lowercase() || b.is_ascii_digit());
         if !word(name) || scope.is_some_and(|s| !word(s)) {
             return None;
         }
@@ -271,10 +268,7 @@ pub fn copy_migrations(
             let marker = if ext == "rb" { "#" } else { "//" };
             let body = with_comment(
                 &source,
-                &format!(
-                    "{marker} This migration comes from {scope} (originally {})\n",
-                    migration.version
-                ),
+                &format!("{marker} This migration comes from {scope} (originally {})\n", migration.version),
                 ext == "rb",
             );
             std::fs::write(&path, body).map_err(|e| io(&path, &e))?;
@@ -308,9 +302,7 @@ fn with_comment(source: &[u8], comment: &str, ruby: bool) -> Vec<u8> {
         let line = &rest[..end];
         let text = String::from_utf8_lossy(line);
         let l = text.trim_start_matches('#').trim_start();
-        if text.starts_with('#')
-            && (l.starts_with("frozen_string_literal:") || l.contains("coding:"))
-        {
+        if text.starts_with('#') && (l.starts_with("frozen_string_literal:") || l.contains("coding:")) {
             magic.extend_from_slice(&rest[..=end]);
             rest = &rest[end + 1..];
         } else {

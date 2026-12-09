@@ -13,10 +13,8 @@ pub struct Item {
     pub kind: String,
 }
 
-const SQLITE_DDL: [&str; 1] = [
-    "CREATE TABLE fpg_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     name TEXT NOT NULL, kind TEXT NOT NULL)",
-];
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE fpg_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     name TEXT NOT NULL, kind TEXT NOT NULL)"];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS fpg_items",
     "CREATE TABLE fpg_items (id bigserial PRIMARY KEY, name text NOT NULL, kind text NOT NULL)",
@@ -25,18 +23,9 @@ const POSTGRES_DDL: [&str; 2] = [
 async fn every_check(db: &Db) -> Result<()> {
     for n in 1..=7 {
         let kind = if n % 2 == 0 { "even" } else { "odd" };
-        Item::new()
-            .name(format!("i{n}"))
-            .kind(kind)
-            .create(db)
-            .await?;
+        Item::new().name(format!("i{n}")).kind(kind).create(db).await?;
     }
-    let names = |page: &Page<Item>| {
-        page.items
-            .iter()
-            .map(|i| i.name.clone())
-            .collect::<Vec<_>>()
-    };
+    let names = |page: &Page<Item>| page.items.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
 
     let second = Item::query().order_by(Item::id).paginate(2, 3, db).await?;
     assert_eq!(names(&second), ["i4", "i5", "i6"]);

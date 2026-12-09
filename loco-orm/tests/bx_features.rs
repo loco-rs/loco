@@ -169,19 +169,13 @@ async fn guide_explain(db: &Db) -> Result<()> {
     let select = r#"SELECT "bx_authors"."id", "bx_authors"."name" FROM "bx_authors" WHERE "bx_authors"."name" = "#;
     match db.dialect() {
         Dialect::Sqlite => {
-            assert_eq!(
-                header,
-                format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#)
-            );
+            assert_eq!(header, format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#));
             let lines: Vec<&str> = plan.lines().collect();
             assert!(!lines.is_empty(), "{text}");
             for line in &lines {
                 let parts: Vec<&str> = line.splitn(4, '|').collect();
                 assert_eq!(parts.len(), 4, "{line}");
-                assert!(
-                    parts[..3].iter().all(|p| p.parse::<i64>().is_ok()),
-                    "{line}"
-                );
+                assert!(parts[..3].iter().all(|p| p.parse::<i64>().is_ok()), "{line}");
                 assert!(parts[3].contains("bx_authors"), "{line}");
             }
             assert!(plan.ends_with('\n'));
@@ -192,21 +186,12 @@ async fn guide_explain(db: &Db) -> Result<()> {
             // header, rule, one or more plan lines, footer
             assert!(lines.len() >= 4, "{text}");
             let body = &lines[2..lines.len() - 1];
-            let widest = body
-                .iter()
-                .map(|l| l.len() - 1)
-                .max()
-                .unwrap()
-                .max("QUERY PLAN".len());
+            let widest = body.iter().map(|l| l.len() - 1).max().unwrap().max("QUERY PLAN".len());
             assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
             let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
             assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
             assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
-            let footer = if body.len() == 1 {
-                "(1 row)".to_owned()
-            } else {
-                format!("({} rows)", body.len())
-            };
+            let footer = if body.len() == 1 { "(1 row)".to_owned() } else { format!("({} rows)", body.len()) };
             assert_eq!(lines[lines.len() - 1], footer, "{text}");
             assert!(plan.ends_with('\n'));
         }
@@ -215,10 +200,7 @@ async fn guide_explain(db: &Db) -> Result<()> {
     // The text Rails' `exec_explain` writes for statements and plans it is given.
     let queries = vec![
         ("foo".to_owned(), Vec::new()),
-        (
-            "bar".to_owned(),
-            vec![ExplainBind::new("wadus", Value::I32(1))],
-        ),
+        ("bar".to_owned(), vec![ExplainBind::new("wadus", Value::I32(1))]),
     ];
     let text = loco_orm::exec_explain(Dialect::Sqlite, &queries, |sql, _| format!("plan {sql}"));
     assert_eq!(
@@ -226,10 +208,7 @@ async fn guide_explain(db: &Db) -> Result<()> {
         "EXPLAIN for: foo\nplan foo\nEXPLAIN for: bar [[\"wadus\", 1]]\nplan bar"
     );
     let text = loco_orm::exec_explain(Dialect::Postgres, &queries, |sql, _| format!("plan {sql}"));
-    assert_eq!(
-        text,
-        "EXPLAIN foo\nplan foo\nEXPLAIN bar [[\"wadus\", 1]]\nplan bar"
-    );
+    assert_eq!(text, "EXPLAIN foo\nplan foo\nEXPLAIN bar [[\"wadus\", 1]]\nplan bar");
     Ok(())
 }
 
@@ -246,11 +225,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         })
         .await?;
     assert_eq!(sizes(&slices), [2, 2, 1]);
-    let flat: Vec<(i32, i32)> = slices
-        .iter()
-        .flatten()
-        .map(|b| (b.author_id, b.id))
-        .collect();
+    let flat: Vec<(i32, i32)> = slices.iter().flatten().map(|b| (b.author_id, b.id)).collect();
     assert_eq!(flat, [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)]);
     for (limit, size, want) in [(2, 3, vec![2]), (3, 2, vec![2, 1]), (4, 2, vec![2, 2])] {
         let mut slices: Vec<Vec<Book>> = Vec::new();

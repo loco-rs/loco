@@ -17,8 +17,7 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
     let tx = cx.tx().await;
     let book = NqOwnedBook::new().create(&tx).await.unwrap();
-    let graph = Graph::create(NqFullAuthor::new().name("DHH"))
-        .has_many(NqFullAuthor::books, Graph::of(&book));
+    let graph = Graph::create(NqFullAuthor::new().name("DHH")).has_many(NqFullAuthor::books, Graph::of(&book));
     tx.transaction(async |sp| {
         graph.save_ref(sp).await?;
         sp.set_rollback_only();
@@ -28,10 +27,6 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     .unwrap();
     graph.save_ref(&tx).await.unwrap();
     let reloaded = book.reload(&tx).await.unwrap();
-    let author = reloaded
-        .related(NqOwnedBook::author)
-        .first(&tx)
-        .await
-        .unwrap();
+    let author = reloaded.related(NqOwnedBook::author).first(&tx).await.unwrap();
     check("L396", &author);
 }

@@ -400,20 +400,11 @@ fn inline_literals_per_dialect() {
         (Dialect::Sqlite, "1", "0"),
         (Dialect::Postgres, "TRUE", "FALSE"),
     ] {
-        let t = Note::query()
-            .select(loco_orm::sql::val(true))
-            .to_sql_inline(dialect)
-            .unwrap();
-        let f = Note::query()
-            .select(loco_orm::sql::val(false))
-            .to_sql_inline(dialect)
-            .unwrap();
+        let t = Note::query().select(loco_orm::sql::val(true)).to_sql_inline(dialect).unwrap();
+        let f = Note::query().select(loco_orm::sql::val(false)).to_sql_inline(dialect).unwrap();
         assert_eq!(t, format!(r#"SELECT {yes} FROM "bm_notes""#));
         assert_eq!(f, format!(r#"SELECT {no} FROM "bm_notes""#));
-        let s = Note::query()
-            .select(loco_orm::sql::val("a\\b'c".to_owned()))
-            .to_sql_inline(dialect)
-            .unwrap();
+        let s = Note::query().select(loco_orm::sql::val("a\\b'c".to_owned())).to_sql_inline(dialect).unwrap();
         assert_eq!(s, r#"SELECT 'a\b''c' FROM "bm_notes""#);
     }
 }

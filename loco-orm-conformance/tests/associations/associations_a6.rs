@@ -4,8 +4,7 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::a2::{Ship, ShipPart};
 use loco_orm_conformance::ar::assoc::a6::{
-    AHuman, AInterest, CategoryPost, FirstAuthor, FirstPost, MComment, PComment, PPost,
-    SpecialCategory,
+    AHuman, AInterest, CategoryPost, FirstAuthor, FirstPost, MComment, PComment, PPost, SpecialCategory,
 };
 use loco_orm_conformance::ar::assoc::f1::{Author, AuthorFavorite, Comment, Person, Post, Reader};
 use loco_orm_conformance::prelude::*;
