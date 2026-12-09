@@ -1162,6 +1162,7 @@ fn find_statement<M: Keyed>(
         reports: Vec::new(),
         skip_cache: false,
         internal: false,
+        label: None,
         asynchronous: false,
     }))
 }

@@ -427,8 +427,9 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_null_fields"
@@ -799,8 +800,9 @@ area = "misc"
 ruby = "test_new_record_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "port"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:port", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
 id = "base__test_previously_new_record_returns_boolean"
@@ -1137,8 +1139,9 @@ area = "misc"
 ruby = "test_dont_clear_sequence_name_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_dont_clear_inheritance_column_when_setting_explicitly"
@@ -1157,8 +1160,9 @@ area = "misc"
 ruby = "test_set_table_name_symbol_converted_to_string"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_quoted_table_name_after_set_table_name"
@@ -1167,8 +1171,9 @@ area = "misc"
 ruby = "test_quoted_table_name_after_set_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_set_table_name_with_inheritance"
@@ -1177,8 +1182,9 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_sequence_name_with_abstract_class"
@@ -1187,8 +1193,9 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_sequence_name_for_cpk_model"
@@ -1197,8 +1204,9 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R10)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)"]
 
 [[test]]
 id = "base__test_count_with_join"
@@ -1317,8 +1325,9 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(table-name-config)"
-decision = "D255"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
 id = "base__test_find_on_abstract_base_class_doesnt_use_type_condition"

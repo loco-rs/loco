@@ -13,9 +13,11 @@
 //! under an alias (D190); the target keeps its own name, so a typed filter names the target and
 //! not an intermediate table. Conditions on an intermediate table of a chain
 //! (`misc_post_first_blue_tags_2`) are `association-scope`; the STI rows over `comments.type`
-//! are `relation-unloaded-sql`; a through over a string key (`organizations.name`, with
+//! (D393) join link by link, so the filter on `comments.type` is typed; a through over a string key (`organizations.name`, with
 //! `as: :writer`) is `relation-primary-key`.
 use crate::common::{gap, relation};
+use loco_orm_conformance::ar::assoc::ah::*;
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
@@ -58,6 +60,8 @@ const FIXTURES: &[&str] = &[
 ];
 
 const DAVID: i64 = 1;
+/// `posts(:sti_comments)`.
+const STI_COMMENTS: i64 = 4;
 const BOB: i64 = 3;
 const GROUCHO: i64 = 1;
 const GENERAL_TAG: i64 = 1;
@@ -941,24 +945,73 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
     check("L658", &from_find);
 }
 
-/// Rails also records the unloaded relation SQL of `assert_empty scope.where(..)` (GAPS-PP `relation-unloaded-sql`).
+/// `Post.joins(:special_comments_ratings).where(id: ..)` is joined link by link
+/// (`join(Post::special_comments).join(SpecialComment::ratings)`): a through relation's join brings
+/// only its target into the scope, so the `comments.type` condition is written over the joined link.
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection(
 ) {
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = AhPost::find(Id::new(STI_COMMENTS), &tx).await.unwrap();
+    let ratings = post
+        .related(AhPost::special_comments_ratings)
+        .order_by(AhRating::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L475", &ratings);
+    // Ensure STI is respected in the join: each `assert_empty` / `assert_not_empty` records the
+    // relation's SQL.
+    for (key, kind) in [
+        ("L479", StiAhCommentKind::Comment),
+        ("L480", StiAhCommentKind::SpecialComment),
+        ("L481", StiAhCommentKind::SubSpecialComment),
+    ] {
+        let scope = AhPost::query()
+            .join(AhPost::special_comments)
+            .join(AhSpecialComment::ratings)
+            .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
+            .filter(AhSpecialComment::type_.eq(kind));
+        let (rows, sql) = capture(scope.all(&tx)).await;
+        check_relation_sql(key, &sql);
+        // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the STI join returned the wrong rows");
+        }
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
-/// As above, over a nested through.
+/// As above, over a nested through (`special_comments_ratings_taggings`).
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection(
 ) {
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = AhPost::find(Id::new(STI_COMMENTS), &tx).await.unwrap();
+    let taggings = post
+        .related(AhPost::special_comments_ratings_taggings)
+        .order_by(AhTagging::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L486", &relation("Tagging", &loaded(&taggings)));
+    for (key, kind) in [
+        ("L489", StiAhCommentKind::Comment),
+        ("L490", StiAhCommentKind::SpecialComment),
+    ] {
+        let scope = AhPost::query()
+            .join(AhPost::special_comments)
+            .join(AhSpecialComment::ratings)
+            .join(AhRating::taggings)
+            .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
+            .filter(AhSpecialComment::type_.eq(kind));
+        let (rows, sql) = capture(scope.all(&tx)).await;
+        check_relation_sql(key, &sql);
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the STI join returned the wrong rows");
+        }
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// `misc_post_first_blue_tags_2`: the through relation own scope filters `posts.title`, a table of an intermediate link (GAPS-PP `association-scope-link`).

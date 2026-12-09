@@ -55,9 +55,9 @@ area = "querying"
 ruby = "test_statement_cache_with_in_clause"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
+status = "na(R17)"
+decision = "D406"
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry", "was:port", "spec:type-guaranteed:every-value-is-a-bind"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_sql_string_literal"
@@ -66,9 +66,9 @@ area = "querying"
 ruby = "test_statement_cache_with_sql_string_literal"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
+status = "na(R03)"
+decision = "D406"
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry", "was:port"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds"
@@ -77,7 +77,9 @@ area = "querying"
 ruby = "test_too_many_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D406"
+tags = ["was:port", "spec:type-guaranteed:i64-key"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds_with_query_cache"

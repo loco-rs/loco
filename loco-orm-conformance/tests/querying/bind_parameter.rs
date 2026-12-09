@@ -18,7 +18,6 @@ use std::sync::{Arc, Mutex};
 use loco_orm::Value;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::{Author, Topic};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value as Json};
 
@@ -86,22 +85,6 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
 }
 
 // ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
-
-/// A gap on both dialects.
-fn hy_gap(slug: &str) -> bool {
-    Dialect::ALL.iter().any(|d| known_gap(*d, slug))
-}
-
-#[tokio::test]
-async fn bind_parameter__test_too_many_binds() {
-    // `Topic.where(id: (1 .. bind_params_length).to_a << 2**63)`: the list ends in `2**63`, which
-    // is past `i64`, so no `Id<Topic>` can hold it (a typed key is an `i64`). The long-list half
-    // is ported in `..._with_query_cache` (D262).
-    if hy_gap("in-list-bind-limit") {
-        return;
-    }
-    unreachable!("known gap: in-list-bind-limit");
-}
 
 #[tokio::test]
 async fn bind_parameter__test_too_many_binds_with_query_cache() {
