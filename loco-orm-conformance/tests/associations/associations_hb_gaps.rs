@@ -101,11 +101,27 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
 
 #[tokio::test]
 async fn associations__extension__test_extension_with_scopes() {
-    // Rails L36: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    use loco_orm_conformance::ar::assoc::hb::{CommentsQueryExtension, ExtPost};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["projects", "developers", "developers_projects", "comments", "posts"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    let offset_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .offset(1)
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L37", &offset_newest);
+    let scoped_newest = welcome
+        .assoc(ExtPost::comments)
+        .query()
+        .not_again()
+        .find_most_recent(&tx)
+        .await
+        .unwrap();
+    check("L38", &scoped_newest);
 }
 
 #[tokio::test]
