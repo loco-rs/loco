@@ -2224,7 +2224,8 @@ fn term_key(term: &[Tok]) -> Vec<Tok> {
 }
 
 /// `toks` without the parentheses of each group that is only `AND` terms: one that follows
-/// `ON`, `WHERE`, `AND` or `(` and holds no `OR` at its own depth. Any other group stays.
+/// `ON`, `WHERE` or `AND`, does not open a subquery (`SELECT`), and holds no `OR` at its own
+/// depth. Any other group stays.
 fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
     let is = |t: &Tok, w: &str| matches!(t, Tok::Word(x) if x == w);
     let mut drop = vec![false; toks.len()];
@@ -2232,7 +2233,9 @@ fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
     for (i, t) in toks.iter().enumerate() {
         match t {
             Tok::Op(o) if o == "(" => {
-                let after = i > 0 && (is(&toks[i - 1], "ON") || is(&toks[i - 1], "WHERE") || is(&toks[i - 1], "AND"));
+                let after = i > 0
+                    && (is(&toks[i - 1], "ON") || is(&toks[i - 1], "WHERE") || is(&toks[i - 1], "AND"))
+                    && !toks.get(i + 1).is_some_and(|n| is(n, "SELECT"));
                 open.push((i, after, false));
             }
             Tok::Op(o) if o == ")" => {
