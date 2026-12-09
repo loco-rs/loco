@@ -391,6 +391,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// The transaction or savepoint statements run in, for writes that must hold records
+    /// of other types behind one erased handle (a hook's `Pending` children, D416).
+    #[doc(hidden)]
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        None
+    }
     /// Whether a parent touch is queued for the end of the transaction (Rails `touch_later`):
     /// inside a savepoint block, and in a transaction that is not a harness's fixture
     /// transaction (which never commits, so a queued touch would never be sent).
@@ -2454,8 +2460,21 @@ impl Transaction<'_> {
     }
 }
 
+/// The two kinds of open transaction an [`Executor`] can stand on.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum TxRef<'a> {
+    /// A transaction.
+    Tx(&'a Transaction<'a>),
+    /// A savepoint inside one.
+    Savepoint(&'a Savepoint<'a>),
+}
+
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        Some(TxRef::Tx(self))
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -2774,6 +2793,9 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        Some(TxRef::Savepoint(self))
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }

@@ -671,7 +671,7 @@ ruby = "test_parent_should_save_children_record_with_foreign_key_validation_set_
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D416"
 tags = ["was:na(R18)"]
 
 [[test]]

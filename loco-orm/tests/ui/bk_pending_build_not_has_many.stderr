@@ -1,0 +1,22 @@
+error[E0271]: type mismatch resolving `<profile as Relation>::Card == Many`
+  --> tests/ui/bk_pending_build_not_has_many.rs:20:27
+   |
+20 |             pending.build(Owner::profile, Profile::new());
+   |                     ----- ^^^^^^^^^^^^^^ type mismatch resolving `<profile as Relation>::Card == Many`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+note: expected this to be `loco_orm::load::Many`
+  --> tests/ui/bk_pending_build_not_has_many.rs:5:1
+   |
+ 5 | #[model(table = "bk_owners", callbacks)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `loco_orm::Pending::<M>::build`
+  --> src/write/callbacks.rs
+   |
+   |     pub fn build<R, G, I>(&mut self, _relation: R, child: G)
+   |            ----- required by a bound in this associated function
+   |     where
+   |         R: Owns<Source = M, Card = Many>,
+   |                             ^^^^^^^^^^^ required by this bound in `Pending::<M>::build`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
