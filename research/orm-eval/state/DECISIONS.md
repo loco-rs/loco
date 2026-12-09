@@ -1556,3 +1556,7 @@ Oracle re-record findings (has_one L905 fixture arithmetic, three migration__ind
 ## D428
 
 Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.
+
+## D437
+
+GAPS-PP L34 `no-touch` (with `returning-keys`, `schema-qualified-table`) was stale: `.no_touch()` is a macro-generated changeset method honoured by `update` / `update_all` (ported in `tests/persistence/p3b.rs`), `NoTouch` is the class-level guard (D219), and D103 had already closed all three. The row is deleted; no code. See `research/orm-eval/state/decisions/D437.md`.
