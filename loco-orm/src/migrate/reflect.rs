@@ -462,7 +462,8 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(out)
     }
 
-    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).
+    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
+    /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -472,6 +473,14 @@ impl<E: Executor> SchemaReader<'_, E> {
             .iter()
             .map(|r| st(r, 0))
             .collect()
+    }
+
+    /// Whether the extension is installed (Rails `extension_enabled?`). `schema.name` also
+    /// names the schema it lives in; a bare name matches an extension in any schema.
+    pub async fn extension_enabled(&self, name: &str) -> Result<bool> {
+        Ok(self.extensions().await?.iter().any(|e| {
+            e == name || (!name.contains('.') && e.rsplit_once('.').is_some_and(|(_, x)| x == name))
+        }))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {

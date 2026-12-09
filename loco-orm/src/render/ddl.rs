@@ -1095,11 +1095,21 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
         DdlOp::EnableExtension { name } if pg => {
-            vec![format!("CREATE EXTENSION IF NOT EXISTS {}", quote(name))]
+            // `schema.name` installs the extension into that schema (Rails `enable_extension
+            // "other_schema.hstore"`).
+            vec![match name.split_once('.') {
+                Some((schema, ext)) => format!(
+                    "CREATE EXTENSION IF NOT EXISTS {} SCHEMA {}",
+                    quote(ext),
+                    quote(schema)
+                ),
+                None => format!("CREATE EXTENSION IF NOT EXISTS {}", quote(name)),
+            }]
         }
+        // An extension is unique per database, so a `schema.name` drops by its name.
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
-            quote(name),
+            quote(name.rsplit_once('.').map_or(name.as_str(), |(_, ext)| ext)),
             if *cascade { " CASCADE" } else { "" }
         )],
         DdlOp::CreateSchema { name } if pg => vec![format!("CREATE SCHEMA {}", quote(name))],

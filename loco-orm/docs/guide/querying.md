@@ -7430,3 +7430,15 @@ if let Err(Error::SerializationFailure) = inner { /* parent transaction is still
 ```
 
 SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
+
+## PostgreSQL extensions (SA, D953)
+
+In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
+
+```rust,ignore
+let schema = db.schema();
+schema.extension_enabled("hstore").await?;      // true / false
+schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
+```
+
+`extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.

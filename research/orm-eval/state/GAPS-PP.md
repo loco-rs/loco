@@ -721,3 +721,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+| pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |

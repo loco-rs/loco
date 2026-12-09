@@ -117,7 +117,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             concat!(pg_columns!(), " AND a.attname = $2::text ORDER BY c.relname, a.attnum")
         }
         Reflect::Extensions => {
-            "SELECT extname::text FROM pg_extension WHERE extname <> 'plpgsql' ORDER BY extname"
+            "SELECT CASE WHEN n.nspname = current_schema() THEN e.extname::text \
+                         ELSE n.nspname::text || '.' || e.extname::text END \
+             FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace \
+             WHERE e.extname <> 'plpgsql' ORDER BY e.extname, n.nspname"
         }
         Reflect::Enums => {
             "SELECT t.typname::text, \
