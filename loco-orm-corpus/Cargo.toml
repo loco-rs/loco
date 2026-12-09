@@ -10,6 +10,10 @@ name = "ledger"
 path = "apps/ledger/src/main.rs"
 
 [[bin]]
+name = "analytics"
+path = "apps/analytics/src/main.rs"
+
+[[bin]]
 name = "jobs"
 path = "apps/jobs/src/main.rs"
 
@@ -20,6 +24,18 @@ path = "apps/cms/src/main.rs"
 [[bin]]
 name = "saas"
 path = "apps/saas/src/main.rs"
+
+[[bin]]
+name = "commerce"
+path = "apps/commerce/src/main.rs"
+
+[[bin]]
+name = "messaging"
+path = "apps/messaging/src/main.rs"
+
+[[bin]]
+name = "booking"
+path = "apps/booking/src/main.rs"
 
 [dependencies]
 sha2 = "0.10"
@@ -33,3 +49,7 @@ serde_json = "1.0.154"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
 chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "legacy"
+path = "apps/legacy/src/main.rs"

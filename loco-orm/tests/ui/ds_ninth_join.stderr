@@ -17,14 +17,34 @@ help: the trait `loco_orm::scope::Within<loco_orm::scope::ScopeFull, _>` is not 
 ...
 13 |   table!(T1 = "t1", T2 = "t2", T3 = "t3", T4 = "t4", T5 = "t5", T6 = "t6", T7 = "t7", T8 = "t8", T9 = "t9");
    |   --------------------------------------------------------------------------------------------------------- in this macro invocation
-help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+help: the following other types implement trait `loco_orm::scope::Within<S, I>`
   --> src/scope.rs
    |
    | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
    | | where
    | |     X: Within<S, I>,
    | |     Y: Within<S, J>,
-   | |____________________^
+   | |____________________^ `(X, Y)` implements `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>`
+...
+   | / impl<S, X, I> Within<S, One<I>> for (X,)
+   | | where
+   | |     X: Within<S, I>,
+   | |____________________^ `(X,)` implements `loco_orm::scope::Within<S, loco_orm::scope::One<I>>`
+...
+   | / impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |     Z: Within<S, K>,
+   | |____________________^ `(X, Y, Z)` implements `loco_orm::scope::Within<S, loco_orm::scope::Three<I, J, K>>`
+...
+   | / impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |     Z: Within<S, K>,
+   | |     V: Within<S, L>,
+   | |____________________^ `(X, Y, Z, V)` implements `loco_orm::scope::Within<S, loco_orm::scope::Four<I, J, K, L>>`
    = note: required for `(T9, T8)` to implement `loco_orm::scope::Within<loco_orm::scope::ScopeFull, loco_orm::scope::Both<_, _>>`
 note: required by a bound in `Query::<M, S, L>::join_on`
   --> src/query.rs
@@ -55,14 +75,34 @@ help: the trait `loco_orm::scope::Within<loco_orm::scope::ScopeFull, _>` is not 
 ...
 13 |   table!(T1 = "t1", T2 = "t2", T3 = "t3", T4 = "t4", T5 = "t5", T6 = "t6", T7 = "t7", T8 = "t8", T9 = "t9");
    |   --------------------------------------------------------------------------------------------------------- in this macro invocation
-help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+help: the following other types implement trait `loco_orm::scope::Within<S, I>`
   --> src/scope.rs
    |
    | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
    | | where
    | |     X: Within<S, I>,
    | |     Y: Within<S, J>,
-   | |____________________^
+   | |____________________^ `(X, Y)` implements `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>`
+...
+   | / impl<S, X, I> Within<S, One<I>> for (X,)
+   | | where
+   | |     X: Within<S, I>,
+   | |____________________^ `(X,)` implements `loco_orm::scope::Within<S, loco_orm::scope::One<I>>`
+...
+   | / impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |     Z: Within<S, K>,
+   | |____________________^ `(X, Y, Z)` implements `loco_orm::scope::Within<S, loco_orm::scope::Three<I, J, K>>`
+...
+   | / impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |     Z: Within<S, K>,
+   | |     V: Within<S, L>,
+   | |____________________^ `(X, Y, Z, V)` implements `loco_orm::scope::Within<S, loco_orm::scope::Four<I, J, K, L>>`
    = note: required for `(T9, T8)` to implement `loco_orm::scope::Within<loco_orm::scope::ScopeFull, loco_orm::scope::Both<_, _>>`
 note: required by a bound in `Query::<M, S, L>::join_on`
   --> src/query.rs

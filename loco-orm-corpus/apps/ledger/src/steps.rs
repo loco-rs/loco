@@ -9,6 +9,7 @@ use loco_orm::prelude::*;
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
 
+use crate::posting::{self, PostError};
 use crate::schema::{Account, BalanceSnapshot, Book, Entry, ExchangeRate, Hold, Journal, Period};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -29,6 +30,10 @@ pub const ALL: &[(&str, Step)] = &[
     ("G13", |db| Box::pin(g13(db))),
     ("G14", |db| Box::pin(g14(db))),
     ("G15", |db| Box::pin(g15(db))),
+    ("G16", |db| Box::pin(g16(db))),
+    ("G17", |db| Box::pin(g17(db))),
+    ("G18", |db| Box::pin(g18(db))),
+    ("G19", |db| Box::pin(g19(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -353,6 +358,7 @@ async fn g10(db: &Db) -> Value {
         .group_by(Journal::id)
         .select((Journal::id, total()))
         .order_by((total().desc(), Journal::id))
+        .limit(10)
         .all(db)
         .await
         .unwrap();
@@ -491,4 +497,94 @@ async fn g15(db: &Db) -> Value {
         .await
         .unwrap();
     Value::Array(hs.iter().map(|h| json!({"reference": h.reference, "amount": dec(h.amount, 4), "expires_at": ts(h.expires_at)})).collect())
+}
+
+fn d(s: &str) -> Decimal {
+    s.parse().unwrap()
+}
+
+/// One posting in its own transaction; a validation error rolls it back and becomes the
+/// step's `{"error": ..}` value.
+async fn post_tx(
+    db: &Db,
+    book: i64,
+    ext_ref: Option<&str>,
+    date: &str,
+    legs: &[(&str, Decimal)],
+) -> Result<posting::Posted, PostError> {
+    db.transaction(async |tx| posting::post(tx, book, ext_ref, day(date), "step", legs, None).await)
+        .await
+}
+
+fn post_error(e: PostError) -> Value {
+    match e {
+        PostError::Validation(r) => json!({"error": format!("validation:{r}")}),
+        PostError::Db(e) if e.is_unique_violation() => json!({"error": "unique_violation"}),
+        PostError::Db(e) => panic!("{e}"),
+    }
+}
+
+async fn balances(db: &Db, book: i64, codes: &[&str], counts: bool) -> Value {
+    let by_code: BTreeMap<String, Account> = accounts(db, book)
+        .await
+        .into_values()
+        .map(|a| (a.code.clone(), a))
+        .collect();
+    Value::Array(
+        codes
+            .iter()
+            .map(|c| {
+                let a = &by_code[*c];
+                if counts {
+                    json!({"code": c, "balance": dec(a.balance, 4), "entries_count": a.entries_count})
+                } else {
+                    json!({"code": c, "balance": dec(a.balance, 4)})
+                }
+            })
+            .collect(),
+    )
+}
+
+/// G16 post_simple.
+async fn g16(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("125.5000")), ("4000", d("-125.5000"))];
+    match post_tx(db, book, Some("step-g16"), "2026-03-01", &legs).await {
+        Ok(p) => {
+            let j = Journal::find(p.journal_id, db).await.unwrap();
+            json!({"status": j.status, "posted_at": ts(j.posted_at.unwrap()),
+                   "balances": balances(db, book, &["1000", "4000"], true).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G17 post_unbalanced.
+async fn g17(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("100.00")), ("4000", d("-99.99"))];
+    match post_tx(db, book, Some("step-g17"), "2026-03-01", &legs).await {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G18 post_into_closed_period.
+async fn g18(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("10.00")), ("4000", d("-10.00"))];
+    match post_tx(db, book, Some("step-g18"), "2025-12-15", &legs).await {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G19 post_idempotent_existing_ref.
+async fn g19(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("7.00")), ("4000", d("-7.00"))];
+    match post_tx(db, book, Some("anchor-j-1"), "2026-03-01", &legs).await {
+        Ok(p) => json!({"created": p.created, "journal_id": p.journal_id}),
+        Err(e) => post_error(e),
+    }
 }

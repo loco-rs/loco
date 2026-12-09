@@ -85,6 +85,13 @@ def main():
         if dl.get(t) != da.get(t):
             bad += 1
             print(f"DIFF table {t}")
+            a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
+            for i in range(max(len(a_rows), len(b_rows))):
+                x = a_rows[i] if i < len(a_rows) else None
+                y = b_rows[i] if i < len(b_rows) else None
+                if x != y:
+                    print(f"  row {i}\n  loco: {x}\n  ar:   {y}")
+                    break
     if rc1 or rc2:
         print(f"exit codes loco={rc1} ar={rc2}\n{e1}\n{e2}", file=sys.stderr)
         bad += 1
