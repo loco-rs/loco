@@ -164,9 +164,9 @@ async fn relation__load_async__test_load_async_from_transaction() {
 async fn relation__load_async__test_eager_loading_query() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `eager_load(:comments)` is `with(Post::comments)` here (D68.11): the comments come in
-    // the same read, so reading them afterwards sends nothing.
-    let mut posts = by_author().with(Post::comments).load_async(&tx);
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
     check("L248", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
     let loaded = rows
@@ -342,11 +342,27 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
 
 #[tokio::test]
 async fn relation__load_async__test_eager_loading_query_2() {
-    if known_gap(OracleDialect::Sqlite, "eager-load-join")
-        || known_gap(OracleDialect::Postgres, "eager-load-join")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author().eager_load(Post::comments).load_now(&tx).await.unwrap();
+    check("L385", &!posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
+    check("L387", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L388", &sql.statements.len());
+    // L392/L393 read the `sql.active_record` subscriber's `status[:async]`, which Rails records
+    // as nil here (no event of that name fires): no value of ours.
 }
 
 #[tokio::test]
@@ -469,9 +485,9 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
 async fn relation__load_async__test_eager_loading_query_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `eager_load(:comments)` is `with(Post::comments)` here (D68.11): the comments come in
-    // the same read, so reading them afterwards sends nothing.
-    let mut posts = by_author().with(Post::comments).load_async(&tx);
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
     check("L529", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
     let loaded = rows

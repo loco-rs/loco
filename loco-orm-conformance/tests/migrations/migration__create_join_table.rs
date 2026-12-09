@@ -184,9 +184,6 @@ async fn migration__create_join_table__test_create_join_table_with_column_option
 async fn migration__create_join_table__test_create_join_table_respects_reference_key_type() {
     // On SQLite loco-orm declares a `bigint` key `bigint`; Rails declares `integer`
     // (both are SQLite's 64-bit INTEGER). The three columns do share one type.
-    if known_gap(Dialect::Sqlite, "sqlite-bigint-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     // `t.references :video` adds no foreign key in Rails.
     m.apply(|s| {

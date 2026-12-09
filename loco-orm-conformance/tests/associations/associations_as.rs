@@ -103,8 +103,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
 
 #[tokio::test]
 async fn associations__test_preload_does_not_group_same_class_different_scope() {
-    // `Preloader.new(records: [post, postesque], ..)` preloads two record classes at once and
-    // counts 2 statements (3 with the nested address): `Query::preload` takes one model's rows.
+    // Not the `Query::with` planner (D422): `Preloader::on(..).also(..)` already takes two record classes. The row needs `author_with_the_letter_a` (a `belongs_to` with a raw-SQL scope), `author_with_address` (a scope with a nested preload) and `Postesque.author_id`, a string key to an integer target (a typed relation has no key type for it, EP block 2); no count is compared until they exist.
     if gap("preload-grouped-statements") {
         return;
     }

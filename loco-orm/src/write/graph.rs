@@ -701,6 +701,19 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids.__count(R::NAME)
     }
 
+    /// Whether the graph changes the link of a `belongs_to` (Rails `parent_changed?`), read before
+    /// the save: the owner's foreign-key changes, or a new parent attached with
+    /// [`belongs_to`](Self::belongs_to) that the save will insert first (D434).
+    #[must_use]
+    pub fn association_changed<R: Relation<Source = M>>(&self, relation: R) -> bool {
+        if let Root::Existing(changes) = &self.root {
+            if changes.association_changed(relation) {
+                return true;
+            }
+        }
+        self.kids.__link_pending(R::NAME)
+    }
+
     /// `validates_presence_of :relation` over what is attached: a record marked for destruction
     /// does not count (Rails' `PresenceValidator` skips them), so only marked ones is `Blank`
     /// under the relation (D264).
@@ -1078,6 +1091,11 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
+    #[doc(hidden)]
+    fn __link_pending(&self, _name: &str) -> bool {
+        false
+    }
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
@@ -1229,6 +1247,10 @@ where
         self.0.__count(name) + self.1.__count(name)
     }
 
+    fn __link_pending(&self, name: &str) -> bool {
+        self.0.__link_pending(name) || self.1.__link_pending(name)
+    }
+
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
         self.1.__targets(name, out);
         self.0.__targets(name, out);
@@ -1281,6 +1303,11 @@ pub trait Kid<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __count(&self, _name: &str) -> usize {
         0
+    }
+    /// See [`Kids::__link_pending`].
+    #[doc(hidden)]
+    fn __link_pending(&self, _name: &str) -> bool {
+        false
     }
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
@@ -1586,6 +1613,14 @@ where
 {
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && name == R::NAME)
+    }
+
+    fn __link_pending(&self, name: &str) -> bool {
+        name == R::NAME
+            && self
+                .parent
+                .as_ref()
+                .is_some_and(|p| !p.__marked() && p.__stored().is_none() && p.__key().is_none())
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {

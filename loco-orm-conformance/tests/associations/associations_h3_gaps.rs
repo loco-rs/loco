@@ -8,6 +8,7 @@ use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
 use loco_orm_conformance::ar::ij;
+use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -470,7 +471,7 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
+    // Rails L930: the loaded record is the MIDDLE level of a through chain (`Member.organization`, then `organization_member_details_2` through it). D431's `Row::Loaded` skips a loaded ROOT row only; a loaded middle level has no entry point, and `t1::Member` declares neither through relation
     if gap("preload-loaded-rows") {
         return;
     }
@@ -516,20 +517,51 @@ async fn associations__test_some_already_loaded_associations() {
 /// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope_at_second_level() {
-    // `Query::with` loads sibling includes one after another (five statements here); one plan over them regressed eight through/instance-scoped preload rows (D393)
-    if gap("preload-grouped-levels") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-levels");
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Author.where(name: "David").includes(thinking_posts: :comments, welcome_posts: :comments).first`:
+    // authors, the two filtered posts reads, and one comments read for both second levels.
+    let (author, sql) = capture(
+        IjAuthor::query()
+            .filter(IjAuthor::name.eq("David"))
+            .with(IjAuthor::thinking_posts.with(IjPost::comments))
+            .with(IjAuthor::welcome_posts.with(IjPost::comments))
+            .order_by(IjAuthor::id)
+            .first(&tx),
+    )
+    .await;
+    check("L1110", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let (_, reads) = capture(async {
+        author.thinking_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+            + author.welcome_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+    })
+    .await;
+    check("L1117", &reads.statements.len());
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_sql_at_second_level() {
-    // As above with `comments_with_extending` at the second include: the same sibling-include grouping
-    if gap("preload-grouped-levels") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-levels");
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // As above with `comments_with_extending` at the second include: the same statement.
+    let (author, sql) = capture(
+        IjAuthor::query()
+            .filter(IjAuthor::name.eq("David"))
+            .with(IjAuthor::thinking_posts.with(IjPost::comments))
+            .with(IjAuthor::welcome_posts.with(IjPost::comments_with_extending))
+            .order_by(IjAuthor::id)
+            .first(&tx),
+    )
+    .await;
+    check("L1131", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let (_, reads) = capture(async {
+        author.thinking_posts().iter().map(|p| p.comments().len()).sum::<usize>()
+            + author.welcome_posts().iter().map(|p| p.comments_with_extending().len()).sum::<usize>()
+    })
+    .await;
+    check("L1138", &reads.statements.len());
 }
 
 #[tokio::test]
@@ -542,6 +574,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_separate_levels() {
+    // Rails L1168: 3 statements; the `posts` read for authors 2 and 3 is one `IN (2, 3)` statement shared by two different levels of the preload tree. `Preloader::also` groups only the first level, so a port would count more.
     if gap("instrumentation") {
         return;
     }
@@ -549,11 +582,29 @@ async fn associations__test_preload_can_group_separate_levels() {
 }
 #[tokio::test]
 async fn associations__test_preload_with_some_records_already_loaded() {
-    // Rails L1333: Rails skips an association that is loaded already and passes no pool; a loaded
-    // row here is another type (`post::With<..>`), which `Preloader::on` does not take
-    if gap("preload-loaded-rows") {
-        return;
-    }
-    unreachable!("known gap: preload-loaded-rows");
+    // Rails L1333: `bob_post` carries its author, `mary_post` does not; the preloader reads one
+    // author (Mary) for the pair, and neither accessor reads again. `Row::Loaded` is the row that
+    // carries it (the type a preloader returns); `Row::Plain` is the other.
+    use loco_orm::Row;
+    use loco_orm_conformance::fixtures::posts;
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let bob_post = IjPost::find(posts::MISC_BY_BOB, &tx).await.unwrap();
+    let mary_post = IjPost::find(posts::MISC_BY_MARY, &tx).await.unwrap();
+    let bob_row = Preloader::on(vec![bob_post]).with(IjPost::author).run(&tx).await.unwrap().remove(0);
+    check("L1339", &bob_row.author().is_some());
+    let (loaded, sql) = capture(async {
+        Preloader::spec(IjPost::author)
+            .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
+            .run(&tx)
+            .await
+    })
+    .await;
+    let rows = loaded.unwrap();
+    check("L1342/1:assert_equal", &sql.statements.len());
+    let (read, reads) = capture(async { (rows[0].author().cloned(), rows[1].author().cloned()) }).await;
+    check("L1346/0:assert_same", &read.0);
+    check("L1346/2:assert_equal", &read.1);
+    check("L1346/5:assert_equal", &reads.statements.len());
 }
 

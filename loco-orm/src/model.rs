@@ -526,6 +526,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __loaded<L: LoadSet<Self>>(model: Self, values: L::Values) -> Self::Loaded<L>;
 
+    /// The record and the loaded values of a loaded row (`__loaded` undone).
+    #[doc(hidden)]
+    fn __unloaded<L: LoadSet<Self>>(loaded: Self::Loaded<L>) -> (Self, L::Values);
+
     /// Read a record from the columns starting at `start`.
     #[doc(hidden)]
     fn __from_row(row: &Row, start: usize) -> Result<Self>;

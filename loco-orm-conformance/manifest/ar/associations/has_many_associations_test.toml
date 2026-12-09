@@ -3147,7 +3147,7 @@ ruby = "test_destroy_does_not_raise_when_association_errors_on_destroy"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D407"
 tags = ["spec-gap:12.9", "h3:was:deferred(destroy-returns-false)"]
 
 [[test]]
