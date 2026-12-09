@@ -8,6 +8,7 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
+use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhMember, AhStrComment, AhStrCommentRaw};
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
@@ -930,19 +931,64 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
-    if gap("morph-string-key") {
-        return;
-    }
-    unreachable!("known gap: morph-string-key");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query().filter(Author::name.eq("David")).first(&tx).await.unwrap().unwrap();
+    let groucho = AhMember::query().filter(AhMember::name.eq("Groucho Marx")).first(&tx).await.unwrap().unwrap();
+    let comment = AhStrComment::query().order_by(AhStrComment::id).first(&tx).await.unwrap().unwrap();
+    let comment = comment
+        .change()
+        .author(david.id)
+        .resource(groucho.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let raw = AhStrCommentRaw::find(Id::new(*comment.id.get()), &tx).await.unwrap();
+    check("L1100", &david.id.get());
+    check("L1101", &raw.author_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::author)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1102", &loaded.author());
+    check("L1104", &groucho.id.get());
+    check("L1105", &raw.resource_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::resource)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1106", &loaded.resource());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
-    // Rails L1173: `essays.writer_id` holds the author name (`belongs_to :writer, primary_key: :name, polymorphic: true`); a morph key is the target's `Keyed::Key`
-    if gap("morph-primary-key") {
-        return;
-    }
-    unreachable!("known gap: morph-primary-key");
+    use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
+    use loco_orm_conformance::ar::assoc::Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Essay.new` has no writer (L1175, L1176); an essay that names one and is then given `nil`
+    // names none again (L1182, L1183). Rails does both on the unsaved record; here the rows are
+    // saved so the two stored columns can be read.
+    let blank = AhEssay::new().create(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*blank.id.get()), &tx).await.unwrap();
+    check("L1175", &stored.writer_id);
+    check("L1176", &stored.writer_type);
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let cleared = essay.change().writer(None).update_saved(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*cleared.id.get()), &tx).await.unwrap();
+    check("L1182", &stored.writer_id);
+    check("L1183", &stored.writer_type);
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row

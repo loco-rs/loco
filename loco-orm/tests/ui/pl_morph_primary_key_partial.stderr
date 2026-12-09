@@ -1,0 +1,5 @@
+error: `primary_key = column` is given for every target or for none: the key column holds one kind of value
+  --> tests/ui/pl_morph_primary_key_partial.rs:20:5
+   |
+20 |     #[morph_to(Author, primary_key = name, Editor)]
+   |     ^
