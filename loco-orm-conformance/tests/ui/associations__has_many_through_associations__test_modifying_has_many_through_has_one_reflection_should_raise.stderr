@@ -10,7 +10,7 @@ error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, very_spe
    |           ----- doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
-           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: loco_orm::write::ThroughSource`
 
 error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, very_special_comments>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise.rs:11:56
@@ -24,7 +24,7 @@ error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, very_specia
    |           ----- doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
-           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: loco_orm::write::ThroughSource`
 
 error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, very_special_comments>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise.rs:12:56
@@ -45,7 +45,7 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, very_spec
    = note: the following trait bounds were not satisfied:
            `ThroughManyOf<'_, very_special_comments>: Keyed`
            which is required by `ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
-           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: loco_orm::write::ThroughSource`
            `&ThroughManyOf<'_, very_special_comments>: Keyed`
            which is required by `&ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
            `&mut ThroughManyOf<'_, very_special_comments>: Keyed`

@@ -1930,3 +1930,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
 | D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D1054 | HP | Re-blessed 14 conformance ui .stderr files: rustc wording only (same error codes/bounds/spans), no behaviour change. | decisions/D1054.md |
