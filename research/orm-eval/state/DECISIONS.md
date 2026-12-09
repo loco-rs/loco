@@ -1750,6 +1750,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D578 | IN | D575 R09 belongs_to: `test_natural_assignment_to_nil` na(R09)→port (typed `clear` + re-read); proxy/private/stale_target? rows stay na | decisions/D578.md |
 | D760 | IN | hop-by-hop through preload after D542: key slot via `owner_slot`/name lookup for the `t.*` link row, `nests_planned` includes hop_mode again (D449f); 4 base failures fixed | decisions/D760.md |
 | D761 | IN | D575 R15/R16 re-triage: 5 insert_all `*_without_unpersisted_records_has_no_deprecation` + `count_with_no_parameters_isnt_deprecated` -> port; 2 raw index-hint rows -> deferred(raw-from) | decisions/D761.md |
+| D762 | IN | KPI 14 round: new seeded query generator (`loco-orm/tests/qgen_kpi14.rs`), 600+ trees/dialect x several seeds, SQLite vs PG + logical invariants all agree; only mismatch = default NULL ordering (dialect, `nulls_first/last` exists); AR leg skipped (no traces) | decisions/D762.md |
 | D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
