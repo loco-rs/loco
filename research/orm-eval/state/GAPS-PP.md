@@ -718,3 +718,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
 | recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+| unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |

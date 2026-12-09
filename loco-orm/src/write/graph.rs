@@ -791,6 +791,17 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids.__count(R::NAME)
     }
 
+    /// Whether `record` is attached under `relation` (Rails `firm.clients.include?(client)` on a
+    /// firm that is not saved yet): a stored record is in the collection only when the graph
+    /// holds it, so a record that was never attached is not, and nothing is read.
+    pub fn includes<R>(&self, _relation: R, record: &R::Target) -> bool
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed,
+    {
+        self.kids.__holds(R::NAME, &record.key().to_bind())
+    }
+
     /// Whether the graph changes the link of a `belongs_to` (Rails `parent_changed?`), read before
     /// the save: the owner's foreign-key changes, or a new parent attached with
     /// [`belongs_to`](Self::belongs_to) that the save will insert first (D434).
@@ -1242,6 +1253,11 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// Whether a stored record with this key is attached under the relation called `name`.
+    #[doc(hidden)]
+    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+        false
+    }
     /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
     #[doc(hidden)]
     fn __link_pending(&self, _name: &str) -> bool {
@@ -1418,6 +1434,10 @@ where
         self.0.__count(name) + self.1.__count(name)
     }
 
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        self.0.__holds(name, key) || self.1.__holds(name, key)
+    }
+
     fn __link_pending(&self, name: &str) -> bool {
         self.0.__link_pending(name) || self.1.__link_pending(name)
     }
@@ -1475,6 +1495,11 @@ pub trait Kid<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __count(&self, _name: &str) -> usize {
         0
+    }
+    /// See [`Kids::__holds`].
+    #[doc(hidden)]
+    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+        false
     }
     /// See [`Kids::__link_pending`].
     #[doc(hidden)]
@@ -1720,6 +1745,14 @@ where
 
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && name == R::NAME)
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME
+            && self
+                .child
+                .as_ref()
+                .is_some_and(|c| !c.__marked() && c.__key().as_ref() == Some(key))
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
