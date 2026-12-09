@@ -181,11 +181,136 @@ pub async fn migrate(db: &Db) {
 }
 
 #[model]
+#[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(notifications: Notification, foreign_key = recipient_id)]
 pub struct User {
     pub id: Id<User>,
     pub username: String,
     pub display_name: Option<String>,
+    pub bio: Option<String>,
+    pub private: bool,
+    pub verified: bool,
     pub followers_count: i32,
     pub following_count: i32,
     pub posts_count: i32,
+    pub suspended_at: Option<Timestamp>,
+    pub last_seen_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(follower: User, foreign_key = follower_id)]
+#[belongs_to(followee: User, foreign_key = followee_id)]
+pub struct Follow {
+    pub id: Id<Follow>,
+    pub follower_id: Id<User>,
+    pub followee_id: Id<User>,
+    pub status: String,
+    pub accepted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}
+
+#[model(key = (blocker_id, blocked_id))]
+pub struct Block {
+    pub blocker_id: Id<User>,
+    pub blocked_id: Id<User>,
+    pub created_at: Timestamp,
+}
+
+#[model]
+pub struct Mute {
+    pub id: Id<Mute>,
+    pub user_id: Id<User>,
+    pub muted_user_id: Id<User>,
+    pub expires_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(author: User, foreign_key = author_id)]
+#[belongs_to(repost_of: Post, foreign_key = repost_of_id)]
+#[belongs_to(quote_of: Post, foreign_key = quote_of_id)]
+#[has_many(likes: Like, foreign_key = post_id)]
+#[has_many(post_hashtags: PostHashtag, foreign_key = post_id)]
+#[has_many(hashtags: Hashtag, through = post_hashtags)]
+#[has_many(mentions: Mention, foreign_key = post_id)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<User>,
+    pub body: Option<String>,
+    pub reply_to_id: Option<Id<Post>>,
+    pub root_id: Option<Id<Post>>,
+    pub repost_of_id: Option<Id<Post>>,
+    pub quote_of_id: Option<Id<Post>>,
+    pub visibility: i16,
+    pub likes_count: i32,
+    pub replies_count: i32,
+    pub reposts_count: i32,
+    pub deleted_at: Option<Timestamp>,
+    pub edited_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(user: User, foreign_key = user_id)]
+#[belongs_to(post: Post, foreign_key = post_id)]
+pub struct Like {
+    pub id: Id<Like>,
+    pub user_id: Id<User>,
+    pub post_id: Id<Post>,
+    pub created_at: Timestamp,
+}
+
+#[model]
+#[has_many(post_hashtags: PostHashtag, foreign_key = hashtag_id)]
+pub struct Hashtag {
+    pub id: Id<Hashtag>,
+    pub name: String,
+    pub posts_count: i32,
+    pub created_at: Timestamp,
+}
+
+#[model(key = (post_id, hashtag_id))]
+#[belongs_to(post: Post, foreign_key = post_id)]
+#[belongs_to(hashtag: Hashtag, foreign_key = hashtag_id)]
+pub struct PostHashtag {
+    pub post_id: Id<Post>,
+    pub hashtag_id: Id<Hashtag>,
+}
+
+#[model]
+#[belongs_to(post: Post, foreign_key = post_id)]
+#[belongs_to(user: User, foreign_key = user_id)]
+pub struct Mention {
+    pub id: Id<Mention>,
+    pub post_id: Id<Post>,
+    pub user_id: Id<User>,
+    pub created_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(recipient: User, foreign_key = recipient_id)]
+#[belongs_to(actor: User, foreign_key = actor_id)]
+#[belongs_to(post: Post, foreign_key = post_id)]
+pub struct Notification {
+    pub id: Id<Notification>,
+    pub recipient_id: Id<User>,
+    pub actor_id: Id<User>,
+    pub kind: String,
+    pub post_id: Option<Id<Post>>,
+    pub read_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}
+
+#[model(key = (user_id, post_id))]
+#[belongs_to(user: User, foreign_key = user_id)]
+#[belongs_to(post: Post, foreign_key = post_id)]
+#[belongs_to(author: User, foreign_key = author_id)]
+pub struct TimelineEntry {
+    pub user_id: Id<User>,
+    pub post_id: Id<Post>,
+    pub author_id: Id<User>,
+    pub created_at: Timestamp,
 }

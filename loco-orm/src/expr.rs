@@ -2010,9 +2010,9 @@ pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
 }
 
-/// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
-/// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
-/// argument.
+/// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. Rendered as `EXTRACT(..)` on
+/// every dialect, as Arel does; SQLite has no `EXTRACT` and rejects the statement when it
+/// runs (as in Rails). NULL for a NULL argument.
 pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable> {
     Expr::from_node(Node::Func(Func::Extract(part), vec![expr.into_node()]))
 }

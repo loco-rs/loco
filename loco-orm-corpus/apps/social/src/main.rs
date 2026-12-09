@@ -5,6 +5,8 @@
 mod r#gen;
 mod schema;
 mod steps;
+mod steps_r;
+mod steps_w;
 
 #[tokio::main]
 async fn main() {
@@ -27,7 +29,17 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            // Fixed clock: every ORM-stamped timestamp is NOW (SPEC section 1).
+            let now = chrono::NaiveDate::from_ymd_opt(2025, 7, 1)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap()
+                .and_utc();
+            let db = loco_orm::prelude::Db::connect_with(
+                loco_orm::ConnectOptions::new(url.clone()).clock(loco_orm::FixedClock(now)),
+            )
+            .await
+            .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
