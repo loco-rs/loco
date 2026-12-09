@@ -723,17 +723,6 @@ async fn query_cache__test_payload_with_open_transaction() {
 }
 
 #[tokio::test]
-async fn query_cache__test_cache_notifications_can_be_overridden() {
-    // A hit's event is `CacheHit` (sql, binds, in_transaction); an application cannot add keys
-    // to its payload.
-    if known_gap(OracleDialect::Sqlite, "query-cache-event-payload")
-        || known_gap(OracleDialect::Postgres, "query-cache-event-payload")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn query_cache__test_exec_query_clear_cache() {
     // `exec_query("SELECT 1")` is a write as far as the cache goes; `raw::query` is a typed
     // read and is cached like any other read.

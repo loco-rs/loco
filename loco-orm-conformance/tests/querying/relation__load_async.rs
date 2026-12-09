@@ -540,25 +540,6 @@ async fn relation__load_async__test_empty_3() {
 
 // ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
 
-#[tokio::test]
-async fn relation__load_async__test_scheduled_4() {
-    // The test loads from a second database with `max_threads: 0` next to the primary.
-    if known_gap(OracleDialect::Sqlite, "async-multi-db")
-        || known_gap(OracleDialect::Postgres, "async-multi-db")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__load_async__test_simple_query_4() {
-    if known_gap(OracleDialect::Sqlite, "async-multi-db")
-        || known_gap(OracleDialect::Postgres, "async-multi-db")
-    {
-        return;
-    }
-}
-
 // ---- unit DT (D235): the event of a `load_async` statement ----------------------------------------
 
 /// `assert_instance_of Float, status[:lock_wait]`: the class the oracle records.
