@@ -7180,7 +7180,7 @@ and false on PostgreSQL. Compare in integer cents (cast the decimal side down, o
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
 
-```rust
+```rust,ignore
 #[model(table = "bookings")]
 pub struct Booking {
     pub id: Id<Booking>,

@@ -147,7 +147,10 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
             .join(InventoryLevel::warehouse)
             .filter(InventoryLevel::variant_id.eq(Id::<Variant>::new(*variant)))
             .filter(Warehouse::active.eq(true))
-            .order_by((Warehouse::priority.asc(), InventoryLevel::warehouse_id.asc()))
+            .order_by((
+                Warehouse::priority.asc(),
+                InventoryLevel::warehouse_id.asc(),
+            ))
             .select(InventoryLevel::id)
             .all(tx)
             .await?;
@@ -242,7 +245,12 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         let (id, over, price, title) = Variant::query()
             .join(Variant::product)
             .filter(Variant::sku.eq(sku.clone()))
-            .select((Variant::id, Variant::price_override, Product::price, Product::title))
+            .select((
+                Variant::id,
+                Variant::price_override,
+                Product::price,
+                Product::title,
+            ))
             .first(tx)
             .await?
             .ok_or(Fail::NotFound)?;
@@ -587,11 +595,7 @@ pub async fn s23(db: &Db) -> Value {
 // ---------------------------------------------------------------- 24-30 order lifecycle
 
 /// The succeeded payment of `kind` of the order (lowest id).
-async fn payment_of<E: Executor>(
-    db: &E,
-    order: i64,
-    kind: &str,
-) -> R<Option<(i64, String)>> {
+async fn payment_of<E: Executor>(db: &E, order: i64, kind: &str) -> R<Option<(i64, String)>> {
     let row = Payment::filter(
         Payment::order_id.eq(Id::new(order))
             & Payment::kind.eq(kind.to_string())
@@ -631,15 +635,24 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
     db.transaction_with(retry(), async |tx| -> R<()> {
         let o = Order::find(Id::new(order), tx).await?;
         let (total, customer) = (o.total, o.customer_id);
-        let (auth, gateway) = payment_of(tx, order, "authorization").await?.ok_or(Fail::NotFound)?;
-        insert_payment(tx, order, "capture", total, &gateway, Some(gateway_ref.to_string()), Some(auth)).await?;
-        let n = Order::filter(
-            Order::id.eq(Id::new(order)) & Order::lock_version.eq(loaded as i32),
+        let (auth, gateway) = payment_of(tx, order, "authorization")
+            .await?
+            .ok_or(Fail::NotFound)?;
+        insert_payment(
+            tx,
+            order,
+            "capture",
+            total,
+            &gateway,
+            Some(gateway_ref.to_string()),
+            Some(auth),
         )
-        .change()
-        .status("paid".to_string())
-        .update_all(tx)
         .await?;
+        let n = Order::filter(Order::id.eq(Id::new(order)) & Order::lock_version.eq(loaded as i32))
+            .change()
+            .status("paid".to_string())
+            .update_all(tx)
+            .await?;
         if n == 0 {
             return Err(Fail::Stale);
         }
@@ -658,7 +671,9 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
         Some(c) => m(Customer::find(c, db).await?.total_spent),
         None => Value::Null,
     };
-    Ok(json!({"status": o.status, "lock_version": i64::from(o.lock_version), "customer_total_spent": spent}))
+    Ok(
+        json!({"status": o.status, "lock_version": i64::from(o.lock_version), "customer_total_spent": spent}),
+    )
 }
 
 async fn lock_version(db: &Db, order: i64) -> i64 {
@@ -701,7 +716,11 @@ async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String
         .ok_or(Fail::NotFound)?;
     insert_payment(tx, order, "refund", amount, &gateway, None, Some(cap)).await?;
     let new_refunded = refunded + amount;
-    let status = if new_refunded == total && total > Decimal::ZERO { "refunded" } else { "partially_refunded" };
+    let status = if new_refunded == total && total > Decimal::ZERO {
+        "refunded"
+    } else {
+        "partially_refunded"
+    };
     o.change()
         .refunded_total(new_refunded)
         .status(status.to_string())
@@ -724,7 +743,10 @@ async fn refund(db: &Db, order: i64, amount: Decimal) -> R<(String, Decimal)> {
 
 async fn remaining_refund(db: &Db, order: i64) -> Decimal {
     let c = captured_total(db, order).await.unwrap();
-    c - Order::find(Id::new(order), db).await.unwrap().refunded_total
+    c - Order::find(Id::new(order), db)
+        .await
+        .unwrap()
+        .refunded_total
 }
 
 pub async fn s26(db: &Db) -> Value {
@@ -753,11 +775,16 @@ pub async fn s27(db: &Db) -> Value {
             .await?;
             let mut restocked = Vec::new();
             for li in lines {
-                let Some(variant) = li.variant_id else { continue };
+                let Some(variant) = li.variant_id else {
+                    continue;
+                };
                 let Some((level, wh)) = InventoryLevel::query()
                     .join(InventoryLevel::warehouse)
                     .filter(InventoryLevel::variant_id.eq(variant) & Warehouse::active.eq(true))
-                    .order_by((Warehouse::priority.asc(), InventoryLevel::warehouse_id.asc()))
+                    .order_by((
+                        Warehouse::priority.asc(),
+                        InventoryLevel::warehouse_id.asc(),
+                    ))
                     .select((InventoryLevel::id, Warehouse::code))
                     .first(tx)
                     .await?
@@ -777,7 +804,9 @@ pub async fn s27(db: &Db) -> Value {
                     .on_hand(InventoryLevel::on_hand + li.quantity)
                     .update_all(tx)
                     .await?;
-                restocked.push(json!({"sku": li.sku, "warehouse": wh, "quantity": i64::from(li.quantity)}));
+                restocked.push(
+                    json!({"sku": li.sku, "warehouse": wh, "quantity": i64::from(li.quantity)}),
+                );
             }
             Ok((status, refunded, restocked))
         })
@@ -794,7 +823,10 @@ pub async fn s27(db: &Db) -> Value {
 async fn outstanding<E: Executor>(tx: &E, order: i64) -> R<Vec<(i64, String, String, i64)>> {
     let net = || {
         sum(case()
-            .when(StockMovement::reason.in_list(["reserve".to_string(), "release".to_string()]), StockMovement::delta)
+            .when(
+                StockMovement::reason.in_list(["reserve".to_string(), "release".to_string()]),
+                StockMovement::delta,
+            )
             .otherwise(0))
     };
     let rows = StockMovement::query()
@@ -808,7 +840,10 @@ async fn outstanding<E: Executor>(tx: &E, order: i64) -> R<Vec<(i64, String, Str
         .order_by(InventoryLevel::id.asc())
         .all(tx)
         .await?;
-    Ok(rows.into_iter().map(|(l, s, w, q)| (*l.get(), s, w, q.map_or(0, i64::from))).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(l, s, w, q)| (*l.get(), s, w, q.map_or(0, i64::from)))
+        .collect())
 }
 
 async fn movement<E: Primary>(tx: &E, level: i64, delta: i64, reason: &str, order: i64) -> R<()> {
@@ -897,7 +932,10 @@ pub async fn s30(db: &Db) -> Value {
                     .await?;
             }
             let o = Order::find(Id::new(2), tx).await?;
-            o.change().status("fulfilled".to_string()).update(tx).await?;
+            o.change()
+                .status("fulfilled".to_string())
+                .update(tx)
+                .await?;
             Ok(movements)
         })
         .await;

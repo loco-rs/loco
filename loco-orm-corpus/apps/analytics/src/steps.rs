@@ -294,16 +294,17 @@ async fn a18(db: &Db) -> Value {
 
 /// analytics.12 visit_gaps: LAG over visitor 1's visits; the gap is computed in the application.
 async fn a12(db: &Db) -> Value {
-    let rows: Vec<(Id<Visit>, Timestamp, Option<Timestamp>)> = Visit::filter(Visit::visitor_id.eq(Id::new(1)))
-        .select((
-            Visit::id,
-            Visit::started_at,
-            lag(Visit::started_at).over(Window::new().order_by((Visit::started_at, Visit::id))),
-        ))
-        .order_by((Visit::started_at, Visit::id))
-        .all(db)
-        .await
-        .unwrap();
+    let rows: Vec<(Id<Visit>, Timestamp, Option<Timestamp>)> =
+        Visit::filter(Visit::visitor_id.eq(Id::new(1)))
+            .select((
+                Visit::id,
+                Visit::started_at,
+                lag(Visit::started_at).over(Window::new().order_by((Visit::started_at, Visit::id))),
+            ))
+            .order_by((Visit::started_at, Visit::id))
+            .all(db)
+            .await
+            .unwrap();
     Value::Array(
         rows.into_iter()
             .map(|(id, at, prev)| {
@@ -379,12 +380,14 @@ async fn a15(db: &Db) -> Value {
     } else {
         vec![n / 2, n / 2 + 1]
     };
-    let rows = Query::<DurRow>::derived(closed().select((
-        row_number()
-            .over(Window::new().order_by((Visit::duration_s, Visit::id)))
-            .as_(DurRow::rn),
-        coalesce(Visit::duration_s, 0).as_(DurRow::duration_s),
-    )));
+    let rows = Query::<DurRow>::derived(
+        closed().select((
+            row_number()
+                .over(Window::new().order_by((Visit::duration_s, Visit::id)))
+                .as_(DurRow::rn),
+            coalesce(Visit::duration_s, 0).as_(DurRow::duration_s),
+        )),
+    );
     let picked: Vec<i32> = rows
         .filter(DurRow::rn.in_list(mids.clone()))
         .order_by(DurRow::rn)
@@ -414,21 +417,25 @@ async fn a26(db: &Db) -> Value {
 
 /// analytics.27 device_mix_with_nulls: visitors with a visit in R by device and country known.
 async fn a27(db: &Db) -> Value {
-    let rows: Vec<(String, Option<bool>, i64)> = Visitor::filter(
-        Visitor::id.in_query(visits_in_r().select(Visit::visitor_id)),
-    )
-    .group_by((Visitor::device, Visitor::country_code.is_not_null()))
-    .select((
-        Visitor::device,
-        Visitor::country_code.is_not_null(),
-        count(),
-    ))
-    .all(db)
-    .await
-    .unwrap();
+    let rows: Vec<(String, Option<bool>, i64)> =
+        Visitor::filter(Visitor::id.in_query(visits_in_r().select(Visit::visitor_id)))
+            .group_by((Visitor::device, Visitor::country_code.is_not_null()))
+            .select((
+                Visitor::device,
+                Visitor::country_code.is_not_null(),
+                count(),
+            ))
+            .all(db)
+            .await
+            .unwrap();
     let order = ["desktop", "mobile", "tablet", "bot", "other"];
     let mut rows = rows;
-    rows.sort_by_key(|(d, known, _)| (order.iter().position(|o| o == d).unwrap_or(99), known.unwrap_or(false)));
+    rows.sort_by_key(|(d, known, _)| {
+        (
+            order.iter().position(|o| o == d).unwrap_or(99),
+            known.unwrap_or(false),
+        )
+    });
     Value::Array(
         rows.into_iter()
             .map(|(d, k, n)| json!({"device": d, "country_known": k.unwrap_or(false), "visitors": n}))
@@ -438,23 +445,29 @@ async fn a27(db: &Db) -> Value {
 
 /// analytics.28 latest_event_per_visitor: ROW_NUMBER = 1 through a derived table.
 async fn a28(db: &Db) -> Value {
-    let latest = Query::<LatestEvent>::derived(Event::filter(Event::property_id.eq(1)).select((
-        Event::id.as_(LatestEvent::event_id),
-        Event::visitor_id.as_(LatestEvent::visitor_id),
-        Event::name.as_(LatestEvent::name),
-        row_number()
-            .over(
-                Window::new()
-                    .partition_by(Event::visitor_id)
-                    .order_by((Event::occurred_at.desc(), Event::id.desc())),
-            )
-            .as_(LatestEvent::rn),
-    )));
+    let latest = Query::<LatestEvent>::derived(
+        Event::filter(Event::property_id.eq(1)).select((
+            Event::id.as_(LatestEvent::event_id),
+            Event::visitor_id.as_(LatestEvent::visitor_id),
+            Event::name.as_(LatestEvent::name),
+            row_number()
+                .over(
+                    Window::new()
+                        .partition_by(Event::visitor_id)
+                        .order_by((Event::occurred_at.desc(), Event::id.desc())),
+                )
+                .as_(LatestEvent::rn),
+        )),
+    );
     let rows: Vec<(i64, Id<Event>, String)> = latest
         .filter(LatestEvent::rn.eq(1))
         .order_by(LatestEvent::visitor_id)
         .limit(20)
-        .select((LatestEvent::visitor_id, LatestEvent::event_id, LatestEvent::name))
+        .select((
+            LatestEvent::visitor_id,
+            LatestEvent::event_id,
+            LatestEvent::name,
+        ))
         .all(db)
         .await
         .unwrap();
@@ -532,20 +545,23 @@ async fn a05(db: &Db) -> Value {
             .count(db)
             .await
             .unwrap();
-        out.push(json!({"local_day": day, "utc_start": ts(&start), "utc_end": ts(&end), "pageviews": n}));
+        out.push(
+            json!({"local_day": day, "utc_start": ts(&start), "utc_end": ts(&end), "pageviews": n}),
+        );
     }
     Value::Array(out)
 }
 
 /// analytics.10 first_touch_attribution.
 async fn a10(db: &Db) -> Value {
-    let convs: Vec<(Id<Visit>, Option<Decimal>)> = GoalConversion::filter(GoalConversion::goal_id.eq(2))
-        .filter(GoalConversion::converted_at.ge(r_start()))
-        .filter(GoalConversion::converted_at.lt(now()))
-        .select((GoalConversion::visit_id, GoalConversion::revenue))
-        .all(db)
-        .await
-        .unwrap();
+    let convs: Vec<(Id<Visit>, Option<Decimal>)> =
+        GoalConversion::filter(GoalConversion::goal_id.eq(2))
+            .filter(GoalConversion::converted_at.ge(r_start()))
+            .filter(GoalConversion::converted_at.lt(now()))
+            .select((GoalConversion::visit_id, GoalConversion::revenue))
+            .all(db)
+            .await
+            .unwrap();
     let ids: Vec<Id<Visit>> = convs.iter().map(|c| c.0).collect();
     let visitor_of: Vec<(Id<Visit>, Id<Visitor>)> = Visit::filter(Visit::id.in_list(ids))
         .select((Visit::id, Visit::visitor_id))
@@ -553,12 +569,13 @@ async fn a10(db: &Db) -> Value {
         .await
         .unwrap();
     let visitors: Vec<Id<Visitor>> = visitor_of.iter().map(|v| v.1).collect();
-    let firsts: Vec<(Id<Visitor>, Option<String>)> = Visit::filter(Visit::visitor_id.in_list(visitors))
-        .select((Visit::visitor_id, Visit::referrer_host))
-        .order_by((Visit::started_at, Visit::id))
-        .all(db)
-        .await
-        .unwrap();
+    let firsts: Vec<(Id<Visitor>, Option<String>)> =
+        Visit::filter(Visit::visitor_id.in_list(visitors))
+            .select((Visit::visitor_id, Visit::referrer_host))
+            .order_by((Visit::started_at, Visit::id))
+            .all(db)
+            .await
+            .unwrap();
     let mut first: std::collections::HashMap<i64, Option<String>> = Default::default();
     for (v, host) in firsts {
         first.entry(*v.get()).or_insert(host);
@@ -581,7 +598,10 @@ async fn a10(db: &Db) -> Value {
 
 /// analytics.11 retention_cohorts.
 async fn a11(db: &Db) -> Value {
-    let month = |y: i32, m: u32| Utc.with_ymd_and_hms(y + (m as i32 - 1) / 12, (m - 1) % 12 + 1, 1, 0, 0, 0).unwrap();
+    let month = |y: i32, m: u32| {
+        Utc.with_ymd_and_hms(y + (m as i32 - 1) / 12, (m - 1) % 12 + 1, 1, 0, 0, 0)
+            .unwrap()
+    };
     let mut out = Vec::new();
     for m in [10u32, 11, 12] {
         let (start, end) = (month(2024, m), month(2024, m + 1));
@@ -602,9 +622,15 @@ async fn a11(db: &Db) -> Value {
                 .filter(Visit::started_at.ge(a))
                 .filter(Visit::started_at.lt(b))
                 .select(Visit::visitor_id);
-            ret.push(json!(cohort().filter(Visitor::id.in_query(later)).count(db).await.unwrap()));
+            ret.push(json!(cohort()
+                .filter(Visitor::id.in_query(later))
+                .count(db)
+                .await
+                .unwrap()));
         }
-        out.push(json!({"cohort": format!("2024-{m:02}"), "size": size, "m1": ret[0], "m2": ret[1]}));
+        out.push(
+            json!({"cohort": format!("2024-{m:02}"), "size": size, "m1": ret[0], "m2": ret[1]}),
+        );
     }
     Value::Array(out)
 }
@@ -630,7 +656,12 @@ async fn a16(db: &Db) -> Value {
     for (position, goal_id) in steps {
         let (kind, pattern, name, display): (String, Option<String>, Option<String>, String) =
             Goal::filter(Goal::id.eq(Id::new(goal_id)))
-                .select((Goal::kind, Goal::path_pattern, Goal::event_name, Goal::display_name))
+                .select((
+                    Goal::kind,
+                    Goal::path_pattern,
+                    Goal::event_name,
+                    Goal::display_name,
+                ))
                 .one(db)
                 .await
                 .unwrap();
@@ -647,8 +678,10 @@ async fn a16(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-        let times: std::collections::HashMap<i64, Timestamp> =
-            times.into_iter().filter_map(|(v, t)| t.map(|t| (v, t))).collect();
+        let times: std::collections::HashMap<i64, Timestamp> = times
+            .into_iter()
+            .filter_map(|(v, t)| t.map(|t| (v, t)))
+            .collect();
         let reached: std::collections::HashMap<i64, Timestamp> = match &prev {
             None => {
                 first = times.clone();
@@ -658,7 +691,9 @@ async fn a16(db: &Db) -> Value {
                 .into_iter()
                 .filter(|(v, t)| {
                     p.get(v).is_some_and(|pt| {
-                        t >= pt && (*t - first[v]).num_microseconds().unwrap() <= window as i64 * 60_000_000
+                        t >= pt
+                            && (*t - first[v]).num_microseconds().unwrap()
+                                <= window as i64 * 60_000_000
                     })
                 })
                 .collect(),
@@ -741,7 +776,11 @@ async fn a20(db: &Db) -> Value {
         })
         .await
         .unwrap();
-    let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let digest: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     json!({"rows": rows, "sha256": digest})
 }
 
