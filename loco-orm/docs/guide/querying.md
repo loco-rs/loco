@@ -6819,6 +6819,25 @@ let cells = User::query()
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
 
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+
+```rust,ignore
+#[model(table = "companies", alias_attribute(new_name = "name"))]
+pub struct Company { /* .. */ #[transient] pub metadata: String }
+
+assert!(Company::has_attribute("name"));
+assert!(Company::has_attribute("new_name"));
+assert!(!Company::has_attribute("nope"));
+```
+
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+subselect or a self-join can name its own table.
+
+Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
+
 ## 158. Preloading a scope that reads the owner (AH, D448)
 
 ```rust,ignore
