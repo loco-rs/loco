@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_explain_for_one_query"
 class = "MySQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_explain__test_explain_with_eager_loading"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_explain_with_eager_loading"
 class = "MySQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_explain__test_explain_with_options_as_symbol"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_explain_with_options_as_symbol"
 class = "MySQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_explain__test_explain_with_options_as_strings"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_explain_with_options_as_strings"
 class = "MySQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_explain__test_explain_options_with_eager_loading"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_explain_options_with_eager_loading"
 class = "MySQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

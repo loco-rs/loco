@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_schema_invisible"
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__schema_authorization__test_session_auth"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_session_auth="
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__schema_authorization__test_setting_auth_clears_stmt_cache"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_setting_auth_clears_stmt_cache"
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__schema_authorization__test_auth_with_bind"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_auth_with_bind"
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__schema_authorization__test_sequence_schema_caching"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_sequence_schema_caching"
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__schema_authorization__test_tables_in_current_schemas"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_tables_in_current_schemas"
 class = "SchemaAuthorizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

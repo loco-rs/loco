@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_explain_for_one_query"
 class = "PostgreSQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__explain__test_explain_with_eager_loading"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_explain_with_eager_loading"
 class = "PostgreSQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__explain__test_explain_with_options_as_symbols"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_explain_with_options_as_symbols"
 class = "PostgreSQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__explain__test_explain_with_options_as_strings"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_explain_with_options_as_strings"
 class = "PostgreSQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__explain__test_explain_options_with_eager_loading"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_explain_options_with_eager_loading"
 class = "PostgreSQLExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"

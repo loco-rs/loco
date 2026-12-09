@@ -1752,3 +1752,10 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D681 | EA | R09 rows in manifests t-z (EA share): 46 rows reviewed, none has a typed form; all stay proposed na(R09) | decisions/D681.md |
 | D740 | MG | A create shape's `changes()` reads the column's schema default as the value before (Rails `Topic.new.changes` on a `default: true` column): the model declares it with `#[column(initial = f)]`, which `new_record_changes` already honours. Fixture `Topic` declares `approved` (true) and `replies_count` (0). No loco-orm change: `changes()` on drafts existed; the dup rows failed on a missing fixture default, not a missing feature. Unlocks dup `test_dup_with_changes`, `test_dup_topics_are_independent` (D575) | decisions/D740.md |
 | D586 | coord | Untriaged rows without an oracle trace (2188 of 2195) are triage-only while new trace recording stays parked with D427: a row that is a plain port pending only its trace becomes `deferred(oracle-trace)`; missing features `deferred(<feature>)` per D205; Ruby-only mechanics proposed na. EA PG-type 88 rows and BE fixtures slice under this rule |
+| D682 | EA | PG type tests triage: 181 of 269 rows classified (range/hstore/geometric deferred, schema-dump rows na(R10)); 88 typed rows untriaged until traces are recorded | decisions/D682.md |
+| D683 | EA | 88 PG type rows -> deferred(oracle-trace); ar/encryption triage: 211 deferred(encryption), 8 na | decisions/D683.md |
+| D684 | EA | connection/adapter slice 1 triage: adapter, prevent_writes, pool, selector, database_configurations (286 rows) | decisions/D684.md |
+| D685 | EA | connection/adapter slice 2 triage: connection_adapters/*, sqlite3 adapter/rake/prevent_writes (296 rows) | decisions/D685.md |
+| D686 | EA | connection/adapter slice 3 triage: PG adapter/rake/schema/connection + MySQL family na(R15) (443 rows) | decisions/D686.md |
+| D687 | EA | top-level connection/fixture triage (290 rows) + json_test ports (5 port, 2 deferred) | decisions/D687.md |
+| D688 | EA | adapter-feature file triage, final slice (385 rows); no untriaged row left | decisions/D688.md |

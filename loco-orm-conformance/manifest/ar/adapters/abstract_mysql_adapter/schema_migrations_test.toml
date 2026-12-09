@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_renaming_index_on_foreign_key"
 class = "SchemaMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema_migrations__test_initializes_schema_migrations_for_encoding_utf8mb4"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_initializes_schema_migrations_for_encoding_utf8mb4"
 class = "SchemaMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__schema_migrations__test_initializes_internal_metadata_for_encoding_utf8mb4"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_initializes_internal_metadata_for_encoding_utf8mb4"
 class = "SchemaMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

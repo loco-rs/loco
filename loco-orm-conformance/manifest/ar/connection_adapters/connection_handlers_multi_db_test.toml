@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_multiple_connections_works_in_a_threaded_environment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_loading_relations_with_multi_db_connections"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_loading_relations_with_multi_db_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_establish_connection_using_3_levels_config"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_via_handler"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_switching_connections_via_handler"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_establish_connection_using_3_levels_config_with_non_default_handlers"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config_with_non_default_handlers"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_url"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_config_hash"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_config_hash"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_without_database_and_role_raises"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_switching_connections_without_database_and_role_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_symbol_uses_default_role"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_symbol_uses_default_role"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_hash_uses_passed_role_and_database"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_hash_uses_passed_role_and_database"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_connects_to_with_single_configuration"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_connects_to_with_single_configuration"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_connects_to_using_top_level_key_in_two_level_config"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_connects_to_using_top_level_key_in_two_level_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_connects_to_returns_array_of_established_connections"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_connects_to_returns_array_of_established_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_connection_pool_list"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_connection_pool_list"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_retrieve_connection"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_retrieve_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_active_connections"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_active_connections?"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_retrieve_connection_pool"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool_with_invalid_id"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_retrieve_connection_pool_with_invalid_id"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_calling_connected_to_on_a_non_existent_handler_raises"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_handler_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_default_handlers_are_writing_and_reading"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_default_handlers_are_writing_and_reading"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_an_application_can_change_the_default_handlers"
@@ -191,4 +191,4 @@ area = "adapters"
 ruby = "test_an_application_can_change_the_default_handlers"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

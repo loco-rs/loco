@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_db_checks_database_exists"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_when_db_created_successfully_outputs_info_to_stdout"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_when_db_created_successfully_outputs_info_to_stdout"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_create_when_file_exists"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_db_create_when_file_exists"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_create_with_file_does_nothing"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_db_create_with_file_does_nothing"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_db_create_establishes_a_connection"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_create_with_error_prints_message"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_db_create_with_error_prints_message"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_checks_db_dir_is_absolute"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_checks_db_dir_is_absolute"
 class = "ActiveRecord::SqliteDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_removes_file_with_absolute_path"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_removes_file_with_absolute_path"
 class = "ActiveRecord::SqliteDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_generates_absolute_path_with_given_root"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_generates_absolute_path_with_given_root"
 class = "ActiveRecord::SqliteDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_removes_file_with_relative_path"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_removes_file_with_relative_path"
 class = "ActiveRecord::SqliteDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_when_db_dropped_successfully_outputs_info_to_stdout"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_when_db_dropped_successfully_outputs_info_to_stdout"
 class = "ActiveRecord::SqliteDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_retrieves_charset"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_db_retrieves_charset"
 class = "ActiveRecord::SqliteDBCharsetTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_retrieves_collation"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::SqliteDBCollationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_structure_dump"
 class = "ActiveRecord::SqliteStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(structure-dump)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump_with_ignore_tables"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_ignore_tables"
 class = "ActiveRecord::SqliteStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(structure-dump)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump_execution_fails"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_structure_dump_execution_fails"
 class = "ActiveRecord::SqliteStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(structure-dump)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_load"
@@ -155,4 +155,4 @@ area = "adapters"
 ruby = "test_structure_load"
 class = "ActiveRecord::SqliteStructureLoadTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(structure-dump)"

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_defer_constraints"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-deferred-constraints)"
 
 [[test]]
 id = "adapters__postgresql__deferred_constraints__test_defer_constraints_with_specific_fk"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_defer_constraints_with_specific_fk"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-deferred-constraints)"
 
 [[test]]
 id = "adapters__postgresql__deferred_constraints__test_defer_constraints_with_multiple_fks"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_defer_constraints_with_multiple_fks"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-deferred-constraints)"
 
 [[test]]
 id = "adapters__postgresql__deferred_constraints__test_defer_constraints_only_defers_single_fk"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_defer_constraints_only_defers_single_fk"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-deferred-constraints)"
 
 [[test]]
 id = "adapters__postgresql__deferred_constraints__test_set_constraints_requires_valid_value"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_set_constraints_requires_valid_value"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-deferred-constraints)"
