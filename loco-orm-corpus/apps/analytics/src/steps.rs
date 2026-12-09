@@ -50,13 +50,14 @@ pub const ALL: &[(&str, Step)] = &[
     ("A33", |db| Box::pin(a33(db))),
     ("A34", |db| Box::pin(a34(db))),
     ("A35", |db| Box::pin(a35(db))),
+    ("A38", |db| Box::pin(a38(db))),
+    ("A39", |db| Box::pin(a39(db))),
     ("A36", |db| Box::pin(a36(db))),
     ("A37", |db| Box::pin(a37(db))),
     ("A40", |db| Box::pin(a40(db))),
     ("A41", |db| Box::pin(a41(db))),
     ("A42", |db| Box::pin(a42(db))),
-    ("A38", |db| Box::pin(a38(db))),
-    ("A39", |db| Box::pin(a39(db))),
+    ("A31", |db| Box::pin(a31(db))),
     ("A43", |db| Box::pin(a43(db))),
     ("A44", |db| Box::pin(a44(db))),
     ("A45", |db| Box::pin(a45(db))),
@@ -1543,6 +1544,127 @@ async fn a42(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"inserted": inserted, "errors": errors})
+}
+
+/// analytics.31 ingest_batch: 1,000 events for property 1 sessionised per SPEC 2.11, inserted in
+/// chunks of 500, counters moved with SQL increments, all in one transaction.
+async fn a31(db: &Db) -> Value {
+    struct Ev {
+        visit: Id<Visit>,
+        visitor: i64,
+        at: Timestamp,
+        purchase: bool,
+        path: String,
+        revenue: Option<Decimal>,
+    }
+    let out = db
+        .transaction(async |tx| {
+            let end = now();
+            // per visitor: the open visit its next event may join, and that visit's last event
+            let mut open: std::collections::BTreeMap<i64, Option<(Id<Visit>, Timestamp)>> = Default::default();
+            for v in 1..=3i64 {
+                let latest = Visit::filter(Visit::visitor_id.eq(Id::<Visitor>::new(v)))
+                    .order_by((Visit::started_at.desc(), Visit::id.desc()))
+                    .first(tx)
+                    .await?;
+                let state = match latest {
+                    Some(visit) if visit.ended_at.is_none() => {
+                        let last: Option<Timestamp> = Event::filter(Event::visit_id.eq(visit.id))
+                            .select(max(Event::occurred_at))
+                            .first(tx)
+                            .await?
+                            .flatten();
+                        last.map(|t| (visit.id, t))
+                    }
+                    _ => None,
+                };
+                open.insert(v, state);
+            }
+            let mut evs: Vec<Ev> = Vec::new();
+            let mut new_visits: std::collections::BTreeMap<i64, i32> = Default::default();
+            for k in 0..1000i64 {
+                let visitor = 1 + k % 3;
+                let at = end - chrono::Duration::seconds(1000 - k);
+                let purchase = k % 50 == 0;
+                let path = format!("/p/{}", k % 37);
+                let joined = match open[&visitor] {
+                    Some((id, last)) if at - last <= chrono::Duration::minutes(30) => Some(id),
+                    _ => None,
+                };
+                let visit = if let Some(id) = joined {
+                    id
+                } else {
+                    let v = Visit::new()
+                        .property_id(1)
+                        .visitor_id(Id::<Visitor>::new(visitor))
+                        .started_at(at)
+                        .landing_path(path.clone())
+                        .pageviews(0)
+                        .events_count(0)
+                        .revenue(Decimal::ZERO)
+                        .create(tx)
+                        .await?;
+                    *new_visits.entry(visitor).or_default() += 1;
+                    v.id
+                };
+                open.insert(visitor, Some((visit, at)));
+                evs.push(Ev { visit, visitor, at, purchase, path, revenue: purchase.then(|| Decimal::new(k, 4)) });
+            }
+            let mut inserted = 0u64;
+            for chunk in evs.chunks(500) {
+                let rows: Vec<_> = chunk
+                    .iter()
+                    .map(|e| {
+                        Event::new()
+                            .property_id(1)
+                            .visit_id(e.visit)
+                            .visitor_id(Id::<Visitor>::new(e.visitor))
+                            .name(if e.purchase { "purchase" } else { "pageview" })
+                            .occurred_at(e.at)
+                            .occurred_on(e.at.date_naive())
+                            .received_at(e.at)
+                            .path(e.path.clone())
+                            .device("desktop")
+                            .revenue(e.revenue)
+                            .is_bot(false)
+                    })
+                    .collect();
+                inserted += Event::insert_many(rows).run(tx).await?;
+            }
+            // visit counters, revenue: SQL increments per touched visit
+            let mut per_visit: std::collections::BTreeMap<i64, (i32, i32, Decimal)> = Default::default();
+            for e in &evs {
+                let c = per_visit.entry(*e.visit.get()).or_default();
+                c.0 += i32::from(!e.purchase);
+                c.1 += 1;
+                c.2 += e.revenue.unwrap_or_default();
+            }
+            for (id, (pv, n, rev)) in &per_visit {
+                Visit::filter(Visit::id.eq(Id::<Visit>::new(*id)))
+                    .change()
+                    .pageviews(Visit::pageviews + *pv)
+                    .events_count(Visit::events_count + *n)
+                    .revenue(Visit::revenue + *rev)
+                    .update_all(tx)
+                    .await?;
+            }
+            for v in 1..=3i64 {
+                let latest = evs.iter().filter(|e| e.visitor == v).map(|e| e.at).max().unwrap();
+                Visitor::filter(Visitor::id.eq(Id::<Visitor>::new(v)))
+                    .change()
+                    .visits_count(Visitor::visits_count + new_visits.get(&v).copied().unwrap_or(0))
+                    .last_seen_at(latest)
+                    .update_all(tx)
+                    .await?;
+            }
+            Ok::<_, E>(json!({
+                "inserted": inserted,
+                "new_visits": new_visits.values().sum::<i32>(),
+                "touched_visits": per_visit.len(),
+            }))
+        })
+        .await;
+    out.unwrap()
 }
 
 async fn a48(db: &Db) -> Value {
