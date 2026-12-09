@@ -1647,3 +1647,4 @@ IN queue slug 3 prerequisite: oracle `[exceptions]` maps `OopsError` (comment.rb
 ## D483
 
 IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_with_default_scope` and `named_scoping_test.rb:600 test_model_class_should_respond_to_extending` ported. An extension that replaces an inherent method (`destroy_all`) cannot be a trait, so `extending(OopsExtension)` returns a wrapper relation (`OopsRelation`) whose own `destroy_all` is the override and which answers `Error::Configuration` for the raised `OopsError` (mapping D482). The gap row is removed.
+| D471 | SR | collection-for-new-record-owner-cpk closed: a composite owner-less relation binds the set key columns and IS NULLs the rest (`author_id = 1 AND book_id IS NULL AND (1=0)`); no new public API | decisions/D471.md |
