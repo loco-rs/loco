@@ -415,9 +415,9 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     // `eager_load(:comments)`: a typed projection reads the computed value in each case.
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
-    let posts = || Post::query().select(upper(Post::title)).order_by(Post::id.asc());
+    let posts = || j1::Post::query().select(upper(j1::Post::title)).order_by(j1::Post::id.asc());
     check("L1888", &posts().first(&tx).await.unwrap());
-    check("L1889", &posts().with(Post::comments).first(&tx).await.unwrap());
-    check("L1890", &posts().eager_load(Post::comments).first(&tx).await.unwrap());
+    check("L1889", &posts().with(j1::Post::comments).first(&tx).await.unwrap());
+    check("L1890", &posts().eager_load(j1::Post::comments).first(&tx).await.unwrap());
 }
 
