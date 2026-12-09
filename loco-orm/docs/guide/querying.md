@@ -7174,3 +7174,19 @@ decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decim
 digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
+
+## 179. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)
+
+A file database whose parent directories are missing is still opened: they are created first
+(`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
+
+```rust,ignore
+let opts = ConnectOptions::new("sqlite://tmp/data/app.sqlite3");
+assert!(!opts.database_exists()?);          // true for sqlite::memory:, Unsupported on PostgreSQL
+let db = Db::connect_with(opts.shared_cache(true)).await?;
+assert!(db.shared_cache());
+```
+
+Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous(..)`; a file database starts
+from Rails 8's defaults and each option overrides one. A name or value that is not a plain word is an
+`Error::Configuration`. `shared_cache` and `database_exists` are `Error::Unsupported` on PostgreSQL.

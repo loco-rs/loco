@@ -20,6 +20,16 @@ pub(super) fn is_in_memory(url: &str) -> bool {
     url.contains(":memory:") || url.contains("mode=memory")
 }
 
+/// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
+pub(super) fn file_exists(url: &str) -> bool {
+    if is_in_memory(url) {
+        return true;
+    }
+    SqliteConnectOptions::from_str(url)
+        .map(|o| o.get_filename().exists())
+        .unwrap_or(false)
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
@@ -31,7 +41,20 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
+    if config.shared_cache {
+        options = options.shared_cache(true);
+    }
     if !in_memory {
+        // Rails creates missing parent directories of the database file (`mkdir_p`).
+        if let Some(dir) = options
+            .get_filename()
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(dir).map_err(|e| {
+                Error::Configuration(format!("cannot create directory {}: {e}", dir.display()))
+            })?;
+        }
         options = options.create_if_missing(true);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.

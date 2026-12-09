@@ -87,6 +87,7 @@ pub struct ConnectOptions {
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
+    shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -115,6 +116,7 @@ impl ConnectOptions {
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
+            shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -138,6 +140,8 @@ impl ConnectOptions {
                     Some("synchronous")
                 } else if !self.pragmas.is_empty() {
                     Some("pragma")
+                } else if self.shared_cache {
+                    Some("shared_cache")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -262,6 +266,32 @@ impl ConnectOptions {
     pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.pragmas.push((name.into(), value.into()));
         self
+    }
+
+    /// SQLite shared-cache mode (`cache=shared`): the pool's connections share one page cache
+    /// and table-level locks, which is what `PRAGMA read_uncommitted` needs. Off by default
+    /// (SQLite discourages it). `Error::Unsupported` on PostgreSQL. Rails: the `cache=shared`
+    /// URI flag of `SQLite3Adapter`; read it back with [`Db::shared_cache`].
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
+        self
+    }
+
+    /// Whether the database file exists: `true` for an in-memory SQLite database (it exists
+    /// once opened), the file's presence otherwise (Rails `database_exists?` for SQLite).
+    /// The check reads no connection, so it works before the first [`Db::connect_with`].
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on PostgreSQL (asking the server needs a connection).
+    pub fn database_exists(&self) -> Result<bool> {
+        match driver::dialect_of(&self.url)? {
+            Dialect::Sqlite => Ok(driver::sqlite_file_exists(&self.url)),
+            dialect => Err(Error::Unsupported {
+                feature: "database_exists",
+                dialect,
+            }),
+        }
     }
 
     /// Prepared statements each connection keeps (least recently used out; default 100).
@@ -794,6 +824,7 @@ struct DbInner {
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    shared_cache: bool,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -1004,6 +1035,7 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
+            shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1040,6 +1072,7 @@ impl Db {
                 dialect,
                 hooks,
                 concurrent,
+                shared_cache: options.shared_cache,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1069,6 +1102,12 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
+    }
+
+    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// The dialect.

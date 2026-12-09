@@ -20,6 +20,19 @@ pub(crate) fn is_in_memory(url: &str) -> bool {
     sqlite::is_in_memory(url)
 }
 
+/// Whether the file a `sqlite:` URL names exists (in-memory: always).
+pub(crate) fn sqlite_file_exists(url: &str) -> bool {
+    #[cfg(feature = "sqlite")]
+    {
+        sqlite::file_exists(url)
+    }
+    #[cfg(not(feature = "sqlite"))]
+    {
+        let _ = url;
+        false
+    }
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {
@@ -40,6 +53,8 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// SQLite shared-cache mode.
+    pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
