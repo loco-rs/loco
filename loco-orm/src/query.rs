@@ -1292,31 +1292,8 @@ impl<M: Model, S, L> Query<M, S, L> {
                 let key = Node::column(M::TABLE, name);
                 // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
                 // which a `json` column cannot be compared in).
-                let mut inner = self.ast.clone();
-                // Rails' per-dialect shape: SQLite orders by the raw expression and selects the key
-                // alone; Postgres (which requires an `ORDER BY` expression in a `DISTINCT` select
-                // list) selects each order expression `AS alias_N` ahead of the key.
-                const ALIASES: [&str; 8] = [
-                    "alias_0", "alias_1", "alias_2", "alias_3", "alias_4", "alias_5", "alias_6", "alias_7",
-                ];
-                let (columns, key_at) = if db.dialect() == crate::Dialect::Postgres {
-                    let mut columns: Vec<Node> = inner
-                        .order
-                        .iter()
-                        .zip(ALIASES)
-                        .map(|(o, a)| Node::Aliased(Box::new(o.expr.clone()), a))
-                        .collect();
-                    let at = columns.len();
-                    columns.push(key.clone());
-                    (columns, at)
-                } else {
-                    (vec![key.clone()], 0)
-                };
-                inner.columns = columns;
-                inner.group_by = Vec::new();
-                inner.distinct = true;
+                let (statement, key_at) = crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
                 let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
-                let statement = crate::render::select(&inner, db.dialect())?;
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
                 let mut seen = std::collections::HashSet::new();
                 for row in db.__fetch(statement).await? {
