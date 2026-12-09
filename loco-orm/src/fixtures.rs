@@ -61,6 +61,29 @@ pub fn identify(label: &str) -> i64 {
     i64::from(crc32(label.as_bytes()) % MAX_ID)
 }
 
+/// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
+async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<String>> {
+    let sql = match db.dialect() {
+        Dialect::Postgres => format!(
+            "SELECT column_name::text FROM information_schema.columns \
+             WHERE table_schema = current_schema() AND table_name = '{table}'"
+        ),
+        _ => format!("SELECT name FROM pragma_table_info('{table}')"),
+    };
+    let mut found = Vec::new();
+    for row in &db.__fetch(plain(&sql)).await? {
+        if let Some(name) = row.get_string(0)? {
+            if matches!(
+                name.as_str(),
+                "created_at" | "updated_at" | "created_on" | "updated_on"
+            ) {
+                found.push(name);
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// The ids Rails gives a fixture with a composite primary key of `width` columns:
 /// `(identify(label) << i) % MAX_ID` for the i-th key column (`ActiveRecord::FixtureSet.composite_identify`).
 #[must_use]
@@ -110,7 +133,7 @@ struct TableSet {
     /// `#[model(record_timestamps = false)]`: the timestamp columns are not filled in.
     record_timestamps: bool,
     /// `(key in the YAML, column it fills)`.
-    refs: Vec<(&'static str, &'static str)>,
+    refs: Vec<(&'static str, Vec<&'static str>)>,
     /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
     habtm: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
@@ -234,11 +257,15 @@ impl Fixtures {
                 )
             });
         assert!(
-            R::KIND == "belongs_to" && columns.len() == 1,
-            "fixtures: `refer({})` needs a single-column belongs_to",
+            R::KIND == "belongs_to" && !columns.is_empty(),
+            "fixtures: `refer({})` needs a belongs_to",
             R::NAME
         );
-        set.refs.push((R::NAME, columns[0]));
+        if columns.as_slice() != [R::NAME] {
+            // A key named like its own foreign key column is a plain value (Rails ignores the
+            // association then).
+            set.refs.push((R::NAME, columns));
+        }
         self
     }
 
@@ -320,9 +347,17 @@ impl Fixtures {
                 statements.push(set.statement(row, now, db.dialect())?);
             }
         }
+        let mut stamps: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for set in &self.tables {
+            for (_, join, ..) in &set.habtm {
+                if !stamps.contains_key(join) {
+                    stamps.insert(join, join_timestamp_columns(db, join).await?);
+                }
+            }
+        }
         for set in &self.tables {
             for row in &set.rows {
-                statements.extend(set.joins(row, db.dialect())?);
+                statements.extend(set.joins(row, db.dialect(), now, &stamps)?);
             }
         }
         let count = statements.len();
@@ -588,8 +623,23 @@ impl TableSet {
     }
 
     /// The join rows of the row's `habtm` keys.
-    fn joins(&self, row: &Row, dialect: Dialect) -> Result<Vec<Statement>> {
+    fn joins(
+        &self,
+        row: &Row,
+        dialect: Dialect,
+        now: Timestamp,
+        stamps: &BTreeMap<&str, Vec<String>>,
+    ) -> Result<Vec<Statement>> {
         let mut out = Vec::new();
+        // The owner's id is the one the row was written with: its own `id:` when it gave one.
+        let key = self.columns.iter().find(|c| c.primary_key);
+        let owner_id = match key {
+            Some(c) => match row.values.get(c.name) {
+                Some(v) => bind_of(c, v).map_err(Error::Configuration)?,
+                None => self.id_bind(c.name, &row.label),
+            },
+            None => Bind::I64(identify(&row.label)),
+        };
         for (key, join, owner, target) in &self.habtm {
             let Some(value) = row.values.get(*key) else {
                 continue;
@@ -607,14 +657,22 @@ impl TableSet {
                         self.table, row.label
                     ))
                 })?;
-                let sql = match dialect {
-                    Dialect::Sqlite => {
-                        format!("INSERT INTO \"{join}\" (\"{owner}\", \"{target}\") VALUES (?, ?)")
-                    }
-                    Dialect::Postgres => format!(
-                        "INSERT INTO \"{join}\" (\"{owner}\", \"{target}\") VALUES ($1, $2)"
-                    ),
-                };
+                // Timestamp columns the join table happens to have are filled, as Rails does.
+                let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
+                let mut names = format!("\"{owner}\", \"{target}\"");
+                let mut binds = vec![owner_id.clone(), Bind::I64(identify(&label))];
+                for column in extra {
+                    names.push_str(&format!(", \"{column}\""));
+                    binds.push(Bind::Timestamp(now));
+                }
+                let marks = (1..=binds.len())
+                    .map(|n| match dialect {
+                        Dialect::Postgres => format!("${n}"),
+                        _ => "?".to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
                 out.push(Statement {
                     reports: Vec::new(),
                     skip_cache: false,
@@ -622,7 +680,7 @@ impl TableSet {
                     internal: false,
                     label: None,
                     sql: sql.into(),
-                    binds: vec![Bind::I64(identify(&row.label)), Bind::I64(identify(&label))],
+                    binds,
                 });
             }
         }
@@ -657,7 +715,14 @@ impl TableSet {
             if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
-                given.insert(column, self.id_bind(column, &label));
+                if let [one] = column.as_slice() {
+                    given.insert(one, self.id_bind(one, &label));
+                } else {
+                    // A composite key: Rails' `composite_identify`, one value per key column.
+                    for (name, id) in column.iter().zip(composite_identify(&label, column.len())) {
+                        given.insert(name, Bind::I64(id));
+                    }
+                }
                 continue;
             }
             let column = self
