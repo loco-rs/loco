@@ -680,8 +680,8 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
 
 // ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
 //
-// `client.account` read back as the unsaved account (L485, L486) is an in-memory record on an
-// owner (SPEC §12.7) and is not checked.
+// `client.account` read back as the unsaved account is the owner's pending `has_one` target
+// (a `Graph` draft, D519): L486 is checked, the attribute list of L485 has no typed read.
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_failing_create() {
@@ -693,6 +693,13 @@ async fn associations__belongs_to_associations__test_failing_create() {
         .create(a2::Account::new(), &tx)
         .await;
     check_err("L484", &account);
+    // `client.account` is the unsaved draft the failed create leaves (L485, L486): it is the
+    // owner's pending `has_one` target, a new record. Its attribute list (L485, nothing set
+    // and the columns this model does not carry) has no typed read, so only L486 is checked.
+    let graph = Graph::of(&client).has_one(a2::Firm::account, a2::Account::new());
+    let targets = graph.targets(a2::Firm::account);
+    let draft = targets.first().expect("the draft is attached");
+    check("L486", &draft.is_new());
 }
 
 // ---- has_many_associations_test.rb: a raising destroy rolls both back ---------------------------
