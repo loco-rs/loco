@@ -10,6 +10,9 @@ pub enum ColType {
     SmallInt,
     Integer,
     BigInt,
+    /// A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as
+    /// Rails does (D441).
+    JoinKey,
     Float,
     Double,
     /// `numeric(p, s)`; `None` is unconstrained.

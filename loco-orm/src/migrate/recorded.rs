@@ -47,7 +47,7 @@ impl ColumnType {
             ColType::Boolean => Self::Boolean,
             ColType::SmallInt => Self::SmallInteger,
             ColType::Integer => Self::Integer,
-            ColType::BigInt => Self::BigInteger,
+            ColType::BigInt | ColType::JoinKey => Self::BigInteger,
             ColType::Float => Self::Float,
             ColType::Double => Self::Double,
             ColType::Decimal(p) => Self::Decimal(*p),
