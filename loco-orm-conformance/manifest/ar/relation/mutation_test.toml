@@ -39,6 +39,7 @@ ruby = "test_#order!_with_symbol_prepends_the_table_name"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__mutation__test_order_on_non_string_does_not_attempt_regexp_match_for_references"
@@ -48,6 +49,7 @@ ruby = "test_#order!_on_non-string_does_not_attempt_regexp_match_for_references"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__mutation__test_extending"
@@ -124,6 +126,7 @@ ruby = "test_#reorder!_with_symbol_prepends_the_table_name"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__mutation__test_reverse_order"
