@@ -1729,3 +1729,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D532 | PY | D575 R11 triage: 57 rows (not 71); none flipped (no oracle traces, protected); 9 have a typed form and wait for traces, 48 stay na(R11) with one line each | decisions/D532.md |
 | D533 | PY | D575 R11 ports: 8 of D532's 9 candidates flipped to `port` against the existing Rails traces (serialized 4, store 2, read_attribute_for_database, enum attributes_for_database); `attributes_for_database` (attribute_methods) stays na(R11); D532's no-traces claim withdrawn | decisions/D533.md |
 | D577 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D577.md |
+| D578 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
