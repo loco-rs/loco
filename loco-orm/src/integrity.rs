@@ -4,12 +4,10 @@
 //! GAP (D1054): both are raw statements (`ALTER TABLE .. DISABLE TRIGGER ALL`,
 //! `PRAGMA foreign_keys`): the typed DDL has no trigger switch.
 
-use crate::{
-    error::{Error, Result},
-    exec::{Executor, Primary},
-    migrate::reflect::Reflect,
-    raw, AsDbError, Dialect,
-};
+use crate::error::{Dialect, Error, Result};
+use crate::exec::{AsDbError, Executor, Primary};
+use crate::migrate::reflect::Reflect;
+use crate::raw;
 
 fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
