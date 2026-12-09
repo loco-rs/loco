@@ -40,6 +40,8 @@ pub struct PoolConfig {
     pub synchronous: Option<Synchronous>,
     /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
     pub pragmas: Vec<(String, String)>,
+    /// SQLite: open the database read only.
+    pub read_only: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -910,6 +912,7 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_raw -> Vec<u8>;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;

@@ -27,6 +27,7 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
+            let _ = steps::DB_PATH.set(path.clone());
             let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {

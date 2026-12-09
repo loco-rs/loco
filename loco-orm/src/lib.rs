@@ -39,6 +39,7 @@ pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
+pub mod pg;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -46,6 +47,7 @@ pub mod query_logs;
 pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
+pub mod structure;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
 ///
@@ -173,6 +175,7 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
+    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;

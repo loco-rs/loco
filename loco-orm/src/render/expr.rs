@@ -200,6 +200,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::ShiftRight => Op::Shr,
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
+        BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
     }
@@ -621,6 +622,9 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             if dialect != Dialect::Postgres =>
         {
             Err(unsupported("array operators", dialect))
+        }
+        Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
+            Err(unsupported("PostgreSQL value-type operators", dialect))
         }
         Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
             Err(unsupported("jsonb containment", dialect))
@@ -1046,9 +1050,69 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
     Ok(())
 }
 
+/// A JSON number or string at a key path, NULL when the value there is of another type, so
+/// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
+/// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
+/// `jsonb_typeof`.
+fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> R {
+    let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
+    let (doc, keys) = args.split_first().ok_or_else(bad)?;
+    let mut names = Vec::with_capacity(keys.len());
+    for key in keys {
+        match key {
+            Node::Bind(Bind::Text(k)) if !k.contains('"') => names.push(k.as_str()),
+            _ => return Err(bad()),
+        }
+    }
+    if names.is_empty() {
+        return Err(bad());
+    }
+    let lit = |t: &str| format!("'{}'", t.replace('\'', "''"));
+    match D::DIALECT {
+        Dialect::Sqlite => {
+            let path = lit(&format!(
+                "${}",
+                names
+                    .iter()
+                    .map(|k| format!(".\"{k}\""))
+                    .collect::<String>()
+            ));
+            out.push("CASE WHEN json_type(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(", {path}) "));
+            out.push(if number {
+                "IN ('integer', 'real')"
+            } else {
+                "= 'text'"
+            });
+            out.push(" THEN json_extract(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(", {path}) END"));
+        }
+        Dialect::Postgres => {
+            let keys: String = names.iter().map(|k| format!(", {}", lit(k))).collect();
+            out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(
+                "{keys})) = '{}' THEN jsonb_extract_path_text(",
+                if number { "number" } else { "string" }
+            ));
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(
+                "{keys}){} END",
+                if number { "::float8" } else { "" }
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
+    }
+    if matches!(func, Func::JsonNumberAt | Func::JsonTextAt) {
+        return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
     if func == Func::Date {
@@ -1093,8 +1157,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) => unreachable!("rendered above"),
+        Func::Date | Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {
