@@ -5110,6 +5110,7 @@ impl<'a> Generator<'a> {
                 });
             }
             let mut nested = quote!();
+            let mut link_items = quote!();
             let mut chain_fn = quote!();
             // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
             // names `primary_key = ..`; a `through` asks its source link.
@@ -5139,6 +5140,18 @@ impl<'a> Generator<'a> {
                         _ => name.clone(),
                     });
                 let through_ty = quote!(<#through as #p::Relation>);
+                link_items = quote! {
+                    const LINK_OWNER_SCOPED: bool = #through_ty::OWNER_SCOPED;
+                    fn link_owner_scope_ast(
+                        __owner: &#model,
+                    ) -> #p::LinkScope {
+                        if #through_ty::OWNER_SCOPED {
+                            #p::link_scope_ast::<#through>(__owner)
+                        } else {
+                            ::core::option::Option::None
+                        }
+                    }
+                };
                 let via = quote!(<#through_ty::Target>::#source_name);
                 let (last, check) = if let Some(source_type) = &relation.source_type {
                     // A `#[morph_to]` source reaches one row, so a `has_one` only needs
@@ -5778,6 +5791,7 @@ impl<'a> Generator<'a> {
                     }
                     #owner_scoped_const
                     #owner_scope
+                    #link_items
                     #nested
                 }
                 #counted

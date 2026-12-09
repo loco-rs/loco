@@ -8,7 +8,7 @@ use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
 use loco_orm_conformance::ar::ij;
-use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
+use loco_orm_conformance::ar::ij::{Author as IjAuthor, Comment as IjComment, Post as IjPost};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -509,8 +509,6 @@ async fn associations__test_preload_with_instance_dependent_scope() {
             .await
     })
     .await;
-    if let Err(e) = &loaded { eprintln!("PRELOAD ERR {e:?}"); }
-    eprintln!("STMTS {:?}", sql.statements);
     check("L960/1:assert_equal", &sql.statements.len());
     let loaded = loaded.unwrap();
     let (found, reads) = capture(async {
@@ -531,18 +529,78 @@ async fn associations__test_preload_with_instance_dependent_scope() {
 
 #[tokio::test]
 async fn associations__test_preload_with_instance_dependent_through_scope() {
-    if gap("association-scope") {
-        return;
-    }
-    unreachable!("known gap: association-scope");
+    use loco_orm::Preloader;
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
+    let first = IjPost::query()
+        .filter(IjPost::author_id.eq(david.id))
+        .order_by(IjPost::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment1 = IjComment::new().post_id(first.id).body("Hi David!").create(&tx).await.unwrap();
+    let comment2 = IjComment::new().post_id(first.id).body("This comment mentions david").create(&tx).await.unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![david, david2, bob])
+            .with(IjAuthor::comments_mentioning_author.order_by(IjComment::id.asc()))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L981/1:assert_equal", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (found, reads) = capture(async {
+        loaded.iter().map(|a| a.comments_mentioning_author().to_vec()).collect::<Vec<_>>()
+    })
+    .await;
+    check("L986", &reads.statements.is_empty());
+    check("L987", &reads.statements.is_empty());
+    check("L988", &reads.statements.is_empty());
+    let _ = (comment1, comment2);
+    check("L990", &found[0]);
+    let rel = |rows: &Vec<IjComment>| -> loco_orm::Result<Vec<IjComment>> { Ok(rows.clone()) };
+    check("L991", &relation("Comment", &rel(&found[1])));
+    check("L992", &relation("Comment", &rel(&found[2])));
 }
 
 #[tokio::test]
 async fn associations__test_preload_with_through_instance_dependent_scope() {
-    if gap("association-scope") {
-        return;
-    }
-    unreachable!("known gap: association-scope");
+    use loco_orm::Preloader;
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
+    let post = IjPost::new().author_id(david.id).title("test post").body("this post is about David").create(&tx).await.unwrap();
+    IjPost::new().author_id(david.id).title("test post 2").body("this post is also about David").create(&tx).await.unwrap();
+    let post3 = IjPost::new().author_id(bob.id).title("test post 3").body("this post is about Bob").create(&tx).await.unwrap();
+    IjComment::new().post_id(post.id).body("hi!").create(&tx).await.unwrap();
+    IjComment::new().post_id(post.id).body("hello!").create(&tx).await.unwrap();
+    IjComment::new().post_id(post3.id).body("HI BOB!").create(&tx).await.unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![david, david2, bob])
+            .with(IjAuthor::comments_on_posts_mentioning_author.order_by(IjComment::id.asc()))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L1018/1:assert_equal", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (found, reads) = capture(async {
+        loaded.iter().map(|a| a.comments_on_posts_mentioning_author().to_vec()).collect::<Vec<_>>()
+    })
+    .await;
+    check("L1023", &reads.statements.is_empty());
+    check("L1024", &reads.statements.is_empty());
+    check("L1025", &reads.statements.is_empty());
+    check("L1027", &found[0]);
+    let rel = |rows: &Vec<IjComment>| -> loco_orm::Result<Vec<IjComment>> { Ok(rows.clone()) };
+    check("L1028", &relation("Comment", &rel(&found[1])));
+    check("L1029", &relation("Comment", &rel(&found[2])));
 }
 
 #[tokio::test]

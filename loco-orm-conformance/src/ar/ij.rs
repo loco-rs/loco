@@ -36,9 +36,9 @@ use crate::ser::Ser;
 #[has_many(comments: Comment, through = posts, source = comments)]
 // `author.rb` L218-220: scopes that read the owner (`posts_mentioning_author`, and through it).
 #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
-    scope_with = |q, author| q.filter(Post::body.like(format!("%{}%", author.name.to_lowercase()))))]
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 #[has_many(comments_mentioning_author: Comment, through = posts, source = comments,
-    scope_with = |q, author| q.filter(Comment::body.like(format!("%{}%", author.name.to_lowercase()))))]
+    scope_with = |q, author| q.filter(Comment::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
 #[has_many(first_posts: FirstPost, foreign_key = author_id)]
 #[has_one(post_about_thinking: Post, foreign_key = author_id,
@@ -115,6 +115,27 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
     pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<chrono::NaiveDateTime>,
+    pub deleted_at: Option<chrono::NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
 }
 crate::ser_model!(Comment);
 
