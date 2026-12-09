@@ -11,7 +11,7 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
+use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 
@@ -933,7 +933,61 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
+fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -> R {
+    let Some(arg) = args.first() else {
+        return Err(Error::Configuration(
+            "function called without an argument".to_string(),
+        ));
+    };
+    if D::DIALECT == Dialect::Postgres {
+        out.push("EXTRACT(");
+        out.push(match part {
+            DatePart::Year => "YEAR",
+            DatePart::Month => "MONTH",
+            DatePart::Day => "DAY",
+            DatePart::Hour => "HOUR",
+            DatePart::Minute => "MINUTE",
+            DatePart::Second => "SECOND",
+            DatePart::DayOfWeek => "DOW",
+            DatePart::DayOfYear => "DOY",
+            DatePart::Epoch => "EPOCH",
+            DatePart::Date => "DATE",
+        });
+        out.push(" FROM ");
+        expr::<D, S>(arg, out)?;
+        out.push_char(')');
+        return Ok(());
+    }
+    // SQLite has no EXTRACT: `strftime` reads the field as text, cast to an integer.
+    let format = match part {
+        DatePart::Year => "%Y",
+        DatePart::Month => "%m",
+        DatePart::Day => "%d",
+        DatePart::Hour => "%H",
+        DatePart::Minute => "%M",
+        DatePart::Second => "%S",
+        DatePart::DayOfWeek => "%w",
+        DatePart::DayOfYear => "%j",
+        DatePart::Epoch => "%s",
+        DatePart::Date => {
+            out.push("date(");
+            expr::<D, S>(arg, out)?;
+            out.push_char(')');
+            return Ok(());
+        }
+    };
+    out.push("CAST(strftime('");
+    out.push(format);
+    out.push("', ");
+    expr::<D, S>(arg, out)?;
+    out.push(") AS INTEGER)");
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
+    if let Func::Extract(part) = func {
+        return extract::<D, S>(part, args, out);
+    }
     let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
@@ -955,6 +1009,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::Extract(_) => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

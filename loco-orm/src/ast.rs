@@ -60,6 +60,28 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `EXTRACT(<part> FROM expr)`.
+    Extract(DatePart),
+}
+
+/// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatePart {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+    /// The day of the week, 0 (Sunday) to 6.
+    DayOfWeek,
+    /// The day of the year.
+    DayOfYear,
+    /// Seconds since the Unix epoch.
+    Epoch,
+    /// Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field
+    /// and rejects it, SQLite renders `date(x)`.
+    Date,
 }
 
 /// The unit of a window frame.

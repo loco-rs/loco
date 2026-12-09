@@ -1662,6 +1662,7 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
 | D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
 | D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
+| D561 | CW | date-extract built: `sql::extract(DatePart, expr)` (additive; `Func::Extract`, `DatePart`) renders `EXTRACT(PART FROM x)` on PG (Rails text) and `CAST(strftime(..) AS INTEGER)` / `date(x)` on SQLite; typed `i64` nullable, no cast in the render (PG numeric is read through `cast::<i64,_>`); the two extract rows are `port` with `dialects = ["postgres"]`; guide §166 | decision |
 
 ## D515
 

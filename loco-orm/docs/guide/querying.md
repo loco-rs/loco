@@ -6681,3 +6681,20 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
 joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+
+## 166. Date parts, `extract` (CW, D561)
+
+```rust,ignore
+use loco_orm::sql::{cast, extract, DatePart};
+
+let years = Event::query()
+    .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
+`EXTRACT(YEAR FROM "events"."at")` on PostgreSQL and `CAST(strftime('%Y', "events"."at") AS INTEGER)` on SQLite
+(`DatePart::Date` is `date(..)`). The part is a closed enum (`Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`,
+`DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64` and nullable, as sent: PostgreSQL 14+
+answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an integer.

@@ -163,7 +163,9 @@ pub mod sql {
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of, concat, greatest, least,
         count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, null,
         rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
+        extract,
     };
+    pub use crate::ast::DatePart;
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
 }
