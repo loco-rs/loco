@@ -624,6 +624,22 @@ macro_rules! changed_names {
     };
 }
 
+/// `klass.columns_hash["payload"]`: the column reports the JSON type the database gives it, and
+/// its attribute type is not binary (`type_for_attribute("payload")`, a `Json<Value>` field).
+#[tokio::test]
+async fn json_shared_test_cases__test_column() {
+    let mut m = table().await;
+    let column = m.catalog().column("json_data_type", "payload").await;
+    let sql_type = column.map(|c| c.sql_type).unwrap_or_default();
+    let ty = sql_type
+        .split(|c: char| !c.is_alphanumeric())
+        .next()
+        .unwrap_or("");
+    check("L26", &loco_orm_conformance::mig::Sym::new(ty));
+    check_match("L289", &sql_type, r"\Ajson");
+    check("L30", &!ty.eq_ignore_ascii_case("blob"));
+}
+
 /// A `Json<Value>` column added by `change_table`; its type is what the database reports.
 #[tokio::test]
 async fn json_shared_test_cases__test_change_table_supports_json() {
