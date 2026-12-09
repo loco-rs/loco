@@ -27,7 +27,13 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let _ = steps::DB_URL.set(url.clone());
+            // Concurrent steps give every task its own connection (CONVENTIONS section 9).
+            let db = loco_orm::prelude::Db::connect_with(
+                loco_orm::ConnectOptions::new(url.clone()).max_connections(40),
+            )
+            .await
+            .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {

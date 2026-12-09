@@ -12,9 +12,7 @@
 1	A.social
 1	C.conc.32
 1	C.pg.schema
-1	C.replica
 1	C.rt.current_thread
-1	C.savepoint.d2
 1	C.savepoint.d5
 1	C.sqlite.memory
 1	C.sqlite.wal
@@ -23,7 +21,6 @@
 1	C.tx.failed
 1	C.tx.repeatable_read
 1	C.tz.non_utc
-1	D.sqlite
 1	E.conn.drop_before_stmt
 1	E.lock_timeout
 1	E.migration.concurrent_runner
@@ -58,10 +55,6 @@
 1	F.bulk.insert_many
 1	F.bulk.upsert
 1	F.bulk.upsert_many
-1	F.conn.connect
-1	F.conn.raw_execute
-1	F.conn.raw_query
-1	F.conn.replica_route
 1	F.cte.with
 1	F.cte.with_recursive
 1	F.enumv.column
@@ -93,7 +86,6 @@
 1	F.filter.starts_with
 1	F.filter.tuple_in
 1	F.find.by
-1	F.find.by_key
 1	F.find.create_or_find
 1	F.find.exists
 1	F.find.first
@@ -106,8 +98,6 @@
 1	F.hook.after_commit
 1	F.hook.after_write
 1	F.hook.before_write
-1	F.join.inner
-1	F.join.left
 1	F.join.relation
 1	F.join.self
 1	F.lock.for_share
@@ -136,9 +126,6 @@
 1	F.page.distinct
 1	F.page.distinct_on
 1	F.page.keyset
-1	F.page.limit
-1	F.page.offset
-1	F.page.paginate
 1	F.preload.count
 1	F.preload.filtered
 1	F.preload.nested
@@ -179,7 +166,6 @@
 1	F.soft.only_deleted
 1	F.soft.restore
 1	F.soft.with_deleted
-1	F.tx.savepoint
 1	F.type.array
 1	F.type.bool
 1	F.type.bytes
@@ -193,20 +179,12 @@
 1	F.type.i32
 1	F.type.i64
 1	F.type.id
-1	F.type.json
 1	F.type.option
 1	F.type.string
 1	F.type.text
 1	F.type.time
-1	F.type.uuid
-1	F.valid.custom
-1	F.valid.format
-1	F.valid.length
-1	F.valid.numericality
-1	F.valid.presence
 1	F.valid.uniqueness
 1	F.window.over
-1	F.write.create
 1	F.write.delete
 1	F.write.delete_all
 1	F.write.timestamps
@@ -233,13 +211,11 @@
 1	S.int.bounds
 1	S.int.overflow
 1	S.json.null
-1	S.json.structure
 1	S.key.composite2
 1	S.key.composite3
 1	S.key.integer
 1	S.key.none
 1	S.key.string
-1	S.key.uuid
 1	S.null.all
 1	S.null.heavy
 1	S.null.in_predicate
@@ -443,7 +419,6 @@
 2	CE	C.pool	E.migration.concurrent_runner
 2	CE	C.pool	E.migration.failed_stmt
 2	CE	C.pool	E.migration.interrupted
-2	CE	C.pool	E.none
 2	CE	C.pool	E.pool.closed
 2	CE	C.pool	E.race.double_claim
 2	CE	C.pool	E.race.fk
@@ -468,7 +443,6 @@
 2	CE	C.pool_size_1	E.migration.failed_stmt
 2	CE	C.pool_size_1	E.migration.interrupted
 2	CE	C.pool_size_1	E.net.delay
-2	CE	C.pool_size_1	E.none
 2	CE	C.pool_size_1	E.pool.closed
 2	CE	C.pool_size_1	E.read_only_write
 2	CE	C.pool_size_1	E.schema.changed_under_cache
@@ -485,7 +459,6 @@
 2	CE	C.replica	E.conn.drop_mid_result
 2	CE	C.replica	E.conn.drop_mid_stmt
 2	CE	C.replica	E.net.delay
-2	CE	C.replica	E.none
 2	CE	C.replica	E.pool.closed
 2	CE	C.replica	E.pool.exhausted
 2	CE	C.replica	E.read_only_write
@@ -508,7 +481,6 @@
 2	CE	C.savepoint.d1	E.deadlock
 2	CE	C.savepoint.d1	E.lock_timeout
 2	CE	C.savepoint.d1	E.net.delay
-2	CE	C.savepoint.d1	E.none
 2	CE	C.savepoint.d1	E.pool.closed
 2	CE	C.savepoint.d1	E.pool.exhausted
 2	CE	C.savepoint.d1	E.race.double_claim
@@ -532,7 +504,6 @@
 2	CE	C.savepoint.d2	E.conn.drop_mid_tx
 2	CE	C.savepoint.d2	E.deadlock
 2	CE	C.savepoint.d2	E.lock_timeout
-2	CE	C.savepoint.d2	E.none
 2	CE	C.savepoint.d2	E.serialization_failure
 2	CE	C.savepoint.d2	E.sqlite.busy
 2	CE	C.savepoint.d2	E.sqlite.busy_snapshot
@@ -666,9 +637,7 @@
 2	DA	D.sqlite	A.social
 2	DC	D.postgres	C.conc.32
 2	DC	D.postgres	C.pg.schema
-2	DC	D.postgres	C.replica
 2	DC	D.postgres	C.rt.current_thread
-2	DC	D.postgres	C.savepoint.d2
 2	DC	D.postgres	C.savepoint.d5
 2	DC	D.postgres	C.stmt_cache.evict
 2	DC	D.postgres	C.stream.interleaved
@@ -679,12 +648,7 @@
 2	DC	D.sqlite	C.conc.2
 2	DC	D.sqlite	C.conc.32
 2	DC	D.sqlite	C.conc.8
-2	DC	D.sqlite	C.pool
-2	DC	D.sqlite	C.pool_size_1
-2	DC	D.sqlite	C.replica
 2	DC	D.sqlite	C.rt.current_thread
-2	DC	D.sqlite	C.savepoint.d1
-2	DC	D.sqlite	C.savepoint.d2
 2	DC	D.sqlite	C.savepoint.d5
 2	DC	D.sqlite	C.sqlite.memory
 2	DC	D.sqlite	C.sqlite.wal
@@ -714,7 +678,6 @@
 2	DE	D.sqlite	E.migration.concurrent_runner
 2	DE	D.sqlite	E.migration.failed_stmt
 2	DE	D.sqlite	E.migration.interrupted
-2	DE	D.sqlite	E.none
 2	DE	D.sqlite	E.pool.closed
 2	DE	D.sqlite	E.pool.exhausted
 2	DE	D.sqlite	E.race.double_claim
@@ -750,13 +713,11 @@
 2	DS	D.postgres	S.int.bounds
 2	DS	D.postgres	S.int.overflow
 2	DS	D.postgres	S.json.null
-2	DS	D.postgres	S.json.structure
 2	DS	D.postgres	S.key.composite2
 2	DS	D.postgres	S.key.composite3
 2	DS	D.postgres	S.key.integer
 2	DS	D.postgres	S.key.none
 2	DS	D.postgres	S.key.string
-2	DS	D.postgres	S.key.uuid
 2	DS	D.postgres	S.null.all
 2	DS	D.postgres	S.null.heavy
 2	DS	D.postgres	S.null.in_predicate
@@ -806,13 +767,11 @@
 2	DS	D.sqlite	S.int.bounds
 2	DS	D.sqlite	S.int.overflow
 2	DS	D.sqlite	S.json.null
-2	DS	D.sqlite	S.json.structure
 2	DS	D.sqlite	S.key.composite2
 2	DS	D.sqlite	S.key.composite3
 2	DS	D.sqlite	S.key.integer
 2	DS	D.sqlite	S.key.none
 2	DS	D.sqlite	S.key.string
-2	DS	D.sqlite	S.key.uuid
 2	DS	D.sqlite	S.null.all
 2	DS	D.sqlite	S.null.heavy
 2	DS	D.sqlite	S.null.in_predicate
@@ -2688,8 +2647,6 @@
 2	FC	F.conn.connect	C.conc.32
 2	FC	F.conn.connect	C.conc.8
 2	FC	F.conn.connect	C.pg.schema
-2	FC	F.conn.connect	C.pool
-2	FC	F.conn.connect	C.pool_size_1
 2	FC	F.conn.connect	C.replica
 2	FC	F.conn.connect	C.rt.current_thread
 2	FC	F.conn.connect	C.sqlite.memory
@@ -2699,7 +2656,6 @@
 2	FC	F.conn.raw_execute	C.conc.32
 2	FC	F.conn.raw_execute	C.conc.8
 2	FC	F.conn.raw_execute	C.pg.schema
-2	FC	F.conn.raw_execute	C.pool
 2	FC	F.conn.raw_execute	C.pool_size_1
 2	FC	F.conn.raw_execute	C.replica
 2	FC	F.conn.raw_execute	C.rt.current_thread
@@ -2719,7 +2675,6 @@
 2	FC	F.conn.raw_query	C.conc.32
 2	FC	F.conn.raw_query	C.conc.8
 2	FC	F.conn.raw_query	C.pg.schema
-2	FC	F.conn.raw_query	C.pool
 2	FC	F.conn.raw_query	C.pool_size_1
 2	FC	F.conn.raw_query	C.replica
 2	FC	F.conn.raw_query	C.rt.current_thread
@@ -2740,7 +2695,6 @@
 2	FC	F.conn.replica_route	C.pg.schema
 2	FC	F.conn.replica_route	C.pool
 2	FC	F.conn.replica_route	C.pool_size_1
-2	FC	F.conn.replica_route	C.replica
 2	FC	F.conn.replica_route	C.rt.current_thread
 2	FC	F.conn.replica_route	C.savepoint.d1
 2	FC	F.conn.replica_route	C.savepoint.d2
@@ -2835,7 +2789,6 @@
 2	FC	F.find.by_key	C.conc.32
 2	FC	F.find.by_key	C.conc.8
 2	FC	F.find.by_key	C.pg.schema
-2	FC	F.find.by_key	C.pool
 2	FC	F.find.by_key	C.pool_size_1
 2	FC	F.find.by_key	C.replica
 2	FC	F.find.by_key	C.rt.current_thread
@@ -3086,8 +3039,6 @@
 2	FC	F.hook.before_write	C.tx.failed
 2	FC	F.hook.before_write	C.tx.repeatable_read
 2	FC	F.hook.before_write	C.tx.serializable
-2	FC	F.join.inner	C.pool
-2	FC	F.join.left	C.pool
 2	FC	F.join.relation	C.pool
 2	FC	F.join.self	C.pool
 2	FC	F.lock.for_share	C.cancel
@@ -3334,14 +3285,11 @@
 2	FC	F.page.keyset	C.stmt_timeout
 2	FC	F.page.keyset	C.tx
 2	FC	F.page.keyset	C.tx.failed
-2	FC	F.page.limit	C.pool
-2	FC	F.page.offset	C.pool
 2	FC	F.page.paginate	C.cancel
 2	FC	F.page.paginate	C.conc.2
 2	FC	F.page.paginate	C.conc.32
 2	FC	F.page.paginate	C.conc.8
 2	FC	F.page.paginate	C.pg.schema
-2	FC	F.page.paginate	C.pool
 2	FC	F.page.paginate	C.pool_size_1
 2	FC	F.page.paginate	C.replica
 2	FC	F.page.paginate	C.rt.current_thread
@@ -3884,8 +3832,6 @@
 2	FC	F.tx.rollback	C.pool_size_1
 2	FC	F.tx.rollback	C.replica
 2	FC	F.tx.rollback	C.rt.current_thread
-2	FC	F.tx.rollback	C.savepoint.d1
-2	FC	F.tx.rollback	C.savepoint.d2
 2	FC	F.tx.rollback	C.savepoint.d5
 2	FC	F.tx.rollback	C.sqlite.memory
 2	FC	F.tx.rollback	C.sqlite.wal
@@ -3902,8 +3848,6 @@
 2	FC	F.tx.savepoint	C.pool_size_1
 2	FC	F.tx.savepoint	C.replica
 2	FC	F.tx.savepoint	C.rt.current_thread
-2	FC	F.tx.savepoint	C.savepoint.d1
-2	FC	F.tx.savepoint	C.savepoint.d2
 2	FC	F.tx.savepoint	C.savepoint.d5
 2	FC	F.tx.savepoint	C.sqlite.memory
 2	FC	F.tx.savepoint	C.sqlite.wal
@@ -3942,17 +3886,10 @@
 2	FC	F.type.i32	C.pool
 2	FC	F.type.i64	C.pool
 2	FC	F.type.id	C.pool
-2	FC	F.type.json	C.pool
 2	FC	F.type.option	C.pool
 2	FC	F.type.string	C.pool
 2	FC	F.type.text	C.pool
 2	FC	F.type.time	C.pool
-2	FC	F.type.uuid	C.pool
-2	FC	F.valid.custom	C.pool
-2	FC	F.valid.format	C.pool
-2	FC	F.valid.length	C.pool
-2	FC	F.valid.numericality	C.pool
-2	FC	F.valid.presence	C.pool
 2	FC	F.valid.uniqueness	C.cancel
 2	FC	F.valid.uniqueness	C.conc.2
 2	FC	F.valid.uniqueness	C.conc.32
@@ -3978,7 +3915,6 @@
 2	FC	F.write.create	C.conc.32
 2	FC	F.write.create	C.conc.8
 2	FC	F.write.create	C.pg.schema
-2	FC	F.write.create	C.pool
 2	FC	F.write.create	C.pool_size_1
 2	FC	F.write.create	C.replica
 2	FC	F.write.create	C.rt.current_thread
@@ -4160,15 +4096,6 @@
 2	FD	F.bulk.upsert	D.sqlite
 2	FD	F.bulk.upsert_many	D.postgres
 2	FD	F.bulk.upsert_many	D.sqlite
-2	FD	F.conn.acquire	D.sqlite
-2	FD	F.conn.connect	D.postgres
-2	FD	F.conn.connect	D.sqlite
-2	FD	F.conn.raw_execute	D.postgres
-2	FD	F.conn.raw_execute	D.sqlite
-2	FD	F.conn.raw_query	D.postgres
-2	FD	F.conn.raw_query	D.sqlite
-2	FD	F.conn.replica_route	D.postgres
-2	FD	F.conn.replica_route	D.sqlite
 2	FD	F.conn.statement_timeout	D.sqlite
 2	FD	F.cte.with	D.postgres
 2	FD	F.cte.with	D.sqlite
@@ -4233,8 +4160,6 @@
 2	FD	F.find.all	D.sqlite
 2	FD	F.find.by	D.postgres
 2	FD	F.find.by	D.sqlite
-2	FD	F.find.by_key	D.postgres
-2	FD	F.find.by_key	D.sqlite
 2	FD	F.find.create_or_find	D.postgres
 2	FD	F.find.create_or_find	D.sqlite
 2	FD	F.find.exists	D.postgres
@@ -4260,10 +4185,6 @@
 2	FD	F.hook.after_write	D.sqlite
 2	FD	F.hook.before_write	D.postgres
 2	FD	F.hook.before_write	D.sqlite
-2	FD	F.join.inner	D.postgres
-2	FD	F.join.inner	D.sqlite
-2	FD	F.join.left	D.postgres
-2	FD	F.join.left	D.sqlite
 2	FD	F.join.relation	D.postgres
 2	FD	F.join.relation	D.sqlite
 2	FD	F.join.self	D.postgres
@@ -4320,12 +4241,6 @@
 2	FD	F.page.distinct_on	D.sqlite
 2	FD	F.page.keyset	D.postgres
 2	FD	F.page.keyset	D.sqlite
-2	FD	F.page.limit	D.postgres
-2	FD	F.page.limit	D.sqlite
-2	FD	F.page.offset	D.postgres
-2	FD	F.page.offset	D.sqlite
-2	FD	F.page.paginate	D.postgres
-2	FD	F.page.paginate	D.sqlite
 2	FD	F.preload.count	D.postgres
 2	FD	F.preload.count	D.sqlite
 2	FD	F.preload.filtered	D.postgres
@@ -4407,9 +4322,6 @@
 2	FD	F.soft.with_deleted	D.postgres
 2	FD	F.soft.with_deleted	D.sqlite
 2	FD	F.tx.isolation	D.sqlite
-2	FD	F.tx.rollback	D.sqlite
-2	FD	F.tx.savepoint	D.postgres
-2	FD	F.tx.savepoint	D.sqlite
 2	FD	F.tx.transaction	D.sqlite
 2	FD	F.type.array	D.postgres
 2	FD	F.type.array	D.sqlite
@@ -4437,8 +4349,6 @@
 2	FD	F.type.i64	D.sqlite
 2	FD	F.type.id	D.postgres
 2	FD	F.type.id	D.sqlite
-2	FD	F.type.json	D.postgres
-2	FD	F.type.json	D.sqlite
 2	FD	F.type.option	D.postgres
 2	FD	F.type.option	D.sqlite
 2	FD	F.type.string	D.postgres
@@ -4447,24 +4357,10 @@
 2	FD	F.type.text	D.sqlite
 2	FD	F.type.time	D.postgres
 2	FD	F.type.time	D.sqlite
-2	FD	F.type.uuid	D.postgres
-2	FD	F.type.uuid	D.sqlite
-2	FD	F.valid.custom	D.postgres
-2	FD	F.valid.custom	D.sqlite
-2	FD	F.valid.format	D.postgres
-2	FD	F.valid.format	D.sqlite
-2	FD	F.valid.length	D.postgres
-2	FD	F.valid.length	D.sqlite
-2	FD	F.valid.numericality	D.postgres
-2	FD	F.valid.numericality	D.sqlite
-2	FD	F.valid.presence	D.postgres
-2	FD	F.valid.presence	D.sqlite
 2	FD	F.valid.uniqueness	D.postgres
 2	FD	F.valid.uniqueness	D.sqlite
 2	FD	F.window.over	D.postgres
 2	FD	F.window.over	D.sqlite
-2	FD	F.write.create	D.postgres
-2	FD	F.write.create	D.sqlite
 2	FD	F.write.delete	D.postgres
 2	FD	F.write.delete	D.sqlite
 2	FD	F.write.delete_all	D.postgres
@@ -4526,19 +4422,13 @@
 2	FE	F.bulk.upsert_many	E.race.unique
 2	FE	F.bulk.upsert_many	E.sqlite.busy
 2	FE	F.bulk.upsert_many	E.stmt_timeout
-2	FE	F.conn.acquire	E.none
 2	FE	F.conn.acquire	E.pool.closed
 2	FE	F.conn.acquire	E.server.down
-2	FE	F.conn.connect	E.none
-2	FE	F.conn.raw_execute	E.none
-2	FE	F.conn.raw_query	E.none
-2	FE	F.conn.replica_route	E.none
 2	FE	F.conn.replica_route	E.read_only_write
 2	FE	F.conn.statement_timeout	E.none
 2	FE	F.find.all	E.none
 2	FE	F.find.all	E.schema.changed_under_cache
 2	FE	F.find.by	E.none
-2	FE	F.find.by_key	E.none
 2	FE	F.find.by_key	E.schema.changed_under_cache
 2	FE	F.find.create_or_find	E.conn.drop_before_stmt
 2	FE	F.find.create_or_find	E.conn.drop_mid_stmt
@@ -4653,7 +4543,6 @@
 2	FE	F.page.paginate	E.conn.drop_before_stmt
 2	FE	F.page.paginate	E.conn.drop_mid_stmt
 2	FE	F.page.paginate	E.conn.drop_mid_tx
-2	FE	F.page.paginate	E.none
 2	FE	F.page.paginate	E.pool.exhausted
 2	FE	F.page.paginate	E.sqlite.busy
 2	FE	F.page.paginate	E.stmt_timeout
@@ -4911,7 +4800,6 @@
 2	FE	F.tx.savepoint	E.deadlock
 2	FE	F.tx.savepoint	E.lock_timeout
 2	FE	F.tx.savepoint	E.net.delay
-2	FE	F.tx.savepoint	E.none
 2	FE	F.tx.savepoint	E.pool.closed
 2	FE	F.tx.savepoint	E.pool.exhausted
 2	FE	F.tx.savepoint	E.race.double_claim
@@ -4960,7 +4848,6 @@
 2	FE	F.valid.uniqueness	E.none
 2	FE	F.valid.uniqueness	E.race.unique
 2	FE	F.write.create	E.conn.drop_mid_result
-2	FE	F.write.create	E.none
 2	FE	F.write.create	E.read_only_write
 2	FE	F.write.create	E.violation.check
 2	FE	F.write.create	E.violation.exclusion
@@ -5797,7 +5684,6 @@
 2	FS	F.find.by_key	S.key.integer
 2	FS	F.find.by_key	S.key.none
 2	FS	F.find.by_key	S.key.string
-2	FS	F.find.by_key	S.key.uuid
 2	FS	F.find.by_key	S.schema.drift
 2	FS	F.find.by_key	S.soft.deleted_mix
 2	FS	F.find.by_key	S.wide.120cols
@@ -6810,7 +6696,6 @@
 2	FS	F.type.id	S.key.string
 2	FS	F.type.id	S.key.uuid
 2	FS	F.type.json	S.json.null
-2	FS	F.type.json	S.json.structure
 2	FS	F.type.option	S.in.null_member
 2	FS	F.type.option	S.json.null
 2	FS	F.type.option	S.null.all
@@ -6842,7 +6727,6 @@
 2	FS	F.type.uuid	S.key.integer
 2	FS	F.type.uuid	S.key.none
 2	FS	F.type.uuid	S.key.string
-2	FS	F.type.uuid	S.key.uuid
 2	FS	F.valid.custom	S.bool.repr
 2	FS	F.valid.custom	S.dec.precision
 2	FS	F.valid.custom	S.enum.values
@@ -6962,7 +6846,6 @@
 2	FS	F.write.create	S.key.integer
 2	FS	F.write.create	S.key.none
 2	FS	F.write.create	S.key.string
-2	FS	F.write.create	S.key.uuid
 2	FS	F.write.create	S.null.all
 2	FS	F.write.create	S.null.heavy
 2	FS	F.write.create	S.null.in_predicate
@@ -7589,7 +7472,6 @@
 2	SC	S.int.overflow	C.tx
 2	SC	S.json.null	C.pool
 2	SC	S.json.structure	C.cancel
-2	SC	S.json.structure	C.pool
 2	SC	S.json.structure	C.stmt_timeout
 2	SC	S.json.structure	C.tx
 2	SC	S.key.composite2	C.pool
@@ -7601,7 +7483,6 @@
 2	SC	S.key.string	C.pool
 2	SC	S.key.uuid	C.conc.32
 2	SC	S.key.uuid	C.conc.8
-2	SC	S.key.uuid	C.pool
 2	SC	S.null.all	C.pool
 2	SC	S.null.heavy	C.pool
 2	SC	S.null.in_predicate	C.pool
@@ -7743,7 +7624,6 @@
 2	SE	S.json.null	E.none
 2	SE	S.json.structure	E.conn.drop_mid_result
 2	SE	S.json.structure	E.conn.drop_mid_stmt
-2	SE	S.json.structure	E.none
 2	SE	S.key.composite2	E.none
 2	SE	S.key.composite2	E.race.fk
 2	SE	S.key.composite2	E.race.unique
@@ -7765,7 +7645,6 @@
 2	SE	S.key.string	E.race.unique
 2	SE	S.key.string	E.violation.fk
 2	SE	S.key.string	E.violation.unique
-2	SE	S.key.uuid	E.none
 2	SE	S.key.uuid	E.race.fk
 2	SE	S.key.uuid	E.race.unique
 2	SE	S.key.uuid	E.violation.fk
@@ -9457,7 +9336,6 @@
 3	FDS	F.find.by_key	D.postgres	S.key.integer
 3	FDS	F.find.by_key	D.postgres	S.key.none
 3	FDS	F.find.by_key	D.postgres	S.key.string
-3	FDS	F.find.by_key	D.postgres	S.key.uuid
 3	FDS	F.find.by_key	D.postgres	S.schema.drift
 3	FDS	F.find.by_key	D.postgres	S.soft.deleted_mix
 3	FDS	F.find.by_key	D.postgres	S.wide.120cols
@@ -9468,7 +9346,6 @@
 3	FDS	F.find.by_key	D.sqlite	S.key.integer
 3	FDS	F.find.by_key	D.sqlite	S.key.none
 3	FDS	F.find.by_key	D.sqlite	S.key.string
-3	FDS	F.find.by_key	D.sqlite	S.key.uuid
 3	FDS	F.find.by_key	D.sqlite	S.schema.drift
 3	FDS	F.find.by_key	D.sqlite	S.soft.deleted_mix
 3	FDS	F.find.by_key	D.sqlite	S.wide.120cols
@@ -11434,9 +11311,7 @@
 3	FDS	F.type.id	D.sqlite	S.key.string
 3	FDS	F.type.id	D.sqlite	S.key.uuid
 3	FDS	F.type.json	D.postgres	S.json.null
-3	FDS	F.type.json	D.postgres	S.json.structure
 3	FDS	F.type.json	D.sqlite	S.json.null
-3	FDS	F.type.json	D.sqlite	S.json.structure
 3	FDS	F.type.option	D.postgres	S.in.null_member
 3	FDS	F.type.option	D.postgres	S.json.null
 3	FDS	F.type.option	D.postgres	S.null.all
@@ -11494,13 +11369,11 @@
 3	FDS	F.type.uuid	D.postgres	S.key.integer
 3	FDS	F.type.uuid	D.postgres	S.key.none
 3	FDS	F.type.uuid	D.postgres	S.key.string
-3	FDS	F.type.uuid	D.postgres	S.key.uuid
 3	FDS	F.type.uuid	D.sqlite	S.key.composite2
 3	FDS	F.type.uuid	D.sqlite	S.key.composite3
 3	FDS	F.type.uuid	D.sqlite	S.key.integer
 3	FDS	F.type.uuid	D.sqlite	S.key.none
 3	FDS	F.type.uuid	D.sqlite	S.key.string
-3	FDS	F.type.uuid	D.sqlite	S.key.uuid
 3	FDS	F.valid.custom	D.postgres	S.bool.repr
 3	FDS	F.valid.custom	D.postgres	S.dec.precision
 3	FDS	F.valid.custom	D.postgres	S.enum.values
@@ -11722,7 +11595,6 @@
 3	FDS	F.write.create	D.postgres	S.key.integer
 3	FDS	F.write.create	D.postgres	S.key.none
 3	FDS	F.write.create	D.postgres	S.key.string
-3	FDS	F.write.create	D.postgres	S.key.uuid
 3	FDS	F.write.create	D.postgres	S.null.all
 3	FDS	F.write.create	D.postgres	S.null.heavy
 3	FDS	F.write.create	D.postgres	S.null.in_predicate
@@ -11758,7 +11630,6 @@
 3	FDS	F.write.create	D.sqlite	S.key.integer
 3	FDS	F.write.create	D.sqlite	S.key.none
 3	FDS	F.write.create	D.sqlite	S.key.string
-3	FDS	F.write.create	D.sqlite	S.key.uuid
 3	FDS	F.write.create	D.sqlite	S.null.all
 3	FDS	F.write.create	D.sqlite	S.null.heavy
 3	FDS	F.write.create	D.sqlite	S.null.in_predicate
