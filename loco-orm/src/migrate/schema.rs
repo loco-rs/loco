@@ -381,6 +381,11 @@ impl ColumnBuilder {
         })
     }
 
+    /// A column of the PostgreSQL composite type `type_name` (`CREATE TYPE .. AS (..)`).
+    pub fn composite(&mut self, type_name: &'static str) -> &mut Self {
+        self.set_type(ColType::Pg(PgKind::Composite(type_name)))
+    }
+
     /// A PostgreSQL array of the element type set in `element`.
     pub fn array(&mut self, element: impl FnOnce(&mut Self)) -> &mut Self {
         let mut inner = Self::untyped("element");
@@ -1547,6 +1552,11 @@ impl TableBuilder {
         values: impl IntoIterator<Item = i16>,
     ) -> &mut ColumnBuilder {
         self.push_column(name, ColType::SmallInt).enum_int(values)
+    }
+
+    /// A column of the PostgreSQL composite type `type_name`.
+    pub fn composite(&mut self, name: &str, type_name: &'static str) -> &mut ColumnBuilder {
+        self.push_column(name, ColType::Pg(PgKind::Composite(type_name)))
     }
 
     /// A column of the PostgreSQL enum type `type_name` (`create_enum`).

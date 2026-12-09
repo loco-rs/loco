@@ -42,6 +42,8 @@ pub enum PgKind {
     Cidr,
     MacAddr,
     Xml,
+    /// A user-defined composite type, by name (`CREATE TYPE name AS (..)`).
+    Composite(&'static str),
     Date,
     Timestamp,
     Timestamptz,
@@ -73,6 +75,7 @@ impl PgKind {
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
             Self::Xml => "xml",
+            Self::Composite(name) => name,
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -102,6 +105,7 @@ impl PgKind {
             Self::Money => "money columns",
             Self::Interval => "interval columns",
             Self::Xml => "xml columns",
+            Self::Composite(_) => "composite columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
         }
@@ -709,6 +713,112 @@ pg_type!(Xml, PgKind::Xml, "xml", |v| v.0.clone(), |c| {
     text_of(&mut c, len).map(Xml)
 });
 
+// ----- composite types -------------------------------------------------------------------
+
+/// How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
+/// AS (city varchar(90), street varchar(90))`), Rails' `type_map.register_type "full_address"`.
+pub trait CompositeType: Send + Sync + 'static {
+    /// The type's name as the database knows it; the bind is sent under a cast to it.
+    const NAME: &'static str;
+    /// The Rust value the column holds.
+    type Value: Clone + Send + Sync + 'static;
+    /// The composite literal for a value, as the database parses it: `(Paris,"Rue Basse")`.
+    fn dump(value: &Self::Value) -> String;
+    /// The value for the fields of a row of this type, text fields as UTF-8 text.
+    ///
+    /// # Errors
+    /// A message when the fields are not a value of this type.
+    fn load(fields: &[Option<String>]) -> std::result::Result<Self::Value, String>;
+}
+
+/// A column of the composite type `C`; the value is `.0`.
+pub struct Composite<C: CompositeType>(pub C::Value);
+
+impl<C: CompositeType> Clone for Composite<C> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<C: CompositeType> fmt::Debug for Composite<C>
+where
+    C::Value: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Composite").field(&self.0).finish()
+    }
+}
+
+impl<C: CompositeType> PartialEq for Composite<C>
+where
+    C::Value: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+/// The composite literal PostgreSQL writes for these fields (`record_out`): a field is quoted when
+/// it is empty or holds a quote, backslash, parenthesis, comma or space; NULL is nothing.
+#[must_use]
+pub fn composite_text(fields: &[Option<String>]) -> String {
+    let mut out = String::from("(");
+    for (i, field) in fields.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let Some(text) = field else { continue };
+        let plain = !text.is_empty()
+            && !text
+                .chars()
+                .any(|c| matches!(c, '"' | '\\' | '(' | ')' | ',') || c.is_whitespace());
+        if plain {
+            out.push_str(text);
+        } else {
+            out.push('"');
+            for c in text.chars() {
+                if c == '"' || c == '\\' {
+                    out.push(c);
+                }
+                out.push(c);
+            }
+            out.push('"');
+        }
+    }
+    out.push(')');
+    out
+}
+
+impl<C: CompositeType> SqlType for Composite<C> {
+    const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Composite(C::NAME));
+    fn to_bind(&self) -> Bind {
+        bind(PgKind::Composite(C::NAME), C::dump(&self.0), self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        let mut c = Cur::new(&bytes, index, "composite");
+        let count = usize::try_from(c.i32()?).map_err(|_| bad(index, "composite"))?;
+        let mut fields = Vec::with_capacity(count);
+        for _ in 0..count {
+            let _oid = c.i32()?;
+            let field = match usize::try_from(c.i32()?) {
+                Ok(len) => Some(text_of(&mut c, len)?),
+                Err(_) => None,
+            };
+            fields.push(field);
+        }
+        c.done()?;
+        C::load(&fields)
+            .map(|v| Some(Self(v)))
+            .map_err(|m| Error::decode(index, m))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed::<C::Value>(b, PgKind::Composite(C::NAME)).map(Self)
+    }
+}
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -1140,6 +1250,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Xml;
     [T: RangeBound] PgRange<T>;
+    [C: CompositeType] Composite<C>;
     [T] Infinitable<T>;
 }
 
