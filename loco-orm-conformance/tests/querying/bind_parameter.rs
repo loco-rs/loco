@@ -48,14 +48,32 @@ fn listen(cx: &Cx) -> Seen {
 
 #[tokio::test]
 async fn bind_parameter__test_binds_are_logged() {
-    // Rails ran this test, but the recorded value is a list of Ruby `QueryAttribute` objects, opaque: the oracle holds no value to
-    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
+    // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
+    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the
+    // event's binds are the typed values, in order, and the bind's name is the column it feeds.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let seen = listen(&cx);
+    let marker = match cx.dialect() {
+        Dialect::Sqlite => "?",
+        Dialect::Postgres => "$1",
+    };
+    let sql = format!("select * from topics where id = {marker}");
+    loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
+        .bind(1_i64)
+        .all(&tx)
+        .await
+        .unwrap();
+    let seen = seen.lock().unwrap();
+    let (_, binds) = seen
+        .iter()
+        .find(|(s, _)| s.contains("from topics where id"))
+        .expect("the statement was observed");
+    let named: Vec<(&str, i64)> = binds
+        .iter()
+        .map(|v| ("id", v.as_i64().expect("an integer bind")))
+        .collect();
+    check("L145", &named);
 }
 
 #[tokio::test]

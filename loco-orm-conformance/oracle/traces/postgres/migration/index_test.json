@@ -193,6 +193,7 @@
           "occurrence": 0,
           "kind": "assert",
           "value": true,
+          "typed": true,
           "passed": true,
           "statements": [
             {
@@ -609,6 +610,7 @@
           "occurrence": 0,
           "kind": "assert",
           "value": true,
+          "typed": true,
           "passed": true,
           "statements": [
             {
@@ -915,6 +917,7 @@
           "occurrence": 0,
           "kind": "assert",
           "value": true,
+          "typed": true,
           "passed": true,
           "statements": [
             {

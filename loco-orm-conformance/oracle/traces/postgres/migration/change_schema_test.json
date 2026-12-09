@@ -1805,9 +1805,8 @@
 
             ]
           },
-          "value": {
-            "__opaque": "PG::Result"
-          },
+          "value": true,
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1815,7 +1814,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -1932,9 +1930,8 @@
 
             ]
           },
-          "value": {
-            "__opaque": "PG::Result"
-          },
+          "value": true,
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1942,7 +1939,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
