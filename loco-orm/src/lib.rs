@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod error;

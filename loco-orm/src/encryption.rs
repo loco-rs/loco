@@ -27,48 +27,19 @@
 //! // model field: email: Option<Encrypted<EmailScheme>>
 //! ```
 //!
-//! Divergences from Rails: keys are derived with HKDF-SHA256 (Rails: PBKDF2-HMAC-SHA1), payloads
-//! are not compressed, and the message serializer is JSON only.
+//! Divergences from Rails: keys are derived with HKDF-SHA256 (Rails: PBKDF2-HMAC-SHA1), and the
+//! message serializer is JSON only. The primitives live in [`crate::crypto`].
 
-use aes_gcm::aead::{AeadInPlace, KeyInit as AeadKeyInit};
-use aes_gcm::{Aes256Gcm, Nonce};
-use base64::engine::general_purpose::STANDARD as B64;
-use base64::Engine;
-use hkdf::Hkdf;
-use hmac::{Hmac, KeyInit, Mac};
 use serde::Deserialize;
-use sha2::Sha256;
 use std::marker::PhantomData;
 
 use crate::ast::Node;
+use crate::crypto::{ContentEncryptor, JsonSerializer, Key, Res, TextEncryptor, Zlib};
+pub use crate::crypto::{EncryptionError, ErrorKind};
 use crate::driver::Row;
 use crate::error::{Error, Result};
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
-
-type HmacSha256 = Hmac<Sha256>;
-type Res<T> = std::result::Result<T, EncryptionError>;
-
-/// A key that cannot be used, or a value that cannot be encrypted or decrypted.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EncryptionError(String);
-
-impl EncryptionError {
-    fn new(message: &str) -> Self {
-        Self(message.to_owned())
-    }
-}
-
-impl std::fmt::Display for EncryptionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for EncryptionError {}
-
-const IV_LEN: usize = 12;
-const TAG_LEN: usize = 16;
 
 /// One key or several (the first encrypts, every one decrypts), as Rails' `primary_key`.
 #[derive(Debug, Clone, Deserialize)]
@@ -89,6 +60,10 @@ impl OneOrMany {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// The `active_record_encryption` settings (Rails `config.active_record.encryption`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct EncryptionConfig {
@@ -101,30 +76,30 @@ pub struct EncryptionConfig {
     /// Read a column that holds plain text (a column encrypted after the fact).
     #[serde(default)]
     pub support_unencrypted_data: bool,
+    /// Compress payloads over 140 bytes (`config.compress`).
+    #[serde(default = "default_true")]
+    pub compress: bool,
 }
 
 /// A built key set: derives 256-bit keys, encrypts and decrypts messages.
 pub struct Encryptor {
-    primary: Vec<[u8; 32]>,
-    deterministic: Vec<[u8; 32]>,
+    primary: Vec<Key>,
+    deterministic: Vec<Key>,
     support_unencrypted: bool,
+    content: ContentEncryptor<Zlib>,
 }
 
-fn derive(secret: &str, salt: &str) -> Res<[u8; 32]> {
+fn derive(secret: &str, salt: &str) -> Res<Key> {
     if secret.is_empty() {
         return Err(EncryptionError::new("encryption key must not be empty"));
     }
-    let mut out = [0u8; 32];
-    Hkdf::<Sha256>::new(Some(salt.as_bytes()), secret.as_bytes())
-        .expand(b"loco-orm encryption", &mut out)
-        .map_err(|_| EncryptionError::new("encryption key derivation failed"))?;
-    Ok(out)
+    Ok(Key::derive_from(secret, salt))
 }
 
 impl Encryptor {
     /// Derive the keys from the config. An empty key is an error.
     pub fn new(config: &EncryptionConfig) -> Res<Self> {
-        let keys = |m: &OneOrMany| -> Res<Vec<[u8; 32]>> {
+        let keys = |m: &OneOrMany| -> Res<Vec<Key>> {
             m.list()
                 .into_iter()
                 .map(|k| derive(k, &config.key_derivation_salt))
@@ -134,82 +109,50 @@ impl Encryptor {
             primary: keys(&config.primary_key)?,
             deterministic: keys(&config.deterministic_key)?,
             support_unencrypted: config.support_unencrypted_data,
+            content: ContentEncryptor::new(config.compress),
         })
     }
 
-    fn seal(key: &[u8; 32], iv: [u8; IV_LEN], plaintext: &str) -> Res<String> {
-        let cipher =
-            Aes256Gcm::new_from_slice(key).map_err(|_| EncryptionError::new("bad key length"))?;
-        let mut buf = plaintext.as_bytes().to_vec();
-        let tag = cipher
-            .encrypt_in_place_detached(Nonce::from_slice(&iv), b"", &mut buf)
-            .map_err(|_| EncryptionError::new("encryption failed"))?;
-        let message = serde_json::json!({
-            "p": B64.encode(&buf),
-            "h": { "iv": B64.encode(iv), "at": B64.encode(tag) },
-        });
-        Ok(message.to_string())
+    fn keys(&self, deterministic: bool) -> &[Key] {
+        if deterministic {
+            &self.deterministic
+        } else {
+            &self.primary
+        }
     }
 
     /// Encrypt `plaintext`. A deterministic encryption of equal text is equal.
     pub fn encrypt(&self, plaintext: &str, deterministic: bool) -> Res<String> {
-        if deterministic {
-            let key = self.deterministic[0];
-            let mut mac = <HmacSha256 as KeyInit>::new_from_slice(&key)
-                .map_err(|_| EncryptionError::new("bad key length"))?;
-            mac.update(plaintext.as_bytes());
-            let digest = mac.finalize().into_bytes();
-            let mut iv = [0u8; IV_LEN];
-            iv.copy_from_slice(&digest[..IV_LEN]);
-            Self::seal(&key, iv, plaintext)
-        } else {
-            let mut iv = [0u8; IV_LEN];
-            iv.copy_from_slice(&uuid::Uuid::new_v4().as_bytes()[..IV_LEN]);
-            Self::seal(&self.primary[0], iv, plaintext)
-        }
+        let key = self
+            .keys(deterministic)
+            .first()
+            .ok_or_else(|| EncryptionError::new("no key configured"))?;
+        self.content
+            .encrypt(plaintext.as_bytes(), key, deterministic)
+    }
+
+    /// Whether `stored` is an encrypted message (Rails `encrypted?`).
+    pub fn is_encrypted(&self, stored: &str) -> bool {
+        self.content.is_encrypted(stored)
     }
 
     /// Decrypt a stored message, trying the current key then the retired ones. With
     /// `support_unencrypted_data`, text that is not a message is returned as is.
     pub fn decrypt(&self, stored: &str, deterministic: bool) -> Res<String> {
-        let Some((payload, iv, tag)) = parse(stored) else {
+        if JsonSerializer::load(stored).is_err() {
             return if self.support_unencrypted {
                 Ok(stored.to_owned())
             } else {
-                Err(EncryptionError::new("value is not an encrypted message"))
+                Err(EncryptionError::of(
+                    ErrorKind::Decryption,
+                    "value is not an encrypted message",
+                ))
             };
-        };
-        let keys = if deterministic {
-            &self.deterministic
-        } else {
-            &self.primary
-        };
-        for key in keys {
-            let Ok(cipher) = Aes256Gcm::new_from_slice(key) else {
-                continue;
-            };
-            let mut buf = payload.clone();
-            if cipher
-                .decrypt_in_place_detached(Nonce::from_slice(&iv), b"", &mut buf, (&tag).into())
-                .is_ok()
-            {
-                return String::from_utf8(buf)
-                    .map_err(|_| EncryptionError::new("decrypted value is not UTF-8"));
-            }
         }
-        Err(EncryptionError::new(
-            "could not decrypt the value with any configured key",
-        ))
+        let clear = self.content.decrypt(stored, self.keys(deterministic))?;
+        String::from_utf8(clear)
+            .map_err(|_| EncryptionError::of(ErrorKind::Decryption, "decrypted value is not UTF-8"))
     }
-}
-
-fn parse(stored: &str) -> Option<(Vec<u8>, [u8; IV_LEN], [u8; TAG_LEN])> {
-    let v: serde_json::Value = serde_json::from_str(stored).ok()?;
-    let payload = B64.decode(v.get("p")?.as_str()?).ok()?;
-    let h = v.get("h")?;
-    let iv: [u8; IV_LEN] = B64.decode(h.get("iv")?.as_str()?).ok()?.try_into().ok()?;
-    let tag: [u8; TAG_LEN] = B64.decode(h.get("at")?.as_str()?).ok()?.try_into().ok()?;
-    Some((payload, iv, tag))
 }
 
 /// Which keys an attribute uses and whether it is queryable by equality.
