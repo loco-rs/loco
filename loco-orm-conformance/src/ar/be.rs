@@ -133,3 +133,50 @@ impl Callbacks for BeBeforeCommitTopic {
         Ok(())
     }
 }
+
+/// `Company` with the virtual `attribute :metadata, :json` (base_test.rb:1599, D404). The virtual
+/// attribute is a `#[transient]` field: not a column, but listed by `Model::ATTRIBUTES`.
+#[model(table = "companies")]
+pub struct BeAttrCompany {
+    pub id: Id<BeAttrCompany>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+    #[transient]
+    pub metadata: String,
+}
+
+/// `Frog` (`after_save { with_lock { } }`): the hook takes a row lock on the row it just stored
+/// (`Callbacks::after_write_in`, D404, `lock-in-hook`).
+#[model(table = "frogs", callbacks)]
+pub struct BeFrog {
+    pub id: Id<BeFrog>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for BeFrog {
+    async fn after_write_in<E: loco_orm::Primary + loco_orm::Lockable>(
+        &self,
+        _op: Op,
+        db: &E,
+    ) -> Result<()> {
+        Self::query().for_update().find(self.id, db).await?;
+        Ok(())
+    }
+}
+
+/// `transaction_without_primary_keys` (`transactions_test.rb`): a table with no primary key.
+#[model(table = "transaction_without_primary_keys", key = none)]
+pub struct BeKeyless {
+    pub thing_id: Option<i32>,
+}

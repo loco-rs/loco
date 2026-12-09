@@ -560,6 +560,7 @@ ruby = "test_nested_has_many_through_with_conditions_on_source_associations_prel
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -570,6 +571,7 @@ ruby = "test_through_association_preload_doesnt_reset_source_association_if_alre
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -580,6 +582,7 @@ ruby = "test_nested_has_many_through_with_conditions_on_source_associations_prel
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D393"
 tags = ["t1e:was:port"]
 
 [[test]]

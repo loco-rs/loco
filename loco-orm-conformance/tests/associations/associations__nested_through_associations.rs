@@ -1014,31 +1014,58 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
     }
 }
 
-/// `misc_post_first_blue_tags_2`: the through relation own scope filters `posts.title`, a table of an intermediate link (GAPS-PP `association-scope-link`).
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload() {
-    if crate::common::gap("association-scope-link") {
-        return;
-    }
-    unreachable!("known gap: association-scope-link");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Author.includes(:misc_post_first_blue_tags_2).third`: the scope on `posts` sits on an
+    // intermediate link of the through relation.
+    let (author, sql) = capture(
+        Author::query()
+            .with(Author::misc_post_first_blue_tags_2)
+            .order_by(Author::id)
+            .nth(2, &tx),
+    )
+    .await;
+    check("L563", &sql.statements.len());
+    check("L563/1:assert_equal", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let tags = no_queries!("L566", author.misc_post_first_blue_tags_2().to_vec());
+    // `assert_equal [blue], ..` sits inside `assert_no_queries`: the oracle records only the count.
+    same(tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(), vec![3]);
 }
 
-/// `misc_post_first_blue_tags_2` preloaded beside `posts: :first_blue_tags_2` (GAPS-PP `association-scope-link`).
 #[tokio::test]
 async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded() {
-    if crate::common::gap("association-scope-link") {
-        return;
-    }
-    unreachable!("known gap: association-scope-link");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::query()
+        .with(Author::posts.with(Post::first_blue_tags_2))
+        .with(Author::misc_post_first_blue_tags_2)
+        .order_by(Author::id)
+        .nth(2, &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let tags = no_queries!(
+        "L575",
+        author.posts().first().unwrap().first_blue_tags_2().to_vec()
+    );
+    same(tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(), vec![3]);
 }
 
-/// `misc_post_first_blue_tags_2` joined: a scope on an intermediate link table (GAPS-PP `association-scope-link`).
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins() {
-    if crate::common::gap("association-scope-link") {
-        return;
-    }
-    unreachable!("known gap: association-scope-link");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; the `includes` half
+    // is an eager-load over a JOIN (GAPS-PP `eager-load-join`), as for the other `*_via_joins` rows.
+    joins_equal!(
+        &tx,
+        Author::query()
+            .join(Author::misc_post_first_blue_tags_2)
+            .order_by(Author::id)
+    );
 }
 
 #[tokio::test]

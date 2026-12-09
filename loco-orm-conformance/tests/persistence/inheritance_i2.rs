@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::i2::{
 };
 use loco_orm_conformance::ar::assoc::t2::{
     AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
-    VerySpecialClient, WhichCompany,
+    NamespacedCompany, VerySpecialClient, WhichCompany,
 };
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -164,6 +164,7 @@ fn any_company_record(row: AnyCompany) -> Value {
         AnyCompany::Client(r) => company_record(&r),
         AnyCompany::SpecialClient(r) => company_record(&r),
         AnyCompany::VerySpecialClient(r) => company_record(&r),
+        AnyCompany::NamespacedCompany(r) => company_record(&r),
     }
 }
 
@@ -407,11 +408,19 @@ async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() 
 #[tokio::test]
 async fn inheritance__test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option(
 ) {
-    if gap("sti-namespaced-record") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `with_store_full_sti_class`: the stored `type` is the full `Namespaced::Company`.
+    let item = NamespacedCompany::new()
+        .name("Wolverine 2")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Company.find(item.id)` answers the namespaced class; so does `Namespaced::Company.find`.
+    let base = Company::find(Id::new(item.id.into_inner()), &tx).await.unwrap();
+    check("L119", &any_company_record(AnyCompany::from_base(base).unwrap()));
+    let sub = NamespacedCompany::find(item.id, &tx).await.unwrap();
+    check("L120", &company_record(&sub));
 }
 
 #[tokio::test]

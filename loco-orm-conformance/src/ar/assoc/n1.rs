@@ -35,6 +35,7 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 #[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order_by(Subscriber::nick))]
 #[has_many(misc_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 #[has_many(misc_post_first_blue_tags: Tag, through = misc_posts, source = first_blue_tags)]
+#[has_many(misc_post_first_blue_tags_2: Tag, through = posts, source = first_blue_tags_2, scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 #[has_many(essays: Essay, foreign_key = writer_id, primary_key = name)]
 #[has_many(essay_categories: Category, through = essays, source = category)]
 #[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
@@ -59,6 +60,7 @@ crate::ser_model!(Author);
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(first_taggings: PostTagging, as = taggable, scope = |q| q.filter(PostTagging::comment.eq("first")))]
 #[has_many(first_blue_tags: Tag, through = first_taggings, source = tag, scope = |q| q.filter(Tag::name.eq("Blue")))]
+#[has_many(first_blue_tags_2: Tag, through = taggings, source = blue_tag, scope_on = |q: Query<PostTagging>| q.filter(PostTagging::comment.eq("first")))]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,

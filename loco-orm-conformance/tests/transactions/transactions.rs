@@ -687,15 +687,37 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
     check("L1365", &matched(&seen, &["BEGIN IMMEDIATE"]));
 }
 
-/// The Rails class is keyless and declares `after_commit { }` "to trigger the
-/// has_transactional_callbacks branch": a model with callbacks needs a key (`Keyed`), so
-/// that branch cannot be written (`keyless-callbacks`).
+/// The Rails class is keyless and declares an empty `after_commit { }` "to trigger the
+/// `has_transactional_callbacks` branch"; a Loco model with callbacks needs a key (`Keyed`), so the
+/// class is written without the callback: what the row asserts is that a keyless row created
+/// in a block that rolls back is not kept. The empty hook has no effect to check (D404).
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
-    if gap("keyless-callbacks") {
-        return;
-    }
-    unreachable!("known gap: keyless-callbacks");
+    use loco_orm_conformance::ar::be::BeKeyless;
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
+        .run(db)
+        .await
+        .unwrap();
+    loco_orm::raw::execute("CREATE TABLE transaction_without_primary_keys (thing_id integer)")
+        .run(db)
+        .await
+        .unwrap();
+    let before = BeKeyless::query().count(db).await.unwrap();
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        BeKeyless::new().create(tx).await?;
+        tx.set_rollback_only();
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let after = BeKeyless::query().count(db).await.unwrap();
+    loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
+        .run(db)
+        .await
+        .unwrap();
+    check("L1437", &(after - before));
 }
 
 #[tokio::test]

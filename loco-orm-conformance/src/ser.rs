@@ -313,6 +313,7 @@ pub fn bind(b: &Bind) -> Value {
         Bind::Time(v) => v.ser(),
         Bind::Uuid(v) => v.ser(),
         Bind::Decimal(v) => v.ser(),
+        Bind::Numeric(v) => json!(v),
         Bind::Json(v) => v.clone(),
         Bind::Unencodable(v) => json!({ "__opaque": "unencodable", "value": v }),
         // `Bind::Null` and any variant added later

@@ -833,6 +833,7 @@ ruby = "test_transaction_rollback_with_primarykeyless_tables"
 class = "TransactionTest"
 kind = "def"
 status = "port"
+decision = "D404"
 
 [[test]]
 id = "transactions__test_empty_transaction_is_not_materialized"
