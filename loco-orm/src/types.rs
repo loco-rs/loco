@@ -713,6 +713,72 @@ where
     }
 }
 
+/// A JSON column read leniently (Rails: `payload` is `nil` and the parse error is reported
+/// when the stored text is not JSON, `payload_before_type_cast` still returns the text, and
+/// the column can be overwritten). `value` is `None` when the stored text is invalid or SQL
+/// `NULL`; `raw` keeps the stored text for such a row. A row whose `value` is `None` and
+/// `raw` is `Some` writes the raw text back unchanged.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct LenientJson<T> {
+    /// The decoded document, `None` when the stored text did not parse as `T`.
+    pub value: Option<T>,
+    /// The stored text when it did not parse; `None` for a good document.
+    pub raw: Option<String>,
+}
+
+impl<T> LenientJson<T> {
+    /// A good document.
+    pub fn new(value: T) -> Self {
+        Self {
+            value: Some(value),
+            raw: None,
+        }
+    }
+    /// Whether the stored text failed to parse.
+    pub fn is_invalid(&self) -> bool {
+        self.value.is_none() && self.raw.is_some()
+    }
+}
+
+impl<T> SqlType for LenientJson<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        match (&self.value, &self.raw) {
+            (Some(v), _) => match serde_json::to_value(v) {
+                Ok(value) => Bind::Json(value),
+                Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            },
+            (None, Some(text)) => Bind::Text(text.clone()),
+            (None, None) => Bind::Json(serde_json::Value::Null),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let text = match row.get_string(index) {
+            Ok(text) => text,
+            Err(first) => match row.get_json(index) {
+                Ok(value) => value.map(|v| v.to_string()),
+                Err(_) => return Err(first),
+            },
+        };
+        Ok(text.map(|text| match serde_json::from_str::<T>(&text) {
+            Ok(v) => Self::new(v),
+            Err(_) => Self {
+                value: None,
+                raw: Some(text),
+            },
+        }))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(value) => serde_json::from_value(value.clone()).ok().map(Self::new),
+            _ => None,
+        }
+    }
+}
+
 /// An enum stored as text (`#[db_enum]`).
 pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     /// The stored text of every variant, in declaration order.

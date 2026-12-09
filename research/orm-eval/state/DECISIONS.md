@@ -1927,3 +1927,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
 | D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
 | D912 | CM | ENCRYPTION-PRIMITIVES.md: per-row tests (tests/crypto_rows.rs, 34) for cipher/key/key_generator/encryptor/null/encrypting-only/read-only/scheme; configurable left to AR contexts; no oracle area exists so rows are not oracle-checked | decisions/D912.md |
+| D913 | CM | LenientJson<T>: JSON column that reads invalid stored text as no document and keeps the raw text (json-lenient-decode) | decisions/D913.md |
