@@ -1140,11 +1140,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if ast.narrowed {
+            // The scope's columns come first in the row; the projection reads after them.
+            let skip = ast.columns.len();
             ast.columns.extend(nodes);
             ast.narrowed = false;
+            let inner = decoder::<S, I, P>();
             return Select {
                 ast,
-                decode: decoder::<S, I, P>(),
+                decode: std::sync::Arc::new(move |row: &Row, index: &mut usize| {
+                    *index += skip;
+                    inner(row, index)
+                }),
                 _marker: PhantomData,
             };
         }
