@@ -7268,3 +7268,14 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust
+Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
+Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(&db).await?;
+```
+
+Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.

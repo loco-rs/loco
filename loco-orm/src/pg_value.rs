@@ -11,7 +11,7 @@ use std::fmt::{self, Write as _};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo};
 
-use chrono::{Duration, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 
 use crate::driver::Row;
 use crate::error::{Error, Result};
@@ -712,14 +712,38 @@ fn epoch() -> NaiveDate {
     NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or(NaiveDate::MIN)
 }
 
+/// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
 fn date_text(d: &Date) -> String {
-    d.format("%Y-%m-%d").to_string()
+    let year = d.year();
+    if year >= 1 {
+        d.format("%Y-%m-%d").to_string()
+    } else {
+        format!("{:04}-{} BC", 1 - year, d.format("%m-%d"))
+    }
+}
+fn clock_text(year: i32, rest: String) -> String {
+    if year >= 1 {
+        rest
+    } else {
+        format!("{rest} BC")
+    }
 }
 fn naive_text(d: &NaiveDateTime) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    let date = date_text(&d.date());
+    let (day, bc) = date
+        .split_once(" BC")
+        .map_or((date.as_str(), false), |(a, _)| (a, true));
+    clock_text(
+        if bc { 0 } else { 1 },
+        format!("{day} {}", d.format("%H:%M:%S%.6f")),
+    )
 }
 fn tz_text(d: &Timestamp) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()
+    let naive = naive_text(&d.naive_utc());
+    match naive.strip_suffix(" BC") {
+        Some(head) => format!("{head}+00 BC"),
+        None => format!("{naive}+00"),
+    }
 }
 
 fn pg_date(days: i32) -> Option<Date> {
@@ -1077,6 +1101,22 @@ impl<T: RangeBound> SqlType for PgRange<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bc_text_forms() {
+        let d = NaiveDate::from_ymd_opt(0, 2, 29).unwrap();
+        assert_eq!(date_text(&d), "0001-02-29 BC");
+        assert_eq!(
+            naive_text(&d.and_hms_opt(1, 2, 3).unwrap()),
+            "0001-02-29 01:02:03.000000 BC"
+        );
+        assert_eq!(
+            tz_text(&d.and_hms_opt(1, 2, 3).unwrap().and_utc()),
+            "0001-02-29 01:02:03.000000+00 BC"
+        );
+        let ad = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        assert_eq!(date_text(&ad), "2024-01-02");
+    }
 
     fn wire(entries: &[(&str, Option<&str>)]) -> Vec<u8> {
         let mut out = i32::try_from(entries.len()).unwrap().to_be_bytes().to_vec();
