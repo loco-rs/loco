@@ -584,7 +584,11 @@ async fn s20(db: &Db) -> Value {
             & Issue::closed_at.lt(to),
     )
     .group_by(date(Issue::closed_at))
-    .select((date(Issue::closed_at), count(), coalesce(sum(Issue::estimate_points), Decimal::from(0))))
+    .select((
+        date(Issue::closed_at),
+        count(),
+        coalesce(sum(Issue::estimate_points), Decimal::from(0)),
+    ))
     .order_by(date(Issue::closed_at))
     .all(db)
     .await
@@ -957,7 +961,10 @@ where
         match f().await {
             Err(e)
                 if tries < 3
-                    && matches!(e.label(), "deadlock" | "serialization_failure" | "lock_timeout") =>
+                    && matches!(
+                        e.label(),
+                        "deadlock" | "serialization_failure" | "lock_timeout"
+                    ) =>
             {
                 tries += 1;
             }
@@ -1076,7 +1083,9 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             None,
         )
         .await?;
-        Ok::<_, E>(json!({"user_id": user.id.get(), "membership_id": m.id.get(), "created_user": created}))
+        Ok::<_, E>(
+            json!({"user_id": user.id.get(), "membership_id": m.id.get(), "created_user": created}),
+        )
     })
     .await
 }
@@ -1167,7 +1176,9 @@ async fn s38(db: &Db) -> Value {
             .filter(Account::id.eq(Id::new(4)))
             .force_delete_all(db)
             .await?;
-        let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64)).count(db).await?;
+        let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64))
+            .count(db)
+            .await?;
         Ok(json!({"deleted": n, "audit_rows_remaining": left}))
     }
     .await;
@@ -1346,7 +1357,11 @@ async fn s44(db: &Db) -> Value {
         let rounded = ((d * ten) + Decimal::new(5, 1)).floor() / ten;
         let r: Result<Value, E> = async {
             let issue = Issue::find(Id::new(id), db).await?;
-            issue.change().estimate_points(Some(rounded)).update(db).await?;
+            issue
+                .change()
+                .estimate_points(Some(rounded))
+                .update(db)
+                .await?;
             let back = Issue::find(Id::new(id), db).await?;
             Ok(json!({
                 "issue_id": id,
@@ -1368,16 +1383,19 @@ async fn s45(db: &Db) -> Value {
     loop {
         let r: Result<u64, E> = db
             .transaction(async |tx| {
-                let ids: Vec<Id<AuditEvent>> = AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
-                    .order_by(AuditEvent::id)
-                    .limit(1000)
-                    .select(AuditEvent::id)
-                    .all(tx)
-                    .await?;
+                let ids: Vec<Id<AuditEvent>> =
+                    AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
+                        .order_by(AuditEvent::id)
+                        .limit(1000)
+                        .select(AuditEvent::id)
+                        .all(tx)
+                        .await?;
                 if ids.is_empty() {
                     return Ok::<_, E>(0);
                 }
-                Ok(AuditEvent::filter(AuditEvent::id.in_list(ids)).delete_all(tx).await?)
+                Ok(AuditEvent::filter(AuditEvent::id.in_list(ids))
+                    .delete_all(tx)
+                    .await?)
             })
             .await;
         match r {
@@ -1411,7 +1429,11 @@ async fn s46(db: &Db) -> Value {
         batches += 1;
         for i in &b {
             // saas.28 titles depend on task scheduling; their numbers do not
-            let title = if i.title.starts_with("Concurrent ") { "Concurrent #" } else { i.title.as_str() };
+            let title = if i.title.starts_with("Concurrent ") {
+                "Concurrent #"
+            } else {
+                i.title.as_str()
+            };
             hasher.update(format!("{}\t{}\t{}\n", i.id.get(), i.number, title).as_bytes());
             rows += 1;
             sum += i64::from(i.number);

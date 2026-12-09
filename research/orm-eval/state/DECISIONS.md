@@ -1805,7 +1805,6 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 | D627 | HP | A connection lost under a statement of an open transaction reports `ConnectionLost{InTransaction}` (was BeforeSend/AutocommitWrite); found by D626 | decisions/D627.md |
 | D689 | EA | na(R17) re-triage of traced files (570 rows audited); first ports batch: 21 rows flipped to port | decisions/D689.md |
 | D604 | AR | D575 R04 in a–m: 61 rows read (73 R04 rows have traces, 13 adapters rows none); 0 ported, all proposed n/a (string/untyped input, before_type_cast, type registry, no-rounding decimal); 6 sqlite3 quoting rows have a typed form but need a trace | decisions/D604.md |
-| D721 | CW | D575 R01/R02 re-triage, batch 1: 11 traced rows flip na -> compile-fail (missing/invalid finder names, find_by_id large literal, lazy-read raises on habtm/unloaded relation, scope not on another model) | decisions/D721.md |
 | D628 | HP | KPI 15: in-process fault proxy (loco-orm/tests/faultproxy) and seven proxy scenarios (cut during COMMIT both ways, mid statement, mid autocommit write, mid read, restart, delay) in kpi15_proxy.rs; blackhole deferred(client_deadline) | decisions/D628.md |
 | D690 | EA | na(R17) re-triage of traced files (570 rows audited); ports batches: 24 rows flipped to port | decisions/D690.md |
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)

@@ -1022,23 +1022,34 @@ async fn s32(db: &Db) -> Value {
     use chrono::{Duration, LocalResult, NaiveDateTime, Utc};
     let tz = chrono_tz::Europe::Berlin;
     let mut out = Vec::new();
-    for local in ["2024-10-27T02:30:00", "2025-03-30T02:30:00", "2024-12-24T18:00:00"] {
+    for local in [
+        "2024-10-27T02:30:00",
+        "2025-03-30T02:30:00",
+        "2024-12-24T18:00:00",
+    ] {
         let naive = NaiveDateTime::parse_from_str(local, "%Y-%m-%dT%H:%M:%S").unwrap();
         let utc = match tz.from_local_datetime(&naive) {
             LocalResult::Single(t) => t,
             LocalResult::Ambiguous(first, _) => first,
-            LocalResult::None => tz.from_local_datetime(&(naive + Duration::hours(1))).unwrap(),
+            LocalResult::None => tz
+                .from_local_datetime(&(naive + Duration::hours(1)))
+                .unwrap(),
         }
         .with_timezone(&Utc);
-        let r = execute("UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3")
-            .bind(utc)
-            .bind(now())
-            .run(db)
-            .await;
+        let r = execute(
+            "UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3",
+        )
+        .bind(utc)
+        .bind(now())
+        .run(db)
+        .await;
         if let Err(e) = r {
             return err(&e);
         }
-        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3").one(db).await.unwrap();
+        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3")
+            .one(db)
+            .await
+            .unwrap();
         out.push(Value::String(fmt(p)));
     }
     Value::Array(out)
@@ -1123,7 +1134,10 @@ async fn s35(db: &Db) -> Value {
 
 /// Tag slug per SPEC 2.11: NFC, Unicode lowercase, trim, whitespace runs to `-`.
 fn tag_slug(name: &str) -> String {
-    nfc(&nfc(name).to_lowercase()).split_whitespace().collect::<Vec<_>>().join("-")
+    nfc(&nfc(name).to_lowercase())
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 /// Attach tag `tag` to a taggable unless present (taggings_count + 1).
@@ -1144,7 +1158,10 @@ async fn attach_tag(tx: &(impl Executor + Primary), tag: i64, ty: &str, id: i64)
             .bind(now())
             .run(tx)
             .await?;
-        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?").bind(tag).run(tx).await?;
+        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?")
+            .bind(tag)
+            .run(tx)
+            .await?;
     }
     Ok(())
 }
@@ -1189,7 +1206,12 @@ async fn s36(db: &Db) -> Value {
 async fn s38(db: &Db) -> Value {
     let empty_sum = sha_hex(b"");
     let uploads: [(&str, &str, Option<Vec<u8>>, i64); 3] = [
-        ("a.png", "image/png", Some(crate::r#gen::PNG_1X1.to_vec()), 1),
+        (
+            "a.png",
+            "image/png",
+            Some(crate::r#gen::PNG_1X1.to_vec()),
+            1,
+        ),
         ("empty.txt", "text/plain", Some(vec![]), 0),
         ("none.txt", "text/plain", None, 0),
     ];
@@ -1227,12 +1249,18 @@ async fn s38(db: &Db) -> Value {
 async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
+                .one(tx)
+                .await?;
             let mut doc: Value = serde_json::from_str(&text).unwrap();
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
-                obj.get_mut("seo").unwrap().as_object_mut().unwrap().insert("description".into(), json!("Café & more"));
+                obj.get_mut("seo")
+                    .unwrap()
+                    .as_object_mut()
+                    .unwrap()
+                    .insert("description".into(), json!("Café & more"));
                 obj.insert("big".into(), json!(9007199254740993i64));
                 obj.remove("nav");
             }
@@ -1241,7 +1269,9 @@ async fn s39(db: &Db) -> Value {
                 .bind(now())
                 .run(tx)
                 .await?;
-            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
+                .one(tx)
+                .await?;
             Ok(json!({"metadata": parse_json(&back)}))
         })
         .await;
@@ -1317,9 +1347,11 @@ async fn s41(db: &Db) -> Value {
             s3.rollback().await?;
             s2.release().await?;
             s1.release().await?;
-            let tags = query::<(String,)>("SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug")
-                .all(tx)
-                .await?;
+            let tags = query::<(String,)>(
+                "SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug",
+            )
+            .all(tx)
+            .await?;
             Ok(json!({"tags": tags.into_iter().map(|t| t.0).collect::<Vec<_>>()}))
         })
         .await;
@@ -1337,7 +1369,9 @@ async fn s44(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-        let Some(hi) = ids.last().map(|r| r.0) else { break };
+        let Some(hi) = ids.last().map(|r| r.0) else {
+            break;
+        };
         let r: Result<u64, E> = db
             .transaction(async |tx| {
                 Ok(execute(
@@ -1367,14 +1401,20 @@ async fn s45(db: &Db) -> Value {
     let mut rows = 0u64;
     let mut buf: Vec<u8> = Vec::new();
     loop {
-        let batch = query::<(i64, String, String)>("SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500")
-            .bind(last)
-            .all(db)
-            .await
-            .unwrap();
-        let Some(l) = batch.last().map(|r| r.0) else { break };
+        let batch = query::<(i64, String, String)>(
+            "SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500",
+        )
+        .bind(last)
+        .all(db)
+        .await
+        .unwrap();
+        let Some(l) = batch.last().map(|r| r.0) else {
+            break;
+        };
         for (id, slug, body) in &batch {
-            buf.extend_from_slice(format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes());
+            buf.extend_from_slice(
+                format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes(),
+            );
             rows += 1;
         }
         last = l;
@@ -1399,7 +1439,8 @@ async fn retrying<T>(unit: impl AsyncFn() -> Result<T, E>) -> Result<T, E> {
         match unit().await {
             Err(e) if retryable(&e) && attempt < RETRIES => {
                 attempt += 1;
-                tokio::time::sleep(std::time::Duration::from_millis(2 + u64::from(attempt % 7))).await;
+                tokio::time::sleep(std::time::Duration::from_millis(2 + u64::from(attempt % 7)))
+                    .await;
             }
             other => return other,
         }
@@ -1436,8 +1477,16 @@ async fn s31(db: &Db) -> Value {
 
 /// cms.37 concurrent_tag_create.
 async fn s37(db: &Db) -> Value {
-    let targets: [(&str, i64); 8] =
-        [("Post", 1), ("Post", 2), ("Post", 3), ("Post", 4), ("Post", 5), ("Post", 6), ("Post", 8), ("Page", 1)];
+    let targets: [(&str, i64); 8] = [
+        ("Post", 1),
+        ("Post", 2),
+        ("Post", 3),
+        ("Post", 4),
+        ("Post", 5),
+        ("Post", 6),
+        ("Post", 8),
+        ("Page", 1),
+    ];
     let results = together(8, async |i| {
         let (ty, id) = targets[i];
         retrying(async || {
@@ -1480,17 +1529,23 @@ async fn s37(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (tags,) = query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'").one(db).await.unwrap();
+    let (tags,) =
+        query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
+            .one(db)
+            .await
+            .unwrap();
     let (taggings,) = query::<(i64,)>(
         "SELECT COUNT(*) FROM taggings WHERE tag_id IN (SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency')",
     )
     .one(db)
     .await
     .unwrap();
-    let (count,) = query::<(i64,)>("SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
-        .one(db)
-        .await
-        .unwrap();
+    let (count,) = query::<(i64,)>(
+        "SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'",
+    )
+    .one(db)
+    .await
+    .unwrap();
     json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": count})
 }
 
@@ -1499,10 +1554,12 @@ async fn s42(db: &Db) -> Value {
     let results = together(32, async |_| {
         for _ in 0..10 {
             retrying(async || {
-                Ok(execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
-                    .bind(now())
-                    .run(db)
-                    .await?)
+                Ok(
+                    execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
+                        .bind(now())
+                        .run(db)
+                        .await?,
+                )
             })
             .await?;
         }
@@ -1514,6 +1571,9 @@ async fn s42(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7").one(db).await.unwrap();
+    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7")
+        .one(db)
+        .await
+        .unwrap();
     json!({"hits": hits})
 }

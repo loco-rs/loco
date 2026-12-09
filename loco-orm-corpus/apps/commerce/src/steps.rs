@@ -6,12 +6,15 @@ use std::pin::Pin;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::sql::{cast, count, date, coalesce, coalesce_joined, exists, lower, not_exists, rank, sum, Window};
+use loco_orm::sql::{
+    cast, coalesce, coalesce_joined, count, date, exists, lower, not_exists, rank, sum, Window,
+};
 use serde_json::{json, Value};
 
 use crate::r#gen::d2;
-use crate::schema::{Stock, 
-    Customer, DiscountCode, InventoryLevel, LineItem, Order, Payment, Product, Variant, Warehouse,
+use crate::schema::{
+    Customer, DiscountCode, InventoryLevel, LineItem, Order, Payment, Product, Stock, Variant,
+    Warehouse,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -269,7 +272,12 @@ async fn s07(db: &Db) -> Value {
         .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
         .filter(Order::placed_at.lt(now_ts()))
         .group_by((Product::id, Product::handle))
-        .select((Product::id, Product::handle, sum(LineItem::quantity), sum(LineItem::line_total)))
+        .select((
+            Product::id,
+            Product::handle,
+            sum(LineItem::quantity),
+            sum(LineItem::line_total),
+        ))
         .order_by((sum(LineItem::quantity).desc(), Product::id))
         .limit(10)
         .all(db)
@@ -315,8 +323,16 @@ async fn s09(db: &Db) -> Value {
             .filter(Order::placed_at.lt(now_ts()))
     };
     let n = q().count(db).await.unwrap();
-    let sum = q().sum(Order::total, db).await.unwrap().unwrap_or(Decimal::ZERO);
-    let aov = if n == 0 { Value::Null } else { m(sum / Decimal::from(n)) };
+    let sum = q()
+        .sum(Order::total, db)
+        .await
+        .unwrap()
+        .unwrap_or(Decimal::ZERO);
+    let aov = if n == 0 {
+        Value::Null
+    } else {
+        m(sum / Decimal::from(n))
+    };
     json!({"orders": n, "sum": m(sum), "aov": aov})
 }
 
@@ -332,7 +348,11 @@ async fn s10(db: &Db) -> Value {
             InventoryLevel::variant_id,
             InventoryLevel::warehouse_id,
         ))
-        .select((Variant::sku, Warehouse::code, InventoryLevel::on_hand - InventoryLevel::reserved))
+        .select((
+            Variant::sku,
+            Warehouse::code,
+            InventoryLevel::on_hand - InventoryLevel::reserved,
+        ))
         .all(db)
         .await
         .unwrap();
@@ -347,7 +367,15 @@ async fn s10(db: &Db) -> Value {
 async fn s11(db: &Db) -> Value {
     let now = now_ts();
     let mut out = Vec::new();
-    for input in ["blackfriday", "BLACKFRIDAY", "ONCE", "summer24", "future", "MAXED", "nope"] {
+    for input in [
+        "blackfriday",
+        "BLACKFRIDAY",
+        "ONCE",
+        "summer24",
+        "future",
+        "MAXED",
+        "nope",
+    ] {
         let row = DiscountCode::filter(lower(DiscountCode::code).eq(input.to_lowercase()))
             .select((
                 DiscountCode::code,
@@ -380,9 +408,11 @@ async fn s11(db: &Db) -> Value {
 
 /// 12 orders_needing_capture: EXISTS and NOT EXISTS subqueries.
 async fn s12(db: &Db) -> Value {
-    let auth = Payment::query()
-        .correlate::<Order>()
-        .filter(Payment::order_id.eq(Order::id) & Payment::kind.eq("authorization") & Payment::status.eq("succeeded"));
+    let auth = Payment::query().correlate::<Order>().filter(
+        Payment::order_id.eq(Order::id)
+            & Payment::kind.eq("authorization")
+            & Payment::status.eq("succeeded"),
+    );
     let captured = Payment::query()
         .correlate::<Order>()
         .filter(Payment::order_id.eq(Order::id) & Payment::kind.eq("capture"));

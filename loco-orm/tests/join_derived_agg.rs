@@ -96,7 +96,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `a`: 7 + 5 over the active warehouse only; `b` only has a level in the inactive one; `c` none.
     assert_eq!(
         rows,
-        vec![("a".to_owned(), 12), ("b".to_owned(), 0), ("c".to_owned(), 0)]
+        vec![
+            ("a".to_owned(), 12),
+            ("b".to_owned(), 0),
+            ("c".to_owned(), 0)
+        ]
     );
     Ok(())
 }
@@ -116,7 +120,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for t in ["levels", "warehouses", "variants"] {
-        raw::execute(&format!("DROP TABLE jda_{t}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE jda_{t}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }
