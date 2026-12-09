@@ -966,8 +966,9 @@ fn days_between_renders_per_dialect() {
         .sql
     };
     assert!(
-        sql(Dialect::Sqlite)
-            .contains("CAST(julianday(\"t\".\"a\") - julianday(\"t\".\"b\") AS INTEGER) = "),
+        sql(Dialect::Sqlite).contains(
+            "CAST(julianday(date(\"t\".\"a\")) - julianday(date(\"t\".\"b\")) AS INTEGER) = "
+        ),
         "{}",
         sql(Dialect::Sqlite)
     );

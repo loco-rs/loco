@@ -6967,10 +6967,11 @@ let late = Job::query()
 let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
 ```
 
-Rails writes the date subtraction by hand, per adapter (`julianday(a) - julianday(b)` on SQLite, `a - b` on PostgreSQL).
+Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - julianday(date(b))` on SQLite, `a - b` on PostgreSQL).
 `days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
-`CAST(julianday(a) - julianday(b) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
-`i64`, nullable, and NULL when either side is NULL. Test: `tests/sr_days_between.rs` (`guide_days_between`).
+`CAST(julianday(date(a)) - julianday(date(b)) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
+`i64`, nullable, and NULL when either side is NULL. Both sides are cut to the calendar date first (on both
+databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/sr_days_between.rs` (`guide_days_between`).
 
 ## 173. Trees, `descendants_of` and `ancestors_of` (SR, D787)
 
@@ -6993,3 +6994,28 @@ key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. 
 (SELECT key FROM loco_tree)`; a `UNION`, so a cycle in the data ends the walk. The result is an ordinary `Query`:
 filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
 PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
+
+## 174. Blank-padded `char` columns, `char = N` (SR, D788)
+
+```rust,ignore
+#[model(table = "parts")]
+pub struct Part {
+    #[key]
+    #[column(char = 6)]
+    pub code: String,
+    #[column(char = 4)]
+    pub bin: Option<String>,
+}
+Part::new().code("AB").create(db).await?;        // stored "AB    "
+let part = Part::find("AB", db).await?;           // part.code == "AB"
+let same = Part::query().filter(Part::code.eq("AB")).one(db).await?;
+```
+
+A legacy `CHAR(n)` key holds its text right-padded with spaces, and SQLite and PostgreSQL (`varchar`/`text` holding
+padded text) compare it byte for byte, so `"AB"` does not match `"AB    "`. Rails leaves the padding to the app.
+`#[column(char = N)]` on a `String` / `Option<String>` field does it: writes and every comparison
+(`eq`, `in_list`, `find`, `find_many`, ranges) pad the value to `N` characters, and a record read trims the
+trailing blanks, so the app only ever sees `"AB"`. It is a normalizer of its own and does not combine with
+`normalize = ..` or `precision`. A native PostgreSQL `char(n)` pads and compares by itself; use it there without the
+attribute. `find` now runs the key through a model's normalizers like the other finders do. Test:
+`tests/sr_char.rs` (`guide_char`).

@@ -1043,7 +1043,11 @@ fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
         ));
     };
     let (open, mid, close) = match D::DIALECT {
-        Dialect::Sqlite => ("CAST(julianday(", ") - julianday(", ") AS INTEGER)"),
+        Dialect::Sqlite => (
+            "CAST(julianday(date(",
+            ")) - julianday(date(",
+            ")) AS INTEGER)",
+        ),
         Dialect::Postgres => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
     };
     out.push(open);

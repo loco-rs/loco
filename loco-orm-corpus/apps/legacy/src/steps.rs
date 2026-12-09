@@ -64,7 +64,7 @@ fn trim(s: &str) -> &str {
 
 /// L01 find_customer_padded_key.
 async fn l01(db: &Db) -> Value {
-    let key = format!("{:<8}", "ACME");
+    let key = "ACME".to_owned();
     let c = Customer::find(key, db).await;
     match c {
         Ok(c) => json!({"CUSTNO": trim(&c.custno), "CUSTNAME": c.custname, "CITY": trim(&c.city),
@@ -340,8 +340,8 @@ async fn l11(db: &Db) -> Value {
     let s = WhseStock::find(
         (
             "BOLT-M6x20".to_owned(),
-            format!("{:<3}", "MAI"),
-            format!("{:<6}", "A01-03"),
+            "MAI".to_owned(),
+            "A01-03".to_owned(),
         ),
         db,
     )
@@ -353,7 +353,7 @@ async fn l11(db: &Db) -> Value {
 
 /// L12 stock_by_triple_list (row-value IN).
 async fn l12(db: &Db) -> Value {
-    let k = |i: &str, w: &str, b: &str| (i.to_owned(), format!("{w:<3}"), format!("{b:<6}"));
+    let k = |i: &str, w: &str, b: &str| (i.to_owned(), w.to_owned(), b.to_owned());
     let keys = vec![
         k("WIDGET-01", "MAI", "A01-01"),
         k("GADGET-10", "WST", "C04-02"),
@@ -411,14 +411,14 @@ async fn l15(db: &Db) -> Value {
     let rows: Vec<(String, Option<String>)> = Query::<SalesRep>::descendants_of(
         SalesRep::rep_code,
         SalesRep::manager,
-        format!("{:<3}", "JMS"),
+        "JMS".to_owned(),
     )
     .select((SalesRep::rep_code, SalesRep::manager))
     .all(db)
     .await
     .unwrap();
     let mut out: Vec<(usize, String)> = Vec::new();
-    let mut frontier = vec![format!("{:<3}", "JMS")];
+    let mut frontier = vec!["JMS".to_owned()];
     let mut depth = 1;
     while !frontier.is_empty() && depth < 50 {
         let mut level: Vec<String> = rows
@@ -474,7 +474,7 @@ async fn l17(db: &Db) -> Value {
 
 /// L18 view_single.
 async fn l18(db: &Db) -> Value {
-    let r = CustOpen::filter(CustOpen::custno.eq(format!("{:<8}", "ACME")))
+    let r = CustOpen::filter(CustOpen::custno.eq("ACME".to_owned()))
         .one(db)
         .await
         .unwrap();
@@ -498,7 +498,7 @@ async fn l19(db: &Db) -> Value {
 
 /// L20 notes_for_customer_orders.
 async fn l20(db: &Db) -> Value {
-    let orders: Vec<i32> = Order::filter(Order::cust_no.eq(format!("{:<8}", "ACME")))
+    let orders: Vec<i32> = Order::filter(Order::cust_no.eq("ACME".to_owned()))
         .select(Order::order_no)
         .order_by(Order::order_no)
         .all(db)
@@ -557,7 +557,7 @@ async fn l22(db: &Db) -> Value {
 
 /// L23 customer_prices.
 async fn l23(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "ACME"), db).await.unwrap();
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
     let disc = PriceLevel::find(c.pricelvl.unwrap(), db)
         .await
         .unwrap()
@@ -665,7 +665,7 @@ fn ext(q: Decimal, p: Decimal) -> Decimal {
     }
 }
 fn wkey(item: &str, w: &str, b: &str) -> (String, String, String) {
-    (item.to_owned(), format!("{w:<3}"), format!("{b:<6}"))
+    (item.to_owned(), w.to_owned(), b.to_owned())
 }
 fn stock_cond(item: &str, w: &str, b: &str) -> Cond<WhseStock> {
     let (i, w, b) = wkey(item, w, b);
@@ -680,7 +680,7 @@ async fn l28(db: &Db) -> Value {
         ctr.change().value_n(no + 1).update(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
         let total: Decimal = lines.iter().map(|l| ext(l.2, l.3)).sum();
-        Order::new().order_no(no).cust_no(format!("{:<8}", "C0000001")).order_date(today()).total(total).entered_by("JSMITH")
+        Order::new().order_no(no).cust_no("C0000001".to_owned()).order_date(today()).total(total).entered_by("JSMITH")
             .create(tx).await?;
         for (n, item, q, p) in &lines {
             OrdLine::new().order_no(no).line_no(*n).itemno(*item).qty(*q).price(*p).ext(ext(*q, *p)).create(tx).await?;
@@ -870,7 +870,7 @@ async fn l34(db: &Db) -> Value {
 
 /// L35 delete_customer_restricted.
 async fn l35(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "ACME"), db).await.unwrap();
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
     match c.delete(db).await {
         Err(Error::ForeignKeyViolation(_)) => json!({"error": "foreign_key_violation"}),
         Ok(_) => json!({"error": "unexpected"}),
@@ -884,7 +884,7 @@ async fn l36(db: &Db) -> Value {
         let notes = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("C0000002"))
             .delete_all(tx)
             .await?;
-        Customer::find(format!("{:<8}", "C0000002"), tx)
+        Customer::find("C0000002".to_owned(), tx)
             .await?
             .delete(tx)
             .await?;
@@ -973,7 +973,7 @@ async fn l38(db: &Db) -> Value {
 /// L39 hold_customer_orders.
 async fn l39(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Customer::find(format!("{:<8}", "C0000001"), tx)
+        Customer::find("C0000001".to_owned(), tx)
             .await?
             .change()
             .status("H")
@@ -988,7 +988,7 @@ async fn l39(db: &Db) -> Value {
         .status("HD")
         .update_all(tx)
         .await?;
-        let st: Vec<String> = Order::filter(Order::cust_no.eq(format!("{:<8}", "C0000001")))
+        let st: Vec<String> = Order::filter(Order::cust_no.eq("C0000001".to_owned()))
             .select(Order::status)
             .order_by(Order::order_no)
             .all(tx)
@@ -1018,7 +1018,7 @@ async fn l40(db: &Db) -> Value {
 
 /// L41 update_one_wide_column.
 async fn l41(db: &Db) -> Value {
-    let c = Customer::find(format!("{:<8}", "C0000001"), db)
+    let c = Customer::find("C0000001".to_owned(), db)
         .await
         .unwrap()
         .change()
@@ -1049,7 +1049,7 @@ async fn l42(db: &Db) -> Value {
                             ctr.change().value_n(no + 1).update(tx).await?;
                             Order::new()
                                 .order_no(no)
-                                .cust_no(format!("{:<8}", "C0000003"))
+                                .cust_no("C0000003".to_owned())
                                 .order_date(today())
                                 .total(d("1.00"))
                                 .entered_by("JSMITH")
