@@ -12,7 +12,7 @@ impl Change for CreateMessaging {
             t.id();
             t.string("slug").limit(32);
             t.string("name").limit(100);
-            t.timestamp("created_at");
+            t.datetime("created_at");
             t.unique("slug");
         });
         s.create_table("users", |t| {
@@ -22,9 +22,9 @@ impl Change for CreateMessaging {
             t.string("display_name").limit(100);
             t.string("email").limit(254).null();
             t.boolean("is_bot").default(false);
-            t.timestamp("deactivated_at").null();
-            t.timestamp("created_at");
-            t.timestamp("updated_at");
+            t.datetime("deactivated_at").null();
+            t.datetime("created_at");
+            t.datetime("updated_at");
             t.unique(&["workspace_id", "handle"][..]);
             t.foreign_key("workspace_id", "workspaces", "id");
         });
@@ -33,9 +33,9 @@ impl Change for CreateMessaging {
             t.uuid("user_id");
             t.string("token").limit(200);
             t.string("platform").limit(8);
-            t.timestamp("last_seen_at");
-            t.timestamp("created_at");
-            t.timestamp("updated_at");
+            t.datetime("last_seen_at");
+            t.datetime("created_at");
+            t.datetime("updated_at");
             t.unique("token");
             t.foreign_key("user_id", "users", "id")
                 .on_delete(OnDelete::Cascade);
@@ -51,11 +51,11 @@ impl Change for CreateMessaging {
             t.string("title").limit(100).null();
             t.string("dm_key").limit(73).null();
             t.big_integer("last_message_seq").default(0);
-            t.timestamp("last_message_at").null();
+            t.datetime("last_message_at").null();
             t.integer("message_count").default(0);
             t.boolean("archived").default(false);
-            t.timestamp("created_at");
-            t.timestamp("updated_at");
+            t.datetime("created_at");
+            t.datetime("updated_at");
             t.unique("dm_key");
             t.foreign_key("workspace_id", "workspaces", "id");
             t.check("chk_conversations_kind", "kind IN ('dm','group','channel')");
@@ -66,7 +66,7 @@ impl Change for CreateMessaging {
             t.string("role").limit(8).default("member");
             t.big_integer("last_read_seq").default(0);
             t.boolean("muted").default(false);
-            t.timestamp("joined_at");
+            t.datetime("joined_at");
             t.primary_key(&["conversation_id", "user_id"][..]);
             t.index("user_id").name("ix_memberships_user");
             t.foreign_key("conversation_id", "conversations", "id")
@@ -83,9 +83,9 @@ impl Change for CreateMessaging {
             t.text("body").null();
             t.string("client_msg_id").limit(64).null();
             t.integer("reply_count").default(0);
-            t.timestamp("edited_at").null();
-            t.timestamp("deleted_at").null();
-            t.timestamp("created_at");
+            t.datetime("edited_at").null();
+            t.datetime("deleted_at").null();
+            t.datetime("created_at");
             t.unique(&["conversation_id", "seq"][..]);
             t.unique(&["sender_id", "client_msg_id"][..]);
             t.index(&["conversation_id", "created_at", "seq"][..])
@@ -101,7 +101,7 @@ impl Change for CreateMessaging {
             t.uuid("message_id");
             t.uuid("user_id");
             t.string("emoji").limit(32);
-            t.timestamp("created_at");
+            t.datetime("created_at");
             t.unique(&["message_id", "user_id", "emoji"][..]);
             t.foreign_key("message_id", "messages", "id")
                 .on_delete(OnDelete::Cascade);
@@ -124,7 +124,7 @@ impl Change for CreateMessaging {
             t.char("sha256", 64);
             t.json("metadata").null();
             t.binary("thumbnail").null();
-            t.timestamp("created_at");
+            t.datetime("created_at");
             t.unique(&["message_id", "sha256"][..]);
             t.foreign_key("message_id", "messages", "id")
                 .on_delete(OnDelete::Cascade);
@@ -135,7 +135,7 @@ impl Change for CreateMessaging {
             t.uuid("message_id");
             t.integer("edit_no");
             t.text("previous_body");
-            t.timestamp("edited_at");
+            t.datetime("edited_at");
             t.unique(&["message_id", "edit_no"][..]);
             t.foreign_key("message_id", "messages", "id")
                 .on_delete(OnDelete::Cascade);

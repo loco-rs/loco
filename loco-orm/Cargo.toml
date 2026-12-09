@@ -43,6 +43,10 @@ sha2 = "0.11.3"
 md-5 = "0.11.0"
 # D255: has_secure_password digests are bcrypt, as Rails.
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
+aes-gcm = "0.10.3"
+hkdf = "0.13.0"
+base64 = "0.22.1"
+flate2 = "1.1.11"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }

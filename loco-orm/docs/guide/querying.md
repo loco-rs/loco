@@ -1072,6 +1072,24 @@ and `run`. The text is sent as written, with the dialect's own placeholders (`?`
 SQLite, `$1` on PostgreSQL). `run` needs the primary, so it does not compile on a
 replica; `raw::query` runs on any executor.
 
+**Portable placeholders.** Call `.portable()` on either builder and write `?` for every
+bind: on PostgreSQL each `?` is numbered `$1`, `$2`, ... when the statement runs, so one
+text serves both dialects. A `?` inside a quoted string, a quoted identifier or a `--`
+comment is left alone, and `??` is a literal `?` (PostgreSQL's JSON operators).
+
+```rust
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
+# async fn guide_raw_portable(db: &Db) -> Result<()> {
+let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
+    .portable()
+    .bind(1999_i32)
+    .bind("Dune".to_owned())
+    .run(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
+
 > Not yet implemented — planned (deferred: raw-typed).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -7144,7 +7162,7 @@ User::filter(User::id.eq(Id::new(1)))
 `no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
 needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
 
-## Left join a subquery, read its column without `Option` (SA, D942)
+## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
 ```rust,ignore
 // Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
@@ -7171,7 +7189,7 @@ projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::avail
 `coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
 shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
 
-## Cast to a decimal (SA, D943)
+## 180. Cast to a decimal (SA, D943)
 
 ```rust,ignore
 // Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
@@ -7330,7 +7348,7 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
 
-## 179. PostgreSQL value types (RF, D960)
+## 187. PostgreSQL value types (RF, D960)
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
@@ -7367,7 +7385,7 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
 
-## 180. Structure dump, load and purge (ST, D1003)
+## 188. Structure dump, load and purge (ST, D1003)
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
 `structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
@@ -7377,7 +7395,7 @@ the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite rea
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
 
-## 181. SQLite connection config (ST, D1004)
+## 189. SQLite connection config (ST, D1004)
 
 A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
 `ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
@@ -7396,7 +7414,7 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
 
-## Truncate a timestamp (SA, D944)
+## 191. Truncate a timestamp (SA, D944)
 
 ```rust,ignore
 // Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
@@ -7415,7 +7433,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
 NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
 
-## Read a JSON key (SA, D945)
+## 192. Read a JSON key (SA, D945)
 
 ```rust,ignore
 // Event.where("properties->>'plan' = ?", "pro").count

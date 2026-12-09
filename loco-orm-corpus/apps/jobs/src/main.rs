@@ -34,7 +34,23 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            // Shape-set and scale (CONVENTIONS section 1) come from the environment so corpus_diff
+            // can pass them through: CORPUS_SCALE (default 1), CORPUS_SHAPES (comma list).
+            let scale = std::env::var("CORPUS_SCALE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let shapes: Vec<String> = std::env::var("CORPUS_SHAPES")
+                .map(|v| {
+                    v.split(',')
+                        .filter(|x| !x.is_empty())
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            r#gen::seed_with(&url, 1, scale, &shapes)
+                .await
+                .expect("seed");
         }
         "run" => {
             let db =

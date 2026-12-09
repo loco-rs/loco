@@ -1024,7 +1024,8 @@ async fn l41(db: &Db) -> Value {
         .update(db)
         .await
         .unwrap();
-    json!({"BAL03": dec2(c.bal03), "UDF17": c.udf17})
+    // UDF17 is char(10): PG hands the RETURNING row back blank-padded, SQLite as written.
+    json!({"BAL03": dec2(c.bal03), "UDF17": c.udf17.as_deref().map(str::trim_end)})
 }
 
 /// L42 counter_race: 8 concurrent order creations through the NEXTNUM counter.
