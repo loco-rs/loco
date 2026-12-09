@@ -53,16 +53,18 @@ impl<T> Readonly<T> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
-    /// Rails `readonly_value`: `None` for a query that never said `readonly`.
+    /// Rails `readonly_value`: `None` for a query that never said `readonly`, `Some(false)` after
+    /// [`ReadonlyQuery::writable`]. A merge takes the merged query's value when it has one.
     #[must_use]
     pub const fn readonly_value(&self) -> Option<bool> {
-        None
+        self.ast.readonly
     }
 
     /// Rails `relation.readonly`: the rows come back as [`Readonly`] values, which cannot be
     /// written. `readonly(false)` is [`ReadonlyQuery::writable`] (or not calling this).
     #[must_use]
-    pub fn readonly(self) -> ReadonlyQuery<M, S, L> {
+    pub fn readonly(mut self) -> ReadonlyQuery<M, S, L> {
+        self.ast.readonly = Some(true);
         ReadonlyQuery { query: self }
     }
 }
@@ -75,7 +77,8 @@ pub struct ReadonlyQuery<M, S = M, L = ()> {
 impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     /// Rails `readonly(false)`: the rows are plain again.
     #[must_use]
-    pub fn writable(self) -> Query<M, S, L> {
+    pub fn writable(mut self) -> Query<M, S, L> {
+        self.query.ast.readonly = Some(false);
         self.query
     }
 
