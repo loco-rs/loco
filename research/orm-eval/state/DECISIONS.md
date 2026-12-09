@@ -1695,6 +1695,7 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 
 See `research/orm-eval/state/decisions/D458.md`.
 | D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
+| D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
 | D530 | PY | polymorphic: `morph_changed` / `morph_previously_changed` over a `#[morph_to]` field (key or kind column changed); `test_tracking_polymorphic_changes` ported | decisions/D530.md |
 | D525 | EA | eager-load-alias-column ported: `Query::reads_alias::<A>()` names the auto-aliased second visit of a table in a filter/order (checked against the joins, no string alias); the limited-ids `DISTINCT` statement takes Rails' per-dialect shape (SQLite key only, Postgres `expr AS alias_N` before the key) | decisions/D525.md |
 | D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
