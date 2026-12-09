@@ -1002,7 +1002,7 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
     use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPolyComment, MpPost};
     let nested = MpPost::query()
         .with(MpPost::comments.with(MpPolyComment::author.under::<MpAuthor, _>(MpAuthor::essays)))
-        .filter(MpPost::id.eq(Id::new(post.id.get())))
+        .filter(MpPost::id.eq(Id::<MpPost>::new(*post.id.get())))
         .first(&tx)
         .await
         .unwrap()
@@ -2615,14 +2615,14 @@ async fn associations__eager__test_eager_loading_a_polymorphic_association_with_
 async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist(
 ) {
     use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpMember, MpSponsor, MpSponsorableRecord};
-    let _cx = Cx::new(FIXTURES).await;
+    let _cx = Cx::new(FIXTURES_EG).await;
     let tx = _cx.tx().await;
     // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [:post, :membership])`: the sponsors,
     // each target class once (author, member), then each nested association once, in the
     // declared order (posts of the authors, memberships of the members).
     let (sponsors, sql) = capture(async {
         MpSponsor::query()
-            .filter(MpSponsor::sponsorable_id.eq(1))
+            .filter(MpSponsor::id.in_list([Id::<MpSponsor>::new(256_486_143), Id::<MpSponsor>::new(258_575_788)]))
             .with(
                 MpSponsor::sponsorable
                     .under::<MpAuthor, _>(MpAuthor::post)
@@ -2639,8 +2639,8 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
         sponsors
             .iter()
             .map(|sponsor| {
-                let loaded = sponsor.sponsorable().expect("sponsorable");
-                match &**loaded {
+                let loaded = sponsor.sponsorable();
+                match loaded.as_ref().expect("sponsorable") {
                     MpSponsorableRecord::MpAuthor(_) => {
                         loaded.nested::<MpAuthor, _>().expect("author slot").is_some()
                     }
@@ -2660,13 +2660,13 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
 async fn associations__eager__test_preloading_a_regular_association_through_a_polymorphic_association_doesn_t_require_the_association_to_exist_on_all_types(
 ) {
     use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpMember, MpPost, MpSponsor, MpSponsorableRecord};
-    let _cx = Cx::new(FIXTURES).await;
+    let _cx = Cx::new(FIXTURES_EG).await;
     let tx = _cx.tx().await;
     // `preload(sponsorable: [{ post: :first_comment }, :membership])`: the L1636 five, then the
     // comments of the posts (a regular association, only on the types that have it).
     let (sponsors, sql) = capture(async {
         MpSponsor::query()
-            .filter(MpSponsor::sponsorable_id.eq(1))
+            .filter(MpSponsor::id.in_list([Id::<MpSponsor>::new(256_486_143), Id::<MpSponsor>::new(258_575_788)]))
             .with(
                 MpSponsor::sponsorable
                     .under::<MpAuthor, _>(MpAuthor::post.with(MpPost::first_comment))
@@ -2683,8 +2683,8 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
         sponsors
             .iter()
             .map(|sponsor| {
-                let loaded = sponsor.sponsorable().expect("sponsorable");
-                match &**loaded {
+                let loaded = sponsor.sponsorable();
+                match loaded.as_ref().expect("sponsorable") {
                     MpSponsorableRecord::MpAuthor(_) => {
                         loaded.nested::<MpAuthor, _>().expect("author slot").is_some()
                     }

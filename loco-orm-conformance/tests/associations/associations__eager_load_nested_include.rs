@@ -62,8 +62,8 @@ async fn associations__eager_load_nested_include__test_include_query() {
     let (seen, sql) = capture(async {
         res.iter()
             .map(|se| {
-                let paint = se.paint().expect("paint");
-                let non_poly = match &**paint {
+                let paint = se.paint();
+                let non_poly = match paint.as_ref().expect("paint") {
                     MpPaintRecord::MpPaintColor(_) => {
                         paint.nested::<MpPaintColor, _>().expect("slot").is_some()
                     }
