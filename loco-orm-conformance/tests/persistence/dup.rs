@@ -1,0 +1,93 @@
+//! `dup_test.rb` (D575): `dup` is `Model::new_from(&record)`, a draft that holds the record's
+//! columns but not its key or its managed timestamps. A draft is a different type from a
+//! stored record, so "is a new record" is that it has no row until `create`.
+
+use loco_orm_conformance::fixtures::topics;
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["topics"];
+
+async fn first_topic(tx: &Transaction<'_>) -> Topic {
+    Topic::find(Id::new(topics::FIRST), tx).await.unwrap()
+}
+
+async fn rows(tx: &Transaction<'_>) -> i64 {
+    Topic::query().count(tx).await.unwrap()
+}
+
+/// `Topic.new.freeze.dup.frozen?`: a copy is a fresh value that can still be written.
+#[tokio::test]
+async fn dup__test_dup() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let copy = Topic::new_from(&topic).create(&tx).await;
+    check("L14", &copy.is_ok());
+}
+
+#[tokio::test]
+async fn dup__test_dup_not_persisted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let before = rows(&tx).await;
+    let draft = Topic::new_from(&topic);
+    // `persisted?` (L36): the draft has no row; `new_record?` (L37): `create` adds one.
+    check("L36", &(rows(&tx).await != before));
+    let copy = draft.create(&tx).await.unwrap();
+    check("L37", &(copy.id != topic.id && rows(&tx).await == before + 1));
+}
+
+#[tokio::test]
+async fn dup__test_dup_not_previously_new_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let before = rows(&tx).await;
+    let _draft = Topic::new_from(&topic);
+    check("L44", &(rows(&tx).await != before));
+}
+
+#[tokio::test]
+async fn dup__test_dup_not_destroyed() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let snapshot = topic.clone();
+    topic.delete(&tx).await.unwrap();
+    let copy = Topic::new_from(&snapshot).create(&tx).await;
+    check("L52", &copy.is_ok());
+}
+
+/// `duped.id`: a draft carries no key; `create` assigns a new one.
+#[tokio::test]
+async fn dup__test_dup_has_no_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    let draft = Topic::new_from(&topic);
+    let built = Topic::query().build(draft);
+    check("L58", &built.get(Topic::id));
+}
+
+#[tokio::test]
+async fn dup__test_dup_with_modified_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut topic = first_topic(&tx).await;
+    topic.author_name = Some("Aaron".to_owned());
+    let draft = Topic::new_from(&topic);
+    check("L65", &Topic::query().build(draft).get(Topic::author_name));
+}
+
+#[tokio::test]
+async fn dup__test_dup_attributes_are_independent() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut topic = first_topic(&tx).await;
+    let draft = Topic::new_from(&topic).author_name("meow");
+    topic.author_name = Some("Aaron".to_owned());
+    check("L100", &topic.author_name);
+    check("L101", &Topic::query().build(draft).get(Topic::author_name));
+}
