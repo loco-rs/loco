@@ -8,6 +8,7 @@
 mod hb_gaps;
 mod fcp;
 mod dy;
+mod ea;
 mod p3b;
 mod rr;
 mod sg;
