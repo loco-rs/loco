@@ -6559,3 +6559,21 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
+
+## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
+
+`build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
+`assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
+
+```rust
+let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
+// reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
+let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
+```
+
+No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
+`belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
+
+Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
+.with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
+loaded rows without a statement (`inverse-of`, D541).
