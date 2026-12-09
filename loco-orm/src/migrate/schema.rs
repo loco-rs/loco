@@ -299,8 +299,14 @@ column_types! {
     tstzrange => ColType::Pg(PgKind::TstzRange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
-    /// PostgreSQL `citext`: case-insensitive text (needs the extension).
+    /// PostgreSQL `hstore[]` (`HstoreArray`).
+    hstore_array => ColType::Pg(PgKind::HstoreArray);
+    /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `bit` with no length (one bit).
+    bit_unsized => ColType::Bits { varying: false, length: None };
+    /// PostgreSQL `bit varying` with no length limit.
+    bit_varying_unsized => ColType::Bits { varying: true, length: None };
     /// PostgreSQL `point`.
     point => ColType::Pg(PgKind::Point);
     /// PostgreSQL `line`.
@@ -1494,6 +1500,28 @@ impl TableBuilder {
     pub fn lock_version(&mut self) -> &mut ColumnBuilder {
         self.push_column("lock_version", ColType::Integer)
             .default(0)
+    }
+
+    /// PostgreSQL `bit(length)`.
+    pub fn bit(&mut self, name: &str, length: u32) -> &mut ColumnBuilder {
+        self.push_column(
+            name,
+            ColType::Bits {
+                varying: false,
+                length: Some(length),
+            },
+        )
+    }
+
+    /// PostgreSQL `bit varying(length)`.
+    pub fn bit_varying(&mut self, name: &str, length: u32) -> &mut ColumnBuilder {
+        self.push_column(
+            name,
+            ColType::Bits {
+                varying: true,
+                length: Some(length),
+            },
+        )
     }
 
     /// `numeric(precision, scale)`.
