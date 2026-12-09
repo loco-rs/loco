@@ -1820,4 +1820,4 @@ D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF
 | D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
 | D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
-| D634 | au_features big-stack thread; features_* tags; implicit E.none in report.py | HP |
+| D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
