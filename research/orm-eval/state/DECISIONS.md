@@ -1747,6 +1747,8 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
 | D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |
 | D577 | IN | `HasOneOf::set_counted`: `set` that also answers the owner with its counter-cache columns moved in memory; join_model `test_set_polymorphic_has_one` L142 checked | decisions/D577.md |
+| D578 | IN | D575 R09 belongs_to: `test_natural_assignment_to_nil` na(R09)→port (typed `clear` + re-read); proxy/private/stale_target? rows stay na | decisions/D578.md |
+| D760 | IN | hop-by-hop through preload after D542: key slot via `owner_slot`/name lookup for the `t.*` link row, `nests_planned` includes hop_mode again (D449f); 4 base failures fixed | decisions/D760.md |
 | D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
