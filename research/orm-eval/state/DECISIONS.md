@@ -1923,3 +1923,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
 | D907 | CM | ledger G13: Decimal bind is already numeric (decimal_as_real); the residual diff is SQLite float SUM, so SA's round(sum, 4) stays, no library change | decisions/D907.md |
 | D908 | CM | Encrypted attributes: `Encrypted<S>` (AES-256-GCM, deterministic and random schemes, keys from config, rotation); manifest rows untouched | decisions/D908.md |
+| D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
