@@ -1931,3 +1931,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D914 | CM | pg-constraint-ddl/pg-expression-index: validate_* ops invert to a no-op (Rails revert semantics) instead of Irreversible; tests/pg_invertible.rs (3 rows) | decisions/D914.md |
 | D915 | CM | pg-oid: pg::Oid(u32) PG-only column type + t.oid() migration column; tests/pg_oid.rs (2 rows) | decisions/D915.md |
 | D916 | CM | pg-sequence-ops: schema().pk_and_sequence_for / set_pk_sequence / reset_pk_sequence (finds unowned nextval sequences); tests/pg_sequences.rs | decisions/D916.md |
+| D917 | CM | prepared-statements-config: ConnectOptions::prepared_statements(bool) + Db::prepared_statements_enabled(); tests/pg_prepared_statements.rs | decisions/D917.md |
