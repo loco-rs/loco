@@ -1553,3 +1553,7 @@ Oracle re-record findings (has_one L905 fixture arithmetic, three migration__ind
 ## D428
 
 Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.
+
+## D442
+
+`async-multi-db` is stale: its two rows are already `na(R13)` under D406; docs-only verdict, GAPS-PP row closed, see `research/orm-eval/state/decisions/D442.md`.
