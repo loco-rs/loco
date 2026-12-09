@@ -3,7 +3,7 @@
 
 use loco_orm::__private::{arithmetic, Arith};
 use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::models::{Company, Topic};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["companies", "accounts", "topics"];
@@ -256,4 +256,52 @@ async fn calculations__test_pluck_functions_without_alias() {
         .all(&tx)
         .await;
     check("L1353", &rows);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_multiple_fields_having_functions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Topic::query()
+        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .select((
+            Topic::author_name,
+            coalesce_of(Topic::type_, Topic::title),
+            count(),
+        ))
+        .all(&tx)
+        .await
+        .map(|rows| grouped::map(rows.into_iter().map(|(a, t, n)| ((a, t), n))));
+    check(
+        "L201",
+        &at!(c, "[\"Carl\", \"The Third Topic of the day\"]"),
+    );
+    check("L202", &at!(c, "[\"Mary\", \"Reply\"]"));
+    check("L203", &at!(c, "[\"David\", \"The First Topic\"]"));
+    check("L204", &at!(c, "[\"Carl\", \"Reply\"]"));
+}
+
+async fn grouped_by_upper_type(lines: [&str; 4]) {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let c = Company::query()
+        .group_by(upper(Company::type_))
+        .select((upper(Company::type_), count()))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(lines[0], &at!(c, "nil"));
+    check(lines[1], &at!(c, "DEPENDENTFIRM"));
+    check(lines[2], &at!(c, "CLIENT"));
+    check(lines[3], &at!(c, "FIRM"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function() {
+    grouped_by_upper_type(["L587", "L588", "L589", "L590"]).await;
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
+    grouped_by_upper_type(["L595", "L596", "L597", "L598"]).await;
 }
