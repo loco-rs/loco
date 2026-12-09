@@ -1909,3 +1909,9 @@ D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 D871: change_column using/using_back (PG USING), tests + guide; change-table rows traceless, status unchanged (D960)
 | D960 | RF | PG value types (range, hstore, geometric, money, network, infinity) as typed `loco_orm::pg` API with typed operators and `t.<type>` migration columns; Unsupported on SQLite; collation/generated/serial get both-dialect behaviour tests; manifest rows untouched | decisions/D960.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
+| D852 | AH | guide coverage batch 3: migrate::* constraints/reflection/DatabaseTasks written into migrations §8a (unguided 216 → 143) | decisions/D852.md |
+| D853 | AH | guide coverage batch 4: exec/query_logs/raw/types/coded written into basics §21, 4 plumbing items #[doc(hidden)] (unguided 143 → 97) | decisions/D853.md |
+| D854 | AH | guide coverage batch 5: expr/filter/insert_select written into querying §172, 2 bound traits #[doc(hidden)] (unguided 97 → 79) | decisions/D854.md |
+| D855 | AH | guide coverage batch 6: upsert/integration/load/model/password/rails_time written into basics §22, 5 sealed-bound items #[doc(hidden)] (unguided 79 → 36, all query::) | decisions/D855.md |
+| D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
+| D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
