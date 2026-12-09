@@ -358,6 +358,12 @@ pub struct ColumnInfo {
 
 ---
 
+### 2.x Attribute names (D404)
+
+`Model::ATTRIBUTES: &'static [&'static str]` lists every attribute: the columns, then the
+`#[transient]` fields, each in declaration order (Rails `attribute_names`). `Model::COLUMNS` stays
+columns-only.
+
 ## 3. Conditions and expressions
 
 ### 3.1 Expressions

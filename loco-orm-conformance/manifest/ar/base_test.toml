@@ -1448,7 +1448,7 @@ ruby = "test_attribute_names"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D404"
 
 [[test]]
 id = "base__test_has_attribute"

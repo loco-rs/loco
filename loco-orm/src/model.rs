@@ -47,6 +47,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TABLE: &'static str;
     /// The columns, in the order rows are read.
     const COLUMNS: &'static [ColumnInfo];
+    /// Every attribute name: the columns, then the `#[transient]` fields, each in declaration
+    /// order (Rails `attribute_names`, which lists virtual attributes after the columns).
+    const ATTRIBUTES: &'static [&'static str];
     /// The columns Loco sets on create (`created_at`, and Rails' second spelling
     /// `created_on`: every field marked `#[timestamp(created)]`).
     const CREATED_AT: &'static [&'static str];

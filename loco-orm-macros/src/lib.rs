@@ -4338,6 +4338,12 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let attribute_names: Vec<&str> = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .map(|f| f.column.as_str())
+            .collect();
         let filters = self.filter.as_ref().map(|list| {
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
@@ -4491,6 +4497,7 @@ impl<'a> Generator<'a> {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
+                const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
