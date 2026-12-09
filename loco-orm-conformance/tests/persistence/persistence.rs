@@ -1666,7 +1666,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         .await
         .unwrap();
     let topic = topic.reload(&tx).await.unwrap();
-    let change = topic.change();
+    let change = topic.clone().change();
     let changed: Vec<&str> = if change.is_changed() {
         vec!["content"]
     } else {
@@ -1681,7 +1681,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         .await
         .unwrap();
     let topic = topic.reload(&tx).await.unwrap();
-    let changed: Vec<&str> = if topic.change().is_changed() {
+    let changed: Vec<&str> = if topic.clone().change().is_changed() {
         vec!["content"]
     } else {
         vec![]
@@ -1709,5 +1709,5 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
     let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
     // `destroyed?` of the copy: it was never deleted, its row exists (L722).
-    check("L723", &false);
+    check("L723", &!row_exists(&tx, copy.id).await);
 }
