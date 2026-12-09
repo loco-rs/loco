@@ -1097,6 +1097,8 @@ async fn alice_marks(db: &Db) -> HashMap<Uuid, i64> {
 /// M27 mark_all_read: one statement; changed rows counted before and after.
 async fn m27(db: &Db) -> Value {
     let before = alice_marks(db).await;
+    // GAP deferred(correlated-subquery-update): `Select::scalar` reads nothing from the enclosing
+    // statement, so `SET col = (SELECT .. WHERE outer.id = ..)` has no typed form (D587, D663).
     loco_orm::raw::execute(
         "UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations \
          WHERE conversations.id = memberships.conversation_id) WHERE user_id = ? AND \
