@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def canon(v):
-    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=lambda b: b.hex() if isinstance(b, (bytes, bytearray)) else str(b))
 
 
 def lines(cmd, **kw):
