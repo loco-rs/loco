@@ -3260,6 +3260,9 @@ pub struct Topic { /* .. */ }
 
 // Topic.reset_counters(id, :replies, :unique_replies, touch: true)
 Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+
+// Topic.counter_cache_column?("replies_count")
+Topic::counter_cache_columns().contains(&"replies_count");
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the

@@ -365,6 +365,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const COUNTS: bool = false;
 
+    /// The count columns this model keeps for its children: each active
+    /// `has_many(.., counter_cache = col)` names one (Rails `counter_cache_column?`, D450).
+    fn counter_cache_columns() -> Vec<&'static str> {
+        Vec::new()
+    }
+
     /// `(parent table, count column)` of each `belongs_to(.., counter_cache = field)`: the
     /// counters this model already moves, so a `has_many` that names the same column does not
     /// count the row twice (Rails `inverse_updates_counter_cache?`).

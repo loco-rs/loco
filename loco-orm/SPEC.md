@@ -2386,7 +2386,7 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
 -> Option<Duration>` (time spent taking a pooled connection, measured when a hook listens, `None` on a held
 connection). `Db::on_instantiation(Fn(&InstantiationEvent))` is `instantiation.active_record`: `model()`
-and `record_count()` per result set (an eager-load JOIN counts every joined row). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
+and `record_count()` per non-empty result set (an eager-load JOIN counts every joined row; an empty one publishes nothing, as in Rails). `Model::counter_cache_columns()` lists the count columns the model's active `has_many(.., counter_cache = col)` keep (Rails `counter_cache_column?`, D450). `Statement::asynchronous` is set by the executor a `load_async` handle runs on (a wrapper value,
 like the `no_touching` guards): nothing is ambient.
 
 **Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
