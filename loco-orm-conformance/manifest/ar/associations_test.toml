@@ -1090,7 +1090,7 @@ ruby = "test_preload_with_some_records_already_loaded"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D207"
+decision = "D431"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]

@@ -206,6 +206,8 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::SmallInt | ColType::EnumInt(_) => "smallint".to_owned(),
         ColType::Integer => "integer".to_owned(),
         ColType::BigInt => "bigint".to_owned(),
+        ColType::JoinKey if pg => "bigint".to_owned(),
+        ColType::JoinKey => "integer".to_owned(),
         ColType::Float => "real".to_owned(),
         ColType::Double if pg => "double precision".to_owned(),
         ColType::Double => "double".to_owned(),

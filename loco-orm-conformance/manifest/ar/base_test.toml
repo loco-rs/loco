@@ -1777,7 +1777,7 @@ ruby = "test_column_names_are_quoted_when_using_#from_clause_and_model_has_ignor
 class = "BasicsTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D411"
 
 [[test]]
 id = "base__test_using_table_name_qualified_column_names_unless_having_select_list_explicitly"

@@ -199,3 +199,110 @@ pub struct AhTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(AhTagging);
+
+// ---- belongs_to_associations_test.rb: a polymorphic reference whose key column is a string ----
+
+/// `Comment` (`comments`): `belongs_to :author, polymorphic: true` over an integer key and
+/// `belongs_to :resource, polymorphic: true` over `t.string :resource_id` (D415 `id_text`).
+#[model(table = "comments")]
+pub struct AhStrComment {
+    pub id: Id<AhStrComment>,
+    #[morph_to(crate::ar::assoc::Author, no_from)]
+    pub author: Option<AhStrCommentAuthor>,
+    #[morph_to(AhMember = "Member", id_text, no_from)]
+    pub resource: Option<AhStrCommentResource>,
+}
+crate::ser_model!(AhStrComment);
+
+impl From<Id<crate::ar::assoc::Author>> for AhStrCommentAuthor {
+    fn from(id: Id<crate::ar::assoc::Author>) -> Self {
+        Self::Author(id)
+    }
+}
+
+impl From<Id<AhMember>> for AhStrCommentResource {
+    fn from(id: Id<AhMember>) -> Self {
+        Self::AhMember(id)
+    }
+}
+
+impl crate::ser::Ser for AhStrCommentAuthorRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::Author(a) => a.ser(),
+        }
+    }
+}
+
+impl crate::ser::Ser for AhStrCommentResourceRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+        }
+    }
+}
+
+/// The same `comments` row with its two key columns as they are stored.
+#[model(table = "comments")]
+pub struct AhStrCommentRaw {
+    pub id: Id<AhStrCommentRaw>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+}
+crate::ser_model!(AhStrCommentRaw);
+
+// ---- belongs_to_associations_test.rb: a polymorphic reference by a column (D415 `primary_key`) ----
+
+/// `Essay` (`essays`): `belongs_to :writer, primary_key: :name, polymorphic: true`; the key
+/// column `writer_id` holds the author's `name`.
+#[model(table = "essays")]
+pub struct AhEssay {
+    pub id: Id<AhEssay>,
+    #[morph_to(crate::ar::assoc::Author = "Author", primary_key = name)]
+    pub writer: Option<AhEssayWriter>,
+}
+crate::ser_model!(AhEssay);
+
+impl crate::ser::Ser for AhEssayWriterRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::Author(a) => a.ser(),
+        }
+    }
+}
+
+/// The same `essays` row with its two reference columns as they are stored.
+#[model(table = "essays")]
+pub struct AhEssayRaw {
+    pub id: Id<AhEssayRaw>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+}
+crate::ser_model!(AhEssayRaw);
+
+// ---- join_model_test.rb: a stored tagging adopted by a new post (D436) -----------------------
+
+/// `Post` with `has_one :tagging, as: :taggable` (`join_model_test.rb:145`); `title` and `body`
+/// are the two NOT NULL columns the test sets on `Post.new`.
+#[model(table = "posts")]
+#[has_one(tagging: AhOneTagging, as = taggable)]
+pub struct AhOnePost {
+    pub id: Id<AhOnePost>,
+    pub title: String,
+    pub body: String,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+}
+crate::ser_model!(AhOnePost);
+
+/// `Tagging` whose taggable is optional (`tags(:misc).taggings.create` stores no taggable yet)
+/// and closed over [`AhOnePost`], stored as `Post`.
+#[model(table = "taggings")]
+pub struct AhOneTagging {
+    pub id: Id<AhOneTagging>,
+    pub tag_id: Option<i32>,
+    #[morph_to(AhOnePost = "Post", counter_cache = tags_count)]
+    pub taggable: Option<AhOneTaggable>,
+}
+crate::ser_model!(AhOneTagging);

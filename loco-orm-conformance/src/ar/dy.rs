@@ -93,3 +93,17 @@ loco_orm::alias!(
     /// the table the client itself is.
     pub DyFirmCompany = crate::ar::assoc::Company as "firms_companies"
 );
+
+/// `Node` of `node.rb` for the `belongs_to :parent` change-tracking rows (D434): the `nodes` row
+/// with its self-referencing parent (the touch of the Rails model is not what those rows read).
+#[model(table = "nodes")]
+#[belongs_to(parent: DyNode, foreign_key = parent_id)]
+pub struct DyNode {
+    pub id: Id<DyNode>,
+    pub tree_id: Option<i32>,
+    pub parent_id: Option<Id<DyNode>>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(DyNode);

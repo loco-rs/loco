@@ -286,17 +286,6 @@ fn tx_err<T>(what: &str, r: loco_orm::Result<T>) -> T {
 }
 
 #[tokio::test]
-async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit() {
-    // `developers.select("developers.*")` is a raw select list: its text is part of the digest
-    // (`hexdigest(to_sql)`), and loco-orm has no raw select fragment.
-    if known_gap(OracleDialect::Sqlite, "cache-key-raw-select")
-        || known_gap(OracleDialect::Postgres, "cache-key-raw-select")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;

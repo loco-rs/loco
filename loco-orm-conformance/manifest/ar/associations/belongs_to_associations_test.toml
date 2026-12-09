@@ -954,6 +954,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating"
@@ -974,6 +975,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
@@ -1004,6 +1006,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_with_nil"
@@ -1014,6 +1017,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_proxy_should_not_respond_to_private_methods"

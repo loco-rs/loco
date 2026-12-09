@@ -1290,11 +1290,15 @@ async fn associations__has_many_associations__test_prevent_double_firing_the_bef
 #[tokio::test]
 async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
 ) {
-    // Rails L3137: destroy-returns-false
-    if gap("destroy-returns-false") {
-        return;
-    }
-    unreachable!("known gap: destroy-returns-false");
+    // `assert_not author.destroy`: the post's `before_destroy` halts, so the destroy answers
+    // an error (the observable of Rails' `false`, D407) and no author row goes.
+    use loco_orm_conformance::ar::assoc::f2::AuthorWithErrorDestroyingAssociation as Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = Author::query().count(&tx).await.unwrap();
+    let author = Author::query().first(&tx).await.unwrap().unwrap();
+    author.delete(&tx).await.unwrap_err();
+    check("L3138", &(Author::query().count(&tx).await.unwrap() - before));
 }
 
 #[tokio::test]

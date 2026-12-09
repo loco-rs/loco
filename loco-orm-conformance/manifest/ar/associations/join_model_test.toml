@@ -222,8 +222,8 @@ ruby = "test_set_polymorphic_has_one_on_new_record"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D209"
-tags = ["was:na(R18)", "au:was:deferred(autosave)"]
+decision = "D436"
+tags = ["was:na(R18)", "au:was:deferred(autosave)", "ah:was:association-target-memory"]
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_many_with_scope"

@@ -807,9 +807,10 @@ async fn migration__columns__test_change_column_with_long_index_name() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_columns_single_statement() {
-    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy, so the count
-    // (L425) stays a known gap there while the resulting columns (L430) are checked.
-    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count");
+    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy. loco-orm's
+    // rebuild is a different, intentional algorithm (D429), so the SQLite count (L425) is not
+    // compared there while the resulting columns (L430) are checked.
+    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -838,7 +839,7 @@ async fn migration__columns__test_remove_columns_single_statement() {
 
 #[tokio::test]
 async fn migration__columns__test_add_timestamps_single_statement() {
-    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count");
+    let count_gap = known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count-divergence");
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
