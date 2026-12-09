@@ -9,7 +9,7 @@ for dialect, rows in ar.items():
         tr = d["trees"][r["n"]]
         loco = tr[dialect]
         total += 1
-        for k in ("ids", "not", "ord", "count"):
+        for k in ("ids", "not", "ord", "count", "grouped", "b_nl", "s_nf"):
             if loco[k] != r[k]:
                 bad += 1
                 print(f"DIFF {dialect} tree {r['n']} {k}: loco={loco[k]} ar={r[k]}\n  p={json.dumps(tr['p'])}")
