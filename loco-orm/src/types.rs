@@ -551,6 +551,27 @@ impl<T: SqlType> KeyPart for Option<T> {
     }
 }
 
+/// A composite key read from columns that are not side by side: part `k` from `at[k]`. A
+/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is an ordinary field of the model
+/// reads its key from the field's own position (D447). The value is read, not the field's type,
+/// so an `i32` column serves the `i64` part.
+#[doc(hidden)]
+pub trait KeyAt: Sized {
+    /// `None` when a required part is NULL.
+    fn decode_at(row: &Row, at: &[usize]) -> Result<Option<Self>>;
+}
+
+/// [`KeyAt::decode_at`] naming the model and column on failure; the key is optional.
+#[doc(hidden)]
+pub fn decode_key_at<K: KeyAt>(
+    row: &Row,
+    at: &[usize],
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<K>> {
+    K::decode_at(row, at).map_err(|e| e.in_column(model, column))
+}
+
 macro_rules! composite_key_sql_type {
     ($(($($t:ident $i:tt),+)),+) => {$(
         impl<A: KeyPart, $($t: KeyPart),+> SqlType for CompositeKey<(A, $($t,)+)> {
@@ -571,6 +592,15 @@ macro_rules! composite_key_sql_type {
                 let Bind::Row(items) = bind else { return None };
                 let mut it = items.iter();
                 Some(Self((A::part_from_bind(it.next()?)?, $($t::part_from_bind(it.next()?)?),+)))
+            }
+        }
+        impl<A: KeyPart, $($t: KeyPart),+> KeyAt for CompositeKey<(A, $($t,)+)> {
+            fn decode_at(row: &Row, at: &[usize]) -> Result<Option<Self>> {
+                let Some(first) = A::part_decode(row, at[0])? else { return Ok(None) };
+                Ok(Some(Self((first, $(match $t::part_decode(row, at[$i])? {
+                    Some(v) => v,
+                    None => return Ok(None),
+                }),+))))
             }
         }
     )+};
