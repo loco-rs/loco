@@ -1031,7 +1031,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     check("L563/1:assert_equal", &sql.statements.len());
     let author = author.unwrap().unwrap();
     let tags = no_queries!("L566", author.misc_post_first_blue_tags_2().to_vec());
-    check("L567/0:assert_equal", &relation("Tag", &loaded(&tags)));
+    // `assert_equal [blue], ..` sits inside `assert_no_queries`: the oracle records only the count.
+    same(tags.iter().map(|t| t.id.get()).collect::<Vec<_>>(), vec![3]);
 }
 
 #[tokio::test]
@@ -1050,7 +1051,7 @@ async fn associations__nested_through_associations__test_through_association_pre
         "L575",
         author.posts().first().unwrap().first_blue_tags_2().to_vec()
     );
-    check("L576/0:assert_equal", &relation("Tag", &loaded(&tags)));
+    same(tags.iter().map(|t| t.id.get()).collect::<Vec<_>>(), vec![3]);
 }
 
 #[tokio::test]
