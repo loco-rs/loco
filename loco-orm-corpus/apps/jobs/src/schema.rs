@@ -27,7 +27,7 @@ impl Change for CreateJobs {
             t.integer("pending_jobs").default(0);
             t.integer("failed_jobs").default(0);
             t.string("on_finish_class").limit(128).null();
-            t.timestamp("finished_at").null();
+            t.datetime("finished_at").null();
             t.timestamps();
         });
         s.create_table("jobs", |t| {
@@ -38,12 +38,12 @@ impl Change for CreateJobs {
             t.json("result").null();
             t.small_integer("priority").default(0);
             t.string("status").limit(16).default("ready");
-            t.timestamp("run_at");
+            t.datetime("run_at");
             t.integer("attempts").default(0);
             t.integer("max_attempts").default(25);
             t.string("locked_by").limit(128).null();
-            t.timestamp("locked_at").null();
-            t.timestamp("finished_at").null();
+            t.datetime("locked_at").null();
+            t.datetime("finished_at").null();
             t.text("last_error").null();
             t.string("idempotency_key").limit(128).null();
             t.string("concurrency_key").limit(128).null();
@@ -80,8 +80,8 @@ impl Change for CreateJobs {
             t.big_integer("job_id");
             t.integer("attempt");
             t.string("worker_name").limit(128);
-            t.timestamp("started_at");
-            t.timestamp("finished_at").null();
+            t.datetime("started_at");
+            t.datetime("finished_at").null();
             t.string("outcome").limit(16).default("running");
             t.string("error_class").limit(128).null();
             t.text("error_message").null();
@@ -102,8 +102,8 @@ impl Change for CreateJobs {
             t.string("hostname").limit(255);
             t.integer("pid");
             t.string("queues").limit(512);
-            t.timestamp("started_at");
-            t.timestamp("last_heartbeat_at");
+            t.datetime("started_at");
+            t.datetime("last_heartbeat_at");
             t.unique("name");
         });
         s.create_table("recurring_tasks", |t| {
@@ -114,7 +114,7 @@ impl Change for CreateJobs {
             t.json("args");
             t.big_integer("queue_id");
             t.boolean("enabled").default(true);
-            t.timestamp("last_enqueued_at").null();
+            t.datetime("last_enqueued_at").null();
             t.timestamps();
             t.unique("key");
             t.foreign_key("queue_id", "queues", "id")
@@ -123,7 +123,7 @@ impl Change for CreateJobs {
         s.create_table("recurring_executions", |t| {
             t.id();
             t.big_integer("recurring_task_id");
-            t.timestamp("scheduled_at");
+            t.datetime("scheduled_at");
             t.big_integer("job_id").null();
             t.timestamp("created_at");
             t.unique(&["recurring_task_id", "scheduled_at"][..])
@@ -152,6 +152,8 @@ pub struct Queue {
     pub name: String,
     pub paused: bool,
     pub max_concurrency: Option<i32>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -167,17 +169,28 @@ pub struct Job {
     pub attempts: i32,
     pub max_attempts: i32,
     pub locked_by: Option<String>,
+    pub locked_at: Option<NaiveDateTime>,
+    pub finished_at: Option<NaiveDateTime>,
     pub last_error: Option<String>,
     pub idempotency_key: Option<String>,
-    pub parent_job_id: Option<i64>,
+    pub concurrency_key: Option<String>,
     pub batch_id: Option<i64>,
-    pub finished_at: Option<NaiveDateTime>,
+    pub parent_job_id: Option<Id<Job>>,
+    pub legacy_queue_name: Option<String>,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
 pub struct Worker {
     pub id: Id<Worker>,
     pub name: String,
+    pub hostname: String,
+    pub pid: i32,
+    pub queues: String,
+    pub started_at: NaiveDateTime,
     pub last_heartbeat_at: NaiveDateTime,
 }
 
@@ -188,18 +201,24 @@ pub struct Batch {
     pub total_jobs: i32,
     pub pending_jobs: i32,
     pub failed_jobs: i32,
+    pub on_finish_class: Option<String>,
     pub finished_at: Option<NaiveDateTime>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
+#[belongs_to(job: Job)]
 pub struct JobExecution {
     pub id: Id<JobExecution>,
-    pub job_id: i64,
+    pub job_id: Id<Job>,
     pub attempt: i32,
     pub worker_name: String,
+    pub started_at: NaiveDateTime,
     pub finished_at: Option<NaiveDateTime>,
     pub outcome: String,
     pub error_class: Option<String>,
+    pub error_message: Option<String>,
     pub duration_ms: Option<i32>,
 }
 
@@ -208,7 +227,14 @@ pub struct RecurringTask {
     pub id: Id<RecurringTask>,
     #[column(name = "key")]
     pub task_key: String,
+    pub job_class: String,
+    pub schedule: String,
+    pub args: serde_json::Value,
+    pub queue_id: i64,
     pub enabled: bool,
+    pub last_enqueued_at: Option<NaiveDateTime>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -216,4 +242,6 @@ pub struct RecurringExecution {
     pub id: Id<RecurringExecution>,
     pub recurring_task_id: i64,
     pub scheduled_at: NaiveDateTime,
+    pub job_id: Option<i64>,
+    pub created_at: Timestamp,
 }

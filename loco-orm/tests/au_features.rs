@@ -700,14 +700,41 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn sqlite() -> Result<()> {
-    let db = Db::connect("sqlite::memory:").await?;
-    Box::pin(every_check(&db, &SQLITE_DDL)).await
+/// The checks are one long async fn, whose future is larger than a test thread's default stack
+/// in a debug build (D771): run each on a thread with room for it.
+fn on_big_stack<F, Fut>(make: F) -> Result<()>
+where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<()>>,
+{
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(make())
+        })
+        .expect("thread")
+        .join()
+        .expect("the checks panicked")
 }
 
-#[tokio::test]
-async fn postgres() -> Result<()> {
+#[test]
+fn sqlite() -> Result<()> {
+    on_big_stack(|| async {
+        let db = Db::connect("sqlite::memory:").await?;
+        Box::pin(every_check(&db, &SQLITE_DDL)).await
+    })
+}
+
+#[test]
+fn postgres() -> Result<()> {
+    on_big_stack(postgres_run)
+}
+
+async fn postgres_run() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("au_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());

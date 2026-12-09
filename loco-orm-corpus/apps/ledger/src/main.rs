@@ -3,6 +3,7 @@
 
 #[path = "../gen.rs"]
 mod r#gen;
+mod posting;
 mod schema;
 mod steps;
 
@@ -14,8 +15,18 @@ async fn main() {
         eprintln!("usage: ledger setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
+        "schema" => {
+            // PG tier (D646): migrations only; corpus_diff --pg loads the seeded rows.
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
@@ -27,7 +38,12 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let opts = loco_orm::ConnectOptions::new(url.clone())
+                .max_connections(40)
+                .clock(loco_orm::FixedClock(posting::now()));
+            let db = loco_orm::prelude::Db::connect_with(opts)
+                .await
+                .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {

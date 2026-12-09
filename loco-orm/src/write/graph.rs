@@ -214,6 +214,7 @@ impl<'a, T> Member<'a, T> {
     }
 
     /// The values of a record that has no row yet.
+    #[doc(hidden)]
     #[must_use]
     pub const fn new_values(&self) -> Option<NewValues<'a, T>> {
         match self {
@@ -390,6 +391,7 @@ pub struct GraphMark;
 pub struct DestroyMark;
 
 /// What can be attached: a create shape (a new record), a nested [`Graph`], or a [`Destroy`].
+#[doc(hidden)]
 pub trait IntoChild<T: Keyed + Writable, I = ()> {
     /// The attachable form.
     type Child: Pending<T>;
@@ -789,6 +791,17 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids.__count(R::NAME)
     }
 
+    /// Whether `record` is attached under `relation` (Rails `firm.clients.include?(client)` on a
+    /// firm that is not saved yet): a stored record is in the collection only when the graph
+    /// holds it, so a record that was never attached is not, and nothing is read.
+    pub fn includes<R>(&self, _relation: R, record: &R::Target) -> bool
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed,
+    {
+        self.kids.__holds(R::NAME, &record.key().to_bind())
+    }
+
     /// Whether the graph changes the link of a `belongs_to` (Rails `parent_changed?`), read before
     /// the save: the owner's foreign-key changes, or a new parent attached with
     /// [`belongs_to`](Self::belongs_to) that the save will insert first (D434).
@@ -994,7 +1007,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             }
         };
         kids.__after(&saved, fresh, skip, db).await?;
-        Ok(saved)
+        let mut kept = Vec::new();
+        kids.__kept(&mut kept);
+        Ok(saved.__with_kept(kept))
     }
 }
 
@@ -1228,6 +1243,7 @@ impl ValidationErrors {
 // ---- the attached records ---------------------------------------------------------------------
 
 /// The cons list of what is attached to a graph.
+#[doc(hidden)]
 pub trait Kids<M: Keyed + Writable>: Send {
     /// Take the first new record attached under `name` with exactly these columns off the graph.
     #[doc(hidden)]
@@ -1239,6 +1255,11 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __count(&self, _name: &str) -> usize {
         0
     }
+    /// Whether a stored record with this key is attached under the relation called `name`.
+    #[doc(hidden)]
+    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+        false
+    }
     /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
     #[doc(hidden)]
     fn __link_pending(&self, _name: &str) -> bool {
@@ -1247,6 +1268,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The parents saved by `belongs_to` attachments (D205).
+    #[doc(hidden)]
+    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
     /// See [`Kid::__attach`].
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1411,8 +1435,17 @@ where
         self.0.__attach()
     }
 
+    fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
+        self.1.__kept(out);
+        self.0.__kept(out);
+    }
+
     fn __count(&self, name: &str) -> usize {
         self.0.__count(name) + self.1.__count(name)
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        self.0.__holds(name, key) || self.1.__holds(name, key)
     }
 
     fn __link_pending(&self, name: &str) -> bool {
@@ -1461,6 +1494,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
 }
 
 /// One attachment.
+#[doc(hidden)]
 pub trait Kid<M: Keyed + Writable>: Send {
     /// See [`Kids::__detach`].
     #[doc(hidden)]
@@ -1471,6 +1505,14 @@ pub trait Kid<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __count(&self, _name: &str) -> usize {
         0
+    }
+    /// See [`Kids::__kept`].
+    #[doc(hidden)]
+    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
+    /// See [`Kids::__holds`].
+    #[doc(hidden)]
+    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+        false
     }
     /// See [`Kids::__link_pending`].
     #[doc(hidden)]
@@ -1632,6 +1674,7 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
 }
 
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct Has<R, G> {
     child: Option<G>,
@@ -1715,6 +1758,14 @@ where
 
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && name == R::NAME)
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME
+            && self
+                .child
+                .as_ref()
+                .is_some_and(|c| !c.__marked() && c.__key().as_ref() == Some(key))
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -1820,10 +1871,12 @@ where
 }
 
 /// A `belongs_to` attachment: saved before the child, its key becomes the foreign key.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct Belongs<R, G> {
     parent: Option<G>,
     destroy_after: Option<G>,
+    kept: Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -1832,6 +1885,7 @@ impl<R, G> Belongs<R, G> {
         Self {
             parent: Some(parent),
             destroy_after: None,
+            kept: None,
             _relation: PhantomData,
         }
     }
@@ -1846,6 +1900,12 @@ where
 {
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && name == R::NAME)
+    }
+
+    fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
+        if let Some(kept) = &self.kept {
+            out.push((R::NAME, kept.clone()));
+        }
     }
 
     fn __link_pending(&self, name: &str) -> bool {
@@ -1900,6 +1960,7 @@ where
                 // The owner takes the target column the link names (`primary_key = col`), else
                 // the target's key, component by component for a composite link.
                 values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
+                self.kept = Some(std::sync::Arc::new(saved));
                 Ok(())
             }
             Ok(None) => Ok(()),
@@ -1927,6 +1988,7 @@ where
 
 /// One parent record attached to two `belongs_to` relations of the same model: saved once, its
 /// key written to both foreign keys.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct BelongsBoth<R1, R2, G> {
     parent: Option<G>,
@@ -1998,6 +2060,7 @@ where
 }
 
 /// A polymorphic parent: saved before the child, its kind and key written to the field's columns.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct BelongsMorph<F, G, T> {
     parent: Option<G>,
@@ -2055,6 +2118,7 @@ where
 }
 
 /// A `has_and_belongs_to_many` attachment: saved after the parent, then linked by a join row.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct HabtmKid<R, G> {
     child: Option<G>,
@@ -2370,6 +2434,7 @@ where
 }
 
 /// A collection set from keys, after the parent is written.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct SetIds<R: Relation>
 where

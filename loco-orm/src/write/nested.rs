@@ -40,12 +40,14 @@ use crate::types::{Bind, SqlType};
 
 /// A model whose rows can arrive as nested attributes: `#[model(params)]` generates
 /// `<Model>Params` and this impl.
+#[doc(hidden)]
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
 }
 
 /// One nested record's attributes (generated).
+#[doc(hidden)]
 pub trait NestedParams: Send + Sync + 'static {
     /// The `id` given, if any.
     #[doc(hidden)]
@@ -89,6 +91,7 @@ pub(super) fn bind_text(bind: &Bind) -> String {
 }
 
 /// What a relation says about its nested attributes (the `nested(..)` option).
+#[doc(hidden)]
 pub trait NestedRel: Relation
 where
     Self::Target: NestedModel,
@@ -167,6 +170,7 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for NestedMany<P> {
 
 /// What can be given to `.nested(Rel, ..)` for params `P`: one record, a list, or the
 /// deserialized [`NestedMany`].
+#[doc(hidden)]
 pub trait IntoEntries<P> {
     /// The records.
     fn into_entries(self) -> Vec<P>;

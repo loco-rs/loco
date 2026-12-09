@@ -398,6 +398,7 @@ ruby = "test_association_not_eq"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D846"
 
 [[test]]
 id = "relation__where_chain__test_not_eq_with_preceding_where"

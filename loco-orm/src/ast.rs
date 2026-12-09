@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,
@@ -35,6 +37,9 @@ pub enum BinOp {
     AnyOf,
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
+    /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
+    /// as given (D960).
+    Pg(&'static str),
 }
 
 /// A SQL function Loco renders itself.
@@ -53,8 +58,22 @@ pub enum Func {
     Least,
     Lower,
     Upper,
+    RTrim,
+    LTrim,
+    Trim,
     Length,
     Abs,
+    /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
+    Round,
+    /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
+    /// as a number (NULL unless it is a JSON number).
+    JsonNumberAt,
+    /// Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string).
+    JsonTextAt,
+    /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
+    JsonBoolAt,
+    /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
+    Date,
     RowNumber,
     Rank,
     DenseRank,
@@ -62,6 +81,26 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// `later - earlier` in whole days (two arguments).
+    DaysBetween,
+    /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
+    /// `strftime(..)` of the unit's fields on SQLite.
+    DateTrunc(TruncUnit),
+    /// Whole seconds from the second argument to the first (D947).
+    SecondsBetween,
+    /// A date moved by a whole number of days (D948).
+    AddDays(i32),
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
+}
+
+/// The unit [`Func::DateTrunc`] cuts a timestamp to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TruncUnit {
+    Hour,
+    Day,
+    Month,
+    Year,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
@@ -137,6 +176,12 @@ pub enum Node {
     /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
     /// so a statement printed with `to_sql` still shows the other conditions (D246).
     NoRows,
+    /// A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
+    /// `where("a = ?", v)`). Rendered with the dialect's own placeholders.
+    Fragment {
+        text: String,
+        binds: Vec<Bind>,
+    },
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -220,6 +265,8 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
+    /// `expr COLLATE collation` (an expression collation, D791).
+    Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
     /// `"table".*`: every column of a table whose model the statement has not got; a reader
@@ -665,6 +712,9 @@ pub struct SelectAst {
     /// When set (and `from` is not), the rows come from this table (a common table) read under
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
+    /// When set (and neither `from` nor `from_table` is), this source text is written after
+    /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`, D768).
+    pub from_raw: Option<&'static str>,
     /// The model's table is read under this name (Rails `Relation.create(Model, table:
     /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
     /// statement names reads through the alias; the rewrite happens when the statement renders,
@@ -788,6 +838,8 @@ pub enum Clause {
     Annotate,
     /// The `WITH` common table expressions.
     With,
+    /// The `optimizer_hints` comment.
+    OptimizerHints,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -837,6 +889,7 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            from_raw: None,
             alias: None,
             columns,
             bare: false,

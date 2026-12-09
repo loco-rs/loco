@@ -40,6 +40,7 @@ ruby = "test_should_count_with_group_by_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -416,6 +417,7 @@ ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -465,8 +467,9 @@ area = "querying"
 ruby = "test_distinct_count_all_with_custom_select_and_order"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_distinct_count_with_order_and_limit"
@@ -684,6 +687,7 @@ ruby = "test_should_calculate_grouped_with_longer_field"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1260,7 +1264,8 @@ area = "querying"
 ruby = "test_from_option_with_specified_index"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(raw-from)"
+status = "port"
+decision = "D768"
 
 [[test]]
 id = "calculations__test_from_option_with_table_different_than_class"
@@ -1270,6 +1275,7 @@ ruby = "test_from_option_with_table_different_than_class"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -2,10 +2,11 @@
 //! columns but not its key or its managed timestamps. A draft is a different type from a
 //! stored record, so "is a new record" is that it has no row until `create`.
 
-use loco_orm_conformance::ar::LockedCar;
+use loco_orm_conformance::ar::{DupTopic, LockedCar, DUP_TOPIC_INITIALIZED};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &["topics"];
 
@@ -216,4 +217,18 @@ async fn dup__test_not_readonly() {
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
     check("L21", &Topic::new_from(&topic).create(&tx).await.is_err());
+}
+
+/// `Topic.new` and `topic.dup` both run `after_initialize` (D743).
+#[tokio::test]
+async fn dup__test_dup_after_initialize_callbacks() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    DUP_TOPIC_INITIALIZED.store(false, Ordering::SeqCst);
+    let _topic = DupTopic::new();
+    check("L145", &DUP_TOPIC_INITIALIZED.load(Ordering::SeqCst));
+    let stored = DupTopic::query().first(&tx).await.unwrap().unwrap();
+    DUP_TOPIC_INITIALIZED.store(false, Ordering::SeqCst);
+    let _copy = DupTopic::new_from(&stored);
+    check("L148", &DUP_TOPIC_INITIALIZED.load(Ordering::SeqCst));
 }
