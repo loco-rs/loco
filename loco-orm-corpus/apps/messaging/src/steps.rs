@@ -1100,8 +1100,7 @@ async fn m27(db: &Db) -> Value {
     let latest = Conversation::query()
         .correlate::<Membership>()
         .filter(Conversation::id.eq(Membership::conversation_id))
-        .select(Conversation::last_message_seq)
-        .scalar();
+        .scalar(Conversation::last_message_seq);
     let in_acme = Conversation::query()
         .filter(Conversation::workspace_id.eq(2))
         .select(Conversation::id);

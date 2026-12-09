@@ -7218,23 +7218,64 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
 
-## 183. A correlated scalar subquery (PY, D665)
+## Truncate a timestamp (SA, D944)
 
 ```rust,ignore
-// UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations
-//   WHERE conversations.id = memberships.conversation_id) WHERE user_id = ?
-let latest = Conversation::query()
-    .correlate::<Membership>()
-    .filter(Conversation::id.eq(Membership::conversation_id))
-    .select(Conversation::last_message_seq)
-    .scalar();
-Membership::filter(Membership::user_id.eq(user))
+// Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
+use loco_orm::sql::{count, date_trunc, TruncUnit};
+
+let buckets: Vec<(Timestamp, i64)> = Event::query()
+    .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
+    .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .all(db)
+    .await?;
+```
+
+`date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
+`Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
+cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
+NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
+
+## Read a JSON key (SA, D945)
+
+```rust,ignore
+// Event.where("properties->>'plan' = ?", "pro").count
+use loco_orm::sql::json_text;
+
+let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
+let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+```
+
+`json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
+`json_extract(doc, '$."key"')` on SQLite. The key is a literal, not a path, so `a.b` names one key (the SQLite path
+is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
+holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
+as its JSON text.
+
+## Set a column from a subquery (SA, D947)
+
+```rust,ignore
+// Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
+//                                        duration_s = <seconds between>")
+use loco_orm::sql::{max, seconds_between};
+
+let last_event = || {
+    Event::query()
+        .correlate::<Visit>()
+        .filter(Event::visit_id.eq(Visit::id))
+        .scalar(max(Event::occurred_at))
+};
+Visit::filter(Visit::ended_at.is_null())
     .change()
-    .last_read_seq(coalesce_of(latest, Membership::last_read_seq))
+    .ended_at(last_event())
+    .duration_s(seconds_between(last_event(), Visit::started_at))
     .update_all(db)
     .await?;
 ```
 
-`correlate::<O>()` lets the subquery's filter read the enclosing table `O`; `select(..).scalar()` turns it into a
-value usable in a filter or a setter. The value is NULL when no row matches, so a NOT NULL column needs a fallback
-(`coalesce_of`).
+`Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
+`(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
+`correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
+seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
+zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.

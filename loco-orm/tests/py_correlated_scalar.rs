@@ -1,4 +1,4 @@
-//! A correlated scalar subquery (unit PY, D665): `Correlated::select(..).scalar()` reads columns
+//! A correlated scalar subquery (unit PY, D665): `Correlated::scalar(expr)` (SA, D947) reads columns
 //! of the enclosing statement's table, in an `UPDATE .. SET col = (SELECT ..)` and in a filter.
 //! SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -23,12 +23,11 @@ pub struct Volume {
     pub year: i32,
 }
 
-fn latest() -> Expr<(), i32, Nullable> {
+fn latest() -> Expr<Writer, i32, Nullable> {
     Volume::query()
         .correlate::<Writer>()
         .filter(Volume::writer_id.eq(Writer::id))
-        .select(max(Volume::year))
-        .scalar()
+        .scalar(max(Volume::year))
 }
 
 #[test]
