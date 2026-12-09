@@ -493,6 +493,14 @@ pub enum RecordedOp {
         name: String,
         fields: Vec<(String, ColType)>,
     },
+    CreateDomain {
+        name: String,
+        base: ColType,
+    },
+    DropDomain {
+        name: String,
+        base: ColType,
+    },
     AddEnumValue {
         name: String,
         value: String,
@@ -619,6 +627,8 @@ impl RecordedOp {
             Self::DropEnum { .. } => "drop_enum",
             Self::CreateType { .. } => "create_type",
             Self::DropType { .. } => "drop_type",
+            Self::CreateDomain { .. } => "create_domain",
+            Self::DropDomain { .. } => "drop_domain",
             Self::AddEnumValue { .. } => "add_enum_value",
             Self::EnableExtension { .. } => "enable_extension",
             Self::DisableExtension { .. } => "disable_extension",

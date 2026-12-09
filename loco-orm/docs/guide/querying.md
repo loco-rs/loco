@@ -7812,3 +7812,19 @@ columns are `A::col(Post::author_id)`, outer ones `Post::id`.
 
 `portable_sql(text, dialect)` is the text a portable raw statement runs as: SQLite keeps it, PostgreSQL
 numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
+
+## Full-text documents and advisory locks (HP, D1151, D1153)
+
+`Tsvector` (`loco_orm::pg`) is a `tsvector` column value, held in PostgreSQL's text form. Declare the
+column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
+
+```text
+Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
+// reads back as Tsvector("'text' 'vector'"); positions and weights (`'cat':3A,5`) are kept and
+// the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
+```
+
+`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
+whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
+when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
+one session, and are `Unsupported` on SQLite.

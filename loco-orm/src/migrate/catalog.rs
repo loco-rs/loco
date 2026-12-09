@@ -600,7 +600,10 @@ impl Catalog {
                 self.enums.remove(name);
             }
             // Composite types are not tracked: no table rebuild depends on them.
-            DdlOp::CreateType { .. } | DdlOp::DropType { .. } => {}
+            DdlOp::CreateType { .. }
+            | DdlOp::DropType { .. }
+            | DdlOp::CreateDomain { .. }
+            | DdlOp::DropDomain { .. } => {}
             DdlOp::AddEnumValue { name, value } => {
                 if let Some(values) = self.enums.get_mut(name) {
                     values.push(value.clone());
