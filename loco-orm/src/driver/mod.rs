@@ -772,6 +772,16 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         }),
         (Dialect::Sqlite, Some("5" | "6" | "261" | "517")) => Some(Error::LockTimeout),
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
+        // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
+        // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
+        (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
+            Some(Error::ForeignKeyViolation(Violation {
+                constraint: None,
+                table: None,
+                column: None,
+                message: message.clone(),
+            }))
+        }
         _ => None,
     };
     known.unwrap_or(Error::Database(DatabaseError {
@@ -918,5 +928,24 @@ impl Row {
 impl std::fmt::Debug for Row {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Row({} columns)", self.len())
+    }
+}
+
+#[cfg(test)]
+mod by_code_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation() {
+        // SQLITE_CONSTRAINT_TRIGGER (1811) is what `ON DELETE RESTRICT` raises.
+        let e = by_code(
+            Some("1811".into()),
+            "FOREIGN KEY constraint failed".into(),
+            Dialect::Sqlite,
+        );
+        assert_eq!(e.label(), "foreign_key_violation");
+        // Any other 1811 stays a plain database error.
+        let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
+        assert_eq!(e.label(), "database");
     }
 }
