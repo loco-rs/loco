@@ -33,8 +33,8 @@ mod tx_options;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
-pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
@@ -433,6 +433,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Whether a [`Suppressed`] guard over this executor covers `table`.
     #[doc(hidden)]
     fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`PreventWrites`] guard is over this executor (Rails `preventing_writes?`).
+    #[doc(hidden)]
+    fn __preventing_writes(&self) -> bool {
         false
     }
 

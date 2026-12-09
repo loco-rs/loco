@@ -6975,7 +6975,66 @@ let rows = Order::query()
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
 
-## 172. Case arms, grouping elements, row comparison and the rest of the expression kit
+## 172. Refusing writes, `preventing_writes()` (ST, D1000)
+
+Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
+executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
+
+```rust
+let ro = db.preventing_writes();
+assert!(ro.is_preventing_writes());
+Subscriber::query().count(&ro).await?;                       // reads go through
+let err = Subscriber::new().nick("a").create(&ro).await;     // Err(Error::ReadOnly)
+```
+
+A statement is a read when its first keyword (after whitespace, `(` and `--` / `/* */`
+comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (`BEGIN`,
+`COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`) or `SET`; anything else is refused.
+`is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
+value, so a task that holds `db` still writes; hand `&ro` to code that must not.
+
+## 173. Connection URLs as values, `DatabaseUrl` (ST, D1001)
+
+`DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
+unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
+
+```rust
+use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
+
+let u = DatabaseUrl::parse("postgres://app:p%40ss@db:5433/shop?sslmode=require")?;
+assert_eq!(u.password.as_deref(), Some("p@ss"));           // percent-decoded
+assert_eq!(u.param("sslmode"), Some("require"));
+
+// The URL beats explicit keys part by part; what it leaves out keeps the explicit value.
+let configs = DatabaseConfigs::new().env("production", DatabaseUrl::parse("postgres://prod/app")?);
+let found = std::env::var("DATABASE_URL").ok();             // the caller reads it, once
+let effective = configs.resolve("production", found.as_deref())?;
+```
+
+SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
+`sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
+
+## 174. Pool keys as values, `PoolSettings` (ST, D1002)
+
+A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
+`-1` keep their per-key meaning; an absent key takes its default.
+
+```rust
+use loco_orm::pool_settings::PoolSettings;
+
+let pool = PoolSettings::from_pairs(&[("max_connections", Some("10")), ("keepalive", Some("false"))])?;
+assert_eq!(pool.keepalive, None);                      // false or 0 disables it
+let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
+```
+
+`max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever;
+`keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
+`idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
+a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
+`max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
+turns on `test_before_acquire`, which validates an idle connection when it is handed out.
+
+## 175. Case arms, grouping elements, row comparison and the rest of the expression kit
 
 `case_of(operand)` starts a `CASE operand` (a `CaseOfStart`, with no arm yet); adding an arm gives a `CaseOf`, which has at
 least one arm and is typed by what the arms return. `coalesce_of(a, b)` is `COALESCE(a, b)`: `a` unless it is NULL, else
@@ -7000,7 +7059,7 @@ quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
 
 `Model::insert_select` builds an `InsertSelect`, an `INSERT … SELECT` waiting to run.
 
-## 173. Reference: batches, loaded rows, aliased joins and query flags
+## 176. Reference: batches, loaded rows, aliased joins and query flags
 
 **Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
 column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
