@@ -6597,3 +6597,20 @@ let counts: Vec<(Shop, i64)> = Item::query()
 
 Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(&tx)
+    .await?;
+```

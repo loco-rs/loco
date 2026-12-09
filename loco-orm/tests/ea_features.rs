@@ -10,9 +10,11 @@ use loco_orm::Dialect;
 
 #[model(table = "ea_shops")]
 #[has_many(items: Item)]
+#[belongs_to(parent: Shop, foreign_key = parent_id)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
+    pub parent_id: Option<Id<Shop>>,
 }
 
 #[model(table = "ea_items")]
@@ -26,7 +28,7 @@ pub struct Item {
 loco_orm::alias!(pub ShopAgain = Shop as "ea_shops_again");
 
 const SQLITE_DDL: [&str; 2] = [
-    "CREATE TABLE ea_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE ea_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parent_id INTEGER)",
     "CREATE TABLE ea_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES ea_shops(id), name TEXT NOT NULL)",
 ];
@@ -34,7 +36,7 @@ const SQLITE_DDL: [&str; 2] = [
 const POSTGRES_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS ea_items",
     "DROP TABLE IF EXISTS ea_shops",
-    "CREATE TABLE ea_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE ea_shops (id bigserial PRIMARY KEY, name text NOT NULL, parent_id bigint)",
     "CREATE TABLE ea_items (id bigserial PRIMARY KEY, \
      shop_id bigint NOT NULL REFERENCES ea_shops(id), name text NOT NULL)",
 ];
@@ -60,7 +62,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let south = Shop::new().name("South").parent_id(Some(north.id)).create(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }
@@ -76,9 +78,28 @@ async fn guide_group_by_relation(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `Shop.includes(:items, :parent).where("parents.name = 'North'").order(:id).limit(1)`: a limit
+/// over the `has_many`, a condition on the self-joined `parent` (D527).
+async fn guide_self_join_limit(db: &Db) -> Result<()> {
+    let shops = Shop::query()
+        .eager_load(Shop::items)
+        .eager_load_as::<ShopAgain, _, _>(Shop::parent)
+        .filter(ShopAgain::col(Shop::name).eq("North"))
+        .order_by(Shop::id)
+        .limit(1)
+        .all(db)
+        .await?;
+    assert_eq!(shops.len(), 1);
+    assert_eq!(shops[0].name, "South");
+    assert_eq!(shops[0].items().len(), 1);
+    assert_eq!(shops[0].parent().map(|p| p.name.as_str()), Some("North"));
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_group_by_relation(db).await?;
+    guide_self_join_limit(db).await?;
     // A condition narrows the rows that are counted.
     let only = Item::filter(Item::name.eq("Mug"))
         .group_by_relation(Item::shop, db)
@@ -91,6 +112,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert!(none.is_empty());
     Ok(())
+}
+
+#[test]
+fn self_join_eager_load_snapshots() {
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = Shop::query()
+            .eager_load(Shop::items)
+            .eager_load_as::<ShopAgain, _, _>(Shop::parent)
+            .filter(ShopAgain::col(Shop::name).eq("North"))
+            .order_by(Shop::id)
+            .to_sql(d)
+            .unwrap();
+        assert!(sql.contains(r#"LEFT JOIN "ea_shops" AS "ea_shops_again" ON "ea_shops_again"."id" = "ea_shops"."parent_id""#), "{sql}");
+        assert!(sql.contains(r#"WHERE "ea_shops_again"."name" = "#), "{sql}");
+    }
 }
 
 #[tokio::test]
