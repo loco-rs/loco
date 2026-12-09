@@ -618,8 +618,9 @@ area = "misc"
 ruby = "test_successful_comparison_of_like_class_records"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "base__test_failed_comparison_of_unlike_class_records"
@@ -875,8 +876,9 @@ area = "misc"
 ruby = "test_dup_does_not_copy_associations"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R09)"]
 
 [[test]]
 id = "base__test_clone_preserves_subtype"
