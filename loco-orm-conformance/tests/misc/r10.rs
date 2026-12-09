@@ -59,6 +59,7 @@ async fn base__test_ignored_columns_are_not_present_in_columns_hash() {
 
 #[tokio::test]
 async fn base__test_ignored_columns_are_stored_as_an_array_of_string() {
+    let _cx = Cx::new(&[]).await;
     // `Developer.ignored_columns = [:first_name, :last_name]` reads back as strings.
     check("L1862", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
     check("L1863", &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec());
@@ -66,6 +67,24 @@ async fn base__test_ignored_columns_are_stored_as_an_array_of_string() {
 
 #[tokio::test]
 async fn base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names() {
+    let _cx = Cx::new(&[]).await;
     // A model that ignores `name` has no `name` column; the declaration is the "assignment".
     check_match("L1886", &model_columns::<R10Developer>(), "^name$");
+}
+
+#[tokio::test]
+async fn base__test_attribute_names_on_table_not_exists() {
+    let cx = Cx::new(&[]).await;
+    // `NonExistentTable.attribute_names` is `[]`: the database reports no columns for a
+    // table that is not there.
+    let names: Vec<String> = cx
+        .db()
+        .schema()
+        .columns("no_such_table")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    check("L1643", &names);
 }
