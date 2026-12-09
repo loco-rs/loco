@@ -1953,6 +1953,21 @@ where
     ))
 }
 
+/// `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
+/// the column's own type, not `Option` of it. `coalesce` keeps the left-joined scope, so a
+/// projection still wraps its result in `Option`; this one does not:
+/// `select((Variant::sku, coalesce_joined(Stock::available, 0)))` is `(String, i64)`.
+pub fn coalesce_joined<X, V>(expr: X, fallback: V) -> Expr<Agg<X::Scope>, X::Type, NotNull>
+where
+    X: IntoExpr,
+    V: Value<X, X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Coalesce,
+        vec![expr.into_node(), Node::Bind(fallback.into_bind())],
+    ))
+}
+
 /// The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
 /// `MAX(x, v)`). Both must be non-NULL: the databases disagree on what a NULL does here.
 pub fn greatest<X, V>(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>

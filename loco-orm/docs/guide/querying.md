@@ -6986,3 +6986,30 @@ User::filter(User::id.eq(Id::new(1)))
 
 `no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
 needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+
+## Left join a subquery, read its column without `Option` (SA, D942)
+
+```rust,ignore
+// Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
+//                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
+//                ON stock.variant_id = variants.id")
+//        .select("sku, COALESCE(stock.available, 0)")
+use loco_orm::sql::{coalesce_joined, sum};
+
+let stock = Level::query()
+    .join(Level::warehouse)
+    .filter(Warehouse::active.eq(true))
+    .group_by(Level::variant_id)
+    .select((Level::variant_id.as_(Stock::variant), sum(Level::on_hand - Level::reserved).as_(Stock::available)));
+let rows: Vec<(String, i64)> = Variant::query()
+    .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+    .order_by(Variant::id.asc())
+    .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+    .all(db)
+    .await?;
+```
+
+`left_join_derived` joins a select under the shape model `Stock` with an ON condition. A column of a left-joined table
+projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::available, 0)` still reads `Option<i64>`.
+`coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
+shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
