@@ -7211,3 +7211,23 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 `macaddr`. Serial/identity keys (`t.id()`), `.collation(..)` and `.generated("expr")` behave the
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
+
+## PostgreSQL intervals (RF, D961)
+
+`PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
+because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
+
+```rust,ignore
+#[model(table = "spans")]
+pub struct Span {
+    pub id: Id<Span>,
+    pub len: Option<PgInterval>,           // interval
+}
+
+Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(&db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
+```
+
+Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
+(time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
+Rails: `t.interval`.

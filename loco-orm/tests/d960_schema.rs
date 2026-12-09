@@ -56,6 +56,7 @@ impl Change for Typed {
             t.inet("o").null();
             t.cidr("p").null();
             t.macaddr("q").null();
+            t.interval("iv").null();
         });
     }
 }
