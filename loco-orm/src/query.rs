@@ -1163,6 +1163,82 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// `GROUP BY` the foreign key of a `belongs_to` and answer the *associated records* with
+    /// their counts (Rails `Model.group(:association).count`): one grouped `COUNT(*)`, then
+    /// the records the keys name, in the order of the groups. A composite foreign key groups
+    /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
+    /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
+    /// NULL or names no record is left out.
+    pub async fn group_by_relation<R, E>(self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        E: Executor,
+    {
+        let hops = R::hops();
+        let [hop] = hops.as_slice() else {
+            return Err(Error::Unsupported {
+                feature: "group_by_relation over a through relation",
+                dialect: db.dialect(),
+            });
+        };
+        let width = hop.from_cols().len();
+        let mut ast = self.ast;
+        let mut columns = Vec::new();
+        let Node::Row(parts) = hop.from_node(M::TABLE) else {
+            let one = hop.from_node(M::TABLE);
+            ast.group_by = vec![one.clone()];
+            columns.push(one);
+            return Self::finish_group::<R, E>(ast, columns, hop, width, db).await;
+        };
+        ast.group_by = parts.clone();
+        columns.extend(parts);
+        Self::finish_group::<R, E>(ast, columns, hop, width, db).await
+    }
+
+    async fn finish_group<R, E>(
+        mut ast: SelectAst,
+        mut columns: Vec<Node>,
+        hop: &crate::load::Hop,
+        width: usize,
+        db: &E,
+    ) -> Result<Vec<(R::Target, i64)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        E: Executor,
+    {
+        columns.push(Node::CountStar);
+        ast.columns = columns;
+        let statement = crate::render::select(&ast, db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        let mut groups: Vec<(Bind, i64)> = Vec::new();
+        for row in &rows {
+            let Some(key) = hop.key.map(|read| read(row, 0)).transpose()?.flatten() else {
+                continue;
+            };
+            let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
+            groups.push((key, n));
+        }
+        if groups.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter = crate::load::in_keys(
+            hop.to_node(<R::Target as Model>::TABLE),
+            groups.iter().map(|(key, _)| key.clone()),
+        );
+        let targets = Query::<R::Target>::new().filter_node(filter).all(db).await?;
+        let mut out = Vec::with_capacity(groups.len());
+        for (key, n) in groups {
+            if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
+                out.push((found.clone(), n));
+            }
+        }
+        Ok(out)
+    }
+
     /// Read the rows of this query from another query of the same model instead of its table
     /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
     /// aliased as the model's table, so the conditions, joins and projection of this query
@@ -1284,18 +1360,12 @@ impl<M: Model, S, L> Query<M, S, L> {
                 let key = Node::column(M::TABLE, name);
                 // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
                 // which a `json` column cannot be compared in).
-                let mut inner = self.ast.clone();
-                let mut columns = vec![key.clone()];
-                columns.extend(inner.order.iter().map(|o| o.expr.clone()));
-                inner.columns = columns;
-                inner.group_by = Vec::new();
-                inner.distinct = true;
+                let (statement, key_at) = crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
                 let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
-                let statement = crate::render::select(&inner, db.dialect())?;
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
                 let mut seen = std::collections::HashSet::new();
                 for row in db.__fetch(statement).await? {
-                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
+                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, key_at, l).transpose()).transpose()? {
                         if seen.insert(format!("{bind:?}")) {
                             ids.push(bind);
                         }

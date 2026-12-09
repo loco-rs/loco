@@ -6649,6 +6649,19 @@ itself still runs, without the key, when the builder is created.
 let rows = company
     .related(Company::special_developers)
     .filter_link(SpecialContract::id.is_not_null())
+
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,ignore
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
     .all(&tx)
     .await?;
 ```
@@ -6696,3 +6709,25 @@ assert!(assigned.morph_changed(Comment::author));
 let saved = assigned.update_saved(&db).await?;
 assert!(saved.morph_previously_changed(Comment::author));
 ```
+
+When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
+`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
+statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
+`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
+statement has no eager join of that table under that alias. A limit over the joined collection reads the
+distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
+
+### Group by an association (D526)
+
+Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
+for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
+records those keys name, in the order of the groups.
+
+```rust,ignore
+let counts: Vec<(Shop, i64)> = Item::query()
+    .group_by_relation(Item::shop, &tx)
+    .await?;
+```
+
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+relation's key must be the target's key; a `through` relation is an `Unsupported` error.

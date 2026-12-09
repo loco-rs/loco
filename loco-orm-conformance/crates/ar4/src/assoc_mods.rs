@@ -65,3 +65,7 @@ pub mod mg;
 /// Unit PY (D530): polymorphic change tracking and a column type hook (`src/ar/assoc/py.rs`).
 #[path = "../../../src/ar/assoc/py.rs"]
 pub mod py;
+
+/// Unit EA (D525-D529): aliased eager loads and association grouping (`src/ar/assoc/ea.rs`).
+#[path = "../../../src/ar/assoc/ea.rs"]
+pub mod ea;
