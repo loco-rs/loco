@@ -107,7 +107,7 @@ pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
-pub use write::callbacks::Chain;
+pub use write::callbacks::{Chain, Pending};
 pub use filter::{AttrFilter, DefaultFilters};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{

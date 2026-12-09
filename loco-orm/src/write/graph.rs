@@ -1424,7 +1424,7 @@ pub struct Has<R, G> {
 }
 
 impl<R, G> Has<R, G> {
-    const fn new(child: G) -> Self {
+    pub(crate) const fn new(child: G) -> Self {
         Self {
             child: Some(child),
             attached: false,

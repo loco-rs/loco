@@ -5,6 +5,7 @@ use crate::common::gap;
 use loco_orm_conformance::ar::au::{
     before_iris, take_log, AuComment, AuCbPerson, AuDestroyByParentAuthor, AuDestroyByParentBook, AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
+use loco_orm_conformance::ar::assoc::bk::BkCompany;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -28,10 +29,15 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
 
 #[tokio::test]
 async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback() {
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // `NewlyContractedCompany.new(name: "test")` with `before_save { new_contracts << NewContract.new }`:
+    // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let company = BkCompany::create(BkCompany::new().name("test"), &tx).await;
+    check("L913", &company.as_ref().map(|c| c.name.clone()));
+    let company = company.expect("saved");
+    let contracts = company.related(BkCompany::new_contracts).all(&tx).await;
+    check("L914", &contracts.map(|c| !c.is_empty()));
 }
 
 #[tokio::test]
