@@ -7,10 +7,19 @@ use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
 use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
-use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
+use loco_orm_conformance::ar::assoc::t2::{
+    AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
+    VerySpecialClient, WhichCompany,
+};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
+
+loco_orm::alias!(
+    /// Rails' `firms_accounts`: the second read of `companies` in `joins(account: :firm)`.
+    pub FirmsAccounts = Company as "firms_accounts"
+);
 
 fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
@@ -138,31 +147,163 @@ async fn inheritance__test_becomes_and_change_tracking_for_inheritance_columns()
     let _tx = cx.tx().await;
 }
 
+/// A `companies` record as Rails prints it: the `metadata` attribute no column backs is `nil`.
+fn company_record(row: &impl Ser) -> Value {
+    let mut v = row.ser();
+    v["attributes"]["metadata"] = Value::Null;
+    v
+}
+
+/// A `companies` row as the class Rails instantiates for its `type`.
+fn any_company_record(row: AnyCompany) -> Value {
+    match row {
+        AnyCompany::Company(r) => company_record(&r),
+        AnyCompany::Firm(r) => company_record(&r),
+        AnyCompany::DependentFirm(r) => company_record(&r),
+        AnyCompany::ExclusivelyDependentFirm(r) => company_record(&r),
+        AnyCompany::Client(r) => company_record(&r),
+        AnyCompany::SpecialClient(r) => company_record(&r),
+        AnyCompany::VerySpecialClient(r) => company_record(&r),
+    }
+}
+
 #[tokio::test]
 async fn inheritance__test_complex_inheritance() {
-    if gap("sti-family-record-compare") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let very_special = VerySpecialClient::new()
+        .name("veryspecial")
+        .create(&tx)
+        .await
+        .unwrap();
+    // Each ancestor reads the one row, and `assert_equal record, found` compares the record.
+    let by = VerySpecialClient::query()
+        .filter(VerySpecialClient::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L451", &company_record(&by));
+    let by = SpecialClient::query()
+        .filter(SpecialClient::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L452", &company_record(&by));
+    let by = Company::query()
+        .filter(Company::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L453", &company_record(&by));
+    let by = Client::query()
+        .filter(Client::name.eq("veryspecial"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L454", &company_record(&by));
+    check(
+        "L455",
+        &Client::query()
+            .filter(Client::name.eq("Summit"))
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+    let found = Client::find(Id::new(very_special.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L456", &company_record(&found));
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_complex_inheritance() {
-    if gap("sti-family-record-compare") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let king_cole = KingCole::new()
+        .name("uniform heads")
+        .create(&tx)
+        .await
+        .unwrap();
+    let by = KingCole::query()
+        .filter(KingCole::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L461", &by);
+    let by = GreenCabbage::query()
+        .filter(GreenCabbage::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L462", &by);
+    let by = Cabbage::query()
+        .filter(Cabbage::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L463", &by);
+    let by = Vegetable::query()
+        .filter(Vegetable::name.eq("uniform heads"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L464", &by);
+    check(
+        "L465",
+        &Cabbage::query()
+            .filter(Cabbage::name.eq("his cabbage"))
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+    let found = Cabbage::find(Id::new(king_cole.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L466", &found);
 }
 
 #[tokio::test]
 async fn inheritance__test_scope_inherited_properly() {
-    if gap("sti-inherited-scope") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `scope :of_first_firm, -> { joins(account: :firm).where("companies.id": 1) }` is declared
+    // on `Company` and inherited by `Client`: here one condition each model's query applies.
+    let companies: Vec<Value> = Company::query()
+        .join_on::<Account, _, _>(Account::firm_id.eq(Company::id))
+        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
+        .filter(Company::id.eq(Id::new(1)))
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| any_company_record(AnyCompany::from_base(c).unwrap()))
+        .collect();
+    check("L496", &companies);
+    let clients: Vec<Value> = Client::query()
+        .join_on::<Account, _, _>(
+            Account::id
+                .raw()
+                .eq(loco_orm::sql::cast::<i64, _>(Client::account_id)),
+        )
+        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
+        .filter(Client::id.eq(Id::new(1)))
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(company_record)
+        .collect();
+    check("L497", &clients);
 }
 
 #[tokio::test]
