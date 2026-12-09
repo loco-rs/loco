@@ -804,3 +804,23 @@ swaps the names, and tables in the schema move with it. The `SchemaReader` answe
 `extension_enabled(name)`, `foreign_tables()` and `foreign_table_exists(name)` (PostgreSQL;
 `false` or empty elsewhere). `structure::load_with(url, path, &StructureLoad)` is `structure::load`
 with `psql` flags and environment; `StructureLoad` carries those options.
+
+## Column types, temporary and unlogged tables, composite types
+
+`ColType` is the logical column type the DSL records (what `create_type` takes for each field).
+`t.timestamp_naive(name)` (and `ColumnBuilder::timestamp_naive`) is `timestamp` without time zone
+whatever `set_datetime_type(DatetimeType::Timestamptz)` says; `datetime_type()` reads that setting
+back, and `DatetimeType::Named("..")` names a custom type. `t.bit_varying_unsized(name)` is `bit varying`
+with no length.
+
+`t.temporary()` makes `CREATE TEMPORARY TABLE`; `t.unlogged()` makes `CREATE UNLOGGED TABLE` on
+PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create_table` unlogged, and
+`create_unlogged_tables()` reads it back.
+
+`schema.create_type("address", [("street", ColType::Text)])` creates a PostgreSQL composite type
+(use it with `t.composite(col, "address")`); `schema.drop_type(name, fields)` is its inverse.
+
+`schema.create_domain("custom_money", ColType::Decimal(Some((8, 2))))` creates a PostgreSQL domain
+(`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a
+column with `t.composite(col, "custom_money")` (it names any PostgreSQL type); the model field takes the
+base type's Rust type (`Option<Decimal>`), so a domain column reads and writes like its base type.

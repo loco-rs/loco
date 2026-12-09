@@ -423,6 +423,14 @@ pub enum DdlOp {
     DropType {
         name: String,
     },
+    /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
+    CreateDomain {
+        name: String,
+        base: ColType,
+    },
+    DropDomain {
+        name: String,
+    },
     AddEnumValue {
         name: String,
         value: String,

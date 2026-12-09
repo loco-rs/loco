@@ -33,6 +33,7 @@ pub enum PgKind {
     Ltree,
     IntervalArray,
     Citext,
+    Tsvector,
     Bits,
     Point,
     Line,
@@ -74,6 +75,7 @@ impl PgKind {
             Self::HstoreArray => "hstore[]",
             Self::IntervalArray => "interval[]",
             Self::Citext => "citext",
+            Self::Tsvector => "tsvector",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
             Self::Point => "point",
@@ -127,6 +129,7 @@ impl PgKind {
             | Self::TstzRange => "range columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
+            Self::Tsvector => "tsvector columns",
             Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
@@ -228,6 +231,10 @@ impl<'a> Cur<'a> {
     }
     fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16> {
+        let b = self.take(2)?;
+        Ok(u16::from_be_bytes([b[0], b[1]]))
     }
     fn i32(&mut self) -> Result<i32> {
         let b = self.take(4)?;
@@ -1162,6 +1169,73 @@ pg_type!(Citext, PgKind::Citext, "citext", |v| v.0.clone(), |c| {
     let len = c.bytes.len();
     text_of(&mut c, len).map(Citext)
 });
+
+// ----- tsvector --------------------------------------------------------------------------
+
+/// A `tsvector` value (full-text search document), held in PostgreSQL's text form:
+/// `'text' 'vector'`, with positions and weights as `'cat':3A,5`. A value written as text is
+/// normalised by the server (lexemes sorted and de-duplicated), so a read returns that form.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Tsvector(pub String);
+
+impl Tsvector {
+    /// A value from tsvector text, such as `'a' 'b':2`.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text form.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for Tsvector {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+/// Decode the binary form: an int32 lexeme count, then per lexeme a NUL-terminated string and a
+/// uint16 position count with that many uint16 positions (weight in the top two bits).
+fn read_tsvector(cur: &mut Cur<'_>) -> Result<Tsvector> {
+    let count = cur.i32()?;
+    let mut parts = Vec::new();
+    for _ in 0..count {
+        let mut lexeme = Vec::new();
+        loop {
+            match cur.u8()? {
+                0 => break,
+                b => lexeme.push(b),
+            }
+        }
+        let lexeme = String::from_utf8(lexeme).map_err(|_| bad(cur.index, cur.what))?;
+        let mut part = format!("'{}'", lexeme.replace('\\', "\\\\").replace('\'', "''"));
+        let n = cur.u16()?;
+        for i in 0..n {
+            let pos = cur.u16()?;
+            part.push(if i == 0 { ':' } else { ',' });
+            part.push_str(&(pos & 0x3FFF).to_string());
+            match pos >> 14 {
+                3 => part.push('A'),
+                2 => part.push('B'),
+                1 => part.push('C'),
+                _ => {}
+            }
+        }
+        parts.push(part);
+    }
+    Ok(Tsvector(parts.join(" ")))
+}
+
+pg_type!(
+    Tsvector,
+    PgKind::Tsvector,
+    "tsvector",
+    |v| v.0.clone(),
+    |c| { read_tsvector(&mut c) }
+);
 
 // ----- bit strings -----------------------------------------------------------------------
 

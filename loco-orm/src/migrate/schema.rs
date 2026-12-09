@@ -301,6 +301,8 @@ column_types! {
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `tsvector`, a full-text search document.
+    tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
@@ -3729,6 +3731,18 @@ impl Schema {
         self.push(enum_op_with(name, values, false, true));
     }
 
+    /// A PostgreSQL domain, `CREATE DOMAIN name AS base` (`Error::Unsupported` on SQLite);
+    /// inverse `drop_domain`. Use it as a column with `t.composite(col, name)`, which names
+    /// any PostgreSQL type; the model field takes the base type's Rust type.
+    pub fn create_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, true));
+    }
+
+    /// Drop a domain (give its base type); inverse `create_domain`.
+    pub fn drop_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, false));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -4030,6 +4044,39 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     }
 }
 
+fn domain_op(name: &str, base: ColType, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let recorded_drop = RecordedOp::DropDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let created = DdlOp::CreateDomain {
+        name: name.to_owned(),
+        base,
+    };
+    let dropped = DdlOp::DropDomain {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateType {
         name: name.to_owned(),
@@ -4185,6 +4232,8 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DropEnum { name, .. }
         | DdlOp::CreateType { name, .. }
         | DdlOp::DropType { name }
+        | DdlOp::CreateDomain { name, .. }
+        | DdlOp::DropDomain { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),

@@ -1151,6 +1151,18 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("drop_type", dialect)?;
             vec![format!("DROP TYPE {}", quote_table(name))]
         }
+        DdlOp::CreateDomain { name, base } => {
+            pg_only("create_domain", dialect)?;
+            vec![format!(
+                "CREATE DOMAIN {} AS {}",
+                quote_table(name),
+                type_sql(base, Precision::Default, dialect)?
+            )]
+        }
+        DdlOp::DropDomain { name } => {
+            pg_only("drop_domain", dialect)?;
+            vec![format!("DROP DOMAIN {}", quote_table(name))]
+        }
         DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
             "DROP TYPE {}{}",
             if *if_exists { "IF EXISTS " } else { "" },
