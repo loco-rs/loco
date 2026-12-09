@@ -1561,3 +1561,7 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D444
 
 `validation-contexts-associated` and `validations-composite-key` are stale: their rows are already ported and passing; docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444.md`.
+
+## D444b
+
+The three `associated-*` validation rows are stale (built by D249, rows already ported); docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444b.md`.
