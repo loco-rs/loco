@@ -222,6 +222,7 @@ pub struct Page {
     pub position: i32,
     pub title: String,
     pub status: String,
+    pub metadata: String,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub author_id: Option<i64>,
@@ -297,6 +298,7 @@ pub struct Redirect {
     pub id: Id<Redirect>,
     pub site_id: i64,
     pub from_path: String,
+    pub from_path_digest: String,
     pub to_path: String,
     pub status_code: i16,
     pub hits: i64,
@@ -311,4 +313,15 @@ pub struct PageLineage {
     pub path: String,
     pub title: String,
     pub depth: i32,
+}
+
+/// The ranked posts of cms.18 (a CTE over `ROW_NUMBER()`, not a table).
+#[model(table = "ranked_posts")]
+pub struct RankedPost {
+    #[key]
+    pub id: Id<Post>,
+    pub author_id: Option<i64>,
+    pub slug: String,
+    pub view_count: i64,
+    pub rn: i64,
 }
