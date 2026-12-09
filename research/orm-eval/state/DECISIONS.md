@@ -1633,3 +1633,11 @@ IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_loa
 ## D516
 
 IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wait` now runs on SQLite. Two changes: (1) the harness gets `Cx::isolated_file` (opt-in SQLite file database with two connections; every other test keeps one in-memory connection), re-applied from the D405 attempt; (2) `TxOptions::deferred()` sends a plain `BEGIN` on SQLite where loco-orm otherwise sends `BEGIN IMMEDIATE` (the D405 finding: Rails' transactions are deferred, so the overlapping read-only transactions wait on each other only here). The port uses `transaction_with(TxOptions::new().deferred(), ..)`. The default stays `BEGIN IMMEDIATE`. The gap row is removed.
+
+## D517
+
+IN queue slug 7 `association-target-memory`, equivalences: `manifest/sql-equivalences.d/in.toml` gains two entries (`test_build_then_save_with_has_many_inverse` L381 and `..has_one_inverse` L390), reason `star-vs-columns+bind-vs-literal` from the closed list: Rails' recorded value is the unloaded relation `SELECT "people".* .. WHERE "readers"."post_id" = 2`; the port reads `post.related(people)` and sends the column list with a bind.
+
+## D518
+
+IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_with_has_many_inverse` and `test_build_then_save_with_has_one_inverse` (has_many_through_associations_test.rb L375, L384). A built through target is saved with its owner (`Graph::of(&post).through(..)`, which writes the join row Rails writes through the inverse), the post is reloaded, and the relation's SQL is compared (`check_relation_sql`) with the saved person required in it. `f1::Post` gains `single_people` (has_many through readers). The two names leave the gap row; the other rows of the slug stay.

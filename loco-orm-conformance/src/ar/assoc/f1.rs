@@ -54,6 +54,7 @@ crate::ser_model!(AuthorFavorite);
 #[has_many(categorizations: Categorization, foreign_key = post_id)]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person)]
+#[has_many(single_people: Person, through = readers, source = person)]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 pub struct Post {
