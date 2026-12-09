@@ -1771,3 +1771,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D687 | EA | top-level connection/fixture triage (290 rows) + json_test ports (5 port, 2 deferred) | decisions/D687.md |
 | D688 | EA | adapter-feature file triage, final slice (385 rows); no untriaged row left | decisions/D688.md |
 | D860 | AG | R09 n–p re-triage: 2 persistence rows ported (destroyed?/persisted? as row presence); rest proposed to stay n/a(R09) | decisions/D860.md |
+| D722 | CW | Query::create scope values win over new() initial defaults (fixes named_scoping L456 after D740) | decisions/D722.md |
