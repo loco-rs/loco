@@ -1515,4 +1515,4 @@ Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber ro
 
 ## D408
 
-See `research/orm-eval/state/decisions/D408.md` (SR batch 3): `BigNumeric` literals, `json_time` helpers, protected-environment rows ported; remaining slugs listed there as unmarked candidates.
+See `research/orm-eval/state/decisions/D408.md` (SR batch 3): protected-environment rows and the three migration-copy rows ported (BigNumeric/json_time dropped for BE's D404); remaining slugs listed there as unmarked candidates.

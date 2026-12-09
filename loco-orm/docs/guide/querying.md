@@ -6462,14 +6462,7 @@ loco-orm sends the text as written), the log-line colouring, and `async_query` (
 
 Addendum to §153: query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).
 
-## 155. Big numbers, Rails' JSON time, protected environments (SR, D408)
-
-`loco_orm::BigNumeric` holds a number wider than `Decimal`'s 96 bits as digits (`BigNumeric::from(1_i128 << 100)`,
-`BigNumeric::parse("1267650600228229401496703205376.0")`); `to_sql_inline` writes the digits as they are, and a bound
-statement sends them as text (PostgreSQL: cast to `numeric`).
-
-`#[serde(serialize_with = "loco_orm::json_time::serialize_opt")]` on a `NaiveDateTime` field writes Rails' JSON time,
-`2006-08-01T00:00:00.000Z`. Without it the field keeps serde's `2006-08-01T00:00:00`.
+## 155. Protected environments (SR, D408)
 
 `DatabaseTasks::protected_environments(&["staging", "production"])` sets the environments a destructive task refuses
 (default `["production"]`); `protected_environment_names()` reads them.
