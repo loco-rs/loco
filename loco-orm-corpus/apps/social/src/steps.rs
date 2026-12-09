@@ -45,6 +45,15 @@ pub const ALL: &[(&str, Step)] = &[
     ("29", |db| Box::pin(s29(db))),
     ("30", |db| Box::pin(s30(db))),
     ("31", |db| Box::pin(s31(db))),
+    ("36", |db| Box::pin(s36(db))),
+    ("37", |db| Box::pin(s37(db))),
+    ("38", |db| Box::pin(s38(db))),
+    ("39", |db| Box::pin(s39(db))),
+    ("40", |db| Box::pin(s40(db))),
+    ("41", |db| Box::pin(s41(db))),
+    ("42", |db| Box::pin(s42(db))),
+    ("43", |db| Box::pin(s43(db))),
+    ("44", |db| Box::pin(s44(db))),
 ];
 
 /// NOW (SPEC section 1) in the stored text form.
@@ -998,4 +1007,218 @@ async fn s31(db: &Db) -> Value {
         outs.push(o);
     }
     json!({"first": outs[0], "second": outs[1], "likes_count": one_db(db, "SELECT likes_count FROM posts WHERE id = 6").await})
+}
+
+/// 36 delete_post_tombstone.
+async fn s36(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let (author, parent) = raw::query::<(i64, Option<i64>)>("SELECT author_id, reply_to_id FROM posts WHERE id = 1")
+            .one(&tx).await.map_err(lbl)?;
+        let detached = one!(&tx, "SELECT COUNT(*) FROM post_hashtags WHERE post_id = 1".to_string());
+        ex!(&tx, "UPDATE hashtags SET posts_count = posts_count - 1 WHERE id IN (SELECT hashtag_id FROM post_hashtags WHERE post_id = 1)".to_string());
+        ex!(&tx, "DELETE FROM post_hashtags WHERE post_id = 1".to_string());
+        ex!(&tx, "DELETE FROM mentions WHERE post_id = 1".to_string());
+        ex!(&tx, format!("UPDATE posts SET body = NULL, deleted_at = '{NOW}', updated_at = '{NOW}' WHERE id = 1"));
+        ex!(&tx, format!("UPDATE users SET posts_count = posts_count - 1 WHERE id = {author}"));
+        if let Some(p) = parent {
+            ex!(&tx, format!("UPDATE posts SET replies_count = replies_count - 1 WHERE id = {p}"));
+        }
+        let removed = ex!(&tx, "DELETE FROM timeline_entries WHERE post_id = 1".to_string());
+        Ok(json!({"hashtags_detached": detached, "timeline_removed": removed}))
+    })
+}
+
+/// 37 hard_delete_user.
+async fn s37(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let posts_deleted = one!(&tx, "SELECT COUNT(*) FROM posts WHERE author_id = 2".to_string());
+        let follows_deleted = one!(&tx, "SELECT COUNT(*) FROM follows WHERE follower_id = 2 OR followee_id = 2".to_string());
+        let likes_deleted = one!(&tx, "SELECT COUNT(*) FROM likes WHERE user_id = 2".to_string());
+        ex!(&tx, "UPDATE users SET followers_count = followers_count - 1 WHERE id IN (SELECT followee_id FROM follows WHERE follower_id = 2 AND status = 'accepted')".to_string());
+        ex!(&tx, "UPDATE users SET following_count = following_count - 1 WHERE id IN (SELECT follower_id FROM follows WHERE followee_id = 2 AND status = 'accepted')".to_string());
+        ex!(&tx, "UPDATE posts SET likes_count = likes_count - 1 WHERE id IN (SELECT post_id FROM likes WHERE user_id = 2)".to_string());
+        ex!(&tx, "UPDATE posts SET replies_count = replies_count - (SELECT COUNT(*) FROM posts r WHERE r.reply_to_id = posts.id AND r.author_id = 2 AND r.deleted_at IS NULL) WHERE id IN (SELECT reply_to_id FROM posts WHERE author_id = 2 AND reply_to_id IS NOT NULL)".to_string());
+        ex!(&tx, "UPDATE posts SET reposts_count = reposts_count - (SELECT COUNT(*) FROM posts r WHERE r.repost_of_id = posts.id AND r.author_id = 2) WHERE id IN (SELECT repost_of_id FROM posts WHERE author_id = 2 AND repost_of_id IS NOT NULL)".to_string());
+        ex!(&tx, "UPDATE hashtags SET posts_count = posts_count - (SELECT COUNT(*) FROM post_hashtags ph JOIN posts p ON p.id = ph.post_id WHERE ph.hashtag_id = hashtags.id AND p.author_id = 2) WHERE id IN (SELECT ph.hashtag_id FROM post_hashtags ph JOIN posts p ON p.id = ph.post_id WHERE p.author_id = 2)".to_string());
+        ex!(&tx, "UPDATE users SET posts_count = posts_count - (SELECT COUNT(*) FROM posts r JOIN posts o ON o.id = r.repost_of_id WHERE o.author_id = 2 AND r.author_id = users.id AND r.deleted_at IS NULL) WHERE id <> 2 AND id IN (SELECT r.author_id FROM posts r JOIN posts o ON o.id = r.repost_of_id WHERE o.author_id = 2 AND r.author_id <> 2)".to_string());
+        ex!(&tx, "DELETE FROM users WHERE id = 2".to_string());
+        Ok(json!({"posts_deleted": posts_deleted, "follows_deleted": follows_deleted, "likes_deleted": likes_deleted}))
+    })
+}
+
+/// 38 mark_notifications_read.
+async fn s38(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let top = one!(&tx, "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE recipient_id = 1".to_string());
+        let n = ex!(&tx, format!("UPDATE notifications SET read_at = '{NOW}' WHERE recipient_id = 1 AND read_at IS NULL AND id <= ?"), top);
+        let left = one!(&tx, "SELECT COUNT(*) FROM notifications WHERE recipient_id = 1 AND read_at IS NULL".to_string());
+        Ok(json!({"updated": n, "unread_after": left}))
+    })
+}
+
+/// 39 expire_mutes.
+async fn s39(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let n = ex!(&tx, format!("DELETE FROM mutes WHERE expires_at IS NOT NULL AND expires_at <= '{NOW}'"));
+        Ok(json!({"deleted": n}))
+    })
+}
+
+type Counters = (i64, i64, i64, i64);
+
+async fn snapshot(db: &Db, sql: &str) -> Vec<Counters> {
+    raw::query::<Counters>(sql).all(db).await.unwrap()
+}
+
+/// 40 counter_rebuild.
+async fn s40(db: &Db) -> Value {
+    let us = "SELECT id, followers_count, following_count, posts_count FROM users ORDER BY id";
+    let ps = "SELECT id, likes_count, replies_count, reposts_count FROM posts ORDER BY id";
+    let (u0, p0) = (snapshot(db, us).await, snapshot(db, ps).await);
+    in_tx!(db, tx => {
+        ex!(&tx, "UPDATE users SET followers_count = (SELECT COUNT(*) FROM follows f WHERE f.followee_id = users.id AND f.status = 'accepted'), following_count = (SELECT COUNT(*) FROM follows f WHERE f.follower_id = users.id AND f.status = 'accepted'), posts_count = (SELECT COUNT(*) FROM posts p WHERE p.author_id = users.id AND p.deleted_at IS NULL)".to_string());
+        ex!(&tx, "UPDATE posts SET likes_count = (SELECT COUNT(*) FROM likes l WHERE l.post_id = posts.id), replies_count = (SELECT COUNT(*) FROM posts r WHERE r.reply_to_id = posts.id AND r.deleted_at IS NULL), reposts_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_of_id = posts.id)".to_string());
+        Ok(json!(null))
+    });
+    let (u1, p1) = (snapshot(db, us).await, snapshot(db, ps).await);
+    let changed = |a: &[Counters], b: &[Counters]| a.iter().zip(b).filter(|(x, y)| x != y).count();
+    json!({"users_changed": changed(&u0, &u1), "posts_changed": changed(&p0, &p1)})
+}
+
+/// 41 trim_timelines.
+async fn s41(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let n = ex!(&tx, "DELETE FROM timeline_entries WHERE (user_id, post_id) IN (SELECT user_id, post_id FROM (SELECT user_id, post_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn FROM timeline_entries) WHERE rn > 800)".to_string());
+        Ok(json!({"deleted": n}))
+    })
+}
+
+/// 42 timeline_backfill_insert_select.
+async fn s42(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        let cleared = ex!(&tx, "DELETE FROM timeline_entries WHERE user_id = 9".to_string());
+        ex!(&tx, format!(
+            "INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) \
+             SELECT 9, p.id, p.author_id, p.created_at FROM posts p \
+             WHERE p.deleted_at IS NULL \
+             AND (p.author_id = 9 OR (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = 9 AND f.followee_id = p.author_id AND f.status = 'accepted') \
+                  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = 9 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = 9)) \
+                  AND (p.visibility <> 2 OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = p.id AND m.user_id = 9)))) \
+             ORDER BY p.created_at DESC, p.id DESC LIMIT 800"));
+        let inserted = one!(&tx, "SELECT COUNT(*) FROM timeline_entries WHERE user_id = 9".to_string());
+        Ok(json!({"cleared": cleared, "inserted": inserted}))
+    })
+}
+
+/// Edit one post inside the 24h window and reconcile hashtags and mentions.
+async fn edit_post<E: Primary>(e: &E, editor: i64, pid: i64, body: &str) -> Result<Value, String> {
+    let (author, created) = raw::query::<(i64, String)>(&format!(
+        "SELECT author_id, created_at FROM posts WHERE id = {pid}"
+    ))
+    .first(e)
+    .await
+    .map_err(lbl)?
+    .ok_or("not_found")?;
+    if created.as_str() < "2025-06-30 00:00:00.000000" {
+        return Err("forbidden".into());
+    }
+    ex!(
+        e,
+        format!(
+            "UPDATE posts SET body = ?, edited_at = '{NOW}', updated_at = '{NOW}' WHERE id = {pid}"
+        ),
+        body.to_string()
+    );
+    let (tags, names) = crate::r#gen::parse(body);
+    let old_tags = raw::query::<(String,)>(&format!("SELECT h.name FROM post_hashtags ph JOIN hashtags h ON h.id = ph.hashtag_id WHERE ph.post_id = {pid} ORDER BY h.name"))
+        .all(e).await.map_err(lbl)?;
+    for (t,) in &old_tags {
+        if !tags.contains(t) {
+            ex!(
+                e,
+                format!("UPDATE hashtags SET posts_count = posts_count - 1 WHERE name = ?"),
+                t.clone()
+            );
+            ex!(e, format!("DELETE FROM post_hashtags WHERE post_id = {pid} AND hashtag_id = (SELECT id FROM hashtags WHERE name = ?)"), t.clone());
+        }
+    }
+    for t in &tags {
+        if old_tags.iter().any(|(o,)| o == t) {
+            continue;
+        }
+        ex!(e, "INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING".to_string(), t.clone());
+        ex!(
+            e,
+            "UPDATE hashtags SET posts_count = posts_count + 1 WHERE name = ?".to_string(),
+            t.clone()
+        );
+        let hid = one!(
+            e,
+            "SELECT id FROM hashtags WHERE name = ?".to_string(),
+            t.clone()
+        );
+        ex!(
+            e,
+            format!("INSERT INTO post_hashtags (post_id, hashtag_id) VALUES ({pid},{hid})")
+        );
+    }
+    let mut keep = Vec::new();
+    for n in &names {
+        let u = raw::query::<(i64,)>("SELECT id FROM users WHERE lower(username) = ?")
+            .bind(n.clone())
+            .first(e)
+            .await
+            .map_err(lbl)?;
+        if let Some((uid,)) = u {
+            if uid != author {
+                keep.push(uid);
+            }
+        }
+    }
+    let old: Vec<(i64,)> = raw::query::<(i64,)>(&format!(
+        "SELECT user_id FROM mentions WHERE post_id = {pid}"
+    ))
+    .all(e)
+    .await
+    .map_err(lbl)?;
+    for (uid,) in &old {
+        if !keep.contains(uid) {
+            ex!(
+                e,
+                format!("DELETE FROM mentions WHERE post_id = {pid} AND user_id = {uid}")
+            );
+        }
+    }
+    for uid in &keep {
+        if old.iter().any(|(o,)| o == uid) {
+            continue;
+        }
+        ex!(
+            e,
+            format!(
+                "INSERT INTO mentions (post_id, user_id, created_at) VALUES ({pid},{uid},'{NOW}')"
+            )
+        );
+        notify(e, *uid, editor, "mention", Some(pid)).await?;
+    }
+    let ms = raw::query::<(String,)>(&format!("SELECT u.username FROM mentions m JOIN users u ON u.id = m.user_id WHERE m.post_id = {pid} ORDER BY u.username"))
+        .all(e).await.map_err(lbl)?;
+    Ok(json!({"mentions": ms.into_iter().map(|r| r.0).collect::<Vec<_>>()}))
+}
+
+/// 43 edit_post_window.
+async fn s43(db: &Db) -> Value {
+    let body = "Only for @dave and @carol";
+    let p9 = in_tx!(db, tx => edit_post(&tx, 1, 9, body).await);
+    let p1 = in_tx!(db, tx => edit_post(&tx, 1, 1, body).await);
+    json!({"post_9": p9, "post_1": p1})
+}
+
+/// 44 suspend_user.
+async fn s44(db: &Db) -> Value {
+    in_tx!(db, tx => {
+        ex!(&tx, format!("UPDATE users SET suspended_at = '{NOW}', updated_at = '{NOW}' WHERE id = 4"));
+        let n = ex!(&tx, "DELETE FROM timeline_entries WHERE author_id = 4 AND user_id <> 4".to_string());
+        Ok(json!({"timeline_removed": n}))
+    })
 }

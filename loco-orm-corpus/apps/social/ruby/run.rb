@@ -527,6 +527,132 @@ STEPS["31"] = lambda do
   { "first" => outs[0], "second" => outs[1], "likes_count" => v("SELECT likes_count FROM posts WHERE id = 6").to_i }
 end
 
+
+STEPS["36"] = lambda do
+  in_tx do
+    author, parent = c.select_rows("SELECT author_id, reply_to_id FROM posts WHERE id = 1").first
+    detached = v("SELECT COUNT(*) FROM post_hashtags WHERE post_id = 1").to_i
+    x("UPDATE hashtags SET posts_count = posts_count - 1 WHERE id IN (SELECT hashtag_id FROM post_hashtags WHERE post_id = 1)")
+    x("DELETE FROM post_hashtags WHERE post_id = 1")
+    x("DELETE FROM mentions WHERE post_id = 1")
+    x("UPDATE posts SET body = NULL, deleted_at = '#{NOW}', updated_at = '#{NOW}' WHERE id = 1")
+    x("UPDATE users SET posts_count = posts_count - 1 WHERE id = #{author}")
+    x("UPDATE posts SET replies_count = replies_count - 1 WHERE id = #{parent}") if parent
+    removed = x("DELETE FROM timeline_entries WHERE post_id = 1")
+    { "hashtags_detached" => detached, "timeline_removed" => removed }
+  end
+end
+
+STEPS["37"] = lambda do
+  in_tx do
+    pd = v("SELECT COUNT(*) FROM posts WHERE author_id = 2").to_i
+    fd = v("SELECT COUNT(*) FROM follows WHERE follower_id = 2 OR followee_id = 2").to_i
+    ld = v("SELECT COUNT(*) FROM likes WHERE user_id = 2").to_i
+    x("UPDATE users SET followers_count = followers_count - 1 WHERE id IN (SELECT followee_id FROM follows WHERE follower_id = 2 AND status = 'accepted')")
+    x("UPDATE users SET following_count = following_count - 1 WHERE id IN (SELECT follower_id FROM follows WHERE followee_id = 2 AND status = 'accepted')")
+    x("UPDATE posts SET likes_count = likes_count - 1 WHERE id IN (SELECT post_id FROM likes WHERE user_id = 2)")
+    x("UPDATE posts SET replies_count = replies_count - (SELECT COUNT(*) FROM posts r WHERE r.reply_to_id = posts.id AND r.author_id = 2 AND r.deleted_at IS NULL) WHERE id IN (SELECT reply_to_id FROM posts WHERE author_id = 2 AND reply_to_id IS NOT NULL)")
+    x("UPDATE posts SET reposts_count = reposts_count - (SELECT COUNT(*) FROM posts r WHERE r.repost_of_id = posts.id AND r.author_id = 2) WHERE id IN (SELECT repost_of_id FROM posts WHERE author_id = 2 AND repost_of_id IS NOT NULL)")
+    x("UPDATE hashtags SET posts_count = posts_count - (SELECT COUNT(*) FROM post_hashtags ph JOIN posts p ON p.id = ph.post_id WHERE ph.hashtag_id = hashtags.id AND p.author_id = 2) WHERE id IN (SELECT ph.hashtag_id FROM post_hashtags ph JOIN posts p ON p.id = ph.post_id WHERE p.author_id = 2)")
+    x("UPDATE users SET posts_count = posts_count - (SELECT COUNT(*) FROM posts r JOIN posts o ON o.id = r.repost_of_id WHERE o.author_id = 2 AND r.author_id = users.id AND r.deleted_at IS NULL) WHERE id <> 2 AND id IN (SELECT r.author_id FROM posts r JOIN posts o ON o.id = r.repost_of_id WHERE o.author_id = 2 AND r.author_id <> 2)")
+    x("DELETE FROM users WHERE id = 2")
+    { "posts_deleted" => pd, "follows_deleted" => fd, "likes_deleted" => ld }
+  end
+end
+
+STEPS["38"] = lambda do
+  in_tx do
+    top = v("SELECT COALESCE(MAX(id), 0) FROM notifications WHERE recipient_id = 1").to_i
+    n = x("UPDATE notifications SET read_at = '#{NOW}' WHERE recipient_id = 1 AND read_at IS NULL AND id <= ?", top)
+    { "updated" => n, "unread_after" => v("SELECT COUNT(*) FROM notifications WHERE recipient_id = 1 AND read_at IS NULL").to_i }
+  end
+end
+
+STEPS["39"] = lambda do
+  in_tx { { "deleted" => x("DELETE FROM mutes WHERE expires_at IS NOT NULL AND expires_at <= '#{NOW}'") } }
+end
+
+STEPS["40"] = lambda do
+  us = "SELECT id, followers_count, following_count, posts_count FROM users ORDER BY id"
+  ps = "SELECT id, likes_count, replies_count, reposts_count FROM posts ORDER BY id"
+  u0 = c.select_rows(us)
+  p0 = c.select_rows(ps)
+  in_tx do
+    x("UPDATE users SET followers_count = (SELECT COUNT(*) FROM follows f WHERE f.followee_id = users.id AND f.status = 'accepted'), following_count = (SELECT COUNT(*) FROM follows f WHERE f.follower_id = users.id AND f.status = 'accepted'), posts_count = (SELECT COUNT(*) FROM posts p WHERE p.author_id = users.id AND p.deleted_at IS NULL)")
+    x("UPDATE posts SET likes_count = (SELECT COUNT(*) FROM likes l WHERE l.post_id = posts.id), replies_count = (SELECT COUNT(*) FROM posts r WHERE r.reply_to_id = posts.id AND r.deleted_at IS NULL), reposts_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_of_id = posts.id)")
+  end
+  u1 = c.select_rows(us)
+  p1 = c.select_rows(ps)
+  { "users_changed" => u0.zip(u1).count { |a, b| a != b }, "posts_changed" => p0.zip(p1).count { |a, b| a != b } }
+end
+
+STEPS["41"] = lambda do
+  in_tx do
+    { "deleted" => x("DELETE FROM timeline_entries WHERE (user_id, post_id) IN (SELECT user_id, post_id FROM (SELECT user_id, post_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn FROM timeline_entries) WHERE rn > 800)") }
+  end
+end
+
+STEPS["42"] = lambda do
+  in_tx do
+    cleared = x("DELETE FROM timeline_entries WHERE user_id = 9")
+    x("INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) " \
+      "SELECT 9, p.id, p.author_id, p.created_at FROM posts p " \
+      "WHERE p.deleted_at IS NULL " \
+      "AND (p.author_id = 9 OR (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = 9 AND f.followee_id = p.author_id AND f.status = 'accepted') " \
+      "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = 9 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = 9)) " \
+      "AND (p.visibility <> 2 OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = p.id AND m.user_id = 9)))) " \
+      "ORDER BY p.created_at DESC, p.id DESC LIMIT 800")
+    { "cleared" => cleared, "inserted" => v("SELECT COUNT(*) FROM timeline_entries WHERE user_id = 9").to_i }
+  end
+end
+
+def edit_post(editor, pid, body)
+  author, created = c.select_rows("SELECT author_id, created_at FROM posts WHERE id = #{pid}").first
+  raise Fail, "not_found" unless author
+  raise Fail, "forbidden" if created < "2025-06-30 00:00:00.000000"
+  x("UPDATE posts SET body = ?, edited_at = '#{NOW}', updated_at = '#{NOW}' WHERE id = #{pid}", body)
+  tags, names = parse_text(body)
+  old_tags = c.select_values("SELECT h.name FROM post_hashtags ph JOIN hashtags h ON h.id = ph.hashtag_id WHERE ph.post_id = #{pid} ORDER BY h.name")
+  old_tags.each do |t|
+    next if tags.include?(t)
+    x("UPDATE hashtags SET posts_count = posts_count - 1 WHERE name = ?", t)
+    x("DELETE FROM post_hashtags WHERE post_id = #{pid} AND hashtag_id = (SELECT id FROM hashtags WHERE name = ?)", t)
+  end
+  tags.each do |t|
+    next if old_tags.include?(t)
+    x("INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING", t)
+    x("UPDATE hashtags SET posts_count = posts_count + 1 WHERE name = ?", t)
+    hid = v("SELECT id FROM hashtags WHERE name = ?", t)
+    x("INSERT INTO post_hashtags (post_id, hashtag_id) VALUES (#{pid},#{hid})")
+  end
+  keep = names.filter_map do |n|
+    uid = v("SELECT id FROM users WHERE lower(username) = ?", n)
+    uid if uid && uid != author
+  end
+  old = c.select_values("SELECT user_id FROM mentions WHERE post_id = #{pid}")
+  old.each { |uid| x("DELETE FROM mentions WHERE post_id = #{pid} AND user_id = #{uid}") unless keep.include?(uid) }
+  keep.each do |uid|
+    next if old.include?(uid)
+    x("INSERT INTO mentions (post_id, user_id, created_at) VALUES (#{pid},#{uid},'#{NOW}')")
+    notify(uid, editor, "mention", pid)
+  end
+  { "mentions" => c.select_values("SELECT u.username FROM mentions m JOIN users u ON u.id = m.user_id WHERE m.post_id = #{pid} ORDER BY u.username") }
+end
+
+STEPS["43"] = lambda do
+  body = "Only for @dave and @carol"
+  p9 = in_tx { edit_post(1, 9, body) }
+  p1 = in_tx { edit_post(1, 1, body) }
+  { "post_9" => p9, "post_1" => p1 }
+end
+
+STEPS["44"] = lambda do
+  in_tx do
+    x("UPDATE users SET suspended_at = '#{NOW}', updated_at = '#{NOW}' WHERE id = 4")
+    { "timeline_removed" => x("DELETE FROM timeline_entries WHERE author_id = 4 AND user_id <> 4") }
+  end
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
