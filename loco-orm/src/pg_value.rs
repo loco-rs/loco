@@ -51,6 +51,8 @@ pub enum PgKind {
     Date,
     Timestamp,
     Timestamptz,
+    /// A `bit(n)` or `bit varying(n)` value (D794). Both are sent as `varbit`, so a value whose
+    /// length is not the column's `n` is refused by the server, as Rails' `StatementInvalid`.
     /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
     Array(&'static PgKind),
 }
@@ -2183,5 +2185,30 @@ impl std::str::FromStr for MacAddr {
                 .map_err(|_| refused("macaddr", s))?;
         }
         Ok(Self(bytes))
+    }
+}
+
+impl std::str::FromStr for BitString {
+    type Err = ParseError;
+    /// `0101`, or hex as `0xF` / `xF` (four bits a digit). Anything else is refused here
+    /// rather than by the server.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let t = s.trim();
+        let hex = t
+            .strip_prefix("0x")
+            .or_else(|| t.strip_prefix("0X"))
+            .or_else(|| t.strip_prefix('x'))
+            .or_else(|| t.strip_prefix('X'));
+        let bits = if let Some(hex) = hex {
+            let mut out = Vec::with_capacity(hex.len() * 4);
+            for c in hex.chars() {
+                let d = c.to_digit(16).ok_or_else(|| refused("bit string", s))?;
+                out.extend((0..4).rev().map(|k| (d >> k) & 1 == 1));
+            }
+            out
+        } else {
+            Self::parse(t).ok_or_else(|| refused("bit string", s))?.0
+        };
+        Ok(Self(bits))
     }
 }

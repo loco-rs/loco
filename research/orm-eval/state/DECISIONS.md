@@ -1899,6 +1899,9 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
 | D886 | cms.36-45 typed rewrite; Ruby runner runs steps in numeric order | BK |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
+| D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |
+| D794 | SR | bit strings: FromStr forms and the dump, as a delta over D1030 | decisions/D794.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |
 | D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
