@@ -7442,6 +7442,7 @@ holds a double quote is `Error::Configuration` on SQLite. It returns the text of
 as its JSON text.
 
 ## 183. Days between two dates, `days_between` (SR, D786)
+## 179. Days between two dates, `days_between` (SR, D786)
 
 ```rust,ignore
 use loco_orm::sql::days_between;
@@ -7704,3 +7705,92 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+(compare `lower(col)` instead), the same answer the column form gives.
+Test: `tests/sr_generated.rs` (`guide_collate`).
+
+## PostgreSQL value types (RF, D960)
+
+Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
+`Error::Unsupported` on SQLite.
+
+```rust
+#[model(table = "bookings")]
+pub struct Booking {
+    pub id: Id<Booking>,
+    pub stay: Option<PgRange<Date>>,       // daterange
+    pub price: Option<Money>,              // money
+    pub from_ip: Option<Inet>,             // inet (Cidr, MacAddr likewise)
+    pub spot: Option<Point>,               // point (Line, LSeg, Box2D, Path, Polygon, Circle)
+    pub expires: Option<Infinitable<Date>>, // date that may be 'infinity'
+    pub tags: Option<Hstore>,              // hstore (needs `CREATE EXTENSION hstore`)
+}
+
+Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(&db).await?;
+Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
+Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
+Booking::query().filter(Booking::tags.has_key("color")).all(&db).await?;    // tags ? $1
+```
+
+Ranges are `PgRange::new(Bound, Bound)`, `PgRange::empty()` or built `From` a std range; PostgreSQL
+canonicalises discrete ranges to `[lower, upper)`, so `10..=20` reads back as `10..21`. Operators:
+`RangeOps` (`contains`, `contains_value`, `contained_by`, `overlaps`, `strictly_left_of`,
+`strictly_right_of`, `adjacent_to`), `HstoreOps` (`contains`, `contained_by`, `has_key`, `value`),
+`GeometricOps` (`distance`, `contains`, `contains_point`, `contained_by`, `overlaps`) and `NetOps`
+(`within`, `holds`, `overlaps`). `Money` binds through `CAST(CAST($n AS numeric) AS money)`, so
+the session's `lc_monetary` never changes the value.
+
+Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`,
+`hstore`, `point`, `line`, `lseg`, `box_`, `path`, `polygon`, `circle`, `money`, `inet`, `cidr`,
+`macaddr`. Serial/identity keys (`t.id()`), `.collation(..)` and `.generated("expr")` behave the
+same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
+`Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
+
+## PostgreSQL intervals (RF, D961)
+
+`PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
+because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
+
+```rust,ignore
+#[model(table = "spans")]
+pub struct Span {
+    pub id: Id<Span>,
+    pub len: Option<PgInterval>,           // interval
+}
+
+Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(&db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
+```
+
+Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
+(time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
+Rails: `t.interval`.
+
+## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
+
+The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+`Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+copied out of `psql` is a Rust value:
+
+```rust,ignore
+let p: Point = "(1.5, 2)".parse()?;
+let b: Box2D = "(0,0),(2,2)".parse()?;      // corners are put in order, as PostgreSQL does
+let l = Line::through(Point::new(0.0, 0.0), Point::new(1.0, 1.0))?;   // {1,-1,0}
+let host: Inet = "10.0.0.1".parse()?;        // /32 (or /128) unless a prefix is written
+let net: Cidr = "10.1.2.0/24".parse()?;      // bits right of the prefix must be zero
+let net = Cidr::masked("10.1.2.9".parse()?, 24);   // or clear them
+let nic: MacAddr = "08-00-2b-01-02-03".parse()?;   // ':' '-' '.' or none, any case
+```
+
+A bad value is a `pg::ParseError` (`invalid input syntax for type point: "x"`). `parse_blank_as_none`
+is for a form field: a blank string is `None`, anything else must parse.
+
+These types, and `PgInterval`, also make array columns: `Vec<Point>`, `Vec<Inet>`, `Vec<Polygon>`...
+(`point[]`, `inet[]`) bind and read like any array, as `Option<Vec<T>>` when null is allowed.
+There is no migration method for them; add the column with `s.execute("ALTER TABLE .. ADD COLUMN ..
+point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
+or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
+instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
+`Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
