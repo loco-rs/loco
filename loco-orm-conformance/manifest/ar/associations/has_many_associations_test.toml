@@ -2213,8 +2213,9 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_order_for_through"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R02)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_through_respects_hash_conditions"

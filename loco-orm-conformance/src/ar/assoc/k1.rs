@@ -21,6 +21,7 @@ use loco_orm::prelude::*;
 #[has_many(hello_post_comments_with_hash_conditions: Comment, through = hello_posts_with_hash_conditions, source = comments)]
 #[has_many(posts_sorted_by_id: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id))]
 #[has_many(comments_desc: Comment, through = posts_sorted_by_id, source = comments, scope = |q| q.order_by(Comment::id.desc()))]
+#[has_many(special_comments_desc: SpecialComment, through = posts_sorted_by_id, source = special_comments, scope = |q| q.order_by(SpecialComment::id.desc()))]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(funky_comments: Comment, through = posts, source = comments)]
 #[has_many(comments_with_order_and_conditions: Comment, through = posts, source = comments,
@@ -53,6 +54,7 @@ crate::ser_model!(Author);
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
+#[has_many(special_comments: SpecialComment, foreign_key = post_id)]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(misc_tags: OrderedTag, through = taggings, source = tag, scope = |q| q.filter(OrderedTag::name.eq("Misc")))]
@@ -111,6 +113,37 @@ pub struct Comment {
     pub company: Option<i32>,
 }
 crate::ser_model!(Comment);
+
+/// `SpecialComment < Comment` (`type = "SpecialComment"`; the class a `find` of such a row returns).
+#[model(table = "comments")]
+#[belongs_to(post: Post)]
+pub struct SpecialComment {
+    pub id: Id<SpecialComment>,
+    pub post_id: Id<Post>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(SpecialComment);
 
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts_with_authors_sorted_by_author_id,
 /// -> { includes(:author).order("authors.id") }, class_name: "Post"` (`includes` plus an order

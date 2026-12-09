@@ -2179,3 +2179,28 @@ mod sti {
         check("L2524", &stats.first().map(|row| row.1));
     }
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order_for_through() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.find(10)` (the expected side) is a load of its own in the trace.
+    k::SpecialComment::find(10, &tx).await.unwrap();
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let rel = || david.related(k::Author::special_comments_desc);
+    check(
+        "L2247",
+        &rel()
+            .filter(k::SpecialComment::type_.eq("SpecialComment"))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L2248",
+        &rel()
+            .find_by(k::SpecialComment::type_.eq("SpecialComment"), &tx)
+            .await
+            .unwrap(),
+    );
+}
