@@ -1730,3 +1730,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D532 | PY | D575 R11 triage: 57 rows (not 71); none flipped (no oracle traces, protected); 9 have a typed form and wait for traces, 48 stay na(R11) with one line each | decisions/D532.md |
 | D533 | PY | D575 R11 ports: 8 of D532's 9 candidates flipped to `port` against the existing Rails traces (serialized 4, store 2, read_attribute_for_database, enum attributes_for_database); `attributes_for_database` (attribute_methods) stays na(R11); D532's no-traces claim withdrawn | decisions/D533.md |
 | D580 | CW | D575 R07 triage: 44 rows re-read against bodies and traces; none flip — the ambient connection/pool/handler is each row's subject (D205); explicit-handle forms were already ported earlier | decisions/D577.md |
+| D581 | CW | D575 R12 triage querying/calculations: 5 flipped, rest stay na | decisions/D581.md |

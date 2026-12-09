@@ -939,7 +939,17 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
         {
             n += 1;
             out.truncate(out.len() - 2);
-            column_list(&mut out, table, table, schema)?;
+            // `"t" AS "a"`: the star over the alias reads the table's columns, qualified by it.
+            let source = toks
+                .windows(3)
+                .find_map(|w| match w {
+                    [Tok::Ident(t), a, Tok::Ident(alias)] if word(a, "AS") && alias == table => {
+                        Some(t)
+                    }
+                    _ => None,
+                })
+                .unwrap_or(table);
+            column_list(&mut out, table, source, schema)?;
         } else {
             out.push(t.clone());
         }
@@ -1936,6 +1946,26 @@ mod tests {
             Some(false)
         );
         assert_eq!(holds(l, l, "exists-select-list"), Some(false));
+    }
+
+    #[test]
+    fn star_over_an_alias_reads_the_aliased_table() {
+        let s = Schema::arel();
+        let cols = |t: &str| {
+            s.columns(t)
+                .unwrap()
+                .iter()
+                .map(|(c, _)| format!("\"{t}\".\"{c}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let aliased = |t: &str| t.replace("\"users\".\"", "\"u\".\"");
+        let r = "SELECT \"u\".* FROM \"users\" AS \"u\"";
+        let ok = format!("SELECT {} FROM \"users\" AS \"u\"", aliased(&cols("users")));
+        assert_eq!(
+            expand_stars(&tokens(r), s).map(|(t, n)| (t, n)),
+            Some((tokens(&ok), 1))
+        );
     }
 
     #[test]

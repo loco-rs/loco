@@ -1022,3 +1022,22 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
         .unwrap();
     check("L897", &posts);
 }
+
+loco_orm::alias!(
+    /// `Post.arel_table.alias("omg_posts")`.
+    OmgPosts = Post as "omg_posts"
+);
+
+#[tokio::test]
+async fn batches__test_find_each_respects_table_alias() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Relation.create(Post, table: table_alias).find_each`: one statement, over the alias.
+    let (_, sql) = capture(
+        Post::query()
+            .from_alias::<OmgPosts>()
+            .find_each(1000, &tx, async |_| Ok(())),
+    )
+    .await;
+    check("L985", &sent(&sql));
+}
