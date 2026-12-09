@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# KPI 14 ActiveRecord leg (D763): QGEN_TREES=600 QGEN_SEED=n ORM_PG_URL=... loco-orm/tests/qgen/run.sh
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+d=$(mktemp -d)
+QGEN_DUMP=$d/dump.json ../scripts/orm/cargo.sh test -p loco-orm --features sqlite,postgres --test qgen_kpi14 dump_trees
+BUNDLE_GEMFILE=../loco-orm-conformance/oracle/Gemfile bundle exec ruby tests/qgen/ar_check.rb "$d/dump.json" "$d/ar.json"
+python3 tests/qgen/ar_diff.py "$d/dump.json" "$d/ar.json"

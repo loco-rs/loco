@@ -464,3 +464,115 @@ async fn random_aggregates_agree() {
             .join("\n")
     );
 }
+
+// ---- ActiveRecord leg (D763): dump seeded trees plus loco's answers as JSON --------------------
+// `tests/qgen/ar_check.rb` rebuilds every tree with ActiveRecord/Arel on the same rows (SQLite
+// in memory, and Postgres when ORM_PG_URL is set) and `tests/qgen/ar_diff.py` compares the rows.
+
+impl P {
+    fn json(&self) -> String {
+        let list = |v: &[i64]| {
+            v.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let kids = |ps: &[P]| ps.iter().map(P::json).collect::<Vec<_>>().join(",");
+        match self {
+            P::ACmp(o, v) => format!(r#"{{"t":"acmp","op":{o},"v":{v}}}"#),
+            P::BCmp(o, v) => format!(r#"{{"t":"bcmp","op":{o},"v":{v}}}"#),
+            P::AIn(v) => format!(r#"{{"t":"ain","v":[{}]}}"#, list(v)),
+            P::BIn(v) => format!(r#"{{"t":"bin","v":[{}]}}"#, list(v)),
+            P::ABetween(lo, hi) => format!(r#"{{"t":"abetween","lo":{lo},"hi":{hi}}}"#),
+            P::BNull(v) => format!(r#"{{"t":"bnull","v":{v}}}"#),
+            P::SNull(v) => format!(r#"{{"t":"snull","v":{v}}}"#),
+            P::SEq(w) => format!(r#"{{"t":"seq","v":"{w}"}}"#),
+            P::SLike(p) => format!(r#"{{"t":"slike","v":"{p}"}}"#),
+            P::Flag(v) => format!(r#"{{"t":"flag","v":{v}}}"#),
+            P::And(ps) => format!(r#"{{"t":"and","v":[{}]}}"#, kids(ps)),
+            P::Or(ps) => format!(r#"{{"t":"or","v":[{}]}}"#, kids(ps)),
+            P::Not(p) => format!(r#"{{"t":"not","v":{}}}"#, p.json()),
+        }
+    }
+}
+
+async fn answers(db: &Db, p: &P) -> String {
+    let ord: Vec<i64> = Item::query()
+        .filter(cond(p))
+        .order_by(Item::a.asc())
+        .order_by(Item::id.asc())
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect();
+    let list = |v: &[i64]| format!("{v:?}");
+    let count = Item::query().filter(cond(p)).count(db).await.unwrap();
+    format!(
+        r#"{{"ids":{},"not":{},"ord":{},"count":{count}}}"#,
+        list(&ids(cond(p), db).await),
+        list(&ids(!cond(p), db).await),
+        list(&ord)
+    )
+}
+
+#[tokio::test]
+async fn dump_trees_for_activerecord() {
+    let Ok(path) = std::env::var("QGEN_DUMP") else {
+        eprintln!("qgen: QGEN_DUMP is not set; nothing dumped");
+        return;
+    };
+    let sqlite = Db::connect("sqlite::memory:").await.unwrap();
+    seed(&sqlite, Dialect::Sqlite).await;
+    let pg = match std::env::var("ORM_PG_URL") {
+        Ok(url) => {
+            let db = Db::connect(&url).await.unwrap();
+            seed(&db, Dialect::Postgres).await;
+            Some(db)
+        }
+        Err(_) => None,
+    };
+    let rows: Vec<String> = Item::query()
+        .order_by(Item::id.asc())
+        .all(&sqlite)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| {
+            let b = r.b.map_or("null".to_owned(), |v| v.to_string());
+            let s =
+                r.s.as_ref()
+                    .map_or("null".to_owned(), |v| format!("\"{v}\""));
+            format!("[{},{},{b},{s},{}]", r.id.get(), r.a, r.f)
+        })
+        .collect();
+    let mut rng = Rng(base());
+    let mut out = Vec::new();
+    for n in 0..trees() {
+        let p = make(&mut rng, 4);
+        // keep the rng stream in step with `round`, which draws a page size per tree
+        let _ = rng.below(7);
+        let pgj = match &pg {
+            Some(db) => answers(db, &p).await,
+            None => "null".to_owned(),
+        };
+        out.push(format!(
+            r#"{{"n":{n},"p":{},"sqlite":{},"pg":{pgj}}}"#,
+            p.json(),
+            answers(&sqlite, &p).await
+        ));
+    }
+    if let Some(db) = &pg {
+        raw::execute("DROP TABLE qg_items").run(db).await.unwrap();
+    }
+    std::fs::write(
+        path,
+        format!(
+            r#"{{"rows":[{}],"trees":[{}]}}"#,
+            rows.join(","),
+            out.join(",\n")
+        ),
+    )
+    .unwrap();
+}
