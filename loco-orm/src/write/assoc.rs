@@ -489,7 +489,9 @@ where
 {
     for child in children {
         match how {
-            Some(Dependent::Delete) => delete_record::<R::Target, E>(child, db).await?,
+            Some(Dependent::Delete) => {
+                crate::write::delete_record_by_association::<R::Target, E>(child, db).await?;
+            }
             Some(Dependent::DeleteAll) => {
                 delete_row::<R::Target, E>(child, db).await?;
                 if <R::Target as Model>::COUNTS {

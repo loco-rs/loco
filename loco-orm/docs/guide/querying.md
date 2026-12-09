@@ -6155,8 +6155,8 @@ assert_eq!(topic.plain, None);
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
 another type is `Error::Decode`, and so is a blob that is not JSON.
 
-The write side is `Json<T>`'s. A document is written as the document, `None` as NULL, and the empty document as the
-text `{}`, so `where(settings: nil)` finds the NULL rows only (Rails also writes `{}` as NULL; loco-orm does not).
+A document is written as the document, and `None` and the empty document (`{}`, `[]`) are both written as NULL, as
+in Rails, so `where(settings: nil)` finds both.
 
 ```rust,ignore
 let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(&db).await?;
@@ -6309,8 +6309,6 @@ An `order_by` with no limit on `update_all`/`delete_all` stays in the key subsel
 
 A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 
-A user attribute type is a user `AttributeType` held as `Option<Attr<T>>`: `Attr::<T>::cast("value from user")` is Rails' `cast`, the setter binds `T::serialize` of it, and a read runs `T::deserialize`, so `RrCastPost::query().all_rows().change().body(..).update_all(&tx)` writes the serialized value and `first` reads the deserialized one (D394 add. 4). The setter serializes at assignment, so a type whose `serialize` refuses fails there, where Rails fails only at the write.
-
 ## 152. Nested entries as targets, and their add callbacks (AG, D392)
 
 `Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
@@ -6369,7 +6367,29 @@ async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op,
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
 
+`chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state (D392).
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
 
 A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
+
+## 151. Trimming a model's JSON (serializable_hash, D396)
+
+A model has no `to_json`: derive `serde::Serialize` and, when a response needs fewer columns, wrap the value in
+`Serializable` and name columns and relations by their typed constants.
+
+```rust,ignore
+let body = Serializable::new(&author)
+    .only(Author::name)
+    .include(Author::posts, Spec::new().only(Post::title))
+    .to_json()?;
+```
+
+`only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
+relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
+`to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A `Serialized<T>` column writes the
+empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
+
+Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it
+counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
+`Json<T>` for that column.

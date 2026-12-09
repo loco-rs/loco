@@ -660,6 +660,7 @@ ruby = "test_add_to_self_referential_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
+decision = "D396"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_uses_conditions_specified_on_the_has_many_association"

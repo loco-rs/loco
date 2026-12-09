@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 89 green (BE D395 sti + statement-transaction merged); next: merge GREEN units (QR 426271e, SR 0353b4c, AG 8f583b2, IN, BE bundle) into verify 90. n/a batch candidates in coordinator scratchpad (SR, BE reslug, QR add.3 x14)",
+ "step": "verify 91 green (AG D392 batch 3 merged); next: merge QR a96b087c and further GREENs (SR 612591223, AH fa103a3, BE bundle, AG 8458dfcf, IN) into verify 92; then n/a ruling batch (D401)",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 89,
+ "last_green": 91,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

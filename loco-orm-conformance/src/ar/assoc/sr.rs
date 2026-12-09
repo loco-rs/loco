@@ -1,0 +1,153 @@
+//! Unit SR (D396): the models of the `serializable_hash` ports (`json_serialization_test.rb`,
+//! `serialization_test.rb`). Each derives `serde::Serialize`; a model loaded with `.with(..)`
+//! serializes as its columns plus one key per loaded relation, and `loco_orm::Serializable`
+//! prunes that output the way Rails' `only:` / `except:` / `include:` do.
+//!
+//! `SrPost#taggings` is `has_many :taggings, as: :taggable` closed over the posts: the plain
+//! `taggable_id` link with the `taggable_type = 'Post'` filter, because `PostTagging`'s morph
+//! column does not serialize.
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+/// `Author` (`authors`): `has_many :posts`.
+#[derive(serde::Serialize)]
+#[model(table = "authors")]
+#[has_many(posts: SrPost, foreign_key = author_id)]
+pub struct SrAuthor {
+    pub id: Id<SrAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+
+/// `Post` (`posts`): `has_many :comments`, `has_many :taggings, as: :taggable`.
+#[derive(serde::Serialize)]
+#[model(table = "posts")]
+#[has_many(comments: SrComment, foreign_key = post_id)]
+#[has_many(taggings: SrTagging, foreign_key = taggable_id, scope = |q| q.filter(SrTagging::taggable_type.eq("Post")))]
+pub struct SrPost {
+    pub id: Id<SrPost>,
+    pub author_id: Option<Id<SrAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    #[serde(rename = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+
+/// `Comment` (`comments`).
+#[derive(serde::Serialize)]
+#[model(table = "comments")]
+pub struct SrComment {
+    pub id: Id<SrComment>,
+    pub post_id: Id<SrPost>,
+    pub body: String,
+    #[column(name = "type")]
+    #[serde(rename = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+
+/// `Tagging` (`taggings`): `belongs_to :tag`.
+#[derive(serde::Serialize)]
+#[model(table = "taggings")]
+#[belongs_to(tag: SrTag)]
+pub struct SrTagging {
+    pub id: Id<SrTagging>,
+    pub tag_id: Option<Id<SrTag>>,
+    pub super_tag_id: Option<i32>,
+    pub taggable_type: Option<String>,
+    pub taggable_id: Option<Id<SrPost>>,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    #[serde(rename = "type")]
+    pub type_: Option<String>,
+}
+
+/// `Tag` (`tags`).
+#[derive(serde::Serialize)]
+#[model(table = "tags")]
+pub struct SrTag {
+    pub id: Id<SrTag>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub taggings_count: Option<i32>,
+}
+
+/// The type column `ContactSti` stores (`def type; "ContactSti" end`).
+#[db_enum]
+pub enum ContactStiKind {
+    #[stored("ContactSti")]
+    ContactSti,
+}
+
+impl serde::Serialize for ContactStiKind {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str("ContactSti")
+    }
+}
+
+/// `ContactSti < ActiveRecord::Base` over the fake-columns `contacts` shape plus `type`; the table
+/// is never touched, the record is only built and serialized.
+#[derive(serde::Serialize)]
+#[model(table = "contacts", sti(column = type_, kinds = [ContactStiKind::ContactSti]))]
+pub struct ContactSti {
+    pub id: Id<ContactSti>,
+    pub name: Option<String>,
+    pub age: Option<i32>,
+    pub avatar: Option<Vec<u8>>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    pub awesome: Option<bool>,
+    #[serde(serialize_with = "ser_json")]
+    pub preferences: Option<Json<serde_json::Value>>,
+    pub alternative_id: Option<i64>,
+    #[column(name = "type")]
+    #[serde(rename = "type")]
+    pub type_: ContactStiKind,
+}
+
+/// `Json<T>` has no `Serialize` of its own; the document is written as the value it holds.
+fn ser_json<S: serde::Serializer>(
+    v: &Option<Json<serde_json::Value>>,
+    s: S,
+) -> Result<S::Ok, S::Error> {
+    serde::Serialize::serialize(&v.as_ref().map(|j| &j.0), s)
+}
