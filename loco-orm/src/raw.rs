@@ -388,6 +388,7 @@ impl ResultSet {
 pub struct SelectAll {
     sql: String,
     binds: Vec<Bind>,
+    dirties: bool,
 }
 
 /// `connection.select_all(text)`: run `text` and keep every row with its column names.
@@ -396,6 +397,7 @@ pub fn select_all(text: &str) -> SelectAll {
     SelectAll {
         sql: text.into(),
         binds: Vec::new(),
+        dirties: false,
     }
 }
 
@@ -407,12 +409,24 @@ impl SelectAll {
         self
     }
 
+    /// `connection.exec_query(text)`: the statement reads, but the query cache treats it as a
+    /// write and forgets every cached read before it is sent (Rails cannot tell what
+    /// `exec_query` runs).
+    #[must_use]
+    pub const fn dirties_cache(mut self) -> Self {
+        self.dirties = true;
+        self
+    }
+
     /// Run it. Values are read as integer, then float, then text.
     pub async fn run<E: Executor>(self, db: &E) -> Result<ResultSet> {
+        if self.dirties {
+            db.__dirty_cache();
+        }
         let rows = db
             .__fetch(Statement {
                 reports: Vec::new(),
-                skip_cache: false,
+                skip_cache: self.dirties,
                 asynchronous: false,
                 internal: false,
                 label: None,
