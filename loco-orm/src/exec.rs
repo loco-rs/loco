@@ -325,6 +325,23 @@ impl ConnectOptions {
         self
     }
 
+    /// The schemas a PostgreSQL connection resolves unqualified names in (Rails'
+    /// `schema_search_path:` database option): `SET search_path TO "a", "b"` on every new
+    /// connection. Each name is quoted, so `"$user"` is the literal user schema. An empty
+    /// list is ignored (Rails' `nil`). `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub fn schema_search_path(mut self, schemas: &[&str]) -> Self {
+        if !schemas.is_empty() {
+            let rhs = schemas
+                .iter()
+                .map(|s| crate::render::ddl::quote(s))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.session_variables.push(("search_path".to_owned(), rhs));
+        }
+        self
+    }
+
     /// An extra SQLite pragma, run on every new connection after the defaults
     /// (`.pragma("mmap_size", "0")`). Names and values are plain words.
     /// `Error::Unsupported` on PostgreSQL.

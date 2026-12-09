@@ -3681,6 +3681,25 @@ impl Schema {
         self.push(view_op(name, sql, false));
     }
 
+    /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
+    /// names quoted; the inverse is `SET search_path TO DEFAULT`. Rails'
+    /// `schema_search_path=`. An empty list is ignored. The session keeps the new path, so
+    /// leave the schema that holds `schema_migrations` on it.
+    pub fn set_schema_search_path(&mut self, schemas: &[&str]) {
+        if schemas.is_empty() {
+            return;
+        }
+        let list = schemas
+            .iter()
+            .map(|s| crate::render::ddl::quote(s))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.execute_with_down(
+            &format!("SET search_path TO {list}"),
+            "SET search_path TO DEFAULT",
+        );
+    }
+
     /// Raw SQL. Irreversible; `execute_with_down` is reversible.
     pub fn execute(&mut self, sql: &str) {
         self.push(Op::new(
