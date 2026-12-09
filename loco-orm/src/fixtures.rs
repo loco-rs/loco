@@ -115,6 +115,16 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
+/// A callback `Fixtures` runs once after its load commits.
+#[derive(Clone)]
+struct CommitHook(std::sync::Arc<dyn Fn() + Send + Sync>);
+
+impl std::fmt::Debug for CommitHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CommitHook")
+    }
+}
+
 /// A set of fixture tables, built up by [`table`](Self::table) and written by
 /// [`load`](Self::load).
 #[derive(Clone, Debug, Default)]
@@ -122,6 +132,7 @@ pub struct Fixtures {
     tables: Vec<TableSet>,
     now: Option<Timestamp>,
     chunking: Chunking,
+    commit_hooks: Vec<CommitHook>,
 }
 
 #[derive(Clone, Debug)]
@@ -155,6 +166,38 @@ impl Fixtures {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Run `hook` once after the fixtures' transaction commits ([`load_atomic`](Self::load_atomic),
+    /// or [`load_in`](Self::load_in) when the caller's transaction does). It does not run when
+    /// the load fails or the transaction rolls back. Rails: `after_commit` callbacks of the
+    /// records a fixture load touches fire once, after the outer transaction.
+    #[must_use]
+    pub fn after_commit(mut self, hook: impl Fn() + Send + Sync + 'static) -> Self {
+        self.commit_hooks
+            .push(CommitHook(std::sync::Arc::new(hook)));
+        self
+    }
+
+    /// Load every table inside one transaction of its own, then fire the
+    /// [`after_commit`](Self::after_commit) hooks once. A failed load rolls back everything
+    /// and fires nothing.
+    pub async fn load_atomic(&self, db: &crate::exec::Db) -> Result<usize> {
+        let tx = db.begin().await?;
+        let count = self.load_in(&tx).await?;
+        tx.commit().await?;
+        Ok(count)
+    }
+
+    /// Load inside the caller's transaction; the [`after_commit`](Self::after_commit) hooks
+    /// are queued on it and run once when it commits.
+    pub async fn load_in(&self, tx: &crate::exec::Transaction<'_>) -> Result<usize> {
+        let count = self.load(tx).await?;
+        for hook in &self.commit_hooks {
+            let hook = hook.0.clone();
+            tx.after_commit(move || hook());
+        }
+        Ok(count)
     }
 
     /// Write at most `rows` rows per `INSERT` (see [`Chunking`]).
