@@ -542,6 +542,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_separate_levels() {
+    // Rails L1168: 3 statements; the `posts` read for authors 2 and 3 is one `IN (2, 3)` statement shared by two different levels of the preload tree. `Preloader::also` groups only the first level, so a port would count more.
     if gap("instrumentation") {
         return;
     }
