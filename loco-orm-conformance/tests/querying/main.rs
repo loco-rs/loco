@@ -19,11 +19,13 @@ mod batches_bx;
 mod batches_g2;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter;
+mod bind_parameter_st;
 mod bx_from;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
 mod calculations_c3;
 mod calculations_fc;
+mod calculations_in;
 mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
@@ -46,6 +48,7 @@ mod finder_q4;
 mod finder_q5;
 mod finder_q6;
 mod finder_sr;
+mod finder_st;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
@@ -80,8 +83,8 @@ mod relation__order;
 mod relation__predicate_builder {}
 /// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
 mod relation__select;
-/// `relation/structural_compatibility_test.rb`: 4 manifest rows, 0 `port`.
-mod relation__structural_compatibility {}
+/// `relation/structural_compatibility_test.rb`: 4 manifest rows, 4 `port`.
+mod relation__structural_compatibility;
 /// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
 mod relation__update_all;
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
@@ -97,7 +100,9 @@ mod relation__with;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_cw;
+mod relations_p03;
 mod relations_q3;
+mod relations_r03;
 mod relations_r12;
 mod relations_r2;
 mod relations_r2_create;

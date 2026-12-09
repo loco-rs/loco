@@ -138,7 +138,7 @@ fn from_cte_reads_the_common_table_under_the_models_name() {
                 .to_sql(d)
         },
         r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > ?) SELECT "ms_posts"."id" FROM "ms_tagged" AS "ms_posts" WHERE "ms_posts"."title" <> ?"#,
-        r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > $1) SELECT "ms_posts"."id" FROM "ms_tagged" AS "ms_posts" WHERE "ms_posts"."title" <> $2"#,
+        r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > $1) SELECT "ms_posts"."id" FROM "ms_tagged" "ms_posts" WHERE "ms_posts"."title" <> $2"#,
     );
 }
 
@@ -150,7 +150,7 @@ fn merge_keeps_two_definitions_of_one_name() {
         "same definition once",
         |d| one.clone().merge(again.clone()).select(Post::id).to_sql(d),
         r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > ?) SELECT "ms_posts"."id" FROM "ms_tagged" AS "ms_posts""#,
-        r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > $1) SELECT "ms_posts"."id" FROM "ms_tagged" AS "ms_posts""#,
+        r#"WITH "ms_tagged" AS (SELECT "ms_posts"."id", "ms_posts"."title", "ms_posts"."tags_count" FROM "ms_posts" WHERE "ms_posts"."tags_count" > $1) SELECT "ms_posts"."id" FROM "ms_tagged" "ms_posts""#,
     );
 }
 

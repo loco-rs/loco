@@ -1665,7 +1665,7 @@ impl MorphInfo {
 
 enum FieldKind {
     Plain,
-    Morph(MorphInfo),
+    Morph(Box<MorphInfo>),
 }
 
 /// The pairs a morph write sets for its key: every key column, less the ones an ordinary field
@@ -1704,6 +1704,9 @@ struct FieldInfo {
     soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
+    /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
+    /// setter, no INSERT or UPDATE column; the row still reads it.
+    generated: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
@@ -1730,6 +1733,9 @@ struct FieldInfo {
     /// `#[transient(decimal(precision = p, scale = s))]` (D249): assignment casts a float, text
     /// or decimal as Rails' `attribute :n, :decimal` does.
     decimal_cast: Option<(Option<u32>, Option<u32>)>,
+    /// `#[column(char = N)]` (D788): a fixed-width text column. Writes and finders right-pad the
+    /// value with spaces to `N`; a record read trims the padding.
+    char_len: Option<u32>,
     /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
     /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
@@ -2469,11 +2475,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut initial: Option<syn::Path> = None;
     let mut transient = false;
     let mut decimal_cast = None;
+    let mut char_len: Option<u32> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
     let mut soft_delete = false;
     let mut readonly = false;
+    let mut gen_col = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -2489,6 +2497,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("readonly", Meta::Path(_)) => readonly = true,
+                    ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2618,6 +2627,26 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
                     // and not yet checked before send.
+                    ("char", Meta::NameValue(pair)) => {
+                        let Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Int(width),
+                            ..
+                        }) = &pair.value
+                        else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`char` takes the column width, `char = 8`",
+                            ));
+                        };
+                        let width: u32 = width.base10_parse()?;
+                        if width == 0 {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "a `char` column is at least 1 wide",
+                            ));
+                        }
+                        char_len = Some(width);
+                    }
                     ("char" | "decimal", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
                     _ => {
                         return Err(Error::new(meta.span(), "unknown `#[column]` option"));
@@ -2764,6 +2793,21 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
+    if gen_col
+        && (generate.is_some()
+            || secure_token.is_some()
+            || normalize.is_some()
+            || key_attr
+            || name == "id"
+            || managed
+            || lock_version
+            || morph_attr.is_some())
+    {
+        return Err(Error::new(
+            field.span(),
+            "`#[column(generated)]` is for a plain column the database computes: not a key, a managed timestamp, a lock version, `generate`, `normalize` or `secure_token`",
+        ));
+    }
     if secure_token.is_some()
         && (generate.is_some()
             || key_attr
@@ -2777,13 +2821,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(secure_token)]` is for a plain `String` column that does not also say `generate`",
         ));
     }
-    if matches!(generate, Some(Generate::Callback)) {
-        if nullable {
-            return Err(Error::new(
-                field.ty.span(),
-                "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
-            ));
-        }
+    if matches!(generate, Some(Generate::Callback)) && nullable {
+        return Err(Error::new(
+            field.ty.span(),
+            "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
+        ));
     }
     if let Some(digits) = precision {
         if normalize.is_some() {
@@ -2800,9 +2842,26 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
+    if let Some(width) = char_len {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`char` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        if !is_string(&ty) {
+            return Err(Error::new(
+                field.ty.span(),
+                "`#[column(char = N)]` is for a `String` (or `Option<String>`) field",
+            ));
+        }
+        let helper = if nullable { "pad_char_opt" } else { "pad_char" };
+        let text = format!("::loco_orm::types::{helper}::<{width}>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
     let kind = match morph_attr {
         // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).
-        Some(attr) => FieldKind::Morph(parse_morph(&attr, &ty)?),
+        Some(attr) => FieldKind::Morph(Box::new(parse_morph(&attr, &ty)?)),
         None => FieldKind::Plain,
     };
     Ok(FieldInfo {
@@ -2812,12 +2871,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         column,
         key: key_attr || name == "id",
         key_attr,
-        has_default: has_default || lock_version,
+        has_default: has_default || lock_version || gen_col,
         managed,
         stamp,
         lock_version,
         soft_delete,
-        readonly,
+        readonly: readonly || gen_col,
+        generated: gen_col,
         kind,
         rules,
         generate,
@@ -2828,6 +2888,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         initial,
         transient,
         decimal_cast,
+        char_len,
         alias_of: None,
     })
 }
@@ -3164,13 +3225,15 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generator = Generator::new(
         &item,
         &args,
-        &fields,
-        &transients,
-        &relations,
-        &delegated,
-        key,
-        composite,
-        args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        Parts {
+            fields: &fields,
+            transients: &transients,
+            relations: &relations,
+            delegated: &delegated,
+            key,
+            composite,
+            sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        },
     );
     let generated = generator.generate()?;
     Ok(quote! {
@@ -3258,18 +3321,28 @@ struct Generator<'a> {
     extras: Extras,
 }
 
+/// What `Generator::new` takes from the parsed struct besides the item and its arguments.
+struct Parts<'a> {
+    fields: &'a [FieldInfo],
+    transients: &'a [FieldInfo],
+    relations: &'a [RelationDecl],
+    delegated: &'a [DelegatedDecl],
+    key: Option<&'a FieldInfo>,
+    composite: Vec<&'a FieldInfo>,
+    sti: Option<(&'a Ident, &'a [Expr])>,
+}
+
 impl<'a> Generator<'a> {
-    fn new(
-        item: &'a ItemStruct,
-        args: &ModelArgs,
-        fields: &'a [FieldInfo],
-        transients: &'a [FieldInfo],
-        relations: &'a [RelationDecl],
-        delegated: &'a [DelegatedDecl],
-        key: Option<&'a FieldInfo>,
-        composite: Vec<&'a FieldInfo>,
-        sti: Option<(&'a Ident, &'a [Expr])>,
-    ) -> Self {
+    fn new(item: &'a ItemStruct, args: &ModelArgs, parts: Parts<'a>) -> Self {
+        let Parts {
+            fields,
+            transients,
+            relations,
+            delegated,
+            key,
+            composite,
+            sti,
+        } = parts;
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
@@ -3617,6 +3690,7 @@ impl<'a> Generator<'a> {
             let has_default = field.has_default || field.key || field.managed;
             let is_key = field.key || self.composite.iter().any(|f| f.ident == field.ident);
             let readonly_col = field.readonly;
+            let generated_col = field.generated;
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
@@ -3628,16 +3702,37 @@ impl<'a> Generator<'a> {
                             has_default: #has_default,
                             primary_key: #is_key,
                             readonly: #readonly_col,
+                            generated: #generated_col,
                         }
                     });
-                    named.push(if nullable {
-                        quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
-                    } else {
-                        quote! { #ident: #p::named_required::<#ty>(__get, #model_name, #column)? }
+                    let trimmed = field.char_len.is_some();
+                    named.push(match (nullable, trimmed) {
+                        (true, false) => {
+                            quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
+                        }
+                        (false, false) => {
+                            quote! { #ident: #p::named_required::<#ty>(__get, #model_name, #column)? }
+                        }
+                        (true, true) => quote! {
+                            #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)?
+                                .map(#krate::types::trim_char)
+                        },
+                        (false, true) => quote! {
+                            #ident: #krate::types::trim_char(
+                                #p::named_required::<#ty>(__get, #model_name, #column)?,
+                            )
+                        },
                     });
                     if nullable {
-                        decodes.push(quote! {
-                            #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                        decodes.push(if trimmed {
+                            quote! {
+                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                                    .map(#krate::types::trim_char)
+                            }
+                        } else {
+                            quote! {
+                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                            }
                         });
                         binds.push(quote! {
                             match &self.#ident {
@@ -3648,18 +3743,26 @@ impl<'a> Generator<'a> {
                             }
                         });
                     } else {
-                        decodes.push(quote! {
-                            #ident: #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?
+                        decodes.push(if trimmed {
+                            quote! {
+                                #ident: #krate::types::trim_char(
+                                    #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?,
+                                )
+                            }
+                        } else {
+                            quote! {
+                                #ident: #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?
+                            }
                         });
                         binds.push(quote! { #p::SqlType::to_bind(&self.#ident) });
                     }
                 }
                 FieldKind::Morph(morph) => {
-                    let (type_column, id_column) = morph.columns(&column);
+                    let (type_column, id_column) = morph.columns(column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
                     let id_logical = morph.logical(&p, first);
-                    let id_columns = morph.key_columns(&column);
+                    let id_columns = morph.key_columns(column);
                     // An alias reads the pair its primary stores and owns no column (D447).
                     let alias = field.alias_of.is_some();
                     let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
@@ -3673,6 +3776,7 @@ impl<'a> Generator<'a> {
                                 has_default: false,
                                 primary_key: false,
                                 readonly: false,
+                                generated: false,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3689,6 +3793,7 @@ impl<'a> Generator<'a> {
                                     has_default: false,
                                     primary_key: false,
                                     readonly: false,
+                                    generated: false,
                                 }
                             });
                         }
@@ -3742,7 +3847,7 @@ impl<'a> Generator<'a> {
                                 &p,
                                 target,
                                 quote!(start + #id_offset),
-                                &model_name,
+                                model_name,
                                 &id_column,
                             ),
                         };
@@ -5397,6 +5502,7 @@ impl<'a> Generator<'a> {
                             (quote!(Sub), quote!(sub), quote!(Sub)),
                             (quote!(Mul), quote!(mul), quote!(Mul)),
                             (quote!(Div), quote!(div), quote!(Div)),
+                            (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
                                 impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
@@ -5552,10 +5658,11 @@ impl<'a> Generator<'a> {
                 use #p::{KeyProbe, ViaKeyed, ViaNone};
                 (&KeyProbe::<#target>::new()).key_column()
             }};
-            if relation.kind == RelationKind::BelongsTo && relation.through.is_none() {
-                if let Some(pk) = &relation.primary_key {
-                    assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
-                }
+            if relation.kind == RelationKind::BelongsTo
+                && relation.through.is_none()
+                && let Some(pk) = &relation.primary_key
+            {
+                assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
             }
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
@@ -7779,23 +7886,31 @@ impl<'a> Generator<'a> {
                 }
 
                 /// A new record that starts from another record's attributes (Rails `dup` /
-                /// `clone` of a stored record): every column but the key and the managed
-                /// timestamps is copied, so the draft holds what the record holds and is dirty
+                /// `clone` of a stored record): every column but the key, the managed
+                /// timestamps and the lock version (D741: a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
                 pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
-                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = ::std::vec::Vec::new();
+                    #init
+                    // Start from what `new()` holds, so a column the copy leaves out (the lock
+                    // version) keeps its default instead of going missing.
+                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = Self::column_defaults();
                     for (info, bind) in <#model as #p::Model>::COLUMNS
                         .iter()
                         .zip(<#model as #p::Model>::__binds(record))
                     {
                         if info.primary_key
+                            || info.generated
                             || <#model as #p::Model>::CREATED_AT.contains(&info.name)
                             || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
+                            || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
                         {
                             continue;
                         }
-                        values.push((info.name, bind));
+                        match values.iter_mut().find(|(name, _)| *name == info.name) {
+                            ::core::option::Option::Some(slot) => slot.1 = bind,
+                            ::core::option::Option::None => values.push((info.name, bind)),
+                        }
                     }
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }
@@ -8195,7 +8310,7 @@ impl<'a> Generator<'a> {
         }
 
         let mut optional = Vec::new();
-        for field in self.fields.iter().filter(|f| !f.required()) {
+        for field in self.fields.iter().filter(|f| !f.required() && !f.generated) {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
@@ -8350,26 +8465,6 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let (record_check_in, shape_check_in) = if self.has_rules() {
-            (
-                quote! {
-                    let mask = context.map_or(0, #ctx_enum::__mask_of);
-                    #p::valid_record_in(self, mask)
-                },
-                quote! {
-                    let mut values = Self::__generated(self.values.clone());
-                    if let ::core::option::Option::Some(name) = context {
-                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
-                    }
-                    #p::validate_new::<#model>(&values)
-                },
-            )
-        } else {
-            (
-                quote! { let _ = context; #krate::Record::valid(self) },
-                quote! { let _ = context; self.check() },
-            )
-        };
         let (record_check_in, shape_check_in) = if self.has_rules() {
             (
                 quote! {
@@ -8678,6 +8773,7 @@ impl<'a> Generator<'a> {
             !f.key
                 && !key_id(f)
                 && !f.managed
+                && !f.generated
                 && !f.lock_version
                 && matches!(f.kind, FieldKind::Plain)
         }) {
@@ -9033,6 +9129,13 @@ impl<'a> Generator<'a> {
                     pub fn bump_lock_version(self) -> Self {
                         Self(self.0.__bump_lock())
                     }
+
+                    /// Leave the lock version where it is in this `update_all`: Rails' string
+                    /// form (`update_all("hits = hits + 1")`) does not move it, its hash form does.
+                    #[must_use]
+                    pub fn keep_version(self) -> Self {
+                        Self(self.0.keep_version())
+                    }
                 }
             }
         });
@@ -9373,7 +9476,7 @@ impl<'a> Generator<'a> {
             accessors.push(accessor);
         }
         for field in self.fields {
-            if let FieldKind::Morph(morph) = &field.kind {
+            if let FieldKind::Morph(_) = &field.kind {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
                 accessors.push(quote! {

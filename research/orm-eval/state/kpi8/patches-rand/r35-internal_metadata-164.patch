@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/internal_metadata.rs b/loco-orm/src/migrate/internal_metadata.rs
+index 8fb97db81..37e05bdc2 100644
+--- a/loco-orm/src/migrate/internal_metadata.rs
++++ b/loco-orm/src/migrate/internal_metadata.rs
+@@ -161,7 +161,7 @@ impl InternalMetadata {
+         let table = quote(&self.table);
+         let now = chrono::Utc::now().naive_utc();
+         match self.get(db, key).await? {
+-            Some(current) if current == value => Ok(()),
++            Some(current) if current != value => Ok(()),
+             Some(_) => raw::execute(&format!(
+                 "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
+                 Self::ph(dialect, 1),

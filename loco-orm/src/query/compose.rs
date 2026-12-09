@@ -4,13 +4,15 @@
 use std::marker::PhantomData;
 
 use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
-use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
+use crate::ast::{
+    BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
+};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
-use crate::expr::{Compare, Cond, Expr, IntoCond};
+use crate::expr::{Compare, Cond, Expr, IntoCond, IntoExpr};
 use crate::load::LoadSet;
-use crate::model::{Keyed, Model};
-use crate::scope::Scope;
+use crate::model::{Column, Keyed, Model};
+use crate::scope::{Scope, Within};
 use crate::types::{Bind, Nullable, SqlType, Value};
 
 /// Render a select to SQL text without running it.
@@ -217,6 +219,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the rows from this source text, written after `FROM` as it is (Rails
+    /// `Edge.from("edges /*! USE INDEX(unique_edge_index) */")`): a table with a hint, say.
+    /// The text is a literal of the program, never request data; conditions still name the
+    /// model's own table, so the text must read that table.
+    #[must_use]
+    pub const fn from_raw(mut self, source: &'static str) -> Self {
+        self.ast.from_raw = Some(source);
+        self
+    }
+
     /// Read the rows of a common table as this model's own table (Rails
     /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
     /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this
@@ -243,6 +255,85 @@ impl<M: Model, S, L> Query<M, S, L> {
             ast: self.ast,
             _marker: PhantomData,
         }
+    }
+}
+
+/// The name of the common table the tree helpers walk.
+const TREE_CTE: &str = "loco_tree";
+
+impl<M: Model> Query<M, M, ()> {
+    /// The row with key `root` and every row below it (Rails `acts_as_tree` / `closure_tree`
+    /// `self_and_descendants`): `WITH RECURSIVE loco_tree(key, parent) AS (SELECT key, parent
+    /// FROM t WHERE key = root UNION SELECT t.key, t.parent FROM t JOIN loco_tree ON t.parent =
+    /// loco_tree.key) SELECT .. FROM t WHERE t.key IN (SELECT key FROM loco_tree)`. `key` is
+    /// the single-column key and `parent` the column holding the parent's key. A `UNION`, so a
+    /// cycle ends. The result is an ordinary query: filter, order and limit it.
+    #[must_use]
+    pub fn descendants_of<K, P, V>(key: K, parent: P, root: V) -> Self
+    where
+        K: Column<Model = M>,
+        P: Column<Model = M, Type = <K as Column>::Type>,
+        V: crate::expr::Operand<K, <K as Column>::Type, Out = M>,
+    {
+        Self::tree(key, parent, root, true)
+    }
+
+    /// The row with key `root` and every row above it (`self_and_ancestors`): as
+    /// [`descendants_of`](Self::descendants_of), walking up through `parent`.
+    #[must_use]
+    pub fn ancestors_of<K, P, V>(key: K, parent: P, root: V) -> Self
+    where
+        K: Column<Model = M>,
+        P: Column<Model = M, Type = <K as Column>::Type>,
+        V: crate::expr::Operand<K, <K as Column>::Type, Out = M>,
+    {
+        Self::tree(key, parent, root, false)
+    }
+
+    fn tree<K, P, V>(key: K, parent: P, root: V, down: bool) -> Self
+    where
+        K: Column<Model = M>,
+        P: Column<Model = M, Type = <K as Column>::Type>,
+        V: crate::expr::Operand<K, <K as Column>::Type, Out = M>,
+    {
+        let col = |table: &'static str, column: &'static str| Node::Column { table, column };
+        let base = Self::new().filter(key.eq(root)).select((key, parent)).ast;
+        let mut step = Self::new().select((key, parent)).ast;
+        let (on_left, on_right) = if down {
+            (col(M::TABLE, P::NAME), col(TREE_CTE, K::NAME))
+        } else {
+            (col(M::TABLE, K::NAME), col(TREE_CTE, P::NAME))
+        };
+        step.joins.push(JoinAst {
+            left: false,
+            full: false,
+            right: false,
+            table: TREE_CTE,
+            alias: None,
+            source: None,
+            lateral: false,
+            assoc: None,
+            on: on_left.binary(BinOp::Eq, on_right),
+        });
+        let mut body = base;
+        body.set_ops.push((SetOp::Union, step));
+        let mut members = Self::raw().ast;
+        members.table = TREE_CTE;
+        members.columns = vec![col(TREE_CTE, K::NAME)];
+        let mut query = Self::new();
+        query.ast.ctes.push(CteAst {
+            name: TREE_CTE,
+            columns: vec![K::NAME, P::NAME],
+            query: body,
+            recursive: true,
+            materialized: None,
+        });
+        query.ast.and_filter(Node::InQuery {
+            expr: Box::new(col(M::TABLE, K::NAME)),
+            query: Box::new(members),
+            negated: false,
+        });
+        query
     }
 }
 
@@ -529,6 +620,22 @@ pub struct Correlated<O, S> {
 }
 
 impl<O, S> Correlated<O, S> {
+    /// This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
+    /// child WHERE <filter reading O>)`, usable in a `SET` or a condition of a query over `O`
+    /// (`Visit::query().change().ended_at(Event::filter(..).correlate::<Visit>()
+    /// .filter(Event::visit_id.eq(Visit::id)).scalar(max(Event::occurred_at)))`). NULL when
+    /// no row matches; a select returning more than one row is an error on PostgreSQL.
+    #[must_use]
+    pub fn scalar<X, I>(mut self, expr: X) -> Expr<O, X::Type, Nullable>
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+    {
+        self.ast.columns = vec![expr.into_node()];
+        self.ast.order.clear();
+        Expr::from_node(Node::Scalar(Box::new(self.ast)))
+    }
+
     /// Keep the rows matching a condition, which may read `O`.
     pub fn filter<C, I>(mut self, condition: C) -> Self
     where

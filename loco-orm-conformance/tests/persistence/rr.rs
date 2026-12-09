@@ -902,3 +902,53 @@ async fn touch_later__test_touch_later_respects_no_touching_policy() {
         .unwrap();
     check_instants("L37", Instants::Equal, time, stamp(touched.updated_at));
 }
+
+// `posts(:welcome).people.find(1) / .first / .last` return plain model rows: a read-only row
+// would be a `Readonly<T>`, which is not a `Model`, so the bound is the `assert_not readonly?`.
+fn plain_row<T: loco_orm::Model>(_row: &T) -> bool {
+    true
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id(
+) {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap();
+    check("L111", &plain_row(&person));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first(
+) {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L115", &plain_row(&person));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last()
+{
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L119", &plain_row(&person));
+}

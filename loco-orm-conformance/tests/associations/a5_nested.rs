@@ -385,3 +385,69 @@ async fn autosave_association__test_should_update_children_when_association_rede
         &AgencyProject::find(project.id, &tx).await.unwrap().name,
     );
 }
+
+// ---- `valid?` does not read what it does not need -------------------------------------------------
+
+/// `@trinket.name = "changed"; Ship.create!(..); ShipPart.create!(..); assert_no_queries { @x.valid? }`:
+/// validating a graph is a pure function of what was attached, so no statement is sent whatever
+/// extra rows the tables hold.
+#[tokio::test]
+async fn nested_attributes__test_when_extra_records_exist_for_associations_validate_which_calls_nested_records_changed_for_autosave_should_not_load_them_up(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
+    NestedShip::new()
+        .name("The Black Rock")
+        .create(&tx)
+        .await
+        .unwrap();
+    NestedPart::new()
+        .name("Stern")
+        .ship_id(ship.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let graph = Graph::of(&pirate).has_one(
+        NestedPirate::ship,
+        Graph::of(&ship).has_many(
+            NestedShip::parts,
+            Graph::of(&part).has_many(
+                NestedPart::trinkets,
+                Graph::update(trinket.clone().change().name("changed")),
+            ),
+        ),
+    );
+    let (valid, sql) = capture(async { graph.validate() }).await;
+    valid.unwrap();
+    check("L1095", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn nested_attributes__test_when_extra_records_exist_for_associations_validate_which_calls_nested_records_changed_for_autosave_should_not_load_them_up_2(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
+    NestedShip::new()
+        .name("The Black Rock")
+        .create(&tx)
+        .await
+        .unwrap();
+    NestedPart::new()
+        .name("Stern")
+        .ship_id(ship.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let graph = Graph::of(&ship).has_many(
+        NestedShip::parts,
+        Graph::of(&part).has_many(
+            NestedPart::trinkets,
+            Graph::update(trinket.clone().change().name("changed")),
+        ),
+    );
+    let (valid, sql) = capture(async { graph.validate() }).await;
+    valid.unwrap();
+    check("L1152", &sql.statements.len());
+}

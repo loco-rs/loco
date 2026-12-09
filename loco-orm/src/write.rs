@@ -277,6 +277,30 @@ fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     }
 }
 
+/// Start a new row from a query's scope values: a column the row did not set takes the
+/// scope's value, and so does one still holding its `new()` default (Rails applies the
+/// scope over the column defaults, and the row's own attributes over the scope).
+pub(crate) fn apply_scope<M: Model>(
+    given: &mut Vec<(&'static str, Bind)>,
+    scope: &[(&'static str, Bind)],
+) {
+    let initial = M::__initial();
+    for (column, bind) in scope {
+        match given.iter().position(|(name, _)| name == column) {
+            None => given.push((column, bind.clone())),
+            Some(at) => {
+                let untouched = initial
+                    .iter()
+                    .find(|(name, _)| name == column)
+                    .is_some_and(|(_, was)| same_bind(was, &given[at].1));
+                if untouched {
+                    given[at].1 = bind.clone();
+                }
+            }
+        }
+    }
+}
+
 /// The column values a filter pins down (Rails `where_values_hash`): every top-level
 /// `AND`ed `column = value` and `column IS NULL` on `M`'s own table. Where a column is
 /// pinned twice the later condition wins. `IN`, ranges and `OR` pin nothing.
@@ -324,17 +348,23 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
 /// Execute the statements of a bulk write; more than one on a pool run in a transaction of
 /// its own (D87, D157).
 pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Result<u64> {
-    async fn go<X: Executor>(asts: &[InsertAst], db: &X) -> Result<u64> {
+    async fn go<X: Executor>(asts: Vec<InsertAst>, db: &X) -> Result<u64> {
         let dialect = db.dialect();
         let mut n = 0;
         for ast in asts {
-            n += db.__execute(crate::render::insert(ast, dialect)?).await?;
+            n += db
+                .__execute(crate::render::insert_owned(ast, dialect)?)
+                .await?;
         }
         Ok(n)
     }
     match db.__bulk_pool() {
-        Some(pool) if asts.len() > 1 => pool.transaction(async |tx| go(&asts, tx).await).await,
-        _ => go(&asts, db).await,
+        // The transaction body may run again on a retry, so it renders from a copy.
+        Some(pool) if asts.len() > 1 => {
+            pool.transaction(async |tx| go(asts.clone(), tx).await)
+                .await
+        }
+        _ => go(asts, db).await,
     }
 }
 
@@ -1850,6 +1880,8 @@ pub struct Changes<M, T> {
     no_touch: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
+    /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
+    keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<crate::load::Hop>,
     _target: PhantomData<fn() -> T>,
@@ -1866,6 +1898,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             contexts: self.contexts,
             no_touch: self.no_touch,
             expect_lock: self.expect_lock,
+            keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
             _target: PhantomData,
         }
@@ -2031,6 +2064,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            keep_lock: false,
             cascades: Vec::new(),
             target: Target::Record(record),
             _target: PhantomData,
@@ -2529,6 +2563,15 @@ impl<M: Writable> Changes<M, ManyRows> {
         self.set(column.name, expr.into_node())
     }
 
+    /// Leave the `#[lock_version]` column alone in this `update_all`: Rails' string form
+    /// (`update_all("hits = hits + 1")`) does not move the version, its hash form does.
+    /// No-op on a model without a lock column.
+    #[must_use]
+    pub const fn keep_version(mut self) -> Self {
+        self.keep_lock = true;
+        self
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2546,6 +2589,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             contexts: 0,
             no_touch: false,
             expect_lock: None,
+            keep_lock: false,
             cascades: Vec::new(),
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
@@ -2600,6 +2644,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             mut sets,
             target,
             no_touch,
+            keep_lock,
             ..
         } = self;
         let Target::Query(query) = target else {
@@ -2667,6 +2712,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
         if let Some(column) = M::LOCK_VERSION
+            && !keep_lock
             && !sets.iter().any(|(name, _)| *name == column)
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));
@@ -3002,6 +3048,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     message = "`{Self}` is not a list of timestamp columns of `{M}`",
     label = "`touch_columns` takes one column, or a tuple of columns, of `{M}` that are `Timestamp` or `NaiveDateTime`"
 )]
+#[doc(hidden)]
 pub trait StampColumns<M: Model> {
     /// The column names.
     #[doc(hidden)]
@@ -3225,6 +3272,15 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
+    // A CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), so the filter can read it.
+    let mut query = query;
+    let ctes = std::mem::take(&mut query.ctes);
+    if !ctes.is_empty() && M::SOFT_DELETE.is_some() && !force {
+        return Err(Error::Unsupported {
+            feature: "delete_all with a CTE on a soft-delete model",
+            dialect: db.dialect(),
+        });
+    }
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
@@ -3242,11 +3298,12 @@ async fn delete_matching_mode<M: Model, E: Executor>(
                 db.dialect(),
             )?
         }
-        None => crate::render::delete(
+        None => crate::render::delete_with(
             &DeleteAst {
                 table: M::TABLE,
                 filter,
             },
+            &ctes,
             db.dialect(),
         )?,
     };

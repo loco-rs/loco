@@ -319,6 +319,14 @@ fn snapshots() {
             r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" WHERE NOT EXISTS(SELECT 1 FROM "a1_comments" WHERE "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id")"#,
         ),
         (
+            "related count",
+            Box::new(|d| {
+                Author::filter(Author::posts_count.ne(Author::posts.related_count())).to_sql(d)
+            }),
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE "a1_authors"."posts_count" <> (SELECT COUNT(*) FROM "a1_posts" WHERE "a1_posts"."author_id" = "a1_authors"."id")"#,
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE "a1_authors"."posts_count" <> (SELECT COUNT(*) FROM "a1_posts" WHERE "a1_posts"."author_id" = "a1_authors"."id")"#,
+        ),
+        (
             "source_type exists",
             Box::new(|d| Author::filter(Author::commented_photos.exists()).to_sql(d)),
             r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE EXISTS(SELECT 1 FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id")"#,
@@ -489,6 +497,23 @@ async fn through_scopes(db: &Db) -> Result<()> {
         ["ann"]
     );
     assert_eq!(who(by(Author::comments.missing()).all(db).await?), ["bob"]);
+    // The recount: a counter column against the live related count (Rails `reset_counters`).
+    assert_eq!(
+        who(Author::query()
+            .filter(Author::posts_count.ne(Author::posts.related_count()))
+            .order_by(Author::id)
+            .all(db)
+            .await?),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        who(Author::query()
+            .filter(Author::posts.related_count().gt(0))
+            .order_by(Author::id)
+            .all(db)
+            .await?),
+        ["ann"]
+    );
     assert_eq!(who(by(Author::tags.exists()).all(db).await?), ["ann"]);
     assert_eq!(
         who(by(Author::commented_photos.exists()).all(db).await?),
