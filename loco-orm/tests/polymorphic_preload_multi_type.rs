@@ -89,7 +89,10 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
             .iter()
             .map(|t| format!("{:?}", t.taggable()))
             .collect();
-        assert!(seen.lock().unwrap().is_empty(), "reading the preload sent SQL");
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "reading the preload sent SQL"
+        );
         assert!(shown[0].contains("welcome"), "{shown:?}");
         assert!(shown[1].contains("dvd"), "{shown:?}");
 

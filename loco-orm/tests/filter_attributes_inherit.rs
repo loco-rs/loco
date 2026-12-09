@@ -58,14 +58,24 @@ async fn each_model_filters_its_own_list() {
 
         // `Inherited::Car.filter_attributes == [:secret_attribute, :car_key]`
         let shown = format!("{car:?}");
-        assert!(shown.contains("secret_attribute: \"[FILTERED]\"") || shown.contains("secret_attribute: [FILTERED]"), "{shown}");
-        assert!(shown.contains("car_key: [FILTERED]") || shown.contains("car_key: \"[FILTERED]\""), "{shown}");
+        assert!(
+            shown.contains("secret_attribute: \"[FILTERED]\"")
+                || shown.contains("secret_attribute: [FILTERED]"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("car_key: [FILTERED]") || shown.contains("car_key: \"[FILTERED]\""),
+            "{shown}"
+        );
         assert!(shown.contains("computer_key: Some(\"pk\")"), "{shown}");
 
         // `Inherited::Computer.filter_attributes == [:secret_attribute, :computer_key]`
         let shown = format!("{computer:?}");
         assert!(shown.contains("[FILTERED]"), "{shown}");
-        assert!(!shown.contains("\"s\"") && !shown.contains("\"pk\""), "{shown}");
+        assert!(
+            !shown.contains("\"s\"") && !shown.contains("\"pk\""),
+            "{shown}"
+        );
         assert!(shown.contains("car_key: Some(\"ck\")"), "{shown}");
     }
 }
