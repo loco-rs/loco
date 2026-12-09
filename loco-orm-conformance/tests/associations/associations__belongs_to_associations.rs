@@ -1580,3 +1580,45 @@ async fn associations__belongs_to_associations__test_async_load_belongs_to() {
     check("L1963", &seen.len());
     check("L1964", &seen.first().copied());
 }
+
+// `author.update!(post: nil)` is `assoc(has_one).clear`; "the inverse is cleared" is read back
+// through the query rather than an in-memory slot.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = MpAuthor::new()
+        .name("Jimmy Tolkien")
+        .create(&tx)
+        .await
+        .unwrap();
+    let post = author
+        .assoc(MpAuthor::post)
+        .create(MpPost::new().title("The silly medallion").body(""), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1324",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    check(
+        "L1325",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+    author.assoc(MpAuthor::post).clear(&tx).await.unwrap();
+    check(
+        "L1328",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    post.change()
+        .title("The Silmarillion")
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1331",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+}
