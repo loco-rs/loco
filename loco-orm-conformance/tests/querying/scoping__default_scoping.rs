@@ -1526,28 +1526,37 @@ mod r3 {
         unscoped_loads("L424").await;
     }
 
+    // `default_scope { select(:id) }` cannot be written (a select changes the row type), but what
+    // the test pins is that an aggregation reads its own column list, whatever the model's reads
+    // select: `count(:name)` / `group(:salary).count(:name)` never see the scope's select list.
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
-        // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
-        // default scope cannot narrow the select list (`scope-select`).
-        if known_gap(OracleDialect::Sqlite, "scope-select")
-            || known_gap(OracleDialect::Postgres, "scope-select")
-        {
-            return;
-        }
-        unreachable!("known gap: scope-select");
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check(
+            "L626",
+            &BySalary::query()
+                .select(count_of(BySalary::name))
+                .all(&tx)
+                .await
+                .unwrap()[0],
+        );
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_select_ignored_by_grouped_aggregations() {
-        // `default_scope { select(:id) }` cannot be written: a select changes the row type, so a
-        // default scope cannot narrow the select list (`scope-select`).
-        if known_gap(OracleDialect::Sqlite, "scope-select")
-            || known_gap(OracleDialect::Postgres, "scope-select")
-        {
-            return;
-        }
-        unreachable!("known gap: scope-select");
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let counts: serde_json::Map<String, serde_json::Value> = BySalary::query()
+            .group_by(BySalary::salary)
+            .select((BySalary::salary, count_of(BySalary::name)))
+            .all(&tx)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter_map(|(salary, n)| salary.map(|s| (s.to_string(), serde_json::json!(n))))
+            .collect();
+        check("L630", &serde_json::Value::Object(counts));
     }
 
     #[tokio::test]
