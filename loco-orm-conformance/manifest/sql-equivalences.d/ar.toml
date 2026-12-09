@@ -87,3 +87,180 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "NOT ( \"users\" . \"id\" = 10 AND \"users\" . \"id\" = 11 )"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE NOT ( \"users\" . \"id\" = ? AND \"users\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "arel__select_manager__test_group_takes_an_attribute"
+key = "L697"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" GROUP BY "users" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_group_takes_multiple_args"
+key = "L713"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" GROUP BY "users" . "id" , "users" . "name"'
+loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id" , "users" . "name"'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_add_an_offset"
+key = "L181"
+dialect = "sqlite"
+reason = "empty-projection+unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_chain"
+key = "L187"
+dialect = "sqlite"
+reason = "empty-projection+unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_add_an_offset"
+key = "L196"
+dialect = "sqlite"
+reason = "empty-projection+unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_remove_an_offset"
+key = "L203"
+dialect = "sqlite"
+reason = "empty-projection+unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_remove_an_offset"
+key = "L206"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users"'
+loco = 'SELECT "users" . "id" FROM "users"'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_add_an_offset"
+key = "L181"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_chain"
+key = "L187"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_add_an_offset"
+key = "L196"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_remove_an_offset"
+key = "L203"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+# D575 R12 batch 4: arel/table_test.rb ports (typed forms select a column; Rails projects nothing).
+[[equivalent]]
+test = "arel__table__test_skip_should_add_an_offset"
+key = "L42"
+dialect = "sqlite"
+reason = "empty-projection+unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 2'
+loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__table__test_skip_should_add_an_offset"
+key = "L42"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 2'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__table__test_having_adds_a_having_clause"
+key = "L49"
+dialect = "all"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" HAVING "users" . "id" = 10'
+loco = 'SELECT "users" . "id" FROM "users" HAVING "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
+key = "L74"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+
+[[equivalent]]
+test = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
+key = "L74"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+
+[[equivalent]]
+test = "arel__table__test_backwards_compat_join_creates_an_outer_join"
+key = "L88"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+
+[[equivalent]]
+test = "arel__table__test_backwards_compat_join_creates_an_outer_join"
+key = "L88"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" LEFT JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+
+[[equivalent]]
+test = "arel__table__test_group_should_create_a_group"
+key = "L100"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" GROUP BY "users" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id"'
+
+[[equivalent]]
+test = "arel__table__test_where_returns_a_tree_manager"
+key = "L169"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = 1'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_noop_for_empty_list"
+key = "L135"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = 'INSERT INTO "users" ( "id" ) VALUES ( 1 )'
+loco = 'INSERT INTO "users" ( "id" ) VALUES ( ? )'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_noop_for_empty_list"
+key = "L135"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = 'INSERT INTO "users" ( "id" ) VALUES ( 1 )'
+loco = 'INSERT INTO "users" ( "id" ) VALUES ( ? )'

@@ -415,4 +415,57 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
     let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range(Bound::UnboundedPreceding, Bound::CurrentRow)));
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L919", &sql);
+#[tokio::test]
+async fn arel__select_manager__test_group_takes_an_attribute() {
+    let cx = Cx::arel().await;
+    let q = User::query().group_by(User::id).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L697", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_group_takes_multiple_args() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by((User::id, User::name))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L713", &sql);
+}
+
+async fn offset_only(cx: &Cx, key: &str) {
+    let q = User::query().offset(10).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L181").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_skip_should_chain() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L187").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_offset_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L196").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_offset_should_remove_an_offset() {
+    let cx = Cx::arel().await;
+    offset_only(&cx, "L203").await;
+    // `mgr.offset = nil`: no OFFSET, no LIMIT.
+    let (rows, sql) = capture(User::query().select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L206", &sql);
 }

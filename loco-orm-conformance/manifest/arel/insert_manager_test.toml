@@ -111,7 +111,7 @@ area = "arel"
 ruby = "test_insert noop for empty list"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
