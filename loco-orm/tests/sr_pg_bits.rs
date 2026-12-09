@@ -11,7 +11,7 @@ use loco_orm::raw;
 #[test]
 fn bit_text_forms() {
     assert_eq!(
-        "00001010".parse::<BitString>().unwrap().as_str(),
+        "00001010".parse::<BitString>().unwrap().to_string(),
         "00001010"
     );
     assert_eq!("0xF".parse::<BitString>().unwrap().to_string(), "1111");
@@ -35,12 +35,10 @@ impl Change for Create {
     fn change(&self, s: &mut Schema) {
         s.create_table("sr_bits", |t| {
             t.id();
-            t.bit("a_bit").limit(8).default_sql("'00000011'");
-            t.bit_varying("a_bit_varying")
-                .limit(4)
-                .default_sql("'0011'");
-            t.bit("another_bit").null();
-            t.bit_varying("another_bit_varying").null();
+            t.bit("a_bit", 8).default_sql("'00000011'");
+            t.bit_varying("a_bit_varying", 4).default_sql("'0011'");
+            t.bit_unsized("another_bit").null();
+            t.bit_varying_unsized("another_bit_varying").null();
         });
     }
 }
@@ -84,8 +82,8 @@ async fn pg_bits() -> Result<()> {
     // defaults
     let d = Bits::new().create(&db).await?;
     let d = Bits::find(d.id, &db).await?;
-    assert_eq!(d.a_bit.unwrap().as_str(), "00000011");
-    assert_eq!(d.a_bit_varying.unwrap().as_str(), "0011");
+    assert_eq!(d.a_bit.unwrap().to_string(), "00000011");
+    assert_eq!(d.a_bit_varying.unwrap().to_string(), "0011");
     assert!(d.another_bit.is_none() && d.another_bit_varying.is_none());
 
     // dump
@@ -93,9 +91,9 @@ async fn pg_bits() -> Result<()> {
         .dump_schema(&DumpOptions::new().only(&["sr_bits"]))
         .await?
         .render();
-    assert!(dump.contains("t.bit(\"a_bit\").limit(8)"), "{dump}");
+    assert!(dump.contains("t.bit(\"a_bit\", 8)"), "{dump}");
     assert!(
-        dump.contains("t.bit_varying(\"a_bit_varying\").limit(4)"),
+        dump.contains("t.bit_varying(\"a_bit_varying\", 4)"),
         "{dump}"
     );
 
@@ -105,9 +103,9 @@ async fn pg_bits() -> Result<()> {
         .a_bit_varying("0101".parse::<BitString>().unwrap())
         .create(&db)
         .await?;
-    assert_eq!(r.a_bit.as_ref().unwrap().as_str(), "00001010");
+    assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
     r = Bits::find(r.id, &db).await?;
-    assert_eq!(r.a_bit_varying.as_ref().unwrap().as_str(), "0101");
+    assert_eq!(r.a_bit_varying.as_ref().unwrap().to_string(), "0101");
     let r = r
         .change()
         .a_bit("11111111".parse::<BitString>().unwrap())
@@ -115,8 +113,8 @@ async fn pg_bits() -> Result<()> {
         .update(&db)
         .await?;
     let r = Bits::find(r.id, &db).await?;
-    assert_eq!(r.a_bit.unwrap().as_str(), "11111111");
-    assert_eq!(r.a_bit_varying.unwrap().as_str(), "1111");
+    assert_eq!(r.a_bit.unwrap().to_string(), "11111111");
+    assert_eq!(r.a_bit_varying.unwrap().to_string(), "1111");
 
     // a value of the wrong length is the server's error, not a silent cut
     assert!(Bits::new()

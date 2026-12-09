@@ -355,14 +355,14 @@ def place_tx(p)
   discount_total = priced.sum(BigDecimal("0")) { |x| x[:discount] }
   tax_total = priced.sum(BigDecimal("0")) { |x| x[:tax] }
   if code
-    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all("times_used = times_used + 1")
+    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all(["times_used = times_used + 1, updated_at = ?", stor(NOW)])
     raise Fail.new(VALIDATION) if n.zero?
     OrderDiscount.create!(order_id: o.id, discount_code_id: code.id, amount: discount_total)
   end
   total = subtotal - discount_total + p[:shipping] + tax_total
   Order.where(id: o.id).update_all(["number = ?, subtotal = ?, discount_total = ?, shipping_total = ?, tax_total = ?, total = ?, updated_at = ?",
                                     "##{1000 + o.id}", subtotal, discount_total, p[:shipping], tax_total, total, stor(NOW)])
-  Customer.where(id: p[:customer]).update_all("orders_count = orders_count + 1") if p[:customer]
+  Customer.where(id: p[:customer]).update_all(["orders_count = orders_count + 1, updated_at = ?", stor(NOW)]) if p[:customer]
   o.id
 end
 
@@ -472,7 +472,7 @@ def capture!(order_id, loaded, ref)
     add_payment(order_id, "capture", o.total, auth.gateway, ref, auth.id)
     n = Order.where(id: order_id, lock_version: loaded).update_all(["status = 'paid', lock_version = lock_version + 1, updated_at = ?", stor(NOW)])
     raise Fail.new("stale") if n.zero?
-    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent + ?", o.total]) if o.customer_id
+    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent + ?, updated_at = ?", o.total, stor(NOW)]) if o.customer_id
   end
   o = Order.find(order_id)
   c = o.customer_id && Customer.find(o.customer_id)
@@ -494,7 +494,7 @@ def refund!(order_id, amount)
     nr = o.refunded_total + amount
     status = nr == o.total && o.total > 0 ? "refunded" : "partially_refunded"
     Order.where(id: order_id).update_all(["refunded_total = ?, status = ?, lock_version = lock_version + 1, updated_at = ?", nr, status, stor(NOW)])
-    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent - ?", amount]) if o.customer_id
+    Customer.where(id: o.customer_id).update_all(["total_spent = total_spent - ?, updated_at = ?", amount, stor(NOW)]) if o.customer_id
     { status: status, refunded_total: m(nr) }
   end
 end
@@ -549,7 +549,7 @@ def cancel!(order_id)
   if (auth = payment_of(order_id, "authorization"))
     add_payment(order_id, "void", o.total, auth.gateway, nil, auth.id)
   end
-  Customer.where(id: o.customer_id).update_all("orders_count = orders_count - 1") if o.customer_id
+  Customer.where(id: o.customer_id).update_all(["orders_count = orders_count - 1, updated_at = ?", stor(NOW)]) if o.customer_id
   released
 end
 STEPS["28"] = lambda do

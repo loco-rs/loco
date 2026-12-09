@@ -7311,10 +7311,14 @@ Test: `tests/sr_generated.rs` (`guide_collate`).
 
 ## PostgreSQL value types (RF, D960)
 
+## 179. PostgreSQL value types (RF, D960)
+
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
 
 ```rust
+
+```rust,ignore
 #[model(table = "bookings")]
 pub struct Booking {
     pub id: Id<Booking>,
@@ -7393,17 +7397,139 @@ or `hstore` column as its migration method with its default (`t.point("spot").de
 instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
 `Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
 
-## 186. Bit strings: `bit(n)` and `bit varying(n)` (SR, D794)
+## 186. Bit strings: text forms and the dump (SR, D794)
 
-```rust
-s.create_table("flags", |t| {
-    t.bit("a_bit").limit(8).default_sql("'00000011'");   // bit(8)
-    t.bit_varying("a_bit_varying").limit(4);             // bit varying(4)
-    t.bit("another_bit").null();                         // bit(1)
-});
+On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitString` parses `"0101"`,
+`"0xF"` and `"xF"` (hex, four bits a digit) with `str::parse`, a character that is not a bit is a
+`ParseError`, and the schema dump keeps `t.bit(..).limit(n)` and `t.bit_varying(..).limit(n)`.
+
+## Schema-qualified enum types (RF, D962)
+
+Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
+
+```rust,ignore
+s.create_schema("app");
+s.create_enum("app.mood", ["sad", "ok"]);
+s.create_table("app.people", |t| { t.id(); t.enum_native("feel", "app.mood"); });
+s.add_enum_value("app.mood", "happy");
+s.rename_enum_value("app.mood", "ok", "fine");
+s.rename_enum("app.mood", "feeling");      // stays in `app`
 ```
 
-The Rust value is `loco_orm::pg::BitString`, a string of `0` and `1`. It parses `"0101"`, `"0xF"` and `"xF"` (hex, four bits a digit)
-and prints as `0`/`1`. A value whose length is not the column's `n` is refused by the server (the `StatementInvalid` of Rails),
-not cut or padded. `bit(1)` is what `t.bit` without a limit gives, as in PostgreSQL. The schema dump keeps `t.bit(..).limit(n)`.
-PostgreSQL only; on SQLite a bit column is `Error::Unsupported`.
+`create_enum` / `drop_enum` / `add_enum_value` / `rename_enum` / `rename_enum_value` and the
+`enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
+column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
+
+## Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust
+use loco_orm::pg::{PgRange, RangeOps};
+
+// Rows whose range is empty, or starts at 5, or never ends.
+Span::query().filter(Span::r.is_empty());
+Span::query().filter(Span::r.lower_bound().eq(5));
+Span::query().filter(Span::r.upper_bound().is_null());
+
+// Set operators return a range expression you can compare or merge further.
+Span::query().filter(Span::r.union(PgRange::from(5..9)).eq(PgRange::from(1..9)));
+Span::query().filter(Span::r.intersection(PgRange::from(3..7)).eq(PgRange::from(3..5)));
+Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
+```
+
+`lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust
+Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
+Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(&db).await?;
+```
+
+Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
+
+## Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+
+```rust
+t.money("cost").default(Money(9.99)).null();
+let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
+```
+
+PostgreSQL only.
+
+## Serial and identity columns (RF, D967)
+
+`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+
+```rust
+t.integer("seq").identity();                 // GENERATED BY DEFAULT AS IDENTITY
+let col = db.schema().table("orders").await?.unwrap().columns[1].clone();
+assert!(col.identity && !col.serial);        // `serial` is true only for serial/bigserial
+```
+
+PostgreSQL only; SQLite errors on a non-key identity column.
+
+## 182. hstore arrays, citext and bit strings (BE, D1030)
+
+Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
+
+```rust,ignore
+#[model(table = "things")]
+pub struct Thing {
+    pub id: Id<Thing>,
+    pub payload: Option<HstoreArray>,   // hstore[]: Vec<Option<Hstore>>
+    pub label: Option<Citext>,          // citext (needs `CREATE EXTENSION citext`)
+    pub flags: Option<BitString>,       // bit(8) / bit varying(4)
+}
+
+s.enable_extension("citext");
+s.create_table("things", |t| {
+    t.id();
+    t.hstore_array("payload").null();
+    t.citext("label").null();
+    t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
+});
+
+Thing::new().label(Citext::new("Cased Text")).create(&db).await?;
+Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(&db).await?; // matches; no lower()
+BitString::parse("0101");                                  // None unless every char is 0 or 1
+```
+
+`Hstore` cycles every awkward string (quotes, commas, `=>`, backslashes, newlines, `NULL`, unicode)
+unchanged, and an `hstore[]` keeps `NULL` elements and the empty array. A `Citext` reads back in the
+case it was written; the database compares it case-insensitively, `eq_ignore_case` does the same in
+Rust. A bit string binds as `varbit`, so the column decides the type, and PostgreSQL rejects a value
+whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
+`HstoreTest`).
+
+## 180. Structure dump, load and purge (ST, D1003)
+
+`structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
+`structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
+`StructureDump` takes `ignore_tables` (`IgnoreTable::Named` / `IgnoreTable::Prefix`), `schemas` and
+`extra_flags`. PostgreSQL shells out to `pg_dump -s -x -O` / `psql -v ON_ERROR_STOP=1`; the dump has
+the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite reads `sqlite_master`.
+`db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
+argument: nothing reads `DATABASE_URL` from the environment.
+
+## 181. SQLite connection config (ST, D1004)
+
+A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
+`ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
+(WAL, `synchronous=NORMAL`, `mmap_size`, `journal_size_limit`, `cache_size`); a pragma that is not
+plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens the file read only (no
+create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
+`preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
+
+## 177. Database tasks, create and drop (ST, D1005)
+
+`Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
+`false` when the database was already there / already gone. On Postgres `options` is the
+`CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
+(default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
+`Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.

@@ -41,11 +41,6 @@ def norm(v):
     return v
 
 
-# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
-# multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
-
-
 def dump(path, unordered=()):
     for attempt in range(6):
         try:
@@ -59,6 +54,10 @@ def dump(path, unordered=()):
 # Concurrent steps (saas.28) give each task a title but the lock decides which task gets which
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
+
+# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
+# multisets of rows without the id column (the step's own output stays scheduling-independent).
+SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
 
 
 def _dump(path, unordered=()):

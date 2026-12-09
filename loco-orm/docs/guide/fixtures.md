@@ -1,0 +1,96 @@
+# Loco ORM fixtures
+
+Maps to the Rails guide *Testing Rails Applications*, section "Fixtures" (and
+`ActiveRecord::FixtureSet`). Everything is in `loco_orm::fixtures`. The behaviour
+below is run on SQLite and PostgreSQL by `loco-orm/tests/fixtures_features.rs`; the
+blocks here are not compiled (`ignore`) because they need your own models.
+
+## 1. A file per table
+
+A fixture file is YAML: a map of *label* to a map of column to value. Add each file
+for its model, in the order the rows must be written:
+
+```ignore
+let fx = Fixtures::new()
+    .table::<Author>(include_str!("fixtures/authors.yml"))?   // or .table_in::<Author>("tests/fixtures")?
+    .table::<Post>(include_str!("fixtures/posts.yml"))?
+    .refer(Post::author);
+```
+
+```yaml
+# authors.yml
+DEFAULTS:            # merged under every row of the file
+  active: true
+david:
+  name: David
+mary:
+  name: Mary
+  active: false
+```
+
+Values are read as their column's type (booleans, numbers, dates, timestamps, UUIDs,
+JSON maps and lists, PostgreSQL arrays), so a wrong one is an `Error::Configuration`
+naming the table, label and column before anything is written. So is a key that is
+not a column, and `NULL` for a `NOT NULL` column.
+
+## 2. Ids and label references
+
+A row with no `id` gets `identify(label)`, Rails' `crc32(label) % (2^30 - 1)`, so
+files can refer to each other without numbers. `refer(Post::author)` makes the key
+`author` a label reference: `author: david` writes `author_id` as `identify("david")`.
+
+```yaml
+# posts.yml
+welcome:
+  title: $LABEL from $LABEL     # `$LABEL` is the row's label
+  author: david
+```
+
+`habtm(Post::tags)` makes the key `tags` a list of labels of the target: `tags: [rust, orm]`
+writes one join row per label.
+
+`refer_morph("commentable", Comment::commentable)` makes the key a polymorphic reference
+written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
+`identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
+without the parenthesised type is an error.
+
+Integer enums: `enum_names("tickets", "status", &[("draft", Status::Draft), ("live",
+Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
+string enum needs nothing, since its stored text is the YAML value.
+
+A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
+`model_class:` must name the model passed to `table` (the type, not the file, picks the
+model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
+subdirectory.
+
+There is no ERB. A `<%` in a value is an error rather than text; compute values in
+Rust, or write them out.
+
+`created_at` and `updated_at` (every managed timestamp column) default to the
+connection's clock; `Fixtures::at(ts)` fixes the time.
+
+## 3. Loading and reading back
+
+`load` writes plain `INSERT`s through the connection it is given and returns the row
+count. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
+and `labels::<Model>()` lists a table's labels.
+
+```ignore
+let tx = db.begin().await?;     // dropped without commit = rolled back
+fx.load(&tx).await?;
+let david: Author = fx.get("david", &tx).await?;
+```
+
+## 4. Rollback per test
+
+Load inside a transaction and drop it: the fixtures disappear with it, so every test
+starts from the same rows without truncating tables. `commit` keeps them (a seed).
+
+## 5. Not covered
+
+Not yet implemented, with the Rails behaviour they would match
+(deferred: fixtures):
+
+- Join-table fixture files (inline lists are built: section 2).
+- `omap` ordering and a binary-column file loader.
+- Resetting sequences after loading explicit ids.

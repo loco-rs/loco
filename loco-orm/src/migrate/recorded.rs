@@ -41,8 +41,11 @@ pub enum ColumnType {
     Array(Box<Self>),
     /// A PostgreSQL value type, by its SQL name.
     Pg(&'static str),
-    /// `bit` / `bit varying` with its length.
-    Bits(bool, Option<u32>),
+    /// `bit(n)` / `bit varying(n)`.
+    Bits {
+        varying: bool,
+        length: Option<u32>,
+    },
 }
 
 impl ColumnType {
@@ -71,7 +74,10 @@ impl ColumnType {
             ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
             ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
             ColType::Pg(kind) => Self::Pg(kind.cast()),
-            ColType::Bits { varying, len } => Self::Bits(*varying, *len),
+            ColType::Bits { varying, length } => Self::Bits {
+                varying: *varying,
+                length: *length,
+            },
         }
     }
 }

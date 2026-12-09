@@ -32,13 +32,20 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
+pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
-pub mod pg;
+mod pg_func;
+mod pg_value;
+/// PostgreSQL value types and their operators (D960).
+pub mod pg {
+    pub use crate::pg_func::*;
+    pub use crate::pg_value::*;
+}
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -46,6 +53,7 @@ pub mod query_logs;
 pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
+pub mod structure;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
 ///
@@ -287,3 +295,6 @@ pub mod guide_associations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/migrations.md")]
 pub mod guide_migrations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/fixtures.md")]
+pub mod guide_fixtures {}

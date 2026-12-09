@@ -1477,6 +1477,9 @@ pub trait JsonType: SqlType {}
 
 impl<T> JsonType for Json<T> where Self: SqlType {}
 
+/// A bare `serde_json::Value` column is a JSON document too.
+impl JsonType for serde_json::Value {}
+
 /// Operators of a `Json<T>` expression. PostgreSQL only (`jsonb`): on SQLite the
 /// operator is `Error::Unsupported`.
 pub trait JsonDoc: IntoExpr
@@ -1497,6 +1500,35 @@ where
 }
 
 impl<X: IntoExpr> JsonDoc for X where X::Type: JsonType {}
+
+/// Typed reads into a `Json<T>` expression, on both dialects (D643).
+pub trait JsonPath: IntoExpr
+where
+    Self::Type: JsonType,
+{
+    /// The JSON **number** at `path` (object keys, outermost first) as an `f64`; NULL when
+    /// the key is missing or the value is not a number, so the string `"42"` never equals
+    /// `42.0` while `42` and `42.0` both do. SQLite `json_extract`, PostgreSQL
+    /// `jsonb_extract_path`. Integers beyond 2^53 lose precision.
+    fn number_at(self, path: &[&str]) -> Expr<Self::Scope, f64, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonNumberAt, self.into_node(), path))
+    }
+    /// The JSON **string** at `path` as text; NULL when missing or not a string.
+    fn text_at(self, path: &[&str]) -> Expr<Self::Scope, String, Nullable> {
+        Expr::from_node(json_at_node(Func::JsonTextAt, self.into_node(), path))
+    }
+}
+
+impl<X: IntoExpr> JsonPath for X where X::Type: JsonType {}
+
+fn json_at_node(func: Func, doc: Node, path: &[&str]) -> Node {
+    let mut args = vec![doc];
+    args.extend(
+        path.iter()
+            .map(|k| Node::Bind(Bind::Text((*k).to_string()))),
+    );
+    Node::Func(func, args)
+}
 
 /// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
 #[doc(hidden)]

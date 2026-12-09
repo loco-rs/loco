@@ -628,12 +628,12 @@ impl DumpColumn {
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
             DumpType::Pg(method) => format!("t.{method}({n})"),
-            DumpType::Bits(varying, limit) => {
-                if let Some(l) = limit {
-                    tail.push_str(&format!(".limit({l})"));
-                }
-                format!("t.{}({n})", if *varying { "bit_varying" } else { "bit" })
-            }
+            DumpType::Bits(varying, limit) => match (varying, limit) {
+                (false, Some(l)) => format!("t.bit({n}, {l})"),
+                (true, Some(l)) => format!("t.bit_varying({n}, {l})"),
+                (false, None) => format!("t.bit_unsized({n})"),
+                (true, None) => format!("t.bit_varying_unsized({n})"),
+            },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
                 let element = match &**inner {

@@ -4,7 +4,8 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 60_000,
+                                        default_transaction_mode: :immediate)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
@@ -240,7 +241,7 @@ end
 def claim(worker, queues, limit)
   qs = queues.map { |n| JobQueue.find_by!(name: n) }.reject(&:paused)
   cands = Job.where(queue_id: qs.map(&:id), status: "ready").where("run_at <= ?", NOW)
-             .order(:priority, :run_at, :id).limit(1000).to_a
+             .order(:priority, :run_at, :id).limit(qs.any?(&:max_concurrency) ? 1000 : limit).to_a
   out = []
   cands.each do |j|
     break if out.length >= limit
@@ -436,6 +437,94 @@ STEPS["J37"] = lambda do
     end
   end
   keys.zip(outcomes).map { |k, o| { key: k, outcome: o, status: find_job(k).status } }
+end
+
+# ---- concurrency (J38-J43): SQLite writers serialize on BEGIN IMMEDIATE + busy timeout ------
+def in_threads(n)
+  Array.new(n) { |i| Thread.new { ActiveRecord::Base.connection_pool.with_connection { yield i } } }.map(&:value)
+end
+
+def drain(tasks, per_tx)
+  q = JobQueue.create!(name: "drain", paused: false, max_concurrency: nil)
+  rows = (1..2000).map do |i|
+    { queue_id: q.id, job_class: "Drain::Job", args: { "n" => i }, priority: 0, status: "ready", run_at: NOW,
+      attempts: 0, max_attempts: 25, created_at: NOW, updated_at: NOW }
+  end
+  rows.each_slice(1000) { |sl| Job.insert_all!(sl) }
+  in_threads(tasks) do
+    loop do
+      n = Job.transaction do
+        got = claim("w-drain", %w[drain], per_tx)
+        got.each do |j, _|
+          end_execution(j, "ok")
+          j.update!(status: "succeeded", finished_at: NOW, locked_by: nil, locked_at: nil)
+        end
+        got.length
+      end
+      break if n == 0
+    end
+  end
+  ids = Job.where(queue_id: q.id).pluck(:id)
+  per = JobExecution.where(job_id: ids).group(:job_id).count
+  { succeeded: Job.where(queue_id: q.id, status: "succeeded").count, executions: per.values.sum,
+    max_executions_per_job: per.values.max || 0, still_ready: Job.where(queue_id: q.id, status: "ready").count }
+end
+
+STEPS["J38"] = -> { drain(8, 1) }
+STEPS["J39"] = -> { drain(32, 5) }
+
+STEPS["J40"] = lambda do
+  in_threads(8) { Job.transaction { claim("w-race", %w[critical], 1).length } }
+  q = qid("critical")
+  { claimed: Job.where(queue_id: q, status: "claimed").count, ready: Job.where(queue_id: q, status: "ready").count }
+end
+
+STEPS["J41"] = lambda do
+  tick = NOW + 3600
+  outcomes = in_threads(2) do
+    begin
+      Job.transaction do
+        t = RecurringTask.find_by!(key: "hourly-sync")
+        next "duplicate" if RecurringExecution.where(recurring_task_id: t.id, scheduled_at: tick).exists?
+        ex = RecurringExecution.create!(recurring_task_id: t.id, scheduled_at: tick, job_id: nil)
+        j = enqueue("default", t.job_class, t.args, tick, "ready")
+        ex.update!(job_id: j.id)
+        "created"
+      end
+    rescue ActiveRecord::RecordNotUnique
+      "duplicate"
+    end
+  end.sort
+  { outcomes: outcomes, executions: RecurringExecution.where(scheduled_at: tick).count,
+    jobs: Job.where(job_class: "SyncJob", run_at: tick).count }
+end
+
+STEPS["J42"] = lambda do
+  outcomes = in_threads(8) do
+    begin
+      Job.transaction do
+        next "existing" if Job.where(idempotency_key: "race:1").exists?
+        enqueue("default", "Race::Job", {}, NOW, "ready", "race:1")
+        "created"
+      end
+    rescue ActiveRecord::RecordNotUnique
+      "existing"
+    end
+  end.sort
+  { outcomes: outcomes, rows: Job.where(idempotency_key: "race:1").count }
+end
+
+STEPS["J43"] = lambda do
+  Job.transaction do
+    j = find_job("anchor:ready-1")
+    attempt = j.attempts + 1
+    j.update!(status: "claimed", locked_by: "w-crash", locked_at: NOW, attempts: attempt)
+    JobExecution.create!(job_id: j.id, attempt: attempt, worker_name: "w-crash", started_at: NOW, outcome: "running")
+    raise ActiveRecord::Rollback
+  end
+  j = find_job("anchor:ready-1")
+  { status: j.status, attempts: j.attempts, executions: JobExecution.where(job_id: j.id).count,
+    pool_ok: JobQueue.where(name: "default").exists? }
 end
 
 STEPS.each do |id, f|
