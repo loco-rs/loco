@@ -104,11 +104,6 @@ async fn associations__test_has_many_with_annotation_includes_a_query_comment() 
 
 #[tokio::test]
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment() {
-    if known_gap(OracleDialect::Sqlite, "through-annotation-sql")
-        || known_gap(OracleDialect::Postgres, "through-annotation-sql")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
@@ -129,11 +124,6 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
 #[tokio::test]
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading(
 ) {
-    if known_gap(OracleDialect::Sqlite, "through-annotation-sql")
-        || known_gap(OracleDialect::Postgres, "through-annotation-sql")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
