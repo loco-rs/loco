@@ -1606,6 +1606,6 @@ See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(
 
 Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a full V0-V4 run before a push. Gate for a push: every merged item has its unit's GREEN (targeted verify, V0-V4 over the touched binaries, plus `cargo test -p loco-orm --doc` when guide or public API changed), and the coordinator's post-merge checks are clean (no conflict markers, no duplicate D rows, `manifest.py lint` ok, `cargo check --all-targets --all-features` over loco-orm, loco-orm-macros and loco-orm-conformance). The full base verify still runs about every 3 hours; its green records STATE.json `last_green`, KPI.md and the status page. A failure in it is fixed forward with a new commit, never by rewriting history. Reason: a full run takes 40-65 min on this 2-core environment, and one small failure (verify 103, a guide doctest) held back a whole batch for an hour.
 
-## D462
+## D480
 
 IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_test.rb:36 test_extension_with_scopes` ported. An extension that must reach a scoped relation (`offset(1)`, a named scope) is a trait implemented for the relation's `Query` (`CommentsQueryExtension` for `Query<F1Comment, F1Comment, ()>`), as `NamedExtension` already is; the proxy trait covers the unscoped call. The `association-extensions` gap row is removed.
