@@ -1702,3 +1702,30 @@ async fn associations__has_and_belongs_to_many_associations__test_association_na
     let rows = user.related(User::jobs_pool).all(&tx).await;
     check("L981", &crate::common::relation::<Job>("Job", &rows));
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_grouped() {
+    // `where: "category_id = 1", joins: :categories` filters the join table's column; the typed filter reads the
+    // joined category's id, the same rows. `group: "author_id"` is `group_by(Post::author_id)`.
+    use loco_orm_conformance::ar::assoc::hb::HabtmPost;
+    use loco_orm_conformance::ar::assoc::n1::Category as N1Category;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = HabtmPost::query()
+        .join(HabtmPost::categories)
+        .filter(N1Category::id.eq(Id::new(1)))
+        .order_by(HabtmPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L722", &all.len());
+    let grouped = HabtmPost::query()
+        .join(HabtmPost::categories)
+        .filter(N1Category::id.eq(Id::new(1)))
+        .group_by(HabtmPost::author_id)
+        .select(HabtmPost::author_id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L723", &grouped.len());
+}

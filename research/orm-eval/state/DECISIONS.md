@@ -1732,3 +1732,6 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D580 | CW | D575 R07 triage: 44 rows re-read against bodies and traces; none flip — the ambient connection/pool/handler is each row's subject (D205); explicit-handle forms were already ported earlier | decisions/D577.md |
 | D568 | AR | closed-list reason `unbounded-limit`: Rails per-dialect "no limit" (`LIMIT -1`/`LIMIT 18446744073709551615`/none) vs loco bound `LIMIT ? = i64::MAX`; ports the 4 select_manager skip/offset rows |
 | D569 | AR | R12 batch 4: six arel/table_test rows (skip, having, left_join_as x2, group, where) ported with typed forms; empty-projection/outer-join-spelling/explicit-as/unbounded-limit equivalences in ar.toml; having port judges SQL only (SQLite rejects bare HAVING at run time) |
+| D476 | AH | join_model R03 rows ported (8): include/preload polymorphic has_many[_through], has_many_find_conditions, has_many_through_has_many finders; string incidental, typed order_by/eq | decisions/D476.md |
+| D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
+| D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |

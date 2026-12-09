@@ -652,8 +652,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_explicit_join"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D477"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through"
