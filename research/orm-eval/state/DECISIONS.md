@@ -1557,6 +1557,25 @@ Oracle re-record findings (has_one L905 fixture arithmetic, three migration__ind
 
 Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.
 
+## D442
+
+`async-multi-db` is stale: its two rows are already `na(R13)` under D406; docs-only verdict, GAPS-PP row closed, see `research/orm-eval/state/decisions/D442.md`.
+
+## D444
+
+`validation-contexts-associated` and `validations-composite-key` are stale: their rows are already ported and passing; docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444.md`.
+
+### D444b
+
+The three `associated-*` validation rows are stale (built by D249, rows already ported); docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444b.md`.
+
+## D446
+
+OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped per size, with lane and where to build; docs-only, see `research/orm-eval/state/OPEN-RANKED.md`.
+
+## D451
+
+The default load list reaches `related` and `merge`: `association-scope-includes` (2) and `preload-default-scope-merge` (1) ported with a same-table second model + `default_load`; `default-scope-includes` stays gapped. OPEN-RANKED.md §3.1 lists the 38 R17 rows by manifest id. See `research/orm-eval/state/decisions/D451.md`.
 ## D433
 
 Coordinator ruling: `touch-statement-count` (has_one_associations_test.rb:813, a query count around a touching create) to na(R17); loco-orm touches inline per D262 §7, Rails defers with touch_later. See `research/orm-eval/state/decisions/D433.md`.
@@ -1589,9 +1608,8 @@ See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(
 ## D452
 
 Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a full V0-V4 run before a push. Gate for a push: every merged item has its unit's GREEN (targeted verify, V0-V4 over the touched binaries, plus `cargo test -p loco-orm --doc` when guide or public API changed), and the coordinator's post-merge checks are clean (no conflict markers, no duplicate D rows, `manifest.py lint` ok, `cargo check --all-targets --all-features` over loco-orm, loco-orm-macros and loco-orm-conformance). The full base verify still runs about every 3 hours; its green records STATE.json `last_green`, KPI.md and the status page. A failure in it is fixed forward with a new commit, never by rewriting history. Reason: a full run takes 40-65 min on this 2-core environment, and one small failure (verify 103, a guide doctest) held back a whole batch for an hour.
-## D442
 
-`async-multi-db` is stale: its two rows are already `na(R13)` under D406; docs-only verdict, GAPS-PP row closed, see `research/orm-eval/state/decisions/D442.md`.
+## D480
 
 ## D444
 
@@ -1626,3 +1644,4 @@ Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with the
 Owner asked for half the remaining time. Two changes. (1) Unit loop: per slug, failing test, implement, `verify.sh unit --through V4 --only <bins>`, push, GREEN, next slug at once; no base re-merge and re-verify on the unit (the coordinator merges and runs the post-merge checks, D452); doc tests only when docs change. (2) Three more Sonnet units on disjoint lanes: MG takes the query.rs merge/select/eager slugs from QR, CW the create_with/Built/touch slugs from AG, CB the association-callback and attribute-type slugs from BE. Guide sections 158-160.
 | D462 | SR | composite-key-large-to-sql closed: the 1500-key `to_sql` text is checked through `check_relation_sql`; no ORM change | decisions/D462.md |
 | D463 | SR | harness-schema-computers_developers closed (join row inserted, full Computer model, star-vs-columns entries); order_values candidate; fixture-date-postgres skipped (protected fixtures); D462 gains a redundant-parentheses entry | decisions/D463.md |
+IN wave 2 queue (D457 fast loop). Slug 1 `association-extensions`: `extension_test.rb:36 test_extension_with_scopes` ported. An extension that must reach a scoped relation (`offset(1)`, a named scope) is a trait implemented for the relation's `Query` (`CommentsQueryExtension` for `Query<F1Comment, F1Comment, ()>`), as `NamedExtension` already is; the proxy trait covers the unscoped call. The `association-extensions` gap row is removed.

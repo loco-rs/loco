@@ -497,6 +497,32 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
     }
 }
 
+/// The `find_most_recent` block and the `not_again` scope of `Post.comments`, on the relation the
+/// extension is called on (`comments.offset(1).find_most_recent`, `comments.not_again`): a trait
+/// for the query, so it follows the relation through `offset`/`where`/scopes.
+pub trait CommentsQueryExtension: Sized {
+    /// `scope :not_again, -> { where("comments.body NOT LIKE '%again%'") }`.
+    #[must_use]
+    fn not_again(self) -> Self;
+    /// `def find_most_recent; order("id DESC").first`.
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>>;
+}
+
+impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
+    fn not_again(self) -> Self {
+        self.filter(F1Comment::body.not_like("%again%"))
+    }
+    async fn find_most_recent<E: loco_orm::Executor>(
+        self,
+        db: &E,
+    ) -> loco_orm::Result<Option<F1Comment>> {
+        self.order_by(F1Comment::id.desc()).first(db).await
+    }
+}
+
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).
