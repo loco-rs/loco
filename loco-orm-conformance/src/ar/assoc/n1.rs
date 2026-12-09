@@ -35,6 +35,10 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 #[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order_by(Subscriber::nick))]
 #[has_many(misc_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 #[has_many(misc_post_first_blue_tags: Tag, through = misc_posts, source = first_blue_tags)]
+#[has_many(essays: Essay, foreign_key = writer_id, primary_key = name)]
+#[has_many(essay_categories: Category, through = essays, source = category)]
+#[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
+#[has_one(owned_essay_category: Category, through = owned_essay, source = category)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -210,9 +214,25 @@ pub struct MemberDetail {
 }
 crate::ser_model!(MemberDetail);
 
-/// `Organization` (`organization.rb`): `has_many :member_details`.
+/// `Essay` (`essay.rb`): `belongs_to :category, primary_key: :name`.
+#[model(table = "essays")]
+#[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub name: Option<String>,
+    pub category_id: Option<String>,
+    pub writer_id: Option<String>,
+}
+crate::ser_model!(Essay);
+
+/// `Organization` (`organization.rb`): `has_many :member_details`, `:authors` and `:author` over
+/// `name`, and the throughs that end in `Category`.
 #[model(table = "organizations")]
 #[has_many(member_details: MemberDetail, foreign_key = organization_id)]
+#[has_many(authors: Author, foreign_key = organization_id, primary_key = name)]
+#[has_one(author: Author, foreign_key = organization_id, primary_key = name)]
+#[has_many(author_essay_categories: Category, through = authors, source = essay_categories)]
+#[has_one(author_owned_essay_category: Category, through = author, source = owned_essay_category)]
 pub struct Organization {
     pub id: Id<Organization>,
     pub name: Option<String>,

@@ -1224,7 +1224,7 @@ area = "attributes"
 ruby = "test_attribute_names_with_a_custom_select"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(partial-select)"
+status = "port"
 decision = "D254"
 
 [[test]]

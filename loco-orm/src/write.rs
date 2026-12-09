@@ -1122,7 +1122,7 @@ where
                 graph::before_remove::<R>(source, Member::Stored(child))?;
             }
             for child in &children {
-                delete_mode::<R::Target, E>(child, db, really).await?;
+                delete_mode::<R::Target, E>(child, db, really, true).await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -2717,13 +2717,19 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, false).await
+    delete_mode::<M, E>(record, db, false, false).await
+}
+
+/// A delete a `dependent: :destroy` replace or clear makes: the `before_destroy` hooks see
+/// `destroyed_by_association()`.
+pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, false, true).await
 }
 
 /// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too (D215).
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, true).await
+    delete_mode::<M, E>(record, db, true, false).await
 }
 
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
@@ -2741,10 +2747,10 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
-async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force).await)
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force, assoc).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -2752,7 +2758,7 @@ async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint, force).await;
+                let outcome = delete_in::<M, _>(record, &savepoint, force, assoc).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -2761,15 +2767,15 @@ async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db, force).await,
+            None => delete_in::<M, E>(record, db, force, assoc).await,
         },
-        None => delete_in::<M, E>(record, db, force).await,
+        None => delete_in::<M, E>(record, db, force, assoc).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool, assoc: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force).await;
+        return delete_body::<M, E>(record, db, force, assoc).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -2777,6 +2783,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if lock().contains(&id) {
         return Ok(());
     }
+    // A delete that starts while another record's delete is running is a `dependent` one:
+    // its `before_destroy` hooks see `destroyed_by_association()` (D392).
+    let by_association = assoc || lock().iter().any(|(table, _)| *table != FORCING);
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
@@ -2784,7 +2793,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = delete_body::<M, E>(record, db, force).await;
+    let done = delete_body::<M, E>(record, db, force, by_association).await;
     if really {
         lock().pop();
     }
@@ -2792,7 +2801,12 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Re
     done
 }
 
-async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+async fn delete_body<M: Keyed, E: Executor>(
+    record: &M,
+    db: &E,
+    force: bool,
+    by_association: bool,
+) -> Result<()> {
     // A record deleted in the transaction is no longer persisted: its queued touch is dropped
     // (Rails skips `touch_later` of a record that is not `persisted?`).
     db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
@@ -2802,7 +2816,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record)?;
+            pending = chain.begin_destroy(record, by_association)?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
