@@ -4,12 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
-use loco_orm::sql::lower;
-use loco_orm::Primary;
-use serde_json::{json, Value};
-
-use crate::schema::User;
+use serde_json::Value;
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -56,87 +51,3 @@ pub const ALL: &[(&str, Step)] = &[
     ("44", |db| Box::pin(crate::steps_w::s44(db))),
 ];
 
-/// NOW (SPEC section 1) in the stored text form.
-const NOW: &str = "2025-07-01 00:00:00.000000";
-const ISO: &str = "replace(p.created_at, ' ', 'T') || 'Z'";
-
-/// Visibility rule V (SPEC 2.12) for post alias `p` and a viewer id.
-fn vis(p: &str, v: i64) -> String {
-    format!(
-        "({p}.deleted_at IS NULL \
-         AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = {p}.author_id AND a.suspended_at IS NOT NULL) \
-         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = {v} AND b.blocked_id = {p}.author_id) \
-                         OR (b.blocker_id = {p}.author_id AND b.blocked_id = {v})) \
-         AND (({p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = {p}.author_id AND a.private = 1)) \
-              OR {p}.author_id = {v} \
-              OR ({p}.visibility IN (0, 1) AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = {v} \
-                    AND f.followee_id = {p}.author_id AND f.status = 'accepted')) \
-              OR EXISTS (SELECT 1 FROM mentions m WHERE m.post_id = {p}.id AND m.user_id = {v})))"
-    )
-}
-
-/// V plus the repost rule: the reposted post must be visible too.
-fn vis_full(p: &str, v: i64) -> String {
-    format!(
-        "({} AND ({p}.repost_of_id IS NULL OR EXISTS (SELECT 1 FROM posts rq WHERE rq.id = {p}.repost_of_id AND {})))",
-        vis(p, v),
-        vis("rq", v)
-    )
-}
-
-fn not_muted(p: &str, v: i64) -> String {
-    format!(
-        "NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = {v} AND mu.muted_user_id = {p}.author_id \
-         AND (mu.expires_at IS NULL OR mu.expires_at > '{NOW}'))"
-    )
-}
-
-type PostRow = (i64, String, Option<String>, String);
-
-fn post_json(r: PostRow) -> Value {
-    json!({"id": r.0, "author": r.1, "body": r.2, "created_at": r.3})
-}
-
-async fn post_by_id(db: &Db, id: i64) -> Value {
-    let sql = format!(
-        "SELECT p.id, u.username, p.body, {ISO} FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?"
-    );
-    match raw::query::<PostRow>(&sql)
-        .bind(id)
-        .first(db)
-        .await
-        .unwrap()
-    {
-        Some(r) => post_json(r),
-        None => Value::Null,
-    }
-}
-
-async fn opt_post(db: &Db, id: Option<i64>) -> Value {
-    match id {
-        Some(i) => post_by_id(db, i).await,
-        None => Value::Null,
-    }
-}
-
-type ItemRow = (
-    i64,
-    String,
-    Option<String>,
-    String,
-    Option<i64>,
-    Option<i64>,
-    i64,
-    i64,
-);
-
-fn cursor_json(c: &Option<(String, i64)>) -> Value {
-    match c {
-        None => Value::Null,
-        Some((t, id)) => json!({"created_at": format!("{}Z", t.replace(' ', "T")), "post_id": id}),
-    }
-}
-
-/// Thread tree rows: `(id, reply_to_id, visible, username, body, created_at)`.
-
-const VIEWER: i64 = 1;

@@ -728,3 +728,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 ## D930 (CO): ms_features and pl_features base failures
 - ms_features: PG renders a table alias without `AS` (Arel parity, render/select.rs), so the two `from_cte` snapshots expect `FROM "ms_tagged" "ms_posts"` on PG. Test strings only.
 - pl_features: a single preload key renders as an equality, not `IN (..)`; `keys_in` counts that as one key. Test helper only. Both pass on SQLite and PG.
+
+## D931 (CO): social steps.rs raw-SQL leftovers removed
+- `loco-orm-corpus/apps/social/src/steps.rs` kept dead raw-SQL helpers (`post_by_id`, `vis`, `not_muted`, ...) from before the typed port. No step called them; the only `raw::query` left in commerce/social was there. Deleted. Commerce and social now have no `raw::query` and no open buckets; social 40/40 on SQLite and PG, commerce 43/43 bar the accepted D920 race.
