@@ -1704,6 +1704,9 @@ struct FieldInfo {
     soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
+    /// `#[column(generated)]` (Rails `t.virtual`): the database computes the column. It is
+    /// read back, and no create shape, changeset or params setter writes it.
+    generated: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
@@ -1771,6 +1774,7 @@ struct Rule {
 impl FieldInfo {
     const fn required(&self) -> bool {
         !self.nullable
+            && !self.generated
             && !self.has_default
             && !self.managed
             && !self.key
@@ -2467,6 +2471,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut lock_version = false;
     let mut soft_delete = false;
     let mut readonly = false;
+    let mut generated = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -2482,6 +2487,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("readonly", Meta::Path(_)) => readonly = true,
+                    ("generated", Meta::Path(_)) => {
+                        generated = true;
+                        readonly = true;
+                    }
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2840,6 +2849,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         lock_version,
         soft_delete,
         readonly,
+        generated,
         kind,
         rules,
         generate,
@@ -3652,6 +3662,7 @@ impl<'a> Generator<'a> {
             let has_default = field.has_default || field.key || field.managed;
             let is_key = field.key || self.composite.iter().any(|f| f.ident == field.ident);
             let readonly_col = field.readonly;
+            let generated_col = field.generated;
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
@@ -3663,6 +3674,7 @@ impl<'a> Generator<'a> {
                             has_default: #has_default,
                             primary_key: #is_key,
                             readonly: #readonly_col,
+                            generated: #generated_col,
                         }
                     });
                     let trimmed = field.char_len.is_some();
@@ -3736,6 +3748,7 @@ impl<'a> Generator<'a> {
                                 has_default: false,
                                 primary_key: false,
                                 readonly: false,
+                                generated: false,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3752,6 +3765,7 @@ impl<'a> Generator<'a> {
                                     has_default: false,
                                     primary_key: false,
                                     readonly: false,
+                                    generated: false,
                                 }
                             });
                         }
@@ -7814,6 +7828,7 @@ impl<'a> Generator<'a> {
                         .zip(<#model as #p::Model>::__binds(record))
                     {
                         if info.primary_key
+                            || info.generated
                             || <#model as #p::Model>::CREATED_AT.contains(&info.name)
                             || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
                             || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
@@ -8223,7 +8238,7 @@ impl<'a> Generator<'a> {
         }
 
         let mut optional = Vec::new();
-        for field in self.fields.iter().filter(|f| !f.required()) {
+        for field in self.fields.iter().filter(|f| !f.required() && !f.generated) {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
@@ -8686,6 +8701,7 @@ impl<'a> Generator<'a> {
             !f.key
                 && !key_id(f)
                 && !f.managed
+                && !f.generated
                 && !f.lock_version
                 && matches!(f.kind, FieldKind::Plain)
         }) {

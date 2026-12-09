@@ -485,9 +485,18 @@ impl ColumnBuilder {
         self
     }
 
-    /// A stored generated column.
+    /// A stored generated column (`GENERATED ALWAYS AS (sql) STORED`).
     pub fn generated(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.generated = Some(sql.into());
+        self.def.generated_virtual = false;
+        self
+    }
+
+    /// A virtual generated column, computed when read (Rails `t.virtual .., as: sql`;
+    /// `stored: false`). SQLite and PostgreSQL 18 or later.
+    pub fn virtual_as(&mut self, sql: impl Into<String>) -> &mut Self {
+        self.def.generated = Some(sql.into());
+        self.def.generated_virtual = true;
         self
     }
 

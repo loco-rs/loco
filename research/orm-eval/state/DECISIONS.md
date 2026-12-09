@@ -1921,3 +1921,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D966 | RF | SUM over money columns | decisions/D966.md |
 | D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
 | D968 | RF | Citext column type | decisions/D968.md |
+| D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |

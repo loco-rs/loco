@@ -99,6 +99,8 @@ pub struct ColumnDef {
     pub comment: Option<String>,
     /// A stored generated column's expression.
     pub generated: Option<String>,
+    /// The generated column is computed on read (`VIRTUAL`), not stored.
+    pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
 }
@@ -117,6 +119,7 @@ impl ColumnDef {
             check: None,
             comment: None,
             generated: None,
+            generated_virtual: false,
             precision: Precision::Default,
         }
     }
