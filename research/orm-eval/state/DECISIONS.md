@@ -1747,3 +1747,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D860 | AG | R09 n–p re-triage: 2 persistence rows ported (destroyed?/persisted? as row presence); rest proposed to stay n/a(R09) | decisions/D860.md |
 D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
+D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
