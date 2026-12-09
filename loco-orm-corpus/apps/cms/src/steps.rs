@@ -17,7 +17,7 @@ use crate::schema::{
     Attachment, Author, Comment, CommentThread, Page, PageLineage, PageSubtree, PageVersion, Post,
     RankedPost, Redirect, Tag, Tagging,
 };
-use loco_orm::expr::JsonPath;
+use loco_orm::expr::{coalesce_of, JsonPath, RawKey};
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
 
 loco_orm::alias!(Child = Page as "children");
@@ -462,51 +462,34 @@ async fn s12(db: &Db) -> Value {
     )
 }
 
-/// cms.13 moderation_queue.
+/// cms.13 moderation_queue: the polymorphic join is two typed LEFT JOINs, each guarded by the type column.
 async fn s13(db: &Db) -> Value {
-    // GAPS-PP: cms.13 — a polymorphic belongs_to join (type column picks the table) has no typed form;
-    // each side is read typed and the join is made here.
-    let comments = Comment::filter(Comment::status.eq(0i16))
+    let rows = Comment::filter(Comment::status.eq(0i16))
+        .left_join_on::<Post, _, _>(
+            Comment::commentable_type.eq("Post")
+                & Post::id.raw().eq(Comment::commentable_id)
+                & Post::site_id.eq(1i64),
+        )
+        .left_join_on::<Page, _, _>(
+            Comment::commentable_type.eq("Page")
+                & Page::id.raw().eq(Comment::commentable_id)
+                & Page::site_id.eq(1i64),
+        )
+        .filter(Post::id.is_not_null() | Page::id.is_not_null())
         .order_by((Comment::created_at, Comment::id))
+        .limit(20)
+        .select((
+            Comment::id,
+            Comment::commentable_type,
+            coalesce_of(Post::title, Page::title),
+            Comment::author_name,
+        ))
         .all(db)
         .await
         .unwrap();
-    let ids = |ty: &'static str| -> Vec<i64> {
-        comments
-            .iter()
-            .filter(|c| c.commentable_type == ty)
-            .map(|c| c.commentable_id)
-            .collect()
-    };
-    let posts: BTreeMap<i64, String> = Post::filter(
-        Post::site_id.eq(1i64) & Post::id.in_list(ids("Post").into_iter().map(Id::<Post>::new)),
-    )
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|p| (*p.id.get(), p.title))
-    .collect();
-    let pages: BTreeMap<i64, String> = Page::filter(
-        Page::site_id.eq(1i64) & Page::id.in_list(ids("Page").into_iter().map(Id::<Page>::new)),
-    )
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|p| (*p.id.get(), p.title))
-    .collect();
     Value::Array(
-        comments
-            .iter()
-            .filter_map(|c| {
-                let title = match c.commentable_type.as_str() {
-                    "Post" => posts.get(&c.commentable_id),
-                    _ => pages.get(&c.commentable_id),
-                }?;
-                Some(json!({"id": *c.id.get(), "on": c.commentable_type, "title": title, "author_name": c.author_name}))
-            })
-            .take(20)
+        rows.into_iter()
+            .map(|(id, on, title, name)| json!({"id": *id.get(), "on": on, "title": title, "author_name": name}))
             .collect(),
     )
 }
