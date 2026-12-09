@@ -1611,7 +1611,7 @@ pub trait Record: Keyed {
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
     /// table is in the query's scope, so a query of it merges in
     /// (`mary.related_through(Author::comments).merge_joined(Post::query().join(Post::comments))`, D547).
-    fn related_through<R>(&self, relation: R) -> Query<R::Target, R::Scope>
+    fn related_through<R>(&self, relation: R) -> Query<R::Target, R::Scope, <R::Target as Model>::DefaultLoads>
     where
         R: crate::load::ThroughScope<Source = Self, Card = crate::load::Many>,
     {
