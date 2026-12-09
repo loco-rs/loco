@@ -1,0 +1,18 @@
+[package]
+name = "loco-orm-corpus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "KPI 13 synthetic-app corpus: Loco side of the ten apps (PLAN 5A.3)"
+
+[[bin]]
+name = "ledger"
+path = "apps/ledger/src/main.rs"
+
+[dependencies]
+loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread"] }
+serde_json = "1.0.154"
+# gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
+chrono = "0.4.45"

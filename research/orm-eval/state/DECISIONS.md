@@ -1796,3 +1796,5 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 | D721 | CW | D575 R01/R02 re-triage, batch 1: 11 traced rows flip na -> compile-fail (missing/invalid finder names, find_by_id large literal, lazy-read raises on habtm/unloaded relation, scope not on another model) | decisions/D721.md |
 | D628 | HP | KPI 15: in-process fault proxy (loco-orm/tests/faultproxy) and seven proxy scenarios (cut during COMMIT both ways, mid statement, mid autocommit write, mid read, restart, delay) in kpi15_proxy.rs; blackhole deferred(client_deadline) | decisions/D628.md |
 | D689 | EA | na(R17) re-triage of traced files (570 rows audited); ports batches: 24 rows flipped to port | decisions/D689.md |
+D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
+D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord

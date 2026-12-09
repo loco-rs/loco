@@ -179,3 +179,15 @@ A spec may add to these conventions in its own section 0 under "App-specific add
 - SPECs: MySQL collation notes (`utf8mb4_0900_bin` column notes in saas, cms, analytics, messaging, commerce), saas generated-column variant and `live_flag`, MySQL type notes (`MEDIUMTEXT`, JSON expression default), recursion-limit notes (cms.inv02, analytics.03), `ESCAPE` literal note, `max_allowed_packet`, MySQL-only SQL spellings in dialect lists, and the analytics.35 `E.deadlock` tag (MySQL only). Each removal in a notes list leaves a `Removed (D31)` line.
 - Not removed, to review: `E.deadlock` in commerce.31 and social.35 (Postgres can also raise it, so kept); no step existed only for MySQL behaviour apart from the analytics.35 deadlock tag.
 
+
+## 13. Per-app recipe (pilot: `ledger`, D863)
+
+Copy `apps/ledger` and replace its content. Layout: `apps/<app>/{SPEC.md,invariants.sql,gen.rs,src/{main.rs,schema.rs,steps.rs},ruby/run.rb}`.
+
+1. `Cargo.toml` of `loco-orm-corpus`: add `[[bin]] name = "<app>" path = "apps/<app>/src/main.rs"`.
+2. `src/schema.rs`: the SPEC's schema as Loco migrations (`Change` impls, `Migrator::new(db, Migrations::new().add(..)).up()`) plus `#[model]` structs. Loco owns the schema; AR only declares models.
+3. `gen.rs` (`#[path = "../gen.rs"] mod r#gen;`, `gen` is a reserved word): raw sqlx only, never the ORM. Seeds anchors (SPEC 5.1), then generated rows from `(seed, scale, shapes)`. Timestamps are written as `YYYY-MM-DD HH:MM:SS.ffffff` (AR's SQLite text form).
+4. `src/steps.rs`: `ALL: &[(&str, Step)]`, one fn per SPEC step returning the `value` JSON of CONVENTIONS section 3.
+5. `ruby/run.rb`: the same steps with ActiveRecord, `STEPS["Gnn"] = lambda`, one `{step,value}` line each. No AR migrations, no writes under `oracle/`, no recorded traces (D586).
+6. Check: `cargo build -p loco-orm-corpus && python3 scripts/orm/corpus_diff.py <app> [--steps G01,..]`. Exit 0 means step lines and the table dump agree. Any DIFF is classified (Loco defect, Ruby error, spec ambiguity, intentional divergence with a decision id) and recorded in a D-numbered doc.
+7. Binary contract: `<app> setup <db>` (migrate and seed), `<app> run <db> [steps]`. SQLite only until the PG tier is added to corpus_diff.
