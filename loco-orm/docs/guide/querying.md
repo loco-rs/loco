@@ -7456,3 +7456,23 @@ Store::filter(Store::name.eq("a")).change()
     .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
     .update_all(&db).await?;
 ```
+
+## PostgreSQL foreign tables (SA, D954)
+
+A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
+
+```rust
+let schema = db.schema();
+schema.table_exists("foreign_professors").await?;          // false
+schema.data_source_exists("foreign_professors").await?;     // true
+schema.foreign_tables().await?;                             // ["foreign_professors"]
+schema.foreign_table_exists("foreign_professors").await?;   // true
+
+#[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+pub struct ForeignProfessor { pub id: i32, pub name: String }
+
+#[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
+pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+```
+
+`tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.

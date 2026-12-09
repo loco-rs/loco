@@ -54,6 +54,10 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
+    /// PostgreSQL only: `(foreign_table)` in the current schema, by name.
+    ForeignTables,
+    /// PostgreSQL only: one row when the named foreign table exists. Bind: the name.
+    HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
     /// One row when the table has an index on exactly these plain columns, in order.
@@ -229,6 +233,14 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
              AND table_name = $1::text"
         }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
+        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -315,7 +327,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::Extensions
+        Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Uniques
         | Reflect::Exclusions => return None,

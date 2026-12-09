@@ -408,15 +408,39 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(!self.rows(Read::HasView, &[Some(view)]).await?.is_empty())
     }
 
-    /// Rails' `data_source_exists?`: a table or a view.
-    pub async fn data_source_exists(&self, name: &str) -> Result<bool> {
-        Ok(self.table_exists(name).await? || self.view_exists(name).await?)
+    /// Rails' `foreign_tables` (PostgreSQL `CREATE FOREIGN TABLE`; empty elsewhere). A
+    /// foreign table is not in [`tables`](Self::tables): it is a data source, not a table.
+    pub async fn foreign_tables(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::ForeignTables, &[])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
     }
 
-    /// Rails' `data_sources`: tables then views.
+    /// Rails' `foreign_table_exists?` (`false` outside PostgreSQL).
+    pub async fn foreign_table_exists(&self, name: &str) -> Result<bool> {
+        if !self.postgres() {
+            return Ok(false);
+        }
+        Ok(!self.rows(Read::HasForeignTable, &[Some(name)]).await?.is_empty())
+    }
+
+    /// Rails' `data_source_exists?`: a table, a view or a foreign table.
+    pub async fn data_source_exists(&self, name: &str) -> Result<bool> {
+        Ok(self.table_exists(name).await?
+            || self.view_exists(name).await?
+            || self.foreign_table_exists(name).await?)
+    }
+
+    /// Rails' `data_sources`: tables, then views, then foreign tables.
     pub async fn data_sources(&self) -> Result<Vec<String>> {
         let mut all = self.tables().await?;
         all.extend(self.views().await?);
+        all.extend(self.foreign_tables().await?);
         Ok(all)
     }
 
