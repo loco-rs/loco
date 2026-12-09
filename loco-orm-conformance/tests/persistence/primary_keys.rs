@@ -160,16 +160,6 @@ async fn primary_keys__test_serial_with_unquoted_sequence_name() {
 }
 
 #[tokio::test]
-async fn primary_keys__test_create_without_primary_key_no_extra_query() {
-    if known_gap(Dialect::Sqlite, "schema-cache-queries") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "schema-cache-queries") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn primary_keys__test_primary_key_column_type_with_serial_integer() {
     // PostgreSQL's `serial` (or MySQL's `integer`) key; loco-orm's `t.id()` is a bigint key,
     // so the table is raw DDL.
