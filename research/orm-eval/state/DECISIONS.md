@@ -1702,3 +1702,10 @@ See `research/orm-eval/state/decisions/D458.md`.
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
 | D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
 | D566 | AR | grouping-sets: `Node::Grouping`, `sql::{cube, rollup, grouping_sets, together}` for `group_by` (PostgreSQL; SQLite Unsupported) | decisions/D566.md |
+## D517
+
+IN queue slug 7 `association-target-memory`, equivalences: `manifest/sql-equivalences.d/in.toml` gains two entries (`test_build_then_save_with_has_many_inverse` L381 and `..has_one_inverse` L390), reason `star-vs-columns+bind-vs-literal` from the closed list: Rails' recorded value is the unloaded relation `SELECT "people".* .. WHERE "readers"."post_id" = 2`; the port reads `post.related(people)` and sends the column list with a bind.
+
+## D518
+
+IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_with_has_many_inverse` and `test_build_then_save_with_has_one_inverse` (has_many_through_associations_test.rb L375, L384). A built through target is saved with its owner (`Graph::of(&post).through(..)`, which writes the join row Rails writes through the inverse), the post is reloaded, and the relation's SQL is compared (`check_relation_sql`) with the saved person required in it. `f1::Post` gains `single_people` (has_many through readers). The two names leave the gap row; the other rows of the slug stay.
