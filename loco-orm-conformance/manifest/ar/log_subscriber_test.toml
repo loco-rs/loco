@@ -11,8 +11,9 @@ area = "misc"
 ruby = "test_schema_statements_are_ignored"
 class = "LogSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D397"
+tags = ["d575:was:na(R13)", "was:na(R13)"]
 
 [[test]]
 id = "log_subscriber__test_sql_statements_are_not_squeezed"
@@ -21,8 +22,9 @@ area = "misc"
 ruby = "test_sql_statements_are_not_squeezed"
 class = "LogSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D397"
+tags = ["d575:was:na(R13)", "was:na(R13)"]
 
 [[test]]
 id = "log_subscriber__test_basic_query_logging"

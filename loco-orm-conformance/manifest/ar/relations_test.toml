@@ -336,7 +336,7 @@ area = "querying"
 ruby = "test_finding_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -394,7 +394,7 @@ area = "querying"
 ruby = "test_reverse_arel_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_finding_last_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1394,7 +1394,8 @@ area = "querying"
 ruby = "test_to_a_should_dup_target"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)", "spec:D575"]
 
 [[test]]
 id = "relations__test_build"
@@ -1932,7 +1933,7 @@ area = "querying"
 ruby = "test_order_using_scoping"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D162"
 tags = ["was:na(R06)", "spec:11:scoping"]
 
@@ -2684,7 +2685,8 @@ area = "querying"
 ruby = "test_locked_should_not_build_arel"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)", "spec:D575"]
 
 [[test]]
 id = "relations__test_relation_join_method"
@@ -2693,7 +2695,8 @@ area = "querying"
 ruby = "test_relation_join_method"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)", "spec:D575"]
 
 [[test]]
 id = "relations__test_relation_with_private_kernel_method"

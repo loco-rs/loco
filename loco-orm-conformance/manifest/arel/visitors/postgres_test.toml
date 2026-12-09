@@ -71,7 +71,7 @@ area = "arel"
 ruby = "test_produces LATERAL queries with alias"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(lateral)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit"

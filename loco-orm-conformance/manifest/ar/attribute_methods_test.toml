@@ -322,7 +322,7 @@ area = "attributes"
 ruby = "test_read_attribute_for_database"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]

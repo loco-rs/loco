@@ -741,6 +741,11 @@ impl Row {
         self.len() == 0
     }
 
+    /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
+    pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
+        self.column_names().iter().position(|column| column == name)
+    }
+
     /// The column names, in order.
     #[doc(hidden)]
     pub fn column_names(&self) -> Vec<String> {

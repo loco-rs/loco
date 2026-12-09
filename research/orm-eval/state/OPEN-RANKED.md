@@ -45,7 +45,7 @@ Of the ~790 GAPS-PP rows, only the rows whose slug is a carrier below are open. 
 | 12 | `merge-readonly` | 1 | both | loco-orm/src/query.rs | S | 1.00 | QR | `Query::readonly(bool)` |
 | 13 | `relation-primary-key-through` | 1 | both | loco-orm/src/load.rs | S | 1.00 | AH | `ids_by(column)` |
 | 14 | `association-callbacks-build` | 2 | both | loco-orm/src/write/graph (callbacks) | M | 0.67 | BE | before_add/after_add at attach time on a Graph |
-| 15 | `association-scope-includes` | 2 | both | loco-orm/src/model.rs + macros | M | 0.67 | AH | model-level default load list; same API as default-scope-includes, preload-default-scope-merge |
+| 15 | `association-scope-includes` | 2 | both | loco-orm/src/model.rs + macros | M | 0.67 | AH | CLOSED (D451): model-level default load list; ported eager_test L1124/L1133 |
 | 16 | `create-with-nested-attributes` | 2 | both/po/sq | loco-orm/src/write/nested.rs, query.rs | M | 0.67 | AG | `Query::create_with_graph`; also covers create-with-nested |
 | 17 | `merge-through-scope` | 2 | both | loco-orm/src/load.rs (`related` scope) | M | 0.67 | QR | related of a through chain should carry the chain tables |
 | 18 | `select-with-loads` | 2 | both | loco-orm/src/query.rs | M | 0.67 | QR | `Select` keeps the loads |
