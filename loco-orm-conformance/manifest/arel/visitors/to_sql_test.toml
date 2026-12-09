@@ -735,8 +735,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseAnd"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor"
@@ -746,8 +745,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseOr"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
@@ -757,8 +755,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft"
@@ -768,8 +765,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShift
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright"
@@ -779,8 +775,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShift
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_arbitrary_operators"
@@ -799,8 +794,7 @@ ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle BitwiseNot"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "port"
-tags = ["ar:was:deferred(bitwise-ops)"]
-tags = ["t1e:was:port"]
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_arbitrary_operators"
