@@ -1192,6 +1192,31 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
+    /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
+    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D1104). The relation
+    /// is the inverse side, `Interest::human`, and it must reach one row.
+    pub fn with_owner<I>(
+        self,
+        _inverse: I,
+        owner: &I::Target,
+    ) -> Query<M, S, (crate::load::Seeded<I>, L)>
+    where
+        I: Relation<Source = M>,
+        I::Card: crate::load::SingleCard,
+    {
+        use crate::load::Cardinality;
+        Query {
+            ast: self.ast,
+            loads: (
+                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone())),
+                self.loads,
+            ),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
     /// relation scope `-> { select(:id, :name) }`): the query stays a query of `M`, so a
     /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.

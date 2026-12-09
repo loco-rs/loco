@@ -2081,6 +2081,22 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D656 | SX | fixtures (d): load_atomic/load_in + after_commit hooks fired once after commit | decisions/D656.md |
 | D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
 | D658 | SX | fixtures: map of the 95 deferred(fixtures) rows to groups (a)-(e); 0 traced; beyond-(a)-(e) list | decisions/D658.md |
+| D659 | SX | collation: DbColumn.collation reflected on SQLite (CREATE text) and PG (attcollation); add/change_column keep it | decisions/D659.md |
+| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
+| D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
+| D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
+| D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D660 | SX | optimizer-hints: count over a limited/grouped query puts the hint on the outer COUNT select (Rails build_subquery); 5-row test | decisions/D660.md |
+| D661 | SX | disable-referential-integrity: already built (D1054), 5 PG rows re-verified live; SQLite test added | decisions/D661.md |
+| D662 | SX | multi-database: the 5 rows as explicit handles (courses/entrants/colleges), cross-handle associations and nested transactions; SQLite and PG test | decisions/D662.md |
+| D663 | SX | the 12 fixture rows beyond (a)-(e): `Fixtures::with_template` (ERB hook), `!binary` values, YAML merge keys; defaults/datetime/ignore verified; 6 tests | decisions/D663.md |
+| D664 | SX | proof_pg: do_not_recommend on tuple Within impls, ui recordings re-recorded | decisions/D664.md |
+| D1104 | SX | inverse-on-related-find (2 rows): `Query::with_owner(inverse, &owner)` seeds the inverse slot of a `related` read; `Loaded<M>: Borrow<M>` | decisions/D1104.md |
+| D1105 | SX | filter-attributes-inherit (2 rows): per-model `filter_attributes` lists, each model masks only its own; test only | decisions/D1105.md |
+| D1106 | SX | polymorphic-preload-multi-type (2 rows): multi-model morph preload and NULL taggable; test only | decisions/D1106.md |
+| D1107 | SX | custom-pk-hm-source (1 row): through over a has_many source with a custom primary key; test only | decisions/D1107.md |
 | D772 | IN | attribute_methods time_zone-aware custom attributes ported: epoch `AttributeType` over a bigint column, volatile epochs related with `check_instants` | decisions/D772.md |
 | D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
 | D747 | MG | Correction to D746: base already maps SQLite 1811 plus the foreign key message to `ForeignKeyViolation` in `by_code` (SX), so MG removed its duplicate `translate_for` arm. D744 and D745 stand | decision |
