@@ -18,11 +18,24 @@ async fn associations__nested_error__test_index_in_association_order() {
     let tx = cx.tx().await;
     // `guitar.tuning_pegs.create!(pitch: 1)` twice, then `peg2.pitch = nil`
     let guitar = Guitar::new().create(&tx).await.unwrap();
-    let peg1 = TuningPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
-    let peg2 = TuningPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    let peg1 = TuningPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(1.0)
+        .create(&tx)
+        .await
+        .unwrap();
+    let peg2 = TuningPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(2.0)
+        .create(&tx)
+        .await
+        .unwrap();
     let graph = Graph::update(guitar.clone().change())
         .has_many(Guitar::tuning_pegs, Graph::update(peg1.change()))
-        .has_many(Guitar::tuning_pegs, Graph::update(peg2.change().pitch(None::<f64>)))
+        .has_many(
+            Guitar::tuning_pegs,
+            Graph::update(peg2.change().pitch(None::<f64>)),
+        )
         .index_errors();
     let errors = graph.validate().unwrap_err();
     let error = errors.nested(Guitar::tuning_pegs, &guitar).next().unwrap();
@@ -40,17 +53,27 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
     let tx = cx.tx().await;
     // `guitar.update(tuning_pegs_attributes: [{ id: peg2.id, pitch: nil }])`
     let guitar = ViGuitar::new().create(&tx).await.unwrap();
-    ViPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
-    let peg2 = ViPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    ViPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(1.0)
+        .create(&tx)
+        .await
+        .unwrap();
+    let peg2 = ViPeg::new()
+        .guitar_id(guitar.id)
+        .pitch(2.0)
+        .create(&tx)
+        .await
+        .unwrap();
     let saved = Graph::of(&guitar)
-        .nested(
-            ViGuitar::tuning_pegs,
-            vec![nil_peg().id(peg2.id)],
-        )
+        .nested(ViGuitar::tuning_pegs, vec![nil_peg().id(peg2.id)])
         .save(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
-    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    let error = errors
+        .nested(ViGuitar::tuning_pegs, &guitar)
+        .next()
+        .unwrap();
     check("L51", &serde_json::json!({ "__class": error.class_name() }));
     check("L52", &error.inner_error());
     check("L53", &Sym::new(error.attribute()));
@@ -73,7 +96,10 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
         .save(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
-    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    let error = errors
+        .nested(ViGuitar::tuning_pegs, &guitar)
+        .next()
+        .unwrap();
     check("L71", &serde_json::json!({ "__class": error.class_name() }));
     check("L72", &Sym::new(error.attribute()));
     check("L73", &Sym::new(error.kind().code()));

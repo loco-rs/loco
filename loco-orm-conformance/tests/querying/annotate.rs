@@ -10,16 +10,16 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["posts"];
 
 /// What follows `SELECT "posts"."id" FROM "posts" ` in the statement `posts.first` sent.
-async fn first_with(
-    tx: &Transaction<'_>,
-    notes: &[&'static str],
-) -> (Option<QlPost>, String) {
+async fn first_with(tx: &Transaction<'_>, notes: &[&'static str]) -> (Option<QlPost>, String) {
     let mut query = QlPost::query();
     for note in notes {
         query = query.annotate(*note);
     }
     let (post, sql) = capture(query.first(tx)).await;
-    (post.unwrap_or_else(|e| panic!("first: {e}")), sql.only().to_owned())
+    (
+        post.unwrap_or_else(|e| panic!("first: {e}")),
+        sql.only().to_owned(),
+    )
 }
 
 #[tokio::test]
@@ -27,7 +27,11 @@ async fn annotate__test_annotate_wraps_content_in_an_inline_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (post, sql) = first_with(&tx, &["foo"]).await;
-    check_match("L13", &sql, r#"(?i)SELECT "posts"\."id" FROM "posts" /\* foo \*/"#);
+    check_match(
+        "L13",
+        &sql,
+        r#"(?i)SELECT "posts"\."id" FROM "posts" /\* foo \*/"#,
+    );
     check("L13/0:assert", &post);
 }
 
@@ -36,15 +40,27 @@ async fn annotate__test_annotate_is_sanitized() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (post, sql) = first_with(&tx, &["*/foo/*"]).await;
-    check_match("L23", &sql, r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \* /foo/ \* \*/"#);
+    check_match(
+        "L23",
+        &sql,
+        r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \* /foo/ \* \*/"#,
+    );
     check("L23/0:assert", &post);
 
     let (post, sql) = first_with(&tx, &["**//foo//**"]).await;
-    check_match("L28", &sql, r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \*\* //foo// \*\* \*/"#);
+    check_match(
+        "L28",
+        &sql,
+        r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \*\* //foo// \*\* \*/"#,
+    );
     check("L28/0:assert", &post);
 
     let (post, sql) = first_with(&tx, &["* *//foo//* *"]).await;
-    check_match("L33", &sql, r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \* \* //foo// \* \* \*/"#);
+    check_match(
+        "L33",
+        &sql,
+        r#"(?i)SELECT "posts"\."id" FROM "posts" /\* \* \* //foo// \* \* \*/"#,
+    );
     check("L33/0:assert", &post);
 
     let (post, sql) = first_with(&tx, &["*/foo/*", "*/bar"]).await;

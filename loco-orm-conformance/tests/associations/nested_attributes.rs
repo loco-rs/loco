@@ -102,7 +102,8 @@ const FALSY: [&str; 5] = ["null", "\"0\"", "0", "\"false\"", "false"];
 // ---- in general ------------------------------------------------------------------------------
 
 #[tokio::test]
-async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given() {
+async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
@@ -1594,7 +1595,11 @@ async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_
 /// `Pirate.create!(..)` with two parrots, `@pirate.parrots.create!(name: ..)` (the habtm setup of
 /// `TestNestedAttributesOnAHasAndBelongsToManyAssociation`).
 async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
-    let pirate = hc::Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
+    let pirate = hc::Pirate::new()
+        .catchphrase(CATCH)
+        .create(tx)
+        .await
+        .unwrap();
     for name in ["Posideons Killer", "Killer bandita Dionne"] {
         pirate
             .assoc(hc::Pirate::parrots)
@@ -1631,7 +1636,11 @@ async fn nested_attributes__test_can_use_symbols_as_object_identifier() {
 async fn nested_attributes__test_limit_with_less_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = hc::Pirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     let before = hc::Parrot::query().count(&tx).await.unwrap();
     Graph::of(&pirate)
         .nested(
@@ -1651,7 +1660,11 @@ async fn nested_attributes__test_limit_with_less_records() {
 async fn nested_attributes__test_limit_with_number_exact_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = hc::Pirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     let before = hc::Parrot::query().count(&tx).await.unwrap();
     Graph::of(&pirate)
         .nested(
@@ -1671,7 +1684,11 @@ async fn nested_attributes__test_limit_with_number_exact_records() {
 async fn nested_attributes__test_limit_with_exceeding_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = hc::Pirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     // Rails raises on the assignment, `Graph` on `save`, before anything is written.
     let saved = Graph::of(&pirate)
         .nested(
@@ -1689,7 +1706,11 @@ async fn nested_attributes__test_limit_with_exceeding_records() {
 async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single_record_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = hc::Pirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     let parrot = pirate
         .assoc(hc::Pirate::parrots_limited)
         .create(hc::Parrot::new().name("Polly"), &tx)
@@ -1754,9 +1775,8 @@ async fn nested_attributes__test_index_in_nested_attributes_order_order() {
         .create(na::TuningPeg::new().pitch(2.0), &tx)
         .await
         .unwrap();
-    let pegs = |json: String| -> NestedMany<na::TuningPegParams> {
-        serde_json::from_str(&json).unwrap()
-    };
+    let pegs =
+        |json: String| -> NestedMany<na::TuningPegParams> { serde_json::from_str(&json).unwrap() };
     // `guitar.valid?` with its stored pegs: an update that keeps the pitch saves.
     Graph::of(&guitar)
         .nested(

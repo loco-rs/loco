@@ -5,9 +5,9 @@
 //! (`tests/persistence/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
-mod hb_gaps;
-mod fcp;
 mod dy;
+mod fcp;
+mod hb_gaps;
 mod p3b;
 mod rr;
 mod sg;
@@ -47,9 +47,9 @@ mod readonly {}
 mod secure_token {}
 /// `signed_id_test.rb`: 38 manifest rows, 0 `port`.
 mod signed_id {}
+mod au_gaps;
 /// `timestamp_test.rb`: 44 manifest rows, 23 `port`.
 mod timestamp;
-mod au_gaps;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.

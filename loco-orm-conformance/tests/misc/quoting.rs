@@ -14,7 +14,9 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{
+    check_instants, check_today, known_gap, Dialect as OracleDialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 

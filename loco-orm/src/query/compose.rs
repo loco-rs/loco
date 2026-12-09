@@ -97,7 +97,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS
+            && !M::IGNORED_COLUMNS
+            && ast.columns == super::model_columns::<M>()
+        {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?
@@ -180,6 +183,15 @@ impl<M: Model, S, L> Query<M, S, L> {
                 self.ast.ctes.push(cte.clone());
             }
         }
+        self
+    }
+
+    /// Read the rows from a table of this name instead of the model's (Rails
+    /// `Model.from("developers")`): `FROM "name" AS "table"`, so the columns and conditions
+    /// still name `table.col`. A model with `ignored_columns` lists its columns.
+    #[must_use]
+    pub const fn from_table(mut self, name: &'static str) -> Self {
+        self.ast.from_table = Some(name);
         self
     }
 

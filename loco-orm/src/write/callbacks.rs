@@ -257,7 +257,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_destroy.push(Box::new(move |row, _| callback(row)));
+        self.before_destroy
+            .push(Box::new(move |row, _| callback(row)));
         self
     }
 

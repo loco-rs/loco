@@ -8,8 +8,8 @@ use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
 use loco_orm_conformance::ar::assoc::t2::{
-    AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, SpecialClient, Vegetable,
-    NamespacedCompany, VerySpecialClient, WhichCompany,
+    AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, NamespacedCompany,
+    SpecialClient, Vegetable, VerySpecialClient, WhichCompany,
 };
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -417,8 +417,13 @@ async fn inheritance__test_different_namespace_subclass_should_load_correctly_wi
         .await
         .unwrap();
     // `Company.find(item.id)` answers the namespaced class; so does `Namespaced::Company.find`.
-    let base = Company::find(Id::new(item.id.into_inner()), &tx).await.unwrap();
-    check("L119", &any_company_record(AnyCompany::from_base(base).unwrap()));
+    let base = Company::find(Id::new(item.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check(
+        "L119",
+        &any_company_record(AnyCompany::from_base(base).unwrap()),
+    );
     let sub = NamespacedCompany::find(item.id, &tx).await.unwrap();
     check("L120", &company_record(&sub));
 }

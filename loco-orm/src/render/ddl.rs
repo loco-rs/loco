@@ -162,7 +162,11 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
         Bind::Array(_, items) => text_literal(&array_literal(items)?),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
-        Bind::Row(_) => return Err(Error::Configuration("a row value is not a column default".to_owned())),
+        Bind::Row(_) => {
+            return Err(Error::Configuration(
+                "a row value is not a column default".to_owned(),
+            ))
+        }
     })
 }
 
@@ -1053,10 +1057,9 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             return Err(unsupported("create_virtual_table", dialect));
         }
         DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
-        DdlOp::EnableExtension { name } if pg => vec![format!(
-            "CREATE EXTENSION IF NOT EXISTS {}",
-            quote(name)
-        )],
+        DdlOp::EnableExtension { name } if pg => {
+            vec![format!("CREATE EXTENSION IF NOT EXISTS {}", quote(name))]
+        }
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name),
@@ -1086,7 +1089,12 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             index_ref(table, from),
             quote(to)
         )],
-        DdlOp::RenameIndexTo { .. } => return Err(unsupported("rename_index of a table the migrations did not make", dialect)),
+        DdlOp::RenameIndexTo { .. } => {
+            return Err(unsupported(
+                "rename_index of a table the migrations did not make",
+                dialect,
+            ))
+        }
         // SQLite has no enum types: `enum_native` columns carry a CHECK instead.
         DdlOp::CreateEnum { .. }
         | DdlOp::DropEnum { .. }
@@ -1184,22 +1192,32 @@ mod tests {
         let ops = [
             DdlOp::CreateTable {
                 def: posts("posts_user_fk"),
-                indexes: Vec::new(), cond: Presence::default() },
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             DdlOp::CreateTable {
                 def: tags(),
-                indexes: vec![index.clone()], cond: Presence::default() },
+                indexes: vec![index.clone()],
+                cond: Presence::default(),
+            },
             DdlOp::DropTable {
-                name: "tags".to_owned(), cond: Presence::default() },
+                name: "tags".to_owned(),
+                cond: Presence::default(),
+            },
             DdlOp::RenameTable {
                 from: "tags".to_owned(),
                 to: "labels".to_owned(),
             },
             DdlOp::AddColumn {
                 table: "posts".to_owned(),
-                column: ColumnDef::new("title", ColType::String(Some(80))), cond: Presence::default() },
+                column: ColumnDef::new("title", ColType::String(Some(80))),
+                cond: Presence::default(),
+            },
             DdlOp::RemoveColumn {
                 table: "posts".to_owned(),
-                name: "title".to_owned(), cond: Presence::default() },
+                name: "title".to_owned(),
+                cond: Presence::default(),
+            },
             DdlOp::RenameColumn {
                 table: "posts".to_owned(),
                 from: "title".to_owned(),
@@ -1224,7 +1242,9 @@ mod tests {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let op = DdlOp::CreateTable {
                 def: posts("bad\"name"),
-                indexes: Vec::new(), cond: Presence::default() };
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            };
             assert!(matches!(
                 render(&op, dialect),
                 Err(Error::Unsupported { .. })
@@ -1239,7 +1259,9 @@ mod tests {
     fn sqlite_inline_foreign_key_name_is_dropped() {
         let op = DdlOp::CreateTable {
             def: posts("posts_user_fk"),
-            indexes: Vec::new(), cond: Presence::default() };
+            indexes: Vec::new(),
+            cond: Presence::default(),
+        };
         let sqlite = render(&op, Dialect::Sqlite).unwrap_or_default().join(";");
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
         assert!(sqlite
@@ -1293,7 +1315,9 @@ mod tests {
         pin(
             &DdlOp::CreateTable {
                 def: table_def("sch.t", vec![weird, full, quoted]),
-                indexes: Vec::new(), cond: Presence::default() },
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             r#"CREATE TABLE "sch"."t" ( "we""ird" text NOT NULL DEFAULT (lower('X')), "full" text NULL GENERATED ALWAYS AS (a || b) STORED, "n" text NOT NULL DEFAULT 'it''s' )"#,
         );
     }
@@ -1306,10 +1330,18 @@ mod tests {
         pin(
             &DdlOp::CreateTable {
                 def: table_def("a.b.c", vec![col("x")]),
-                indexes: Vec::new(), cond: Presence::default() },
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             r#"CREATE TABLE "a"."b.c" ( "x" text NOT NULL )"#,
         );
-        pin(&DdlOp::DropTable { name: t(), cond: Presence::default() }, r#"DROP TABLE "a"."b.c""#);
+        pin(
+            &DdlOp::DropTable {
+                name: t(),
+                cond: Presence::default(),
+            },
+            r#"DROP TABLE "a"."b.c""#,
+        );
         pin(
             &DdlOp::RenameTable {
                 from: t(),
@@ -1320,13 +1352,17 @@ mod tests {
         pin(
             &DdlOp::AddColumn {
                 table: t(),
-                column: col("x"), cond: Presence::default() },
+                column: col("x"),
+                cond: Presence::default(),
+            },
             r#"ALTER TABLE "a"."b.c" ADD COLUMN "x" text NOT NULL"#,
         );
         pin(
             &DdlOp::RemoveColumn {
                 table: t(),
-                name: "x\"y".to_owned(), cond: Presence::default() },
+                name: "x\"y".to_owned(),
+                cond: Presence::default(),
+            },
             r#"ALTER TABLE "a"."b.c" DROP COLUMN "x""y""#,
         );
         pin(
@@ -1363,7 +1399,9 @@ mod tests {
         t.foreign_keys = vec![f];
         let op = DdlOp::CreateTable {
             def: t,
-            indexes: Vec::new(), cond: Presence::default() };
+            indexes: Vec::new(),
+            cond: Presence::default(),
+        };
         assert!(show(&op, Dialect::Sqlite)
             .contains(r#"FOREIGN KEY ("user_id") REFERENCES "r" ("id") ON DELETE CASCADE"#));
         assert!(show(&op, Dialect::Postgres).contains(
@@ -1376,7 +1414,10 @@ mod tests {
     #[test]
     fn schema_qualified_table_names_quote_per_part() {
         assert_eq!(quote_table("trades"), "\"trades\"");
-        assert_eq!(quote_table("test_schema.trades"), "\"test_schema\".\"trades\"");
+        assert_eq!(
+            quote_table("test_schema.trades"),
+            "\"test_schema\".\"trades\""
+        );
         assert_eq!(quote_table("a.b.c"), "\"a\".\"b.c\"");
     }
 }

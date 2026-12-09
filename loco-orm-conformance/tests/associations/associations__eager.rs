@@ -7,11 +7,7 @@
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqAuthorFavorite, NqComment, NqPost};
 use loco_orm_conformance::ar::assoc::e3;
-use loco_orm_conformance::ar::cr::{
-    CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
-};
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::e4::{FirmPk, WideAccount};
 use loco_orm_conformance::ar::assoc::f1;
@@ -23,15 +19,22 @@ use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::k1 as k;
+use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqAuthorFavorite, NqComment, NqPost};
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::ar::js::{CitationsCitations, WhichLabel, ClientsUsingPrimaryKeysCompanies, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
+};
+use loco_orm_conformance::ar::cr::{
+    CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
 };
 use loco_orm_conformance::ar::eg::{
     ClientRow, EgClient, EgFirm, EgMember, EgRating, EgSuperMembership, EgTagging, EgTempAuthor,
     TaggingsTags,
+};
+use loco_orm_conformance::ar::js::{
+    ChildComments, CitationsCitations, Clients, ClientsUsingPrimaryKeysCompanies, JsCitation,
+    JsClient, JsComment, JsFirm, WhichLabel,
 };
 use loco_orm_conformance::ar::na;
 use loco_orm_conformance::fixtures::{authors, comments, jobs, people, pirates, posts, sponsors};
@@ -134,7 +137,6 @@ async fn associations__eager__test_loading_with_one_association() {
         .unwrap();
     check("L77", &by_title.comments().len());
 }
-
 
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association() {
@@ -504,7 +506,10 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let rating = EgRating::query().first(&tx).await.unwrap().unwrap();
-    let related = rating.related(EgRating::taggings_without_tag).all(&tx).await;
+    let related = rating
+        .related(EgRating::taggings_without_tag)
+        .all(&tx)
+        .await;
     check("L102", &relation("Tagging", &related));
     let preloaded = EgRating::query()
         .with(EgRating::taggings_without_tag)
@@ -542,7 +547,14 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
     let tx = cx.tx().await;
     let member = na::Member::query().first(&tx).await.unwrap().unwrap();
     check("L124", &member);
-    check("L125", &member.related(na::Member::general_club).first(&tx).await.unwrap());
+    check(
+        "L125",
+        &member
+            .related(na::Member::general_club)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     let preloaded = na::Member::query()
         .with(na::Member::general_club)
         .first(&tx)
@@ -567,9 +579,24 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
     // `memberships` twice; the eager one is read under Rails' alias (`super_memberships_members`).
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
-    let member = EgMember::query().join(EgMember::favorite_memberships).first(&tx).await.unwrap().unwrap();
+    let member = EgMember::query()
+        .join(EgMember::favorite_memberships)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L140", &member);
-    check("L141", &relation("SuperMembership", &Ok(member.related(EgMember::super_memberships).all(&tx).await.unwrap())));
+    check(
+        "L141",
+        &relation(
+            "SuperMembership",
+            &Ok(member
+                .related(EgMember::super_memberships)
+                .all(&tx)
+                .await
+                .unwrap()),
+        ),
+    );
     let preloaded = EgMember::query()
         .join(EgMember::favorite_memberships)
         .with(EgMember::super_memberships)
@@ -578,7 +605,13 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
         .unwrap()
         .unwrap();
     check("L144", &*preloaded);
-    check("L145", &relation("SuperMembership", &Ok(preloaded.super_memberships().to_vec())));
+    check(
+        "L145",
+        &relation(
+            "SuperMembership",
+            &Ok(preloaded.super_memberships().to_vec()),
+        ),
+    );
     let eager = EgMember::query()
         .join(EgMember::favorite_memberships)
         .eager_load(EgMember::super_memberships)
@@ -587,7 +620,10 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
         .unwrap()
         .unwrap();
     check("L148", &*eager);
-    check("L149", &relation("SuperMembership", &Ok(eager.super_memberships().to_vec())));
+    check(
+        "L149",
+        &relation("SuperMembership", &Ok(eager.super_memberships().to_vec())),
+    );
 }
 
 #[tokio::test]
@@ -746,7 +782,9 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
     // `children.label` is the enum `child`: the alias `children` is the second read of `comments`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parent = JsComment::find(Id::new(comments::GREETINGS), &tx).await.unwrap();
+    let parent = JsComment::find(Id::new(comments::GREETINGS), &tx)
+        .await
+        .unwrap();
     let child = JsComment::new()
         .post_id(parent.post_id)
         .body("hi")
@@ -948,9 +986,17 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
 ) {
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
-    let book = CrBook::find((Id::new(550_090_038), 342_015_473), &tx).await.unwrap();
+    let book = CrBook::find((Id::new(550_090_038), 342_015_473), &tx)
+        .await
+        .unwrap();
     // `book.update_columns(shop_id: nil, order_id: nil)`.
-    let book = book.change().shop_id(None).order_id(None).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .shop_id(None)
+        .order_id(None)
+        .update(&tx)
+        .await
+        .unwrap();
     // `includes(:order).find(book.id)`: a key with a NULL component reaches no order, so the
     // preload sends nothing and the load is the one statement of `find`.
     let (found, sql) = capture(
@@ -1344,9 +1390,20 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = NqAuthor::find(2, &tx).await.unwrap();
-    NqPost::new().author_id(author.id).title("TITLE").body("BODY").create(&tx).await.unwrap();
+    NqPost::new()
+        .author_id(author.id)
+        .title("TITLE")
+        .body("BODY")
+        .create(&tx)
+        .await
+        .unwrap();
     for favorite in [1, 2] {
-        NqAuthorFavorite::new().author_id(author.id).favorite_author_id(favorite).create(&tx).await.unwrap();
+        NqAuthorFavorite::new()
+            .author_id(author.id)
+            .favorite_author_id(favorite)
+            .create(&tx)
+            .await
+            .unwrap();
     }
     let posts = author
         .related(NqAuthor::posts)
@@ -1355,7 +1412,8 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
         .all(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async { posts[0].author_favorites().first().map(|f| f.author_id) }).await;
+    let (_, sql) =
+        capture(async { posts[0].author_favorites().first().map(|f| f.author_id) }).await;
     check("L617/1:assert_equal", &sql.statements.len());
 }
 
@@ -2404,11 +2462,12 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
     // developers: :contracts)`: one statement reads `developers` and `contracts` twice; the
     // second visit (through the habtm) is aliased `developers_projects`, `contracts_developers`.
     let tree = || {
-        EpProject::query().eager_load(
-            EpProject::mentor
-                .eager_load(EpMentor::developers.eager_load(EpDeveloper::contracts)),
-        )
-        .eager_load(EpProject::developers.eager_load(EpDeveloper::contracts))
+        EpProject::query()
+            .eager_load(
+                EpProject::mentor
+                    .eager_load(EpMentor::developers.eager_load(EpDeveloper::contracts)),
+            )
+            .eager_load(EpProject::developers.eager_load(EpDeveloper::contracts))
     };
     // Rails calls `projects.last` twice (the relation stays unloaded): two statements each.
     let (loaded, sql) = capture(async {
@@ -2422,7 +2481,9 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
     let via_mentor = via_mentor.unwrap();
     let via_habtm = via_habtm.unwrap();
     // `projects.last.mentor.developers.first.contracts`
-    let from_mentor = via_mentor.mentor().unwrap().developers()[0].contracts().to_vec();
+    let from_mentor = via_mentor.mentor().unwrap().developers()[0]
+        .contracts()
+        .to_vec();
     // `projects.last.developers.last.contracts`
     let from_habtm = via_habtm.developers().last().unwrap().contracts().to_vec();
     check("L1389", &relation("Contract", &Ok(from_mentor)));
@@ -2642,7 +2703,10 @@ async fn associations__eager__test_preloading_belongs_to_association_associated_
         every_post_loaded &= post.comments() == read.as_slice();
     }
     check("L1668", &every_post_loaded);
-    let post = posts.iter().find(|post| post.id == SHARDED_GREAT_POST).unwrap();
+    let post = posts
+        .iter()
+        .find(|post| post.id == SHARDED_GREAT_POST)
+        .unwrap();
     check("L1672", &post.comments().to_vec());
 }
 
@@ -2656,7 +2720,12 @@ async fn associations__eager__test_preloading_belongs_to_association_sql() {
             .with(ShBlogPost::comments)
             .all(&tx)
             .await?;
-        Ok::<_, Error>(posts.iter().map(|post| post.comments().to_vec()).collect::<Vec<_>>())
+        Ok::<_, Error>(
+            posts
+                .iter()
+                .map(|post| post.comments().to_vec())
+                .collect::<Vec<_>>(),
+        )
     })
     .await;
     check("L1681", &comments.unwrap().len());
@@ -2682,11 +2751,18 @@ async fn associations__eager__test_preloading_has_many_association_associated_by
         .unwrap();
     let mut every_comment_loaded = true;
     for comment in &comments {
-        let read = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
+        let read = comment
+            .related(ShComment::blog_post)
+            .first(&tx)
+            .await
+            .unwrap();
         every_comment_loaded &= comment.blog_post() == read.as_ref();
     }
     check("L1692", &every_comment_loaded);
-    let comment = comments.iter().find(|comment| comment.id == SHARDED_GREAT_COMMENT).unwrap();
+    let comment = comments
+        .iter()
+        .find(|comment| comment.id == SHARDED_GREAT_COMMENT)
+        .unwrap();
     check("L1695", &comment.blog_post());
 }
 
@@ -2720,9 +2796,7 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
         .unwrap();
     let actual: std::collections::BTreeMap<String, String> = comments
         .iter()
-        .filter_map(|comment| {
-            Some((comment.text.clone()?, comment.post()?.title.clone()))
-        })
+        .filter_map(|comment| Some((comment.text.clone()?, comment.post()?.title.clone())))
         .collect();
     check("L1732", &serde_json::json!(actual));
 }
@@ -2753,7 +2827,12 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
     let tx = cx.tx().await;
     let order_1 = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
     let order_2 = CrOrder::new().shop_id(300).create(&tx).await.unwrap();
-    for (order, signature) in [(&order_1, "A"), (&order_1, "Z"), (&order_2, "A"), (&order_2, "Z")] {
+    for (order, signature) in [
+        (&order_1, "A"),
+        (&order_1, "Z"),
+        (&order_2, "A"),
+        (&order_2, "Z"),
+    ] {
         order
             .assoc(CrOrder::order_agreements)
             .create(CrOrderAgreement::new().signature(signature), &tx)
@@ -2768,9 +2847,18 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
         .all(&tx)
         .await
         .unwrap();
-    check("L1752", &results.iter().map(|order| &**order).collect::<Vec<_>>());
-    check("L1753", &results[0].order_agreements().iter().collect::<Vec<_>>());
-    check("L1754", &results[1].order_agreements().iter().collect::<Vec<_>>());
+    check(
+        "L1752",
+        &results.iter().map(|order| &**order).collect::<Vec<_>>(),
+    );
+    check(
+        "L1753",
+        &results[0].order_agreements().iter().collect::<Vec<_>>(),
+    );
+    check(
+        "L1754",
+        &results[1].order_agreements().iter().collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -3162,6 +3250,9 @@ async fn associations__eager__test_base_messages() {
     // `{ record_count: Developer.all.to_a.count, class_name: "Developer" }`: the event carries the
     // count of the rows read (an opaque `Event` in the trace).
     let events = of_model(&seen, "Developer");
-    check("L1160#0", &events.iter().filter(|n| **n == developers.len()).count());
+    check(
+        "L1160#0",
+        &events.iter().filter(|n| **n == developers.len()).count(),
+    );
     check("L1160#1", &events.last());
 }

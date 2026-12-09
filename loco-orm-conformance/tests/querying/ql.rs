@@ -11,9 +11,7 @@ use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
-use loco_orm_conformance::oracle::{
-    check_match, check_random_differs, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_match, check_random_differs, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// How many of the statements match `pattern` (the helper's own `assert_operator`).

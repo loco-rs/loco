@@ -3,12 +3,14 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{
-    before_iris, take_log, AuComment, AuCbPerson, AuDestroyByParentAuthor, AuDestroyByParentBook, AuEye, AuIris, AuReference, PostWithAfterCreate,
+    before_iris, take_log, AuCbPerson, AuComment, AuDestroyByParentAuthor, AuDestroyByParentBook,
+    AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model() {
+async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model(
+) {
     // Rails hands the new person an already stored reference; a `Graph` child is always a new
     // row, so the person gets a new one. The path under test is the same: the autosaved
     // `has_many` and the `after_create` that updates the person itself (`Chain::autosave` +
@@ -20,14 +22,22 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
         .save(&tx)
         .await
         .expect("person");
-    let reference = saved.related(AuCbPerson::references).first(&tx).await.expect("read");
-    check("L68", &reference.and_then(|r| r.person_id).map(|id| *id.get()));
+    let reference = saved
+        .related(AuCbPerson::references)
+        .first(&tx)
+        .await
+        .expect("read");
+    check(
+        "L68",
+        &reference.and_then(|r| r.person_id).map(|id| *id.get()),
+    );
     let person = AuCbPerson::find(saved.id, &tx).await.expect("person");
     check("L69", &person.first_name);
 }
 
 #[tokio::test]
-async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback() {
+async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback(
+) {
     if gap("callback-writes") {
         return;
     }
@@ -46,7 +56,10 @@ async fn autosave_association__test_callbacks_firing_order_on_create() {
         .save(&tx)
         .await
         .expect("ok");
-    check("L299", &before_iris(&take_log(), "eye:create", "iris:create"));
+    check(
+        "L299",
+        &before_iris(&take_log(), "eye:create", "iris:create"),
+    );
 }
 
 #[tokio::test]
@@ -58,14 +71,22 @@ async fn autosave_association__test_callbacks_firing_order_on_update() {
         .save(&tx)
         .await
         .expect("ok");
-    let iris = eye.related(AuEye::iris).first(&tx).await.unwrap().expect("ok");
+    let iris = eye
+        .related(AuEye::iris)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("ok");
     take_log();
     Graph::of(&eye)
         .has_one(AuEye::iris, Graph::update(iris.change().color("green")))
         .save(&tx)
         .await
         .expect("ok");
-    check("L305", &before_iris(&take_log(), "eye:update", "iris:update"));
+    check(
+        "L305",
+        &before_iris(&take_log(), "eye:update", "iris:update"),
+    );
 }
 
 #[tokio::test]
@@ -81,7 +102,12 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
         .expect("ok");
     let mut stack = before_iris(&take_log(), "eye:save", "iris:create");
     check("L310", &stack);
-    let iris = eye.related(AuEye::iris).first(&tx).await.unwrap().expect("ok");
+    let iris = eye
+        .related(AuEye::iris)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("ok");
     Graph::of(&eye)
         .has_one(AuEye::iris, Graph::update(iris.change().color("blue")))
         .save(&tx)
@@ -97,17 +123,24 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
     // `after_create` callback (an `after_write` hook) reads it and writes `author_id`.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let post = Graph::create(PostWithAfterCreate::new().title("Captain Murphy").body("is back"))
-        .has_many(PostWithAfterCreate::comments, AuComment::new().body("foo"))
-        .save(&tx)
+    let post = Graph::create(
+        PostWithAfterCreate::new()
+            .title("Captain Murphy")
+            .body("is back"),
+    )
+    .has_many(PostWithAfterCreate::comments, AuComment::new().body("foo"))
+    .save(&tx)
+    .await
+    .expect("saved");
+    let stored = PostWithAfterCreate::find(post.id, &tx)
         .await
-        .expect("saved");
-    let stored = PostWithAfterCreate::find(post.id, &tx).await.expect("stored");
+        .expect("stored");
     check("L1171", &stored.author_id);
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy() {
+async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy(
+) {
     // The book's `before_destroy` aborts unless `destroyed_by_association()`; the author's
     // `dependent: :destroy` destroys it under that flag.
     let cx = Cx::new(&[]).await;
@@ -130,7 +163,8 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace() {
+async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = AuDestroyByParentAuthor::new()
@@ -154,4 +188,3 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
         &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
     );
 }
-

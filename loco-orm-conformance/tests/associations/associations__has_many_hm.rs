@@ -7,25 +7,28 @@
 //! on term order).
 use crate::common::{gap, relation};
 use loco_orm::has_inverse;
+use loco_orm::sql::sum;
+use loco_orm::validate::{Valid, ValidationContext};
+use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
-use loco_orm_conformance::ar::au::{
-    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm, AuTire,
-};
-use loco_orm_conformance::ar::assoc::AsRails;
-use loco_orm::validate::{Valid, ValidationContext};
-use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
-use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
-use loco_orm_conformance::ar::ab::CountedTaggedPost;
-use loco_orm_conformance::ar::assoc::nq::NqPost;
-use loco_orm_conformance::ar::hm::*;
-use loco_orm_conformance::ar::assoc::q3::Relation;
-use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
-use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
-use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
+use loco_orm_conformance::ar::assoc::nq::NqPost;
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
+use loco_orm_conformance::ar::assoc::AsRails;
+use loco_orm_conformance::ar::au::{
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm,
+    AuTire,
+};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
+use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
 use loco_orm_conformance::ar::rr::{ReadonlyP, RrAuthor};
+use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
+use loco_orm_conformance::ar::vi::{
+    ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
@@ -581,7 +584,9 @@ async fn associations__has_many_associations__test_build_from_association_should
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let author = ScAuthor::find(Id::new(1), &tx).await.unwrap();
-    let post = author.assoc(ScAuthor::thinking_posts).build(PlainPost::new());
+    let post = author
+        .assoc(ScAuthor::thinking_posts)
+        .build(PlainPost::new());
     check("L291", &post.get(PlainPost::title));
 }
 
@@ -735,7 +740,11 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_p
         .save(&tx)
         .await;
     saved.unwrap_err();
-    let rows = firm.related(AuRaiseFirm::clients_of_firm).all(&tx).await.unwrap();
+    let rows = firm
+        .related(AuRaiseFirm::clients_of_firm)
+        .all(&tx)
+        .await
+        .unwrap();
     let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
     check("L1106", &relation("Client", &Ok(rows)));
 }
@@ -759,13 +768,19 @@ async fn associations__has_many_associations__test_deleting_models_with_composit
         .all(&tx)
         .await
         .unwrap();
-    check("L1300", &author.related(CrAuthor::books).count(&tx).await.unwrap());
+    check(
+        "L1300",
+        &author.related(CrAuthor::books).count(&tx).await.unwrap(),
+    );
     author
         .assoc(CrAuthor::books)
         .delete(&books[0], &tx)
         .await
         .unwrap();
-    check("L1305", &author.related(CrAuthor::books).count(&tx).await.unwrap());
+    check(
+        "L1305",
+        &author.related(CrAuthor::books).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -800,12 +815,18 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
         .await
         .unwrap()
         .unwrap();
-    let before = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_delete_all_count;
+    let before = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_delete_all_count;
     post.assoc(CountedTaggedPost::taggings_with_delete_all)
         .delete(&first, &tx)
         .await
         .unwrap();
-    let after = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_delete_all_count;
+    let after = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_delete_all_count;
     check("L1461", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
 
@@ -832,12 +853,18 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
         .await
         .unwrap()
         .unwrap();
-    let before = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_destroy_count;
+    let before = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_destroy_count;
     post.assoc(CountedTaggedPost::taggings_with_destroy)
         .delete(&first, &tx)
         .await
         .unwrap();
-    let after = CountedTaggedPost::find(1, &tx).await.unwrap().taggings_with_destroy_count;
+    let after = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_destroy_count;
     check("L1470", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
 
@@ -864,14 +891,25 @@ async fn associations__has_many_associations__test_restrict_with_error() {
         .create(RestrictedChild::new().name("child"), &tx)
         .await
         .unwrap();
-    check("L1998/0:assert", &firm.related(Firm::companies).exists(&tx).await.unwrap());
+    check(
+        "L1998/0:assert",
+        &firm.related(Firm::companies).exists(&tx).await.unwrap(),
+    );
     let destroyed = firm.clone().delete(&tx).await;
-    let errors = destroyed.as_ref().err().and_then(Error::validation).unwrap();
+    let errors = destroyed
+        .as_ref()
+        .err()
+        .and_then(Error::validation)
+        .unwrap();
     check("L2002/0:assert", &!errors.full_messages().is_empty());
     check("L2004", &errors.full_messages().first());
     check(
         "L2005",
-        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+        &Firm::query()
+            .filter(Firm::name.eq("restrict"))
+            .exists(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L2006",
@@ -1014,8 +1052,7 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many(
-) {
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
     // `firm.contracts.create!`: the contract's `before_save` and `after_save` run once each.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1113,7 +1150,12 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
         .await
         .unwrap()
         .unwrap();
-    categorization.change().special(Some(true)).update(&tx).await.unwrap();
+    categorization
+        .change()
+        .special(Some(true))
+        .update(&tx)
+        .await
+        .unwrap();
     let before = david
         .related(ScAuthor::posts_with_special_categorizations)
         .all(&tx)
@@ -1150,8 +1192,16 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
     // the topic's `replies_count` by one although its default scope hides approved topics.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = HmRejectedTopic::new().approved(true).create(&tx).await.unwrap();
-    let before = HmRejectedTopic::unscoped().find(*topic.id.get(), &tx).await.unwrap().replies_count;
+    let topic = HmRejectedTopic::new()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap();
+    let before = HmRejectedTopic::unscoped()
+        .find(*topic.id.get(), &tx)
+        .await
+        .unwrap()
+        .replies_count;
     let (out, _sql) = capture(async {
         topic
             .assoc(HmRejectedTopic::approved_replies)
@@ -1160,8 +1210,15 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
     })
     .await;
     out.unwrap();
-    let after = HmRejectedTopic::unscoped().find(*topic.id.get(), &tx).await.unwrap().replies_count;
-    check("L2898/1:assert_equal", &(after.unwrap_or(0) - before.unwrap_or(0)));
+    let after = HmRejectedTopic::unscoped()
+        .find(*topic.id.get(), &tx)
+        .await
+        .unwrap()
+        .replies_count;
+    check(
+        "L2898/1:assert_equal",
+        &(after.unwrap_or(0) - before.unwrap_or(0)),
+    );
 }
 
 #[tokio::test]
@@ -1176,7 +1233,11 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
     let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
     check("L2918", &conference.is_ok());
     // `ship.errors[:name].first`: the ship was validated in the owner's context
-    let ship_errors = Valid::check_in(&held[0], Some(ViFamousShipContext::Conference.context_name())).unwrap_err();
+    let ship_errors = Valid::check_in(
+        &held[0],
+        Some(ViFamousShipContext::Conference.context_name()),
+    )
+    .unwrap_err();
     check("L2919", &ship_errors.on(ViFamousShip::name).next());
 }
 
@@ -1187,7 +1248,11 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     // attached to a new owner are linked and saved by the one save (D209).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bulb = HmBulb::new().name("defaulty").create(&tx).await.expect("ok");
+    let bulb = HmBulb::new()
+        .name("defaulty")
+        .create(&tx)
+        .await
+        .expect("ok");
     let tire = AuTire::new().create(&tx).await.expect("ok");
     let car = Graph::create(AuCar::new().name("honda"))
         .has_many(AuCar::bulbs, Graph::of(&bulb))
@@ -1196,8 +1261,14 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
         .await
         .expect("ok");
     check("L2941", &car.saved_change_to(AuCar::name));
-    check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
-    check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
+    check(
+        "L2943",
+        &car.related(AuCar::bulbs).count(&tx).await.unwrap(),
+    );
+    check(
+        "L2944",
+        &car.related(AuCar::tires).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1212,7 +1283,13 @@ async fn associations__has_many_associations__test_prevent_double_insertion_of_n
         .create(AuCallbackBulb::new(), &tx)
         .await
         .expect("bulb");
-    check("L3043", &car.related(AuCar::callback_bulbs).count(&tx).await.expect("count"));
+    check(
+        "L3043",
+        &car.related(AuCar::callback_bulbs)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
 }
 
 #[tokio::test]
@@ -1307,7 +1384,13 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
         .unwrap();
     let author = author.reload(&tx).await.unwrap();
     let after = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
-    check("L3278", &after.iter().map(|(a, i)| vec![*a, i64::from(*i)]).collect::<Vec<_>>());
+    check(
+        "L3278",
+        &after
+            .iter()
+            .map(|(a, i)| vec![*a, i64::from(*i)])
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -1346,4 +1429,3 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
     check("L185#0", &relation("Student", &through_college));
     check("L185#0", &relation("Student", &by_where));
 }
-

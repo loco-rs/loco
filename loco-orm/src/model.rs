@@ -119,6 +119,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// (Rails `to_sql`) lists the columns instead of `"table".*`.
     #[doc(hidden)]
     const IGNORED_COLUMNS: bool = false;
+    /// `#[model(ignored_columns = ["a", "b"])]` (Rails `ignored_columns`): the names the table
+    /// has and the struct leaves out, for reflection only.
+    #[doc(hidden)]
+    const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[];
     /// `#[model(param_delimiter = ",")]`: what joins a composite key in `to_param`.
     #[doc(hidden)]
     const PARAM_DELIMITER: &'static str = "_";
@@ -160,7 +164,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The rules declared on one column (Rails `Model.validators_on(:name)`).
     #[must_use]
-    fn validators_on<C: Column<Model = Self>>(_column: C) -> Vec<&'static crate::validate::RuleInfo> {
+    fn validators_on<C: Column<Model = Self>>(
+        _column: C,
+    ) -> Vec<&'static crate::validate::RuleInfo> {
         Self::RULES.iter().filter(|r| r.column == C::NAME).collect()
     }
 
@@ -775,10 +781,13 @@ impl<'a, M: Model> Draft<'a, M> {
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
-                    let stored = M::COLUMNS.iter().position(|c| c.name == name).and_then(|at| {
-                        self.record.and_then(|r| r.__binds().into_iter().nth(at))
-                    });
-                    !stored.as_ref().is_some_and(|s| crate::write::same_bind(s, bind))
+                    let stored = M::COLUMNS
+                        .iter()
+                        .position(|c| c.name == name)
+                        .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
+                    !stored
+                        .as_ref()
+                        .is_some_and(|s| crate::write::same_bind(s, bind))
                 }
                 Some(_) => true,
             },
@@ -1028,7 +1037,10 @@ fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
             Bind::I32(n) => n.to_string(),
             Bind::I64(n) => n.to_string(),
             Bind::Uuid(u) => format!("\"{u}\""),
-            Bind::Row(items) => format!("[{}]", items.iter().map(inspect).collect::<Vec<_>>().join(", ")),
+            Bind::Row(items) => format!(
+                "[{}]",
+                items.iter().map(inspect).collect::<Vec<_>>().join(", ")
+            ),
             other => format!("{other:?}"),
         }
     }
@@ -1057,7 +1069,10 @@ pub(crate) fn key_columns_node(table: &'static str, columns: &[&'static str]) ->
 
 /// The key columns as separate select columns.
 pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
-    M::KEY_COLUMNS.iter().map(|c| Node::column(M::TABLE, c)).collect()
+    M::KEY_COLUMNS
+        .iter()
+        .map(|c| Node::column(M::TABLE, c))
+        .collect()
 }
 
 /// The rows with none of these keys (D196): `key != ?`, `key NOT IN (..)`, or `NOT (a = ? AND
@@ -1101,7 +1116,10 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
 }
 
 type FindCache = std::sync::RwLock<
-    crate::error::fx::FxHashMap<(std::any::TypeId, crate::error::Dialect), Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>>,
+    crate::error::fx::FxHashMap<
+        (std::any::TypeId, crate::error::Dialect),
+        Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>,
+    >,
 >;
 
 /// The statement `find` sends: the SQL text of `SELECT .. WHERE key = ? LIMIT 1` is rendered
@@ -1124,10 +1142,7 @@ fn find_statement<M: Keyed>(
     }
     let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
-    let hit = cache
-        .read()
-        .ok()
-        .and_then(|map| map.get(&slot).cloned());
+    let hit = cache.read().ok().and_then(|map| map.get(&slot).cloned());
     let key_binds = match key.to_bind() {
         Bind::Row(items) => items,
         bind => vec![bind],
@@ -1145,7 +1160,8 @@ fn find_statement<M: Keyed>(
                 && !statement.skip_cache
                 && statement.binds.len() > n
                 && statement.binds[..n] == key_binds[..];
-            let entry = usable.then(|| std::sync::Arc::new((statement.sql.clone(), statement.binds.clone())));
+            let entry = usable
+                .then(|| std::sync::Arc::new((statement.sql.clone(), statement.binds.clone())));
             if let Ok(mut map) = cache.write() {
                 map.insert(slot, entry);
             }
@@ -1333,7 +1349,11 @@ pub trait Record: Keyed {
     {
         let mut errors = self.valid().err().unwrap_or_default();
         errors.children(children);
-        if errors.is_empty() { Ok(()) } else { Err(errors) }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
     }
 
     /// [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
@@ -1350,9 +1370,18 @@ pub trait Record: Keyed {
         Self: Writable,
     {
         let mask = crate::validate::ValidationContext::mask(context);
-        let mut errors = crate::write::valid_record_in(self, mask).err().unwrap_or_default();
-        errors.children_in(children, Some(crate::validate::ValidationContext::context_name(context)));
-        if errors.is_empty() { Ok(()) } else { Err(errors) }
+        let mut errors = crate::write::valid_record_in(self, mask)
+            .err()
+            .unwrap_or_default();
+        errors.children_in(
+            children,
+            Some(crate::validate::ValidationContext::context_name(context)),
+        );
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
     }
 
     /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
@@ -1400,7 +1429,10 @@ pub trait Record: Keyed {
 
     /// [`touch`](Self::touch), and the result also says what the touch changed (Rails
     /// `saved_changes` after `touch`: the stamped columns, and a lock version it bumped).
-    fn touch_saved<E>(&self, db: &E) -> impl Future<Output = Result<crate::write::dirty::Saved<Self>>> + Send
+    fn touch_saved<E>(
+        &self,
+        db: &E,
+    ) -> impl Future<Output = Result<crate::write::dirty::Saved<Self>>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -1611,7 +1643,6 @@ pub trait StiWithin<N> {}
 
 impl<M: Model> StiWithin<M> for M {}
 
-
 // ---- secure tokens (Rails `has_secure_token`, D219) -------------------------------------------
 
 /// The 58 characters of Rails' `SecureRandom.base58`: no `0`, `O`, `I` or `l`.
@@ -1648,7 +1679,6 @@ pub trait SecureToken: Column {
     /// The token's length in characters.
     const LENGTH: usize;
 }
-
 
 /// The guard constructors of an executor (D219): Rails' `Model.no_touching { .. }` and
 /// `Model.suppress { .. }` as values.

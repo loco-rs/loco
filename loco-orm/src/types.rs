@@ -274,7 +274,10 @@ impl Numeric {
         let body = text.strip_prefix(['-', '+']).unwrap_or(text);
         let (int, frac) = body.split_once('.').map_or((body, ""), |(i, f)| (i, f));
         let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-        if int.is_empty() || !digits(int) || !digits(frac) || (body.contains('.') && frac.is_empty())
+        if int.is_empty()
+            || !digits(int)
+            || !digits(frac)
+            || (body.contains('.') && frac.is_empty())
         {
             return Err(Error::Configuration(format!(
                 "`{text}` is not a decimal number"
@@ -993,24 +996,43 @@ fn ruby_float_text(f: f64) -> String {
     if abs != 0.0 && !(1e-4..1e16).contains(&abs) {
         let text = format!("{f:e}");
         let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        let mantissa = if mantissa.contains('.') { mantissa.to_owned() } else { format!("{mantissa}.0") };
+        let mantissa = if mantissa.contains('.') {
+            mantissa.to_owned()
+        } else {
+            format!("{mantissa}.0")
+        };
         let exponent: i32 = exponent.parse().unwrap_or(0);
-        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+        return format!(
+            "{mantissa}e{}{:02}",
+            if exponent < 0 { '-' } else { '+' },
+            exponent.abs()
+        );
     }
     let text = f.to_string();
-    if text.contains('.') { text } else { format!("{text}.0") }
+    if text.contains('.') {
+        text
+    } else {
+        format!("{text}.0")
+    }
 }
 
 /// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
 fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
     let t = text.trim();
-    ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-        .iter()
-        .find_map(|f| {
-            NaiveDateTime::parse_from_str(t, f)
+    [
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+    ]
+    .iter()
+    .find_map(|f| {
+        NaiveDateTime::parse_from_str(t, f).ok().or_else(|| {
+            Date::parse_from_str(t, f)
                 .ok()
-                .or_else(|| Date::parse_from_str(t, f).ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
         })
+    })
 }
 
 /// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..).

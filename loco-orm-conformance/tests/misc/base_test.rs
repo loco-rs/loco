@@ -1117,6 +1117,24 @@ async fn base__test_ignored_columns_not_included_in_select() {
 }
 
 #[tokio::test]
+async fn base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    check(
+        "L1910",
+        &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec(),
+    );
+    let query = BmDeveloper::query()
+        .from_table("developers")
+        .to_sql(cx.db().dialect())
+        .unwrap_or_default();
+    check_match(
+        "L1914",
+        &query,
+        r#"SELECT "developers"\."id".* FROM "?developers"?"#,
+    );
+}
+
+#[tokio::test]
 async fn base__test_only_columns_are_enumerated_in_select() {
     let cx = Cx::new(FIXTURES).await;
     let query = BmOnlyColumnsDeveloper::query()
@@ -1424,5 +1442,4 @@ async fn base__test_attribute_names() {
 known_gaps! {
     base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
     base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
-    base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns => "ignored-columns-reflection",
 }

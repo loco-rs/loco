@@ -242,10 +242,18 @@ pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
     let name = raw.type_info().name().to_ascii_uppercase();
     drop(raw);
     Ok(Some(match name.as_str() {
-        "TEXT" => Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "REAL" | "FLOAT" | "DOUBLE" => Bind::F64(get_f64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "BLOB" => Bind::Bytes(get_bytes(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        _ => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "TEXT" => Bind::Text(
+            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
+        "REAL" | "FLOAT" | "DOUBLE" => {
+            Bind::F64(get_f64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        "BLOB" => Bind::Bytes(
+            get_bytes(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
+        _ => {
+            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
     }))
 }
 

@@ -6,7 +6,13 @@ use loco_orm_conformance::ar::au::*;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :projects, :developers`.
-const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "projects", "developers"];
+const FIXTURES: &[&str] = &[
+    "posts",
+    "authors",
+    "author_addresses",
+    "projects",
+    "developers",
+];
 
 async fn david(tx: &Transaction<'_>) -> CbAuthor {
     CbAuthor::find(1, tx).await.expect("david")
@@ -27,10 +33,18 @@ async fn associations__callbacks__test_adding_macro_callbacks() {
     let tx = cx.tx().await;
     setup_log();
     let (david, thinking) = (david(&tx).await, thinking(&tx).await);
-    david.assoc(CbAuthor::posts_with_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     let mut log = take_cb_log();
     check("L23", &log);
-    david.assoc(CbAuthor::posts_with_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     log.extend(take_cb_log());
     check("L25", &log);
 }
@@ -41,10 +55,18 @@ async fn associations__callbacks__test_adding_with_proc_callbacks() {
     let tx = cx.tx().await;
     setup_log();
     let (david, thinking) = (david(&tx).await, thinking(&tx).await);
-    david.assoc(CbAuthor::posts_with_proc_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_proc_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     let mut log = take_cb_log();
     check("L31", &log);
-    david.assoc(CbAuthor::posts_with_proc_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_proc_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     log.extend(take_cb_log());
     check("L33", &log);
 }
@@ -67,10 +89,18 @@ async fn associations__callbacks__test_removing_with_macro_callbacks() {
     setup_log();
     let david = david(&tx).await;
     let (first, second) = first_two(&david, &tx).await;
-    david.assoc(CbAuthor::posts_with_callbacks).delete(&first, &tx).await.expect("delete");
+    david
+        .assoc(CbAuthor::posts_with_callbacks)
+        .delete(&first, &tx)
+        .await
+        .expect("delete");
     let mut log = take_cb_log();
     check("L40", &log);
-    david.assoc(CbAuthor::posts_with_callbacks).delete(&second, &tx).await.expect("delete");
+    david
+        .assoc(CbAuthor::posts_with_callbacks)
+        .delete(&second, &tx)
+        .await
+        .expect("delete");
     log.extend(take_cb_log());
     check("L42", &log);
 }
@@ -82,10 +112,18 @@ async fn associations__callbacks__test_removing_with_proc_callbacks() {
     setup_log();
     let david = david(&tx).await;
     let (first, second) = first_two(&david, &tx).await;
-    david.assoc(CbAuthor::posts_with_proc_callbacks).delete(&first, &tx).await.expect("delete");
+    david
+        .assoc(CbAuthor::posts_with_proc_callbacks)
+        .delete(&first, &tx)
+        .await
+        .expect("delete");
     let mut log = take_cb_log();
     check("L49", &log);
-    david.assoc(CbAuthor::posts_with_proc_callbacks).delete(&second, &tx).await.expect("delete");
+    david
+        .assoc(CbAuthor::posts_with_proc_callbacks)
+        .delete(&second, &tx)
+        .await
+        .expect("delete");
     log.extend(take_cb_log());
     check("L51", &log);
 }
@@ -96,23 +134,44 @@ async fn associations__callbacks__test_multiple_callbacks() {
     let tx = cx.tx().await;
     setup_log();
     let (david, thinking) = (david(&tx).await, thinking(&tx).await);
-    david.assoc(CbAuthor::posts_with_multiple_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_multiple_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     let mut log = take_cb_log();
     check("L57", &log);
-    david.assoc(CbAuthor::posts_with_multiple_callbacks).push(&thinking, &tx).await.expect("push");
+    david
+        .assoc(CbAuthor::posts_with_multiple_callbacks)
+        .push(&thinking, &tx)
+        .await
+        .expect("push");
     log.extend(take_cb_log());
     check("L60", &log);
 }
 
 #[tokio::test]
-async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association() {
+async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    let author = CbAuthor::new().name("Roger").create(&tx).await.expect("author");
-    let post = CbPost::new().title("hello").body("abc").create(&tx).await.expect("post");
+    let author = CbAuthor::new()
+        .name("Roger")
+        .create(&tx)
+        .await
+        .expect("author");
+    let post = CbPost::new()
+        .title("hello")
+        .body("abc")
+        .create(&tx)
+        .await
+        .expect("post");
     // `before_add` throws `:abort`: `<<` adds nothing.
-    let refused = author.assoc(CbAuthor::posts_with_thrown_callbacks).push(&post, &tx).await;
+    let refused = author
+        .assoc(CbAuthor::posts_with_thrown_callbacks)
+        .push(&post, &tx)
+        .await;
     match refused {
         Err(Error::Aborted { .. }) => {}
         other => panic!("expected the add to be aborted, got {other:?}"),
@@ -123,11 +182,16 @@ async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_ab
 }
 
 #[tokio::test]
-async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association() {
+async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    let author = CbAuthor::new().name("Roger").create(&tx).await.expect("author");
+    let author = CbAuthor::new()
+        .name("Roger")
+        .create(&tx)
+        .await
+        .expect("author");
     let post = CbPost::new()
         .title("hello")
         .body("abc")
@@ -135,14 +199,31 @@ async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_ab
         .create(&tx)
         .await
         .expect("post");
-    check("L77", &author.related(CbAuthor::posts_with_thrown_callbacks).count(&tx).await.expect("count"));
+    check(
+        "L77",
+        &author
+            .related(CbAuthor::posts_with_thrown_callbacks)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
     // `before_remove` throws `:abort`: the destroy is refused and the post stays.
-    let refused = author.assoc(CbAuthor::posts_with_thrown_callbacks).destroy(&post, &tx).await;
+    let refused = author
+        .assoc(CbAuthor::posts_with_thrown_callbacks)
+        .destroy(&post, &tx)
+        .await;
     match refused {
         Err(Error::Aborted { .. }) => {}
         other => panic!("expected the destroy to be aborted, got {other:?}"),
     }
-    check("L79", &author.related(CbAuthor::posts_with_thrown_callbacks).count(&tx).await.expect("count"));
+    check(
+        "L79",
+        &author
+            .related(CbAuthor::posts_with_thrown_callbacks)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
 }
 
 #[tokio::test]
@@ -150,7 +231,11 @@ async fn associations__callbacks__test_has_many_callbacks_with_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    let morten = CbAuthor::new().name("Morten").create(&tx).await.expect("author");
+    let morten = CbAuthor::new()
+        .name("Morten")
+        .create(&tx)
+        .await
+        .expect("author");
     morten
         .assoc(CbAuthor::posts_with_proc_callbacks)
         .create(CbPost::new().title("Hello").body("How are you doing?"), &tx)
@@ -164,7 +249,11 @@ async fn associations__callbacks__test_has_many_callbacks_with_create_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    let morten = CbAuthor::new().name("Morten").create(&tx).await.expect("author");
+    let morten = CbAuthor::new()
+        .name("Morten")
+        .create(&tx)
+        .await
+        .expect("author");
     morten
         .assoc(CbAuthor::posts_with_proc_callbacks)
         .create(CbPost::new().title("Hello").body("How are you doing?"), &tx)
@@ -183,7 +272,9 @@ async fn associations__callbacks__test_has_many_callbacks_for_save_on_parent() {
     let saved = Graph::create(CbAuthor::new().name("Jack"))
         .has_many(
             CbAuthor::posts_with_callbacks,
-            CbPost::new().title("Call me back!").body("Before you wake up and after you sleep"),
+            CbPost::new()
+                .title("Call me back!")
+                .body("Before you wake up and after you sleep"),
         )
         .save(&tx)
         .await;
@@ -195,7 +286,14 @@ async fn associations__callbacks__test_has_many_callbacks_for_save_on_parent() {
         Err(error) => panic!("save failed: {error}"),
     };
     check("L100", &ok);
-    check("L101", &jack.related(CbAuthor::posts_with_callbacks).count(&tx).await.expect("count"));
+    check(
+        "L101",
+        &jack
+            .related(CbAuthor::posts_with_callbacks)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
     check("L102", &log);
 }
 
@@ -204,7 +302,12 @@ async fn associations__callbacks__test_has_many_callbacks_for_destroy_on_parent(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    let firm = CbFirm::new().type_("Firm").name("Firm").create(&tx).await.expect("firm");
+    let firm = CbFirm::new()
+        .type_("Firm")
+        .name("Firm")
+        .create(&tx)
+        .await
+        .expect("firm");
     firm.assoc(CbFirm::clients)
         .create(CbClient::new().type_("Client").name("Client"), &tx)
         .await
@@ -222,10 +325,16 @@ async fn associations__callbacks__test_has_and_belongs_to_many_add_callback() {
     let david = CbDeveloper::find(1, &tx).await.expect("david");
     let ar = CbProject::find(1, &tx).await.expect("active_record");
     check("L116", &take_cb_log());
-    ar.assoc(CbProject::developers_with_callbacks).push(&david, &tx).await.expect("push");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .push(&david, &tx)
+        .await
+        .expect("push");
     let mut log = take_cb_log();
     check("L118", &log);
-    ar.assoc(CbProject::developers_with_callbacks).push(&david, &tx).await.expect("push");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .push(&david, &tx)
+        .await
+        .expect("push");
     log.extend(take_cb_log());
     check("L120", &log);
 }
@@ -244,7 +353,11 @@ async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called
         .expect("<<");
     let log = take_cb_log();
     check("L140", &log.first().is_some());
-    check("L141", &log.first().is_some_and(|entry| entry == "before_adding<new>"));
+    check(
+        "L141",
+        &log.first()
+            .is_some_and(|entry| entry == "before_adding<new>"),
+    );
     // the pushed record is stored now: it has an id (`assert_not_predicate alice, :new_record?`)
     check("L142", &(*alice.id.get() > 0));
 }
@@ -258,10 +371,16 @@ async fn associations__callbacks__test_has_and_belongs_to_many_remove_callback()
     let jamis = CbDeveloper::find(2, &tx).await.expect("jamis");
     let ar = CbProject::find(1, &tx).await.expect("active_record");
     check("L163", &take_cb_log());
-    ar.assoc(CbProject::developers_with_callbacks).delete(&david, &tx).await.expect("delete");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .delete(&david, &tx)
+        .await
+        .expect("delete");
     let mut log = take_cb_log();
     check("L165", &log);
-    ar.assoc(CbProject::developers_with_callbacks).delete(&jamis, &tx).await.expect("delete");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .delete(&jamis, &tx)
+        .await
+        .expect("delete");
     log.extend(take_cb_log());
     check("L168", &log);
 }
@@ -273,16 +392,38 @@ async fn associations__callbacks__test_has_and_belongs_to_many_does_not_fire_cal
     setup_log();
     let ar = CbProject::find(1, &tx).await.expect("active_record");
     check("L174", &take_cb_log());
-    if ar.related(CbProject::developers_with_callbacks).count(&tx).await.expect("size") == 0 {
+    if ar
+        .related(CbProject::developers_with_callbacks)
+        .count(&tx)
+        .await
+        .expect("size")
+        == 0
+    {
         for id in [1, 2] {
             let developer = CbDeveloper::find(id, &tx).await.expect("developer");
-            ar.assoc(CbProject::developers).push(&developer, &tx).await.expect("<<");
+            ar.assoc(CbProject::developers)
+                .push(&developer, &tx)
+                .await
+                .expect("<<");
         }
     }
     let ar = CbProject::find(1, &tx).await.expect("reload");
-    check("L179", &(ar.related(CbProject::developers_with_callbacks).count(&tx).await.expect("size") == 2));
-    ar.assoc(CbProject::developers_with_callbacks).clear(&tx).await.expect("clear");
-    let left = ar.related(CbProject::developers_with_callbacks).all(&tx).await;
+    check(
+        "L179",
+        &(ar.related(CbProject::developers_with_callbacks)
+            .count(&tx)
+            .await
+            .expect("size")
+            == 2),
+    );
+    ar.assoc(CbProject::developers_with_callbacks)
+        .clear(&tx)
+        .await
+        .expect("clear");
+    let left = ar
+        .related(CbProject::developers_with_callbacks)
+        .all(&tx)
+        .await;
     check("L182", &relation("Developer", &left));
     check("L183", &take_cb_log());
 }
@@ -294,7 +435,10 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
     // loco has no build-time attach: the graph runs the callbacks once, at the save, so the log
     // read after it is Rails' L191 log, and it is not extended by a second run (L194).
     let saved = Graph::create(CbProject::new().name("Callbacks"))
-        .habtm(CbProject::developers_with_callbacks, CbDeveloper::new().name("Jack"))
+        .habtm(
+            CbProject::developers_with_callbacks,
+            CbDeveloper::new().name("Jack"),
+        )
         .save(&tx)
         .await
         .expect("save");
@@ -303,8 +447,11 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
     check("L192", &(*saved.id.get() > 0));
     check(
         "L193",
-        &saved.related(CbProject::developers_with_callbacks).count(&tx).await.expect("size"),
+        &saved
+            .related(CbProject::developers_with_callbacks)
+            .count(&tx)
+            .await
+            .expect("size"),
     );
     check("L194", &log);
 }
-

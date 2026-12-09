@@ -322,7 +322,7 @@ pub const fn developer_salary() -> i32 {
 }
 
 /// `Developer`: `first_name` is an ignored column, so the model does not declare it.
-#[model(table = "developers")]
+#[model(table = "developers", ignored_columns = ["first_name", "last_name"])]
 #[has_and_belongs_to_many(
     shared_computers: BmComputer,
     join_table = "computers_developers",

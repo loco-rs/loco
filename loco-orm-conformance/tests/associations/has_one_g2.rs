@@ -6,8 +6,8 @@
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::g2::*;
-use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
 use loco_orm_conformance::ar::assoc::AsRails;
+use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -245,8 +245,14 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
         .await
         .unwrap();
     let stored = child.reload(&tx).await.unwrap();
-    check("L157", &stored.ser()["attributes"]["poly_human_without_inverse_id"]);
-    check("L158", &stored.ser()["attributes"]["poly_human_without_inverse_type"]);
+    check(
+        "L157",
+        &stored.ser()["attributes"]["poly_human_without_inverse_id"],
+    );
+    check(
+        "L158",
+        &stored.ser()["attributes"]["poly_human_without_inverse_type"],
+    );
     // `owner.stale_type_child = nil`.
     owner
         .assoc(AhStaleOwner::stale_type_child)
@@ -254,8 +260,14 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
         .await
         .unwrap();
     let cleared = child.reload(&tx).await.unwrap();
-    check("L163", &cleared.ser()["attributes"]["poly_human_without_inverse_id"]);
-    check("L164", &cleared.ser()["attributes"]["poly_human_without_inverse_type"]);
+    check(
+        "L163",
+        &cleared.ser()["attributes"]["poly_human_without_inverse_id"],
+    );
+    check(
+        "L164",
+        &cleared.ser()["attributes"]["poly_human_without_inverse_type"],
+    );
 }
 
 #[tokio::test]
@@ -357,7 +369,11 @@ async fn associations__has_one_associations__test_has_one_transaction() {
             .clear_over(held.as_ref(), &tx)
             .await
             .unwrap();
-        company.assoc(AwFirm::account).clear_over(None, &tx).await.unwrap();
+        company
+            .assoc(AwFirm::account)
+            .clear_over(None, &tx)
+            .await
+            .unwrap();
     })
     .await;
     check_sql_tail("L724", &sql);
@@ -376,10 +392,9 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     // `Firm.new.account = account` (L728): an unsaved owner has no relation to write through
     // (SPEC §12 rows 6-8); its counterpart is the graph that attaches an account to a new firm,
     // which sends nothing until it is saved.
-    let (_graph, sql) = capture(async {
-        Graph::create(AwFirm::new()).has_one(AwFirm::account, AwAccount::new())
-    })
-    .await;
+    let (_graph, sql) =
+        capture(async { Graph::create(AwFirm::new()).has_one(AwFirm::account, AwAccount::new()) })
+            .await;
     check("L728", &sql.statements.len());
 }
 

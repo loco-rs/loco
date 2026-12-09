@@ -514,7 +514,9 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
     let sink = Arc::clone(&seen);
     db.on_statement(move |event| {
         if event.operation() == Operation::Select && event.sql().contains("COUNT(*)") {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(event.transaction());
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(event.transaction());
         }
     });
     seen
@@ -524,8 +526,14 @@ fn count_transactions(db: &Db) -> Arc<Mutex<Vec<Option<u64>>>> {
 async fn instrumentation__test_payload_without_an_open_transaction() {
     let cx = Cx::isolated(&[]).await;
     let counted = count_transactions(cx.db());
-    Book::query().count(cx.db()).await.unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    Book::query()
+        .count(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_nil event.payload.fetch(:transaction)` runs once, for "Book Count".
     for transaction in &counted {
         check("L223", transaction);
@@ -541,19 +549,30 @@ async fn instrumentation__test_payload_with_an_open_transaction() {
     let sink = Arc::clone(&started);
     cx.db().on_transaction(move |event| {
         if let loco_orm::TransactionEvent::Started { id, .. } = event {
-            sink.lock().unwrap_or_else(PoisonError::into_inner).push(*id);
+            sink.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(*id);
         }
     });
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| Book::query().count(tx).await)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    let counted = counted.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let started = started.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let counted = counted
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let started = started
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     // `assert_same expected_transaction, event.payload.fetch(:transaction)`: the statement
     // names the transaction that started for it.
     for transaction in &counted {
-        check("L241/0:assert", &(transaction.is_some() && started.first() == transaction.as_ref()));
+        check(
+            "L241/0:assert",
+            &(transaction.is_some() && started.first() == transaction.as_ref()),
+        );
     }
     check("L251", &!counted.is_empty());
 }

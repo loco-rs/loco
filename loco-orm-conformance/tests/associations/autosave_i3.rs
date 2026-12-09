@@ -45,7 +45,10 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     check("L481", &billing);
     check("L482", &shipping);
     check("L484", &(Order::query().count(&tx).await.unwrap() - orders));
-    check("L485", &(Customer::query().count(&tx).await.unwrap() - customers));
+    check(
+        "L485",
+        &(Customer::query().count(&tx).await.unwrap() - customers),
+    );
 }
 
 #[tokio::test]
@@ -72,7 +75,10 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     check("L500", &billing);
     check("L501", &shipping);
     check("L503", &(Order::query().count(&tx).await.unwrap() - orders));
-    check("L504", &(Customer::query().count(&tx).await.unwrap() - customers));
+    check(
+        "L504",
+        &(Customer::query().count(&tx).await.unwrap() - customers),
+    );
 }
 
 #[tokio::test]
@@ -106,7 +112,10 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     check("L524", &billing);
     check("L525", &shipping);
     check("L527", &(Order::query().count(&tx).await.unwrap() - orders));
-    check("L528", &(Customer::query().count(&tx).await.unwrap() - customers));
+    check(
+        "L528",
+        &(Customer::query().count(&tx).await.unwrap() - customers),
+    );
 }
 
 #[tokio::test]
@@ -152,7 +161,8 @@ async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_wi
 }
 
 #[tokio::test]
-async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts() {
+async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts()
+{
     use loco_orm_conformance::ar::assoc::i3::cool::{CoolPerson, CoolReference};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
@@ -167,7 +177,8 @@ async fn autosave_association__test_autosave_does_not_pass_through_non_custom_va
     check("L94", &renamed().validate().is_ok());
     // `reference.new(person: u)` is validated in the reference's `:create` context, which
     // autosave does not hand on to the person.
-    let reference = Graph::create(CoolReference::new()).belongs_to(CoolReference::person, renamed());
+    let reference =
+        Graph::create(CoolReference::new()).belongs_to(CoolReference::person, renamed());
     // `assert_predicate r, :valid?`: the same boolean.
     check("L96", &reference.validate().is_ok());
 }
