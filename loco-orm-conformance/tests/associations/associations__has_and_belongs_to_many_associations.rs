@@ -1702,3 +1702,23 @@ async fn associations__has_and_belongs_to_many_associations__test_association_na
     let rows = user.related(User::jobs_pool).all(&tx).await;
     check("L981", &crate::common::relation::<Job>("Job", &rows));
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to(
+) {
+    use loco_orm_conformance::ar::assoc::hs::{HsKitchen, HsSink, HsSource};
+    let cx = Cx::new(&["kitchens", "sinks", "humans", "edges"]).await;
+    let tx = cx.tx().await;
+    // `Sink.create! kitchen: Kitchen.new, sources: [Source.new]`: the kitchen first (the sink's
+    // `belongs_to`), then the sink, then the source and its `edges` row.
+    let sink = Graph::create(HsSink::new())
+        .belongs_to(HsSink::kitchen, Graph::create(HsKitchen::new()))
+        .habtm(HsSink::sources, HsSource::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L997",
+        &sink.related(HsSink::sources).count(&tx).await.unwrap(),
+    );
+}

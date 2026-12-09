@@ -924,7 +924,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_with_belongs_to"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R18)"
+status = "port"
 decision = "D128"
 
 [[test]]
