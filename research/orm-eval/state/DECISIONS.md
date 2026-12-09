@@ -1747,3 +1747,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D682 | EA | PG type tests triage: 181 of 269 rows classified (range/hstore/geometric deferred, schema-dump rows na(R10)); 88 typed rows untriaged until traces are recorded | decisions/D682.md |
 | D683 | EA | 88 PG type rows -> deferred(oracle-trace); ar/encryption triage: 211 deferred(encryption), 8 na | decisions/D683.md |
 | D684 | EA | connection/adapter slice 1 triage: adapter, prevent_writes, pool, selector, database_configurations (286 rows) | decisions/D684.md |
+| D685 | EA | connection/adapter slice 2 triage: connection_adapters/*, sqlite3 adapter/rake/prevent_writes (296 rows) | decisions/D685.md |

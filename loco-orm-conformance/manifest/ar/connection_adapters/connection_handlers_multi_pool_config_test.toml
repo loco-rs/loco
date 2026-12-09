@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_establish_connection_with_pool_configs"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiPoolConfigTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_pool_config__test_remove_connection"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_remove_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiPoolConfigTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_pool_config__test_connected"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_connected?"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiPoolConfigTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
