@@ -506,9 +506,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+tags = ["was:na(R09)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_natural_assignment_to_nil_with_primary_key"
@@ -517,9 +517,9 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+tags = ["was:na(R09)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_with_different_class_name"
@@ -1116,8 +1116,8 @@ area = "associations"
 ruby = "test_reassigning_the_parent_id_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "deferred(stale-target)"
+tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_assigning_nil_on_an_association_clears_the_associations_inverse"
@@ -1159,8 +1159,8 @@ area = "associations"
 ruby = "test_polymorphic_reassignment_of_associated_id_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "deferred(stale-target)"
+tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_type_updates_the_object"
@@ -1169,8 +1169,8 @@ area = "associations"
 ruby = "test_polymorphic_reassignment_of_associated_type_updates_the_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "deferred(stale-target)"
+tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reloading_association_with_key_change"
