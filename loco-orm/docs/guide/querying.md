@@ -7052,3 +7052,11 @@ A file database gets its missing parent directories on connect (`sqlite3_create_
 plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens the file read only (no
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
+
+## 177. Database tasks, create and drop (ST, D1005)
+
+`Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
+`false` when the database was already there / already gone. On Postgres `options` is the
+`CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
+(default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
+`Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.

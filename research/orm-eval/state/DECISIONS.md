@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1005 | ST | Database tasks: create/drop options, `database_exists`, charset/collation behaviour-tested on both dialects | decisions/D1005.md |
 | D1004 | ST | SQLite config: parent dirs created on connect, `ConnectOptions::read_only` (SQLite only), `Db::database_exists` | decisions/D1004.md |
 | D1003 | ST | `structure::{dump,load,purge}` via pg_dump/psql and sqlite_master, `charset()`/`collation()` | decisions/D1003.md |
 | D1002 | ST | `PoolSettings`: typed pool keys with Rails defaults and per-key nil/false/0/-1 meanings, applied to `ConnectOptions`; `keepalive` maps to `test_before_acquire` (no timer in the driver) | decisions/D1002.md |
