@@ -17,7 +17,7 @@ use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
 use crate::model::{Keyed, Model, Morph, MorphTo};
 use crate::query::{fetch_models, model_columns, Query};
-use crate::types::{Bind, SqlType};
+use crate::types::{Bind, CompositeKey, SqlType};
 
 /// The most keys one preload statement binds (D170).
 const BIND_CHUNK: usize = 10_000;
@@ -4834,6 +4834,49 @@ impl<K: Clone> KeyField<K> for Option<K> {
     fn key_option(&self) -> Self {
         self.clone()
     }
+}
+
+/// The type of component `I` of a composite key: `CompositeKey<(A, B)>` is `A` at 0 and `B` at 1.
+/// The macro states it per foreign-key field, so a mismatch names the field, not the tuple.
+#[doc(hidden)]
+pub trait KeyComponent<const I: usize> {
+    type Part;
+}
+
+impl<A, B> KeyComponent<0> for CompositeKey<(A, B)> {
+    type Part = A;
+}
+
+impl<A, B> KeyComponent<1> for CompositeKey<(A, B)> {
+    type Part = B;
+}
+
+impl<A, B, C> KeyComponent<0> for CompositeKey<(A, B, C)> {
+    type Part = A;
+}
+
+impl<A, B, C> KeyComponent<1> for CompositeKey<(A, B, C)> {
+    type Part = B;
+}
+
+impl<A, B, C> KeyComponent<2> for CompositeKey<(A, B, C)> {
+    type Part = C;
+}
+
+impl<A, B, C, D> KeyComponent<0> for CompositeKey<(A, B, C, D)> {
+    type Part = A;
+}
+
+impl<A, B, C, D> KeyComponent<1> for CompositeKey<(A, B, C, D)> {
+    type Part = B;
+}
+
+impl<A, B, C, D> KeyComponent<2> for CompositeKey<(A, B, C, D)> {
+    type Part = C;
+}
+
+impl<A, B, C, D> KeyComponent<3> for CompositeKey<(A, B, C, D)> {
+    type Part = D;
 }
 
 /// Witness: the relation is the first one loaded.
