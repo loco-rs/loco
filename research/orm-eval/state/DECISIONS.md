@@ -1912,3 +1912,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D905 | CM | `JsonPath::bool_at` (JSON boolean at a path; NULL unless `true`/`false`; SQLite json_type guard, PG jsonb_typeof boolean); cms.09 featured flag; test cm_json_bool on SQLite+PG | decisions/D905.md |
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
+| D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |

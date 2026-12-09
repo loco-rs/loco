@@ -719,3 +719,5 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | D922 (CO) | commerce DONE: all 43 steps (01-30,32,34-45) typed with zero raw use; 43/43 step values agree; `orders` table diff on 21/23 is the accepted race-winner schedule (D920). 31/33 n/a on SQLite. No deferrals. | D922 |
 | D923 (CO) | commerce.31, commerce.33: deferred(pg-only) — need Postgres; port onto the generic corpus_diff --pg tier (D646) when it lands | D923 |
 | connections | `client_deadline` CLOSED (HP, D629): `ConnectOptions::client_timeout` built; blackhole reads, autocommit writes and transactions end by the deadline with `ConnectionLost{phase}` | the deferred row of D628 | none (per-query `Query::timeout` still not built) |
+
+- pg-session-variables / pg-deferred-constraints (BK, D889): library support landed with tests; the 10 rows cannot be re-statused without recorded traces for adapters/postgresql/connection_test and deferred_constraints_test (writes under oracle/ are off limits to this unit). database-tasks/structure-dump still have no traces for rake/active_schema/postgresql_adapter (D885).
