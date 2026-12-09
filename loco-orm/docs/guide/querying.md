@@ -7800,3 +7800,15 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
+
+## Aliased correlated subqueries, hstore edits, portable raw text
+
+`correlate_alias::<A, Outer>()` starts a correlated subquery over the table of alias `A` that can
+also read the outer table `Outer`, for a subquery over the same table as the outer query: inner
+columns are `A::col(Post::author_id)`, outer ones `Post::id`.
+
+`HstoreEdit` is the hstore trait with `has_all_keys(&[..])` and `has_any_key(&[..])` beside the
+`HstoreOps` reads (PostgreSQL only).
+
+`portable_sql(text, dialect)` is the text a portable raw statement runs as: SQLite keeps it, PostgreSQL
+numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
