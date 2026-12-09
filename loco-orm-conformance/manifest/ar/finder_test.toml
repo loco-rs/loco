@@ -1546,8 +1546,8 @@ area = "querying"
 ruby = "test_find_on_array_conditions"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_on_hash_conditions"
@@ -1565,7 +1565,8 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_qualified_attribute_dot_notation_string"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol"
@@ -1574,7 +1575,8 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_hashed_table_name"
@@ -1583,7 +1585,8 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_hashed_table_name"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_on_combined_explicit_and_hashed_table_names"
@@ -1592,7 +1595,8 @@ area = "querying"
 ruby = "test_find_on_combined_explicit_and_hashed_table_names"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_with_hash_conditions_on_joined_table"
@@ -1710,7 +1714,8 @@ area = "querying"
 ruby = "test_condition_interpolation"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_condition_array_interpolation"
@@ -1719,7 +1724,8 @@ area = "querying"
 ruby = "test_condition_array_interpolation"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_condition_hash_interpolation"
@@ -2193,8 +2199,8 @@ area = "querying"
 ruby = "test_find_by_id_with_conditions_with_or"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_ignores_previously_inserted_record"
@@ -2222,8 +2228,8 @@ area = "querying"
 ruby = "test_find_by_empty_in_condition"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_find_by_records"
@@ -2232,8 +2238,8 @@ area = "querying"
 ruby = "test_find_by_records"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_select_value"
