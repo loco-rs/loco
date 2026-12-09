@@ -1688,3 +1688,4 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 ## D458
 
 See `research/orm-eval/state/decisions/D458.md`.
+| D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
