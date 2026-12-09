@@ -191,6 +191,17 @@ impl Seeder {
 
 /// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_with(url, seed, scale, &[]).await
+}
+
+/// `(seed, scale, shape-set)` (CONVENTIONS section 1). `base` is always on; each id in `shapes`
+/// adds its SPEC 5.3 rows. Unknown ids are ignored (they contribute no rows).
+pub async fn seed_with(
+    url: &str,
+    seed: u64,
+    scale: u32,
+    shapes: &[String],
+) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)
@@ -485,6 +496,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         }
     }
     generated(&mut s, &mut rng_for(seed), scale).await?;
+    apply_shapes(&mut s, scale, shapes).await?;
     s.flush_execs().await?;
     Ok(())
 }
@@ -867,6 +879,239 @@ async fn generated(s: &mut Seeder, rng: &mut Rng, scale: u32) -> Result<(), sqlx
                 j.run_at = ts(-3600);
                 s.insert(j).await?;
             }
+        }
+    }
+    Ok(())
+}
+
+// ---- SPEC 5.3 shapes ---------------------------------------------------------------------
+/// A failed shape job: `last_error` and one `error` execution carrying `msg`.
+async fn failed_with(
+    s: &mut Seeder,
+    class: &str,
+    msg: String,
+    exec_msg: Option<&'static str>,
+) -> Result<i64, sqlx::Error> {
+    let mut j = job(1, "x", "failed");
+    j.key = None;
+    j.args = "{}".to_string();
+    j.attempts = 1;
+    j.finished_at = Some(ts(-3000));
+    j.run_at = ts(-3600);
+    j.last_error = Some(msg);
+    let id = {
+        // class is borrowed for the insert only
+        let mut jj = j;
+        jj.class = "Shape::Job";
+        let mut q = sqlx::query("INSERT INTO jobs (id, queue_id, job_class, args, result, priority, status, run_at, attempts, max_attempts, locked_by, locked_at, finished_at, last_error, idempotency_key, concurrency_key, batch_id, parent_job_id, legacy_queue_name, lock_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+        let id = s.next_job;
+        s.next_job += 1;
+        q = q
+            .bind(id)
+            .bind(jj.queue)
+            .bind(class)
+            .bind(jj.args.clone())
+            .bind(jj.result.clone())
+            .bind(jj.priority)
+            .bind(jj.status)
+            .bind(jj.run_at.clone())
+            .bind(jj.attempts)
+            .bind(jj.max_attempts)
+            .bind(jj.locked_by)
+            .bind(jj.locked_at.clone())
+            .bind(jj.finished_at.clone())
+            .bind(jj.last_error.clone())
+            .bind(jj.key.clone())
+            .bind(jj.concurrency_key.clone())
+            .bind(jj.batch)
+            .bind(jj.parent)
+            .bind(jj.legacy)
+            .bind(jj.lock_version)
+            .bind(jj.created_at.clone())
+            .bind(jj.created_at.clone());
+        q.execute(&mut s.c).await?;
+        id
+    };
+    s.execs.push((
+        id,
+        1,
+        "w-live-1",
+        ts(-3500),
+        Some(ts(-3400)),
+        "error",
+        Some("Shape::Error"),
+        exec_msg,
+        Some(100),
+    ));
+    Ok(id)
+}
+
+async fn apply_shapes(s: &mut Seeder, scale: u32, shapes: &[String]) -> Result<(), sqlx::Error> {
+    let on = |id: &str| shapes.iter().any(|x| x == id);
+    if on("S.sort.ties") {
+        for _ in 0..500 {
+            let mut j = job(1, "x", "ready");
+            j.key = None;
+            j.class = "Shape::TieJob";
+            j.args = "{}".to_string();
+            j.run_at = ts(-600);
+            s.insert(j).await?;
+        }
+    }
+    if on("S.int.bounds") {
+        for (n, p) in [-32768_i16, -1, 0, 32767].into_iter().enumerate() {
+            let mut j = job(1, "x", "ready");
+            j.key = Some(format!("shape:prio:{n}"));
+            j.class = "Shape::BoundsJob";
+            j.priority = p;
+            s.insert(j).await?;
+        }
+        let mut j = job(1, "x", "ready");
+        j.key = Some("shape:max-attempts".to_string());
+        j.class = "Shape::BoundsJob";
+        j.max_attempts = i32::MAX;
+        s.insert(j).await?;
+        if scale >= 10 {
+            // ids above the 32-bit range; the highest generated id is 2^31 + 7.
+            s.next_job = (1_i64 << 31) + 7;
+            let mut j = job(1, "x", "ready");
+            j.key = Some("shape:big-id".to_string());
+            j.class = "Shape::BoundsJob";
+            s.insert(j).await?;
+        }
+    }
+    if on("S.time.precision") {
+        for (n, (off, micros)) in [(-3000_i64, 1_i64), (-2999, 999_999), (0, 0)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut j = job(1, "x", "succeeded");
+            j.key = Some(format!("shape:time:{n}"));
+            j.class = "Shape::TimeJob";
+            j.run_at = tsu(off, micros);
+            j.finished_at = Some(tsu(off + 1, micros));
+            s.insert(j).await?;
+        }
+    }
+    if on("S.uni.normalization") || on("S.uni.astral") || on("S.uni.bidi_invisible") {
+        let mut msgs: Vec<String> = Vec::new();
+        if on("S.uni.normalization") {
+            msgs.push("caf\u{e9} / cafe\u{301}".into()); // NFC vs NFD
+            msgs.push("\u{212b} \u{c5} A\u{30a}".into()); // angstrom, A-ring, A + ring
+        }
+        if on("S.uni.astral") {
+            msgs.push("boom \u{1F4A5} \u{1F9D1}\u{200D}\u{1F4BB} done".into());
+            let mut long = "a".repeat(199);
+            long.push('\u{1F600}'); // the 200th code point is astral
+            long.push_str(&"b".repeat(50));
+            msgs.push(long);
+        }
+        if on("S.uni.bidi_invisible") {
+            msgs.push("abc \u{5E9}\u{5DC}\u{5D5}\u{5DD} def".into()); // RTL text
+            msgs.push("zero\u{200B}width\u{200D}joiner\u{FEFF}".into());
+            msgs.push("e\u{301}\u{302}\u{303} combining".into());
+            msgs.push("\u{202E}evil\u{202C}".into());
+        }
+        for m in msgs {
+            failed_with(
+                s,
+                "Shape::UniJob",
+                m.clone(),
+                Some(Box::leak(m.into_boxed_str())),
+            )
+            .await?;
+        }
+    }
+    if on("S.str.empty_ws") || on("S.str.quoting") || on("S.str.like_meta") || on("S.str.large_1mb")
+    {
+        let mut msgs: Vec<(String, String)> = Vec::new();
+        if on("S.str.empty_ws") {
+            msgs.push(("Shape::Empty".into(), String::new()));
+            msgs.push(("Shape::Space".into(), "   \t\n  ".into()));
+        }
+        if on("S.str.quoting") {
+            msgs.push((
+                "Shape::\"Quote\"".into(),
+                "it's \"quoted\" \\ back\\slash 'x'".into(),
+            ));
+        }
+        if on("S.str.like_meta") {
+            msgs.push(("Shape::100%_Job".into(), "50% off_sale [x] ^$".into()));
+        }
+        if on("S.str.large_1mb") {
+            msgs.push(("Shape::LargeJob".into(), "x".repeat(1 << 20)));
+        }
+        for (class, m) in msgs {
+            failed_with(s, &class, m, None).await?;
+        }
+        if on("S.str.quoting") || on("S.str.like_meta") || on("S.str.empty_ws") {
+            sqlx::query("INSERT INTO batches (id, label, total_jobs, pending_jobs, failed_jobs, on_finish_class, finished_at, created_at, updated_at) VALUES (?,?,0,0,0,NULL,NULL,?,?)")
+                .bind(900).bind("it's \"b\" 100%_\\").bind(NOW).bind(NOW).execute(&mut s.c).await?;
+        }
+    }
+    if on("S.json.null") || on("S.json.structure") {
+        let mut docs: Vec<(String, Option<String>)> = Vec::new();
+        if on("S.json.null") {
+            docs.push(("{}".into(), Some("null".into()))); // JSON null
+            docs.push(("{}".into(), None)); // SQL NULL
+        }
+        if on("S.json.structure") {
+            let deep = format!("{}1{}", "[".repeat(64), "]".repeat(64));
+            docs.push((deep, Some("{}".into())));
+            docs.push(("{\"k\":1,\"k\":2}".into(), Some("{\"a\":1,\"a\":2}".into())));
+            docs.push((
+                "{\"big\":9007199254740993,\"max\":9223372036854775807}".into(),
+                Some("[9007199254740993, 9223372036854775807]".into()),
+            ));
+            docs.push(("{\"huge\":1e400}".into(), Some("1e400".into())));
+        }
+        for (args, result) in docs {
+            let mut j = job(1, "x", "succeeded");
+            j.key = None;
+            j.class = "Shape::JsonJob";
+            j.args = args;
+            j.result = result;
+            j.run_at = ts(-3000);
+            j.finished_at = Some(ts(-2990));
+            s.insert(j).await?;
+        }
+    }
+    if on("S.rows.single") {
+        // Exactly one job in `reports`: keep the lowest-id one, drop the rest and what points at them.
+        let keep: Option<i64> = sqlx::query_scalar("SELECT MIN(id) FROM jobs WHERE queue_id = 6")
+            .fetch_one(&mut s.c)
+            .await?;
+        if let Some(keep) = keep {
+            let gone: Vec<i64> =
+                sqlx::query_scalar("SELECT id FROM jobs WHERE queue_id = 6 AND id <> ?")
+                    .bind(keep)
+                    .fetch_all(&mut s.c)
+                    .await?;
+            // Executions are still queued in memory; drop the ones whose job goes away.
+            s.execs.retain(|e| !gone.contains(&e.0));
+            for stmt in [
+                "UPDATE jobs SET parent_job_id = NULL WHERE parent_job_id IN (SELECT id FROM jobs WHERE queue_id = 6 AND id <> ?)",
+                "UPDATE recurring_executions SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE queue_id = 6 AND id <> ?)",
+                "DELETE FROM job_executions WHERE job_id IN (SELECT id FROM jobs WHERE queue_id = 6 AND id <> ?)",
+                "DELETE FROM jobs WHERE queue_id = 6 AND id <> ?",
+            ] {
+                sqlx::query(stmt).bind(keep).execute(&mut s.c).await?;
+            }
+        }
+    }
+    if on("S.null.heavy") {
+        sqlx::query("UPDATE jobs SET last_error = NULL, concurrency_key = NULL WHERE job_class NOT LIKE 'Shape::%' AND (idempotency_key IS NULL OR idempotency_key NOT LIKE 'anchor:%')")
+            .execute(&mut s.c).await?;
+        sqlx::query("UPDATE jobs SET idempotency_key = NULL WHERE job_class NOT LIKE 'Shape::%' AND idempotency_key NOT LIKE 'anchor:%'")
+            .execute(&mut s.c).await?;
+    }
+    if on("S.rows.empty") {
+        for stmt in [
+            "UPDATE jobs SET batch_id = NULL WHERE batch_id IS NOT NULL AND (idempotency_key IS NULL OR idempotency_key NOT LIKE 'anchor:%')",
+            "DELETE FROM batches WHERE id > 4",
+            "DELETE FROM workers WHERE id > 3",
+        ] {
+            sqlx::query(stmt).execute(&mut s.c).await?;
         }
     }
     Ok(())

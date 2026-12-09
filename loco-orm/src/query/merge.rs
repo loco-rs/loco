@@ -461,6 +461,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::Lock,
             Clause::Having,
             Clause::Annotate,
+            Clause::OptimizerHints,
         ] {
             if !keep.contains(&clause) {
                 clause.apply(&mut self.ast);

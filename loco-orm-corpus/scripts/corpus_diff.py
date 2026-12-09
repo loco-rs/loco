@@ -103,6 +103,22 @@ def pg_url(url, dbname):
     return re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
 
 
+def pg_val(v, u):
+    if v is None:
+        return None
+    if u == "bool":
+        return bool(v)
+    if u in ("json", "jsonb") and not isinstance(v, str):
+        # SQLite numeric affinity turned a bare JSON number into REAL/INT; 1e400 overflowed to inf
+        if isinstance(v, float) and v in (float("inf"), float("-inf")):
+            return "1e400" if v > 0 else "-1e400"
+        return repr(v) if isinstance(v, float) else str(v)
+    if u in ("json", "jsonb") and isinstance(v, str):
+        # jsonb cannot hold U+0000 (the cms "json-nul" seed row); replace it for the PG tier only.
+        return v.replace("\\u0000", "\\ufffd")
+    return v
+
+
 def pg_load(url, sqlite_path):
     """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
     Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
@@ -121,9 +137,7 @@ def pg_load(url, sqlite_path):
             sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
             rows = []
             for r in src.execute(f'select {sel} from "{t}"'):
-                # jsonb cannot hold U+0000 (the cms "json-nul" seed row); both engines load the same snapshot,
-                # so replace it with U+FFFD for the PG tier only.
-                rows.append([bool(v) if (u == "bool" and v is not None) else v.replace("\\u0000", "\\ufffd") if (u in ("json", "jsonb") and isinstance(v, str)) else v for v, (_, u) in zip(r, use)])
+                rows.append([pg_val(v, u) for v, (_, u) in zip(r, use)])
             if rows:
                 with pg.cursor() as cur:
                     cur.executemany(sql, rows)
@@ -233,7 +247,7 @@ def main():
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
     un += [t for t in a.unordered.split(",") if t]
     racy, mask = RACY.get(a.app, (set(), {}))
-    mask = mask if racy & set(steps) else {}
+    mask = mask if (racy & set(steps) or (not steps and racy)) else {}
     dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
