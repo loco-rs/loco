@@ -22,12 +22,18 @@ static PWC_LOG: std::sync::Mutex<Vec<(&'static str, &'static str, String)>> =
 
 /// `Post.reset_log`.
 pub fn reset_pwc_log() {
-    PWC_LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    PWC_LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
 }
 
 /// `Post.log`.
 pub fn pwc_log() -> Vec<(&'static str, &'static str, String)> {
-    PWC_LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    PWC_LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 fn pwc(what: &'static str, when: &'static str, person: loco_orm::Member<'_, Person>) {

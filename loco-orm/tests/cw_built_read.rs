@@ -18,8 +18,10 @@ pub struct Tag {
     pub label: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 1] = ["CREATE TABLE cw_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     name TEXT, uses INTEGER NOT NULL DEFAULT 0, label TEXT DEFAULT 'x')"];
+const SQLITE_DDL: [&str; 1] = [
+    "CREATE TABLE cw_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     name TEXT, uses INTEGER NOT NULL DEFAULT 0, label TEXT DEFAULT 'x')",
+];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS cw_tags",
     "CREATE TABLE cw_tags (id bigserial PRIMARY KEY, name text, uses integer NOT NULL DEFAULT 0, \

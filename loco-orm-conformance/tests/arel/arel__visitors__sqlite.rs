@@ -43,7 +43,8 @@ async fn arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil() {
 }
 
 #[tokio::test]
-async fn arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -52,7 +53,8 @@ async fn arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_colu
 }
 
 #[tokio::test]
-async fn arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;

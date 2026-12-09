@@ -488,7 +488,6 @@ async fn relation__update_all__test_klass_level_touch_all() {
     }
 }
 
-
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
 /// kept in the key subselect.
 #[tokio::test]

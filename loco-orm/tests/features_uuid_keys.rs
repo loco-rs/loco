@@ -50,22 +50,50 @@ const POSTGRES_DDL: [&str; 6] = [
 ];
 
 async fn every_check(db: &Db) -> Result<()> {
-    let ann = Owner::new().id(Uuid::new_v4()).name("ann").create(db).await?;
-    let bob = Owner::new().id(Uuid::new_v4()).name("bob").create(db).await?;
+    let ann = Owner::new()
+        .id(Uuid::new_v4())
+        .name("ann")
+        .create(db)
+        .await?;
+    let bob = Owner::new()
+        .id(Uuid::new_v4())
+        .name("bob")
+        .create(db)
+        .await?;
     // The keys are real uuids and differ per row.
     assert_ne!(ann.id, Uuid::nil());
     assert_ne!(ann.id, bob.id);
     assert_eq!(Owner::find(ann.id, db).await?.name, "ann");
 
-    let rex = Pet::new().id(Uuid::new_v4()).owner_id(ann.id).name("rex").create(db).await?;
-    Pet::new().id(Uuid::new_v4()).owner_id(ann.id).name("tom").create(db).await?;
-    Pet::new().id(Uuid::new_v4()).owner_id(bob.id).name("fifi").create(db).await?;
+    let rex = Pet::new()
+        .id(Uuid::new_v4())
+        .owner_id(ann.id)
+        .name("rex")
+        .create(db)
+        .await?;
+    Pet::new()
+        .id(Uuid::new_v4())
+        .owner_id(ann.id)
+        .name("tom")
+        .create(db)
+        .await?;
+    Pet::new()
+        .id(Uuid::new_v4())
+        .owner_id(bob.id)
+        .name("fifi")
+        .create(db)
+        .await?;
     assert_ne!(rex.id, Uuid::nil());
 
     // The relation follows the uuid foreign key in both directions.
     let owner = rex.related(Pet::owner).one(db).await?;
     assert_eq!(owner.id, ann.id);
-    let mut names = ann.related(Owner::pets).order_by(Pet::name).select(Pet::name).all(db).await?;
+    let mut names = ann
+        .related(Owner::pets)
+        .order_by(Pet::name)
+        .select(Pet::name)
+        .all(db)
+        .await?;
     names.sort();
     assert_eq!(names, ["rex", "tom"]);
     assert_eq!(Pet::filter(Pet::owner_id.eq(bob.id)).count(db).await?, 1);
@@ -77,7 +105,12 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_eq!(Owner::find(chosen, db).await?.name, "cy");
 
     // Updating and deleting go through the uuid key.
-    let renamed = Owner::find(chosen, db).await?.change().name("cyrus").update(db).await?;
+    let renamed = Owner::find(chosen, db)
+        .await?
+        .change()
+        .name("cyrus")
+        .update(db)
+        .await?;
     assert_eq!(renamed.name, "cyrus");
     Owner::find(chosen, db).await?.delete(db).await?;
     assert!(Owner::find_by(Owner::id.eq(chosen), db).await?.is_none());
@@ -102,7 +135,11 @@ async fn uuid_keys_generate_find_and_relate() -> Result<()> {
         assert_ne!(one.id, Uuid::nil());
         assert_ne!(one.id, two.id);
         assert_eq!(Token::find(two.id, &db).await?.label, "two");
-        for statement in ["DROP TABLE fuk_tokens", "DROP TABLE fuk_pets", "DROP TABLE fuk_owners"] {
+        for statement in [
+            "DROP TABLE fuk_tokens",
+            "DROP TABLE fuk_pets",
+            "DROP TABLE fuk_owners",
+        ] {
             raw::execute(statement).run(&db).await?;
         }
     }

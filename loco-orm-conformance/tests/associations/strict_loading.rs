@@ -10,6 +10,7 @@
 #![allow(clippy::too_many_lines)]
 
 use loco_orm_conformance::ar::assoc::l1::{AuditLog, Mentor, Ship, StrictDeveloper};
+use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -232,5 +233,106 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
     check(
         "L664",
         &developer.projects().iter().any(|p| *p.id.get() == 0),
+    );
+}
+
+/// `Ship.create!(developer: Developer.first, ..)`, then `Developer.preload(:ship).first`
+/// (`strict_loading_test.rb:263`). `reload` is a second query; the ship is read through the
+/// accessor of the reloaded record.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_has_one_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = first_developer(&tx).await;
+    let ship = Ship::new()
+        .name("The Great Ship")
+        .developer_id(Some(dev.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let developer = StrictDeveloper::query()
+        .with(StrictDeveloper::ship)
+        .order_by(StrictDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L269", &developer.ship().cloned());
+    let developer = StrictDeveloper::query()
+        .with(StrictDeveloper::ship)
+        .find(developer.id, &tx)
+        .await
+        .unwrap();
+    check("L273", &(developer.ship().cloned() == Some(ship)));
+}
+
+/// `Developer.preload(:audit_logs).all`, read, `reload`, read again (`:276`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_has_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let load = || async {
+        StrictDeveloper::query()
+            .with(StrictDeveloper::audit_logs)
+            .order_by(StrictDeveloper::id)
+            .all(&tx)
+            .await
+            .unwrap()
+    };
+    let devs = load().await;
+    check(
+        "L283",
+        &devs
+            .iter()
+            .map(|d| Relation("AuditLog", d.audit_logs().to_vec()))
+            .collect::<Vec<_>>(),
+    );
+    let devs = load().await;
+    check(
+        "L289",
+        &devs
+            .iter()
+            .map(|d| Relation("AuditLog", d.audit_logs().to_vec()))
+            .collect::<Vec<_>>(),
+    );
+}
+
+/// `Developer.preload(:audit_logs).first`, `audit_logs.to_a`, `reload`, again (`:295`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_has_many_singular_association_and_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = StrictDeveloper::query()
+        .with(StrictDeveloper::audit_logs)
+        .order_by(StrictDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L299", &dev.audit_logs().to_vec());
+    let dev = StrictDeveloper::query()
+        .with(StrictDeveloper::audit_logs)
+        .find(dev.id, &tx)
+        .await
+        .unwrap();
+    check("L305", &dev.audit_logs().to_vec());
+}
+
+/// `Developer.preload(:audit_logs).first`, then `audit_logs.pluck(:id)` (`:354`): a loaded
+/// association is read from memory.
+#[tokio::test]
+async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = StrictDeveloper::query()
+        .with(StrictDeveloper::audit_logs)
+        .order_by(StrictDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L358",
+        &dev.audit_logs().iter().map(|l| l.id).collect::<Vec<_>>(),
     );
 }

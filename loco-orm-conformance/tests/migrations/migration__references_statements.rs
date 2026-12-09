@@ -174,7 +174,8 @@ async fn migration__references_statements__test_create_reference_id_index_even_i
 }
 
 #[tokio::test]
-async fn migration__references_statements__test_does_not_share_options_with_reference_type_column() {
+async fn migration__references_statements__test_does_not_share_options_with_reference_type_column()
+{
     let mut m = setup().await;
     m.apply(|s| {
         s.change_table(TABLE, |t| {
@@ -416,7 +417,7 @@ async fn migration__references_statements__test_responds_to_if_not_exists_option
     .await
     .unwrap_or_else(|e| panic!("add_reference if_not_exists: {e}"));
     // Both columns were there: `add_reference` returns `nil`.
-    let kept = integer_column(&mut m, "supplier_id").await
-        && string_column(&mut m, "supplier_type").await;
+    let kept =
+        integer_column(&mut m, "supplier_id").await && string_column(&mut m, "supplier_type").await;
     check("L143", &mig::returned(kept, serde_json::Value::Null));
 }

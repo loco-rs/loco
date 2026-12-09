@@ -231,9 +231,8 @@ area = "associations"
 ruby = "test_strict_loading_has_one_reload"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
-decision = "D130"
-tags = ["was:na(R01)"]
+status = "port"
+tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many"
@@ -242,9 +241,8 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
-decision = "D130"
-tags = ["was:na(R01)"]
+status = "port"
+tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
@@ -253,9 +251,8 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many_singular_association_and_reload"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
-decision = "D130"
-tags = ["was:na(R01)"]
+status = "port"
+tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many_through_cascade_down_to_middle_records"
@@ -297,9 +294,8 @@ area = "associations"
 ruby = "test_preload_audit_logs_are_strict_loading_with_pluck"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
-decision = "D130"
-tags = ["was:na(R01)"]
+status = "port"
+tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_preload_audit_logs_are_strict_loading_because_parent_is_strict_loading"

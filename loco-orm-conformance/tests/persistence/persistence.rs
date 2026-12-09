@@ -13,7 +13,8 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::{accounts, minimalistics, minivans, topics};
 use loco_orm_conformance::models::{
-    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer, Minimalistic, Topic,
+    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer,
+    Minimalistic, Topic,
 };
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -1060,7 +1061,10 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     let (done, sql) = capture(async {
         let book = CpkBook::find(FIRST_BOOK, &tx).await?;
         let before = books(&tx).await?;
-        let deleted = CpkBook::query().filter_keys([book.key()]).delete_all(&tx).await?;
+        let deleted = CpkBook::query()
+            .filter_keys([book.key()])
+            .delete_all(&tx)
+            .await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
     })
@@ -1568,4 +1572,34 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     // `Cpk::Order.query_constraints_list` and `Cpk::Book.query_constraints_list`: the key columns.
     check("L1765", &CkOrder::query_constraints_list());
     check("L1766", &CpkBook::query_constraints_list());
+}
+
+/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
+/// "returns self" is the row as it stood and `frozen?` holds by construction.
+async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await.unwrap();
+    let mut shown = topic.clone();
+    shown.content = shown.content.as_deref().map(plain);
+    check(keys[0], &shown);
+    let id = topic.id;
+    topic.delete(&tx).await.unwrap();
+    let found = Topic::find(id, &tx).await;
+    check_err(keys[1], &found);
+}
+
+#[tokio::test]
+async fn persistence__test_delete() {
+    delete_returns_the_row_and_removes_it(["L918", "L920"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_destroy() {
+    delete_returns_the_row_and_removes_it(["L937", "L939"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_destroy_2() {
+    delete_returns_the_row_and_removes_it(["L944", "L946"]).await;
 }

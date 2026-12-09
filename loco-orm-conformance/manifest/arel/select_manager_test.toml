@@ -172,7 +172,7 @@ area = "arel"
 ruby = "test_skip should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -183,7 +183,7 @@ area = "arel"
 ruby = "test_skip should chain"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -194,7 +194,7 @@ area = "arel"
 ruby = "test_offset should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -205,7 +205,7 @@ area = "arel"
 ruby = "test_offset should remove an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -373,7 +373,7 @@ area = "arel"
 ruby = "test_on takes two params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -384,7 +384,7 @@ area = "arel"
 ruby = "test_on takes three params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -458,7 +458,7 @@ area = "arel"
 ruby = "test_join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -469,7 +469,7 @@ area = "arel"
 ruby = "test_join takes a class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -490,7 +490,7 @@ area = "arel"
 ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "t1f:was:deferred(full-join)", "pp:was:port"]
 
@@ -520,7 +520,7 @@ area = "arel"
 ruby = "test_outer join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -589,7 +589,7 @@ area = "arel"
 ruby = "test_group takes an attribute"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -609,7 +609,7 @@ area = "arel"
 ruby = "test_group takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 

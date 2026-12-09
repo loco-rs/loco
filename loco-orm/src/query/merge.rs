@@ -498,7 +498,9 @@ impl<S, T: 'static> Select<S, T> {
         let (left, right) = (self.decode, other.decode);
         Select {
             ast: self.ast,
-            decode: std::sync::Arc::new(move |row, index| Ok((left(row, index)?, right(row, index)?))),
+            decode: std::sync::Arc::new(move |row, index| {
+                Ok((left(row, index)?, right(row, index)?))
+            }),
             _marker: PhantomData,
         }
     }

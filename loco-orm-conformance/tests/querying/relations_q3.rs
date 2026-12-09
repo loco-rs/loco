@@ -432,3 +432,22 @@ async fn relations__test_order_using_scoping() {
         .unwrap();
     check("L1820", &car1.and_then(|c| c.name));
 }
+
+/// `Developer.all.select { |d| d.id % 2 == 0 }`: a block `select` is iterator filtering over the
+/// loaded rows (D575).
+#[tokio::test]
+async fn relations__test_select_with_block() {
+    use loco_orm_conformance::ar::assoc::Developer;
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let mut even_ids: Vec<_> = Developer::query()
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|d| *d.id.get() % 2 == 0)
+        .map(|d| *d.id.get())
+        .collect();
+    even_ids.sort();
+    check("L542", &even_ids);
+}

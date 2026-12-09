@@ -59,12 +59,22 @@ pub fn sql_of(backend: Backend, op: usize) -> Vec<String> {
     let (p1, p2) = if pg { ("$1", "$2") } else { ("?1", "?2") };
     match op {
         0 => vec![format!("SELECT {cols} FROM bench_posts WHERE id = {p1}")],
-        1 => vec![format!("SELECT {cols} FROM bench_posts ORDER BY id LIMIT 100")],
-        2 => vec![format!("INSERT INTO bench_posts (user_id, title) VALUES ({p1}, {p2}) RETURNING {cols}")],
-        3 => vec![format!("UPDATE bench_posts SET title = {p1} WHERE id = {p2} RETURNING {cols}")],
+        1 => vec![format!(
+            "SELECT {cols} FROM bench_posts ORDER BY id LIMIT 100"
+        )],
+        2 => vec![format!(
+            "INSERT INTO bench_posts (user_id, title) VALUES ({p1}, {p2}) RETURNING {cols}"
+        )],
+        3 => vec![format!(
+            "UPDATE bench_posts SET title = {p1} WHERE id = {p2} RETURNING {cols}"
+        )],
         _ => vec![
             "SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100".to_owned(),
-            if pg { format!("SELECT {cols} FROM bench_posts WHERE user_id = ANY($1) ORDER BY id") } else { format!("SELECT {cols} FROM bench_posts WHERE user_id IN (?,?,?, ... 100 marks) ORDER BY id") },
+            if pg {
+                format!("SELECT {cols} FROM bench_posts WHERE user_id = ANY($1) ORDER BY id")
+            } else {
+                format!("SELECT {cols} FROM bench_posts WHERE user_id IN (?,?,?, ... 100 marks) ORDER BY id")
+            },
         ],
     }
 }
@@ -209,13 +219,21 @@ async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
     let pool = sqlx::sqlite::SqlitePoolOptions::new();
     // loco-orm pings an idle-for-a-while connection only (driver::VERIFY_AFTER_IDLE); sqlx pings
     // on every acquire by default, a worker-thread round trip per call. Same policy for both.
-    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+        pool.test_before_acquire(false)
+    } else {
+        pool
+    };
     pool.connect_with(o).await
 }
 
 async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
     let pool = sqlx::postgres::PgPoolOptions::new();
-    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+        pool.test_before_acquire(false)
+    } else {
+        pool
+    };
     pool.connect(&t.url).await
 }
 

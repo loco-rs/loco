@@ -19,7 +19,10 @@
 
 use base64::Engine as _;
 use loco_orm::__private::{Bind, Model};
-use loco_orm::{AsText, Date, Decimal, Id, Json, NaiveDateTime, Serialized, SerializedBlob, Time, Timestamp, Uuid};
+use loco_orm::{
+    AsText, Date, Decimal, Id, Json, NaiveDateTime, Serialized, SerializedBlob, Time, Timestamp,
+    Uuid,
+};
 use serde_json::{json, Map, Value};
 
 /// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
@@ -60,6 +63,18 @@ impl Ser for loco_orm::raw::Cast {
             Self::Float(f) => f.ser(),
             Self::Text(t) => json!(t),
         }
+    }
+}
+
+impl Ser for loco_orm::raw::ResultRow {
+    /// A Ruby hash: column name to value.
+    fn ser(&self) -> Value {
+        Value::Object(
+            self.cells()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.ser()))
+                .collect(),
+        )
     }
 }
 
@@ -365,7 +380,11 @@ fn record_with<M: Model>(binds: Vec<Bind>, wide_null: bool) -> Value {
         // generated skeleton has 63 and the sqlite trace has the full 64.
         let name = if col.name.len() == 63 && col.name.bytes().all(|c| c == b'a') {
             let sqlite = crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite);
-            if sqlite { "a".repeat(64) } else { col.name.to_owned() }
+            if sqlite {
+                "a".repeat(64)
+            } else {
+                col.name.to_owned()
+            }
         } else {
             col.name.to_owned()
         };
@@ -373,7 +392,11 @@ fn record_with<M: Model>(binds: Vec<Bind>, wide_null: bool) -> Value {
     }
     if wide_null {
         // The 64-letter `accounts` column (63 on PostgreSQL) a trimmed model leaves out: NULL.
-        let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) { 64 } else { 63 };
+        let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) {
+            64
+        } else {
+            63
+        };
         attrs.insert("a".repeat(n), Value::Null);
     }
     json!({ "__record": M::NAME, "attributes": attrs })

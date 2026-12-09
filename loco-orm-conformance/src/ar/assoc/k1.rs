@@ -22,6 +22,7 @@ use loco_orm::prelude::*;
 #[has_many(posts_sorted_by_id: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id))]
 #[has_many(comments_desc: Comment, through = posts_sorted_by_id, source = comments, scope = |q| q.order_by(Comment::id.desc()))]
 #[has_many(comments: Comment, through = posts, source = comments)]
+#[has_many(funky_comments: Comment, through = posts, source = comments)]
 #[has_many(comments_with_order_and_conditions: Comment, through = posts, source = comments,
     scope = |q| q.order_by(Comment::body).filter(Comment::body.like("Thank%")))]
 #[has_many(posts_with_no_comments: Post, foreign_key = author_id,

@@ -247,7 +247,7 @@ area = "transactions"
 ruby = "test_break_from_transaction_commits"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "transactions__test_throw_from_transaction_commits"
@@ -266,7 +266,7 @@ area = "transactions"
 ruby = "test_return_from_transaction_commits"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "transactions__test_number_of_transactions_in_commit"
@@ -336,7 +336,9 @@ area = "transactions"
 ruby = "test_transaction_state_is_cleared_when_record_is_persisted"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure"
@@ -654,9 +656,9 @@ area = "transactions"
 ruby = "test_restore_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+decision = "D620"
+tags = ["was:na(R09)", "spec:D620"]
 
 [[test]]
 id = "transactions__test_restore_custom_primary_key_after_rollback"
@@ -665,9 +667,9 @@ area = "transactions"
 ruby = "test_restore_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+decision = "D620"
+tags = ["was:na(R09)", "spec:D620"]
 
 [[test]]
 id = "transactions__test_assign_id_after_rollback"
@@ -752,7 +754,7 @@ ruby = "test_rollback_for_freshly_persisted_records"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
+tags = ["was:na(R09)", "spec:D620"]
 
 [[test]]
 id = "transactions__test_sqlite_add_column_in_transaction"

@@ -8,7 +8,9 @@ use crate::ast::ddl::DdlOp;
 use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
-use super::schema::{modes_swapped, singular, ColumnBuilder, DefaultValue, Op, Schema, TableBuilder};
+use super::schema::{
+    modes_swapped, singular, ColumnBuilder, DefaultValue, Op, Schema, TableBuilder,
+};
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
 /// order (none when one of them has no inverse).

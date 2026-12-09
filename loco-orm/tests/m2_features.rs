@@ -81,17 +81,38 @@ async fn guide_rename_index() {
                         s.add_index("tags", "name").name("old_idx").where_("live");
                     }),
                 )
-                .add(2, "rename", F(|s| s.rename_index("tags", "old_idx", "new_idx"))),
+                .add(
+                    2,
+                    "rename",
+                    F(|s| s.rename_index("tags", "old_idx", "new_idx")),
+                ),
         );
         migrator.up().await.unwrap();
-        assert!(db.schema().index_name_exists("tags", "new_idx").await.unwrap());
-        assert!(!db.schema().index_name_exists("tags", "old_idx").await.unwrap());
+        assert!(db
+            .schema()
+            .index_name_exists("tags", "new_idx")
+            .await
+            .unwrap());
+        assert!(!db
+            .schema()
+            .index_name_exists("tags", "old_idx")
+            .await
+            .unwrap());
         // The predicate stays.
-        let index = db.schema().index_named("tags", "new_idx").await.unwrap().unwrap();
+        let index = db
+            .schema()
+            .index_named("tags", "new_idx")
+            .await
+            .unwrap()
+            .unwrap();
         assert!(index.where_clause.is_some(), "{index:?}");
         // The inverse swaps the names.
         migrator.down(1).await.unwrap();
-        assert!(db.schema().index_name_exists("tags", "old_idx").await.unwrap());
+        assert!(db
+            .schema()
+            .index_name_exists("tags", "old_idx")
+            .await
+            .unwrap());
         // An index the table lacks is a configuration error.
         let err = Migrator::new(
             &db,
@@ -300,7 +321,12 @@ async fn guide_extensions_and_schemas() {
     .up()
     .await
     .unwrap();
-    assert!(db.schema().extensions().await.unwrap().contains(&"citext".to_owned()));
+    assert!(db
+        .schema()
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"citext".to_owned()));
     // The dump names the extension in the DSL.
     let dump = db
         .dump_schema(&loco_orm::migrate::DumpOptions::new())
@@ -328,7 +354,12 @@ async fn guide_extensions_and_schemas() {
     .down(1)
     .await
     .unwrap();
-    assert!(!db.schema().extensions().await.unwrap().contains(&"citext".to_owned()));
+    assert!(!db
+        .schema()
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"citext".to_owned()));
 }
 
 // -- 5. validated checks ----------------------------------------------------------------
@@ -400,10 +431,11 @@ async fn guide_virtual_tables() {
         .run(&db)
         .await
         .unwrap();
-    let hits: Vec<(String,)> = raw::query("SELECT content FROM searchables WHERE searchables MATCH 'run'")
-        .all(&db)
-        .await
-        .unwrap();
+    let hits: Vec<(String,)> =
+        raw::query("SELECT content FROM searchables WHERE searchables MATCH 'run'")
+            .all(&db)
+            .await
+            .unwrap();
     assert_eq!(hits, [("running dogs".to_owned(),)]);
     // The dump names the virtual table, not the tables FTS5 keeps beside it.
     let dump = db
@@ -448,13 +480,16 @@ async fn include_indexes_are_postgres() {
                 t.string("foo").null();
                 t.string("last_name").null();
             });
-            s.add_index("testings", "last_name").include("foo").where_("foo = 'x'");
+            s.add_index("testings", "last_name")
+                .include("foo")
+                .where_("foo = 'x'");
         },
         Dialect::Postgres,
     )
     .await;
     assert!(
-        sql.iter().any(|l| l.contains(r#"("last_name") INCLUDE ("foo") WHERE foo = 'x'"#)),
+        sql.iter()
+            .any(|l| l.contains(r#"("last_name") INCLUDE ("foo") WHERE foo = 'x'"#)),
         "{sql:?}"
     );
     let err = plan_error(
@@ -534,15 +569,35 @@ async fn guide_reference_key_type() {
         .up()
         .await
         .unwrap();
-        let user = db.schema().column("taggings", "user_id").await.unwrap().unwrap();
+        let user = db
+            .schema()
+            .column("taggings", "user_id")
+            .await
+            .unwrap()
+            .unwrap();
         assert!(
-            user.sql_type.to_lowercase().contains("char") || user.sql_type.to_lowercase().contains("text"),
+            user.sql_type.to_lowercase().contains("char")
+                || user.sql_type.to_lowercase().contains("text"),
             "{}",
             user.sql_type
         );
-        let id = db.schema().column("taggings", "taggable_id").await.unwrap().unwrap();
-        assert!(id.sql_type.to_lowercase().contains("smallint"), "{}", id.sql_type);
-        let kind = db.schema().column("taggings", "taggable_type").await.unwrap().unwrap();
+        let id = db
+            .schema()
+            .column("taggings", "taggable_id")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            id.sql_type.to_lowercase().contains("smallint"),
+            "{}",
+            id.sql_type
+        );
+        let kind = db
+            .schema()
+            .column("taggings", "taggable_type")
+            .await
+            .unwrap()
+            .unwrap();
         assert!(!kind.sql_type.contains("(2)"), "{}", kind.sql_type);
     }
 }
@@ -583,7 +638,10 @@ async fn guide_create_table_as() {
             ),
         );
         migrator.up().await.unwrap();
-        let ids: Vec<(i64,)> = raw::query("SELECT * FROM first_person").all(&db).await.unwrap();
+        let ids: Vec<(i64,)> = raw::query("SELECT * FROM first_person")
+            .all(&db)
+            .await
+            .unwrap();
         assert_eq!(ids, [(1,)]);
         // The inverse drops it.
         migrator.down(1).await.unwrap();
@@ -645,9 +703,15 @@ async fn guide_force_cascade() {
     // `force: true` cannot drop a table a key points at; `:cascade` can.
     let err = Migrator::new(
         &db,
-        Migrations::new().add(2, "force", F(|s| s.create_table_force("trains", |t| {
-            t.id();
-        }))),
+        Migrations::new().add(
+            2,
+            "force",
+            F(|s| {
+                s.create_table_force("trains", |t| {
+                    t.id();
+                })
+            }),
+        ),
     )
     .up()
     .await
@@ -659,9 +723,15 @@ async fn guide_force_cascade() {
     );
     Migrator::new(
         &db,
-        Migrations::new().add(3, "cascade", F(|s| s.create_table_force_cascade("trains", |t| {
-            t.id();
-        }))),
+        Migrations::new().add(
+            3,
+            "cascade",
+            F(|s| {
+                s.create_table_force_cascade("trains", |t| {
+                    t.id();
+                })
+            }),
+        ),
     )
     .up()
     .await
@@ -726,11 +796,20 @@ async fn guide_primary_key_prefix() {
         .up()
         .await
         .unwrap();
-        assert_eq!(db.schema().primary_key("testings").await.unwrap(), ["testing_id"]);
-        assert_eq!(db.schema().primary_key("things").await.unwrap(), ["thingid"]);
+        assert_eq!(
+            db.schema().primary_key("testings").await.unwrap(),
+            ["testing_id"]
+        );
+        assert_eq!(
+            db.schema().primary_key("things").await.unwrap(),
+            ["thingid"]
+        );
         assert_eq!(db.schema().primary_key("plain").await.unwrap(), ["id"]);
         // The ledger's key is `version` whatever the prefix says.
-        assert_eq!(db.schema().primary_key("schema_migrations").await.unwrap(), ["version"]);
+        assert_eq!(
+            db.schema().primary_key("schema_migrations").await.unwrap(),
+            ["version"]
+        );
     }
 }
 
@@ -771,13 +850,24 @@ async fn guide_migration_filter() {
                     }),
                 ),
         );
-        migrator.up_matching(|_, name| name == "people").await.unwrap();
+        migrator
+            .up_matching(|_, name| name == "people")
+            .await
+            .unwrap();
         let only_first = |_: i64, name: &str| name == "valid_people_have_last_names";
         migrator.up_matching(only_first).await.unwrap();
-        assert!(db.schema().column_exists("people", "last_name").await.unwrap());
+        assert!(db
+            .schema()
+            .column_exists("people", "last_name")
+            .await
+            .unwrap());
         assert!(!db.schema().table_exists("reminders").await.unwrap());
         migrator.down_matching(only_first).await.unwrap();
-        assert!(!db.schema().column_exists("people", "last_name").await.unwrap());
+        assert!(!db
+            .schema()
+            .column_exists("people", "last_name")
+            .await
+            .unwrap());
         assert!(!db.schema().table_exists("reminders").await.unwrap());
     }
 }
