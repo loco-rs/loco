@@ -691,7 +691,8 @@ area = "persistence"
 ruby = "test_save_with_duping_of_destroyed_object"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_create_many"
@@ -951,8 +952,8 @@ area = "persistence"
 ruby = "test_update_all"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "persistence__test_update_all_with_hash"
@@ -1144,7 +1145,8 @@ area = "persistence"
 ruby = "test_update_column_should_not_leave_the_object_dirty"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_update_column_with_model_having_primary_key_other_than_id"
@@ -1275,7 +1277,8 @@ area = "persistence"
 ruby = "test_update_columns_should_not_leave_the_object_dirty"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_update_columns_with_model_having_primary_key_other_than_id"
@@ -1381,7 +1384,8 @@ area = "persistence"
 ruby = "test_destroyed_returns_boolean"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_persisted_returns_boolean"
@@ -1390,7 +1394,8 @@ area = "persistence"
 ruby = "test_persisted_returns_boolean"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_class_level_destroy"

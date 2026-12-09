@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlLtreeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-ltree)"
 
 [[test]]
 id = "adapters__postgresql__ltree__test_write"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_write"
 class = "PostgresqlLtreeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-ltree)"
 
 [[test]]
 id = "adapters__postgresql__ltree__test_select"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_select"
 class = "PostgresqlLtreeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-ltree)"
 
 [[test]]
 id = "adapters__postgresql__ltree__test_schema_dump_with_shorthand"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlLtreeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

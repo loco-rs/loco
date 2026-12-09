@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_data_type"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__numbers__test_values"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_values"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__numbers__test_update"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_update"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_record_as_changed"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_reassigning_infinity_does_not_mark_record_as_changed"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_record_as_changed"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_reassigning_nan_does_not_mark_record_as_changed"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"

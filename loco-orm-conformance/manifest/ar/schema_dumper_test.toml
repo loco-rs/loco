@@ -632,8 +632,8 @@ area = "migrations"
 ruby = "test_schema_dump_with_timestamptz_datetime_format"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R07)"
-decision = "D129"
+status = "na(R15)"
+decision = "D625"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -665,8 +665,8 @@ area = "migrations"
 ruby = "test_schema_dump_when_changing_datetime_type_for_an_existing_app"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R07)"
-decision = "D129"
+status = "na(R15)"
+decision = "D625"
 tags = ["was:na(R10)"]
 
 [[test]]

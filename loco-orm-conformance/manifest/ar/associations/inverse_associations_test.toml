@@ -98,9 +98,9 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R09)"
+status = "deferred(reflection-inverse)"
 decision = "D246"
-tags = ["was:na(R10)"]
+tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]
 id = "associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
@@ -109,9 +109,9 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R01)"
+status = "deferred(reflection-inverse)"
 decision = "D246"
-tags = ["was:na(R10)"]
+tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]
 id = "associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically"
@@ -120,9 +120,9 @@ area = "associations"
 ruby = "test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R09)"
+status = "deferred(reflection-inverse)"
 decision = "D246"
-tags = ["was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
 id = "associations__inverse_associations__test_has_one_and_belongs_to_automatic_inverse_shares_objects"
@@ -803,9 +803,9 @@ area = "associations"
 ruby = "test_unscope_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect"
@@ -814,9 +814,9 @@ area = "associations"
 ruby = "test_or_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_child_instance_should_be_shared_with_replaced_via_accessor_parent_2"
@@ -1004,6 +1004,6 @@ area = "associations"
 ruby = "test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models"
 class = "InverseMultipleHasManyInversesForSameModel"
 kind = "def"
-status = "na(R18)"
+status = "port"
 decision = "D110"
 tags = ["was:na(R18)"]

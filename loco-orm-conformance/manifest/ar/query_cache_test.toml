@@ -716,6 +716,7 @@ ruby = "test_threads_use_the_same_connection"
 class = "QueryCacheExpiryTest"
 kind = "test"
 status = "na(R07)"
+decision = "D625"
 
 [[test]]
 id = "query_cache__test_payload_without_open_transaction"

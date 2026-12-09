@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_should_not_be_unsigned"
 class = "MySQLEnumTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_enum__test_should_not_be_bigint"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_should_not_be_bigint"
 class = "MySQLEnumTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_enum__test_schema_dumping"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "MySQLEnumTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_enum__test_enum_with_attribute"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_enum_with_attribute"
 class = "MySQLEnumTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

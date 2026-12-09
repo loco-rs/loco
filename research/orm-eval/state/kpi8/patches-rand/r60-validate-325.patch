@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/validate.rs b/loco-orm/src/validate.rs
+index b690cf86f..321db773b 100644
+--- a/loco-orm/src/validate.rs
++++ b/loco-orm/src/validate.rs
+@@ -322,7 +322,7 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
+         *i > start
+     };
+     let mut any = digits(&mut i, &mut out);
+-    if bytes.get(i) == Some(&b'.') && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
++    if bytes.get(i) == Some(&b'.') || bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
+         i += 1;
+         if !any {
+             out.push('0');

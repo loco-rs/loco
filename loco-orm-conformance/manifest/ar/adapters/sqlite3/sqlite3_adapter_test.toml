@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_database_should_get_created_when_missing_parent_directories_for_database_path"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_false_when_the_database_does_not_exist"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_false_when_the_database_does_not_exist"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_true_when_database_exists"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_true_when_database_exists"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect_with_url"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_connect_with_url"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect_memory_with_url"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_connect_memory_with_url"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_true_for_an_in_memory_db"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_true_for_an_in_memory_db"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_column_types"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_column_types"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_exec_insert"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_quote"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_quote"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_primary_key_returns_nil_for_no_pk"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_primary_key_returns_nil_for_no_pk"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connection_no_db"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_connection_no_db"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_bad_timeout"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_bad_timeout"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_nil_timeout"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_nil_timeout"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_connect"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_encoding"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_encoding"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_default_pragmas"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_default_pragmas"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_foreign_keys_pragma"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_overriding_default_foreign_keys_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_journal_mode_pragma"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_overriding_default_journal_mode_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_synchronous_pragma"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_overriding_default_synchronous_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_journal_size_limit_pragma"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_overriding_default_journal_size_limit_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_mmap_size_pragma"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_overriding_default_mmap_size_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_cache_size_pragma"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_overriding_default_cache_size_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_setting_new_pragma"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_setting_new_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_setting_invalid_pragma"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_setting_invalid_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_no_binds"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_exec_no_binds"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_query_with_binds"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_exec_query_with_binds"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_exec_query_typecasts_bind_vals"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_quote_binary_column_escapes_it"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_type_cast_should_not_mutate_encoding"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_type_cast_should_not_mutate_encoding"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_execute"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_execute"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_insert_logged"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_insert_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned"
@@ -290,7 +290,7 @@ area = "adapters"
 ruby = "test_insert_id_value_returned"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_disabled"
@@ -299,7 +299,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_with_returning_disabled"
@@ -308,7 +308,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_select_rows"
@@ -317,7 +317,7 @@ area = "adapters"
 ruby = "test_select_rows"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_select_rows_logged"
@@ -326,7 +326,7 @@ area = "adapters"
 ruby = "test_select_rows_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_transaction"
@@ -335,7 +335,7 @@ area = "adapters"
 ruby = "test_transaction"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_tables"
@@ -344,7 +344,7 @@ area = "adapters"
 ruby = "test_tables"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_tables_logs_name"
@@ -353,7 +353,7 @@ area = "adapters"
 ruby = "test_tables_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_table_exists_logs_name"
@@ -362,7 +362,7 @@ area = "adapters"
 ruby = "test_table_exists_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns"
@@ -371,7 +371,7 @@ area = "adapters"
 ruby = "test_columns"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns_with_default"
@@ -380,7 +380,7 @@ area = "adapters"
 ruby = "test_columns_with_default"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns_with_not_null"
@@ -389,7 +389,7 @@ area = "adapters"
 ruby = "test_columns_with_not_null"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_add_column_with_not_null"
@@ -398,7 +398,7 @@ area = "adapters"
 ruby = "test_add_column_with_not_null"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_indexes_logs"
@@ -407,7 +407,7 @@ area = "adapters"
 ruby = "test_indexes_logs"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_no_indexes"
@@ -416,7 +416,7 @@ area = "adapters"
 ruby = "test_no_indexes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_index"
@@ -425,7 +425,7 @@ area = "adapters"
 ruby = "test_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_index_with_if_not_exists"
@@ -434,7 +434,7 @@ area = "adapters"
 ruby = "test_index_with_if_not_exists"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_non_unique_index"
@@ -443,7 +443,7 @@ area = "adapters"
 ruby = "test_non_unique_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_compound_index"
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_compound_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_partial_index_with_comment"
@@ -461,7 +461,7 @@ area = "adapters"
 ruby = "test_partial_index_with_comment"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_partial_index_with_multiline_where"
@@ -470,7 +470,7 @@ area = "adapters"
 ruby = "test_partial_index_with_multiline_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index"
@@ -479,7 +479,7 @@ area = "adapters"
 ruby = "test_expression_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_newline"
@@ -488,7 +488,7 @@ area = "adapters"
 ruby = "test_expression_index_with_trailing_newline"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_comment"
@@ -497,7 +497,7 @@ area = "adapters"
 ruby = "test_expression_index_with_trailing_comment"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_where"
@@ -506,7 +506,7 @@ area = "adapters"
 ruby = "test_expression_index_with_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_multiline_expression_index_with_where"
@@ -515,7 +515,7 @@ area = "adapters"
 ruby = "test_multiline_expression_index_with_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_schema_dump_with_multiline_expression_index"
@@ -524,7 +524,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_multiline_expression_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_complicated_expression"
@@ -533,7 +533,7 @@ area = "adapters"
 ruby = "test_complicated_expression"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_not_everything_an_expression"
@@ -542,7 +542,7 @@ area = "adapters"
 ruby = "test_not_everything_an_expression"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_primary_key"
@@ -551,7 +551,7 @@ area = "adapters"
 ruby = "test_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_no_primary_key"
@@ -560,7 +560,7 @@ area = "adapters"
 ruby = "test_no_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_records_have_custom_primary_key"
@@ -569,7 +569,7 @@ area = "adapters"
 ruby = "test_copy_table_with_existing_records_have_custom_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_primary_keys"
@@ -578,7 +578,7 @@ area = "adapters"
 ruby = "test_copy_table_with_composite_primary_keys"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_create_table"
@@ -587,7 +587,7 @@ area = "adapters"
 ruby = "test_custom_primary_key_in_create_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_change_table"
@@ -596,7 +596,7 @@ area = "adapters"
 ruby = "test_custom_primary_key_in_change_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_add_column_with_custom_primary_key"
@@ -605,7 +605,7 @@ area = "adapters"
 ruby = "test_add_column_with_custom_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_remove_column_preserves_index_options"
@@ -614,7 +614,7 @@ area = "adapters"
 ruby = "test_remove_column_preserves_index_options"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_table_changes"
@@ -623,7 +623,7 @@ area = "adapters"
 ruby = "test_auto_increment_preserved_on_table_changes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_supports_extensions"
@@ -632,7 +632,7 @@ area = "adapters"
 ruby = "test_supports_extensions"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_respond_to_enable_extension"
@@ -641,7 +641,7 @@ area = "adapters"
 ruby = "test_respond_to_enable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_respond_to_disable_extension"
@@ -650,7 +650,7 @@ area = "adapters"
 ruby = "test_respond_to_disable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_statement_closed"
@@ -659,7 +659,7 @@ area = "adapters"
 ruby = "test_statement_closed"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_false"
@@ -668,7 +668,7 @@ area = "adapters"
 ruby = "test_db_is_not_readonly_when_readonly_option_is_false"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(prevent-writes)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_unspecified"
@@ -677,7 +677,7 @@ area = "adapters"
 ruby = "test_db_is_not_readonly_when_readonly_option_is_unspecified"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(prevent-writes)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_option_is_true"
@@ -686,7 +686,7 @@ area = "adapters"
 ruby = "test_db_is_readonly_when_readonly_option_is_true"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(prevent-writes)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_readonly_databases"
@@ -695,7 +695,7 @@ area = "adapters"
 ruby = "test_writes_are_not_permitted_to_readonly_databases"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(prevent-writes)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default"
@@ -704,7 +704,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default_and_true_in_database_yml"
@@ -713,7 +713,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default_and_true_in_database_yml"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default_and_false_in_database_yml"
@@ -722,7 +722,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default_and_false_in_database_yml"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(sqlite-config)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_column"
@@ -731,7 +731,7 @@ area = "adapters"
 ruby = "test_rowid_column"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_lowercase_rowid_column"
@@ -740,7 +740,7 @@ area = "adapters"
 ruby = "test_lowercase_rowid_column"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_non_integer_column_returns_false_for_rowid"
@@ -749,7 +749,7 @@ area = "adapters"
 ruby = "test_non_integer_column_returns_false_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_mixed_case_integer_column_returns_true_for_rowid"
@@ -758,7 +758,7 @@ area = "adapters"
 ruby = "test_mixed_case_integer_column_returns_true_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_column_with_autoincrement_returns_true_for_rowid"
@@ -767,7 +767,7 @@ area = "adapters"
 ruby = "test_rowid_column_with_autoincrement_returns_true_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_integer_cpk_column_returns_false_for_rowid"
@@ -776,7 +776,7 @@ area = "adapters"
 ruby = "test_integer_cpk_column_returns_false_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality"
@@ -785,7 +785,7 @@ area = "adapters"
 ruby = "test_rowid_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality"
@@ -794,7 +794,7 @@ area = "adapters"
 ruby = "test_generated_type_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_referenced_table_altered"
@@ -803,7 +803,7 @@ area = "adapters"
 ruby = "test_alter_table_with_fk_preserves_rows_when_referenced_table_altered"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table"
@@ -812,7 +812,7 @@ area = "adapters"
 ruby = "test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_cascade_fks_preserves_all_data"
@@ -821,7 +821,7 @@ area = "adapters"
 ruby = "test_alter_table_with_multiple_cascade_fks_preserves_all_data"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_preserves_referencing_data"
@@ -830,7 +830,7 @@ area = "adapters"
 ruby = "test_rename_table_with_cascade_fk_preserves_referencing_data"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_sqlite_extensions_are_constantized_for_the_client_constructor"
@@ -839,4 +839,4 @@ area = "adapters"
 ruby = "test_sqlite_extensions_are_constantized_for_the_client_constructor"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

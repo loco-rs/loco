@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypt_returns_the_passed_data"
 class = "ActiveRecord::Encryption::NullEncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__null_encryptor__test_decrypt_returns_the_passed_data"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_decrypt_returns_the_passed_data"
 class = "ActiveRecord::Encryption::NullEncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__null_encryptor__test_encrypted_returns_false"
@@ -29,4 +29,4 @@ area = "encryption"
 ruby = "test_encrypted?_returns_false"
 class = "ActiveRecord::Encryption::NullEncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

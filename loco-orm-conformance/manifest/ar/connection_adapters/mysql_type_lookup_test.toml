@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_boolean_types"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "connection_adapters__mysql_type_lookup__test_string_types"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_string_types"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "connection_adapters__mysql_type_lookup__test_set_type_with_value_matching_other_type"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_set_type_with_value_matching_other_type"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "connection_adapters__mysql_type_lookup__test_enum_type_with_value_matching_other_type"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_enum_type_with_value_matching_other_type"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "connection_adapters__mysql_type_lookup__test_binary_types"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_binary_types"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "connection_adapters__mysql_type_lookup__test_integer_types"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_integer_types"
 class = "ActiveRecord::ConnectionAdapters::MysqlTypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

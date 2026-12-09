@@ -1,0 +1,14 @@
+error[E0277]: can't compare `Topic` with `Category`
+  --> tests/ui/base__test_comparison_with_different_objects.rs:18:11
+   |
+18 |     topic == category
+   |           ^^ no implementation for `Topic == Category`
+   |
+help: the trait `PartialEq<Category>` is not implemented for `Topic`
+      but trait `PartialEq<Topic>` is implemented for it
+  --> tests/ui/base__test_comparison_with_different_objects.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Topic`, found `Category`
+   = note: required for `&Topic` to implement `PartialEq<&Category>`

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query/alias.rs b/loco-orm/src/query/alias.rs
+index feaa924d6..632ee9696 100644
+--- a/loco-orm/src/query/alias.rs
++++ b/loco-orm/src/query/alias.rs
+@@ -139,7 +139,7 @@ impl<M: Model, S, L> Query<M, S, L> {
+             source: None,
+             left: false,
+             lateral: false,
+-            full: true,
++            full: false,
+             right: false,
+             assoc: None,
+             table: <A::Model as Model>::TABLE,

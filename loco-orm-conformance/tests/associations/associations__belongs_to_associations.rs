@@ -1487,6 +1487,19 @@ async fn associations__belongs_to_associations__test_natural_assignment() {
     let _ = citibank;
 }
 
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm = nil; client.save; client.association(:firm).reload`: the writer clears the key,
+    // and the re-read finds no owner.
+    let client = Client::find(3, &tx).await.unwrap();
+    let client = client.assoc(Client::firm).clear(&tx).await.unwrap();
+    let firm = client.related(Client::firm).first(&tx).await.unwrap();
+    check("L543", &firm.map(|f| f.id));
+    check("L544", &client.client_of);
+}
+
 // ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------
 
 #[tokio::test]
@@ -1592,4 +1605,46 @@ async fn associations__belongs_to_associations__test_async_load_belongs_to() {
     let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
     check("L1963", &seen.len());
     check("L1964", &seen.first().copied());
+}
+
+// `author.update!(post: nil)` is `assoc(has_one).clear`; "the inverse is cleared" is read back
+// through the query rather than an in-memory slot.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = MpAuthor::new()
+        .name("Jimmy Tolkien")
+        .create(&tx)
+        .await
+        .unwrap();
+    let post = author
+        .assoc(MpAuthor::post)
+        .create(MpPost::new().title("The silly medallion").body(""), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1324",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    check(
+        "L1325",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+    author.assoc(MpAuthor::post).clear(&tx).await.unwrap();
+    check(
+        "L1328",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    post.change()
+        .title("The Silmarillion")
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1331",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
 }

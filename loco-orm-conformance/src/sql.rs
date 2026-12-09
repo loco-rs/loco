@@ -170,6 +170,24 @@ impl Tok {
     }
 }
 
+/// Whether the `)` that ends `toks` closes a parenthesis opened right after `LATERAL`.
+fn closes_lateral(toks: &[Tok]) -> bool {
+    let mut depth = 0usize;
+    for (at, tok) in toks.iter().enumerate().rev() {
+        match tok {
+            Tok::Op(op) if op == ")" => depth += 1,
+            Tok::Op(op) if op == "(" => {
+                depth -= 1;
+                if depth == 0 {
+                    return at > 0 && toks[at - 1] == Tok::Word("LATERAL".into());
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// Tokenise and normalise: whitespace, keyword case, quote style and placeholder
 /// style no longer matter.
 ///
@@ -245,8 +263,10 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 && rest.trim_start().len() >= 3
                 && rest.trim_start()[..2].eq_ignore_ascii_case("on")
                 && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
-            // A bare alias after a subselect (`LATERAL (..) bar`, D563) is `AS "bar"` without the `AS`.
+            // A bare alias after a `LATERAL` subselect (`LATERAL (..) bar`, D563; the alias of a
+            // derived table such as Rails' `) subquery_for_count` stays a word) is `AS "bar"` without the `AS`.
             let after_paren = out.last() == Some(&Tok::Op(")".into()))
+                && closes_lateral(&out)
                 && c[i..]
                     .iter()
                     .find(|x| !x.is_whitespace())
@@ -1002,7 +1022,28 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
         {
             n += 1;
             out.truncate(out.len() - 2);
-            column_list(&mut out, table, table, schema)?;
+            // `"t" AS "a"`: the star over the alias reads the table's columns, qualified by it.
+            let source = toks
+                .windows(3)
+                .find_map(|w| match w {
+                    [Tok::Ident(t), a, Tok::Ident(alias)] if word(a, "AS") && alias == table => {
+                        Some(t)
+                    }
+                    _ => None,
+                })
+                // Postgres (and Rails on it) spell the alias without `AS`: `"t" "a"`.
+                .or_else(|| {
+                    toks.windows(3).find_map(|w| match w {
+                        [Tok::Word(f), Tok::Ident(t), Tok::Ident(alias)]
+                            if f == "FROM" && alias == table =>
+                        {
+                            Some(t)
+                        }
+                        _ => None,
+                    })
+                })
+                .unwrap_or(table);
+            column_list(&mut out, table, source, schema)?;
         } else {
             out.push(t.clone());
         }
@@ -2124,6 +2165,26 @@ mod tests {
             Some(false)
         );
         assert_eq!(holds(l, l, "exists-select-list"), Some(false));
+    }
+
+    #[test]
+    fn star_over_an_alias_reads_the_aliased_table() {
+        let s = Schema::arel();
+        let cols = |t: &str| {
+            s.columns(t)
+                .unwrap()
+                .iter()
+                .map(|(c, _)| format!("\"{t}\".\"{c}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let aliased = |t: &str| t.replace("\"users\".\"", "\"u\".\"");
+        let r = "SELECT \"u\".* FROM \"users\" AS \"u\"";
+        let ok = format!("SELECT {} FROM \"users\" AS \"u\"", aliased(&cols("users")));
+        assert_eq!(
+            expand_stars(&tokens(r), s).map(|(t, n)| (t, n)),
+            Some((tokens(&ok), 1))
+        );
     }
 
     #[test]

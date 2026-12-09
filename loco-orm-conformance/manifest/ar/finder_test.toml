@@ -206,8 +206,9 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "deferred(fixture-post-taggings-comment)"
+decision = "D784"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_exists_with_string"
@@ -777,7 +778,8 @@ area = "querying"
 ruby = "test_find_by_id_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_on_relation_with_large_number"
@@ -2025,7 +2027,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_bang_with_blank_defined"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D820"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_with_conditions"
@@ -2111,7 +2115,8 @@ area = "querying"
 ruby = "test_find_by_one_missing_attribute"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_invalid_method_syntax"
@@ -2120,7 +2125,8 @@ area = "querying"
 ruby = "test_find_by_invalid_method_syntax"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_two_attributes"
@@ -2140,7 +2146,8 @@ area = "querying"
 ruby = "test_find_by_two_attributes_but_passing_only_one"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder__test_find_by_nil_attribute"

@@ -1779,6 +1779,26 @@ async fn associations__has_and_belongs_to_many_associations__test_association_na
 }
 
 #[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to(
+) {
+    use loco_orm_conformance::ar::assoc::hs::{HsKitchen, HsSink, HsSource};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Sink.create! kitchen: Kitchen.new, sources: [Source.new]`: the kitchen first (the sink's
+    // `belongs_to`), then the sink, then the source and its `edges` row.
+    let sink = Graph::create(HsSink::new())
+        .belongs_to(HsSink::kitchen, Graph::create(HsKitchen::new()))
+        .habtm(HsSink::sources, HsSource::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L997",
+        &sink.related(HsSink::sources).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_grouped() {
     // `where: "category_id = 1", joins: :categories` filters the join table's column; the typed filter reads the
     // joined category's id, the same rows. `group: "author_id"` is `group_by(Post::author_id)`.
@@ -1829,4 +1849,15 @@ async fn associations__has_and_belongs_to_many_associations__test_has_many_throu
     prices.sort();
     prices.dedup();
     check("L794", &serde_json::json!({ "__set": prices }));
+}
+
+/// `Developer.new(projects_attributes: {"0" => {}})` builds one blank project on the unsaved
+/// developer (D128): `devel.projects.size` reads the pending target, nothing is stored.
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_params(
+) {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let devel = Graph::create(Developer::new()).habtm(Developer::projects, Project::new());
+    check("L299", &devel.targets(Developer::projects).len());
 }

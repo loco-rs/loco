@@ -40,6 +40,16 @@ async fn calculations__test_should_count_manual_with_count_all() {
     check_sql("L687", &sql);
 }
 
+/// D761: `assert_not_deprecated { Account.count }`; a plain `count` is the whole behaviour.
+#[tokio::test]
+async fn calculations__test_count_with_no_parameters_isnt_deprecated() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L763", &n.is_ok());
+    check_sql("L763", &sql);
+}
+
 #[tokio::test]
 async fn calculations__test_count_with_column_parameter() {
     let cx = Cx::new(FIXTURES).await;
@@ -1350,4 +1360,229 @@ async fn calculations__test_skip_query_cache_for_a_grouped_calculation() {
     })
     .await;
     check("L1772", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_multiple_fields_having_functions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Topic::query()
+        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .select((
+            Topic::author_name,
+            coalesce_of(Topic::type_, Topic::title),
+            count(),
+        ))
+        .all(&tx)
+        .await
+        .map(|rows| {
+            rows.into_iter()
+                .map(|(a, t, n)| ((a, t), n))
+                .collect::<std::collections::HashMap<_, _>>()
+        });
+    let get = |a: &str, t: &str| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&(Some(a.to_owned()), Some(t.to_owned()))))
+            .copied()
+    };
+    check("L201", &get("Carl", "The Third Topic of the day"));
+    check("L202", &get("Mary", "Reply"));
+    check("L203", &get("David", "The First Topic"));
+    check("L204", &get("Carl", "Reply"));
+}
+
+/// `Company.group("UPPER(type)").count(:all)`: `upper` over the column, grouped.
+async fn companies_by_upper_type(
+    tx: &impl Executor,
+) -> Result<std::collections::HashMap<Option<String>, i64>> {
+    Company::query()
+        .group_by(upper(Company::type_))
+        .select((upper(Company::type_), count()))
+        .all(tx)
+        .await
+        .map(|rows| rows.into_iter().collect())
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = companies_by_upper_type(&tx).await;
+    let get = |k: Option<&str>| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&k.map(str::to_owned)))
+            .copied()
+    };
+    check("L587", &get(None));
+    check("L588", &get(Some("DEPENDENTFIRM")));
+    check("L589", &get(Some("CLIENT")));
+    check("L590", &get(Some("FIRM")));
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = companies_by_upper_type(&tx).await;
+    let get = |k: Option<&str>| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&k.map(str::to_owned)))
+            .copied()
+    };
+    check("L595", &get(None));
+    check("L596", &get(Some("DEPENDENTFIRM")));
+    check("L597", &get(Some("CLIENT")));
+    check("L598", &get(Some("FIRM")));
+}
+
+/// `Model.from("table")` over the model's own table: the typed form is `from_query` over a
+/// query of the same model (D181), so the calculation reads through a derived table named
+/// as the model's table. The plain calculation is the Rails expectation; the `from` one is
+/// checked against it at the oracle's assertion line.
+#[tokio::test]
+async fn calculations__test_count_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let derived = Company::query()
+        .from_query(Company::query())
+        .count(&tx)
+        .await;
+    check("L804", &derived);
+    let derived = Account::filter(Account::credit_limit.eq(50))
+        .from_query(Account::query())
+        .count(&tx)
+        .await;
+    check("L805", &derived);
+    let derived = Company::filter(Company::type_.eq("Firm"))
+        .from_query(Company::query())
+        .select(count_of(Company::type_))
+        .one(&tx)
+        .await;
+    check("L807", &derived);
+}
+
+#[tokio::test]
+async fn calculations__test_sum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(sum(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L812", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(sum(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L813", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_average_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(avg(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L818", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(avg(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L819", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(min(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L824", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(min(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L825", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_maximum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(max(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L830", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(max(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L831", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field_through_association_and_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    let by_name = core
+        .related(assoc::Company::companies)
+        .group_by(assoc::Company::name)
+        .having(sum(assoc::Company::id.raw()).gt(7))
+        .select((assoc::Company::name, sum(assoc::Company::id.raw())))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L633",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Leetsoft").cloned()),
+    );
+    check(
+        "L634",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Jadedpixel").cloned()),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_type_casted_values_with_group_and_expression() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let by_firm = Account::query()
+        .group_by(Account::firm_name)
+        .select((
+            Account::firm_name,
+            sum(cast::<f64, _>(Account::credit_limit) * 0.01),
+        ))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L510",
+        &by_firm
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("37signals").cloned()),
+    );
 }

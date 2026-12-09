@@ -562,3 +562,71 @@ async fn arel__select_manager__test_outer_join_responds_to_join() {
     rows.expect("query");
     check_sql("L619", &sql);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_on_takes_two_params() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .join_as::<Users2, _, _>(
+            User::id.eq(Users2::col(User::id)) & User::id.eq(Users2::col(User::id)),
+        )
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L452", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_on_takes_three_params() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .join_as::<Users2, _, _>(
+            User::id.eq(Users2::col(User::id))
+                & User::id.eq(Users2::col(User::id))
+                & User::name.eq(Users2::col(User::name)),
+        )
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L472", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_join_takes_the_right_outer_join_class() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .right_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L587", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_sql_gives_me_back_the_where_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(10))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L954", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_sql_joins_wheres_with_and() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(10)))
+        .filter(User::id.eq(Id::<User>::new(11)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L963", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_from_chains() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1165", &sql);
+}
