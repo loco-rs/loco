@@ -730,6 +730,14 @@ record is ever asked for a context by a raw string. `Owner::pets.holding(&pets)`
 `ChildCheck` is what `errors.children` accepts: one `Children`, or a tuple of up to three.
 `RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it.
 
+`Graph::save_ref(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
+was built, so a second `save_ref` writes it, as Rails keeps the objects across a rolled-back
+`save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
+`saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
+column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
+is the record as stored. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
+
 ### Patching a record
 
 A PATCH request carries only the fields the client sent. `set_some` writes a column
@@ -1625,6 +1633,18 @@ of callbacks per point, in Rails' order: `before_validation`, the rules and `val
 `after_validation`, `before_save`, `around_save`, `before_create` / `before_update`, the
 statement, `after_create` / `after_update`, `after_save`, and when the outermost
 transaction commits, `after_commit`.
+
+The chain has a few more spellings of the same points, each a Rails option:
+
+- `validate_on(op, ..)` and `after_validation_on(op, ..)` are `validate(on: op)` and
+  `after_validation(on: op)`; `around_update` is the update-only `around_save`.
+- `before_commit_on(ops, ..)` and `after_rollback_on(ops, ..)` take the operations they fire for
+  (`before_commit(on: [..])`, `after_rollback(on: [..])`); `after_commit_prepend` is
+  `after_commit(prepend: true)`, first in the list, ahead of everything registered so far.
+- `before_save_with_children` and `before_create_with_children` hand the callback the draft and a
+  `Pending` handle, so it can build children (`d.audit_logs.build ..`; `pending.build_one(rel,
+  child)` builds the record of a `has_one`). What it builds is inserted by the relation's
+  `autosave` marker, in the write's transaction; a failing child takes the parent back out.
 
 ### 19.2 Available callbacks
 
