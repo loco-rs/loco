@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
     UnstampedMixin,
 };
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_relation_sql, check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -532,9 +532,27 @@ async fn statement_invalid__test_message_contains_no_sql() {
 
 #[tokio::test]
 async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
-    if gap("error-statement-context") {
-        return;
-    }
+    use loco_orm_conformance::schema::b::Book;
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    // Rails raises `StatementInvalid` from inside `log(sql, ...)` and reads `error.sql` back: the
+    // statement here fails at the database (the table is gone), after the same `Book` select.
+    loco_orm::raw::execute("DROP TABLE books").run(&tx).await.ok();
+    let (failed, sent) = loco_orm_conformance::sql::capture(
+        Book::query()
+            .filter(Book::author_id.eq(96))
+            .filter(Book::cover.eq("hard"))
+            .all(&tx),
+    )
+    .await;
+    check_err("L35", &failed);
+    // `assert_equal error.sql, sql`: the text the error carries is the statement that ran.
+    let carried = failed.err().and_then(|e| e.statement().map(str::to_owned));
+    let error_sql = loco_orm_conformance::sql::Sql {
+        statements: carried.into_iter().collect(),
+        binds: sent.binds.clone(),
+    };
+    check_relation_sql("L42", &error_sql);
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------

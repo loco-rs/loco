@@ -1,0 +1,15 @@
+[[equivalent]]
+test = "statement_invalid__test_statement_and_binds_are_set_on_select"
+key = "L42"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'"
+loco = 'SELECT "books"."id", "books"."author_id", "books"."format", "books"."format_record_id", "books"."format_record_type", "books"."name", "books"."status", "books"."last_read", "books"."nullable_status", "books"."language", "books"."author_visibility", "books"."illustrator_visibility", "books"."font_size", "books"."difficulty", "books"."rating", "books"."cover", "books"."symbol_status", "books"."isbn", "books"."external_id", "books"."original_name", "books"."published_on", "books"."boolean_status", "books"."tags_count", "books"."created_at", "books"."updated_at", "books"."updated_on" FROM "books" WHERE "books"."author_id" = ? AND "books"."cover" = ?'
+
+[[equivalent]]
+test = "statement_invalid__test_statement_and_binds_are_set_on_select"
+key = "L42"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'"
+loco = 'SELECT "books"."id", "books"."author_id", "books"."format", "books"."format_record_id", "books"."format_record_type", "books"."name", "books"."status", "books"."last_read", "books"."nullable_status", "books"."language", "books"."author_visibility", "books"."illustrator_visibility", "books"."font_size", "books"."difficulty", "books"."rating", "books"."cover", "books"."symbol_status", "books"."isbn", "books"."external_id", "books"."original_name", "books"."published_on", "books"."boolean_status", "books"."tags_count", "books"."created_at", "books"."updated_at", "books"."updated_on" FROM "books" WHERE "books"."author_id" = $1 AND "books"."cover" = $2'

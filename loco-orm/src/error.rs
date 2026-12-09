@@ -71,6 +71,9 @@ pub struct DatabaseError {
     pub message: String,
     /// The dialect that produced it.
     pub dialect: Dialect,
+    /// The statement that was running when it failed (Rails `StatementInvalid#sql`); `None`
+    /// for an error no statement caused (a connect, a pool).
+    pub statement: Option<std::sync::Arc<str>>,
 }
 
 /// Something a validation error is recorded on: a typed column constant. Every
@@ -682,6 +685,15 @@ pub struct KeyLookup {
 }
 
 impl Error {
+    /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).
+    #[must_use]
+    pub fn statement(&self) -> Option<&str> {
+        match self {
+            Self::Database(e) => e.statement.as_deref(),
+            _ => None,
+        }
+    }
+
     /// A row that had to exist does not (`NotFound` without a key to name).
     #[must_use]
     pub const fn not_found(model: &'static str) -> Self {
