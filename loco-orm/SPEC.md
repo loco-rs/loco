@@ -632,7 +632,7 @@ without `group_by`, which is sent because it returns one row (D68.25)); `not_in_
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
-Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`.
+Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394).
 
 ### 3.3 Conditions
 
@@ -786,7 +786,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
 | `change()` | `PostChanges<ManyRows>` | bulk update, §6.3; scope must be `M` alone or correlated |
 | `to_sql_inline(dialect)` | `Result<String>` | Rails `to_sql` (D175): the SQL with every value written in place as a literal, for logs and tests; a read of all the model's columns is `"t".*`. `to_sql` keeps the placeholders. `invert_where()` is `NOT (all conditions)` (Rails `invert_where`) |
-| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().name(joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[morph_to]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
+| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().name(joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. `unscope(Clause::With)` drops the query's common table expressions (D394). An `order_by` with no limit stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`, D394), and `change().rekey_with(expr)` writes a single-column key (`id = id + 1`). Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[morph_to]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
 | `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then. Joins, `offset` and `group_by`/`having` (`Grouped::delete_all`) render the same `key IN (SELECT key …)` form (row values for a composite key); `distinct` and preloads are ignored; `M: Writable`, so a `#[cte]` or view query has no `delete_all` (D68.16) |
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |
@@ -3483,6 +3483,13 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.
 
+### 4.9.2 Trimmed JSON (D396)
+
+`Serializable::new(&model).only(..).except(..).include(rel, Spec)` renders a model's serde output with Rails' `serializable_hash` options, columns and relations named by typed constants. `Serialized<T>` writes the empty document as NULL.
+
+### 4.9.3 App-defined column coders (D396)
+
+`Coded<C>` is a `text` column read and written by the app's own `Codec` (`dump(&Value) -> Option<String>`, `load(Option<&str>) -> Result<Value, String>`): Rails' `serialize :x, coder: C` and a custom attribute type over a text column. A `None` dump writes SQL NULL; a `load` error is a decode error that names the column. The model field is `Option<Coded<C>>`, the value is `.0`; the column compares and binds as text. Dumping runs when the statement is built, so an assignment alone never calls the coder.
 ### 4.9.2 Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_write_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.

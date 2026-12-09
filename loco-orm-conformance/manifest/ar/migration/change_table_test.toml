@@ -319,7 +319,7 @@ ruby = "test_index_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -330,7 +330,7 @@ ruby = "test_index_exists_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -459,7 +459,7 @@ ruby = "test_check_constraint_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D396"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]

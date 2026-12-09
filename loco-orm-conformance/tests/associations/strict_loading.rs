@@ -127,10 +127,6 @@ async fn logged(tx: &Transaction<'_>) {
 
 #[tokio::test]
 async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_has_many_relation() {
-    // The recorded `AuditLog` carries the id PostgreSQL's sequence handed out in the Rails run.
-    if known_gap(OracleDialect::Postgres, "created-record-sequence-id") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     logged(&tx).await;
@@ -147,10 +143,6 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
 #[tokio::test]
 async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relation_if_strict_loading_by_default(
 ) {
-    // The recorded `AuditLog` carries the id PostgreSQL's sequence handed out in the Rails run.
-    if known_gap(OracleDialect::Postgres, "created-record-sequence-id") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     logged(&tx).await;

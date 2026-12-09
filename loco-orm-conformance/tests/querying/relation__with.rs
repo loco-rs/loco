@@ -270,3 +270,30 @@ async fn relation__with__test_with_left_joins() {
         .collect();
     check("L137", &with_comments);
 }
+
+/// `Post.with(posts_with_comments: ..).unscope(:with)`: the common table is gone from the
+/// statement and the count is the plain `COUNT(*)`. Rails reads `relation.values[:with]`
+/// (L163, L165); the typed query has no such hash, so the same two facts are read off the
+/// statement the count sends.
+#[tokio::test]
+async fn relation__with__test_unscoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let relation = RqPost::query().with_cte(&posts_with_comments());
+    let (_, with) = capture(relation.clone().count(&tx)).await;
+    check("L163", &with.only().contains("posts_with_comments"));
+    let relation = relation.unscope(Clause::With);
+    // `assert_equal Post.count, relation.count`: both counts are sent.
+    let (count, without) = capture(async {
+        RqPost::query().count(&tx).await?;
+        let count = relation.count(&tx).await?;
+        Ok::<_, loco_orm::Error>(count)
+    })
+    .await;
+    check(
+        "L165",
+        &Option::<bool>::None.or(without.nth(1).only().contains("WITH").then_some(true)),
+    );
+    check("L166", &count.unwrap());
+    check_sql("L166", &without);
+}
