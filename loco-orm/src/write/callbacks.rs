@@ -38,29 +38,9 @@ pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sy
 pub type Finish<M> = Box<dyn FnOnce(&M) -> Result<()> + Send>;
 /// An `around_save` / `around_create` / `around_update` callback.
 pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
-thread_local! {
-    static BY_ASSOCIATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Run the synchronous `before_destroy` chain with `destroyed_by_association()` answering `on`.
-pub(crate) fn by_association<T>(on: bool, run: impl FnOnce() -> T) -> T {
-    let before = BY_ASSOCIATION.with(|flag| flag.replace(on));
-    let out = run();
-    BY_ASSOCIATION.with(|flag| flag.set(before));
-    out
-}
-
-/// Rails' `destroyed_by_association`: true inside a `before_destroy` hook when the row is being
-/// destroyed by a `dependent: :destroy` of its owner (and false for a destroy called directly).
-/// A hook is a plain `fn` with no record handle, so the answer is read from here, not from the
-/// record (D392).
-#[must_use]
-pub fn destroyed_by_association() -> bool {
-    BY_ASSOCIATION.with(std::cell::Cell::get)
-}
-
 /// A `before_destroy` callback.
-pub type Gate<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
+/// It also gets whether the row is destroyed by an owner's `dependent: :destroy` (D392).
+pub type Gate<M> = Box<dyn Fn(&M, bool) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
 pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
@@ -268,10 +248,29 @@ impl<M: Model> Chain<M> {
         after_save: after_save, &M;
         /// `after_touch`: after `touch` wrote the timestamps.
         after_touch: after_touch, &M;
-        /// `before_destroy`.
-        before_destroy: before_destroy, &M;
         /// `after_destroy`: the row that was deleted.
         after_destroy: after_destroy, &M;
+    }
+
+    /// `before_destroy`.
+    pub fn before_destroy(
+        &mut self,
+        callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.before_destroy.push(Box::new(move |row, _| callback(row)));
+        self
+    }
+
+    /// `before_destroy` that also learns `destroyed_by_association`: `true` when the row is
+    /// destroyed by an owner's `dependent: :destroy` (owner delete cascade, has_one/has_many
+    /// replace or clear), `false` for a destroy called directly. A hook has no record handle,
+    /// so the answer is an argument, not ambient state (D392).
+    pub fn before_destroy_by(
+        &mut self,
+        callback: impl Fn(&M, bool) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.before_destroy.push(Box::new(callback));
+        self
     }
 
     /// `around_save`: run the before half, return the after half.
@@ -581,10 +580,10 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_destroy` and `around_destroy` before the statement.
-    pub(crate) fn begin_destroy(&self, row: &M) -> Result<Staged<M>> {
+    pub(crate) fn begin_destroy(&self, row: &M, by_association: bool) -> Result<Staged<M>> {
         let mut pending = Staged::none();
         for callback in &self.before_destroy {
-            callback(row)?;
+            callback(row, by_association)?;
         }
         for callback in &self.around_destroy {
             pending.write.push(callback(row)?);

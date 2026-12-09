@@ -2785,7 +2785,7 @@ async fn delete_body<M: Keyed, E: Executor>(
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
         if let Some(chain) = M::__chain() {
-            pending = callbacks::by_association(by_association, || chain.begin_destroy(record))?;
+            pending = chain.begin_destroy(record, by_association)?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is

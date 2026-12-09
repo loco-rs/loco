@@ -962,8 +962,8 @@ crate::ser_model!(AuDestroyByParentBook);
 
 impl Callbacks for AuDestroyByParentBook {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_destroy(|_| {
-            if loco_orm::write::callbacks::destroyed_by_association() {
+        chain.before_destroy_by(|_, by_association| {
+            if by_association {
                 Ok(())
             } else {
                 Err(Error::aborted::<Self>(Op::Delete))
