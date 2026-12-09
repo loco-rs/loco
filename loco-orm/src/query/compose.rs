@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{decode_row, default_order, model_columns, Projection, Query, Select};
+use super::{default_order, model_columns, Projection, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
@@ -550,7 +550,7 @@ where
     ast.tableless = true;
     Select {
         ast,
-        decode: std::sync::Arc::new(decode_row::<(), I, P>),
+        decode: super::decoder::<(), I, P>(),
         _marker: PhantomData,
     }
 }

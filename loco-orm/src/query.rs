@@ -731,7 +731,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: std::sync::Arc::new(decode_row::<S, I, P>),
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -1556,7 +1556,7 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
-    type Output;
+    type Output: 'static;
     #[doc(hidden)]
     fn nodes(self, out: &mut Vec<Node>);
     #[doc(hidden)]
@@ -1632,6 +1632,11 @@ projection_tuple!(
     (P7, I7),
     (P8, I8)
 );
+
+fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
+    let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
+    std::sync::Arc::new(f)
+}
 
 fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
     P::decode(row, index)
@@ -1736,7 +1741,7 @@ impl<S, M> Grouped<S, M> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: std::sync::Arc::new(decode_row::<S, I, P>),
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
@@ -1776,7 +1781,7 @@ impl<S, T> Select<S, T> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: std::sync::Arc::new(decode_row::<S, I, P>),
+            decode: decoder::<S, I, P>(),
             _marker: PhantomData,
         }
     }
