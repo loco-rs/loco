@@ -1,37 +1,5 @@
-error[E0308]: mismatched types
- --> tests/ui/vi_range_digits_text.rs:4:1
+error: column `body` is `Option<String>`; `range(.., digits = n)` rounds a Decimal to significant digits, so it needs a Decimal column
+ --> tests/ui/vi_range_digits_text.rs:7:53
   |
-4 | #[model(table = "vi_notes")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  | |
-  | expected `&Decimal`, found `&String`
-  | arguments to this enum variant are incorrect
-  |
-  = note: expected reference `&loco_orm::Decimal`
-             found reference `&String`
-help: the type constructed contains `&String` due to the type of the argument passed
- --> tests/ui/vi_range_digits_text.rs:4:1
-  |
-4 | #[model(table = "vi_notes")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this argument influences the type of `Some`
-note: tuple variant defined here
- --> $RUST/core/src/option.rs
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0308]: mismatched types
- --> tests/ui/vi_range_digits_text.rs:4:1
-  |
-4 | #[model(table = "vi_notes")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  | |
-  | expected `Option<&Decimal>`, found `Option<&String>`
-  | arguments to this function are incorrect
-  |
-  = note: expected enum `Option<&loco_orm::Decimal>`
-             found enum `Option<&String>`
-note: function defined here
- --> src/validate.rs
-  |
-  | pub fn range_digits(
-  |        ^^^^^^^^^^^^
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+7 |     #[validate(range(min = "a".to_owned(), digits = 15))]
+  |                                                     ^^
