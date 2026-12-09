@@ -10,8 +10,8 @@ use crate::ast::{
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
-    ArrayItem, Bind, Date, Decimal, Id, Json, LenientJson, LogicalType, NaiveDateTime, NotNull,
-    Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
+    ArrayItem, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability,
+    Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
@@ -456,26 +456,6 @@ where
     }
 }
 
-impl<X, T> Operand<X, Self> for LenientJson<T>
-where
-    Self: SqlType,
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-impl<X, T> Value<X, Self> for LenientJson<T>
-where
-    Self: SqlType,
-{
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
-
 /// Anything but `Option<_>`: what the setter of a NOT NULL column takes, next to
 /// [`Operand`]. It exists for its diagnostic, so it does not look at the type: a
 /// value of the wrong type is reported by `Operand`.
@@ -492,7 +472,6 @@ impl<X, T, S, U, N> Present<X, T> for Expr<S, U, N> {}
 impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
-impl<X, T, U> Present<X, T> for LenientJson<U> {}
 
 /// A column of the same type is an operand; the condition reads both tables.
 #[diagnostic::do_not_recommend]
