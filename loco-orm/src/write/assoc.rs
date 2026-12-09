@@ -13,7 +13,7 @@ use super::{
     delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable,
 };
 use crate::ast::{BinOp, DeleteAst, Node};
-use crate::error::{Error, Result};
+use crate::error::{Error, Op, Result};
 use crate::exec::{Executor, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
@@ -775,16 +775,48 @@ where
     where
         E: Executor,
     {
+        self.replace_counting_with(children, Vec::new(), read_back, db).await
+    }
+
+    /// `firm.accounts = [stored, .., Account.new(..)]` (Rails `replace` with new records among
+    /// the members): the current members that are not in `children` leave as `dependent` says,
+    /// the stored ones join, and each shape of `new` is inserted as the owner's child. A new
+    /// member that cannot be saved (a failed validation, a stopping hook) is
+    /// [`Error::ReplaceNotSaved`], and the whole replacement, the leavers included, is undone.
+    /// A leaver that `dependent: :destroy` cannot destroy is [`Error::NotDestroyed`]. Answers the
+    /// collection as it now is: the stored members in the order of `children`, then the new ones.
+    pub async fn replace_with<E, N, I>(&self, children: &[R::Target], new: I, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        let fresh: Vec<_> = new.into_iter().map(|row| self.build(row)).collect();
+        Ok(self.replace_counting_with(children, fresh, true, db).await?.1)
+    }
+
+    async fn replace_counting_with<E>(
+        &self,
+        children: &[R::Target],
+        fresh: Vec<Built<R::Target>>,
+        read_back: bool,
+        db: &E,
+    ) -> Result<(u64, Vec<R::Target>)>
+    where
+        E: Executor,
+    {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
             children: &[R::Target],
+            fresh: &[Built<R::Target>],
             read_back: bool,
             db: &E,
         ) -> Result<(u64, Vec<R::Target>)>
         where
             R: Owns,
+            R::Source: Keyed + Writable,
             R::Target: Keyed + Writable,
             E: Executor,
         {
@@ -807,6 +839,22 @@ where
                     added += 1;
                 }
             }
+            let mut wanted = wanted;
+            for built in fresh {
+                let mut values = built.values.clone();
+                super::scope_defaults::<R::Target>(&mut values);
+                super::graph::before_add::<R>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+                let made = match insert_in::<R::Target, E>(values, db).await {
+                    Err(Error::Validation(_) | Error::Aborted { .. }) => {
+                        return Err(Error::ReplaceNotSaved { association: R::NAME });
+                    }
+                    other => other?,
+                };
+                move_owner_counter::<R, E>(owner, 1, db).await?;
+                super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
+                wanted.push(made.key());
+                added += 1;
+            }
             if !read_back {
                 return Ok((added, Vec::new()));
             }
@@ -815,7 +863,7 @@ where
             Ok((added, now))
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, children, read_back)
+        in_tx!(db, run::<R, _>; self.owner, &key, children, &fresh, read_back)
     }
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -862,7 +910,23 @@ where
     for child in found {
         super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
     }
-    remove_children::<R, E>(&one_hop::<R>(), found, how, db).await?;
+    let hop = one_hop::<R>();
+    for child in found {
+        // A `before_destroy` that stops a `dependent: :destroy` leaver is Rails'
+        // `RecordNotDestroyed`, which names the row.
+        match remove_children::<R, E>(&hop, std::slice::from_ref(child), how, db).await {
+            Err(Error::Aborted {
+                operation: Op::Delete,
+                ..
+            }) if matches!(how, Some(Dependent::Delete)) => {
+                return Err(Error::NotDestroyed {
+                    model: <R::Target as Model>::NAME,
+                    key: format!("{}={}", <R::Target as Keyed>::KEY_COLUMNS.join(", "), key_text(&child.key().to_bind())),
+                });
+            }
+            other => other?,
+        }
+    }
     for child in found {
         super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
     }
@@ -2806,4 +2870,17 @@ where
     let bind = join_target_bind::<R>(&to_target, target)?;
     let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
     remove_join_rows::<R::Join, E>(&rows, &to_target, <R as ThroughJoin>::DEPENDENT, db).await
+}
+
+/// A key value as Rails prints it in an error message (`ID=1`, not `Id(1)`).
+fn key_text(bind: &crate::types::Bind) -> String {
+    use crate::types::Bind;
+    match bind {
+        Bind::I16(v) => v.to_string(),
+        Bind::I32(v) => v.to_string(),
+        Bind::I64(v) => v.to_string(),
+        Bind::Text(v) => v.clone(),
+        Bind::Uuid(v) => v.to_string(),
+        other => format!("{other:?}"),
+    }
 }
