@@ -703,7 +703,7 @@ async fn association_callbacks(db: &Db) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -713,7 +713,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     for statement in [
         "DROP TABLE au_posts_tags",
         "DROP TABLE au_tags",
