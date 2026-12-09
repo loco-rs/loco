@@ -138,17 +138,31 @@ fn shape(b: &Booking, zone: Tz) -> Value {
 }
 
 /// Opening intervals (instants) of a resource on a local date, ordered.
-async fn intervals<E: Executor>(db: &E, resource_id: i64, zone: Tz, date: NaiveDate) -> Vec<(i64, i64)> {
+async fn intervals<E: Executor>(
+    db: &E,
+    resource_id: i64,
+    zone: Tz,
+    date: NaiveDate,
+) -> Vec<(i64, i64)> {
     try_intervals(db, resource_id, zone, date).await.unwrap()
 }
 
-async fn try_intervals<E: Executor>(db: &E, resource_id: i64, zone: Tz, date: NaiveDate) -> Result<Vec<(i64, i64)>, Error> {
+async fn try_intervals<E: Executor>(
+    db: &E,
+    resource_id: i64,
+    zone: Tz,
+    date: NaiveDate,
+) -> Result<Vec<(i64, i64)>, Error> {
     let wd = date.weekday().number_from_monday() as i16;
-    let rows = WeeklyHour::filter(WeeklyHour::resource_id.eq(resource_id) & WeeklyHour::weekday.eq(wd))
-        .order_by(WeeklyHour::opens_at)
-        .all(db)
-        .await?;
-    Ok(rows.iter().map(|h| (t2(zone, date, h.opens_at), t2(zone, date, h.closes_at))).collect())
+    let rows =
+        WeeklyHour::filter(WeeklyHour::resource_id.eq(resource_id) & WeeklyHour::weekday.eq(wd))
+            .order_by(WeeklyHour::opens_at)
+            .all(db)
+            .await?;
+    Ok(rows
+        .iter()
+        .map(|h| (t2(zone, date, h.opens_at), t2(zone, date, h.closes_at)))
+        .collect())
 }
 
 async fn closed<E: Executor>(db: &E, res: &Resource, date: NaiveDate) -> bool {
@@ -852,7 +866,10 @@ async fn plan<E: Executor>(
     let ends = start + i64::from(svc.duration_minutes) * 60;
     let occ_end = ends + i64::from(svc.buffer_minutes) * 60;
     let local_date = local_of(zone, start).date();
-    let ok = try_intervals(e, *res.id.get(), zone, local_date).await?.iter().any(|(a, b)| *a <= start && occ_end <= *b);
+    let ok = try_intervals(e, *res.id.get(), zone, local_date)
+        .await?
+        .iter()
+        .any(|(a, b)| *a <= start && occ_end <= *b);
     if !ok {
         return Err(fail("validation:outside_hours"));
     }
@@ -1526,14 +1543,30 @@ async fn racer(
 }
 
 /// Run `jobs` racers at once on one thread: `(customer email, date, time)` each.
-async fn race(db: &Db, res: &str, svc: &str, ext: &str, jobs: Vec<(String, NaiveDate, NaiveTime)>) -> Vec<String> {
+async fn race(
+    db: &Db,
+    res: &str,
+    svc: &str,
+    ext: &str,
+    jobs: Vec<(String, NaiveDate, NaiveTime)>,
+) -> Vec<String> {
     let (r, z, s) = ctx(db, res, svc).await;
     let gate = std::sync::Arc::new(tokio::sync::Barrier::new(jobs.len()));
     let local = tokio::task::LocalSet::new();
     let mut handles = Vec::new();
     for (email, date, time) in jobs {
         let c = customer(db, &email).await;
-        handles.push(local.spawn_local(racer(db.clone(), gate.clone(), r.clone(), z, s.clone(), *c.id.get(), date, time, ext.to_string())));
+        handles.push(local.spawn_local(racer(
+            db.clone(),
+            gate.clone(),
+            r.clone(),
+            z,
+            s.clone(),
+            *c.id.get(),
+            date,
+            time,
+            ext.to_string(),
+        )));
     }
     let mut out = local
         .run_until(async {
@@ -1551,7 +1584,10 @@ async fn race(db: &Db, res: &str, svc: &str, ext: &str, jobs: Vec<(String, Naive
 async fn live_at(db: &Db, res: &str, z: Tz, from: i64, to: i64) -> Vec<Booking> {
     let (r, _) = resource(db, res).await;
     Booking::filter(
-        Booking::resource_id.eq(*r.id.get()) & Booking::starts_at.ge(ts(from)) & Booking::starts_at.lt(ts(to)) & Booking::status.in_list(live_statuses()),
+        Booking::resource_id.eq(*r.id.get())
+            & Booking::starts_at.ge(ts(from))
+            & Booking::starts_at.lt(ts(to))
+            & Booking::status.in_list(live_statuses()),
     )
     .order_by(Booking::starts_at)
     .all(db)
@@ -1569,7 +1605,9 @@ async fn purge(db: &Db, rows: Vec<Booking>) {
     let _: Result<(), Fail> = db
         .transaction(async |tx| {
             for b in rows {
-                BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get())).delete_all(tx).await?;
+                BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
+                    .delete_all(tx)
+                    .await?;
                 b.delete(tx).await?;
             }
             Ok(())
@@ -1584,7 +1622,9 @@ fn no_ext(mut v: Value) -> Value {
 
 async fn b40(db: &Db) -> Value {
     let (_, z) = resource(db, "NY Chair 1").await;
-    let jobs = (1..=8).map(|i| (format!("race{i:02}@example.com"), d(2026, 3, 12), hm(9, 0))).collect();
+    let jobs = (1..=8)
+        .map(|i| (format!("race{i:02}@example.com"), d(2026, 3, 12), hm(9, 0)))
+        .collect();
     let outcomes = race(db, "NY Chair 1", "Quick 15", "step-b40", jobs).await;
     let t = t2(z, d(2026, 3, 12), hm(9, 0));
     let rows = live_at(db, "NY Chair 1", z, t, t + 1).await;
@@ -1596,12 +1636,37 @@ async fn b40(db: &Db) -> Value {
 async fn b41(db: &Db) -> Value {
     let (r, z, long) = ctx(db, "NY Chair 1", "Long 90").await;
     let (_, _, short) = ctx(db, "NY Chair 1", "Haircut 45").await;
-    let (ca, cb) = (customer(db, "race01@example.com").await, customer(db, "race02@example.com").await);
+    let (ca, cb) = (
+        customer(db, "race01@example.com").await,
+        customer(db, "race02@example.com").await,
+    );
     let gate = std::sync::Arc::new(tokio::sync::Barrier::new(2));
     let local = tokio::task::LocalSet::new();
-    let a = local.spawn_local(racer(db.clone(), gate.clone(), r.clone(), z, long, *ca.id.get(), d(2026, 3, 12), hm(13, 0), "step-b41".into()));
-    let b = local.spawn_local(racer(db.clone(), gate.clone(), r.clone(), z, short, *cb.id.get(), d(2026, 3, 12), hm(14, 0), "step-b41".into()));
-    let mut outcomes = local.run_until(async { vec![a.await.unwrap(), b.await.unwrap()] }).await;
+    let a = local.spawn_local(racer(
+        db.clone(),
+        gate.clone(),
+        r.clone(),
+        z,
+        long,
+        *ca.id.get(),
+        d(2026, 3, 12),
+        hm(13, 0),
+        "step-b41".into(),
+    ));
+    let b = local.spawn_local(racer(
+        db.clone(),
+        gate.clone(),
+        r.clone(),
+        z,
+        short,
+        *cb.id.get(),
+        d(2026, 3, 12),
+        hm(14, 0),
+        "step-b41".into(),
+    ));
+    let mut outcomes = local
+        .run_until(async { vec![a.await.unwrap(), b.await.unwrap()] })
+        .await;
     outcomes.sort();
     let lo = t2(z, d(2026, 3, 12), hm(13, 0));
     let rows = live_at(db, "NY Chair 1", z, lo, lo + 2 * 3600).await;
@@ -1623,11 +1688,15 @@ async fn b42(db: &Db) -> Value {
     }
     let outcomes = race(db, "NY Chair 1", "Quick 15", "step-b42", jobs).await;
     let lo = t2(z, d(2026, 3, 13), hm(0, 0));
-    let slots = BookingSlot::filter(BookingSlot::resource_id.eq(*r.id.get()) & BookingSlot::slot_start.ge(ts(lo)) & BookingSlot::slot_start.lt(ts(lo + 86_400)))
-        .order_by(BookingSlot::slot_start)
-        .all(db)
-        .await
-        .unwrap();
+    let slots = BookingSlot::filter(
+        BookingSlot::resource_id.eq(*r.id.get())
+            & BookingSlot::slot_start.ge(ts(lo))
+            & BookingSlot::slot_start.lt(ts(lo + 86_400)),
+    )
+    .order_by(BookingSlot::slot_start)
+    .all(db)
+    .await
+    .unwrap();
     let out = json!({"outcomes": outcomes, "slots": slots.iter().map(|s| t10(z, secs(s.slot_start))).collect::<Vec<_>>()});
     purge(db, live_at(db, "NY Chair 1", z, lo, lo + 86_400).await).await;
     out
@@ -1636,11 +1705,17 @@ async fn b42(db: &Db) -> Value {
 async fn b43(db: &Db) -> Value {
     use loco_orm::{ConnectOptions, FixedClock};
     let (r, z, s) = ctx(db, "NY Chair 1", "Quick 15").await;
-    let (ca, cb) = (customer(db, "race01@example.com").await, customer(db, "race02@example.com").await);
+    let (ca, cb) = (
+        customer(db, "race01@example.com").await,
+        customer(db, "race02@example.com").await,
+    );
     let url = DB_URL.get().expect("db url").clone();
     let now = chrono::DateTime::from_timestamp(NOW, 0).unwrap();
     let quick = Db::connect_with(
-        ConnectOptions::new(&url).max_connections(2).lock_timeout(Some(std::time::Duration::from_millis(200))).clock(FixedClock(now)),
+        ConnectOptions::new(&url)
+            .max_connections(2)
+            .lock_timeout(Some(std::time::Duration::from_millis(200)))
+            .clock(FixedClock(now)),
     )
     .await
     .expect("connect");
@@ -1648,11 +1723,29 @@ async fn b43(db: &Db) -> Value {
     let done = std::sync::Arc::new(tokio::sync::Barrier::new(2));
     let local = tokio::task::LocalSet::new();
     let a = {
-        let (db, r, s, inserted, done) = (db.clone(), r.clone(), s.clone(), inserted.clone(), done.clone());
+        let (db, r, s, inserted, done) = (
+            db.clone(),
+            r.clone(),
+            s.clone(),
+            inserted.clone(),
+            done.clone(),
+        );
         local.spawn_local(async move {
             let out: Result<(), Fail> = db
                 .transaction(async |tx| {
-                    book(tx, req(&r, z, &s, *ca.id.get(), d(2026, 3, 12), hm(10, 0), "step-b43-a")).await?;
+                    book(
+                        tx,
+                        req(
+                            &r,
+                            z,
+                            &s,
+                            *ca.id.get(),
+                            d(2026, 3, 12),
+                            hm(10, 0),
+                            "step-b43-a",
+                        ),
+                    )
+                    .await?;
                     inserted.wait().await;
                     done.wait().await;
                     Ok(())
@@ -1665,7 +1758,19 @@ async fn b43(db: &Db) -> Value {
         inserted.wait().await;
         let out: Result<(), Fail> = quick
             .transaction(async |tx| {
-                book(tx, req(&r, z, &s, *cb.id.get(), d(2026, 3, 12), hm(10, 0), "step-b43-b")).await?;
+                book(
+                    tx,
+                    req(
+                        &r,
+                        z,
+                        &s,
+                        *cb.id.get(),
+                        d(2026, 3, 12),
+                        hm(10, 0),
+                        "step-b43-b",
+                    ),
+                )
+                .await?;
                 Ok(())
             })
             .await;
@@ -1675,7 +1780,9 @@ async fn b43(db: &Db) -> Value {
             Err(f) => err_json(f),
         }
     });
-    let (bv, av) = local.run_until(async { (b.await.unwrap(), a.await.unwrap()) }).await;
+    let (bv, av) = local
+        .run_until(async { (b.await.unwrap(), a.await.unwrap()) })
+        .await;
     json!({"b": bv, "a_committed": av})
 }
 

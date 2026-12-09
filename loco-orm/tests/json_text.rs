@@ -24,7 +24,9 @@ const POSTGRES_DDL: [&str; 2] = [
 
 /// `Ev.where("properties->>'plan' = ?", "pro").count`, typed.
 async fn guide_json_text(db: &Db, key: &str, value: &str) -> Result<i64> {
-    let n: i64 = Ev::filter(json_text(Ev::props, key).eq(value)).count(db).await?;
+    let n: i64 = Ev::filter(json_text(Ev::props, key).eq(value))
+        .count(db)
+        .await?;
     Ok(n)
 }
 
@@ -43,7 +45,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .run(db)
             .await?;
     }
-    raw::execute("INSERT INTO jt_events (props) VALUES (NULL)").run(db).await?;
+    raw::execute("INSERT INTO jt_events (props) VALUES (NULL)")
+        .run(db)
+        .await?;
     assert_eq!(guide_json_text(db, "plan", "pro").await?, 2);
     assert_eq!(guide_json_text(db, "plan", "free").await?, 1);
     // A dotted key is one key, not a path.

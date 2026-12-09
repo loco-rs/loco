@@ -408,15 +408,12 @@ async fn l14(db: &Db) -> Value {
 
 /// L15 rep_hierarchy: everyone under JMS by `descendants_of`; depth is read off the parent links.
 async fn l15(db: &Db) -> Value {
-    let rows: Vec<(String, Option<String>)> = Query::<SalesRep>::descendants_of(
-        SalesRep::rep_code,
-        SalesRep::manager,
-        "JMS".to_owned(),
-    )
-    .select((SalesRep::rep_code, SalesRep::manager))
-    .all(db)
-    .await
-    .unwrap();
+    let rows: Vec<(String, Option<String>)> =
+        Query::<SalesRep>::descendants_of(SalesRep::rep_code, SalesRep::manager, "JMS".to_owned())
+            .select((SalesRep::rep_code, SalesRep::manager))
+            .all(db)
+            .await
+            .unwrap();
     let mut out: Vec<(usize, String)> = Vec::new();
     let mut frontier = vec!["JMS".to_owned()];
     let mut depth = 1;

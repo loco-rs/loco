@@ -845,12 +845,18 @@ async fn a03(db: &Db) -> Value {
     let rows: Vec<(Date, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
         .group_by(date(Event::occurred_at))
-        .select((date(Event::occurred_at), count(), count_distinct(Event::visitor_id)))
+        .select((
+            date(Event::occurred_at),
+            count(),
+            count_distinct(Event::visitor_id),
+        ))
         .all(db)
         .await
         .unwrap();
-    let counts: std::collections::HashMap<String, (i64, i64)> =
-        rows.into_iter().map(|(d, pv, v)| (d.to_string(), (pv, v))).collect();
+    let counts: std::collections::HashMap<String, (i64, i64)> = rows
+        .into_iter()
+        .map(|(d, pv, v)| (d.to_string(), (pv, v)))
+        .collect();
     let mut day = r_start().date_naive();
     let last = now().date_naive();
     let mut out = Vec::new();
@@ -901,7 +907,12 @@ async fn a06(db: &Db) -> Value {
     for (d, n) in rows {
         *weeks.entry(d.format("%G-W%V").to_string()).or_default() += n;
     }
-    Value::Array(weeks.into_iter().map(|(w, n)| json!({"week": w, "pageviews": n})).collect())
+    Value::Array(
+        weeks
+            .into_iter()
+            .map(|(w, n)| json!({"week": w, "pageviews": n}))
+            .collect(),
+    )
 }
 
 // ------------------------------------------------------------------ writes
@@ -939,7 +950,10 @@ where
                             match f(k).await {
                                 Err(e)
                                     if tries < 3
-                                        && matches!(e.label(), "deadlock" | "serialization_failure" | "lock_timeout") =>
+                                        && matches!(
+                                            e.label(),
+                                            "deadlock" | "serialization_failure" | "lock_timeout"
+                                        ) =>
                                 {
                                     tries += 1;
                                 }
@@ -970,15 +984,25 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
             .filter(Event::is_bot.eq(false))
             .filter(Event::occurred_on.eq(day))
     };
-    let cols = (Rollup::property_id, Rollup::day, Rollup::metric, Rollup::dimension, Rollup::value);
+    let cols = (
+        Rollup::property_id,
+        Rollup::day,
+        Rollup::metric,
+        Rollup::dimension,
+        Rollup::value,
+    );
     let mut inserted = 0;
     // An aggregate with no GROUP BY returns one row even over nothing: only insert a total that exists.
     if base().filter(Event::name.eq("pageview")).exists(tx).await? {
         inserted += Rollup::insert_select(
             cols,
-            base()
-                .filter(Event::name.eq("pageview"))
-                .select((val(1i64), val(day), val("pageviews".to_string()), val(String::new()), count())),
+            base().filter(Event::name.eq("pageview")).select((
+                val(1i64),
+                val(day),
+                val("pageviews".to_string()),
+                val(String::new()),
+                count(),
+            )),
         )
         .run(tx)
         .await?;
@@ -1005,7 +1029,13 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
         .all(tx)
         .await?;
     if !rev.is_empty() {
-        let scaled = |d: Decimal| (d * Decimal::from(10_000)).round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero).to_string().parse::<i64>().unwrap();
+        let scaled = |d: Decimal| {
+            (d * Decimal::from(10_000))
+                .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
+                .to_string()
+                .parse::<i64>()
+                .unwrap()
+        };
         let mut by_path: std::collections::BTreeMap<String, Decimal> = Default::default();
         let mut total = Decimal::ZERO;
         for (path, r) in rev {
@@ -1013,22 +1043,46 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
             total += r;
             *by_path.entry(format!("path:{path}")).or_default() += r;
         }
-        let mut rows = vec![Rollup::new().property_id(1).day(day).metric("revenue").dimension("").value(scaled(total))];
+        let mut rows = vec![Rollup::new()
+            .property_id(1)
+            .day(day)
+            .metric("revenue")
+            .dimension("")
+            .value(scaled(total))];
         for (dim, r) in by_path {
-            rows.push(Rollup::new().property_id(1).day(day).metric("revenue").dimension(dim).value(scaled(r)));
+            rows.push(
+                Rollup::new()
+                    .property_id(1)
+                    .day(day)
+                    .metric("revenue")
+                    .dimension(dim)
+                    .value(scaled(r)),
+            );
         }
         inserted += Rollup::insert_many(rows).run(tx).await?;
     }
     if base().exists(tx).await? {
         inserted += Rollup::insert_select(
             cols,
-            base().select((val(1i64), val(day), val("visits".to_string()), val(String::new()), count_distinct(Event::visit_id))),
+            base().select((
+                val(1i64),
+                val(day),
+                val("visits".to_string()),
+                val(String::new()),
+                count_distinct(Event::visit_id),
+            )),
         )
         .run(tx)
         .await?;
         inserted += Rollup::insert_select(
             cols,
-            base().select((val(1i64), val(day), val("visitors".to_string()), val(String::new()), count_distinct(Event::visitor_id))),
+            base().select((
+                val(1i64),
+                val(day),
+                val("visitors".to_string()),
+                val(String::new()),
+                count_distinct(Event::visitor_id),
+            )),
         )
         .run(tx)
         .await?;
@@ -1037,11 +1091,23 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
 }
 
 async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
-    Rollup::upsert(Rollup::new().property_id(1).day(day).metric(metric).dimension(dim).value(by))
-        .on_conflict((Rollup::property_id, Rollup::day, Rollup::metric, Rollup::dimension))
-        .set(Rollup::value, Rollup::value + excluded(Rollup::value))
-        .run(db)
-        .await?;
+    Rollup::upsert(
+        Rollup::new()
+            .property_id(1)
+            .day(day)
+            .metric(metric)
+            .dimension(dim)
+            .value(by),
+    )
+    .on_conflict((
+        Rollup::property_id,
+        Rollup::day,
+        Rollup::metric,
+        Rollup::dimension,
+    ))
+    .set(Rollup::value, Rollup::value + excluded(Rollup::value))
+    .run(db)
+    .await?;
     Ok(())
 }
 
@@ -1078,7 +1144,10 @@ async fn a32(db: &Db) -> Value {
         .collect();
     Visitor::upsert_many(rows)
         .on_conflict((Visitor::property_id, Visitor::anonymous_id))
-        .set(Visitor::last_seen_at, greatest(Visitor::last_seen_at, now()))
+        .set(
+            Visitor::last_seen_at,
+            greatest(Visitor::last_seen_at, now()),
+        )
         .run(db)
         .await
         .unwrap();

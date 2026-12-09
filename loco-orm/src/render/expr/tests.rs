@@ -859,7 +859,10 @@ fn date_trunc_is_pinned_per_dialect() {
         table: "hits",
         column: "at",
     };
-    let hour = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Hour), vec![at.clone()]);
+    let hour = Node::Func(
+        Func::DateTrunc(crate::ast::TruncUnit::Hour),
+        vec![at.clone()],
+    );
     assert_eq!(
         where_of(Dialect::Sqlite, hour.clone()).as_deref(),
         Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)

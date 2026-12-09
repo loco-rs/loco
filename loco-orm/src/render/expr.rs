@@ -12,7 +12,7 @@ use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
-    BinOp, DatePart, TruncUnit, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -1148,7 +1148,8 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
             Dialect::Sqlite => {
                 if key.contains('"') {
                     return Err(Error::Configuration(
-                        "json_text: a key with a double quote cannot be a SQLite JSON path".to_string(),
+                        "json_text: a key with a double quote cannot be a SQLite JSON path"
+                            .to_string(),
                     ));
                 }
                 out.push("json_extract(");

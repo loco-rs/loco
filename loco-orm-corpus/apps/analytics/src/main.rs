@@ -29,7 +29,8 @@ async fn main() {
         "run" => {
             let _ = steps::DB_PATH.set(path.clone());
             // Managed timestamps come from the pinned clock: NOW = 2025-01-01T00:30:00Z (the DB clock is never used).
-            let now = chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2025, 1, 1, 0, 30, 0).unwrap();
+            let now =
+                chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2025, 1, 1, 0, 30, 0).unwrap();
             let db = loco_orm::prelude::Db::connect_with(
                 loco_orm::ConnectOptions::new(&url).clock(loco_orm::FixedClock(now)),
             )
