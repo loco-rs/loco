@@ -6574,7 +6574,7 @@ column the shape sets reads that value; a `NOT NULL` column with a database defa
 anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
 the row is inserted. `get` answers only what the shape set.
 
-## 160. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
 
 ```rust,ignore
 let crew = Crew::query()

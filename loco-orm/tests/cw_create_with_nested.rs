@@ -1,6 +1,6 @@
 //! `Query::create_with_nested` (unit CW, D495): `Parent.create_with(children_attributes: [..])`
 //! saves the children with the scoped create, and `find_or_create_by` creates nothing on a hit.
-//! SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §160 is
+//! SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §158 is
 //! `guide_create_with_nested`.
 
 // Tests fail by panicking.
