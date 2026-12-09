@@ -5,7 +5,6 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
 use loco_orm::sql::{
     cast, coalesce, coalesce_joined, count, date, exists, lower, not_exists, rank, sum, Window,
 };
