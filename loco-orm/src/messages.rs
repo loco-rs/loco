@@ -264,8 +264,14 @@ impl Messages {
                         .map(|(_, _, t)| t.as_str())
                 })
             })
-            .or_else(|| self.chain().find_map(|m| m.record.iter().rev().find_map(later)))
-            .or_else(|| self.chain().find_map(|m| m.global.iter().rev().find_map(later)))
+            .or_else(|| {
+                self.chain()
+                    .find_map(|m| m.record.iter().rev().find_map(later))
+            })
+            .or_else(|| {
+                self.chain()
+                    .find_map(|m| m.global.iter().rev().find_map(later))
+            })
     }
 
     /// The name a message calls an attribute: the override, else the humanised name.
@@ -371,7 +377,9 @@ impl Messages {
             let nested = name
                 .strip_prefix(R::NAME)
                 .and_then(|rest| rest.split_once('.'))
-                .filter(|(index, _)| index.is_empty() || (index.starts_with('[') && index.ends_with(']')))
+                .filter(|(index, _)| {
+                    index.is_empty() || (index.starts_with('[') && index.ends_with(']'))
+                })
                 .map(|(_, column)| column);
             let (model, column) = match nested {
                 Some(column) => (<R::Target as Model>::NAME, column),

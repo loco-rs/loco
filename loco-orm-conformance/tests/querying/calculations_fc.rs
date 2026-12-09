@@ -1,17 +1,17 @@
 //! `calculations_test.rb`: unit FC (D198) — the composite-key, polymorphic, loaded-relation,
 //! enum and `find_by_sql` remainder.
 
+use loco_orm::query::Loaded;
 use loco_orm::raw::{self, WithValues};
 use loco_orm_conformance::ar::assoc::c3::{ShipPart, Trinket, TrinketLooter};
 use loco_orm_conformance::ar::assoc::e3::AsClass;
 use loco_orm_conformance::ar::assoc::en::EnCompany;
 use loco_orm_conformance::ar::assoc::q6::{CommentsRatings, DevComment, DevPost, DevR, DevRating};
+use loco_orm_conformance::ar::assoc::t1::{Minivan, Speedometer};
 use loco_orm_conformance::ar::assoc::t2::DependentFirm;
+use loco_orm_conformance::ar::assoc::Company;
 use loco_orm_conformance::ar::cr::CrBook;
 use loco_orm_conformance::ar::fc::{FcCompany, FcContract};
-use loco_orm_conformance::ar::assoc::t1::{Minivan, Speedometer};
-use loco_orm_conformance::ar::assoc::Company;
-use loco_orm::query::Loaded;
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::grouped;
@@ -51,12 +51,20 @@ fn gap(slug: &str) -> bool {
 }
 
 /// The class names the `Client` subclasses store in `companies.type`.
-const CLIENT_TYPES: [&str; 4] = ["Client", "SpecialClient", "LargeClient", "VerySpecialClient"];
+const CLIENT_TYPES: [&str; 4] = [
+    "Client",
+    "SpecialClient",
+    "LargeClient",
+    "VerySpecialClient",
+];
 
 /// An `AVG` of an integer column as Rails returns it: a `Float` on SQLite, a `BigDecimal` on PostgreSQL.
 fn avg_as_rails(avg: Decimal) -> serde_json::Value {
     match OracleDialect::current() {
-        OracleDialect::Sqlite => avg.to_string().parse::<f64>().map_or(serde_json::Value::Null, |f| f.ser()),
+        OracleDialect::Sqlite => avg
+            .to_string()
+            .parse::<f64>()
+            .map_or(serde_json::Value::Null, |f| f.ser()),
         OracleDialect::Postgres => avg.ser(),
     }
 }
@@ -71,7 +79,11 @@ fn avg_f64_as_rails(avg: f64) -> serde_json::Value {
 
 /// A record as Rails prints it when the statement selected one more column: that column is one more
 /// attribute of the record (`firm.attributes["avg_credit_limit"]`).
-fn with_virtual(mut record: serde_json::Value, name: &str, value: serde_json::Value) -> serde_json::Value {
+fn with_virtual(
+    mut record: serde_json::Value,
+    name: &str,
+    value: serde_json::Value,
+) -> serde_json::Value {
     record["attributes"][name] = value;
     record
 }
@@ -123,8 +135,7 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
         let all = CpkBook::query().count(&tx).await?;
         let joined = CpkBook::query()
             .left_join_on::<CpkChapter, _, _>(
-                CpkChapter::author_id.eq(CpkBook::author_id)
-                    & CpkChapter::book_id.eq(CpkBook::id),
+                CpkChapter::author_id.eq(CpkBook::author_id) & CpkChapter::book_id.eq(CpkBook::id),
             )
             .distinct()
             .count(&tx)
@@ -144,9 +155,7 @@ async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_p
     let tx = cx.tx().await;
     // `Cpk::Book.group(:order).count`: the counts by the composite foreign key, then each
     // key's record (D526).
-    let grouped_count = CrBook::query()
-        .group_by_relation(CrBook::order, &tx)
-        .await;
+    let grouped_count = CrBook::query().group_by_relation(CrBook::order, &tx).await;
     // L470's hash is keyed by a record with creation timestamps (the oracle skips its value);
     // L466's `assert_predicate .., :any?` is the live check that a group was found.
     check("L466", &grouped_count.as_ref().is_ok_and(|g| !g.is_empty()));
@@ -157,7 +166,11 @@ async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_p
 async fn calculations__test_should_group_by_association_with_non_numeric_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Speedometer::new().speedometer_id("ABC").create(&tx).await.unwrap();
+    Speedometer::new()
+        .speedometer_id("ABC")
+        .create(&tx)
+        .await
+        .unwrap();
     Minivan::new()
         .minivan_id("OMG")
         .speedometer_id("ABC")
@@ -185,7 +198,9 @@ async fn calculations__test_should_sum_scoped_field_with_from() {
     // `Organization.clubs` is `from("clubs")`: the same table read through a raw `FROM`.
     let (counts, sql) = capture(async {
         let all = Club::query().count(&tx).await?;
-        let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs").one(&tx).await?;
+        let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs")
+            .one(&tx)
+            .await?;
         Ok::<_, loco_orm::Error>((all, via_from))
     })
     .await;
@@ -230,7 +245,10 @@ async fn calculations__test_ids_for_a_composite_primary_key_with_scope() {
     let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
     let title = book.title.clone().unwrap();
     let (ids, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).ids(&tx)).await;
-    check("L1086", &ids.map(|keys| keys.into_iter().map(|k| k.0).collect::<Vec<_>>()));
+    check(
+        "L1086",
+        &ids.map(|keys| keys.into_iter().map(|k| k.0).collect::<Vec<_>>()),
+    );
     check_sql_tail("L1086", &sql);
 }
 
@@ -257,7 +275,11 @@ async fn calculations__test_ids_for_a_composite_primary_key_on_loaded_relation()
 
 /// `part = ShipPart.create!(name: "has trinket"); part.trinkets.create!`.
 async fn part_with_trinket(tx: &Transaction<'_>) -> ShipPart {
-    let part = ShipPart::new().name("has trinket").create(tx).await.unwrap();
+    let part = ShipPart::new()
+        .name("has trinket")
+        .create(tx)
+        .await
+        .unwrap();
     Trinket::new()
         .looter(TrinketLooter::from(part.id))
         .create(tx)
@@ -285,7 +307,11 @@ async fn calculations__test_pluck_joined_with_polymorphic_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
-    let joined = || ShipPart::query().join(ShipPart::trinkets).select(ShipPart::id);
+    let joined = || {
+        ShipPart::query()
+            .join(ShipPart::trinkets)
+            .select(ShipPart::id)
+    };
     let (ids, sql) = capture(joined().all(&tx)).await;
     check("L1383", &ids);
     check_sql("L1383", &sql);
@@ -404,7 +430,11 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
 async fn calculations__test_pluck_with_reserved_words() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Having::new().where_("Over There").create(&tx).await.unwrap();
+    Having::new()
+        .where_("Over There")
+        .create(&tx)
+        .await
+        .unwrap();
     let (plucked, sql) = capture(Having::query().select(Having::where_).all(&tx)).await;
     check("L1305", &plucked);
     check_sql_tail("L1305", &sql);
@@ -474,7 +504,9 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
         developer
             .related(DevR::ratings)
             .left_join_alias::<CommentsRatings, _, _>(DevRating::comment)
-            .left_join_on::<DevPost, _, _>(DevPost::id.eq(CommentsRatings::col(DevComment::post_id)))
+            .left_join_on::<DevPost, _, _>(
+                DevPost::id.eq(CommentsRatings::col(DevComment::post_id)),
+            )
             .filter(DevPost::id.eq(Id::<DevPost>::new(1)))
             .count(&tx),
     )
@@ -493,7 +525,10 @@ async fn calculations__test_group_by_attribute_with_custom_type() {
         .select((Book::status, count()))
         .all(&tx)
         .await;
-    check("L1541", &counts.map(|rows| grouped::map(named(rows, "status"))));
+    check(
+        "L1541",
+        &counts.map(|rows| grouped::map(named(rows, "status"))),
+    );
 }
 
 /// The groups of an integer enum column, keyed by the label Rails prints for each stored value.
@@ -518,14 +553,38 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     check("L1547", &Book::query().minimum(Book::difficulty, &tx).await);
     check("L1548", &Book::query().maximum(Book::difficulty, &tx).await);
     let by_status = || Book::query().group_by(Book::status);
-    let sums = by_status().select((Book::status, sum(Book::status))).all(&tx).await;
-    check("L1549", &sums.map(|rows| grouped::map(named(rows, "status"))));
-    let sums = by_status().select((Book::status, sum(Book::difficulty))).all(&tx).await;
-    check("L1550", &sums.map(|rows| grouped::map(named(rows, "status"))));
-    let mins = by_status().select((Book::status, min(Book::difficulty))).all(&tx).await;
-    check("L1551", &mins.map(|rows| grouped::map(named(rows, "status"))));
-    let maxes = by_status().select((Book::status, max(Book::difficulty))).all(&tx).await;
-    check("L1552", &maxes.map(|rows| grouped::map(named(rows, "status"))));
+    let sums = by_status()
+        .select((Book::status, sum(Book::status)))
+        .all(&tx)
+        .await;
+    check(
+        "L1549",
+        &sums.map(|rows| grouped::map(named(rows, "status"))),
+    );
+    let sums = by_status()
+        .select((Book::status, sum(Book::difficulty)))
+        .all(&tx)
+        .await;
+    check(
+        "L1550",
+        &sums.map(|rows| grouped::map(named(rows, "status"))),
+    );
+    let mins = by_status()
+        .select((Book::status, min(Book::difficulty)))
+        .all(&tx)
+        .await;
+    check(
+        "L1551",
+        &mins.map(|rows| grouped::map(named(rows, "status"))),
+    );
+    let maxes = by_status()
+        .select((Book::status, max(Book::difficulty)))
+        .all(&tx)
+        .await;
+    check(
+        "L1552",
+        &maxes.map(|rows| grouped::map(named(rows, "status"))),
+    );
 }
 
 #[tokio::test]
@@ -581,7 +640,9 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_s
     let (firm_id, avg) = found.unwrap().unwrap();
     // `id` was not selected: a raw row has no such field (L1648).
     check_sql_tail("L1648", &sql);
-    let firm = DependentFirm::find(Id::new(firm_id.unwrap()), &tx).await.unwrap();
+    let firm = DependentFirm::find(Id::new(firm_id.unwrap()), &tx)
+        .await
+        .unwrap();
     check("L1651", &AsClass(&firm));
     check("L1654", &avg_as_rails(avg));
 }
@@ -599,7 +660,9 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_a
         .await
         .unwrap();
     // `id` was not selected: the row has no such field (L1668).
-    let firm = DependentFirm::find(Id::new(row.0.unwrap()), &tx).await.unwrap();
+    let firm = DependentFirm::find(Id::new(row.0.unwrap()), &tx)
+        .await
+        .unwrap();
     check("L1671", &AsClass(&firm));
     check("L1674", &row.1.map(avg_f64_as_rails));
 }
@@ -623,7 +686,10 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
     let firm = found.model;
     // `assert_equal rails_core, firm` and its `name`.
     let avg = avg_as_rails(found.values.0);
-    check("L1692", &with_virtual(AsClass(&firm).ser(), "avg_credit_limit", avg.clone()));
+    check(
+        "L1692",
+        &with_virtual(AsClass(&firm).ser(), "avg_credit_limit", avg.clone()),
+    );
     check("L1693", &firm.name);
     check("L1696", &avg);
 }
@@ -638,14 +704,25 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
     let row = DependentFirm::filter(DependentFirm::id.eq(rails_core))
         .join_on::<Account, _, _>(Account::firm_id.eq(DependentFirm::id.raw()))
         .group_by(DependentFirm::id)
-        .select((DependentFirm::id, DependentFirm::name, avg(Account::credit_limit)))
+        .select((
+            DependentFirm::id,
+            DependentFirm::name,
+            avg(Account::credit_limit),
+        ))
         .one(&tx)
         .await
         .unwrap();
     let firm = DependentFirm::find(row.0, &tx).await.unwrap();
     let avg = row.2.map(avg_f64_as_rails);
     let record = AsClass(&firm).ser();
-    check("L1710", &with_virtual(record, "avg_credit_limit", avg.clone().expect("the group has an average")));
+    check(
+        "L1710",
+        &with_virtual(
+            record,
+            "avg_credit_limit",
+            avg.clone().expect("the group has an average"),
+        ),
+    );
     check("L1711", &row.1);
     check("L1714", &avg);
 }

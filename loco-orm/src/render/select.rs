@@ -172,7 +172,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(" FROM ");
             table_ref(out, ast.from_table.unwrap_or_default());
             // Arel's PostgreSQL visitor writes a table alias without `AS` (`FROM "t" "a"`).
-            out.push(if D::DIALECT == Dialect::Postgres { " " } else { " AS " });
+            out.push(if D::DIALECT == Dialect::Postgres {
+                " "
+            } else {
+                " AS "
+            });
             out.ident(ast.table);
         }
         None if ast.tableless => {}

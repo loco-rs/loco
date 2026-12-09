@@ -228,7 +228,11 @@ impl<M: Model + Serialize> Serializable<'_, M, M> {
     ///
     /// # Errors
     /// [`Error::Configuration`] when the result cannot be serialized to JSON.
-    pub fn method<V: Serialize>(mut self, name: &str, compute: impl FnOnce(&M) -> V) -> Result<Self> {
+    pub fn method<V: Serialize>(
+        mut self,
+        name: &str,
+        compute: impl FnOnce(&M) -> V,
+    ) -> Result<Self> {
         let text = serde_json::to_string(&compute(self.value)).map_err(decode_error::<M>)?;
         let node = parse(&text).ok_or_else(|| bad_json::<M>())?;
         self.methods.push((format!("\"{name}\""), node));
@@ -242,7 +246,11 @@ impl<T: Serialize, M: Model> Serializable<'_, T, M> {
         let spec = self.spec.clone().erase();
         let at = entries
             .iter()
-            .position(|(key, _)| spec.include.iter().any(|(rel, _)| *rel == key.trim_matches('"')))
+            .position(|(key, _)| {
+                spec.include
+                    .iter()
+                    .any(|(rel, _)| *rel == key.trim_matches('"'))
+            })
             .unwrap_or(entries.len());
         for (offset, (key, value)) in self.methods.iter().enumerate() {
             entries.insert(at + offset, (key.clone(), value.clone()));

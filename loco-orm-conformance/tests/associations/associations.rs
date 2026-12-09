@@ -186,7 +186,6 @@ async fn associations__test_reset_unloads_target() {
     check("L684", &!posts.is_loaded());
 }
 
-
 #[tokio::test]
 async fn associations__test_include_with_order_works() {
     // `order: "id"` and `order: :id` are both the typed `order_by(Account::id)`; with `includes(:firm)` the

@@ -5,7 +5,7 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn associations__eager_load_nested_include__test_include_query() {
     use loco_orm_conformance::ar::assoc::mp::{
-        MpCircle, MpNonPolyOne, MpNonPolyTwo, MpPaintColor, MpPaintTexture, MpPaintRecord,
+        MpCircle, MpNonPolyOne, MpNonPolyTwo, MpPaintColor, MpPaintRecord, MpPaintTexture,
         MpShapeExpression, MpSquare, MpTriangle,
     };
     let cx = Cx::new(&[]).await;
@@ -25,10 +25,18 @@ async fn associations__eager_load_nested_include__test_include_query() {
     let (mut colors, mut textures) = (vec![], vec![]);
     for i in 0..50 {
         colors.push(
-            MpPaintColor::new().non_poly_one_id(ones[i].id).create(&tx).await.unwrap(),
+            MpPaintColor::new()
+                .non_poly_one_id(ones[i].id)
+                .create(&tx)
+                .await
+                .unwrap(),
         );
         textures.push(
-            MpPaintTexture::new().non_poly_two_id(twos[i].id).create(&tx).await.unwrap(),
+            MpPaintTexture::new()
+                .non_poly_two_id(twos[i].id)
+                .create(&tx)
+                .await
+                .unwrap(),
         );
     }
     for i in 0..100usize {
@@ -37,7 +45,11 @@ async fn associations__eager_load_nested_include__test_include_query() {
             1 => MpShapeExpression::new().shape(squares[i % 50].id),
             _ => MpShapeExpression::new().shape(triangles[i % 50].id),
         };
-        let paint = if i % 2 == 0 { shape.paint(colors[i % 50].id) } else { shape.paint(textures[i % 50].id) };
+        let paint = if i % 2 == 0 {
+            shape.paint(colors[i % 50].id)
+        } else {
+            shape.paint(textures[i % 50].id)
+        };
         paint.create(&tx).await.unwrap();
     }
     // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
@@ -96,7 +108,11 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
     let tx = cx.tx().await;
     // `Author.create!(name: "Davey McDave")`, a post, a comment, and a categorization of the
     // post by the author under the first category; the author has no `author_favorites`.
-    let author = NiAuthor::new().name("Davey McDave").create(&tx).await.unwrap();
+    let author = NiAuthor::new()
+        .name("Davey McDave")
+        .create(&tx)
+        .await
+        .unwrap();
     let post = NiPost::new()
         .author_id(author.id)
         .title("Davey Speaks")
@@ -110,7 +126,11 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .create(&tx)
         .await
         .unwrap();
-    let category = NiCategory::query().order_by(NiCategory::id).first(&tx).await.unwrap();
+    let category = NiCategory::query()
+        .order_by(NiCategory::id)
+        .first(&tx)
+        .await
+        .unwrap();
     NiCategorization::new()
         .post_id(post.id)
         .author_id(author.id)

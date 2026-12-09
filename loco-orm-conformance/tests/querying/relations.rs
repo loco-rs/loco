@@ -101,14 +101,24 @@ async fn relations__test_preloading_with_associations_and_merges() {
     use loco_orm_conformance::ar::assoc::cb::{MpComment, MpPost, MpReader};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = MpPost::new().title("Uhuu").body("body").create(&tx).await.unwrap();
+    let post = MpPost::new()
+        .title("Uhuu")
+        .body("body")
+        .create(&tx)
+        .await
+        .unwrap();
     let reader = MpReader::new()
         .post_id(i32::try_from(*post.id.get()).unwrap())
         .person_id(1)
         .create(&tx)
         .await
         .unwrap();
-    let comment = MpComment::new().post_id(post.id).body("body").create(&tx).await.unwrap();
+    let comment = MpComment::new()
+        .post_id(post.id)
+        .body("body")
+        .create(&tx)
+        .await
+        .unwrap();
     // `Post.preload(:readers).joins(:readers).where(title: "Uhuu")` merged into `Comment.joins(:post)`:
     // the merged query's loads come with it, under `post`.
     let post_rel = MpPost::query()
