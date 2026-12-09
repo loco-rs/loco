@@ -1808,3 +1808,45 @@ into a tuple and calls `find`. *Fixtures* with composite keys are not a thing he
 create shapes (`OrderLine::new().order_id(7).line_no(1).sku(..).create(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
+
+## 21. Database tasks, executor events and raw results
+
+**Database tasks.** `Db::create_database` (`rails db:create`) answers `true` when it created the database and `false`
+when it already existed; `Db::drop_database` (`rails db:drop`) answers `true` when it dropped one. SQLite removes the file
+and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. After inserting rows with explicit keys,
+`Db::reset_key_sequence` moves a PostgreSQL key sequence to `MAX(key)` so the next default insert does not collide (SQLite
+does nothing). `Db::supports_concurrent_connections` says whether statements can run on more than one connection at once
+(false for a pool of one or an in-memory SQLite database). `Db::deprecated_associations` reads the current
+`deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
+`ConnectOptions::query_logs` writes query-log comments from the first statement.
+
+**Retrying a transaction.** A `Db::transaction_with` block's error type implements `AsDbError` to say whether it carries a
+database error that may be retried: `as_db_error` answers that error, if any. The loco-orm `Error` already does.
+
+**Events.** A transaction event carries a `TransactionKind` (a real transaction or a savepoint) and, when it ends, a
+`TransactionOutcome`. A `TransactionHandle` is a cheap, cloneable view of one transaction's state that outlives it. A read
+answered from the cache reports a `CacheHit`, whose `in_transaction` is Rails' `payload[:transaction]`. Statements reach the
+explain subscriber as an `ExplainPayload` whose `Operation` (`Load`, `Create`, `Update`, `Destroy`) is read from the leading
+keyword; `ExplainRegistry::is_collecting` says whether statements are being collected, and `pretty_plan` writes a PostgreSQL
+plan as Rails' `ExplainPrettyPrinter` does. A result set turned into records reports an `InstantiationEvent` (the model and
+the row count). `NoTouch` is `Model.no_touching { .. }` as a value: `touch`, `touch_later` and the touches a
+`belongs_to(.., touch)` makes leave the named tables alone while a write goes through.
+
+**Tokens.** `Expiry` says how long a token lives (`expires_in:` from the executor's clock, or `expires_at:`). A `Purpose`
+is declared as a type with `purpose!`, never a stray string. `MessageVerifier::verified` answers the message or `None` for
+any rejection, and `MessageVerifiers::token_verifier` is `ActiveRecord::Base.generated_token_verifier = v`.
+
+**Query-log tags.** `CustomTag` is a tag's name and where its value comes from; `Tag::from_context` computes it from the
+handle's context (`custom_context_proc`). `escape_comment` is Rails' `escape_sql_comment`: a leading `/*` and a trailing `*/`
+are removed and any `*/` or `/*` inside is spaced apart.
+
+**Raw connections and results.** `RawConnection` is what `raw_connection` answers: a handle that runs a statement the ORM
+did not build. A `ResultSet` keeps `column_indexes` (name to position; the last wins when a name repeats), `column_types`,
+`column_type` (`Identity` for a column with none) and `affected_rows` (set with `with_affected_rows`). `CastType` is what a
+column's raw text is read as by `cast_values`; `cast_values_with` takes `(column, type)` overrides, and `cast_column` flattens
+a one-column result (`None` for any other width).
+
+**Column types.** `DbFloatEnum` is an enum stored as a float (`#[db_enum(float)]`, each variant `#[stored(0.5)]`); its
+`from_float` answers the variant for a stored float, `None` when no variant has exactly it. `Numeric` is a `numeric` past the
+96 bits of `Decimal`, as its decimal text. `Coded<C>` is a `text` column read and written through the `Codec` `C`.
+`JournalMode` is SQLite's `journal_mode`.
