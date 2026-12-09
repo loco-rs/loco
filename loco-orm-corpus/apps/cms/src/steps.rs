@@ -940,9 +940,8 @@ async fn s27(db: &Db) -> Value {
 
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
-    match execute("DELETE FROM pages WHERE id = ?")
-        .bind(2i64)
-        .run(db)
+    match Page::filter(Page::id.eq(Id::<Page>::new(2)))
+        .delete_all(db)
         .await
     {
         Ok(_) => json!({"deleted": true}),
@@ -954,31 +953,40 @@ async fn s28(db: &Db) -> Value {
 async fn s29(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let count = async |sql: &str| -> Result<i64, E> {
-                Ok(query::<(i64,)>(sql).bind(4i64).one(tx).await?.0)
-            };
-            let taggings = count("SELECT COUNT(*) FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").await?;
-            let comments = count("SELECT COUNT(*) FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").await?;
-            let attachments = count("SELECT COUNT(*) FROM attachments WHERE attachable_type = 'Page' AND attachable_id = ?").await?;
-            let versions = count("SELECT COUNT(*) FROM page_versions WHERE page_id = ?").await?;
-            let tags = query::<(i64,)>(
-                "SELECT tag_id FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ? ORDER BY id",
-            )
-            .bind(4i64)
-            .all(tx)
-            .await?;
-            for (t,) in tags {
-                execute("UPDATE tags SET taggings_count = taggings_count - 1 WHERE id = ?").bind(t).run(tx).await?;
+            let taggings =
+                Tagging::filter(Tagging::taggable_type.eq("Page") & Tagging::taggable_id.eq(4));
+            let comments = Comment::filter(
+                Comment::commentable_type.eq("Page") & Comment::commentable_id.eq(4),
+            );
+            let attachments = Attachment::filter(
+                Attachment::attachable_type.eq("Page") & Attachment::attachable_id.eq(4),
+            );
+            let out = json!({
+                "taggings": taggings.clone().count(tx).await?,
+                "comments": comments.clone().count(tx).await?,
+                "attachments_detached": attachments.clone().count(tx).await?,
+                "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count(tx).await?,
+            });
+            let tags = taggings.clone().order_by(Tagging::id).all(tx).await?;
+            for t in tags {
+                Tag::counters([Id::<Tag>::new(t.tag_id)])
+                    .add(Tag::taggings_count, -1)
+                    .update(tx)
+                    .await?;
             }
-            execute("DELETE FROM taggings WHERE taggable_type = 'Page' AND taggable_id = ?").bind(4i64).run(tx).await?;
-            execute("DELETE FROM comments WHERE commentable_type = 'Page' AND commentable_id = ?").bind(4i64).run(tx).await?;
-            execute("UPDATE attachments SET attachable_type = NULL, attachable_id = NULL, updated_at = ? WHERE attachable_type = 'Page' AND attachable_id = ?")
-                .bind(now())
-                .bind(4i64)
-                .run(tx)
+            taggings.delete_all(tx).await?;
+            comments.delete_all(tx).await?;
+            attachments
+                .change()
+                .attachable_type(None::<String>)
+                .attachable_id(None::<i64>)
+                .updated_at(now())
+                .update_all(tx)
                 .await?;
-            execute("DELETE FROM pages WHERE id = ?").bind(4i64).run(tx).await?;
-            Ok(json!({"taggings": taggings, "comments": comments, "attachments_detached": attachments, "versions": versions}))
+            Page::filter(Page::id.eq(Id::<Page>::new(4)))
+                .delete_all(tx)
+                .await?;
+            Ok(out)
         })
         .await;
     r.unwrap_or_else(eval)
@@ -987,23 +995,43 @@ async fn s29(db: &Db) -> Value {
 /// One publish pass over due pages and posts (cms.30/31).
 async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
     db.transaction(async |tx| {
-        let mut out = Vec::new();
-        for table in ["pages", "posts"] {
-            let sel = format!("SELECT id FROM {table} WHERE status = 'scheduled' AND publish_at <= ? ORDER BY id");
-            let ids: Vec<i64> = query::<(i64,)>(&sel).bind(now()).all(tx).await?.into_iter().map(|r| r.0).collect();
-            for id in &ids {
-                execute(&format!(
-                    "UPDATE {table} SET status = 'published', published_at = publish_at, publish_at = NULL, updated_at = ? WHERE id = ?"
-                ))
-                .bind(now())
-                .bind(*id)
-                .run(tx)
+        let pages: Vec<i64> =
+            Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
+                .order_by(Page::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &pages {
+            Page::filter(Page::id.eq(Id::<Page>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Page::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .keep_version()
+                .update_all(tx)
                 .await?;
-            }
-            out.push(ids);
         }
-        let posts = out.pop().unwrap();
-        let pages = out.pop().unwrap();
+        let posts: Vec<i64> =
+            Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
+                .order_by(Post::id)
+                .all(tx)
+                .await?
+                .into_iter()
+                .map(|p| *p.id.get())
+                .collect();
+        for id in &posts {
+            Post::filter(Post::id.eq(Id::<Post>::new(*id)))
+                .change()
+                .status("published")
+                .published_at(Post::publish_at)
+                .publish_at(None::<Timestamp>)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
+        }
         Ok::<_, E>((pages, posts))
     })
     .await
@@ -1024,11 +1052,11 @@ async fn s43(db: &Db) -> Value {
             let moved = relocate(tx, 2, None, Some("about-us"), None).await?;
             let mut repointed = 0u64;
             for m in &moved {
-                repointed += execute("UPDATE redirects SET to_path = ?, updated_at = ? WHERE to_path = ?")
-                    .bind(m.new.clone())
-                    .bind(now())
-                    .bind(m.old.clone())
-                    .run(tx)
+                repointed += Redirect::filter(Redirect::to_path.eq(m.old.clone()))
+                    .change()
+                    .to_path(m.new.clone())
+                    .updated_at(now())
+                    .update_all(tx)
                     .await?;
             }
             for m in &moved {

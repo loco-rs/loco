@@ -246,6 +246,7 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub view_count: i64,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -286,6 +287,7 @@ pub struct Attachment {
     pub attachable_type: Option<String>,
     pub attachable_id: Option<i64>,
     pub thumbnail: Option<Vec<u8>>,
+    pub updated_at: Timestamp,
 }
 
 #[model]
