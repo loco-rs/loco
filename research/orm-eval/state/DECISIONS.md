@@ -1914,3 +1914,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
 | D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
+| D891 | BK | prevent-writes: existing guard (ST D1000) verified; verb/transaction behaviour tests | decisions/D891.md |
