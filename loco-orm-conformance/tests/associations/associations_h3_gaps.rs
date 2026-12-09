@@ -24,16 +24,6 @@ async fn first_author(tx: &Transaction<'_>) -> AuAuthor {
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors(
-) {
-    // Rails asserts the unsaved record itself (`Category.create` answers the invalid draft, `c.categorizations.size` counts the unbuilt join records); a draft is not a record (D93), so only the save's outcome is expressible and that is another row.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_assign_array_to_new_record_builds_join_records(
 ) {
     // `Category.new(name:, authors: [Author.first])`: the graph holds the join record the
@@ -115,29 +105,6 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records(
-) {
-    // one new `Seminar` shared by two built sections, saved once through a circular graph: a graph holds one shape per attachment.
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
-) {
-    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: Rails asserts the
-    // flag survives loading the association target. `Destroy(part)` on a graph answers the mark
-    // from its own wrapper (a constant), not from a load, so it cannot show survival; a mark on a
-    // loaded row has no counterpart (D264: `Graph::targets` reads a graph being built only).
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
@@ -153,8 +120,6 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     order.related(CrOrder::books).all(&tx).await.unwrap();
     check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
 }
-
-
 
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(
@@ -272,17 +237,6 @@ async fn associations__test_nullify_composite_foreign_key_belongs_to_association
     let comment = comment.reload(&tx).await.unwrap();
     let parent = comment.related(CkComment::blog_post).first(&tx).await.unwrap();
     check("L369", &parent);
-}
-
-#[tokio::test]
-async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    // `comment.blog_post = BlogPost.new(..)` with no save: every value Rails asserts is the
-    // in-memory target and the unsaved owner's attributes (the keys a save writes are ported in
-    // `_with_autosave`).
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

@@ -77,9 +77,9 @@ area = "associations"
 ruby = "test_extension_with_dirty_target"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R01)", "d217:was:deferred(relation-extending)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R01)", "d217:was:deferred(relation-extending)", "was:port"]
 
 [[test]]
 id = "associations__extension__test_marshalling_extensions"

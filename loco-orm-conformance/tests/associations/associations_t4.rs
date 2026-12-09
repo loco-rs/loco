@@ -415,24 +415,6 @@ async fn associations__has_many_through_associations__test_associate_new_by_buil
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
-    // the recorded value is the unloaded relation `post.people` with its SQL (`assert_includes post.people, person`), and the row builds then saves the child alone, reaching the owner through the inverse.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
-    // the recorded value is the unloaded relation with its SQL (`relation-unloaded-sql`), and the child is saved alone, reaching the owner through the inverse.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
     // `post.people.build Bob; ted = build Ted; post.people.delete(ted); post.save!`: Ted is
     // attached to the graph and taken back (`Graph::detach`) before the save.

@@ -91,8 +91,9 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "port"
-decision = "D392"
+status = "na(R17)"
+decision = "D453"
+tags = ["was:port"]
 
 [[test]]
 id = "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
@@ -101,5 +102,6 @@ area = "callbacks"
 ruby = "test_Assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
 class = "NestedAttributesWithCallbacksTest"
 kind = "test"
-status = "port"
-decision = "D392"
+status = "na(R17)"
+decision = "D453"
+tags = ["was:port"]

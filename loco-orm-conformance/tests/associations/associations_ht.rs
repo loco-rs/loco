@@ -571,15 +571,6 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     check("L563", &reloaded.comments);
 }
 
-/// `author.comments.ratings.to_sql`: `related` of a through answers a `Query` of the target, which has no association of its own.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
-    if gap("merge-through-proxy") {
-        return;
-    }
-    unreachable!("known gap: merge-through-proxy");
-}
-
 /// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_join` + `is_null`) read through a `through` by `related`, `with` and `eager_load`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {

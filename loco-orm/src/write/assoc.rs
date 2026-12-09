@@ -674,6 +674,52 @@ where
         Ok(taken.len() as u64)
     }
 
+    /// Take each of `children` out of the collection as `dependent` says (Rails
+    /// `collection.delete(a, b)`), in one transaction. A child that is not a member is left
+    /// alone. Answers how many rows were taken out. For `dependent: :delete_all` (several
+    /// children, no counter cache to move) it is one `DELETE .. WHERE <owner's rows> AND
+    /// (<key> OR <key>)`, as Rails writes it, not a statement per child.
+    pub async fn delete_many<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+        if matches!(R::DEPENDENT, Some(Dependent::DeleteAll))
+            && keys.len() > 1
+            && !<R::Target as Model>::COUNTS
+            && owner_counter::<R>().is_none()
+        {
+            async fn run<R, E>(
+                owner: &R::Source,
+                key: &R::Key,
+                keys: &[<R::Target as Keyed>::Key],
+                db: &E,
+            ) -> Result<u64>
+            where
+                R: Owns,
+                R::Source: Keyed + Writable,
+                R::Target: Keyed + Writable,
+                E: Executor,
+            {
+                let found = members::<R, E>(key, Some(keys), db).await?;
+                for child in &found {
+                    super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                }
+                let mut ast = related_query::<R>(key).into_ast();
+                ast.and_filter(crate::model::keys_filter::<R::Target>(keys.iter()));
+                let deleted = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
+                for child in &found {
+                    super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                }
+                Ok(deleted)
+            }
+            let key = self.key();
+            return in_tx!(db, run::<R, _>; self.owner, &key, &keys);
+        }
+        let taken = self.take(db, Some(&keys), R::DEPENDENT).await?;
+        Ok(taken.len() as u64)
+    }
+
     /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
     /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
     /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers

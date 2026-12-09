@@ -1,7 +1,6 @@
 //! Rows of unit AU (D209) triaged to a known gap (callbacks); see GAPS-PP.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::au::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: a saved pirate with `Bird1` and `Bird2`; the callback log starts empty.
@@ -114,10 +113,6 @@ fn assignment_affects_records(pirate: &AuPirate, birds: &[AuBird]) {
     check("L143", &destroyed.marked_for_destruction());
 }
 
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_not_loaded() {
     // nested_attributes_with_callbacks_test.rb:65: a collection never loads itself, so `loaded?` is
@@ -213,22 +208,3 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     assignment_affects_records(&pirate, &birds);
 }
 
-#[tokio::test]
-async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target(
-) {
-    // nested_attributes_with_callbacks_test.rb:126: the Rails callback (`birds_with_add_load`: `before_add { |p, b| p.birds_with_add_load.to_a }`) loads the target while the assignment runs, and the two asserted values (L141, L143) are the same as the sibling ports. A hook here is a plain fn over `Owner`/`Member` with no database handle, so it cannot call `proxy.load(db)`; a graph with a hook that loads would need the hook to receive an executor, which changes the hook signature of D209 (reported for a ruling, D432).
-    if gap("hook-executor") {
-        return;
-    }
-    unreachable!("known gap: hook-executor");
-}
-
-#[tokio::test]
-async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target(
-) {
-    // nested_attributes_with_callbacks_test.rb:133: the Rails callback (`birds_with_add_load`: `before_add { |p, b| p.birds_with_add_load.to_a }`) loads the target while the assignment runs, and the two asserted values (L141, L143) are the same as the sibling ports. A hook here is a plain fn over `Owner`/`Member` with no database handle, so it cannot call `proxy.load(db)`; a graph with a hook that loads would need the hook to receive an executor, which changes the hook signature of D209 (reported for a ruling, D432).
-    if gap("hook-executor") {
-        return;
-    }
-    unreachable!("known gap: hook-executor");
-}

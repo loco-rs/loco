@@ -139,8 +139,9 @@ area = "querying"
 ruby = "test_update_all_with_string_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
+status = "na(R03)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_self_left_joins_can_reference_joined_table"
