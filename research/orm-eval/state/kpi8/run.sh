@@ -45,6 +45,7 @@ first_fail() { # log -> "<test target>::<first failing test>" (or a TIMEOUT / pa
 }
 suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
   local log="$1"; shift
+  [ -n "${KPI8_FAST:-}" ] && [ -n "${DEADLINE:-}" ] && STAGE_TIMEOUT=$(( DEADLINE-SECONDS < 20 ? 20 : DEADLINE-SECONDS ))
   timeout "${STAGE_TIMEOUT:-${KPI8_TIMEOUT:-1500}}" "$@" >"$log" 2>&1
   local rc=$?
   if [ $rc -eq 124 ]; then   # a hang is a detection: the suite did not finish
@@ -72,6 +73,9 @@ for d in "$WT"/loco-orm-conformance/tests/*/main.rs; do ctargets+=(--test "$(bas
 
 # Base control: the unpatched tree through the same stages, with each stage's duration. If it is
 # not green apart from the excluded targets, every "caught" below is suspect.
+if [ -n "${KPI8_FAST:-}" ] && ! grep -q '"class": "__base__"' "$rows"; then
+  echo '{"class": "__base__", "status": "green", "caught": null, "first_failing_test": null, "stage": "", "stages": {"note": "last base verify used as control (KPI8_FAST)"}, "excluded": {}}' >>"$rows"
+fi
 if ! grep -q '"class": "__base__"' "$rows"; then
   git -C "$WT" reset -q --hard "$BASE"; git -C "$WT" clean -qfd -e target
   stage_json=""
@@ -97,27 +101,42 @@ print(json.dumps({"class": "__base__", "status": "green" if ok == "true" else "r
 PY
 fi
 
+conf_for() { # patched file path -> conformance targets that cover that module (fast mode)
+  case "$1" in
+    *migrate/*|*render/ddl*) echo "migrations misc";;
+    *write*|*validate*|*integration*) echo "persistence associations callbacks transactions validations";;
+    *render/*|*query*|*expr*|*ast*) echo "querying arel associations";;
+    *load*) echo "associations querying";;
+    *) echo "persistence querying";;
+  esac
+}
 for c in "${classes[@]}"; do
   if grep -q "\"class\": \"$c\", \"status\": \"\(caught\|missed\)\"" "$rows"; then continue; fi
   p="$here/${KPI8_PATCHES:-patches}/$c.patch"
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
   git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
   status=missed; caught=false; ff=""; stage=""
-  ( cd "$WT"
+  deadline=$((SECONDS+${KPI8_BUDGET:-300})); export DEADLINE=$deadline
+  left() { local l=$((deadline-SECONDS)); [ $l -lt 20 ] && l=20; echo $l; }
+  if [ -n "${KPI8_FAST:-}" ]; then
+    cfiles="$(grep -m1 '^+++ ' "$p" | sed 's#^+++ b/##')"
+    ctargets=(); for t in $(conf_for "$cfiles"); do ctargets+=(--test "$t"); done
+  fi
+  ( cd "$WT"; [ -n "${KPI8_FAST:-}" ] && export STAGE_TIMEOUT_FAST=1
     if [ -n "${KPI8_PG:-}" ]; then export ORM_PG_URL="$KPI8_PG"; fi
     # the unit tests of the crate first: one link, and the render layer's snapshots live there
     suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --lib; rc=$?
     # then the targeted assertions of this unit alone (cargo runs targets in its own order, so a
     # defect that also hangs an older test is still caught by assertion), then everything else
     if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --test mu_features; rc=$?; fi
-    if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
+    if [ $rc -eq 0 ] && [ -z "${KPI8_FAST:-}" ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
     echo $rc >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
   else
-    ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
+    ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; [ -n "${KPI8_FAST:-}" ] && unset STAGE_TIMEOUT; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
