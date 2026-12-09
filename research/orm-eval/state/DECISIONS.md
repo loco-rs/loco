@@ -1697,7 +1697,7 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 ## D458
 
 See `research/orm-eval/state/decisions/D458.md`.
-| D575 | CW | R12 rows outside arel/relation/querying/calculations re-checked: `left_outer_joins_with_arel_join` and the inner_join `aliased_joins`, `deduplicate_joins`, `eager_load_with_arel_joins` rows are `port` (typed `join_as` / `join_on` / `left_join_as`; orig. D61/D337); the 14 reflection-internal, `references_values`, Arel-node-equality and column/schema-definition rows stay `na(R12)` with a reason each | decision |
+| D581 | CW | R12 rows outside arel/relation/querying/calculations re-checked: `left_outer_joins_with_arel_join` and the inner_join `aliased_joins`, `deduplicate_joins`, `eager_load_with_arel_joins` rows are `port` (typed `join_as` / `join_on` / `left_join_as`; orig. D61/D337); the 14 reflection-internal, `references_values`, Arel-node-equality and column/schema-definition rows stay `na(R12)` with a reason each | decision |
 | D542 | HP | through-annotation-sql closed: keyed-star stage select (`Node::TableStar`, keys by name), `= ?` for one owner, annotation and polymorphic type term per stage, include-order planning | decisions/D542.md |
 | D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
