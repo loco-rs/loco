@@ -562,12 +562,29 @@ async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key(
 ) {
-    // A composite primary key (`Cpk::Book`) is not a model loco-orm has.
-    if known_gap(Dialect::Sqlite, "validations-composite-key")
-        || known_gap(Dialect::Postgres, "validations-composite-key")
-    {
-        return;
-    }
+    use loco_orm_conformance::ar::mi::MiBookUniqueRevision as Book;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let one = Book::new()
+        .author_id(1)
+        .id(42)
+        .title("Author 1's book")
+        .revision(36)
+        .create(&tx)
+        .await
+        .unwrap();
+    let two = Book::new()
+        .author_id(2)
+        .id(42)
+        .title("Author 2's book")
+        .revision(37)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L850", &two.revision);
+    let before = two.clone().change().validate_with(&tx).await.is_ok();
+    let taken = two.change().revision(one.revision).validate_with(&tx).await;
+    check("L852", &serde_json::json!({ "from": before, "to": taken.is_ok() }));
 }
 
 #[tokio::test]

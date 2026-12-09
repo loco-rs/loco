@@ -517,6 +517,12 @@ impl FixtureTree {
         Self { root }
     }
 
+    /// The scratch directory that holds the copied fixture folders.
+    #[must_use]
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
     /// `<scratch>/<name>`.
     #[must_use]
     pub fn path(&self, name: &str) -> std::path::PathBuf {

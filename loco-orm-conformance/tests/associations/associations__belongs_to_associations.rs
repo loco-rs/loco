@@ -992,15 +992,17 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
-// creates a firm and an account, and the key it asserts is a sequence value of the shared
-// PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the
-// recorded ids of `has_one_associations_test`: `known_gap`.
+// creates a firm and an account and asserts the firm's id (a sequence value, reset per test).
 #[tokio::test]
 async fn associations__belongs_to_associations__test_natural_assignment() {
-    if gap("sequence-order") {
-        return;
-    }
-    unreachable!("known gap: sequence-order");
+    use loco_orm_conformance::ar::assoc::{w1::WFirm, w2::BAccount};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = BAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let citibank = citibank.assoc(BAccount::firm).set(&apple, &tx).await.unwrap();
+    check("L304", &apple.id);
+    let _ = citibank;
 }
 
 // ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------

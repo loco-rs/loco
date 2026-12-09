@@ -6496,7 +6496,12 @@ an explicit `table = ".."` is used as written.
 
 Addendum to §153 (D405): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
-## 155. A morph over a string id column (`id_text`, AH, D415)
+## 155. Protected environments (SR, D408)
+
+`DatabaseTasks::protected_environments(&["staging", "production"])` sets the environments a destructive task refuses
+(default `["production"]`); `protected_environment_names()` reads them.
+
+## 156. A morph over a string id column (`id_text`, AH, D415)
 
 ```rust
 #[morph_to(Author, AhMember, id_text)]
