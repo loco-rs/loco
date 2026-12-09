@@ -379,6 +379,33 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// [`merge_joined`](Self::merge_joined) that keeps the other query's loads, nested under
+    /// the relation that joins it: `Comment::query().join(Comment::post)
+    /// .merge_joined_loading(Comment::post, Post::query().with(Post::readers))` loads
+    /// `comment.post.readers` (Rails: `Comment.joins(:post).merge(Post.preload(:readers))`).
+    pub fn merge_joined_loading<R, S2, L2, I>(
+        mut self,
+        _relation: R,
+        other: Query<R::Target, S2, L2>,
+    ) -> Query<M, S, (crate::load::Include<R, L2>, L)>
+    where
+        R: crate::load::Relation<Source = M>,
+        R::Target: Model + Within<S, I>,
+        L2: crate::load::LoadSet<R::Target>,
+    {
+        let loads = other.loads;
+        merge_ast(&mut self.ast, other.ast);
+        Query {
+            ast: self.ast,
+            loads: (
+                crate::load::Include::<R, ()>::new().with_loads(loads),
+                self.loads,
+            ),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Merge only the emptiness of a query over any model: when `other` matches nothing
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]

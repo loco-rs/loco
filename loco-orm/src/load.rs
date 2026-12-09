@@ -2545,6 +2545,23 @@ impl<R: Relation, N> Include<R, N> {
         self.hops.get_or_init(R::hops).clone()
     }
 
+    /// The target's loads are `loads`, a merged query's whole list (`merge_joined_loading`).
+    #[doc(hidden)]
+    pub fn with_loads<L2>(self, loads: L2) -> Include<R, L2> {
+        Include {
+            nested: loads,
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
     /// Also load a relation of the target rows.
     pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
         Include {
