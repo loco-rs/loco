@@ -197,7 +197,7 @@ async fn s03(db: &Db) -> Value {
 
 /// cms.04 navigation_tree: three queries, preloaded level by level.
 async fn s04(db: &Db) -> Value {
-    let nav = |p: &Page| parse_json(&p.metadata).get("nav") != Some(&Value::Bool(false));
+    let nav = |p: &Page| p.metadata.0.get("nav") != Some(&Value::Bool(false));
     let live = || Page::site_id.eq(1i64) & Page::status.eq("published");
     let mut levels: Vec<Vec<Page>> = Vec::new();
     let roots = Page::filter(live() & Page::parent_id.is_null())
@@ -687,7 +687,7 @@ async fn create_page(
         .status("draft")
         .author_id(Some(author))
         .template("default")
-        .metadata("{}")
+        .metadata(loco_orm::Json(json!({})))
         .create(tx)
         .await?;
     let version = PageVersion::new()
@@ -1281,8 +1281,7 @@ async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let page_id = Id::<Page>::new(1);
-            let mut doc: Value =
-                serde_json::from_str(&Page::find(page_id, tx).await?.metadata).unwrap();
+            let mut doc: Value = Page::find(page_id, tx).await?.metadata.0;
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
@@ -1297,13 +1296,13 @@ async fn s39(db: &Db) -> Value {
             // Rails `update_all`: the stamp is set by hand and the lock version stays.
             Page::filter(Page::id.eq(page_id))
                 .change()
-                .metadata(serde_json::to_string(&doc).unwrap())
+                .metadata(loco_orm::Json(doc))
                 .updated_at(now())
                 .keep_version()
                 .update_all(tx)
                 .await?;
             let back = Page::find(page_id, tx).await?;
-            Ok(json!({"metadata": parse_json(&back.metadata)}))
+            Ok(json!({"metadata": back.metadata.0}))
         })
         .await;
     r.unwrap_or_else(eval)

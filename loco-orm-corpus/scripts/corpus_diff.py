@@ -48,11 +48,6 @@ def norm(v):
     return v
 
 
-# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
-# multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
-
-
 def dump(path, unordered=()):
     for attempt in range(6):
         try:
@@ -130,7 +125,7 @@ def pg_load(url, sqlite_path):
         pg.execute("set session_replication_role = origin")
 
 
-def pg_dump(url):
+def pg_dump(url, unordered=()):
     res = {}
     with pg_conn(url) as pg:
         tables = [r[0] for r in pg.execute("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not like 'schema_%' and table_name not like 'ar_internal%' order by 1")]
@@ -138,6 +133,8 @@ def pg_dump(url):
             cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+            if t in unordered:
+                rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
             res[t] = canon([[x for x in r] for r in rows])
     return res
 
@@ -159,7 +156,8 @@ def main_pg(a, app_dir, exe, steps, wd):
         loco, rc1, e1 = lines([exe, "run", lurl, *steps])
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
                             env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
-        report(a, loco, ar, pg_dump(lurl), pg_dump(aurl), rc1, rc2, e1, e2, steps)
+        un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
+        report(a, loco, ar, pg_dump(lurl, un), pg_dump(aurl, un), rc1, rc2, e1, e2, steps)
     finally:
         for n in names.values():
             admin.execute(f'drop database if exists "{n}" with (force)')
