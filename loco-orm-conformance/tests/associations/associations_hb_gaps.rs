@@ -29,11 +29,35 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
 
 #[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save() {
-    // Rails L145: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    use loco_orm_conformance::ar::assoc::cb::{take_log, CbDeveloper, CbProject};
+    use loco_orm_conformance::ar::au::seed_next_id;
+    use loco_orm_conformance::fixtures::projects;
+    let cx = Cx::new(&["projects", "developers"]).await;
+    let tx = cx.tx().await;
+    // The recorder's `developers` sequence stood at 12 when the test ran.
+    seed_next_id(&tx, "developers", 12).await;
+    let ar = CbProject::query()
+        .find(Id::new(projects::ACTIVE_RECORD), &tx)
+        .await
+        .unwrap();
+    check("L147", &take_log());
+    // `ar.developers_with_callbacks << alice`: the callbacks fire, `after_add` on the saved row.
+    let alice = CbDeveloper::new().name("alice");
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(alice, &tx)
+        .await
+        .unwrap();
+    check("L150", &take_log().last().cloned());
+    ar.assoc(CbProject::developers_with_callbacks)
+        .create(CbDeveloper::new().name("bob"), &tx)
+        .await
+        .unwrap();
+    check("L153", &take_log().last().cloned());
+    // `.build(name: "charlie")`: nothing is written, `after_add` sees a new record.
+    ar.assoc(CbProject::developers_with_callbacks)
+        .build_added(CbDeveloper::new().name("charlie"))
+        .unwrap();
+    check("L156", &take_log().last().cloned());
 }
 
 const PRECONFIGURED_FIXTURES: &[&str] = &[

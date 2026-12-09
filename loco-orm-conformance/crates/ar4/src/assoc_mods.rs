@@ -47,3 +47,7 @@ pub mod sr;
 /// Unit AG (D416): models whose hooks build children (`src/ar/assoc/bk.rs`).
 #[path = "../../../src/ar/assoc/bk.rs"]
 pub mod bk;
+
+/// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
+#[path = "../../../src/ar/assoc/cb.rs"]
+pub mod cb;

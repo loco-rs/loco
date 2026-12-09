@@ -571,6 +571,17 @@ where
         Built::new(with_scope_defaults::<R>(values))
     }
 
+    /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
+    /// (`post.comments.build`): the callbacks see the record as new, nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let built = self.build(new);
+        let mut values = built.values.clone();
+        super::scope_defaults::<R::Target>(&mut values);
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(built)
+    }
+
     /// Insert a child of this owner (`post.comments.create(..)`): the shape plus the key.
     /// Validations, callbacks and counter caches of the child run.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
@@ -2520,6 +2531,16 @@ where
 {
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key")
+    }
+
+    /// A create shape for the target (`project.developers.build`) with the collection's
+    /// `before_add` / `after_add` callbacks run on it as a new record; nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let mut values = new.__partial();
+        extend_missing(&mut values, related_query::<R>(&self.key()).scope_for_create().into_values());
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(Built::new(values))
     }
 
     /// Insert the target (`developer.projects.create(..)`) and the join row that links it.
