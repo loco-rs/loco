@@ -753,3 +753,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
 | pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
