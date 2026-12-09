@@ -1875,3 +1875,18 @@ async fn nested_attributes__test_extend_affects_nested_attributes() {
     let first_name = treasures.first().and_then(|t| t.name.clone());
     check("L1233", &first_name.as_deref());
 }
+
+#[tokio::test]
+async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .nested(Pirate::ship, ship(r#"{"name": "Ship 1"}"#))
+        .save(&tx)
+        .await
+        .unwrap();
+    let built = ship_of(&pirate, &tx).await.unwrap();
+    check("L146", &built.pirate_id.map(|id| id.get().to_owned()));
+}

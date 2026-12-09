@@ -35,6 +35,7 @@ pub(crate) enum Op {
     Sub,
     Mul,
     Div,
+    Mod,
     Like,
     NotLike,
     Is,
@@ -67,6 +68,7 @@ impl Op {
             Self::Sub => "-",
             Self::Mul => "*",
             Self::Div => "/",
+            Self::Mod => "%",
             Self::Like => "LIKE",
             Self::NotLike => "NOT LIKE",
             Self::Is => "IS",
@@ -84,7 +86,10 @@ impl Op {
     }
 
     fn arithmetic(self) -> bool {
-        matches!(self, Self::Add | Self::Sub | Self::Mul | Self::Div)
+        matches!(
+            self,
+            Self::Add | Self::Sub | Self::Mul | Self::Div | Self::Mod
+        )
     }
     fn shift(self) -> bool {
         matches!(self, Self::Shl | Self::Shr)
@@ -186,6 +191,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::Sub => Op::Sub,
         BinOp::Mul => Op::Mul,
         BinOp::Div => Op::Div,
+        BinOp::Mod => Op::Mod,
         BinOp::Concat => Op::Raw("||"),
         BinOp::BitAnd => Op::BitAnd,
         BinOp::BitOr => Op::BitOr,

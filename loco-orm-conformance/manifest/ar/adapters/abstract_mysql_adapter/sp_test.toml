@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_multi_results"
 class = "StoredProcedureTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__sp__test_multi_results_from_select_one"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_multi_results_from_select_one"
 class = "StoredProcedureTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__sp__test_multi_results_from_find_by_sql"
@@ -29,4 +29,4 @@ area = "adapters"
 ruby = "test_multi_results_from_find_by_sql"
 class = "StoredProcedureTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

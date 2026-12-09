@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encryption_key_returns_random_encryption_keys"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__envelope_encryption_key_provider__test_generate_random_encryption_key_generates_keys_of_32_bytes"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_generate_random_encryption_key_generates_keys_of_32_bytes"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__envelope_encryption_key_provider__test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__envelope_encryption_key_provider__test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_work_with_multiple_keys_when_config.store_key_references_is_false"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true"
@@ -56,4 +56,4 @@ area = "encryption"
 ruby = "test_work_with_multiple_keys_when_config.store_key_references_is_true"
 class = "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

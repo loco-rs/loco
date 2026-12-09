@@ -140,7 +140,7 @@ impl Callbacks for BeBeforeCommitTopic {
 
 /// `Company` with the virtual `attribute :metadata, :json` (base_test.rb:1599, D404). The virtual
 /// attribute is a `#[transient]` field: not a column, but listed by `Model::ATTRIBUTES`.
-#[model(table = "companies")]
+#[model(table = "companies", alias_attribute(new_name = "name"))]
 pub struct BeAttrCompany {
     pub id: Id<BeAttrCompany>,
     #[column(name = "type")]

@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `find_by_title_and_author_name` found for struct `Topic` in the current scope
+  --> tests/ui/relation_finder__test_find_by_two_attributes_but_passing_only_one.rs:14:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `find_by_title_and_author_name` not found for this struct
+...
+14 |     Topic::find_by_title_and_author_name(Topic::title.eq("The First Topic"), db).await
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `find_by_token_for` with a similar name
+   |
+14 -     Topic::find_by_title_and_author_name(Topic::title.eq("The First Topic"), db).await
+14 +     Topic::find_by_token_for(Topic::title.eq("The First Topic"), db).await
+   |

@@ -403,3 +403,12 @@ async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.eq("Aaron") & User::id.eq(Id::<User>::new(1))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}

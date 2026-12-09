@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/schema.rs b/loco-orm/src/migrate/schema.rs
+index c320a671d..d15f52019 100644
+--- a/loco-orm/src/migrate/schema.rs
++++ b/loco-orm/src/migrate/schema.rs
+@@ -3331,7 +3331,7 @@ impl Schema {
+         let mut b = ExclusionBuilder::new(table, "");
+         b.name(name);
+         self.exclusions.push(b);
+-        self.items.push(Item::Exclusion(at, false, true));
++        self.items.push(Item::Exclusion(at, true, true));
+     }
+ 
+     fn push_exclusion(

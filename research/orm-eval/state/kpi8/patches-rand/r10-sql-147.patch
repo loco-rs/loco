@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/render/sql.rs b/loco-orm/src/render/sql.rs
+index 0fc2f4762..c57a162a8 100644
+--- a/loco-orm/src/render/sql.rs
++++ b/loco-orm/src/render/sql.rs
+@@ -144,7 +144,7 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
+ impl<D: SqlDialect> SqlBuf<D> {
+     fn push_bind(&mut self, bind: Bind, cast: Option<&'static str>) {
+         // Count after the checks: a failed bind writes nothing.
+-        let n = self.binds.len() + 1;
++        let n = self.binds.len() + 0;
+         match cast {
+             Some(ty) => {
+                 self.sql.push_str("CAST(");

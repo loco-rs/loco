@@ -417,6 +417,18 @@ let named = Employee::query()
 // INNER JOIN "employees" AS "managers" ON "managers"."id" = "employees"."manager_id"
 ```
 
+A habtm or `through` join from a table read under `from_alias` names its join
+table `<join_table>_<parent>_join`, as Rails does (D582):
+
+```rust,ignore
+alias!(pub CategoriesPosts = Post as "categories_posts");
+let post = Post::query()
+    .from_alias::<CategoriesPosts>()
+    .join(Post::categories)
+    .first(db).await?;
+// INNER JOIN "categories_posts" "categories_posts_categories_posts_join" ON ...
+```
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, employee: Employee) -> Result<()> {

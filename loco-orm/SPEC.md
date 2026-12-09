@@ -368,6 +368,9 @@ pub struct ColumnInfo {
 `#[transient]` fields, each in declaration order (Rails `attribute_names`). `Model::COLUMNS` stays
 columns-only.
 
+`#[model(alias_attribute(new_name = "column"))]` records a second spelling in `Model::ALIASES: &[(alias, column)]`;
+`Model::has_attribute(name)` is true for an attribute or an alias (Rails `has_attribute?`, D700).
+
 ## 3. Conditions and expressions
 
 ### 3.1 Expressions
@@ -2236,6 +2239,9 @@ A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the sam
 under a name the caller chose. The name is a `&'static str` that is a plain identifier
 (letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
 is `Error::Configuration` before any SQL, because the name is written unquoted.
+`Savepoint::savepoint_name()` (D621) reports the Rails name of a block savepoint, `active_record_<depth>` from 1, or the name a `savepoint("..")` was given; the SQL sent keeps its own identifier.
+`Transaction::state()` / `Transaction::handle()` (D622): `TransactionState` is `Open`, `Committed` or `RolledBack`; the `TransactionHandle` is a cheap clone that keeps reading the end state after `commit` / `rollback` consumed the transaction. A failed commit reads `RolledBack`.
+
 `rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
 the block can write again and still `release`; the `after_commit` callbacks of the undone
 writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes
@@ -2327,7 +2333,10 @@ PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Uns
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
-(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
+is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
+statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
+outcome is unknown; `StatementTimeout { by: Client }` is not used, because a silent peer is a lost connection, not a slow
+statement) and discards the connection. `Query::timeout` (per-query override) is not built (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 

@@ -69,3 +69,7 @@ pub mod py;
 /// Unit EA (D525-D529): aliased eager loads and association grouping (`src/ar/assoc/ea.rs`).
 #[path = "../../../src/ar/assoc/ea.rs"]
 pub mod ea;
+
+/// Unit CB (D128): `Sink` habtm `Source` with a `belongs_to :kitchen` (`src/ar/assoc/hs.rs`).
+#[path = "../../../src/ar/assoc/hs.rs"]
+pub mod hs;

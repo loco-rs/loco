@@ -1031,6 +1031,17 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
                     }
                     _ => None,
                 })
+                // Postgres (and Rails on it) spell the alias without `AS`: `"t" "a"`.
+                .or_else(|| {
+                    toks.windows(3).find_map(|w| match w {
+                        [Tok::Word(f), Tok::Ident(t), Tok::Ident(alias)]
+                            if f == "FROM" && alias == table =>
+                        {
+                            Some(t)
+                        }
+                        _ => None,
+                    })
+                })
                 .unwrap_or(table);
             column_list(&mut out, table, source, schema)?;
         } else {

@@ -80,8 +80,8 @@ mod relation__order;
 mod relation__predicate_builder {}
 /// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
 mod relation__select;
-/// `relation/structural_compatibility_test.rb`: 4 manifest rows, 0 `port`.
-mod relation__structural_compatibility {}
+/// `relation/structural_compatibility_test.rb`: 4 manifest rows, 4 `port`.
+mod relation__structural_compatibility;
 /// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
 mod relation__update_all;
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
@@ -98,12 +98,14 @@ mod relation__with;
 mod relations;
 mod relations_cw;
 mod relations_q3;
+mod relations_r03;
 mod relations_r12;
 mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;
 mod relations_r5;
 mod relations_rt;
+mod relations_sx;
 mod relations_y1;
 mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.

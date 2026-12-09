@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlCompositeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-composite)"
 
 [[test]]
 id = "adapters__postgresql__composite__test_composite_mapping"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_composite_mapping"
 class = "PostgresqlCompositeTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-composite)"
 
 [[test]]
 id = "adapters__postgresql__composite__test_column_2"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlCompositeWithCustomOIDTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-composite)"
 
 [[test]]
 id = "adapters__postgresql__composite__test_composite_mapping_2"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_composite_mapping"
 class = "PostgresqlCompositeWithCustomOIDTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-composite)"

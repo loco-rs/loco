@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_table_options_with_ENGINE"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_table_options_with_row_format"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_table_options_with_ROW_FORMAT"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_table_options_with_charset"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_table_options_with_CHARSET"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_table_options_with_collate"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_table_options_with_COLLATE"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_charset_and_collation_options"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_charset_and_collation_options"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_charset_and_partitioned_table_options"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_charset_and_partitioned_table_options"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_schema_dump_works_with_no_table_options_sql_mode"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_schema_dump_works_with_NO_TABLE_OPTIONS_sql_mode"
 class = "TableOptionsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_new_migrations_do_not_contain_default_engine_innodb_option"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_new_migrations_do_not_contain_default_ENGINE=InnoDB_option"
 class = "DefaultEngineOptionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__table_options__test_legacy_migrations_contain_default_engine_innodb_option"
@@ -83,4 +83,4 @@ area = "adapters"
 ruby = "test_legacy_migrations_contain_default_ENGINE=InnoDB_option"
 class = "DefaultEngineOptionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

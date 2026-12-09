@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_empty_session"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_writing_the_session_timestamps"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_writing_the_session_timestamps"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_writing_session_time_changes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_writing_session_time_changes"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_read_from_replicas"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_read_from_replicas"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_can_write_while_reading_from_replicas_if_explicit"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_can_write_while_reading_from_replicas_if_explicit"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_read_from_primary"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_read_from_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_write_to_primary"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_write_to_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_write_to_primary_and_update_custom_context"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_write_to_primary_and_update_custom_context"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_write_to_primary_with_exception"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_write_to_primary_with_exception"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_read_from_primary_with_options"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_read_from_primary_with_options"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_preventing_writes_turns_off_for_primary_write"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_preventing_writes_turns_off_for_primary_write"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_preventing_writes_works_in_a_threaded_environment"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_preventing_writes_works_in_a_threaded_environment"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_read_from_replica_with_no_delay"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_read_from_replica_with_no_delay"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_writing_role_with_post_request"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_the_middleware_chooses_writing_role_with_POST_request"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_reading_role_with_get_request"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_the_middleware_chooses_reading_role_with_GET_request"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_reading_role_with_post_request_if_resolver_tells_it_to"
@@ -146,4 +146,4 @@ area = "adapters"
 ruby = "test_the_middleware_chooses_reading_role_with_POST_request_if_resolver_tells_it_to"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

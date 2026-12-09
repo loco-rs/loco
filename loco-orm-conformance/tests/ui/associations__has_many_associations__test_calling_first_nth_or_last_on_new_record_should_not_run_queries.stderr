@@ -1,8 +1,0 @@
-error[E0599]: no method named `clients` found for struct `NewFirm<State>` in the current scope
-  --> tests/ui/associations__has_many_associations__test_calling_first_nth_or_last_on_new_record_should_not_run_queries.rs:18:25
-   |
-11 | #[model(table = "firms")]
-   | ------------------------- method `clients` not found for this struct
-...
-18 |     let _ = Firm::new().clients().first();
-   |                         ^^^^^^^ method not found in `NewFirm<()>`
