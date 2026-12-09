@@ -1,6 +1,6 @@
 {
  "verify": 104,
- "asof": "2026-12-09 16:20 UTC · last green full verify v104 (v105 failed on a stack overflow, fixed in 5b6b3542a); v106 running on a15990eb9 (batch 120); batch 121 merged, build check running",
+ "asof": "2026-12-09 19:05 UTC · batches 123–127 pushed (93411124b); v107 on 271651515 red at V3: fmt + 6 seeded snapshots (fixed in batch 126), 4 instance-dependent preload tests (IN fixing). v108 running on 93411124b. Phase: D575 n/a re-triage — units port every n/a row that has a typed form.",
  "hist": [
   [
    16,
@@ -421,78 +421,73 @@
  "units": [
   [
    "AR",
-   "Arel deferred features",
-   "is-distinct-from + bitwise in batch 121; grouping-sets built, V4 pending; xor next"
+   "R12 arel/relation",
+   "7+1 rows ported (D569); select_manager joins, to_sql next"
   ],
   [
    "SR",
-   "Serialization, Arel joins",
-   "cte-materialized (D523) in batch 121; full-join (D524) verifying"
+   "R03 outside associations a–m",
+   "re-triage running"
   ],
   [
    "SX",
-   "Default-scope includes, Arel windows",
-   "default-scope-includes (D537) in batch 121; named-window (20 rows) building"
+   "R03 n–z",
+   "2 ported (unsafe_raw_sql); sanitize_sql_* family next"
   ],
   [
    "CW",
-   "create_with, built records, Arel",
-   "D560 in batch 121; date-extract (D561), lateral (D562) building"
+   "R12 querying/calculations",
+   "5 ported (from_alias, unscope); closing habtm from_alias rename + correlated count gaps"
   ],
   [
    "CB",
-   "Callbacks, attribute types",
-   "regexp-match building; cache-key, partial-select next"
+   "fixture-model ports",
+   "habtm with_belongs_to ported; V4 pending"
   ],
   [
    "PY",
-   "Polymorphic, custom types",
-   "polymorphic (D530) in batch 121; invalid-for-database reassign (D531) building"
+   "R09 s–z, R04 n–z, R10",
+   "2 transactions rows ported; R10 schema reflection next"
   ],
   [
    "EA",
-   "Eager alias, group-by",
-   "eager-load-alias-column + group-by-association in batch 121; eager-load-self-join building"
+   "R17/R16 a–m done",
+   "2 has_many updated_at ported; deferred-FK after_rollback next"
   ],
   [
    "AG",
-   "Association writes",
-   "morph-nested-preload building; c8629cb92 awaits V4; merge-through-scope, merge-through-proc-scope next"
+   "R09 n–r",
+   "rebasing on base, conflicts in 9 files"
   ],
   [
    "AH",
-   "Association reads",
-   "association-scope(-includes): re-merging base after conflict, then re-verify"
+   "R03 associations",
+   "eager explicit-join + 3 habtm/eager ported; inner/left join rows next"
   ],
   [
    "QR",
-   "Relation and query",
-   "preload-grouped-levels, instrumentation: tests running"
+   "R02 + calc regression",
+   "4 R02 ported; fixing 12 PG calculations failures"
   ],
   [
    "HP",
-   "Inverse-of, through annotation",
-   "through-annotation-sql building"
-  ],
-  [
-   "MG",
-   "Query merge, select",
-   "relation-table-alias building"
+   "R01 lazy load",
+   "5 of 50 ported, 45 stay n/a"
   ],
   [
    "IN",
-   "Instrumentation",
-   "association-target-memory: tests running"
+   "R09 associations + preload regression",
+   "fixing 4 base preload failures"
+  ],
+  [
+   "MG",
+   "R09 a–m",
+   "7 firm rows porting"
   ],
   [
    "BE",
-   "Base, STI, enum, callbacks",
-   "nested-error-objects building; inverse-of next"
-  ],
-  [
-   "Earlier units: MI KQ MS EP HY NQ SC VI AW AT BM TG",
-   "Waves 0–1: STI, keys, selects, eager loads, scopes, attributes, writes, n/a triage",
-   "Done (v80–v84)"
+   "R14/R19/R07 + R09 sample",
+   "10 ported; dup/clone/hash typed rows next"
   ]
  ],
  "kpis": [
@@ -503,7 +498,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4821/4999 (96.4%); postgres 4988/5162 (96.6%)",
+   "sqlite 4955/5065 (97.8%, v107); postgres 4988/5162 (96.6%, v104)",
    "not met"
   ],
   [
