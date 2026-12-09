@@ -1875,3 +1875,4 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
 | D747 | MG | Correction to D746: base already maps SQLite 1811 plus the foreign key message to `ForeignKeyViolation` in `by_code` (SX), so MG removed its duplicate `translate_for` arm. D744 and D745 stand | decision |
+| D748 | MG | KPI 9 measured AFTER: a fresh guide-only agent wrote 20 new tasks (different, harder set than D744): 14/20 compile first try (70%), 20/20 pass after one repair (100%). Open causes, not fixed here: validations return shapes (basics 18.1: `ValidationErrors::on` is an iterator, `validate_with` returns `Error`), `#[morph_to]` placement (associations 4.1), `raw::query().bind(&str)` and no `order_by` after `group_by` | decision |
