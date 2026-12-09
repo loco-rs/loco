@@ -128,6 +128,7 @@ pub struct ConnectOptions {
     statement_timeout: Option<Option<Duration>>,
     default_isolation: Option<Isolation>,
     test_before_acquire: bool,
+    keepalive_interval: Option<Duration>,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
@@ -160,6 +161,7 @@ impl ConnectOptions {
             statement_timeout: None,
             default_isolation: None,
             test_before_acquire: false,
+            keepalive_interval: None,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -291,6 +293,15 @@ impl ConnectOptions {
     #[must_use]
     pub const fn test_before_acquire(mut self, on: bool) -> Self {
         self.test_before_acquire = on;
+        self
+    }
+
+    /// Ping every idle connection each `every` and close the dead ones, on a task that ends
+    /// with the pool (Rails `keepalive` with `reaping_frequency`). A connection a firewall
+    /// dropped is replaced before a statement meets it. `None` (default): no timer.
+    #[must_use]
+    pub const fn keepalive_interval(mut self, every: Option<Duration>) -> Self {
+        self.keepalive_interval = every;
         self
     }
 
@@ -914,6 +925,8 @@ struct DbInner {
     shared_cache: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
+    /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
+    waiting: std::sync::atomic::AtomicUsize,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -946,6 +959,22 @@ pub struct Db {
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
+/// One caller counted as waiting for a connection while it lives.
+struct Waiting<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl<'a> Waiting<'a> {
+    fn enter(counter: &'a std::sync::atomic::AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Self(counter)
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 /// Pool counters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolStatus {
@@ -953,6 +982,9 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+    /// Callers blocked in `Db::acquire` or a transaction's `BEGIN`, waiting for a free
+    /// connection (Rails `stat[:waiting]`). A plain autocommit statement is not counted.
+    pub waiting: usize,
 }
 
 impl PoolStatus {
@@ -1158,6 +1190,17 @@ impl Db {
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
+        if let Some(every) = options.keepalive_interval {
+            let pool = pool.share();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(every);
+                tick.tick().await;
+                while !pool.is_closed() {
+                    tick.tick().await;
+                    pool.ping_idle().await;
+                }
+            });
+        }
         let replica = match options.replica_url {
             Some(url) => {
                 if driver::dialect_of(&url)? != dialect {
@@ -1189,6 +1232,7 @@ impl Db {
                 concurrent,
                 shared_cache: options.shared_cache,
                 min_connections: config.min_connections,
+                waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1358,7 +1402,10 @@ impl Db {
 
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
-        let conn = self.inner.pool.acquire().await?;
+        let conn = {
+            let _wait = Waiting::enter(&self.inner.waiting);
+            self.inner.pool.acquire().await?
+        };
         Ok(Connection {
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
@@ -1447,7 +1494,10 @@ impl Db {
             lazy,
             inner.shared_cache,
         )?;
-        let tx = inner.pool.begin_pending().await?;
+        let tx = {
+            let _wait = Waiting::enter(&inner.waiting);
+            inner.pool.begin_pending().await?
+        };
         let eager = !plan.lazy;
         let tx = Transaction {
             core: TxCore {
@@ -1626,7 +1676,11 @@ impl Db {
     #[must_use]
     pub fn pool_status(&self) -> PoolStatus {
         let (size, idle) = self.inner.pool.status();
-        PoolStatus { size, idle }
+        PoolStatus {
+            size,
+            idle,
+            waiting: self.inner.waiting.load(Ordering::Relaxed),
+        }
     }
 
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails

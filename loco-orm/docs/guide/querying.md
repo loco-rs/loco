@@ -7882,3 +7882,22 @@ item.change()
     .await?;
 # Ok(()) }
 ```
+
+## 223. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)
+
+`db.pool_status()` reports `size`, `idle`, `busy()` and `waiting`: the callers blocked in
+`Db::acquire` or a transaction's `BEGIN` for a free connection (Rails `pool.stat`; an autocommit
+statement queued behind a saturated pool is not counted). `db.flush_idle(keep).await` closes idle
+connections down to `keep` open ones and `db.prepopulate().await?` opens connections up to
+`min_connections`. `PoolSettings` maps `max_age`, `idle_timeout`, `checkout_timeout` and
+`min_connections`; a `keepalive` also starts a timer (`ConnectOptions::keepalive_interval`) that pings
+every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
+`pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url)
+    .keepalive_interval(Some(Duration::from_secs(20)))).await?;
+let queued = db.pool_status().waiting;
+db.flush_idle(1).await; // keep one
+```
+
