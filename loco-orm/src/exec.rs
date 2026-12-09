@@ -134,6 +134,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
+    strict_strings: bool,
     read_only: bool,
     shared_cache: bool,
     statement_cache_capacity: usize,
@@ -165,6 +166,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             session_variables: Vec::new(),
+            strict_strings: false,
             read_only: false,
             shared_cache: false,
             statement_cache_capacity: 100,
@@ -351,6 +353,17 @@ impl ConnectOptions {
     #[must_use]
     pub const fn shared_cache(mut self, on: bool) -> Self {
         self.shared_cache = on;
+        self
+    }
+
+    /// SQLite strict strings (Rails `strict: true`, D668): a double-quoted token that names no
+    /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
+    /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
+    /// PostgreSQL, which never reads a double-quoted token as a string. Set through
+    /// `sqlite3_db_config` in the `loco-orm-sqlite-ffi` crate.
+    #[must_use]
+    pub const fn strict_strings(mut self, on: bool) -> Self {
+        self.strict_strings = on;
         self
     }
 
@@ -1137,6 +1150,7 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             session_variables: options.session_variables,
+            strict_strings: options.strict_strings,
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,

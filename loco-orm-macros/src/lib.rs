@@ -1774,6 +1774,7 @@ struct Rule {
 impl FieldInfo {
     const fn required(&self) -> bool {
         !self.nullable
+            && !self.generated
             && !self.has_default
             && !self.managed
             && !self.key

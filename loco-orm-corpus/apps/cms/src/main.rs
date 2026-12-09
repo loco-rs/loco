@@ -35,7 +35,20 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            let scale = std::env::var("CORPUS_SCALE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let shapes: Vec<String> = std::env::var("CORPUS_SHAPES")
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect();
+            r#gen::seed_with(&url, 1, scale, &shapes)
+                .await
+                .expect("seed");
         }
         "run" => {
             let db = loco_orm::prelude::Db::connect_with(
@@ -48,7 +61,26 @@ async fn main() {
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                    use futures::FutureExt;
+                    // A step whose anchor row is missing (S.rows.empty) ends in a NotFound
+                    // unwrap; report it as the typed not-found value Ruby prints for
+                    // RecordNotFound. Any other panic is a real failure.
+                    let value = match std::panic::AssertUnwindSafe(f(&db)).catch_unwind().await {
+                        Ok(v) => v,
+                        Err(p) => {
+                            let msg = p
+                                .downcast_ref::<String>()
+                                .cloned()
+                                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                                .unwrap_or_default();
+                            if msg.contains("NotFound") {
+                                serde_json::json!({"error": "not_found"})
+                            } else {
+                                std::panic::resume_unwind(p)
+                            }
+                        }
+                    };
+                    println!("{}", serde_json::json!({"step": id, "value": value}));
                 }
             }
         }

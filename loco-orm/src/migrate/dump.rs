@@ -75,6 +75,8 @@ enum DumpType {
     /// A PostgreSQL enum type.
     Enum(String),
     Array(Box<DumpType>),
+    /// A PostgreSQL value type with its own DSL column (`point`, `inet`, ranges; D792).
+    Pg(&'static str),
     /// A type the migration DSL has no name for; it is dumped as a comment.
     Other(String),
 }
@@ -104,6 +106,7 @@ struct DumpColumn {
     pub collation: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 /// What to leave out of, or strip from, a dump.
@@ -311,9 +314,11 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     if let Some(inner) = text.strip_suffix("[]") {
         // An array of a type the DSL has no element for stays the type it is.
         return match pg_type(inner, enums) {
-            DumpType::Char(_) | DumpType::Enum(_) | DumpType::Other(_) | DumpType::Array(_) => {
-                DumpType::Other(text.to_owned())
-            }
+            DumpType::Char(_)
+            | DumpType::Enum(_)
+            | DumpType::Pg(_)
+            | DumpType::Other(_)
+            | DumpType::Array(_) => DumpType::Other(text.to_owned()),
             element => DumpType::Array(Box::new(element)),
         };
     }
@@ -341,6 +346,25 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "date" => DumpType::Date,
         "uuid" => DumpType::Uuid,
         "json" | "jsonb" => DumpType::Json,
+        "point" => DumpType::Pg("point"),
+        "line" => DumpType::Pg("line"),
+        "lseg" => DumpType::Pg("lseg"),
+        "box" => DumpType::Pg("box_"),
+        "path" => DumpType::Pg("path"),
+        "polygon" => DumpType::Pg("polygon"),
+        "circle" => DumpType::Pg("circle"),
+        "money" => DumpType::Pg("money"),
+        "interval" if params(text).is_none() => DumpType::Pg("interval"),
+        "inet" => DumpType::Pg("inet"),
+        "cidr" => DumpType::Pg("cidr"),
+        "macaddr" => DumpType::Pg("macaddr"),
+        "int4range" => DumpType::Pg("int4range"),
+        "int8range" => DumpType::Pg("int8range"),
+        "numrange" => DumpType::Pg("numrange"),
+        "daterange" => DumpType::Pg("daterange"),
+        "tsrange" => DumpType::Pg("tsrange"),
+        "tstzrange" => DumpType::Pg("tstzrange"),
+        "hstore" => DumpType::Pg("hstore"),
         t if t.starts_with("timestamp") => {
             let frac = Frac::of(digits);
             if zone {
@@ -498,8 +522,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         && c.default_sql
             .as_deref()
             .is_some_and(|d| d.starts_with("nextval("));
-    // SQLite does not report a generated column's expression; it is dumped as a plain one.
-    let generated = if pg { c.generated.clone() } else { None };
+    let generated = c.generated.clone();
     let default = if c.generated.is_some() || serial {
         None
     } else {
@@ -519,6 +542,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         comment: c.comment.clone(),
         collation: c.collation.clone(),
         generated,
+        generated_virtual: c.generated_virtual,
         default,
         ty,
     }
@@ -602,6 +626,7 @@ impl DumpColumn {
             }
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
+            DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
                 let element = match &**inner {
@@ -650,7 +675,12 @@ impl DumpColumn {
             None => {}
         }
         if let Some(g) = &self.generated {
-            let _ = write!(call, ".generated({})", rust_str(g));
+            let method = if self.generated_virtual {
+                "virtual_as"
+            } else {
+                "generated"
+            };
+            let _ = write!(call, ".{method}({})", rust_str(g));
         }
         if let Some(name) = &self.collation {
             let collation = match name.as_str() {
