@@ -904,6 +904,10 @@ struct RelationDecl {
     /// `scope_with = |q, owner| ..`: a scope that reads the owner, `fn(Query<Target>, &Source)
     /// -> Query<Target>` (Rails `->(owner) { .. }`, K1). Applied by `record.related(..)` only.
     scope_with: Option<Expr>,
+    /// `scope_on = |q: Query<Link>| ..` on a `through` relation: a scope on the intermediate link
+    /// that reaches `Link` (Rails `where(posts: { .. })` in the through relation's own scope).
+    /// A `Link` that no hop of the relation reaches panics the first time the relation is read.
+    scope_on: Option<Expr>,
     /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
     join_table: Option<syn::LitStr>,
     /// `foreign_key = ".."`: the join table's column for this model (habtm).
@@ -1019,6 +1023,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         counter_inactive: false,
         scope: None,
         scope_with: None,
+        scope_on: None,
         join_table: None,
         habtm_self: None,
         habtm_other: None,
@@ -1156,6 +1161,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             },
             "scope" => decl.scope = Some(value),
             "scope_with" => decl.scope_with = Some(value),
+            "scope_on" => decl.scope_on = Some(value),
             "through" if has => decl.through = Some(option_ident(&key, value)?),
             "source" if has => decl.source = Some(option_ident(&key, value)?),
             "source_type" if has => match value {
@@ -5359,6 +5365,16 @@ impl<'a> Generator<'a> {
                     {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
                         #p::scope_last::<#target, _>(&mut __hops, #scope);
+                        __hops
+                    }
+                },
+                None => hops,
+            };
+            let hops = match &relation.scope_on {
+                Some(scope) => quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::scope_link(&mut __hops, #scope);
                         __hops
                     }
                 },
