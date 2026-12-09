@@ -71,44 +71,6 @@ impl Clock for FixedClock {
     }
 }
 
-/// The value of a PostgreSQL session variable named in [`ConnectOptions::session_variable`]
-/// (Rails: `true`, `false`, a string or number, `:default`, `nil`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SessionVariable {
-    /// `on`.
-    On,
-    /// `off`.
-    Off,
-    /// Any other setting, e.g. `America/New_York` or `100`.
-    Value(String),
-    /// `SET name TO DEFAULT`: the server's own, so nothing is sent at connect.
-    Default,
-    /// Not set at all (Rails `nil`).
-    Unset,
-}
-
-impl SessionVariable {
-    fn resolve(&self, name: &str) -> Result<Option<(String, String)>> {
-        let word = |s: &str| {
-            !s.is_empty()
-                && s.chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
-        };
-        if !word(name) {
-            return Err(Error::Configuration(format!(
-                "session variable name {name:?} is not a plain word"
-            )));
-        }
-        let value = match self {
-            Self::On => "on".to_owned(),
-            Self::Off => "off".to_owned(),
-            Self::Value(v) => v.clone(),
-            Self::Default | Self::Unset => return Ok(None),
-        };
-        Ok(Some((name.to_owned(), value)))
-    }
-}
-
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -125,7 +87,6 @@ pub struct ConnectOptions {
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
-    variables: Vec<(String, SessionVariable)>,
     read_only: bool,
     shared_cache: bool,
     statement_cache_capacity: usize,
@@ -156,7 +117,6 @@ impl ConnectOptions {
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
-            variables: Vec::new(),
             read_only: false,
             shared_cache: false,
             statement_cache_capacity: 100,
@@ -193,9 +153,7 @@ impl ConnectOptions {
                 }
             }
             Dialect::Sqlite => {
-                if !self.variables.is_empty() {
-                    Some("session_variable")
-                } else if self.client_timeout.is_some() {
+                if self.client_timeout.is_some() {
                     Some("client_timeout")
                 } else if self.copy_threshold.is_some() {
                     Some("copy_threshold")
@@ -311,15 +269,6 @@ impl ConnectOptions {
     #[must_use]
     pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.pragmas.push((name.into(), value.into()));
-        self
-    }
-
-    /// A PostgreSQL session variable set on every connection when it opens (Rails
-    /// `variables:` in `database.yml`). `timezone` overrides the default `UTC`.
-    /// `Error::Unsupported` on SQLite.
-    #[must_use]
-    pub fn session_variable(mut self, name: impl Into<String>, value: SessionVariable) -> Self {
-        self.variables.push((name.into(), value));
         self
     }
 
@@ -1105,11 +1054,6 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
-        let variables = options
-            .variables
-            .iter()
-            .filter_map(|(name, value)| value.resolve(name).transpose())
-            .collect::<Result<Vec<_>>>()?;
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -1128,7 +1072,6 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
-            variables,
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
@@ -1782,44 +1725,6 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Try to take the session-level advisory lock `key` without waiting; `false` when
-    /// another session holds it (Rails `get_advisory_lock`). PostgreSQL only. The lock
-    /// belongs to this connection, so it is released by [`Self::release_advisory_lock`]
-    /// or when the connection closes.
-    pub async fn advisory_lock(&self, key: i64) -> Result<bool> {
-        self.advisory("pg_try_advisory_lock", key).await
-    }
-
-    /// Release a session-level advisory lock taken on this connection; `false` when this
-    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
-    pub async fn release_advisory_lock(&self, key: i64) -> Result<bool> {
-        self.advisory("pg_advisory_unlock", key).await
-    }
-
-    async fn advisory(&self, function: &'static str, key: i64) -> Result<bool> {
-        if self.dialect != Dialect::Postgres {
-            return Err(Error::Unsupported {
-                feature: "advisory_lock",
-                dialect: self.dialect,
-            });
-        }
-        let rows = self
-            .__fetch(Statement {
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: true,
-                label: None,
-                sql: crate::ast::SqlText::from(format!("SELECT {function}($1)")),
-                binds: vec![crate::types::Bind::I64(key)],
-            })
-            .await?;
-        match rows.first() {
-            Some(row) => Ok(row.get_bool(0)?.unwrap_or(false)),
-            None => Err(Error::Configuration(format!("{function} returned no row"))),
-        }
-    }
-
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
