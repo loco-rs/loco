@@ -5,11 +5,28 @@ require "json"
 require "time"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
+ActiveRecord.default_timezone = :utc
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require "bigdecimal"
+
+# SQLite timestamps are text; the corpus stores the fixed 6-digit form (CONVENTIONS section 13.3),
+# and AR omits ".000000" when usec = 0.
+module ActiveRecord::ConnectionAdapters::Quoting
+  def quoted_date(value)
+    value = value.getutc if value.acts_like?(:time) && !value.utc?
+    result = value.to_fs(:db)
+    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+  end
+end
 
 R_START = Time.utc(2024, 12, 1)
 NOW = Time.utc(2025, 1, 1, 0, 30, 0)
+# Every timestamp a step writes is NOW (CONVENTIONS section 2).
+class << Time
+  def now(**) = NOW.dup
+end
 
 class Property < ActiveRecord::Base; end
 class Visitor < ActiveRecord::Base; end
@@ -18,7 +35,7 @@ class Goal < ActiveRecord::Base; end
 class GoalConversion < ActiveRecord::Base; end
 class DailyRollup < ActiveRecord::Base
   self.table_name = "daily_rollups"
-  self.primary_key = nil
+  self.primary_key = %w[property_id day metric dimension]
 end
 
 def ts(t)
@@ -358,6 +375,102 @@ end
 STEPS["A06"] = lambda do
   rows = Event.where(property_id: 1, is_bot: false, name: "pageview", occurred_at: Time.utc(2024, 12, 16)...Time.utc(2025, 1, 6)).pluck(:occurred_at)
   rows.group_by { |t| t.utc.strftime("%G-W%V") }.sort.map { |w, ts_| { week: w, pageviews: ts_.size } }
+end
+
+# ---- writes -----------------------------------------------------------------------------------
+
+def anon(k) = format("00000000-0000-4000-8000-%012d", k)
+
+def with_retry
+  tries = 0
+  begin
+    yield
+  rescue ActiveRecord::Deadlocked, ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+    tries += 1
+    retry if tries <= 3
+    raise
+  end
+end
+
+# n threads released together by a start latch; each result is the block's value (or raises).
+def concurrently(n)
+  latch = Queue.new
+  threads = (0...n).map do |k|
+    Thread.new do
+      latch.pop
+      ActiveRecord::Base.connection_pool.with_connection { with_retry { yield k } }
+    end
+  end
+  n.times { latch << true }
+  threads.map(&:value)
+end
+
+# Rebuild property 1's rollups of one UTC day (A33, A48, A49): delete, then insert the metrics from events.
+def rebuild_day(day)
+  deleted = DailyRollup.where(property_id: 1, day: day).delete_all
+  base = Event.where(property_id: 1, is_bot: false, occurred_on: day)
+  rows = []
+  add = ->(metric, dim, value) { rows << { property_id: 1, day: day, metric: metric, dimension: dim, value: value, updated_at: NOW } }
+  pv = base.where(name: "pageview")
+  n = pv.count
+  add.("pageviews", "", n) if n > 0
+  pv.group(:path).count.each { |path, c| add.("pageviews", "path:#{path}", c) }
+  rev = base.where.not(revenue: nil).pluck(:path, :revenue)
+  unless rev.empty?
+    scaled = ->(d) { (d * 10_000).round(0, half: :up).to_i }
+    add.("revenue", "", scaled.(rev.sum(BigDecimal("0")) { |_, r| r }))
+    rev.group_by(&:first).each { |path, rs| add.("revenue", "path:#{path}", scaled.(rs.sum(BigDecimal("0")) { |_, r| r })) }
+  end
+  vs = base.distinct.count(:visit_id)
+  add.("visits", "", vs) if vs > 0
+  vr = base.distinct.count(:visitor_id)
+  add.("visitors", "", vr) if vr > 0
+  DailyRollup.insert_all!(rows) unless rows.empty?
+  [deleted, rows.size]
+end
+
+def bump(day, metric, dim, by)
+  # The composite key has no index AR can name for `unique_by`, so the upsert is written out.
+  DailyRollup.connection.execute(DailyRollup.sanitize_sql([
+    "INSERT INTO daily_rollups (property_id, day, metric, dimension, value, updated_at) VALUES (1, ?, ?, ?, ?, ?) " \
+    "ON CONFLICT (property_id, day, metric, dimension) DO UPDATE SET value = daily_rollups.value + excluded.value, updated_at = excluded.updated_at",
+    day, metric, dim, by, NOW
+  ]))
+end
+
+def rollup_value(day, metric, dim)
+  DailyRollup.where(property_id: 1, day: day, metric: metric, dimension: dim).pick(:value)
+end
+
+# A32 analytics.32 visitor_upsert.
+STEPS["A32"] = lambda do
+  ids = (1..20).map { |k| anon(k) }
+  existing = Visitor.where(property_id: 1, anonymous_id: ids).count
+  rows = ids.map do |a|
+    { property_id: 1, anonymous_id: a, first_seen_at: NOW, last_seen_at: NOW, device: "unknown", visits_count: 0,
+      created_at: NOW, updated_at: NOW }
+  end
+  Visitor.upsert_all(rows, unique_by: %i[property_id anonymous_id], record_timestamps: false,
+                           on_duplicate: Arel.sql("last_seen_at = max(visitors.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at"))
+  { inserted: 20 - existing, updated: existing }
+end
+
+# A33 analytics.33 rollup_rebuild_day.
+STEPS["A33"] = lambda do
+  d, i = ActiveRecord::Base.transaction { rebuild_day("2024-12-31") }
+  { deleted: d, inserted: i }
+end
+
+# A34 analytics.34 rollup_incremental_upsert.
+STEPS["A34"] = lambda do
+  bump("2024-12-31", "pageviews", "", 5)
+  { value: rollup_value("2024-12-31", "pageviews", "") }
+end
+
+# A35 analytics.35 concurrent_rollup_upsert.
+STEPS["A35"] = lambda do
+  concurrently(8) { |_| bump("2025-01-01", "pageviews", "path:/new", 1) }
+  { value: rollup_value("2025-01-01", "pageviews", "path:/new") }
 end
 
 STEPS.each do |id, f|
