@@ -6,7 +6,7 @@
 
   <h3>
   <!-- <snip id="description" inject_from="yaml"> -->
-🚂 Loco là Rust trên Rails.
+🚂 Loco là Rust on Rails.
 <!--</snip> -->
   </h3>
 
@@ -21,34 +21,35 @@
 
 
 ## Loco là gì?
-`Loco` được lấy cảm hứng mạnh mẽ từ Rails. Nếu bạn biết Rails và Rust, bạn sẽ cảm thấy quen thuộc. Nếu bạn chỉ biết Rails và mới làm quen với Rust, bạn sẽ thấy Loco rất thú vị. Chúng tôi không giả định rằng bạn phải biết Rails.
 
-Để tìm hiểu sâu hơn về cách Loco hoạt động, bao gồm hướng dẫn chi tiết, ví dụ và tài liệu tham khảo API, hãy xem [trang tài liệu](https://loco.rs) của chúng tôi.
+`Loco` lấy cảm hứng mạnh mẽ từ Rails. Nếu bạn đã biết cả Rails và Rust, bạn sẽ thấy quen thuộc ngay. Nếu bạn chỉ biết Rails và mới làm quen với Rust, bạn sẽ thấy Loco rất dễ tiếp cận. Bạn không cần phải biết Rails trước để dùng Loco.
 
+Để tìm hiểu sâu hơn về cách Loco hoạt động, bao gồm hướng dẫn chi tiết, ví dụ và API reference, hãy xem [trang tài liệu](https://loco.rs) của chúng tôi.
 
-## Tính năng của Loco:
+## Tính năng của Loco
 
-* `Ưu tiên Quy ước hơn Cấu hình:` Tương tự như Ruby on Rails, Loco nhấn mạnh sự đơn giản và năng suất bằng cách giảm thiểu nhu cầu code boilerplate. Framework sử dụng các giá trị mặc định hợp lý, cho phép các developer tập trung vào việc viết logic nghiệp vụ thay vì dành thời gian cho cấu hình.
+* `Convention over Configuration:` Tương tự Ruby on Rails, Loco hướng đến sự đơn giản và năng suất bằng cách giảm thiểu boilerplate code. Framework dùng các giá trị mặc định hợp lý, giúp developer tập trung vào business logic thay vì mất thời gian cho phần cấu hình.
 
-* `Phát triển Nhanh chóng:` Nhắm đến năng suất cao cho developer, thiết kế của Loco tập trung vào việc giảm code boilerplate và cung cấp các API trực quan, cho phép developer lặp lại nhanh chóng và xây dựng prototype với nỗ lực tối thiểu.
+* `Rapid Development:` Hướng đến năng suất cao cho developer, thiết kế của Loco tập trung vào việc giảm boilerplate code và cung cấp các API trực quan, giúp developer lặp nhanh, xây dựng prototype với ít công sức nhất.
 
-* `Tích hợp ORM:` Mô hình hóa nghiệp vụ của bạn với các entity mạnh mẽ, loại bỏ nhu cầu viết SQL. Định nghĩa quan hệ, validation và logic tùy chỉnh trực tiếp trên các entity của bạn để tăng cường khả năng bảo trì và mở rộng.
+* `ORM Integration:` Mô hình hóa nghiệp vụ bằng các Entity mạnh mẽ, không cần phải viết SQL. Bạn có thể định nghĩa quan hệ (relationships), validation và custom logic ngay trên Entity, giúp code dễ bảo trì và mở rộng hơn.
 
-* `Controllers:` Xử lý các tham số request web, body, validation và render response nhận biết nội dung. Chúng tôi sử dụng Axum để có hiệu suất tốt nhất, đơn giản và dễ mở rộng. Controllers cũng cho phép bạn dễ dàng xây dựng các middleware, có thể được sử dụng để thêm logic như xác thực, logging hoặc xử lý lỗi trước khi chuyển request đến các action controller chính.
+* `Controllers:` Xử lý các parameter, body và validation của web request, đồng thời render response phù hợp với từng loại nội dung. Loco dùng Axum để có hiệu năng tốt nhất, đơn giản và dễ mở rộng. Controllers cũng giúp bạn dễ dàng xây dựng middleware, dùng để thêm các logic như authentication, logging hoặc error handling trước khi request được chuyển đến controller action chính.
 
-* `Views:` Loco có thể tích hợp với các template engine để tạo nội dung HTML động từ templates.
+* `Views:` Loco có thể tích hợp với các template engine để tạo nội dung HTML động từ template.
 
-* `Background Jobs:` Thực hiện các công việc tính toán hoặc I/O intensive ở chế độ nền với hàng đợi được hỗ trợ bởi Redis, hoặc với threads. Việc triển khai một worker đơn giản như việc triển khai một hàm perform cho trait Worker.
+* `Background Jobs:` Xử lý các tác vụ tốn nhiều tài nguyên tính toán hoặc I/O ở background thông qua queue dùng Redis, hoặc bằng thread. Để triển khai một worker, bạn chỉ cần implement hàm `perform` cho trait `Worker`.
 
-* `Scheduler:` Đơn giản hóa hệ thống crontab truyền thống, thường cồng kềnh, giúp việc lên lịch các task hoặc shell script dễ dàng và tinh tế hơn.
+* `Scheduler:` Đơn giản hóa hệ thống crontab truyền thống vốn thường cồng kềnh, giúp việc lên lịch cho task hoặc shell script trở nên dễ dàng và gọn gàng hơn.
 
-* `Mailers:` Một mailer sẽ gửi email ở chế độ nền sử dụng cơ sở hạ tầng background worker hiện có của loco. Mọi thứ sẽ liền mạch với bạn.
+* `Mailers:` Mailer gửi email ở background, dùng hạ tầng background worker có sẵn của Loco. Mọi thứ diễn ra liền mạch với bạn.
 
-* `Storage:` Trong Loco Storage, chúng tôi hỗ trợ làm việc với file thông qua nhiều thao tác. Storage có thể lưu trong bộ nhớ, trên đĩa hoặc sử dụng các dịch vụ cloud như AWS S3, GCP và Azure.
+* `Storage:` Loco Storage hỗ trợ làm việc với file thông qua nhiều thao tác. Storage có thể nằm trong memory, trên disk hoặc dùng các cloud service như AWS S3, GCP và Azure.
 
-* `Cache:` Loco cung cấp một lớp cache để cải thiện hiệu suất ứng dụng bằng cách lưu trữ dữ liệu được truy cập thường xuyên.
+* `Cache:` Loco cung cấp một cache layer để cải thiện hiệu năng ứng dụng bằng cách lưu trữ những dữ liệu được truy cập thường xuyên.
 
 Để xem thêm các tính năng của Loco, hãy xem [trang tài liệu](https://loco.rs/docs/getting-started/tour/) của chúng tôi.
+
 
 
 
@@ -60,7 +61,7 @@ cargo install sea-orm-cli # Chỉ khi cần DB
 ```
 <!-- </snip> -->
 
-Bây giờ bạn có thể tạo ứng dụng mới của mình (chọn ứng dụng "`SaaS`").
+Bây giờ bạn có thể tạo ứng dụng mới (chọn ứng dụng "`SaaS`").
 
 
 <!-- <snip id="loco-cli-new-from-template" inject_from="yaml" template="sh"> -->
@@ -82,7 +83,7 @@ Next step, build your frontend:
 ```
 <!-- </snip> -->
 
- Bây giờ hãy `cd` vào thư mục `myapp` và khởi động ứng dụng của bạn:
+Bây giờ hãy `cd` vào thư mục `myapp` và khởi động ứng dụng:
 <!-- <snip id="starting-the-server-command-with-output" inject_from="yaml" template="sh"> -->
 ```sh
 $ cargo loco start
@@ -108,11 +109,13 @@ listening on port 5150
 <!-- </snip> -->
 
 ## Được xây dựng bằng Loco
-+ [SpectralOps](https://spectralops.io) - nhiều dịch vụ được xây dựng bằng Loco
+
+* [SpectralOps](https://spectralops.io) - nhiều dịch vụ được xây dựng bằng Loco
   framework
-+ [Nativish](https://nativi.sh) - backend ứng dụng được xây dựng bằng Loco framework
+* [Nativish](https://nativi.sh) - backend của ứng dụng được xây dựng bằng Loco framework
 
 ## Contributors ✨
+
 Cảm ơn những người tuyệt vời này:
 
 <a href="https://github.com/loco-rs/loco/graphs/contributors">
