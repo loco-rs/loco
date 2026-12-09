@@ -1,4 +1,5 @@
 //! Booking, Loco side. `booking setup <sqlite-path>` runs the migrations and gen.rs;
+//! `booking schema <pg-url>` runs the migrations only (PG tier);
 //! `booking run <sqlite-path> [B01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
@@ -14,8 +15,18 @@ async fn main() {
         eprintln!("usage: booking setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
+        "schema" => {
+            // PG tier (D646): migrations only; corpus_diff --pg loads the seeded rows.
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
@@ -24,7 +35,20 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            let scale = std::env::var("CORPUS_SCALE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let shapes: Vec<String> = std::env::var("CORPUS_SHAPES")
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect();
+            r#gen::seed_with(&url, 1, scale, &shapes)
+                .await
+                .expect("seed");
         }
         "run" => {
             use loco_orm::{ConnectOptions, Db, FixedClock};

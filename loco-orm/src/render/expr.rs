@@ -1179,33 +1179,6 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         return days_between::<D, S>(args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
-    if matches!(func, Func::JsonText) {
-        let (Some(doc), Some(Node::Bind(Bind::Text(key)))) = (args.first(), args.get(1)) else {
-            return Err(missing());
-        };
-        match D::DIALECT {
-            Dialect::Sqlite => {
-                if key.contains('"') {
-                    return Err(Error::Configuration(
-                        "json_text: a key with a double quote cannot be a SQLite JSON path"
-                            .to_string(),
-                    ));
-                }
-                out.push("json_extract(");
-                expr::<D, S>(doc, out)?;
-                out.push(", ");
-                out.bind_owned(Bind::Text(format!("$.\"{key}\"")))?;
-                out.push_char(')');
-            }
-            Dialect::Postgres => {
-                expr::<D, S>(doc, out)?;
-                out.push(" ->> CAST(");
-                out.bind(&Bind::Text(key.clone()))?;
-                out.push(" AS text)");
-            }
-        }
-        return Ok(());
-    }
     if let Func::AddDays(days) = func {
         let Some(date) = args.first() else {
             return Err(missing());
@@ -1317,13 +1290,18 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::Pg(name) => {
+            if D::DIALECT != Dialect::Postgres {
+                return Err(unsupported("PostgreSQL functions", D::DIALECT));
+            }
+            (name, false, usize::MAX)
+        }
         Func::Date
         | Func::Extract(_)
         | Func::JsonNumberAt
         | Func::JsonTextAt
         | Func::JsonBoolAt
         | Func::DateTrunc(_)
-        | Func::JsonText
         | Func::DaysBetween
         | Func::SecondsBetween
         | Func::AddDays(_) => {

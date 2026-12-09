@@ -834,25 +834,6 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
-fn json_text_is_pinned_per_dialect() {
-    // D945: one JSON key as text; the key is a bind.
-    let doc = Node::Column {
-        table: "ev",
-        column: "props",
-    };
-    let key = Node::Bind(crate::types::Bind::Text("a.b".to_string()));
-    let node = Node::Func(Func::JsonText, vec![doc, key]);
-    assert_eq!(
-        where_of(Dialect::Sqlite, node.clone()).as_deref(),
-        Some(r#"json_extract("ev"."props", @)"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, node).as_deref(),
-        Some(r#""ev"."props" ->> CAST(@ AS text)"#)
-    );
-}
-
-#[test]
 fn date_trunc_is_pinned_per_dialect() {
     // D944: a timestamp cut to the start of its unit.
     let at = Node::Column {
@@ -1039,23 +1020,6 @@ fn ltrim_and_trim_render_on_both_dialects() {
 }
 
 #[test]
-fn greatest_and_least_are_plain_calls_per_dialect() {
-    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
-    let args = vec![col("a"), col("b")];
-    for (func, sqlite, pg) in [
-        (Func::Least, "MIN", "LEAST"),
-        (Func::Greatest, "MAX", "GREATEST"),
-    ] {
-        let node = Node::Func(func, args.clone());
-        for (d, name) in [(Dialect::Sqlite, sqlite), (Dialect::Postgres, pg)] {
-            let got = where_of(d, node.clone()).unwrap();
-            assert!(got.starts_with(&format!("{name}(")), "{got}");
-            assert!(!got.contains("DISTINCT"), "{got}");
-        }
-    }
-}
-
-#[test]
 fn days_between_renders_per_dialect() {
     let col = |c| Node::Column {
         table: "t",
@@ -1135,4 +1099,21 @@ fn add_days_is_pinned_per_dialect() {
         where_of(Dialect::Postgres, minus).as_deref(),
         Some(r#"CAST("v"."day" + INTERVAL '-3 day' AS DATE)"#)
     );
+}
+
+#[test]
+fn greatest_and_least_are_plain_calls_per_dialect() {
+    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
+    let args = vec![col("a"), col("b")];
+    for (func, sqlite, pg) in [
+        (Func::Least, "MIN", "LEAST"),
+        (Func::Greatest, "MAX", "GREATEST"),
+    ] {
+        let node = Node::Func(func, args.clone());
+        for (d, name) in [(Dialect::Sqlite, sqlite), (Dialect::Postgres, pg)] {
+            let got = where_of(d, node.clone()).unwrap();
+            assert!(got.starts_with(&format!("{name}(")), "{got}");
+            assert!(!got.contains("DISTINCT"), "{got}");
+        }
+    }
 }
