@@ -218,6 +218,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(widened.iter().flatten().copied().max(), Some(9));
 
     statement_transaction_ids(db).await?;
+    after_all_commit_blocks(db).await?;
     commit_hook_negatives(db).await
 }
 
@@ -249,6 +250,44 @@ async fn statement_transaction_ids(db: &Db) -> Result<()> {
     assert_eq!(seen[0].1, None);
     assert_eq!(started.len(), 1);
     assert_eq!(seen[1].1, Some(started[0]));
+    Ok(())
+}
+
+/// `after_all_commit` runs once every named block committed; a rollback of any drops it, and
+/// with no block it runs at once.
+async fn after_all_commit_blocks(db: &Db) -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let n = Arc::new(AtomicUsize::new(0));
+    let bump = |n: &Arc<AtomicUsize>| {
+        let n = n.clone();
+        move || {
+            n.fetch_add(1, Ordering::SeqCst);
+        }
+    };
+    loco_orm::after_all_commit(&[], bump(&n));
+    assert_eq!(n.load(Ordering::SeqCst), 1);
+    let (mut inside, mut between) = (0, 0);
+    db.transaction::<_, _, loco_orm::Error>(async |outer| {
+        outer
+            .transaction::<_, _, loco_orm::Error>(async |sp| {
+                loco_orm::after_all_commit(&[outer, sp], bump(&n));
+                inside = n.load(Ordering::SeqCst);
+                Ok(())
+            })
+            .await?;
+        between = n.load(Ordering::SeqCst);
+        Ok(())
+    })
+    .await?;
+    assert_eq!((inside, between, n.load(Ordering::SeqCst)), (1, 1, 2));
+    db.transaction::<_, _, loco_orm::Error>(async |outer| {
+        loco_orm::after_all_commit(&[outer], bump(&n));
+        outer.set_rollback_only();
+        Ok(())
+    })
+    .await?;
+    assert_eq!(n.load(Ordering::SeqCst), 2);
     Ok(())
 }
 

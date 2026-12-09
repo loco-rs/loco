@@ -73,7 +73,8 @@ pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
     Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, Operation, Primary,
-    NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
+    NoTouch, QueuesCommit, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
+    TransactionEvent, after_all_commit,
     TransactionKind, TransactionOutcome,
 };
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};

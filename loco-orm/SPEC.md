@@ -1900,6 +1900,8 @@ separate feature (§5.1).
 
 A `belongs_to` or `#[morph_to]` with both `touch` and `counter_cache` (`counter-touch-merge`, D262) is one `UPDATE` for the counter, the `updated_at` stamp, the named touch column and the parent's `#[lock_version]` bump (Rails' `update_counters(.., touch:)`): a create, a delete, or an update that moves the reference sends it for each parent it counts, and the touch of that write is not sent again. An update that moves no counter still touches alone. A parent with callbacks to run, or one inside `no_touching`, keeps the touch and the counter as two statements (touch first); a relation with a composite key keeps two statements.
 
+`loco_orm::after_all_commit(&[&outer, &inner], f)` (D395, Rails `ActiveRecord.after_all_transactions_commit`) names the blocks to wait on, `Transaction` or `Savepoint`, of any `Db`, as no ambient connection exists to ask. `f` runs once every block has committed, is dropped if any rolls back, and runs at once for an empty list.
+
 ### 6.7 Soft delete
 
 A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `SoftDelete`:
