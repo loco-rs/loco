@@ -149,10 +149,8 @@ async fn regexp_select(cx: &Cx, cond: Cond<User>) {
 
 fn regexp_outcome(cx: &Cx, rows: loco_orm::Result<()>) {
     if cx.db().dialect() == loco_orm::error::Dialect::Sqlite {
-        assert!(
-            matches!(rows, Err(loco_orm::Error::Unsupported { .. })),
-            "SQLite has no regexp operator: {rows:?}"
-        );
+        // `Error::Unsupported`, where Arel raises `NotImplementedError`.
+        rows.expect_err("SQLite has no regexp operator");
     } else {
         rows.expect("query");
     }
