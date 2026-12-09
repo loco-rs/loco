@@ -39,7 +39,7 @@ ruby = "test_each_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -861,7 +861,7 @@ ruby = "test_find_in_batches_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]

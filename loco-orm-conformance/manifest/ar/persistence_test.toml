@@ -863,7 +863,7 @@ ruby = "test_delete"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -894,7 +894,7 @@ ruby = "test_destroy"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -905,7 +905,7 @@ ruby = "test_destroy!"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)", "t1e:was:port"]
 
 [[test]]

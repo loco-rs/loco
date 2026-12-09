@@ -1,4 +1,4 @@
-# D740 triage (renumbered from D575, which is IN's), unit MG
+# D575 triage, unit MG
 
 Proposals only; the coordinator rules. No manifest row was changed.
 
@@ -20,7 +20,7 @@ No typed form, 28: `respond_to`/`not_respond_to`, `alias_attribute` override, th
 
 Estimate: 7 firm (17%), up to 12 (30%) with the probable ones. Applied to the 575 non-association R09 rows: about 100 firm, up to 170. Associations (117) not sampled. Most flips are the persistence, serialization and querying areas; attributes, misc and migrations are almost all protocol-only.
 
-## R09 firm rows ported (D740)
+## R09 firm rows ported (D575)
 
 persistence delete/destroy/destroy_2, relations select_with_block, dirty dup-flag, transactions state_cleared: all pass on sqlite, sqlite-rev and Postgres (verify unit --through V4 --only persistence,querying,transactions; KPI 4 0 of 1871). The only V4 failures are 13 Postgres rows outside this diff (calculations distinct/order/limit/offset x11, inheritance eager_load pk quoting, relations size_with_distinct); the tree is base + tests/manifest only.
 

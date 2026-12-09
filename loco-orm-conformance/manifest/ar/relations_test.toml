@@ -675,7 +675,7 @@ ruby = "test_select_with_block"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]

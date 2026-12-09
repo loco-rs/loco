@@ -12,7 +12,7 @@ ruby = "test_dup"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -41,7 +41,7 @@ ruby = "test_dup_not_persisted"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -52,7 +52,7 @@ ruby = "test_dup_not_previously_new_record"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -63,7 +63,7 @@ ruby = "test_dup_not_destroyed"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -74,7 +74,7 @@ ruby = "test_dup_has_no_id"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -85,7 +85,7 @@ ruby = "test_dup_with_modified_attributes"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
@@ -114,7 +114,7 @@ ruby = "test_dup_attributes_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D740"
+decision = "D575"
 tags = ["was:na(R09)"]
 
 [[test]]
