@@ -1115,21 +1115,70 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.set_linked(target, db).await.map(|(stored, _)| stored)
+    }
+
+    /// [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count
+    /// columns the target's `belongs_to(.., counter_cache = col)` keeps on this owner's table
+    /// move in memory by the one the new link adds (`posts(:thinking).tagging = tagging` leaves
+    /// the held `thinking` one `tags_count` up; its stored row nets out against the old
+    /// target's decrement). A target that was already this owner's moves nothing (D577).
+    pub async fn set_counted<E>(&self, target: &R::Target, db: &E) -> Result<(R::Target, R::Source)>
+    where
+        R::Source: Model,
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let (stored, was_linked) = self.set_linked(target, db).await?;
+        let mut owner: R::Source = self.owner.clone();
+        if !was_linked {
+            let counted: Vec<&'static str> = <R::Target as Model>::__counted_parents()
+                .into_iter()
+                .filter(|(table, _)| *table == <R::Source as Model>::TABLE)
+                .map(|(_, column)| column)
+                .collect();
+            let binds = owner.__binds();
+            let sets: Vec<(&'static str, Bind)> = counted
+                .into_iter()
+                .filter_map(|column| {
+                    let at = <R::Source as Model>::COLUMNS.iter().position(|c| c.name == column)?;
+                    let moved = match binds.get(at)? {
+                        Bind::I64(n) => Bind::I64(n + 1),
+                        Bind::I32(n) => Bind::I32(n + 1),
+                        Bind::Null(LogicalType::BigInt) => Bind::I64(1),
+                        Bind::Null(_) => Bind::I32(1),
+                        _ => return None,
+                    };
+                    Some((column, moved))
+                })
+                .collect();
+            owner = owner.__with_binds(&sets);
+        }
+        Ok((stored, owner))
+    }
+
+    async fn set_linked<E>(&self, target: &R::Target, db: &E) -> Result<(R::Target, bool)>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
-        async fn run<R, E>(key: &R::Key, target: &R::Target, db: &E) -> Result<R::Target>
+        async fn run<R, E>(
+            key: &R::Key,
+            target: &R::Target,
+            db: &E,
+        ) -> Result<(R::Target, bool)>
         where
             R: Owns,
             R::Target: Keyed + Writable,
             E: Executor,
         {
             let hop = one_hop::<R>();
-            let old: Vec<R::Target> = members::<R, E>(key, None, db)
-                .await?
-                .into_iter()
-                .filter(|c| c.key() != target.key())
-                .collect();
+            let all = members::<R, E>(key, None, db).await?;
+            let was_linked = all.iter().any(|c| c.key() == target.key());
+            let old: Vec<R::Target> = all.into_iter().filter(|c| c.key() != target.key()).collect();
             remove_children::<R, E>(&hop, &old, R::DEPENDENT, db).await?;
-            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
+            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db)
+                .await
+                .map(|stored| (stored, was_linked))
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, target)
