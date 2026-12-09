@@ -96,7 +96,7 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
+    Savepoint, SessionVariable, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
     TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};

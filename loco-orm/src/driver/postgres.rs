@@ -29,6 +29,14 @@ pub(super) async fn connect(
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
+    // Session variables are `SET` right after connecting: sqlx sends its own `TimeZone`
+    // startup parameter, which would win over one given here.
+    let variables: std::sync::Arc<Vec<String>> = config
+        .variables
+        .iter()
+        .map(|(name, value)| format!("SET {name} TO '{}'", value.replace('\'', "''")))
+        .collect::<Vec<_>>()
+        .into();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
@@ -36,6 +44,16 @@ pub(super) async fn connect(
     PgPoolOptions::new()
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
+        .after_connect(move |conn, _meta| {
+            let variables = std::sync::Arc::clone(&variables);
+            Box::pin(async move {
+                use sqlx::Executor as _;
+                for sql in variables.iter() {
+                    conn.execute(sqlx::AssertSqlSafe(sql.clone())).await?;
+                }
+                Ok(())
+            })
+        })
         .before_acquire(|conn, meta| {
             Box::pin(async move {
                 use sqlx::Connection as _;
