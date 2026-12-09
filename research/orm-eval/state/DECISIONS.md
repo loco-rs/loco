@@ -1579,7 +1579,7 @@ GAPS-PP L34 `no-touch` (with `returning-keys`, `schema-qualified-table`) was sta
 GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the named rows ported or na). Widened by the coordinator to every D413-audit STALE-CLOSE row still in GAPS-PP: 197 defining rows deleted (history rows stay), 11 slugs kept as doubtful. One line per deleted row and the kept list: `research/orm-eval/state/decisions/D438.md`.
 - D440: composite-FK belongs_to writers probed; already ported (H3), GAPS-PP `association-writers` row deleted, no code change. D438b: 4 more stale GAPS-PP rows deleted (`polymorphic-writer`, `create-many`, `replace-failure`, `autosave`). See decisions/D440.md, D438.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
-| D447 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D447.md |
+| D461 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D461.md |
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
