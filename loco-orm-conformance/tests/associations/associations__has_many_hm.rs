@@ -944,7 +944,7 @@ async fn associations__has_many_associations__test_replace_failure() {
     check("L2100", &orig);
     let result = firm
         .assoc(a5::Firm::accounts)
-        .replace_with(&[], [a5::Account::new()], &tx)
+        .replace_with(&orig, [a5::Account::new()], &tx)
         .await;
     check_err("L2101", &result);
     let after = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
