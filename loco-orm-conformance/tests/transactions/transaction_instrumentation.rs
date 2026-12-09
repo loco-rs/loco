@@ -12,6 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::{TransactionEvent as Ev, TransactionKind, TransactionOutcome as Out};
+use loco_orm_conformance::ar::rr::RrTopic;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
@@ -123,27 +124,46 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
 #[tokio::test]
 async fn transaction_instrumentation__test_start_transaction_is_not_triggered_for_ordinary_nested_calls(
 ) {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby adapter or
-    // `Transaction` object: the oracle holds no value to compare, so every check was a skip
-    // (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
-        return;
+    let cx = Cx::isolated(FIXTURES).await;
+    let log = subscribe(&cx);
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |t1| {
+            first.touch(t1).await?;
+            check("L35", &started(&log).len());
+            // A plain nested `transaction` joins its parent: the port reuses the parent's handle.
+            first.touch(t1).await?;
+            check("L39", &started(&log).len());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    for _ in started(&log) {
+        check("L29", &true);
     }
-    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
-    // Rails ran this test, but every recorded value is a Ruby adapter or `Transaction` object, opaque: the oracle holds no value to
-    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
-        return;
+    let cx = Cx::isolated(FIXTURES).await;
+    let log = subscribe(&cx);
+    let first = RrTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |t1| {
+            first.touch(t1).await?;
+            check("L55", &started(&log).len());
+            t1.transaction::<_, _, loco_orm::Error>(async |t2| {
+                first.touch(t2).await?;
+                check("L59", &started(&log).len());
+                Ok(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
+    for _ in started(&log) {
+        check("L49", &true);
     }
-    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]
