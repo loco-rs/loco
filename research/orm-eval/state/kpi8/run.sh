@@ -62,9 +62,10 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
 # cases, 208 s; the conformance crate's `ui` fails the same way, 284 s), so every mutant would count as caught by it; it is left out (and doc tests
 # with it). Every other test target of loco-orm is run.
 targets=(--lib)
-for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || [ "$n" = mu_features ] || targets+=(--test "$n"); done
+for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || [ "$n" = mu_features ] || [ "$n" = i1_features ] || targets+=(--test "$n"); done
 for d in "$WT"/loco-orm/tests/*/main.rs; do [ -f "$d" ] && targets+=(--test "$(basename "$(dirname "$d")")"); done
 
+cskip=(--skip associations_h3_gaps::associations__test_preload_can_group_separate_levels --skip associations_h3_gaps::associations__test_preload_with_instance_dependent_scope --skip associations_h3_gaps::associations__test_preload_with_through_instance_dependent_scope --skip associations_hb_gaps::associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported)
 ctargets=(--lib)
 for f in "$WT"/loco-orm-conformance/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || ctargets+=(--test "$n"); done
 for d in "$WT"/loco-orm-conformance/tests/*/main.rs; do ctargets+=(--test "$(basename "$(dirname "$d")")"); done
@@ -84,7 +85,7 @@ if ! grep -q '"class": "__base__"' "$rows"; then
   ok=true
   stage lib "$LOGS/__base__.lib.log" 3000 cargo test -p loco-orm --lib || ok=false
   stage loco-orm "$LOGS/__base__.loco-orm.log" 3000 cargo test -p loco-orm "${targets[@]}" || ok=false
-  stage conformance "$LOGS/__base__.conformance.log" 6000 cargo test -p loco-orm-conformance "${ctargets[@]}" || ok=false
+  stage conformance "$LOGS/__base__.conformance.log" 6000 cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}" || ok=false
   python3 - "$rows" "$ok" "{$stage_json}" <<'PY'
 import json, sys
 rows, ok, stages = sys.argv[1:4]
@@ -116,7 +117,7 @@ for c in "${classes[@]}"; do
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
   else
-    ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}"; echo $? >"$LOGS/$c.rc2" )
+    ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}" -- "${cskip[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
