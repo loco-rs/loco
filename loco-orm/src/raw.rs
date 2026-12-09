@@ -338,7 +338,12 @@ impl ResultSet {
     /// the end of `types`, is read as is).
     #[must_use]
     pub fn new(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self {
-        Self { columns, rows, types, affected_rows: None }
+        Self {
+            columns,
+            rows,
+            types,
+            affected_rows: None,
+        }
     }
 
     /// Record the number of rows the statement touched (`Result.new(.., affected_rows: n)`).
@@ -427,7 +432,11 @@ impl ResultSet {
     #[must_use]
     pub fn last_n(&self, n: usize) -> Vec<ResultRow> {
         let skip = self.rows.len().saturating_sub(n);
-        self.rows.iter().skip(skip).map(|r| self.row_hash(r)).collect()
+        self.rows
+            .iter()
+            .skip(skip)
+            .map(|r| self.row_hash(r))
+            .collect()
     }
 
     /// The column names, in order.

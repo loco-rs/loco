@@ -114,13 +114,17 @@ async fn result__test_column_types_handles_nil_types_in_the_column_types_array()
     check("L164", &identity.cast(&Cast::Text("test value".into())));
 }
 
-
 fn rows_3() -> ResultSet {
     let text = |s: &str| Cast::Text(s.into());
     ResultSet::new(
         vec!["col_1".to_owned(), "col_2".to_owned()],
         (1..=3)
-            .map(|n| vec![text(&format!("row {n} col 1")), text(&format!("row {n} col 2"))])
+            .map(|n| {
+                vec![
+                    text(&format!("row {n} col 1")),
+                    text(&format!("row {n} col 2")),
+                ]
+            })
             .collect(),
         Vec::new(),
     )

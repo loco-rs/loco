@@ -939,7 +939,11 @@ async fn relations__test_select_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Developer::query().all(&tx).await.unwrap();
-    let mut even_ids: Vec<i64> = all.iter().map(|d| *d.id.get()).filter(|id| id % 2 == 0).collect();
+    let mut even_ids: Vec<i64> = all
+        .iter()
+        .map(|d| *d.id.get())
+        .filter(|id| id % 2 == 0)
+        .collect();
     even_ids.sort_unstable();
     check("L542", &even_ids);
 }
@@ -951,6 +955,9 @@ async fn relations__test_count_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query().all(&tx).await.unwrap();
-    let even = posts.iter().filter(|p| p.legacy_comments_count.is_some_and(|n| n % 2 == 0)).count();
+    let even = posts
+        .iter()
+        .filter(|p| p.legacy_comments_count.is_some_and(|n| n % 2 == 0))
+        .count();
     check("L1053", &even);
 }
