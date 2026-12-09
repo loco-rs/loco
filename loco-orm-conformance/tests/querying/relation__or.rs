@@ -70,7 +70,6 @@ async fn relation__or__test_structurally_incompatible_values() {
     let tx = cx.tx().await;
     let from_posts = || Post::query().from_query(Post::query());
     let result = from_posts().or(from_posts()).all(&tx).await;
-    assert!(result.is_ok(), "{result:?}");
     check("L168/0:assert", &result.is_ok());
 }
 
