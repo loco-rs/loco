@@ -2785,7 +2785,7 @@ where
     }
 
     fn anticipate(&self, plan: &mut Plan) {
-        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || self.hop_mode() {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED || self.hop_mode() {
             return;
         }
         plan.expect(self.shape());
