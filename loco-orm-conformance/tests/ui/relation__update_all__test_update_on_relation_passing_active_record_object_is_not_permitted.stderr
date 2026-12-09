@@ -12,8 +12,8 @@ error[E0277]: column `loco_orm_conformance::ar::assoc::r4::r4_post::title` is `S
             `&[T]` implements `loco_orm::expr::Present<X, Y>`
             `&[u8]` implements `loco_orm::expr::Present<X, T>`
             `&str` implements `loco_orm::expr::Present<X, T>`
+            `AsText<U>` implements `loco_orm::expr::Present<X, AsText<U>>`
             `CompanyStatus` implements `loco_orm::expr::Present<X, T>`
-            `Decimal` implements `loco_orm::expr::Present<X, T>`
           and $N others
 note: required by a bound in `R4PostChanges::<T>::title`
  --> crates/ar2/src/../../../src/ar/assoc/r4.rs
