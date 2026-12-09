@@ -3205,6 +3205,7 @@ where
                         let (blank, mut scoped) = crate::query::owner_scope_ast::<R>(parent);
                         let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
                         if scoped != blank {
+                            eprintln!("OSDBG differ {:?}", (scoped.pending, scoped.limit, scoped.joins.len(), scoped.reports.len(), blank.reports.len()));
                             return None;
                         }
                         let mut stamp = blank.clone();
@@ -3240,6 +3241,7 @@ where
                     }
                     shared.push((at, binds));
                 }
+                eprintln!("OSDBG scopes={:?} shared={}", scopes.iter().map(|s| s.is_some()).collect::<Vec<_>>(), shared.len());
                 let mut read: Vec<(Vec<usize>, Vec<(R::Target, Option<R::Key>)>)> = Vec::new();
                 let width = <R::Target as Model>::COLUMNS.len();
                 for (at, binds) in &shared {
