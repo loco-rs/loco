@@ -1820,9 +1820,10 @@ matched is `Error::Stale { model, key }` whether the row changed or vanished (Ra
 `StaleObjectError`). A changeset with no changes sends nothing and does not bump the
 version. The field has no changeset setter (the database moves it); the create shape
 may set it, as Rails allows. `touch` and `touch_columns` check and bump the version
-as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
-counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
-`lock_version = lock_version + 1`. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
+as `update` does. `update_all` sets `lock_version = lock_version + 1` besides its SET, with a column
+expression or a value alike (Rails' hash form; D904); `.keep_version()` on the changeset
+leaves the lock column out (Rails' string form). `.bump_lock_version()` is kept for
+generated code and changes nothing. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
 Upserts do not check or bump the lock.
 
 The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
