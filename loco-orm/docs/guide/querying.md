@@ -6507,3 +6507,20 @@ column). Reads parse the text back into the key (a value that does not parse is 
 (`eq`, `any_of`) and preloads use the same text form.
 
 Not supported: `has_many(.., as = ..)` over an `id_text` morph.
+
+### `primary_key = column` per target
+
+```rust
+#[morph_to(Author = "Author", primary_key = name)]
+pub writer: Option<EssayWriter>,
+```
+
+The reference holds the target's `name` column (a `String` field), not its primary key: the
+variant carries that `String` (`EssayWriter::Author(author.name.clone())`), the id column stores it as text, and a
+preload looks the targets up by that column (`WHERE name IN (..)`). Rails: `belongs_to :writer,
+primary_key: :name, polymorphic: true`.
+
+Rules: give it for every target or for none; it does not combine with `id_text` (the column text is already the
+reference); the column must be a `String` field of the target (anything else is a compile error). The column
+must be unique in the target table: on a duplicate a preload takes the first row. Not supported: `has_many(.., as = ..)`
+over such a morph, and `From` conversions of the target models into the key enum.

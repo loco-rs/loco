@@ -1,0 +1,9 @@
+error[E0308]: mismatched types
+  --> tests/ui/pl_morph_primary_key_not_text.rs:10:1
+   |
+10 | #[model(table = "pk_essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&String`, found `&i64`
+   |
+   = note: expected reference `&String`
+              found reference `&i64`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

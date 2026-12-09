@@ -3746,6 +3746,40 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     Ok(out)
 }
 
+/// Load rows by the text value of one column (`#[morph_to(.., primary_key = col)]`); the
+/// column is expected to be unique in the target table, the first row read wins otherwise.
+#[doc(hidden)]
+pub async fn load_by_column<M: Model, E: Executor>(
+    table: &'static str,
+    column: &'static str,
+    value_of: fn(&M) -> String,
+    keys: Vec<String>,
+    db: &E,
+) -> Result<HashMap<String, M>> {
+    let mut unique: Vec<String> = Vec::new();
+    {
+        let mut seen = crate::error::fx::FxHashSet::default();
+        for key in keys {
+            if seen.insert(key.clone()) {
+                unique.push(key);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for chunk in unique.chunks(chunk_of(1)) {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(Node::column(table, column)),
+            list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        });
+        for row in fetch_models::<M, E>(ast, db).await? {
+            out.entry(value_of(&row)).or_insert(row);
+        }
+    }
+    Ok(out)
+}
+
 /// Every load set under a second name. The generated accessors bound the second
 /// name, so that a relation that was not loaded is reported as an unsatisfied trait
 /// (with the message SPEC §15 fixes) instead of a missing method.

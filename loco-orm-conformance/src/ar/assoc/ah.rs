@@ -251,3 +251,32 @@ pub struct AhStrCommentRaw {
     pub resource_type: Option<String>,
 }
 crate::ser_model!(AhStrCommentRaw);
+
+// ---- belongs_to_associations_test.rb: a polymorphic reference by a column (D415 `primary_key`) ----
+
+/// `Essay` (`essays`): `belongs_to :writer, primary_key: :name, polymorphic: true`; the key
+/// column `writer_id` holds the author's `name`.
+#[model(table = "essays")]
+pub struct AhEssay {
+    pub id: Id<AhEssay>,
+    #[morph_to(crate::ar::assoc::Author = "Author", primary_key = name)]
+    pub writer: Option<AhEssayWriter>,
+}
+crate::ser_model!(AhEssay);
+
+impl crate::ser::Ser for AhEssayWriterRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::Author(a) => a.ser(),
+        }
+    }
+}
+
+/// The same `essays` row with its two reference columns as they are stored.
+#[model(table = "essays")]
+pub struct AhEssayRaw {
+    pub id: Id<AhEssayRaw>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+}
+crate::ser_model!(AhEssayRaw);

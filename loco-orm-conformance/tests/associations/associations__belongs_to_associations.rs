@@ -966,11 +966,27 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
-    // Rails L1173: `essays.writer_id` holds the author name (`belongs_to :writer, primary_key: :name, polymorphic: true`); a morph key is the target's `Keyed::Key`
-    if gap("morph-primary-key") {
-        return;
-    }
-    unreachable!("known gap: morph-primary-key");
+    use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
+    use loco_orm_conformance::ar::assoc::Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Essay.new` has no writer (L1175, L1176); an essay that names one and is then given `nil`
+    // names none again (L1182, L1183). Rails does both on the unsaved record; here the rows are
+    // saved so the two stored columns can be read.
+    let blank = AhEssay::new().create(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*blank.id.get()), &tx).await.unwrap();
+    check("L1175", &stored.writer_id);
+    check("L1176", &stored.writer_type);
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let cleared = essay.change().writer(None).update_saved(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*cleared.id.get()), &tx).await.unwrap();
+    check("L1182", &stored.writer_id);
+    check("L1183", &stored.writer_type);
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
