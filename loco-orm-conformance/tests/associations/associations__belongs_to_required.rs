@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::hy::{
 };
 use loco_orm_conformance::ar::cr::{CrAuthor, CrOrder};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::sql::capture;
+use loco_orm_conformance::sql::{capture, capture_counted};
 
 const CPK: &[&str] = &["cpk_orders", "cpk_books", "cpk_authors"];
 
@@ -16,9 +16,6 @@ const CPK: &[&str] = &["cpk_orders", "cpk_books", "cpk_authors"];
 // implicit transaction here (SPEC §12.10), so the port opens the pair itself with
 // `begin_savepoint` (as `Topic.transaction do .. end` rows do) and captures the whole block:
 // what is compared is the statements Rails sent, the lookup of the parent among them or not.
-
-/// `SAVEPOINT` and `RELEASE`: the capture drops transaction control, `begin_savepoint` sent both.
-const SAVEPOINT_PAIR: i64 = 2;
 
 const SHIPS: &[&str] = &["developers", "ships"];
 
@@ -46,7 +43,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .unwrap();
     let ship_id = ship.id;
     // `assert_queries_count(4) { ship.update!(developer_id: jamis.id) }`
-    let (done, sql) = capture(async {
+    let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let moved = ship
             .change()
@@ -60,7 +57,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1819/1:assert_equal",
-        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+        &((sql.statements.len() + control) as i64),
     );
     check_sql_tail("L1819", &sql);
     // `ship.update_column(:developer_id, nil); ship.reload`
@@ -71,7 +68,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .await
         .unwrap();
     let ship = RqShip::find(ship_id, &tx).await.unwrap();
-    let (done, sql) = capture(async {
+    let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
@@ -85,7 +82,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1826/1:assert_equal",
-        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+        &((sql.statements.len() + control) as i64),
     );
     check_sql_tail("L1826", &sql);
 }
@@ -104,7 +101,7 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
         .unwrap();
     let ship = RqShip::find(ship.id, &tx).await.unwrap();
     // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
-    let (done, sql) = capture(async {
+    let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship.change().name("Leviathan").update(&block).await?;
         block.commit().await?;
@@ -114,7 +111,7 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     done.unwrap();
     check(
         "L1836/1:assert_equal",
-        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+        &((sql.statements.len() + control) as i64),
     );
     check_sql_tail("L1836", &sql);
 }
@@ -133,7 +130,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .unwrap();
     let ship = RqShipAlways::find(ship.id, &tx).await.unwrap();
     // `assert_queries_count(4)`: the unchanged parent is looked up too.
-    let (done, sql) = capture(async {
+    let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship.change().name("Leviathan").update(&block).await?;
         block.commit().await?;
@@ -143,7 +140,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1881/1:assert_equal",
-        &(sql.statements.len() as i64 + SAVEPOINT_PAIR),
+        &((sql.statements.len() + control) as i64),
     );
     check_sql_tail("L1881", &sql);
 }
