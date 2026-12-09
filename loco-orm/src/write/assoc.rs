@@ -1561,6 +1561,15 @@ where
         R::source_key(self.owner).expect("an owner has a key")
     }
 
+    /// A create shape for the target (`post.people.build`) with the relation's `before_add` /
+    /// `after_add` callbacks run on it as a new record; nothing is written (D460).
+    pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+        let values = new.__partial();
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
+        Ok(Built::new(values))
+    }
+
     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
     /// the target.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>

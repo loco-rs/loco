@@ -375,11 +375,50 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_association_callback_ordering() {
-    // the callbacks are asserted after `build` on a stored owner (a record built and not saved), which has no typed form: there is no unsaved target to add to; `<<`, `push`, `create` and `=` fire them.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    // `post.people_with_callbacks << person` is `assoc(..).push`; a new record is `create` (which
+    // fires `before_add` on the new values, `after_add` on the saved row) or `build_added` (D460).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    f1::reset_pwc_log();
+    let post = thinking(&tx).await;
+    let rel = || post.assoc(f1::Post::people_with_callbacks);
+    let last = |n: usize| -> Vec<(String, String, String)> {
+        let log = f1::pwc_log();
+        log[log.len() - n..].iter().map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), c.clone())).collect()
+    };
+    let person = |name: &str| f1::Person::new().first_name(name);
+
+    let michael = f1::Person::find(1, &tx).await.unwrap();
+    rel().push(&michael, &tx).await.unwrap();
+    check("L834", &last(2));
+
+    let david = f1::Person::find(2, &tx).await.unwrap();
+    let bob = person("Bob").create(&tx).await.unwrap();
+    rel().push(&david, &tx).await.unwrap();
+    rel().push(&bob, &tx).await.unwrap();
+    rel().create(person("Lary"), &tx).await.unwrap();
+    check("L840", &last(6));
+
+    rel().build_added(person("Ted")).unwrap();
+    check("L850", &last(2));
+
+    rel().create(person("Sam"), &tx).await.unwrap();
+    check("L856", &last(2));
+
+    let julian = person("Julian").create(&tx).await.unwrap();
+    let roger = person("Roger").create(&tx).await.unwrap();
+    rel().replace(&[michael, david, julian, roger], &tx).await.unwrap();
+    let log = f1::pwc_log();
+    let mut removed: Vec<String> = log[log.len() - 12..log.len() - 4].iter().map(|e| e.2.clone()).collect();
+    removed.sort();
+    check("L862", &removed);
+    check("L863", &last(4));
+
+    rel().build_added(person("Ted")).unwrap();
+    check("L871", &last(2));
+
+    rel().create(person("Sam"), &tx).await.unwrap();
+    check("L877", &last(2));
 }
 
 #[tokio::test]
