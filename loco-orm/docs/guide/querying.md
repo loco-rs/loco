@@ -6891,7 +6891,7 @@ subselect or a self-join can name its own table.
 
 Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
-## 158. Preloading a scope that reads the owner (AH, D448)
+## 197. Preloading a scope that reads the owner (AH, D448)
 
 ```rust,ignore
 #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
