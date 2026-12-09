@@ -1729,3 +1729,29 @@ async fn associations__has_and_belongs_to_many_associations__test_find_grouped()
         .unwrap();
     check("L723", &grouped.len());
 }
+
+/// `number_to_currency` of a whole-number price (`PriceEstimate#price`, a Rails helper).
+fn as_currency(price: i32) -> String {
+    format!("${price}.00")
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_many_through_polymorphic_has_manys_works(
+) {
+    use loco_orm_conformance::ar::assoc::hy::refl::Pirate as SpacePirate;
+    let cx = Cx::new(&["pirates", "treasures", "price_estimates"]).await;
+    let tx = cx.tx().await;
+    // `pirates(:redbeard).treasure_estimates.map(&:price).to_set`.
+    let redbeard = SpacePirate::find(812_997_556, &tx).await.unwrap();
+    let mut prices: Vec<String> = redbeard
+        .related(SpacePirate::treasure_estimates)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|estimate| as_currency(estimate.price.unwrap_or_default()))
+        .collect();
+    prices.sort();
+    prices.dedup();
+    check("L794", &serde_json::json!({ "__set": prices }));
+}

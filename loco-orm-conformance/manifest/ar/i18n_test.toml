@@ -11,8 +11,9 @@ area = "misc"
 ruby = "test_translated_model_attributes"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_attributes_with_symbols"
@@ -21,8 +22,9 @@ area = "misc"
 ruby = "test_translated_model_attributes_with_symbols"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_attributes_with_sti"
@@ -31,8 +33,9 @@ area = "misc"
 ruby = "test_translated_model_attributes_with_sti"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_attributes_with_sti_fallback"
@@ -41,8 +44,9 @@ area = "misc"
 ruby = "test_translated_model_attributes_with_sti_fallback"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_names"
@@ -51,8 +55,9 @@ area = "misc"
 ruby = "test_translated_model_names"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_names_with_sti"
@@ -61,8 +66,9 @@ area = "misc"
 ruby = "test_translated_model_names_with_sti"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
 
 [[test]]
 id = "i18n__test_translated_model_names_with_sti_fallback"
@@ -71,5 +77,6 @@ area = "misc"
 ruby = "test_translated_model_names_with_sti_fallback"
 class = "ActiveRecordI18nTests"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D255"
+tags = ["d575:was:na(R14)"]
