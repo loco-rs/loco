@@ -1850,3 +1850,43 @@ a one-column result (`None` for any other width).
 `from_float` answers the variant for a stored float, `None` when no variant has exactly it. `Numeric` is a `numeric` past the
 96 bits of `Decimal`, as its decimal text. `Coded<C>` is a `text` column read and written through the `Codec` `C`.
 `JournalMode` is SQLite's `journal_mode`.
+
+## 22. Reference: upserts, cache keys, tokens, passwords and guards
+
+**Upserts.** `upsert_many` builds an `Upsert`, and `Upsert::on_conflict` (or `on_conflict_expr`) gives an `UpsertOn`, an upsert with its conflict target; the state `S` says what a conflict does:
+`Ignoring` skips it (`ignore`), `Copying` copies the proposed value into the named columns and no others (`update(cols)`,
+Rails' `update_only:`), and `Updates` is a conflict that updates (`set`, `update_all_columns`). Combining `update(cols)` with
+`set` is a compile error rather than Rails' `ArgumentError`. `Upsert::on_conflict_expr` names the expression of a unique
+expression index a conflict is decided by: `.on_conflict_expr(lower(Book::external_id))`.
+
+**Cache keys.** `CacheKey` is `model_name.cache_key`, the record's key and its timestamp (Rails' `cache_key`, `cache_version`
+and `cache_key_with_version`); `CacheFormat` is how the timestamp is written (`cache_timestamp_format`, `to_fs(:usec)`).
+`KeyedRows` are a query's rows read once and kept (`relation.load`): `cache_key` on it reads them and sends nothing.
+`ToParam` is Rails' `to_param` of a stored record, built on `parameterize` (lower case, anything outside `a-z 0-9 - _`
+becomes one `-`, none leading or trailing) and `truncate_words` (`truncate(length, separator: /-/, omission: "")`).
+`RailsTime` is a time a helper can write, a `NaiveDateTime` (taken as UTC) or a `DateTime<Utc>`; `to_utc` reads it as UTC.
+
+**Tokens and ids.** `GeneratesTokens` carries `generate_token_for`, `find_by_token_for` and `find_by_token_for!`; each
+definition is a `TokenFor` declared with `token_for!`. `SignedId` carries `signed_id`, `find_signed` and `find_signed!` for
+every keyed model whose key travels as JSON, and `find_signed_or_fail_with` is `find_signed!(token, purpose: .., on_rotation:
+..)`. A `String` column declared `#[column(secure_token)]` is a `SecureToken`: `Record::regenerate` accepts it.
+
+**Passwords.** A `String` digest column declared `#[column(secure_password)]` is a `SecurePassword` (`has_secure_password`).
+`authenticate_by` checks `Passwords`, built with `password` and `Passwords::and`; each value is a `Secret`: a `&str`,
+`String` or an `Option` of either, where NULL and the empty string are "no password" and send no query.
+
+**Guards and model helpers.** `ExecutorGuards` are the guard constructors of an executor (`Model.no_touching { .. }`,
+`Model.suppress { .. }` as values): `no_touching_all` touches no table through the guard, and `no_touching_for` is
+`Model.no_touching?`, whether a guard covers `M`. `SoftDelete` is a model with `#[soft_delete] deleted_at: Option<Timestamp>`:
+`delete` and `delete_all` set the marker and every query filters it out. `StiWithin` says a single-table-inheritance
+model's query may be read as a query of `N`, an ancestor up to the base declared by `sti(.., within = [Base])`.
+`Model::validators_on` lists the rules declared on one column; `Record::valid_in` is `valid?(:name)` in a named context;
+`Record::reload_unscoped` reads the row again without any default scope (`reload(unscoped: true)`);
+`Record::touch_columns_later` is `touch_later(:col)`, also stamping the named columns; `Draft::is_set` says whether a write
+sets a column (to a value, an expression or NULL); `Record::related_through` is `related` of a `through` relation.
+
+**Preloading.** `Counted` is a `has_many` declared with `counter_cache = col`; only such a relation can be `reset` by
+`Model::counters`. `MorphLoaded` is a polymorphic reference loaded with relations of its target models
+(`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
+under its targets. `Include::via_loaded` and `RelationOps::via_loaded` hand a `Preloader` a middle record of a `through`
+chain already in hand, so it skips the stages up to it.
