@@ -200,6 +200,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::ShiftRight => Op::Shr,
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
+        BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
     }
@@ -621,6 +622,9 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             if dialect != Dialect::Postgres =>
         {
             Err(unsupported("array operators", dialect))
+        }
+        Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
+            Err(unsupported("PostgreSQL value-type operators", dialect))
         }
         Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
             Err(unsupported("jsonb containment", dialect))

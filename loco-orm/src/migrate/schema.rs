@@ -14,6 +14,7 @@ use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
     UniqueSpec,
 };
+use crate::pg::PgKind;
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 
@@ -284,6 +285,42 @@ column_types! {
     json => ColType::Json;
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     xml => ColType::Xml;
+    /// PostgreSQL `int4range` (`PgRange<i32>`).
+    int4range => ColType::Pg(PgKind::Int4Range);
+    /// PostgreSQL `int8range` (`PgRange<i64>`).
+    int8range => ColType::Pg(PgKind::Int8Range);
+    /// PostgreSQL `numrange` (`PgRange<Decimal>`).
+    numrange => ColType::Pg(PgKind::NumRange);
+    /// PostgreSQL `daterange`.
+    daterange => ColType::Pg(PgKind::DateRange);
+    /// PostgreSQL `tsrange`.
+    tsrange => ColType::Pg(PgKind::TsRange);
+    /// PostgreSQL `tstzrange`.
+    tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `hstore` (needs the extension).
+    hstore => ColType::Pg(PgKind::Hstore);
+    /// PostgreSQL `point`.
+    point => ColType::Pg(PgKind::Point);
+    /// PostgreSQL `line`.
+    line => ColType::Pg(PgKind::Line);
+    /// PostgreSQL `lseg`.
+    lseg => ColType::Pg(PgKind::LSeg);
+    /// PostgreSQL `box`.
+    box_ => ColType::Pg(PgKind::Box);
+    /// PostgreSQL `path`.
+    path => ColType::Pg(PgKind::Path);
+    /// PostgreSQL `polygon`.
+    polygon => ColType::Pg(PgKind::Polygon);
+    /// PostgreSQL `circle`.
+    circle => ColType::Pg(PgKind::Circle);
+    /// PostgreSQL `money`.
+    money => ColType::Pg(PgKind::Money);
+    /// PostgreSQL `inet`.
+    inet => ColType::Pg(PgKind::Inet);
+    /// PostgreSQL `cidr`.
+    cidr => ColType::Pg(PgKind::Cidr);
+    /// PostgreSQL `macaddr`.
+    macaddr => ColType::Pg(PgKind::MacAddr);
 }
 
 impl ColumnBuilder {

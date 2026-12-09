@@ -91,6 +91,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Pg(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -120,6 +121,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
+            Bind::Pg(..) => {
+                return Err(Error::Configuration(
+                    "a PostgreSQL value reached the driver without its cast".to_owned(),
+                ))
+            }
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
@@ -292,6 +298,17 @@ exact! {
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
 /// coder: JSON`), which is parsed (D240).
+/// The column's bytes in PostgreSQL's binary format, for a type parsed in `pg` (D960).
+pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
+    use sqlx::ValueRef;
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
+    Ok(Some(bytes.to_vec()))
+}
+
 pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
     match row.try_get::<Option<serde_json::Value>, _>(index) {
         Ok(value) => Ok(value),

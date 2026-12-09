@@ -163,6 +163,12 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
+            Bind::Pg(kind, _) => {
+                return Err(Error::Unsupported {
+                    feature: kind.feature(),
+                    dialect: Dialect::Sqlite,
+                })
+            }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
             Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
@@ -405,6 +411,13 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a decimal: {e}"))),
     }
+}
+
+pub(super) fn get_raw(_row: &SqliteRow, _index: usize) -> Result<Option<Vec<u8>>> {
+    Err(Error::Unsupported {
+        feature: "PostgreSQL value types",
+        dialect: Dialect::Sqlite,
+    })
 }
 
 pub(super) fn get_json(row: &SqliteRow, index: usize) -> Result<Option<serde_json::Value>> {
