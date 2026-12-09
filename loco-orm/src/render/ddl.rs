@@ -1192,20 +1192,37 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(name.rsplit('.').next().unwrap_or(name)),
             if *cascade { " CASCADE" } else { "" }
         )],
-        DdlOp::CreateSchema { name } if pg => vec![format!("CREATE SCHEMA {}", quote(name))],
-        DdlOp::DropSchema { name } if pg => {
-            vec![format!("DROP SCHEMA {} CASCADE", quote(name))]
+        DdlOp::CreateSchema {
+            name,
+            if_not_exists,
+            force,
+        } if pg => {
+            let mut out = Vec::new();
+            if *force {
+                out.push(format!("DROP SCHEMA IF EXISTS {} CASCADE", quote(name)));
+            }
+            out.push(format!(
+                "CREATE SCHEMA {}{}",
+                if *if_not_exists { "IF NOT EXISTS " } else { "" },
+                quote(name)
+            ));
+            out
         }
+        DdlOp::DropSchema { name, if_exists } if pg => vec![format!(
+            "DROP SCHEMA {}{} CASCADE",
+            if *if_exists { "IF EXISTS " } else { "" },
+            quote(name)
+        )],
         DdlOp::RenameSchema { from, to } if pg => vec![format!(
             "ALTER SCHEMA {} RENAME TO {}",
             quote(from),
             quote(to)
         )],
-        DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
         DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
         DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
+        DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),

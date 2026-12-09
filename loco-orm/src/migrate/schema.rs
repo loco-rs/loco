@@ -2500,20 +2500,32 @@ fn virtual_table_op(name: &str, definition: Option<(String, Vec<String>)>, creat
 }
 
 fn schema_op(name: &str, create: bool) -> Op {
+    create_schema_op(name, false, false, create)
+}
+
+/// `create_schema`/`drop_schema` with Rails' options: `force` / `if_not_exists` for the
+/// create, `if_exists` (carried in `if_not_exists`'s place) for the drop.
+fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) -> Op {
     let made = (
         RecordedOp::CreateSchema {
             name: name.to_owned(),
+            if_not_exists,
+            force,
         },
         vec![DdlOp::CreateSchema {
             name: name.to_owned(),
+            if_not_exists,
+            force,
         }],
     );
     let dropped = (
         RecordedOp::DropSchema {
             name: name.to_owned(),
+            if_exists: if_not_exists,
         },
         vec![DdlOp::DropSchema {
             name: name.to_owned(),
+            if_exists: if_not_exists,
         }],
     );
     if create {
@@ -2521,6 +2533,30 @@ fn schema_op(name: &str, create: bool) -> Op {
     } else {
         Op::new(dropped.0, name, dropped.1, Some(made))
     }
+}
+
+fn rename_schema_op(from: &str, to: &str) -> Op {
+    Op::new(
+        RecordedOp::RenameSchema {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        },
+        from,
+        vec![DdlOp::RenameSchema {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        }],
+        Some((
+            RecordedOp::RenameSchema {
+                from: to.to_owned(),
+                to: from.to_owned(),
+            },
+            vec![DdlOp::RenameSchema {
+                from: to.to_owned(),
+                to: from.to_owned(),
+            }],
+        )),
+    )
 }
 
 /// A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a
@@ -2631,23 +2667,6 @@ fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
         steps,
         Some(rename(to, from)),
     )
-}
-
-fn rename_schema_op(from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameSchema {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameSchema {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(recorded, from, steps, Some(rename(to, from)))
 }
 
 fn rename_enum_op(from: &str, to: &str) -> Op {
@@ -3726,15 +3745,36 @@ impl Schema {
         self.push(schema_op(name, true));
     }
 
-    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
-    /// in the schema move with it.
-    pub fn rename_schema(&mut self, from: &str, to: &str) {
-        self.push(rename_schema_op(from, to));
+    /// `CREATE SCHEMA IF NOT EXISTS` (PostgreSQL); the inverse is `drop_schema`.
+    pub fn create_schema_if_not_exists(&mut self, name: &str) {
+        self.push(create_schema_op(name, true, false, true));
+    }
+
+    /// `DROP SCHEMA IF EXISTS .. CASCADE`, then `CREATE SCHEMA` (Rails `force: true`).
+    pub fn create_schema_force(&mut self, name: &str) {
+        self.push(create_schema_op(name, false, true, true));
+    }
+
+    /// `create_schema` with both Rails options. `force` and `if_not_exists` are
+    /// exclusive: both set is a validation error when the migration is applied
+    /// (Rails raises `ArgumentError`).
+    pub fn create_schema_with(&mut self, name: &str, force: bool, if_not_exists: bool) {
+        self.push(create_schema_op(name, if_not_exists, force, true));
     }
 
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema(&mut self, name: &str) {
         self.push(schema_op(name, false));
+    }
+
+    /// `DROP SCHEMA IF EXISTS .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
+    pub fn drop_schema_if_exists(&mut self, name: &str) {
+        self.push(create_schema_op(name, true, false, false));
+    }
+
+    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL); the inverse renames back.
+    pub fn rename_schema(&mut self, from: &str, to: &str) {
+        self.push(rename_schema_op(from, to));
     }
 
     /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
@@ -4103,9 +4143,24 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         }
         DdlOp::EnableExtension { name }
         | DdlOp::DisableExtension { name, .. }
-        | DdlOp::CreateSchema { name }
-        | DdlOp::DropSchema { name } => check_ident(name, errors),
-        DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
+        | DdlOp::DropSchema { name, .. } => check_ident(name, errors),
+        DdlOp::CreateSchema {
+            name,
+            if_not_exists,
+            force,
+        } => {
+            check_ident(name, errors);
+            if *force && *if_not_exists {
+                errors.push(
+                    "options `force` and `if_not_exists` cannot be used simultaneously".to_owned(),
+                );
+            }
+        }
+        DdlOp::RenameSchema { from, to } => {
+            check_ident(from, errors);
+            check_ident(to, errors);
+        }
+        DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
         }

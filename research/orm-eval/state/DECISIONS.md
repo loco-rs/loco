@@ -2016,3 +2016,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
 | D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
 | D971 | RF | DbColumn::pg_kind reflection, geometric operator and NULL tests | decisions/D971.md |
+| D692 | EA | pg-schema-ddl / pg-schema-qualified: schema DDL options, rename_schema, schema_names, schema.table reflection | decisions/D692.md |

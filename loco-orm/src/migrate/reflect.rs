@@ -572,6 +572,19 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(out)
     }
 
+    /// Every schema except `pg_*` and `information_schema` (PostgreSQL; empty elsewhere),
+    /// Rails' `schema_names`.
+    pub async fn schema_names(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::Schemas, &[])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
+    }
+
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
     /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {

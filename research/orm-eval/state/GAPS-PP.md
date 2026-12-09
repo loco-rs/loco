@@ -757,3 +757,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+| pg-schema-ddl / pg-schema-qualified | EA | CLOSED in code (D692): schema DDL options, `rename_schema`, `schema_names`, `schema.table` reflection. The 33 `adapters/postgresql/schema_test` rows stay deferred: no PG trace for `schema_test.rb` (needs an oracle recording). Still open: `schema_search_path=`, qualified column keys in where/pluck | D692 |
