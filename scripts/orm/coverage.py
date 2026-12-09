@@ -15,10 +15,15 @@ A rule excludes every cell that has all of its axes with matching values, so a
 rule on F alone removes that F value at every level; a rule on F and D removes
 the pair and the F×D×S triples containing it.
 
+With a [pairs] table in applicability.toml (the real maturity space), applicability follows each
+pair's mode (cross / facet / declared / uses / carrier) exactly as maturity/tools/count.py does.
+
   coverage.py [--taxonomy F] [--applicability F] [--traces PATH ...] [--out F]
   coverage.py --self-test
 """
 import argparse
+import collections
+import fnmatch
 import itertools
 import json
 import os
@@ -55,6 +60,137 @@ def excluded(cell, rules):
     """cell: tuple of (axis, value) pairs."""
     d = dict(cell)
     return any(all(a in d and d[a] in vs for a, vs in r.items()) for r in rules)
+
+
+# ---- applicability with [pairs] modes (the same rules as loco-orm-corpus/maturity/tools/count.py,
+# the reference implementation; the two must give the same totals) --------------------------------
+DIA = ["sqlite", "postgres"]
+
+
+def need(cond, *msg):
+    if not cond:
+        raise ValueError(" ".join(str(m) for m in msg))
+
+
+def is_pairs_space(tax, app):
+    return "facet_alias" in tax and "pairs" in app
+
+
+def build_space(T, A):
+    """(V, applicable) for a taxonomy with value tables and an applicability file with [pairs].
+    V[axis] maps full value id -> attributes; applicable(pair, x, y) -> (True|False|None, reason),
+    None meaning the cell waits for a pending app."""
+    alias, facets = T["facet_alias"], set(T["facets"])
+    V = {ax: {f"{ax}.{k}": dict(v) for k, v in T[ax]["values"].items()} for ax in "FDCEA"}
+    V["S"] = {"S." + s["id"]: dict(s) for s in T["S"]}
+    for i, v in V["F"].items():
+        e = set()
+        for f in v["in"]:
+            e |= set(alias.get(f, [f]))
+        if v["op"] != "type":
+            e.add("ident")
+        need(e <= facets, i, e - facets)
+        v["in"] = sorted(e)
+    for i, v in V["S"].items():
+        need(set(v["facets"]) <= facets, i)
+        need(v["members"] and v["expect"], i)
+
+    def sel(ax, lst):
+        out = set()
+        for s in lst:
+            a, rest = s[0], s[2:]
+            need(a == ax, ax, s)
+            if s[1] == ":":
+                if rest == "*":
+                    out |= set(V[ax])
+                    continue
+                need(rest[0] == "@", s)
+                kv = rest[1:].split("=", 1)
+                for i, v in V[ax].items():
+                    x = v.get(kv[0])
+                    ok = bool(x) if len(kv) == 1 else ((kv[1] in x) if isinstance(x, list) else x == kv[1])
+                    if ok:
+                        out.add(i)
+            else:
+                m = [i for i in V[ax] if fnmatch.fnmatchcase(i, s)]
+                need(m, "selector matches nothing", s)
+                out |= set(m)
+        return out
+
+    def expand(r):
+        a, b = r["axes"]
+        xs = sel(a, r["a"]) - sel(a, r.get("a_not", []))
+        ys = sel(b, r["b"]) - sel(b, r.get("b_not", []))
+        return {(x, y) for x in xs for y in ys}
+
+    EX, AL = collections.defaultdict(dict), collections.defaultdict(set)
+    for r in A.get("exclude", []):
+        need(r["reason"] in A["reasons"], "exclude", r.get("id"), "reason", r["reason"], "is not in the closed list")
+        for p in expand(r):
+            EX["".join(r["axes"])].setdefault(p, (r["id"], r["reason"]))
+    for r in A.get("allow", []):
+        AL["".join(r["axes"])] |= expand(r)
+    pend = {i for i, v in V["A"].items() if v.get("pending")}
+    core, bc, bf = set(T["A"]["core_groups"]), T["A"]["base_contexts"], T["A"]["base_faults"]
+
+    def dset(ax, i):
+        return {i[2:]} if ax == "D" else set(V[ax][i].get("d", DIA))
+
+    def applicable(pair, x, y):
+        a, b = pair
+        mode, dr = A["pairs"][pair]["mode"], A["pairs"][pair].get("default_reason")
+        if "A" in pair and pair != "DA" and y in pend:
+            return None, "pending"
+        if (x, y) in EX[pair]:
+            return False, EX[pair][(x, y)][1]
+        if a in "DSCE" and b in "DSCE" and not (dset(a, x) & dset(b, y)):
+            return False, "dialect-disjoint"
+        if mode == "cross":
+            return True, None
+        if mode == "facet":
+            return (True, None) if set(V["F"][x]["in"]) & set(V["S"][y]["facets"]) else (False, dr)
+        if mode == "uses":
+            return (True, None) if x.split(".")[1] in core | set(V["A"][y]["uses"]) else (False, dr)
+        if mode == "carrier":
+            return (True, None) if set(V["S"][x].get("requires", [])) <= set(V["A"][y]["has"]) else (False, dr)
+        if pair == "FE":
+            ok = (y[2:] in V["F"][x].get("faults", [])) or (x, y) in AL[pair]
+        elif pair == "CA":
+            ok = x[2:] in bc + V["A"][y]["contexts"]
+        elif pair == "EA":
+            ok = x[2:] in bf + V["A"][y]["faults"]
+        else:
+            ok = (x, y) in AL[pair]
+        return (True, None) if ok else (False, dr)
+
+    return V, applicable
+
+
+def pairs_levels(V, applicable, lines):
+    """Levels 1/2/3 for a [pairs] space. 1-way: every value. 2-way: every value pair of an axis
+    pair, applicable per its mode (pending-app cells are neither). 3-way: F x D x S, applicable
+    when F x D, D x S and F x S all are and F is not Unsupported on that dialect."""
+    covered = passed_cells(lines)
+    order = AXES
+    app2 = {}
+    for a, b in itertools.combinations(order, 2):
+        app2[a + b] = {(x, y) for x in V[a] for y in V[b] if applicable(a + b, x, y)[0]}
+    unsup = {(i, "D." + d) for i, v in V["F"].items() for d in v.get("unsup", [])}
+    app3 = [((("F", f), ("D", d), ("S", s))) for f, s in sorted(app2["FS"]) for d in V["D"]
+            if (f, d) not in unsup and (d, s) in app2["DS"]]
+    cl = {
+        1: ([((a, v),) for a in order for v in V[a]], [((a, v),) for a in order for v in V[a]]),
+        2: ([((a, x), (b, y)) for a, b in itertools.combinations(order, 2) for x in V[a] for y in V[b]],
+            [((a, x), (b, y)) for a, b in itertools.combinations(order, 2) for x, y in sorted(app2[a + b])]),
+        3: ([(("F", f), ("D", d), ("S", s)) for f in V["F"] for d in V["D"] for s in V["S"]], app3),
+    }
+    out = {}
+    for lv, (cells, appl) in cl.items():
+        hit = [c for c in appl if c in covered[lv]]
+        missing = sorted(set(appl) - set(hit))[:20]
+        out[str(lv)] = {"cells": len(cells), "applicable": len(appl), "covered": len(hit),
+                        "missing_sample": [" × ".join(f"{a}={v}" for a, v in c) for c in missing]}
+    return out
 
 
 def level_cells(axes, level):
@@ -103,6 +239,14 @@ def read_traces(paths):
 
 
 def compute(taxonomy, applicability, trace_paths):
+    tax, app = O.load_toml(taxonomy), (O.load_toml(applicability) if applicability and os.path.exists(applicability) else {})
+    if is_pairs_space(tax, app):
+        V, applicable = build_space(tax, app)
+        lines = read_traces(trace_paths)
+        known = {a: set(V[a]) for a in AXES}
+        unknown = sorted({f"{a}={v}" for t in lines for a in AXES for v in as_list(t.get(a)) if v not in known[a]})
+        return {"taxonomy_version": tax.get("meta", {}).get("version"), "trace_lines": len(lines), "errors": [],
+                "unknown_values": unknown, "levels": pairs_levels(V, applicable, lines)}
     version, axes = O.load_taxonomy(taxonomy)
     rules, errs = load_rules(applicability)
     lines = read_traces(trace_paths)

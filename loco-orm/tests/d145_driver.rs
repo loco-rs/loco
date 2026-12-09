@@ -8,6 +8,21 @@
 mod common;
 
 use common::{pg, F};
+
+/// `pg`, with `COPY` from 1000 rows: the tests below send 1100 and 1200 rows.
+async fn pg_copy(name: &str) -> Option<Db> {
+    pg(name).await?.close().await;
+    let url = std::env::var("ORM_PG_URL").ok()?;
+    let sep = if url.contains('?') { '&' } else { '?' };
+    Some(
+        Db::connect_with(
+            ConnectOptions::new(format!("{url}{sep}options=-c%20search_path%3D{name}"))
+                .copy_threshold(Some(1000)),
+        )
+        .await
+        .unwrap(),
+    )
+}
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
@@ -169,7 +184,7 @@ async fn copy_stores_what_insert_stores() {
     let Some(url) = std::env::var("ORM_PG_URL").ok() else {
         return;
     };
-    let copying = pg("d145_copy").await.unwrap();
+    let copying = pg_copy("d145_copy").await.unwrap();
     let inserting = Db::connect_with(
         ConnectOptions::new(format!("{url}?options=-c%20search_path%3Dd145_copy"))
             .copy_threshold(None),
@@ -247,15 +262,35 @@ async fn copy_runs_only_above_the_threshold() {
         .await
         .unwrap();
     let small = db
-        .transaction(async |tx| Item::insert_many(items!(999)).run(tx).await)
+        .transaction(async |tx| Item::insert_many(items!(4999)).run(tx).await)
         .await
         .unwrap();
-    assert_eq!(small, 0, "999 rows are an INSERT");
+    assert_eq!(small, 0, "4999 rows are an INSERT");
     let big = db
-        .transaction(async |tx| Item::insert_many(items!(1000)).run(tx).await)
+        .transaction(async |tx| Item::insert_many(items!(5000)).run(tx).await)
         .await
         .unwrap();
-    assert_eq!(big, 1000, "1000 rows are a COPY");
+    assert_eq!(big, 5000, "5000 rows are a COPY");
+    db.close().await;
+}
+
+/// The column types a `COPY` reads are kept per table (D767) and forgotten by
+/// `clear_schema_cache`: a column retyped outside a migration is read again, and a rows
+/// that no longer match fall back to the `INSERT`.
+#[tokio::test]
+async fn copy_types_are_cached_until_the_schema_cache_is_cleared() {
+    let Some(db) = pg("d145_type_cache").await else {
+        return;
+    };
+    items_table(&db).await;
+    let run = || async {
+        raw::execute("TRUNCATE d145_items").run(&db).await.unwrap();
+        Item::insert_many(items!(5000)).run(&db).await.unwrap()
+    };
+    assert_eq!(run().await, 5000);
+    assert_eq!(run().await, 5000, "the second COPY reuses the types");
+    db.clear_schema_cache();
+    assert_eq!(run().await, 5000, "and after the reset they are read again");
     db.close().await;
 }
 
@@ -375,7 +410,7 @@ async fn dump(db: &Db, table: &str) -> Vec<String> {
 /// swallows INSERTs shows COPY ran: COPY ignores rules.
 #[tokio::test]
 async fn copy_carries_every_logical_type() {
-    let Some(db) = pg("d145_alltypes").await else {
+    let Some(db) = pg_copy("d145_alltypes").await else {
         return;
     };
     let url = format!(
@@ -436,7 +471,7 @@ async fn copy_carries_every_logical_type() {
 /// (the rule swallows it, so 0 rows prove it did).
 #[tokio::test]
 async fn copy_declines_when_a_bind_does_not_match_its_column() {
-    let Some(db) = pg("d145_mismatch").await else {
+    let Some(db) = pg_copy("d145_mismatch").await else {
         return;
     };
     for (case, (column, kind)) in [
@@ -505,7 +540,7 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
     let Some(url) = std::env::var("ORM_PG_URL").ok() else {
         return;
     };
-    let copying = pg("d145_floats").await.unwrap();
+    let copying = pg_copy("d145_floats").await.unwrap();
     let inserting = Db::connect_with(
         ConnectOptions::new(format!("{url}?options=-c%20search_path%3Dd145_floats"))
             .copy_threshold(None),
@@ -546,7 +581,7 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
 /// the connection goes back to the pool in step, and the transaction is gone (not committed).
 #[tokio::test]
 async fn a_dropped_copy_leaves_the_pool_usable() {
-    let Some(db) = pg("d145_dropped").await else {
+    let Some(db) = pg_copy("d145_dropped").await else {
         return;
     };
     items_table(&db).await;

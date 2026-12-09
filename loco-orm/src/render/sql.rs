@@ -146,6 +146,12 @@ impl<D: SqlDialect> SqlBuf<D> {
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;
         match cast {
+            // `money` reads its text by `lc_monetary`; a number goes through `numeric` (D960).
+            Some("money") => {
+                self.sql.push_str("CAST(CAST(");
+                D::placeholder(&mut self.sql, n);
+                self.sql.push_str(" AS numeric) AS money)");
+            }
             Some(ty) => {
                 self.sql.push_str("CAST(");
                 D::placeholder(&mut self.sql, n);
@@ -349,6 +355,18 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             }
             (Bind::Null(LogicalType::Text), Some(array_type(*element)))
         }
+        Bind::Pg(kind, held) => {
+            if dialect != Dialect::Postgres {
+                return Err(pg_unsupported(*kind, dialect));
+            }
+            (Bind::Text(held.message().to_owned()), Some(kind.cast()))
+        }
+        Bind::Null(LogicalType::Pg(kind)) => {
+            if dialect != Dialect::Postgres {
+                return Err(pg_unsupported(*kind, dialect));
+            }
+            (Bind::Null(LogicalType::Text), Some(kind.cast()))
+        }
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
         Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
         other => (other.clone(), None),
@@ -360,9 +378,18 @@ pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option
     match b {
         Bind::Array(..)
         | Bind::Null(LogicalType::Array(_))
+        | Bind::Pg(..)
+        | Bind::Null(LogicalType::Pg(_))
         | Bind::Unencodable(_)
         | Bind::Held(_) => normalise(&b, dialect),
         other => Ok((other, None)),
+    }
+}
+
+fn pg_unsupported(kind: crate::pg::PgKind, dialect: Dialect) -> Error {
+    Error::Unsupported {
+        feature: kind.feature(),
+        dialect,
     }
 }
 

@@ -98,6 +98,12 @@ fn take(log: &Log) -> Vec<String> {
 
 /// The number of bound keys in the `IN (..)` list of a statement: `?` or `$n`.
 fn keys_in(sql: &str) -> usize {
+    // One owner reads `= ?` (D542), several read `IN (..)`.
+    if !sql.contains(" IN (") {
+        return usize::from(
+            sql.contains(".\"id\" = ") || sql.contains(" = ?") || sql.contains(" = $1"),
+        );
+    }
     let list = sql.split(" IN (").nth(1).unwrap_or_default();
     let list = list.split(')').next().unwrap_or_default();
     list.split(',').filter(|k| !k.trim().is_empty()).count()
