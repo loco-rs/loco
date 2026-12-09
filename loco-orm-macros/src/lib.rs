@@ -6045,12 +6045,6 @@ impl<'a> Generator<'a> {
             } else {
                 hops
             };
-            // A `through` over a link that takes the owner (`has_many :ratings, through: :comments`
-            // where `comments` is `scope_with = ..`, merging_test L354) reads that link's scope too.
-            let through_owner = match (&relation.through, relation.disable_joins) {
-                (Some(through), false) => Some(quote!(<#through as #p::Relation>::OWNER_SCOPED)),
-                _ => None,
-            };
             let hops = if relation.scope_with.is_some() {
                 quote! {
                     {
@@ -6064,24 +6058,22 @@ impl<'a> Generator<'a> {
             };
             let through_merge = relation.through.as_ref().filter(|_| !relation.disable_joins).map(|through| {
                 quote! {
-                    let __query = #p::through_owner_scope::<#through, #target>(__query, __owner);
+                    fn link_scope_merge(
+                        __query: #p::Query<#target>,
+                        __owner: &#model,
+                    ) -> #p::Query<#target> {
+                        #p::through_owner_scope::<#through, #target>(__query, __owner)
+                    }
                 }
             });
-            let own_scope = match &relation.scope_with {
-                Some(scope) => quote! {
-                    let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
-                    #p::requery(__scope(__query, __owner))
-                },
-                None => quote! { __query },
-            };
-            let owner_scope = (relation.scope_with.is_some() || through_owner.is_some()).then(|| {
+            let owner_scope = relation.scope_with.as_ref().map(|scope| {
                 quote! {
                     fn owner_scope(
                         __query: #p::Query<#target>,
                         __owner: &#model,
                     ) -> #p::Query<#target> {
-                        #through_merge
-                        #own_scope
+                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
+                        #p::requery(__scope(__query, __owner))
                     }
                 }
             });
@@ -6238,6 +6230,7 @@ impl<'a> Generator<'a> {
                     }
                     #owner_scoped_const
                     #owner_scope
+                    #through_merge
                     #link_items
                     #nested
                 }

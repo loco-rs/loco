@@ -1644,6 +1644,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
         None
     }
+    /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    #[doc(hidden)]
+    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
+    }
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
     fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
