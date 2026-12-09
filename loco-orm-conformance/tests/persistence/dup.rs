@@ -36,7 +36,10 @@ async fn dup__test_dup_not_persisted() {
     // `persisted?` (L36): the draft has no row; `new_record?` (L37): `create` adds one.
     check("L36", &(rows(&tx).await != before));
     let copy = draft.create(&tx).await.unwrap();
-    check("L37", &(copy.id != topic.id && rows(&tx).await == before + 1));
+    check(
+        "L37",
+        &(copy.id != topic.id && rows(&tx).await == before + 1),
+    );
 }
 
 #[tokio::test]

@@ -207,4 +207,3 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     assignment_affects_records(&pirate, &birds);
 }
-

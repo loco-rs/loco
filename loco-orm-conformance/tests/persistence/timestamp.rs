@@ -6,14 +6,16 @@
 //! the setup, and the rows with a stable assertion are ported.
 
 use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
+use loco_orm_conformance::ar::lt::{
+    LtBornOnUpdate, LtBornPerson, LtBornSaved, LtCar, LtCountedOwner, LtCountedPet,
+    LtNoopDeveloper, LtOwner, LtPet, LtSaveMutating, LtTouchWheel, LtTouchWheelWheelable, LtToy,
+    LtUpdateMutating,
+};
 use loco_orm_conformance::ar::MutatingDeveloper;
 use loco_orm_conformance::models::Car;
-use loco_orm_conformance::ar::lt::{
-    LtBornOnUpdate, LtBornPerson, LtBornSaved, LtSaveMutating, LtUpdateMutating, LtCountedOwner, LtCountedPet, LtNoopDeveloper, LtOwner, LtPet, LtToy, LtTouchWheel, LtTouchWheelWheelable, LtCar,
-};
-use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::oracle::{check_instant_set, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
@@ -70,7 +72,10 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
         raw::execute("create table timestamp_attribute_posts(id integer primary key)")
             .run(&tx)
             .await?;
-        TimestampAttributePost::new().id(Id::new(1)).create(&tx).await
+        TimestampAttributePost::new()
+            .id(Id::new(1))
+            .create(&tx)
+            .await
     })
     .await;
     created.unwrap();
@@ -157,7 +162,8 @@ async fn mutated_name(tx: &Transaction<'_>) -> Result<Option<String>> {
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp() {
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
@@ -185,7 +191,8 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp() {
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
@@ -213,7 +220,8 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_updat
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp() {
+async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `klass.create!`, with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
@@ -240,13 +248,18 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_u
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at() {
+async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let pet = LtPet::first(&tx).await.unwrap().unwrap();
     let owner = owner_of(&pet, &tx).await;
     let previously_owner_updated_at = stamp(owner.updated_at);
-    pet.change().name("Fluffy the Third").update(&tx).await.unwrap();
+    pet.change()
+        .name("Fluffy the Third")
+        .update(&tx)
+        .await
+        .unwrap();
     let owner = owner.reload(&tx).await.unwrap();
     check_instants(
         "L313",
@@ -257,7 +270,8 @@ async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touchi
 }
 
 #[tokio::test]
-async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at() {
+async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let pet = LtPet::first(&tx).await.unwrap().unwrap();
@@ -274,7 +288,8 @@ async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_to
 }
 
 #[tokio::test]
-async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent() {
+async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `owners.use_count` is the counter column the Rails test names; the schema has none.
@@ -283,7 +298,9 @@ async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter
         .await
         .unwrap();
     let pet = LtCountedPet::first(&tx).await.unwrap().unwrap();
-    let owner = LtCountedOwner::find(pet.owner_id.unwrap(), &tx).await.unwrap();
+    let owner = LtCountedOwner::find(pet.owner_id.unwrap(), &tx)
+        .await
+        .unwrap();
     let owner = owner
         .change()
         .happy_at(Some(earlier()))
@@ -349,7 +366,11 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
     let time = earlier();
     let old_pet = old_pet.change().updated_at(time).update(&tx).await.unwrap();
     let new_pet = new_pet.change().updated_at(time).update(&tx).await.unwrap();
-    toy1.change().pet_id(Some(new_pet.pet_id)).update(&tx).await.unwrap();
+    toy1.change()
+        .pet_id(Some(new_pet.pet_id))
+        .update(&tx)
+        .await
+        .unwrap();
     let old_pet = old_pet.reload(&tx).await.unwrap();
     let new_pet = new_pet.reload(&tx).await.unwrap();
     check_instants("L437", Instants::NotEqual, time, new_pet.updated_at);
@@ -357,7 +378,8 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
 }
 
 #[tokio::test]
-async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class() {
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let car1 = LtCar::find(Id::new(1), &tx).await.unwrap();
@@ -384,7 +406,8 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
 }
 
 #[tokio::test]
-async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class() {
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let car = LtCar::find(Id::new(1), &tx).await.unwrap();
@@ -489,7 +512,11 @@ async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
         .unwrap();
     let time = earlier();
     let order = order.change().updated_at(time).update(&tx).await.unwrap();
-    book.change().title("Updated Title").update(&tx).await.unwrap();
+    book.change()
+        .title("Updated Title")
+        .update(&tx)
+        .await
+        .unwrap();
     let order = order.reload(&tx).await.unwrap();
     check_instants("L585", Instants::NotEqual, time, order.updated_at);
 }
@@ -530,9 +557,22 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
         .await
         .unwrap();
     let time = earlier();
-    let old_order = old_order.change().updated_at(time).update(&tx).await.unwrap();
-    let new_order = new_order.change().updated_at(time).update(&tx).await.unwrap();
-    book.assoc(CrBook::order).set(&new_order, &tx).await.unwrap();
+    let old_order = old_order
+        .change()
+        .updated_at(time)
+        .update(&tx)
+        .await
+        .unwrap();
+    let new_order = new_order
+        .change()
+        .updated_at(time)
+        .update(&tx)
+        .await
+        .unwrap();
+    book.assoc(CrBook::order)
+        .set(&new_order, &tx)
+        .await
+        .unwrap();
     let old_order = old_order.reload(&tx).await.unwrap();
     let new_order = new_order.reload(&tx).await.unwrap();
     check_instants("L615", Instants::NotEqual, time, old_order.updated_at);
@@ -555,9 +595,22 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
         .await
         .unwrap();
     let time = earlier();
-    let old_order = old_order.change().updated_at(time).update(&tx).await.unwrap();
-    let new_order = new_order.change().updated_at(time).update(&tx).await.unwrap();
-    book.assoc(CrBook::order).set(&new_order, &tx).await.unwrap();
+    let old_order = old_order
+        .change()
+        .updated_at(time)
+        .update(&tx)
+        .await
+        .unwrap();
+    let new_order = new_order
+        .change()
+        .updated_at(time)
+        .update(&tx)
+        .await
+        .unwrap();
+    book.assoc(CrBook::order)
+        .set(&new_order, &tx)
+        .await
+        .unwrap();
     let old_order = old_order.reload(&tx).await.unwrap();
     let new_order = new_order.reload(&tx).await.unwrap();
     check_instants("L632", Instants::NotEqual, time, old_order.updated_at);
@@ -611,7 +664,8 @@ fn jamis_only(q: Query<JamisDeveloper>) -> Query<JamisDeveloper> {
 }
 
 #[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
+async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp(
+) {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `update_columns` of both stamps: a plain save would restamp `updated_on` with the clock.

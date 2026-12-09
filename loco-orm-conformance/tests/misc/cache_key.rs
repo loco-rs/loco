@@ -212,11 +212,7 @@ async fn collection_cache_key__test_collection_cache_key_on_model() {
 }
 
 /// The four assertions every relation test makes (`assert_match`, digest, size, timestamp).
-async fn relation_key(
-    tx: &Transaction<'_>,
-    query: Query<Developer>,
-    keys: [&str; 4],
-) {
+async fn relation_key(tx: &Transaction<'_>, query: Query<Developer>, keys: [&str; 4]) {
     let key = query
         .clone()
         .cache_key(tx)
@@ -254,12 +250,7 @@ async fn collection_cache_key__test_cache_key_for_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = rich().order_by(Developer::legacy_updated_at.desc());
-    relation_key(
-        &tx,
-        developers,
-        ["L24", "L28", "L29", "L30"],
-    )
-    .await;
+    relation_key(&tx, developers, ["L24", "L28", "L29", "L30"]).await;
 }
 
 #[tokio::test]
@@ -269,12 +260,7 @@ async fn collection_cache_key__test_cache_key_for_relation_with_limit() {
     let developers = rich()
         .order_by(Developer::legacy_updated_at.desc())
         .limit(5);
-    relation_key(
-        &tx,
-        developers,
-        ["L37", "L41", "L42", "L43"],
-    )
-    .await;
+    relation_key(&tx, developers, ["L37", "L41", "L42", "L43"]).await;
 }
 
 fn re(name: &str) -> String {

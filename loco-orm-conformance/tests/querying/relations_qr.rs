@@ -42,7 +42,10 @@ async fn relations__test_dynamic_find_by_attributes() {
         ids
     })
     .await;
-    check("L796", &silent(reads.statements.is_empty() && ids.len() == 2));
+    check(
+        "L796",
+        &silent(reads.statements.is_empty() && ids.len() == 2),
+    );
     let both = || async {
         Author::query()
             .find_by(

@@ -370,9 +370,11 @@ async fn autosave_association__test_should_update_children_when_association_rede
         .create(&tx)
         .await
         .unwrap();
-    let params: AgencyProjectParams =
-        serde_json::from_str(&format!(r#"{{"id": {}, "name": "Updated"}}"#, project.id.get()))
-            .unwrap();
+    let params: AgencyProjectParams = serde_json::from_str(&format!(
+        r#"{{"id": {}, "name": "Updated"}}"#,
+        project.id.get()
+    ))
+    .unwrap();
     Graph::of(&agency)
         .nested(Agency::projects, params)
         .save(&tx)

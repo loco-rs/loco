@@ -4,11 +4,11 @@
 //! `alias_attribute :new_title, :title` is the rule of the column the alias names
 //! (`ar::assoc::v1`, guide §68). A virtual attribute (`attr_accessor`, `attribute :x, :decimal`
 //! declared on a class at run time) has no counterpart: a model field is a column (GAPS-PP).
+use loco_orm::validate::DecimalInput;
 use loco_orm_conformance::ar::assoc::v1::{UniqReply, UniqTopic};
 use loco_orm_conformance::ar::rr::{
     RrAbsentInterest, RrAcceptedTopic, RrPresentInterest, RrVirtualPet,
 };
-use loco_orm::validate::DecimalInput;
 use loco_orm_conformance::ar::vi::{
     ViNoPrecision, ViPrecision4Scale2, ViPrecision5, ViScale2, ViVirtual,
 };

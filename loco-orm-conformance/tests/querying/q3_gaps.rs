@@ -1,10 +1,10 @@
 //! Unit Q3 (D162): rows whose Rails behaviour loco-orm cannot yet express. Each is a `known_gap`
 //! with a GAPS-PP.md row; the KPIs count it as not passing.
 
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::inc::{
     InReader, PostWithIncludesDefaultScope, PostWithPreloadDefaultScope,
 };
-use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::oracle::known_gap;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
