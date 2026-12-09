@@ -6592,6 +6592,26 @@ column the shape sets reads that value; a `NOT NULL` column with a database defa
 anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
 the row is inserted. `get` answers only what the shape set.
 
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+
+```rust,ignore
+let crew = Crew::query()
+    .filter(Crew::name.eq("Red"))
+    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
+    .create(Crew::new(), db)
+    .await?;
+let (crew, created) = Crew::query()
+    .create_with_nested(Crew::sailors, params)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+    .await?;
+```
+
+Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
+relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
+relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+a hit saves nothing and returns `(row, false)`.
+
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
 ```rust,ignore
@@ -6622,3 +6642,42 @@ target already stored (Rails: the child is visible to the join model's add callb
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
+
+Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
+`fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
+
+```rust
+fn names_only(q: Query<Shop>) -> Query<Shop> {
+    q.narrow_select(Shop::name)
+}
+// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
+let n = names_only(Shop::query()).count(db).await?; // counts the name column
+```
+
+`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+(`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
+`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
+
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.

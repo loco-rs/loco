@@ -636,6 +636,10 @@ pub struct SelectAst {
     /// `optimizer_hints` (Rails `optimizer_hints_values`): written as `/*+ .. */` right after
     /// `SELECT`, in the order given and without repeats (D240).
     pub optimizer_hints: Vec<&'static str>,
+    /// The select list was narrowed by a scope (Rails `default_scope { select(:id) }`): the
+    /// query still reads its model, but not whole rows; `all`/`first` report an error, the
+    /// aggregates count the one column, `select`/`reselect` read it as Rails does.
+    pub narrowed: bool,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
@@ -732,6 +736,7 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             probe: false,
+            narrowed: false,
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,

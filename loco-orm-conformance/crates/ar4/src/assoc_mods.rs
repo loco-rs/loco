@@ -57,3 +57,7 @@ pub mod pl;
 /// Unit CB (D460): association callbacks on a stored owner (`src/ar/assoc/cb.rs`).
 #[path = "../../../src/ar/assoc/cb.rs"]
 pub mod cb;
+
+/// Unit MG (D458): scopes that narrow the select list (`src/ar/assoc/mg.rs`).
+#[path = "../../../src/ar/assoc/mg.rs"]
+pub mod mg;

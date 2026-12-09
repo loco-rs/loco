@@ -1655,6 +1655,25 @@ where
     }
 }
 
+/// `inverse_of = I` on a `through` relation (SX, D536): a declaration only. A through relation
+/// has no single row to hand back, so nothing is seeded; `has_inverse` and `inverse_of` answer.
+#[doc(hidden)]
+pub struct InfoInverseOf<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for InfoInverseOf<I>
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    fn info() -> Option<RelationInfo> {
+        Some(RelationInfo::of::<I>())
+    }
+}
+
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). It is filled by the loader; nothing builds it by hand.
 #[doc(hidden)]
@@ -2444,6 +2463,9 @@ pub struct Include<R: Relation, N = ()> {
     auto_alias: std::sync::OnceLock<&'static str>,
     /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
     pool: Vec<R::Target>,
+    /// A loaded middle record of a `through` chain per owner (`Include::via_loaded`, D449d): the
+    /// stage it stands for and each owner's (key, next stage's key).
+    middle: Option<(usize, Vec<(Bind, Bind)>)>,
     /// The relation's links, built on first use: a default scope is a function, and one preload
     /// applies it once, however many steps look at the links (D246).
     hops: std::sync::OnceLock<Vec<Hop>>,
@@ -2461,6 +2483,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
+            middle: self.middle.clone(),
             hops: self.hops.clone(),
             _relation: PhantomData,
         }
@@ -2480,6 +2503,7 @@ impl<R: Relation> Include<R, ()> {
             alias: None,
             auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
+            middle: None,
             hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
@@ -2530,6 +2554,7 @@ impl<R: Relation, N> Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
+            middle: self.middle,
             hops: self.hops,
             _relation: PhantomData,
         }
@@ -2548,6 +2573,24 @@ impl<R: Relation, N> Include<R, N> {
         self.hops.get_or_init(R::hops).clone()
     }
 
+    /// The target's loads are `loads`, a merged query's whole list (`merge_joined_loading`).
+    #[doc(hidden)]
+    pub fn with_loads<L2>(self, loads: L2) -> Include<R, L2> {
+        Include {
+            nested: loads,
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
     /// Also load a relation of the target rows.
     pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
         Include {
@@ -2559,6 +2602,7 @@ impl<R: Relation, N> Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
+            middle: self.middle,
             hops: self.hops,
             _relation: PhantomData,
         }
@@ -2611,6 +2655,31 @@ impl<R: Relation, N> Include<R, N> {
         O: IntoOrder<R::Target, I>,
     {
         order.into_orders(&mut self.order);
+        self
+    }
+
+    /// A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded
+    /// through association): a `Preloader` that reads this include skips the stages up to it and
+    /// starts at the one after. It applies when every owner of the batch carries one; a
+    /// chain with no link into `middle`'s table is left as it was (D449d).
+    #[must_use]
+    pub fn via_loaded<T: Model>(mut self, owner: &R::Source, middle: &T) -> Self {
+        let hops = self.hops();
+        let Some(at) = hops.iter().take(hops.len().saturating_sub(1)).rposition(|h| h.to_table == T::TABLE)
+        else {
+            return self;
+        };
+        let (Some(owner_key), Some(next)) = (
+            R::source_key(owner),
+            T::COLUMNS.iter().position(|c| c.name == hops[at + 1].from_col),
+        ) else {
+            return self;
+        };
+        let Some(next) = middle.__binds().get(next).cloned() else {
+            return self;
+        };
+        let pairs = &mut self.middle.get_or_insert_with(|| (at, Vec::new())).1;
+        pairs.push((owner_key.to_bind(), next));
         self
     }
 
@@ -2824,11 +2893,12 @@ fn walk_stages<R: Relation>(
     hops: &[Hop],
     owners: &[Bind],
     fetched: &Fetched,
+    from: usize,
     stage: usize,
 ) -> Result<(Vec<Vec<(Bind, Bind)>>, Vec<Bind>)> {
     let mut keys: Vec<Bind> = owners.to_vec();
     let mut levels = Vec::new();
-    for k in 0..stage.min(hops.len() - 1) {
+    for k in from..stage.min(hops.len() - 1) {
         let wanted: std::collections::HashSet<String> =
             keys.iter().map(|b| format!("{b:?}")).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
@@ -2951,6 +3021,26 @@ where
             && scope.joins.is_empty()
     }
 
+    /// The stage a loaded middle record lets the walk start after, with the keys it reads, when
+    /// every owner carries one (a partly loaded batch reads the chain as usual).
+    fn middle_start(&self, owners: &[Bind]) -> Option<(usize, Vec<Bind>)> {
+        let (at, pairs) = self.middle.as_ref()?;
+        let covered = owners
+            .iter()
+            .all(|o| pairs.iter().any(|(k, _)| format!("{k:?}") == format!("{o:?}")));
+        if !covered {
+            return None;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let keys = pairs
+            .iter()
+            .filter(|(k, _)| owners.iter().any(|o| format!("{o:?}") == format!("{k:?}")))
+            .filter(|(_, n)| seen.insert(format!("{n:?}")))
+            .map(|(_, n)| n.clone())
+            .collect();
+        Some((*at + 1, keys))
+    }
+
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
         let mut hops = self.hops();
@@ -2969,10 +3059,13 @@ where
         }
         let pooled = self.pool_by_key(&hops[hops.len() - 1]);
         let pool_keys: std::collections::HashSet<String> = pooled.keys().cloned().collect();
-        let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (start, first_keys) = self
+            .middle_start(&owners)
+            .unwrap_or_else(|| (0, owners.clone()));
+        let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
         let ask = {
             let hops = hops.clone();
-            let owners = owners.clone();
+            let owners = first_keys.clone();
             let stage = stage.clone();
             move |fetched: Option<&Fetched>, plan: &mut Plan| {
                 use std::sync::atomic::Ordering;
@@ -2980,11 +3073,11 @@ where
                 if k >= hops.len() {
                     return;
                 }
-                let keys = if k == 0 {
+                let keys = if k == start {
                     owners.clone()
                 } else {
                     let Some(fetched) = fetched else { return };
-                    match walk_stages::<R>(&hops, &owners, fetched, k) {
+                    match walk_stages::<R>(&hops, &owners, fetched, start, k) {
                         Ok((_, keys)) => keys,
                         // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
                         Err(_) => Vec::new(),
@@ -3037,7 +3130,9 @@ where
                 .collect()
         };
         let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
-        let (levels, _) = walk_stages::<R>(&hops, &owners, fetched, last)?;
+        let skipped = self.middle_start(&owners);
+        let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
+        let (levels, _) = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let width = <R::Target as Model>::COLUMNS.len();
         let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
@@ -3062,7 +3157,14 @@ where
             .collect();
         let mut rows = Vec::new();
         for (key, bind) in owner_keys {
-            let mut at: Vec<Bind> = vec![bind];
+            let mut at: Vec<Bind> = match (&skipped, &self.middle) {
+                (Some(_), Some((_, pairs))) => pairs
+                    .iter()
+                    .filter(|(k, _)| format!("{k:?}") == format!("{bind:?}"))
+                    .map(|(_, n)| n.clone())
+                    .collect(),
+                _ => vec![bind],
+            };
             for map in &maps {
                 at = at
                     .iter()
@@ -3543,6 +3645,11 @@ pub trait RelationOps: Relation {
         P: IntoIterator<Item = Self::Target>,
     {
         Include::<Self, ()>::new().available(pool)
+    }
+
+    /// A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`, D449d).
+    fn via_loaded<T: Model>(self, owner: &Self::Source, middle: &T) -> Include<Self, ()> {
+        Include::<Self, ()>::new().via_loaded(owner, middle)
     }
 
     /// Load the target rows without the target's default scope (`Include::unscoped`).
