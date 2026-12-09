@@ -23,8 +23,6 @@ pub enum ErrorKind {
     Encryption,
     /// `Errors::Configuration` and `ArgumentError` for a bad key length or option.
     Configuration,
-    /// `Errors::ForbiddenClass`: a value of a type that may not be serialized.
-    ForbiddenClass,
     /// `Errors::EncryptedContentIntegrity`: a header overridden or a bad header type.
     EncryptedContentIntegrity,
 }
@@ -264,7 +262,7 @@ impl JsonSerializer {
     fn parse(v: &serde_json::Value, depth: usize) -> Res<Message> {
         let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
         let obj = v.as_object().ok_or_else(|| bad("not a message object"))?;
-        if obj.is_empty() || obj.keys().any(|k| k != "p" && k != "h") {
+        if obj.keys().any(|k| k != "p" && k != "h") {
             return Err(bad("not a message object"));
         }
         let payload = match obj.get("p") {

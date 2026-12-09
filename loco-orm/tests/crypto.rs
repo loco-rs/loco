@@ -80,7 +80,6 @@ fn serializer_round_trip_and_rejections() {
     assert_eq!(JsonSerializer::load(&text).unwrap(), m);
     for bad in [
         "not json",
-        "{}",
         "[1]",
         r#"{"p":"!!"}"#,
         r#"{"z":1}"#,
@@ -92,6 +91,10 @@ fn serializer_round_trip_and_rejections() {
             "{bad}"
         );
     }
+    // A message with no payload and no headers dumps `{}` and loads back (Rails `Message.new`).
+    let empty = Message::new(None);
+    assert_eq!(JsonSerializer::dump(&empty), "{}");
+    assert_eq!(JsonSerializer::load("{}").unwrap(), empty);
     // Only one level of nesting.
     let deep = r#"{"p":"YQ==","h":{"a":{"p":"YQ==","h":{"b":{"p":"YQ=="}}}}}"#;
     assert!(JsonSerializer::load(deep).is_err());
