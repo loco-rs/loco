@@ -450,7 +450,7 @@ async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Opt
             for suffix in ["", "-wal", "-shm", "-journal"] {
                 let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
             }
-            ConnectOptions::new(format!("sqlite://{}?mode=rwc", path.display())).max_connections(2)
+            ConnectOptions::new(format!("sqlite://{}?mode=rwc", path.display())).max_connections(2).min_connections(2)
         }
     };
     let db = Db::connect_with(with_clock(options, clock))
