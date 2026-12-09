@@ -153,6 +153,7 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for table in [
         "fx_comments",
+        "fx_tickets",
         "fx_posts_tags",
         "fx_posts",
         "fx_tags",

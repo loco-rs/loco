@@ -5,15 +5,21 @@ require "json"
 require "digest"
 
 path, *wanted = ARGV
+require_relative "../../../scripts/ar_connect"
 $db_path = path
 
 # Concurrent steps give every task its own connection (CONVENTIONS section 9): pool of 48.
 def connect(pool: 48, checkout_timeout: 30)
   ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: $db_path, timeout: 5000,
-                                          pool: pool, checkout_timeout: checkout_timeout)
+                                          pool: pool, checkout_timeout: checkout_timeout) unless $db_path.start_with?("postgres")
+  ActiveRecord::Base.establish_connection(url: $db_path, pool: pool, checkout_timeout: checkout_timeout) if $db_path.start_with?("postgres")
+  # with_connection returns the lease: a pool of 1 (M42) must stay free for the step's own threads.
+  ActiveRecord::Base.with_connection do |c|
+    c.execute($db_path.start_with?("postgres") ? "SET TIME ZONE 'UTC'" : "PRAGMA foreign_keys = ON")
+  end
 end
 connect
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+DIALECT = $db_path.start_with?("postgres") ? :postgres : :sqlite
 ActiveRecord.default_timezone = :utc
 
 # AR drops a zero fraction when it quotes a Time ("2026-03-01 12:00:00"); Loco and gen.rs always
@@ -243,7 +249,7 @@ def send_message(conv, sender, id, body, client_msg_id, parent = nil)
   ActiveRecord::Base.transaction do
     existing = Message.find_by(sender_id: sender, client_msg_id: client_msg_id)
     next [existing, []] if existing
-    c = Conversation.find(conv)
+    c = Conversation.lock.find(conv)
     seq = c.last_message_seq + 1
     m = Message.create!(id: id, conversation_id: conv, seq: seq, sender_id: sender, parent_id: parent,
                         body: body, client_msg_id: client_msg_id, reply_count: 0, created_at: NOW)
@@ -652,7 +658,7 @@ STEPS["M41"] = lambda do
 end
 
 STEPS["M42"] = lambda do
-  connect(pool: 1, checkout_timeout: 5)
+  connect(pool: 1, checkout_timeout: 60)
   # pool of 1: tasks queue for the single connection, so no barrier inside the lease.
   res = (0...8).map do
     Thread.new do

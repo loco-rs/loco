@@ -121,3 +121,36 @@ pub struct YamlTopic {
     pub id: Id<YamlTopic>,
     pub content: Option<loco_orm::coded::Coded<YamlList>>,
 }
+
+/// `class EpochTimestamp < ActiveRecord::Type::DateTime` (`deserialize` is `Time.at(int).utc`,
+/// `serialize` is `time.to_i`) over a `bigint` column.
+pub struct EpochTimestamp;
+
+impl loco_orm::types::AttributeType for EpochTimestamp {
+    type Value = NaiveDateTime;
+    type Db = i64;
+    fn cast(input: loco_orm::types::AttributeInput) -> Result<Option<NaiveDateTime>> {
+        use loco_orm::types::AttributeInput;
+        Ok(match input {
+            AttributeInput::Time(t) => Some(t),
+            AttributeInput::Int(secs) => {
+                chrono::DateTime::from_timestamp(secs, 0).map(|t| t.naive_utc())
+            }
+            _ => None,
+        })
+    }
+    fn deserialize(db: i64) -> NaiveDateTime {
+        chrono::DateTime::from_timestamp(db, 0)
+            .map_or_else(NaiveDateTime::default, |t| t.naive_utc())
+    }
+    fn serialize(value: &NaiveDateTime) -> i64 {
+        value.and_utc().timestamp()
+    }
+}
+
+/// `model.table_name = "minimalistics"; model.attribute :expires_at, :epoch_timestamp`.
+#[model(table = "minimalistics")]
+pub struct AtEpoch {
+    pub id: Id<AtEpoch>,
+    pub expires_at: Option<loco_orm::types::Attr<EpochTimestamp>>,
+}
