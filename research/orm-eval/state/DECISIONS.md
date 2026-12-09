@@ -1850,3 +1850,4 @@ KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` t
 | D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
 D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
+| D691 | EA | na(R03) n–z re-triage: 5 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
