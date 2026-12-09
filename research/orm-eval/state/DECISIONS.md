@@ -1871,3 +1871,4 @@ SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON c
 SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
+| D589 | coord | coverage.py honours applicability [pairs] modes (matches count.py): axis pairs are cells per their mode (cross / facet / declared / uses / carrier) with pending apps and dialect-disjoint pairs handled as in maturity/tools/count.py; 2-way 7,650 applicable of 27,755, 3-way F×D×S 4,140 applicable |
