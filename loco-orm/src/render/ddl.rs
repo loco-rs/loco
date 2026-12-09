@@ -1061,11 +1061,20 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
         DdlOp::EnableExtension { name } if pg => {
-            vec![format!("CREATE EXTENSION IF NOT EXISTS {}", quote(name))]
+            // Rails: `schema.name` is `CREATE EXTENSION IF NOT EXISTS "name" SCHEMA schema`.
+            let (schema, ext) = match name.rsplit_once('.') {
+                Some((schema, ext)) => (Some(schema), ext),
+                None => (None, name.as_str()),
+            };
+            vec![format!(
+                "CREATE EXTENSION IF NOT EXISTS {}{}",
+                quote(ext),
+                schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
+            )]
         }
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
-            quote(name),
+            quote(name.rsplit('.').next().unwrap_or(name)),
             if *cascade { " CASCADE" } else { "" }
         )],
         DdlOp::CreateSchema { name } if pg => vec![format!("CREATE SCHEMA {}", quote(name))],

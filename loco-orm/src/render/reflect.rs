@@ -54,6 +54,10 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
+    /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
+    ForeignTables,
+    /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
+    HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
     /// One row when the table has an index on exactly these plain columns, in order.
@@ -222,6 +226,14 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() \
              AND table_type = 'BASE TABLE' AND table_name = $1::text"
         }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
+        }
         Reflect::HasView => {
             "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
              AND table_name = $1::text"
@@ -244,7 +256,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
-        Reflect::VirtualTables => return None,
+        Reflect::VirtualTables | Reflect::ForeignTables | Reflect::HasForeignTable => return None,
     })
 }
 
@@ -264,6 +276,7 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
             "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
              AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
         }
+        Reflect::ForeignTables | Reflect::HasForeignTable => return None,
         Reflect::Views => "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
         Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
         Reflect::OneColumn => {
