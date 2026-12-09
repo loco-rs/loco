@@ -490,3 +490,26 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     let face = Face::query().first(&tx).await.unwrap().unwrap();
     check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
 }
+
+/// `human.interests.find(interest.id)` is one scoped statement and leaves the association
+/// unloaded (`inverse_associations_test.rb:603`). The owner-scoped `related(..).find` is a
+/// query, so nothing is cached on the proxy.
+#[tokio::test]
+async fn associations__inverse_associations__test_find_on_child_instance_with_id_should_not_load_all_child_records(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = Human::new().create(&tx).await.unwrap();
+    let interest = Interest::new()
+        .human_id(Some(human.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let proxy = human.assoc(Human::interests);
+    human
+        .related(Human::interests)
+        .find(interest.id, &tx)
+        .await
+        .unwrap();
+    check("L608", &!proxy.collection().is_loaded());
+}

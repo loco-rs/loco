@@ -1736,3 +1736,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D477 | AH | eager_test R03 triage: explicit-join row ported (1); string-scan rows stay n/a; 3 select rows undecided | decisions/D477.md |
 | D478 | AH | habtm find_grouped + associations_test include_with_order / eager_loading count ported (3); string-subject rows stay n/a (D118) | decisions/D478.md |
 | D577 | IN | `HasOneOf::set_counted`: `set` that also answers the owner with its counter-cache columns moved in memory; join_model `test_set_polymorphic_has_one` L142 checked | decisions/D577.md |
+| D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
