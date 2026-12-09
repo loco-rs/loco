@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `tower-http` to 0.7. A request for `/file.css/` (trailing slash) now reaches the fallback instead of serving the file, and the `compression` middleware may answer `406 Not Acceptable` when the client's `Accept-Encoding` allows no encoding it supports. (#1902)
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
