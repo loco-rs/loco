@@ -15,7 +15,7 @@ use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
     reflection, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human, Interest, MixedCaseMonkey, Post, Room,
-    Sponsor, User,
+    Sponsor, User, AdminAccount,
 };
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
@@ -49,12 +49,11 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_should_
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_model_in_module(
 ) {
-    // `Admin::Account` / `Admin::User`: a reflection names its class by the struct, not by the
-    // module path, so the recorded `Admin::User` has no spelling here.
-    if gap("inverse-of-reflection-namespace") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-reflection-namespace");
+    // `Admin::Account` / `Admin::User` are the structs `AdminAccount` / `AdminUser`; `reflection`
+    // spells the module as Rails does.
+    let _cx = Cx::new(&[]).await;
+    check("L50", &has_inverse(AdminAccount::users));
+    check("L51", &reflection(inverse_of(AdminAccount::users)));
 }
 
 #[tokio::test]
