@@ -1481,6 +1481,9 @@ struct MorphInfo {
     /// `id = (a, b)`: the target's composite key spread over these columns (D394); empty for a
     /// single key column.
     id_columns: Vec<String>,
+    /// Per `id = (..)` column: the ordinary model field (index into the fields) that is the
+    /// same column. The morph owns no such column; it reads the field's value (D447).
+    shared: Vec<Option<usize>>,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
     /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
     required: Option<bool>,
@@ -1584,6 +1587,19 @@ impl MorphInfo {
         )
     }
 
+    /// Per key column: an ordinary field of the model already is that column.
+    fn shared_mask(&self) -> Vec<bool> {
+        (0..self.id_columns.len())
+            .map(|at| self.shared.get(at).is_some_and(Option::is_some))
+            .collect()
+    }
+
+    /// How many key columns the morph itself stores.
+    fn owned_ids(&self) -> usize {
+        let shared = self.shared_mask().into_iter().filter(|s| *s).count();
+        self.id_columns.len().max(1) - shared
+    }
+
     /// Every key column of the field named `column`: the `id = (..)` tuple, or the one key.
     fn key_columns(&self, column: &str) -> Vec<String> {
         if self.id_columns.is_empty() {
@@ -1597,6 +1613,16 @@ impl MorphInfo {
 enum FieldKind {
     Plain,
     Morph(MorphInfo),
+}
+
+/// The pairs a morph write sets for its key: every key column, less the ones an ordinary field
+/// of the model writes itself (D447).
+fn morph_split(p: &Tokens, id_columns: &[String], mask: &[bool]) -> Tokens {
+    if mask.iter().any(|shared| *shared) {
+        quote!(#p::split_key_owned(&[#(#id_columns),*], &[#(#mask),*], id))
+    } else {
+        quote!(#p::split_key(&[#(#id_columns),*], id))
+    }
 }
 
 /// Which managed timestamp a field is (SPEC §2.3).
@@ -1700,7 +1726,7 @@ impl FieldInfo {
         match &self.kind {
             FieldKind::Plain => 1,
             FieldKind::Morph(_) if self.alias_of.is_some() => 0,
-            FieldKind::Morph(morph) => 1 + morph.id_columns.len().max(1),
+            FieldKind::Morph(morph) => 1 + morph.owned_ids(),
         }
     }
 }
@@ -2308,6 +2334,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         foreign_type,
         foreign_key,
         id_columns,
+        shared: Vec::new(),
         required,
         id_text,
     })
@@ -2759,6 +2786,27 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ));
             }
             fields[at].alias_of = Some(primary);
+        }
+    }
+    // A key column of `id = (..)` that is also an ordinary field is read from the field (D447).
+    for at in 0..fields.len() {
+        let FieldKind::Morph(morph) = &fields[at].kind else {
+            continue;
+        };
+        if morph.id_columns.is_empty() {
+            continue;
+        }
+        let shared: Vec<Option<usize>> = morph
+            .id_columns
+            .iter()
+            .map(|name| {
+                fields.iter().position(|f| {
+                    matches!(f.kind, FieldKind::Plain) && !f.transient && f.column == *name
+                })
+            })
+            .collect();
+        if let FieldKind::Morph(morph) = &mut fields[at].kind {
+            morph.shared = shared;
         }
     }
     if let Some(sti) = &args.sti {
@@ -3389,6 +3437,15 @@ impl<'a> Generator<'a> {
         let mut binds = Vec::new();
         let mut offset = 0usize;
         let mut offsets: Vec<usize> = Vec::new();
+        let starts: Vec<usize> = self
+            .fields
+            .iter()
+            .scan(0usize, |at, f| {
+                let start = *at;
+                *at += f.width();
+                Some(start)
+            })
+            .collect();
         for field in self.fields {
             offsets.push(offset);
             let ident = &field.ident;
@@ -3457,7 +3514,11 @@ impl<'a> Generator<'a> {
                             readonly: false,
                         }
                     });
-                    for name in &id_columns {
+                    let mask = morph.shared_mask();
+                    for (at, name) in id_columns.iter().enumerate() {
+                        if mask.get(at).copied().unwrap_or(false) {
+                            continue;
+                        }
                         infos.push(quote! {
                             #p::ColumnInfo {
                                 name: #name,
@@ -3472,16 +3533,58 @@ impl<'a> Generator<'a> {
                     }
                     }
                     let id_offset = offset + 1;
+                    let mask = morph.shared_mask();
+                    // Key columns that are ordinary fields are read at the field's position (D447).
+                    let key_at: Option<Tokens> = mask.iter().any(|s| *s).then(|| {
+                        let mut owned = 0usize;
+                        let parts: Vec<Tokens> = mask
+                            .iter()
+                            .enumerate()
+                            .map(|(at, shared)| match morph.shared[at] {
+                                Some(index) if *shared => {
+                                    let position = starts[index];
+                                    quote!(start + #position)
+                                }
+                                _ => {
+                                    let position = id_offset + owned;
+                                    owned += 1;
+                                    quote!(start + #position)
+                                }
+                            })
+                            .collect();
+                        quote!(&[#(#parts),*])
+                    });
                     let arms = morph.targets.iter().map(|target| {
                         let stored = &target.stored;
                         let variant = &target.variant;
-                        let read = morph.read_key(
-                            &p,
-                            target,
-                            quote!(start + #id_offset),
-                            &model_name,
-                            &id_column,
-                        );
+                        let read = match &key_at {
+                            Some(at) => {
+                                let ty = &target.ty;
+                                quote! {
+                                    match #p::decode_key_at::<<#ty as #p::Keyed>::Key>(
+                                        row, #at, #model_name, #id_column,
+                                    )? {
+                                        ::core::option::Option::Some(key) => key,
+                                        ::core::option::Option::None => {
+                                            return ::core::result::Result::Err(#p::Error::Decode {
+                                                model: #model_name,
+                                                column: ::std::string::String::from(#id_column),
+                                                message: ::std::string::String::from(
+                                                    "NULL in a column declared NOT NULL",
+                                                ),
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                            None => morph.read_key(
+                                &p,
+                                target,
+                                quote!(start + #id_offset),
+                                &model_name,
+                                &id_column,
+                            ),
+                        };
                         quote! { #stored => #key_enum::#variant(#read) }
                     });
                     let arms: Vec<Tokens> = arms.collect();
@@ -3496,6 +3599,16 @@ impl<'a> Generator<'a> {
                     };
                     if nullable {
                         let first_key = morph.column_ty(&p, first);
+                        let probe = match &key_at {
+                            Some(at) => quote! {
+                                #p::decode_key_at::<#first_key>(row, #at, #model_name, #id_column)
+                            },
+                            None => quote! {
+                                #p::decode_nullable::<#first_key>(
+                                    row, start + #id_offset, #model_name, #id_column,
+                                )
+                            },
+                        };
                         decodes.push(quote! {
                             #ident: {
                                 let stored = #p::decode_nullable::<::std::string::String>(
@@ -3505,9 +3618,7 @@ impl<'a> Generator<'a> {
                                     ::core::option::Option::None => {
                                         // Both columns are NULL together: a key without a kind
                                         // is a half-set reference.
-                                        if #p::decode_nullable::<#first_key>(
-                                            row, start + #id_offset, #model_name, #id_column,
-                                        ).is_ok_and(|id| id.is_some()) {
+                                        if #probe.is_ok_and(|id| id.is_some()) {
                                             return ::core::result::Result::Err(#p::Error::Decode {
                                                 model: #model_name,
                                                 column: ::std::string::String::from(#id_column),
@@ -3522,9 +3633,7 @@ impl<'a> Generator<'a> {
                                     // `sponsorable_type: ""` as nil).
                                     ::core::option::Option::Some(stored)
                                         if stored.is_empty()
-                                            && #p::decode_nullable::<#first_key>(
-                                                row, start + #id_offset, #model_name, #id_column,
-                                            ).is_ok_and(|id| id.is_none()) =>
+                                            && #probe.is_ok_and(|id| id.is_none()) =>
                                     {
                                         ::core::option::Option::None
                                     }
@@ -3586,6 +3695,9 @@ impl<'a> Generator<'a> {
                             }
                         });
                         for at in 0..id_columns.len() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
                             let bind = part(
                                 quote! {
                                     match __morph { #(#id_arms,)* }
@@ -3604,6 +3716,9 @@ impl<'a> Generator<'a> {
                     } else {
                         binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
                         for at in 0..id_columns.len() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
                             let bind = part(
                                 quote! {
                                     match __morph { #(#id_arms,)* }
@@ -7344,6 +7459,8 @@ impl<'a> Generator<'a> {
                 FieldKind::Morph(morph) => {
                     let key_enum = &morph.key_enum;
                     let id_columns = morph.key_columns(&field.column);
+                    let mask = morph.shared_mask();
+                    let split = morph_split(&p, &id_columns, &mask);
                     let type_column = morph.columns(&field.column).0;
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
@@ -7363,7 +7480,7 @@ impl<'a> Generator<'a> {
                                 #type_column,
                                 #p::Bind::Text(::std::string::String::from(stored)),
                             ));
-                            self.values.extend(#p::split_key(&[#(#id_columns),*], id));
+                            self.values.extend(#split);
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
                     }
@@ -7387,6 +7504,13 @@ impl<'a> Generator<'a> {
                 let first = &morph.targets[0].ty;
                 let null_logical = morph.logical(&p, first);
                 let id_columns = morph.key_columns(&field.column);
+                let mask = morph.shared_mask();
+                let split = morph_split(&p, &id_columns, &mask);
+                let own_columns: Vec<&String> = id_columns
+                    .iter()
+                    .zip(mask.iter().chain(std::iter::repeat(&false)))
+                    .filter_map(|(name, shared)| (!shared).then_some(name))
+                    .collect();
                 let type_column = morph.columns(&field.column).0;
                 let arms = morph.targets.iter().map(|target| {
                     let variant = &target.variant;
@@ -7405,14 +7529,14 @@ impl<'a> Generator<'a> {
                                     #type_column,
                                     #p::Bind::Text(::std::string::String::from(stored)),
                                 ));
-                                self.values.extend(#p::split_key(&[#(#id_columns),*], id));
+                                self.values.extend(#split);
                             }
                             ::core::option::Option::None => {
                                 self.values.push((
                                     #type_column,
                                     #p::Bind::Null(#p::LogicalType::Text),
                                 ));
-                                for __column in [#(#id_columns),*] {
+                                for __column in [#(#own_columns),*] {
                                     self.values.push((
                                         __column,
                                         #p::Bind::Null(

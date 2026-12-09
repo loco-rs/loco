@@ -1992,6 +1992,22 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
     }
 }
 
+/// [`split_key`] without the columns an ordinary model field already writes (`shared[at]`): a
+/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
+#[doc(hidden)]
+#[must_use]
+pub fn split_key_owned(
+    columns: &[&'static str],
+    shared: &[bool],
+    id: Bind,
+) -> Vec<(&'static str, Bind)> {
+    let all = split_key(columns, id);
+    all.into_iter()
+        .zip(shared)
+        .filter_map(|(part, shared)| (!shared).then_some(part))
+        .collect()
+}
+
 /// Part `at` of a composite key's bind (the value of its `at`-th column).
 #[doc(hidden)]
 #[must_use]

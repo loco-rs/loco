@@ -185,7 +185,7 @@ pub mod __private {
     pub use crate::exec::{Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction};
     pub use crate::query::Lockable;
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns, morph_key_part, split_key, morph_in_query, morph_is, morph_none,
+        arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns, morph_key_part, split_key, split_key_owned, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
         Present, Text, Value,
@@ -209,7 +209,7 @@ pub mod __private {
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
+        CompositeKey, decode_nullable, decode_required, decode_key_at, named_nullable, named_required, Bind, DbEnum,
         DbFloatEnum, DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};

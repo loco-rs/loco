@@ -99,3 +99,27 @@ impl crate::ser::Ser for AgThingRecord {
         }
     }
 }
+
+/// `Sharded::BlogPost` with `belongs_to :parent, polymorphic: true` (D447): its key is
+/// `(blog_id, id)` and the parent's key spreads over `(blog_id, parent_id)`, `blog_id` being an
+/// ordinary field of this model, so the reference stores `parent_type` and `parent_id` and reads
+/// `blog_id` from the field.
+#[model(table = "sharded_blog_posts", key = (blog_id, id))]
+pub struct AgShPost {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub title: Option<String>,
+    #[morph_to(crate::ar::cr::ShBlogPost = "Sharded::BlogPost", id = (blog_id, parent_id), no_from)]
+    pub parent: Option<AgShParent>,
+    pub revision: Option<i32>,
+}
+crate::ser_model!(AgShPost);
+
+impl crate::ser::Ser for AgShParentRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::ShBlogPost(m) => m.ser(),
+        }
+    }
+}
