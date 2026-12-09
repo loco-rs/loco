@@ -280,7 +280,7 @@ impl<S: Scheme> PartialEq for Encrypted<S> {
 
 impl<S: Scheme> SqlType for Encrypted<S> {
     const LOGICAL: LogicalType = LogicalType::Text;
-    const ENCRYPTION: Option<crate::model::EncryptedColumn> = Some(crate::model::EncryptedColumn {
+    const ENCRYPTION: Option<crate::types::EncryptedColumn> = Some(crate::types::EncryptedColumn {
         deterministic: S::DETERMINISTIC,
         downcase: S::DOWNCASE,
         open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
@@ -350,7 +350,7 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
 
     /// Rewrite every encrypted column of this row as ciphertext, without callbacks or validation
     /// (Rails `encrypt`: `update_columns`). Rows already encrypted are sealed again.
-    fn encrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::Result<Self>> + Send
+    fn encrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
     where
         E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
     {
@@ -358,7 +358,7 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     }
 
     /// Rewrite every encrypted column of this row as plaintext (Rails `decrypt`).
-    fn decrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::Result<Self>> + Send
+    fn decrypt<E>(&self, db: &E) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
     where
         E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
     {

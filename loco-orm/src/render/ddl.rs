@@ -353,15 +353,10 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
         parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
     }
     if let Some(generated) = &column.generated {
-        let kind = match (column.generated_virtual, dialect) {
-            (false, _) => "STORED",
-            (true, Dialect::Sqlite) => "VIRTUAL",
-            (true, Dialect::Postgres) => {
-                return Err(unsupported(
-                    "a virtual generated column (use `generated`, a stored one)",
-                    dialect,
-                ));
-            }
+        let kind = if column.generated_virtual {
+            "VIRTUAL"
+        } else {
+            "STORED"
         };
         parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
@@ -500,7 +495,14 @@ fn create_table(
     }
     items.extend(inline);
     let mut statement = format!(
-        "CREATE TABLE {}{}",
+        "CREATE {}TABLE {}{}",
+        if def.temporary {
+            "TEMPORARY "
+        } else if def.unlogged && dialect == Dialect::Postgres {
+            "UNLOGGED "
+        } else {
+            ""
+        },
         if if_not_exists { "IF NOT EXISTS " } else { "" },
         quote_table(as_name)
     );
@@ -793,6 +795,37 @@ fn drop_table(name: &str, if_exists: bool) -> String {
 
 /// `ALTER TABLE a RENAME TO b`; both names are one identifier each (Q9), so a dotted
 /// name is not split.
+/// What Rails' PostgreSQL `rename_table` does besides `ALTER TABLE .. RENAME`: the primary key
+/// index follows the table name, and so does each sequence the table owns when it is named
+/// after the table and the column (`<table>_<column>_seq`, a serial or identity key).
+/// Schema-qualified names are left alone (the objects are looked up by bare name).
+fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
+    if from.contains('.') || to.contains('.') {
+        return Vec::new();
+    }
+    let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
+    vec![
+        format!(
+            "ALTER INDEX IF EXISTS {} RENAME TO {}",
+            quote(&format!("{from}_pkey")),
+            quote(&format!("{to}_pkey"))
+        ),
+        format!(
+            "DO $$ DECLARE r record; BEGIN \
+             FOR r IN SELECT s.relname AS seq, a.attname AS col FROM pg_depend d \
+             JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
+             JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
+             WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
+             AND s.relname = {from_l} || '_' || a.attname || '_seq' LOOP \
+             EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', r.seq, {to_l} || '_' || r.col || '_seq'); \
+             END LOOP; END $$",
+            to_q = lit(&quote(to)),
+            from_l = lit(from),
+            to_l = lit(to),
+        ),
+    ]
+}
+
 fn rename_table(from: &str, to: &str) -> String {
     format!("ALTER TABLE {} RENAME TO {}", quote(from), quote(to))
 }
@@ -923,7 +956,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             };
             vec![format!("CREATE TABLE {} AS {sql}", quote_table(name))]
         }
-        DdlOp::RenameTable { from, to } => vec![rename_table(from, to)],
+        DdlOp::RenameTable { from, to } => {
+            let mut out = vec![rename_table(from, to)];
+            if pg {
+                out.extend(rename_table_objects(from, to));
+            }
+            out
+        }
         DdlOp::AddColumn {
             table,
             column,
@@ -1084,6 +1123,28 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 list.join(", ")
             )]
         }
+        DdlOp::CreateType { name, fields } => {
+            pg_only("create_type", dialect)?;
+            let list = fields
+                .iter()
+                .map(|(n, t)| {
+                    Ok(format!(
+                        "{} {}",
+                        quote(n),
+                        type_sql(t, Precision::Default, dialect)?
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            vec![format!(
+                "CREATE TYPE {} AS ({})",
+                quote_table(name),
+                list.join(", ")
+            )]
+        }
+        DdlOp::DropType { name } => {
+            pg_only("drop_type", dialect)?;
+            vec![format!("DROP TYPE {}", quote_table(name))]
+        }
         DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote_table(name))],
         DdlOp::AddEnumValue { name, value } if pg => vec![format!(
             "ALTER TYPE {} ADD VALUE {}",
@@ -1213,6 +1274,8 @@ mod tests {
                 if_exists: false,
                 undo: false,
             }],
+            temporary: false,
+            unlogged: false,
         }
     }
 
@@ -1226,6 +1289,8 @@ mod tests {
             primary_key: vec!["post_id".to_owned(), "tag".to_owned()],
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
         }
     }
 
@@ -1351,6 +1416,8 @@ mod tests {
             primary_key: Vec::new(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
         }
     }
 

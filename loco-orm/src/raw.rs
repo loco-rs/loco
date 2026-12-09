@@ -80,8 +80,8 @@ impl RawExecute {
 /// numbers each `?` as `$1`, `$2`, .... A `?` inside a single-quoted string, a double-quoted
 /// identifier or a `--` comment is left alone, and `??` is a literal `?` (the JSON operators).
 #[must_use]
-pub fn portable_sql(text: &str, dialect: crate::Dialect) -> String {
-    if dialect != crate::Dialect::Postgres {
+pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
+    if dialect != crate::error::Dialect::Postgres {
         return text.to_owned();
     }
     let mut out = String::with_capacity(text.len() + 8);
@@ -725,7 +725,7 @@ impl RawCond {
 #[cfg(test)]
 mod portable_tests {
     use super::portable_sql;
-    use crate::Dialect;
+    use crate::error::Dialect;
 
     #[test]
     fn sqlite_is_unchanged() {

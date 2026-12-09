@@ -275,6 +275,26 @@ pub fn truncate_micros(t: Timestamp) -> Timestamp {
     t.with_nanosecond(truncated).unwrap_or(t)
 }
 
+/// How an `Encrypted<S>` column is encrypted, read off its scheme.
+#[derive(Clone, Copy, Debug)]
+pub struct EncryptedColumn {
+    /// `deterministic: true`: equal plaintexts store equal ciphertexts, so the column is queryable.
+    pub deterministic: bool,
+    /// `downcase: true`: the plaintext is lower-cased before it is sealed.
+    pub downcase: bool,
+    /// Reads the plaintext of a stored value (the current scheme, then each previous one).
+    #[doc(hidden)]
+    pub open: fn(&str) -> Option<String>,
+}
+
+impl PartialEq for EncryptedColumn {
+    fn eq(&self, other: &Self) -> bool {
+        self.deterministic == other.deterministic && self.downcase == other.downcase
+    }
+}
+
+impl Eq for EncryptedColumn {}
+
 /// A Rust type that maps to one SQL type.
 pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
@@ -282,7 +302,7 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     const LOGICAL: LogicalType;
     /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
     #[doc(hidden)]
-    const ENCRYPTION: Option<crate::model::EncryptedColumn> = None;
+    const ENCRYPTION: Option<EncryptedColumn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;

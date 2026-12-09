@@ -37,31 +37,13 @@ pub struct ColumnInfo {
     pub primary_key: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`).
     pub readonly: bool,
-    /// `#[column(generated)]`: the database computes it; never written.
+    /// The database computes the column (`#[column(generated)]`): no insert or update names it.
     pub generated: bool,
     /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
     pub encryption: Option<EncryptedColumn>,
 }
 
-/// How an `Encrypted<S>` column is encrypted, read off its scheme.
-#[derive(Clone, Copy, Debug)]
-pub struct EncryptedColumn {
-    /// `deterministic: true`: equal plaintexts store equal ciphertexts, so the column is queryable.
-    pub deterministic: bool,
-    /// `downcase: true`: the plaintext is lower-cased before it is sealed.
-    pub downcase: bool,
-    /// Reads the plaintext of a stored value (the current scheme, then each previous one).
-    #[doc(hidden)]
-    pub open: fn(&str) -> Option<String>,
-}
-
-impl PartialEq for EncryptedColumn {
-    fn eq(&self, other: &Self) -> bool {
-        self.deterministic == other.deterministic && self.downcase == other.downcase
-    }
-}
-
-impl Eq for EncryptedColumn {}
+pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
