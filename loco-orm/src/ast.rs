@@ -37,6 +37,9 @@ pub enum BinOp {
     AnyOf,
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
+    /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
+    /// as given (D960).
+    Pg(&'static str),
 }
 
 /// A SQL function Loco renders itself.

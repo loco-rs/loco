@@ -39,6 +39,7 @@ pub mod migrate;
 pub mod model;
 pub mod password;
 pub mod pool_settings;
+pub mod pg;
 pub mod present;
 pub mod query;
 pub mod query_logs;
@@ -172,6 +173,7 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
+    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;

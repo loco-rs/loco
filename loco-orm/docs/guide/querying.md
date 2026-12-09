@@ -7174,3 +7174,40 @@ decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decim
 digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
+
+## 179. PostgreSQL value types (RF, D960)
+
+Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
+`Error::Unsupported` on SQLite.
+
+```rust
+#[model(table = "bookings")]
+pub struct Booking {
+    pub id: Id<Booking>,
+    pub stay: Option<PgRange<Date>>,       // daterange
+    pub price: Option<Money>,              // money
+    pub from_ip: Option<Inet>,             // inet (Cidr, MacAddr likewise)
+    pub spot: Option<Point>,               // point (Line, LSeg, Box2D, Path, Polygon, Circle)
+    pub expires: Option<Infinitable<Date>>, // date that may be 'infinity'
+    pub tags: Option<Hstore>,              // hstore (needs `CREATE EXTENSION hstore`)
+}
+
+Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(&db).await?;
+Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
+Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
+Booking::query().filter(Booking::tags.has_key("color")).all(&db).await?;    // tags ? $1
+```
+
+Ranges are `PgRange::new(Bound, Bound)`, `PgRange::empty()` or built `From` a std range; PostgreSQL
+canonicalises discrete ranges to `[lower, upper)`, so `10..=20` reads back as `10..21`. Operators:
+`RangeOps` (`contains`, `contains_value`, `contained_by`, `overlaps`, `strictly_left_of`,
+`strictly_right_of`, `adjacent_to`), `HstoreOps` (`contains`, `contained_by`, `has_key`, `value`),
+`GeometricOps` (`distance`, `contains`, `contains_point`, `contained_by`, `overlaps`) and `NetOps`
+(`within`, `holds`, `overlaps`). `Money` binds through `CAST(CAST($n AS numeric) AS money)`, so
+the session's `lc_monetary` never changes the value.
+
+Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`,
+`hstore`, `point`, `line`, `lseg`, `box_`, `path`, `polygon`, `circle`, `money`, `inet`, `cidr`,
+`macaddr`. Serial/identity keys (`t.id()`), `.collation(..)` and `.generated("expr")` behave the
+same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
+`Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.

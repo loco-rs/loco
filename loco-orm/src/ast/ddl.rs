@@ -41,6 +41,9 @@ pub enum ColType {
         values: Vec<String>,
     },
     Array(Box<Self>),
+    /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
+    /// on SQLite.
+    Pg(crate::pg::PgKind),
 }
 
 /// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
