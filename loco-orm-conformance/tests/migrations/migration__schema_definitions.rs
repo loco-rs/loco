@@ -7,10 +7,10 @@
 //! running them, and `Schema::recorded` (D76.1) returns each as a typed
 //! `RecordedOp` carrying its `TableSpec` / `IndexSpec` / `ColumnSpec`. Each
 //! assertion reads that spec; no database statement is issued for the definition.
-//! `test_build_change_column_*` (L81, L93) are Rails-skipped on SQLite; no recorded
-//! dialect runs here, so they stay unported (proposed to the coordinator).
-use loco_orm::migrate::{RecordedOp, Schema};
+//! `test_build_change_column_*` (L81, L93) are Rails-skipped on SQLite.
+use loco_orm::migrate::{DefaultValue, RecordedOp, Schema};
 use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 fn only(s: &Schema) -> RecordedOp {
@@ -116,5 +116,44 @@ async fn migration__schema_definitions__test_build_create_index_definition() {
     match only(&s) {
         RecordedOp::AddIndex(i) => check("L61", &i.name),
         other => panic!("expected add_index, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn migration__schema_definitions__test_build_change_column_definition() {
+    // `unless current_adapter?(:SQLite3Adapter)`.
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut s = Schema::new();
+    s.change_column("test", "foo", |c| {
+        c.integer();
+    });
+    match only(&s) {
+        RecordedOp::ChangeColumn { column, .. } => check("L88", &column.name),
+        other => panic!("expected change_column, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn migration__schema_definitions__test_build_change_column_default_definition() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut s = Schema::new();
+    s.change_default("test", "foo", DefaultValue::none(), "new");
+    match only(&s) {
+        RecordedOp::ChangeDefault { column, to, .. } => {
+            let default = if to == DefaultValue::from("new") {
+                "new"
+            } else {
+                "other"
+            };
+            check("L99", &default);
+            check("L102", &column);
+        }
+        other => panic!("expected change_default, got {other:?}"),
     }
 }
