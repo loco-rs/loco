@@ -217,19 +217,17 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
     let tx = cx.tx().await;
     let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
     let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
-    // `posts(:thinking).tagging = tagging`.
-    let tagging = thinking
+    // `posts(:thinking).tagging = tagging`: `set_counted` also answers the held owner, whose
+    // `tags_count` the new tagging's counter callback moved in memory (D577).
+    let (tagging, held) = thinking
         .assoc(SpecialPost::opt_tagging)
-        .set(&tagging, &tx)
+        .set_counted(&tagging, &tx)
         .await
         .unwrap();
     check("L140", &tagging.ser()["attributes"]["taggable_type"]);
     check("L141", &tagging.ser()["attributes"]["taggable_id"]);
-    // L142 (`assert_equal posts(:thinking), tagging.taggable`) is not checked: Rails records the
-    // in-memory `thinking`, whose `tags_count` its own counter callback moved +1 (2) while the
-    // row it stands for ends at 1 (the old tagging's -1 and the new one's +1 net out). A row is a
-    // value here, so only the stored 1 exists to compare, and it can never equal that 2.
-    let _ = gap("association-target-memory");
+    // `assert_equal posts(:thinking), tagging.taggable`: the held, counted owner.
+    check("L142", &held.ser());
 }
 
 #[tokio::test]
