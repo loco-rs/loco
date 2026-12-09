@@ -917,8 +917,7 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
 /// `assert_nothing_raised { .. }`: SQLite's recorded value is the block's own result, PostgreSQL's is `true`.
 fn check_if_pg(key: &str, m: &mut Mig, value: Vec<serde_json::Value>) {
     if m.dialect() == loco_orm_conformance::oracle::Dialect::Postgres {
-        assert!(!value.is_empty(), "the table is still there");
-        check(key, &true);
+        check(key, &!value.is_empty());
     } else {
         check(key, &value);
     }

@@ -543,8 +543,12 @@ async fn migration__test_drop_index_from_table_named_values() {
     let left = empty_result(&mut m, "values").await;
     // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
     if m.dialect() == Dialect::Postgres {
-        assert_eq!(left["__result"]["rows"], serde_json::json!([]));
-        check("L1197", &true);
+        check(
+            "L1197",
+            &left["__result"]["rows"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        );
     } else {
         check("L1197", &left);
     }
@@ -574,8 +578,12 @@ async fn migration__test_drop_index_by_name() {
     let left = empty_result(&mut m, "values").await;
     // SQLite records the block's own result; PostgreSQL's `assert_nothing_raised` is `true`.
     if m.dialect() == Dialect::Postgres {
-        assert_eq!(left["__result"]["rows"], serde_json::json!([]));
-        check("L1213", &true);
+        check(
+            "L1213",
+            &left["__result"]["rows"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        );
     } else {
         check("L1213", &left);
     }

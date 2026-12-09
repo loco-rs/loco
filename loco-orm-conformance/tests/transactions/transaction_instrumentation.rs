@@ -140,8 +140,10 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
         })
         .await
         .unwrap();
-    for _ in started(&log) {
-        check("L29", &true);
+    for e in events(&log) {
+        if matches!(e, Ev::Started { .. }) {
+            check("L29", &matches!(e, Ev::Started { .. }));
+        }
     }
 }
 
@@ -165,8 +167,10 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_for_re
         })
         .await
         .unwrap();
-    for _ in started(&log) {
-        check("L49", &true);
+    for e in events(&log) {
+        if matches!(e, Ev::Started { .. }) {
+            check("L49", &matches!(e, Ev::Started { .. }));
+        }
     }
 }
 
