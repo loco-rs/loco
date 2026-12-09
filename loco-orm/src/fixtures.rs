@@ -396,6 +396,31 @@ impl Fixtures {
         Ok(count)
     }
 
+    /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
+    /// table before writing its fixtures). Children go first: tables in reverse order.
+    pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
+        if db.dialect() == Dialect::Postgres {
+            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
+        }
+        let mut joins: Vec<&str> = Vec::new();
+        for set in &self.tables {
+            for (_, join, ..) in &set.habtm {
+                if !joins.contains(join) {
+                    joins.push(join);
+                }
+            }
+        }
+        for join in joins {
+            db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
+                .await?;
+        }
+        for set in self.tables.iter().rev() {
+            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+                .await?;
+        }
+        Ok(())
+    }
+
     /// After the load: every foreign key of the loaded tables must find its row, or this is a
     /// [`ForeignKeyViolation`](Error::ForeignKeyViolation) naming the table (Rails'
     /// `check_all_foreign_keys_valid!`).
@@ -534,6 +559,71 @@ impl Fixtures {
         let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         self.get_all::<M, E>(&refs, db).await
+    }
+}
+
+impl Fixtures {
+    /// A fingerprint of everything that decides what [`load`](Self::load) writes: the tables,
+    /// their rows, the references and the pinned time.
+    #[must_use]
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        format!("{:?}|{:?}", self.tables, self.now).hash(&mut hasher);
+        hasher.finish()
+    }
+}
+
+/// Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
+/// unchanged since, is not loaded again.
+///
+/// One cache belongs to one database (as Rails' cache belongs to one connection). A changed
+/// fixture set has a different [`fingerprint`](Fixtures::fingerprint), so it reloads;
+/// [`invalidate`](Self::invalidate) forgets everything (call it when the tables were wiped
+/// behind the loader's back, or the database was swapped).
+#[derive(Clone, Debug, Default)]
+pub struct FixtureCache {
+    loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
+}
+
+impl FixtureCache {
+    /// An empty cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Load `fixtures` unless this cache has already loaded this exact set. Returns the
+    /// statement count, or `None` when the load was skipped.
+    pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
+        let key = fixtures.fingerprint();
+        if self.lock().contains(&key) {
+            return Ok(None);
+        }
+        fixtures.clear(db).await?;
+        let count = fixtures.load(db).await?;
+        // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
+        let mut loaded = self.lock();
+        loaded.clear();
+        loaded.insert(key);
+        Ok(Some(count))
+    }
+
+    /// Whether `fixtures` would be skipped.
+    #[must_use]
+    pub fn is_loaded(&self, fixtures: &Fixtures) -> bool {
+        self.lock().contains(&fixtures.fingerprint())
+    }
+
+    /// Forget every loaded set; the next [`load`](Self::load) writes again.
+    pub fn invalidate(&self) {
+        self.lock().clear();
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<u64>> {
+        self.loaded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
