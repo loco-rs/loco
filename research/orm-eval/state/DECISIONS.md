@@ -1743,3 +1743,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
 | D479 | AH | D575 R03 eager rows with a typed equivalent: string joined preloads, select on joined table (all_with), cpk explicit select (3 rows) | decisions/D479.md |
 | D840 | AH | D575 R03 string-join rows with a typed alias/left join: user_supplied_joins_order, eager_load_with_string_joins, left_outer_joins_with_string_join (3 rows); 3 proposed n/a under D118 | decisions/D840.md |
+| D841 | AH | D575 R03 join_model eager_load_has_many_through_has_many (1 row) + records the n/a rulings for has_many_through/has_one/cascaded rows; 6 join_model rows proposed n/a | decisions/D841.md |

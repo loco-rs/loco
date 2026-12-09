@@ -628,8 +628,9 @@ area = "associations"
 ruby = "test_eager_load_has_many_through_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D841"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_eager_load_has_many_through_has_many_with_conditions"
