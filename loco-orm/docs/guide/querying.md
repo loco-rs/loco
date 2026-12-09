@@ -6529,3 +6529,21 @@ Rules: give it for every target or for none; it does not combine with `id_text` 
 reference); the column must be a `String` field of the target (anything else is a compile error). The column
 must be unique in the target table: on a duplicate a preload takes the first row. Not supported: `has_many(.., as = ..)`
 over such a morph, and `From` conversions of the target models into the key enum.
+
+## 157. Preloading over rows that already carry the relation (`Row`, AH, D431)
+
+```rust,ignore
+let rows = Preloader::spec(Post::author)
+    .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
+    .run(&tx)
+    .await?;
+```
+
+`Preloader::spec(preload)` names the relations without rows; `.over(rows)` hands in a mix of `Row::Loaded(..)`,
+a row that already has exactly those relations (an earlier preloader's output), and `Row::Plain(model)`. Loaded
+rows pass through with no statement; the plain rows are loaded in one batch, and the result keeps the input
+order. Rails: a preload over records of which some already have the association loaded.
+
+`OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
+state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
+preload; a loaded middle level of a through chain is not supported.

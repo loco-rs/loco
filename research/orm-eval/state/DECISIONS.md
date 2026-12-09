@@ -1560,3 +1560,7 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D436
 
 See `research/orm-eval/state/decisions/D436.md` (AH): a stored record adopted by a new owner is already `Graph::of(&record)` under `has_one`/`has_many`; join_model L145 `test_set_polymorphic_has_one_on_new_record` ported as a persisted outcome, no API change. The other two N2 rows stay gapped as `association-target-memory`.
+
+## D431
+
+See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.

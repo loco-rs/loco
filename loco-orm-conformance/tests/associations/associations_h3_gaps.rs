@@ -471,7 +471,7 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
+    // Rails L930: the loaded record is the MIDDLE level of a through chain (`Member.organization`, then `organization_member_details_2` through it). D431's `Row::Loaded` skips a loaded ROOT row only; a loaded middle level has no entry point, and `t1::Member` declares neither through relation
     if gap("preload-loaded-rows") {
         return;
     }
