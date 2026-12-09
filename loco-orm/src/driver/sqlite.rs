@@ -41,11 +41,11 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
-    if config.shared_cache {
-        options = options.shared_cache(true);
-    }
     if config.read_only {
         options = options.read_only(true);
+    }
+    if config.shared_cache {
+        options = options.shared_cache(true);
     }
     if !in_memory {
         // Rails creates the missing parent directories of the database file.

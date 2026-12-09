@@ -104,6 +104,8 @@ pub struct ColumnDef {
     pub comment: Option<String>,
     /// A stored generated column's expression.
     pub generated: Option<String>,
+    /// The generated column is computed on read (`VIRTUAL`), not stored.
+    pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
 }
@@ -122,6 +124,7 @@ impl ColumnDef {
             check: None,
             comment: None,
             generated: None,
+            generated_virtual: false,
             precision: Precision::Default,
         }
     }
@@ -208,6 +211,11 @@ pub struct TableDef {
     pub primary_key: Vec<String>,
     pub foreign_keys: Vec<ForeignKeyDef>,
     pub checks: Vec<CheckDef>,
+    /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`.
+    pub temporary: bool,
+    /// `create_table(.., options: "UNLOGGED")` or the `create_unlogged_tables` setting:
+    /// `CREATE UNLOGGED TABLE` on PostgreSQL; a temporary table is never also unlogged.
+    pub unlogged: bool,
 }
 
 impl TableDef {
@@ -405,6 +413,14 @@ pub enum DdlOp {
     DropEnum {
         name: String,
     },
+    /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
+    CreateType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
+    DropType {
+        name: String,
+    },
     AddEnumValue {
         name: String,
         value: String,
@@ -425,6 +441,11 @@ pub enum DdlOp {
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
+    },
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL only).
+    RenameSchema {
+        from: String,
+        to: String,
     },
     /// `CREATE VIRTUAL TABLE name USING module(args)` (SQLite only).
     CreateVirtualTable {

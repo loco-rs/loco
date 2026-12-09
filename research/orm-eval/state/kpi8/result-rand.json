@@ -1,0 +1,257 @@
+{
+  "_base": {
+    "excluded": {},
+    "stages": {
+      "note": "last base verify used as control (KPI8_FAST)"
+    },
+    "status": "green"
+  },
+  "_summary": {
+    "base": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "caught": 2,
+    "classes": 34,
+    "measured_on": [
+      "932585a178cf416d1d123f05792822e1bcbe7b2d"
+    ],
+    "rate": 0.0606,
+    "valid": 33
+  },
+  "r04-instrument-976": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r05-reflect-1488": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r08-expr-1073": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r09-disabled-278": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r10-sql-147": {
+    "caught": true,
+    "first_failing_test": "lib::render::expr::tests::insert_quirks_are_pinned",
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "r11-ast-865": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "r12-exec-1357": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r14-expr-1717": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r16-schema-3444": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r18-query-2773": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r19-tasks-180": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r22-ddl-860": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r24-merge-460": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r25-schema-2736": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r27-alias-142": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r31-ddl-198": {
+    "caught": null,
+    "first_failing_test": "error[E0004]: non-exhaustive patterns: `(&ColType::Boolean, true)`, `(&ColType::SmallInt, true)`, `(&ColType::Integer, true)` and 19 more not covered",
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "loco-orm",
+    "status": "invalid"
+  },
+  "r35-internal_metadata-164": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r36-validate-250": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r37-catalog-858": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r39-alias-192": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r40-copy-59": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r41-catalog-283": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r42-schema-3334": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r45-dump-549": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r47-query-427": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r48-query-1058": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r50-schema-650": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r52-merge-288": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r54-copy-83": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r55-instrument-202": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r56-catalog-193": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r58-instrument-993": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r59-tasks-557": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  },
+  "r60-validate-325": {
+    "caught": false,
+    "first_failing_test": null,
+    "measured_on": "932585a178cf416d1d123f05792822e1bcbe7b2d",
+    "stage": "",
+    "status": "missed"
+  }
+}

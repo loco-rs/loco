@@ -1,15 +1,15 @@
-error[E0308]: mismatched types
+error[E0277]: the select returns `loco_orm::Id<Post>`, but `String` is needed here
  --> tests/ui/w1_select_union_other_row.rs:8:26
   |
 8 |     let _ = titles.union(ids);
-  |                    ----- ^^^ expected `Select<_, String>`, found `Select<Post, Id<Post>>`
+  |                    ----- ^^^ returns `loco_orm::Id<Post>`, not `String`
   |                    |
-  |                    arguments to this method are incorrect
+  |                    required by a bound introduced by this call
   |
-  = note: expected struct `loco_orm::Select<_, String>`
-             found struct `loco_orm::Select<Post, loco_orm::Id<Post>>`
-note: method defined here
+  = help: the trait `query::compose::SameRows<String>` is not implemented for `loco_orm::Id<Post>`
+  = note: both sides of a set operation, and a CTE or derived table against its model, must return the same row type
+note: required by a bound in `query::compose::<impl loco_orm::Select<S, T>>::union`
  --> src/query/compose.rs
   |
-  |     pub fn union<S2>(self, other: Select<S2, T>) -> Self {
-  |            ^^^^^
+  |     pub fn union<S2, T2: SameRows<T>>(self, other: Select<S2, T2>) -> Self {
+  |                          ^^^^^^^^^^^ required by this bound in `query::compose::<impl Select<S, T>>::union`

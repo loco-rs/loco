@@ -9,7 +9,22 @@ use crate::load::Relation;
 use crate::model::{Column, Model};
 use crate::scope::{Opt, Scope, Within};
 
-use super::Query;
+use super::{compose::Correlated, Query};
+
+/// A correlated subquery over the table of alias `A`, read under the alias's name, that may
+/// also read the enclosing query's table `O` (D928). This is the form for a subquery over the
+/// *same* table as the outer query: inner columns are written `A::col(Post::author_id)`, outer
+/// ones `Post::id`, so the two never share a name.
+#[must_use]
+pub fn correlate_alias<A: TableAlias, O: Model>() -> Correlated<O, (A, O)> {
+    let mut ast = crate::ast::SelectAst::new(A::NAME, super::model_columns::<A::Model>());
+    ast.model = Some(<A::Model as Model>::NAME);
+    ast.from_table = Some(<A::Model as Model>::TABLE);
+    if let Some(column) = <A::Model as Model>::SOFT_DELETE {
+        ast.and_filter(Node::IsNull(Box::new(Node::column(A::NAME, column))));
+    }
+    Correlated::from_ast(ast)
+}
 
 /// A second name for the table of `Model`. Declared with [`alias!`](crate::alias).
 pub trait TableAlias: Sized + 'static {
@@ -40,6 +55,12 @@ macro_rules! alias {
         $(#[$meta])*
         #[derive(Clone, Copy, Debug)]
         $vis struct $name;
+
+        // An alias never shares a scope key with another table, so a condition over it and one
+        // over another table combine into a two-table scope.
+        impl $crate::scope::ScopeKey for $name {
+            type Key = $crate::scope::Never;
+        }
 
         impl $crate::query::TableAlias for $name {
             type Model = $model;

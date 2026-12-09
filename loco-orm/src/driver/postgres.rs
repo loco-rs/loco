@@ -29,11 +29,35 @@ pub(super) async fn connect(
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
+    for (name, _) in &config.session_variables {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return Err(Error::Configuration(format!(
+                "session variable name `{name}` must be letters, digits, `_` or `.`"
+            )));
+        }
+    }
+    let variables = config.session_variables.clone();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
         .options(startup);
     PgPoolOptions::new()
+        .after_connect(move |conn, _meta| {
+            let variables = variables.clone();
+            Box::pin(async move {
+                for (name, rhs) in &variables {
+                    let sql = format!("SET {name} TO {rhs}");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *conn)
+                        .await?;
+                }
+                Ok(())
+            })
+        })
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
         .before_acquire(|conn, meta| {
@@ -73,6 +97,27 @@ pub(super) async fn connect(
         .connect_with(options)
         .await
         .map_err(|e| translate(e, Dialect::Postgres))
+}
+
+/// A text parameter the server types from context (parameter type OID 0).
+struct Untyped(String);
+
+impl sqlx::Type<sqlx::Postgres> for Untyped {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
+    }
+    fn compatible(_: &sqlx::postgres::PgTypeInfo) -> bool {
+        true
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+    }
 }
 
 type Query =
@@ -115,6 +160,10 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
+            // `text` it is compared with the column's blanks stripped and never matches; sent
+            // untyped, the server takes the column's own type (`bpchar` ignores the padding).
+            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(v),

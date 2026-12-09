@@ -594,7 +594,7 @@ match Migrator::new(db, all).check_pending().await {
 ### 5.1 Status and version control
 
 `status()` returns a `Status` per version: `version`, `name`, `applied_at` and a
-`MigrationState`: `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
+`MigrationState` (`use loco_orm::migrate::{Migrator, MigrationState, Migrations};`, or `loco_orm::migrate::prelude::*`): `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
 but no longer in the code). `Status` prints as one `db:migrate:status` line and
 `status_table()` is the whole table, header first:
 

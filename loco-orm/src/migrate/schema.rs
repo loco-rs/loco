@@ -274,8 +274,6 @@ column_types! {
     time => ColType::Time;
     /// A timestamp with time zone (`Timestamp`).
     timestamp => ColType::Timestamp;
-    /// A timestamp without time zone (`NaiveDateTime`).
-    datetime => ColType::DateTime;
     /// `numeric` with no precision or scale (Rails `t.decimal :x`): any number of
     /// digits on PostgreSQL.
     decimal_unbounded => ColType::Decimal(None);
@@ -389,6 +387,11 @@ impl ColumnBuilder {
         })
     }
 
+    /// A column of the PostgreSQL composite type `type_name` (`CREATE TYPE .. AS (..)`).
+    pub fn composite(&mut self, type_name: &'static str) -> &mut Self {
+        self.set_type(ColType::Pg(PgKind::Composite(type_name)))
+    }
+
     /// A PostgreSQL array of the element type set in `element`.
     pub fn array(&mut self, element: impl FnOnce(&mut Self)) -> &mut Self {
         let mut inner = Self::untyped("element");
@@ -491,9 +494,18 @@ impl ColumnBuilder {
         self
     }
 
-    /// A stored generated column.
+    /// A stored generated column (`GENERATED ALWAYS AS (sql) STORED`).
     pub fn generated(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.generated = Some(sql.into());
+        self.def.generated_virtual = false;
+        self
+    }
+
+    /// A virtual generated column, computed when read (Rails `t.virtual .., as: sql`;
+    /// `stored: false`). SQLite and PostgreSQL 18 or later.
+    pub fn virtual_as(&mut self, sql: impl Into<String>) -> &mut Self {
+        self.def.generated = Some(sql.into());
+        self.def.generated_virtual = true;
         self
     }
 
@@ -1384,6 +1396,82 @@ enum TableItem {
     Default(String, DefaultValue, DefaultValue),
 }
 
+/// What `datetime` means on PostgreSQL (Rails `PostgreSQLAdapter.datetime_type`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DatetimeType {
+    /// `timestamp` (without time zone), the default.
+    #[default]
+    Timestamp,
+    /// `timestamptz`.
+    Timestamptz,
+    /// A named PostgreSQL type (a native-database-types entry such as an enum).
+    Named(&'static str),
+}
+
+static DATETIME_TYPE: std::sync::Mutex<DatetimeType> =
+    std::sync::Mutex::new(DatetimeType::Timestamp);
+
+/// Rails `PostgreSQLAdapter.datetime_type = :timestamptz`: what `datetime` columns become.
+pub fn set_datetime_type(ty: DatetimeType) {
+    if let Ok(mut t) = DATETIME_TYPE.lock() {
+        *t = ty;
+    }
+}
+
+/// The `datetime_type` setting.
+#[must_use]
+pub fn datetime_type() -> DatetimeType {
+    DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default()
+}
+
+fn datetime_col() -> ColType {
+    match datetime_type() {
+        DatetimeType::Timestamp => ColType::DateTime,
+        DatetimeType::Timestamptz => ColType::Timestamp,
+        DatetimeType::Named(name) => ColType::Pg(PgKind::Composite(name)),
+    }
+}
+
+impl ColumnBuilder {
+    /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
+    pub fn timestamp_naive(&mut self) -> &mut Self {
+        self.set_type(ColType::DateTime)
+    }
+
+    /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
+    pub fn datetime(&mut self) -> &mut Self {
+        self.set_type(datetime_col())
+    }
+}
+
+impl TableBuilder {
+    /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
+    pub fn timestamp_naive(&mut self, name: &str) -> &mut ColumnBuilder {
+        self.push_column(name, ColType::DateTime)
+    }
+
+    /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
+    pub fn datetime(&mut self, name: &str) -> &mut ColumnBuilder {
+        self.push_column(name, datetime_col())
+    }
+}
+
+static CREATE_UNLOGGED_TABLES: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `PostgreSQLAdapter.create_unlogged_tables = true`: every `create_table` that is
+/// not temporary writes `CREATE UNLOGGED TABLE` on PostgreSQL. `change_table` is not
+/// affected. Process-wide, like the Rails class attribute.
+pub fn set_create_unlogged_tables(on: bool) {
+    CREATE_UNLOGGED_TABLES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The `create_unlogged_tables` setting.
+#[must_use]
+pub fn create_unlogged_tables() -> bool {
+    CREATE_UNLOGGED_TABLES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The block of `create_table`, `create_join_table`, `drop_table_with` and
 /// `change_table` (`t`).
 #[derive(Clone, Debug)]
@@ -1402,12 +1490,28 @@ pub struct TableBuilder {
     morphs: Vec<MorphBuilder>,
     primary_key: Vec<String>,
     comment: Option<String>,
+    temporary: bool,
+    unlogged: bool,
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
 }
 
 impl TableBuilder {
+    /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
+    /// unlogged (PostgreSQL has no `CREATE TEMPORARY UNLOGGED TABLE`).
+    pub const fn temporary(&mut self) -> &mut Self {
+        self.temporary = true;
+        self
+    }
+
+    /// `create_table(.., options: "UNLOGGED")`: `CREATE UNLOGGED TABLE` on PostgreSQL
+    /// (ignored elsewhere). [`set_create_unlogged_tables`] makes it the default.
+    pub const fn unlogged(&mut self) -> &mut Self {
+        self.unlogged = true;
+        self
+    }
+
     fn new(name: &str, change: bool) -> Self {
         Self {
             key_prefix: PrimaryKeyPrefix::Id,
@@ -1425,6 +1529,8 @@ impl TableBuilder {
             morphs: Vec::new(),
             primary_key: Vec::new(),
             comment: None,
+            temporary: false,
+            unlogged: false,
             items: Vec::new(),
             errors: Vec::new(),
         }
@@ -1541,6 +1647,11 @@ impl TableBuilder {
         values: impl IntoIterator<Item = i16>,
     ) -> &mut ColumnBuilder {
         self.push_column(name, ColType::SmallInt).enum_int(values)
+    }
+
+    /// A column of the PostgreSQL composite type `type_name`.
+    pub fn composite(&mut self, name: &str, type_name: &'static str) -> &mut ColumnBuilder {
+        self.push_column(name, ColType::Pg(PgKind::Composite(type_name)))
     }
 
     /// A column of the PostgreSQL enum type `type_name` (`create_enum`).
@@ -1819,6 +1930,10 @@ impl TableBuilder {
             primary_key: self.primary_key.clone(),
             foreign_keys: Vec::new(),
             checks: Vec::new(),
+            temporary: self.temporary,
+            unlogged: !self.change
+                && !self.temporary
+                && (self.unlogged || create_unlogged_tables()),
         };
         let mut indexes = Vec::new();
         for item in &self.items {
@@ -2513,6 +2628,23 @@ fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
         steps,
         Some(rename(to, from)),
     )
+}
+
+fn rename_schema_op(from: &str, to: &str) -> Op {
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameSchema {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
+            vec![DdlOp::RenameSchema {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            }],
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(recorded, from, steps, Some(rename(to, from)))
 }
 
 fn rename_enum_op(from: &str, to: &str) -> Op {
@@ -3535,6 +3667,26 @@ impl Schema {
         self.push(enum_op(name, values, false));
     }
 
+    /// A PostgreSQL composite type, `CREATE TYPE name AS (field type, ..)`
+    /// (`Error::Unsupported` on SQLite); inverse `drop_type`. Use it as a column with
+    /// `t.composite(col, name)`.
+    pub fn create_type<'a, I>(&mut self, name: &str, fields: I)
+    where
+        I: IntoIterator<Item = (&'a str, ColType)>,
+    {
+        let fields = fields.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+        self.push(type_op(name, fields, true));
+    }
+
+    /// Drop a composite type (give its fields); inverse `create_type`.
+    pub fn drop_type<'a, I>(&mut self, name: &str, fields: I)
+    where
+        I: IntoIterator<Item = (&'a str, ColType)>,
+    {
+        let fields = fields.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+        self.push(type_op(name, fields, false));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -3558,6 +3710,12 @@ impl Schema {
     /// named `schema.table`.
     pub fn create_schema(&mut self, name: &str) {
         self.push(schema_op(name, true));
+    }
+
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
+    /// in the schema move with it.
+    pub fn rename_schema(&mut self, from: &str, to: &str) {
+        self.push(rename_schema_op(from, to));
     }
 
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
@@ -3804,6 +3962,39 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
     }
 }
 
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let recorded_drop = RecordedOp::DropType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let created = DdlOp::CreateType {
+        name: name.to_owned(),
+        fields,
+    };
+    let dropped = DdlOp::DropType {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn view_op(name: &str, sql: &str, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateView {
         name: name.to_owned(),
@@ -3895,7 +4086,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DisableExtension { name, .. }
         | DdlOp::CreateSchema { name }
         | DdlOp::DropSchema { name } => check_ident(name, errors),
-        DdlOp::RenameEnum { from, to } => {
+        DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
         }
@@ -3909,6 +4100,8 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name }
+        | DdlOp::CreateType { name, .. }
+        | DdlOp::DropType { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),

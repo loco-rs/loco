@@ -9,21 +9,21 @@
  "levels": {
   "1": {
    "applicable": 303,
-   "covered": 31,
+   "covered": 55,
    "failing": 0,
-   "uncovered": 272
+   "uncovered": 248
   },
   "2": {
    "applicable": 7650,
-   "covered": 77,
+   "covered": 174,
    "failing": 0,
-   "uncovered": 7573
+   "uncovered": 7476
   },
   "3": {
    "applicable": 4140,
-   "covered": 0,
+   "covered": 8,
    "failing": 0,
-   "uncovered": 4140
+   "uncovered": 4132
   }
  },
  "pairs": {
@@ -34,7 +34,7 @@
   },
   "CE": {
    "applicable": 331,
-   "covered": 22,
+   "covered": 27,
    "failing": 0
   },
   "DA": {
@@ -44,17 +44,17 @@
   },
   "DC": {
    "applicable": 38,
-   "covered": 9,
+   "covered": 16,
    "failing": 0
   },
   "DE": {
    "applicable": 50,
-   "covered": 13,
+   "covered": 14,
    "failing": 0
   },
   "DS": {
    "applicable": 113,
-   "covered": 0,
+   "covered": 4,
    "failing": 0
   },
   "EA": {
@@ -69,22 +69,22 @@
   },
   "FC": {
    "applicable": 1701,
-   "covered": 16,
+   "covered": 39,
    "failing": 0
   },
   "FD": {
    "applicable": 354,
-   "covered": 8,
+   "covered": 48,
    "failing": 0
   },
   "FE": {
    "applicable": 512,
-   "covered": 9,
+   "covered": 18,
    "failing": 0
   },
   "FS": {
    "applicable": 2103,
-   "covered": 0,
+   "covered": 4,
    "failing": 0
   },
   "SA": {
@@ -94,25 +94,25 @@
   },
   "SC": {
    "applicable": 146,
-   "covered": 0,
+   "covered": 2,
    "failing": 0
   },
   "SE": {
    "applicable": 162,
-   "covered": 0,
+   "covered": 2,
    "failing": 0
   }
  },
- "run": "hp-d632-1",
- "sha": "9cbc465fc",
+ "run": "hp-d634-1",
+ "sha": "c0f4f37b4",
  "stale_tags": [],
- "tagged_tests": 22,
+ "tagged_tests": 32,
  "tests": {
   "FAILED": 10,
   "ignored": 8,
-  "ok": 777
+  "ok": 779
  },
- "untagged_passing": 749,
+ "untagged_passing": 741,
  "untagged_passing_tests": [
   "a1_features::postgres",
   "a1_features::snapshots",
@@ -166,6 +166,8 @@
   "at_float_enum::a_float_reads_back_as_the_variant_that_stores_it",
   "at_float_enum::a_variant_is_its_stored_float",
   "at_float_enum::it_binds_as_a_double",
+  "au_features::postgres",
+  "au_features::sqlite",
   "aw_features::postgres",
   "aw_features::sqlite",
   "b2_features::postgres",
@@ -322,16 +324,6 @@
   "fc_features::sqlite",
   "fc_raw_features::postgres",
   "fc_raw_features::sqlite",
-  "features_json_columns::json_documents_round_trip_typed",
-  "features_multiple_databases::two_databases_stay_apart",
-  "features_pagination::paginate_returns_page_total_and_page_count",
-  "features_pool_config::max_connections_and_acquire_timeout_bound_the_pool",
-  "features_raw_sql::raw_queries_bind_and_decode_typed",
-  "features_read_replicas::replica_reads_its_own_pool_and_primary_writes",
-  "features_savepoints::savepoints_nest_and_roll_back_independently",
-  "features_typed_joins::joined_columns_select_as_typed_tuples",
-  "features_uuid_keys::uuid_keys_generate_find_and_relate",
-  "features_validations::validations_rules_contexts_and_chain",
   "g2_features::postgres",
   "g2_features::sqlite",
   "hb_features::an_extension_reads_the_collection_as_a_query",

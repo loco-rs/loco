@@ -1213,11 +1213,12 @@ async fn s39(db: &Db) -> Value {
                                     .for_update()
                                     .one(sp)
                                     .await?;
-                                loco_orm::raw::execute(
-                                    "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
+                                // One `?` spelling on both dialects (`portable`).
+                                let sql = "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
                                      reporter_id, lock_version, created_at, updated_at) \
-                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)",
-                                )
+                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)";
+                                loco_orm::raw::execute(sql)
+                                .portable()
                                 .bind(*project.account_id.get())
                                 .bind(*project.id.get())
                                 .bind(project.next_issue_number)
@@ -1371,7 +1372,9 @@ async fn s44(db: &Db) -> Value {
         .await;
         out.push(match r {
             Ok(v) => v,
-            Err(e) => json!({"issue_id": id, "error": e.label()}),
+            // AR names the PG numeric overflow `out_of_range` (SPEC section 8); loco's label is the
+            // longer `value_out_of_range`.
+            Err(e) => json!({"issue_id": id, "error": e.label().replace("value_out_of_range", "out_of_range")}),
         });
     }
     Value::Array(out)

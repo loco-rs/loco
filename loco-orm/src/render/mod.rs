@@ -94,3 +94,22 @@ pub fn insert_select(
 ) -> Result<Statement> {
     dml::insert_select(table, columns, select, dialect)
 }
+
+/// Render an `INSERT … SELECT … ON CONFLICT DO NOTHING`.
+pub fn insert_select_ignore(
+    table: &'static str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    dialect: Dialect,
+) -> Result<Statement> {
+    dml::insert_select_with(table, columns, select, true, dialect)
+}
+
+/// Render a `DELETE` led by the `WITH` clause `ctes`.
+pub fn delete_with(
+    ast: &DeleteAst,
+    ctes: &[crate::ast::CteAst],
+    dialect: Dialect,
+) -> Result<Statement> {
+    dml::delete_with(ast, ctes, dialect)
+}

@@ -123,3 +123,93 @@ async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct()
     check("L1098", &sql.statements.len());
     rows.unwrap();
 }
+
+#[tokio::test]
+async fn relations__test_find_with_preloaded_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.preload(:comments).order("posts.id")`: one query for posts, one per association.
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::comments)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L634", &sql.statements.len());
+    posts.unwrap().first().unwrap().comments().first().unwrap();
+
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::author)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L644", &sql.statements.len());
+    posts.unwrap().first().unwrap().author().unwrap();
+
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::author)
+            .with(RPost::comments)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L654", &sql.statements.len());
+    let posts = posts.unwrap();
+    let first = posts.first().unwrap();
+    first.author().unwrap();
+    first.comments().first().unwrap();
+}
+
+#[tokio::test]
+async fn relations__test_find_with_included_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes` with an order on the owner table only is a preload: two queries.
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::comments)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L676", &sql.statements.len());
+    posts.unwrap().first().unwrap().comments().first().unwrap();
+
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::comments)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L681", &sql.statements.len());
+    posts.unwrap().first().unwrap().comments().first().unwrap();
+
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::author)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L686", &sql.statements.len());
+    posts.unwrap().first().unwrap().author().unwrap();
+
+    let (posts, sql) = capture(
+        RPost::query()
+            .with(RPost::author)
+            .with(RPost::comments)
+            .order_by(RPost::id.asc())
+            .all(&tx),
+    )
+    .await;
+    check("L691", &sql.statements.len());
+    let posts = posts.unwrap();
+    let first = posts.first().unwrap();
+    first.author().unwrap();
+    first.comments().first().unwrap();
+}

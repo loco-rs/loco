@@ -10,7 +10,9 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{Event, FunnelStep, Goal, GoalConversion, Property, Rollup, Visit, Visitor};
+use crate::schema::{
+    Event, FunnelStep, Goal, GoalConversion, ImportJob, Property, Rollup, Visit, Visitor,
+};
 use rust_decimal::{Decimal, RoundingStrategy};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -50,10 +52,14 @@ pub const ALL: &[(&str, Step)] = &[
     ("A33", |db| Box::pin(a33(db))),
     ("A34", |db| Box::pin(a34(db))),
     ("A35", |db| Box::pin(a35(db))),
-    ("A36", |db| Box::pin(a36(db))),
-    ("A37", |db| Box::pin(a37(db))),
     ("A38", |db| Box::pin(a38(db))),
     ("A39", |db| Box::pin(a39(db))),
+    ("A36", |db| Box::pin(a36(db))),
+    ("A37", |db| Box::pin(a37(db))),
+    ("A40", |db| Box::pin(a40(db))),
+    ("A41", |db| Box::pin(a41(db))),
+    ("A42", |db| Box::pin(a42(db))),
+    ("A31", |db| Box::pin(a31(db))),
     ("A43", |db| Box::pin(a43(db))),
     ("A44", |db| Box::pin(a44(db))),
     ("A45", |db| Box::pin(a45(db))),
@@ -746,8 +752,11 @@ async fn a16(db: &Db) -> Value {
     Value::Array(out)
 }
 
-/// analytics.19 batch_scan_revenue. GAP(statement-timeout): the per-statement timeout is not set
-/// on the loco side; the scan is batched by `in_batches`.
+/// analytics.19 batch_scan_revenue. The 5 s per-statement timeout is typed in loco-orm
+/// (`ConnectOptions::statement_timeout` / `TxOptions::statement_timeout`, `Error::StatementTimeout`,
+/// tests in kpi15_faults.rs); it is PostgreSQL only and `Error::Unsupported` on SQLite, which has
+/// no per-statement timeout (Rails' SQLite adapter has none either), so this SQLite run sets none.
+/// The scan is batched by `in_batches`.
 async fn a19(db: &Db) -> Value {
     let mut rows = 0i64;
     let mut revenue = Decimal::ZERO;
@@ -837,10 +846,18 @@ pub static DB_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// analytics.22 replica_write_rejected. SPEC: on SQLite a second read-only connection
 /// (`mode=ro`) stands in for the replica; a typed write on it fails with `Error::ReadOnly`
 /// (a typed write on `db.replica()` does not compile: writes need `Primary`).
-async fn a22(_db: &Db) -> Value {
-    let ro = Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
-        .await
-        .unwrap();
+async fn a22(db: &Db) -> Value {
+    // PG has no read-only connection option; the guard (`while_preventing_writes`) is the
+    // typed stand-in there.
+    let ro_sqlite = if db.dialect() == loco_orm::Dialect::Sqlite {
+        Some(
+            Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
+                .await
+                .unwrap(),
+        )
+    } else {
+        None
+    };
     let t = now();
     let r = Event::new()
         .property_id(1)
@@ -852,40 +869,51 @@ async fn a22(_db: &Db) -> Value {
         .received_at(t)
         .path("/replica")
         .device("desktop")
-        .is_bot(false)
-        .create(&ro)
-        .await;
+        .is_bot(false);
+    let r = match &ro_sqlite {
+        Some(ro) => r.create(ro).await,
+        None => r.create(&db.preventing_writes()).await,
+    };
     json!({"error": r.unwrap_err().label()})
 }
 
-/// analytics.03 gap_filled_series. GAP(recursive-cte-day-series): the day series is generated in
-/// the application (no typed day arithmetic inside a recursive CTE), then merged with the typed
-/// per-day counts; the output is the same as the SQL `LEFT JOIN` + `COALESCE`.
+/// One row of the generated day series (a recursive CTE shape).
+#[model(table = "day_series", key = none)]
+pub struct DaySeries {
+    pub day: Date,
+}
+
+/// analytics.03 gap_filled_series: a typed recursive CTE generates the days (`add_days`, D948),
+/// LEFT JOINed to the events with the filters in the ON clause; empty days give 0.
 async fn a03(db: &Db) -> Value {
-    let rows: Vec<(Date, i64, i64)> = events_in_r()
-        .filter(Event::name.eq("pageview"))
-        .group_by(date(Event::occurred_at))
+    let days = Query::<DaySeries>::recursive_cte(select(val(r_start().date_naive())), |d| {
+        d.filter(DaySeries::day.lt(now().date_naive()))
+            .select(add_days(DaySeries::day, 1))
+    });
+    let rows: Vec<(Date, i64, i64)> = days
+        .left_join_on::<Event, _, _>(
+            date(Event::occurred_at).eq(DaySeries::day)
+                & Event::property_id.eq(1)
+                & Event::is_bot.eq(false)
+                & Event::name.eq("pageview")
+                & Event::occurred_at.ge(r_start())
+                & Event::occurred_at.lt(now()),
+        )
+        .order_by(DaySeries::day)
+        .group_by(DaySeries::day)
         .select((
-            date(Event::occurred_at),
-            count(),
+            DaySeries::day,
+            count_of(Event::id),
             count_distinct(Event::visitor_id),
         ))
         .all(db)
         .await
         .unwrap();
-    let counts: std::collections::HashMap<String, (i64, i64)> = rows
-        .into_iter()
-        .map(|(d, pv, v)| (d.to_string(), (pv, v)))
-        .collect();
-    let mut day = r_start().date_naive();
-    let last = now().date_naive();
-    let mut out = Vec::new();
-    while day <= last {
-        let (pv, v) = counts.get(&day.to_string()).copied().unwrap_or((0, 0));
-        out.push(json!({"day": day.to_string(), "pageviews": pv, "visitors": v}));
-        day = day.succ_opt().unwrap();
-    }
-    Value::Array(out)
+    Value::Array(
+        rows.into_iter()
+            .map(|(d, pv, v)| json!({"day": d.to_string(), "pageviews": pv, "visitors": v}))
+            .collect(),
+    )
 }
 
 /// analytics.04 hourly_buckets: grouped by UTC day and hour (`date_trunc` hour bucket).
@@ -1545,6 +1573,317 @@ async fn a37(db: &Db) -> Value {
 
 /// analytics.48 bulk_device_update: 300 anonymous ids become bots, their events are flagged and the
 /// affected past days' rollups rebuilt.
+/// One import chunk (rows `from..=to`): a visit and a pageview per row, then the job's cursor and
+/// row count, all in the caller's transaction. A `screen_width` that does not fit `smallint` is
+/// the client's `out_of_range` (CONVENTIONS section 7).
+enum ImportErr {
+    Db(E),
+    OutOfRange,
+}
+
+impl From<E> for ImportErr {
+    fn from(e: E) -> Self {
+        Self::Db(e)
+    }
+}
+
+async fn import_chunk(
+    tx: &Transaction<'_>,
+    from: i64,
+    to: i64,
+    bad_row: Option<i64>,
+) -> Result<(), ImportErr> {
+    for r in from..=to {
+        let at = Utc.with_ymd_and_hms(2024, 11, 1, 0, 0, 0).unwrap() + chrono::Duration::minutes(r);
+        let width = if bad_row == Some(r) { 40000i64 } else { 1280 };
+        let width = i16::try_from(width).map_err(|_| ImportErr::OutOfRange)?;
+        let path = format!("/imp/{r}");
+        let visit = Visit::new()
+            .property_id(2)
+            .visitor_id(Id::<Visitor>::new(5))
+            .started_at(at)
+            .landing_path(path.clone())
+            .pageviews(1)
+            .events_count(1)
+            .revenue(Decimal::ZERO)
+            .create(tx)
+            .await?;
+        Event::new()
+            .property_id(2)
+            .visit_id(visit.id)
+            .visitor_id(Id::<Visitor>::new(5))
+            .name("pageview")
+            .occurred_at(at)
+            .occurred_on(at.date_naive())
+            .received_at(at)
+            .path(path)
+            .device("desktop")
+            .screen_width(Some(width))
+            .is_bot(false)
+            .create(tx)
+            .await?;
+    }
+    ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+        .change()
+        .cursor(Some(to.to_string()))
+        .imported_rows(ImportJob::imported_rows + (to - from + 1) as i32)
+        .update_all(tx)
+        .await?;
+    Ok(())
+}
+
+async fn import_run(db: &Db, bad_row: Option<i64>) -> Result<i64, (i64, String)> {
+    let mut chunks = 0;
+    for from in (4001..10000).step_by(1000) {
+        let to = from + 999;
+        let n = to / 1000;
+        let r = db
+            .transaction(async |tx| import_chunk(tx, from, to, bad_row).await)
+            .await;
+        match r {
+            Ok(()) => chunks += 1,
+            Err(ImportErr::OutOfRange) => return Err((n, "out_of_range".to_string())),
+            Err(ImportErr::Db(e)) => panic!("{e}"),
+        }
+    }
+    Ok(chunks)
+}
+
+async fn a40(db: &Db) -> Value {
+    let chunks = import_run(db, None).await.unwrap();
+    ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+        .change()
+        .status("completed")
+        .finished_at(Some(now()))
+        .update_all(db)
+        .await
+        .unwrap();
+    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    json!({"chunks": chunks, "imported_rows": job.imported_rows, "status": job.status})
+}
+
+async fn a41(db: &Db) -> Value {
+    if let Err((n, label)) = import_run(db, Some(7500)).await {
+        ImportJob::filter(ImportJob::id.eq(Id::new(2)))
+            .change()
+            .status("failed")
+            .error(Some(format!("chunk {n}: {label}")))
+            .update_all(db)
+            .await
+            .unwrap();
+    }
+    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    json!({"status": job.status, "cursor": job.cursor, "imported_rows": job.imported_rows, "error": job.error})
+}
+
+/// analytics.42: five events in one transaction, each in its own savepoint. Event 3 (index 2)
+/// carries `value_int = 2^63` and event 4 (index 3) `scroll_depth = 32768`; the client range
+/// check rejects both and the savepoint rolls the attempt back.
+async fn a42(db: &Db) -> Value {
+    let (inserted, errors) = db
+        .transaction(async |tx| {
+            let at = now();
+            let visit = Visit::new()
+                .property_id(2)
+                .visitor_id(Id::<Visitor>::new(5))
+                .started_at(at)
+                .landing_path("/sp/0")
+                .pageviews(0)
+                .events_count(0)
+                .revenue(Decimal::ZERO)
+                .create(tx)
+                .await?;
+            let (mut inserted, mut errors) = (0i64, Vec::new());
+            for i in 0..5usize {
+                let r = tx
+                    .transaction(async |sp| {
+                        let value_int = if i == 2 {
+                            i64::try_from(1i128 << 63)
+                        } else {
+                            Ok(i as i64)
+                        };
+                        let scroll = if i == 3 {
+                            i16::try_from(32768i32)
+                        } else {
+                            Ok(10 * i as i16)
+                        };
+                        let (Ok(value_int), Ok(scroll)) = (value_int, scroll) else {
+                            return Err(ImportErr::OutOfRange);
+                        };
+                        Event::new()
+                            .property_id(2)
+                            .visit_id(visit.id)
+                            .visitor_id(Id::<Visitor>::new(5))
+                            .name("pageview")
+                            .occurred_at(at)
+                            .occurred_on(at.date_naive())
+                            .received_at(at)
+                            .path(format!("/sp/{i}"))
+                            .device("desktop")
+                            .value_int(Some(value_int))
+                            .scroll_depth(Some(scroll))
+                            .is_bot(false)
+                            .create(sp)
+                            .await?;
+                        Ok::<_, ImportErr>(())
+                    })
+                    .await;
+                match r {
+                    Ok(()) => inserted += 1,
+                    Err(ImportErr::OutOfRange) => {
+                        errors.push(json!({"index": i, "error": "out_of_range"}))
+                    }
+                    Err(ImportErr::Db(e)) => return Err(e),
+                }
+            }
+            Visit::filter(Visit::id.eq(visit.id))
+                .change()
+                .events_count(inserted as i32)
+                .pageviews(inserted as i32)
+                .update_all(tx)
+                .await?;
+            Ok::<_, E>((inserted, errors))
+        })
+        .await
+        .unwrap();
+    json!({"inserted": inserted, "errors": errors})
+}
+
+/// analytics.31 ingest_batch: 1,000 events for property 1 sessionised per SPEC 2.11, inserted in
+/// chunks of 500, counters moved with SQL increments, all in one transaction.
+async fn a31(db: &Db) -> Value {
+    struct Ev {
+        visit: Id<Visit>,
+        visitor: i64,
+        at: Timestamp,
+        purchase: bool,
+        path: String,
+        revenue: Option<Decimal>,
+    }
+    let out = db
+        .transaction(async |tx| {
+            let end = now();
+            // per visitor: the open visit its next event may join, and that visit's last event
+            let mut open: std::collections::BTreeMap<i64, Option<(Id<Visit>, Timestamp)>> =
+                Default::default();
+            for v in 1..=3i64 {
+                let latest = Visit::filter(Visit::visitor_id.eq(Id::<Visitor>::new(v)))
+                    .order_by((Visit::started_at.desc(), Visit::id.desc()))
+                    .first(tx)
+                    .await?;
+                let state = match latest {
+                    Some(visit) if visit.ended_at.is_none() => {
+                        let last: Option<Timestamp> = Event::filter(Event::visit_id.eq(visit.id))
+                            .select(max(Event::occurred_at))
+                            .first(tx)
+                            .await?
+                            .flatten();
+                        last.map(|t| (visit.id, t))
+                    }
+                    _ => None,
+                };
+                open.insert(v, state);
+            }
+            let mut evs: Vec<Ev> = Vec::new();
+            let mut new_visits: std::collections::BTreeMap<i64, i32> = Default::default();
+            for k in 0..1000i64 {
+                let visitor = 1 + k % 3;
+                let at = end - chrono::Duration::seconds(1000 - k);
+                let purchase = k % 50 == 0;
+                let path = format!("/p/{}", k % 37);
+                let joined = match open[&visitor] {
+                    Some((id, last)) if at - last <= chrono::Duration::minutes(30) => Some(id),
+                    _ => None,
+                };
+                let visit = if let Some(id) = joined {
+                    id
+                } else {
+                    let v = Visit::new()
+                        .property_id(1)
+                        .visitor_id(Id::<Visitor>::new(visitor))
+                        .started_at(at)
+                        .landing_path(path.clone())
+                        .pageviews(0)
+                        .events_count(0)
+                        .revenue(Decimal::ZERO)
+                        .create(tx)
+                        .await?;
+                    *new_visits.entry(visitor).or_default() += 1;
+                    v.id
+                };
+                open.insert(visitor, Some((visit, at)));
+                evs.push(Ev {
+                    visit,
+                    visitor,
+                    at,
+                    purchase,
+                    path,
+                    revenue: purchase.then(|| Decimal::new(k, 4)),
+                });
+            }
+            let mut inserted = 0u64;
+            for chunk in evs.chunks(500) {
+                let rows: Vec<_> = chunk
+                    .iter()
+                    .map(|e| {
+                        Event::new()
+                            .property_id(1)
+                            .visit_id(e.visit)
+                            .visitor_id(Id::<Visitor>::new(e.visitor))
+                            .name(if e.purchase { "purchase" } else { "pageview" })
+                            .occurred_at(e.at)
+                            .occurred_on(e.at.date_naive())
+                            .received_at(e.at)
+                            .path(e.path.clone())
+                            .device("desktop")
+                            .revenue(e.revenue)
+                            .is_bot(false)
+                    })
+                    .collect();
+                inserted += Event::insert_many(rows).run(tx).await?;
+            }
+            // visit counters, revenue: SQL increments per touched visit
+            let mut per_visit: std::collections::BTreeMap<i64, (i32, i32, Decimal)> =
+                Default::default();
+            for e in &evs {
+                let c = per_visit.entry(*e.visit.get()).or_default();
+                c.0 += i32::from(!e.purchase);
+                c.1 += 1;
+                c.2 += e.revenue.unwrap_or_default();
+            }
+            for (id, (pv, n, rev)) in &per_visit {
+                Visit::filter(Visit::id.eq(Id::<Visit>::new(*id)))
+                    .change()
+                    .pageviews(Visit::pageviews + *pv)
+                    .events_count(Visit::events_count + *n)
+                    .revenue(Visit::revenue + *rev)
+                    .update_all(tx)
+                    .await?;
+            }
+            for v in 1..=3i64 {
+                let latest = evs
+                    .iter()
+                    .filter(|e| e.visitor == v)
+                    .map(|e| e.at)
+                    .max()
+                    .unwrap();
+                Visitor::filter(Visitor::id.eq(Id::<Visitor>::new(v)))
+                    .change()
+                    .visits_count(Visitor::visits_count + new_visits.get(&v).copied().unwrap_or(0))
+                    .last_seen_at(latest)
+                    .update_all(tx)
+                    .await?;
+            }
+            Ok::<_, E>(json!({
+                "inserted": inserted,
+                "new_visits": new_visits.values().sum::<i32>(),
+                "touched_visits": per_visit.len(),
+            }))
+        })
+        .await;
+    out.unwrap()
+}
+
 async fn a48(db: &Db) -> Value {
     let ids: Vec<String> = (1..=300).map(anon).collect();
     let (visitors, events, days) = db

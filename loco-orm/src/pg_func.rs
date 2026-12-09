@@ -34,9 +34,12 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
+    [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
+    [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
     [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] Citext;
-    [] BitString;
+    [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
+    [C: CompositeType] Composite<C>;
     [T] Infinitable<T>;
 }
 
