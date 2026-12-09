@@ -1635,6 +1635,11 @@ struct FieldInfo {
     /// `#[transient(decimal(precision = p, scale = s))]` (D249): assignment casts a float, text
     /// or decimal as Rails' `attribute :n, :decimal` does.
     decimal_cast: Option<(Option<u32>, Option<u32>)>,
+    /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
+    /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
+    /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
+    /// The alias owns no column; it reads the pair and writes through to it.
+    alias_of: Option<usize>,
 }
 
 fn opt_u32(v: Option<u32>) -> Tokens {
@@ -1678,6 +1683,7 @@ impl FieldInfo {
     fn width(&self) -> usize {
         match &self.kind {
             FieldKind::Plain => 1,
+            FieldKind::Morph(_) if self.alias_of.is_some() => 0,
             FieldKind::Morph(morph) => 1 + morph.id_columns.len().max(1),
         }
     }
@@ -2629,6 +2635,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         initial,
         transient,
         decimal_cast,
+        alias_of: None,
     })
 }
 
@@ -2716,6 +2723,28 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
         parsed.into_iter().partition(|f| !f.transient);
+    // A `#[morph_to]` over a column pair an earlier one stores is an alias of it (D447).
+    for at in 0..fields.len() {
+        let FieldKind::Morph(morph) = &fields[at].kind else {
+            continue;
+        };
+        let pair = (morph.columns(&fields[at].column).0, morph.key_columns(&fields[at].column));
+        let primary = (0..at).find(|&earlier| {
+            fields[earlier].alias_of.is_none()
+                && matches!(&fields[earlier].kind, FieldKind::Morph(other)
+                    if (other.columns(&fields[earlier].column).0, other.key_columns(&fields[earlier].column)) == pair)
+        });
+        if let Some(primary) = primary {
+            if !fields[at].nullable || !fields[primary].nullable {
+                return Err(Error::new(
+                    fields[at].ident.span(),
+                    "two `#[morph_to]` fields over one column pair must both be `Option`: \
+                     the pair can be unset",
+                ));
+            }
+            fields[at].alias_of = Some(primary);
+        }
+    }
     if let Some(sti) = &args.sti {
         match fields.iter_mut().find(|f| f.ident == sti.column) {
             // The subtype writes its own kind on create: the field is optional there.
@@ -3341,7 +3370,9 @@ impl<'a> Generator<'a> {
         let mut named = Vec::new();
         let mut binds = Vec::new();
         let mut offset = 0usize;
+        let mut offsets: Vec<usize> = Vec::new();
         for field in self.fields {
+            offsets.push(offset);
             let ident = &field.ident;
             let field_name = ident.unraw().to_string();
             let ty = &field.ty;
@@ -3393,6 +3424,10 @@ impl<'a> Generator<'a> {
                     let first = &morph.targets[0].ty;
                     let id_logical = morph.logical(&p, first);
                     let id_columns = morph.key_columns(&column);
+                    // An alias reads the pair its primary stores and owns no column (D447).
+                    let alias = field.alias_of.is_some();
+                    let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
+                    if !alias {
                     infos.push(quote! {
                         #p::ColumnInfo {
                             name: #type_column,
@@ -3416,6 +3451,7 @@ impl<'a> Generator<'a> {
                                 readonly: false,
                             }
                         });
+                    }
                     }
                     let id_offset = offset + 1;
                     let arms = morph.targets.iter().map(|target| {
@@ -3523,7 +3559,8 @@ impl<'a> Generator<'a> {
                             bind
                         }
                     };
-                    if nullable {
+                    if alias {
+                    } else if nullable {
                         binds.push(quote! {
                             match &self.#ident {
                                 ::core::option::Option::Some(__morph) => match __morph { #(#type_arms,)* },
