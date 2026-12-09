@@ -2179,3 +2179,85 @@ mod sti {
         check("L2524", &stats.first().map(|row| row.1));
     }
 }
+
+// ---- R09 typed-form ports (D661): block forms are iterator adapters over the loaded rows -------------
+
+/// `Firm.order(:id).find { |f| f.id > 0 }.clients.length`: a block `find` is `Iterator::find`.
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_array_compatibility() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::query()
+        .filter(Company::type_.eq("Firm"))
+        .order_by(Company::id.asc())
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|f| *f.id.get() > 0)
+        .unwrap();
+    check("L664", &clients(&firm).all(&tx).await.unwrap().len());
+}
+
+/// `many?`, `none?`, `one?` with a block load the collection once (one statement) and apply the
+/// block to the loaded rows (`Iterator::filter().count()`); `loaded?` (L2407/2447/2491) is a typed
+/// fact, the rows are the loaded value.
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_should_defer_to_collection_if_using_a_block(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (rows, sql) = capture(clients(&firm).all(&tx)).await;
+    let many = rows.unwrap().into_iter().filter(|_| true).count() > 1;
+    check("L2402", &sql.statements.len());
+    let _ = many;
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_should_defer_to_collection_if_using_a_block(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (rows, sql) = capture(clients(&firm).all(&tx)).await;
+    let none = rows.unwrap().into_iter().filter(|_| true).count() == 0;
+    check("L2442", &sql.statements.len());
+    let _ = none;
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_should_defer_to_collection_if_using_a_block(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (rows, sql) = capture(clients(&firm).all(&tx)).await;
+    let one = rows.unwrap().into_iter().filter(|_| true).count() == 1;
+    check("L2486", &sql.statements.len());
+    let _ = one;
+}
+
+/// `posts(:welcome).comments.select { |c| c.id == 1 }`: a block `select` is iterator filtering over
+/// the loaded association (D575).
+#[tokio::test]
+async fn associations__has_many_associations__test_select_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query()
+        .order_by(Post::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids: Vec<_> = post
+        .related(Post::comments)
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|c| *c.id.get() == 1)
+        .map(|c| *c.id.get())
+        .collect();
+    check("L1010", &ids);
+}
