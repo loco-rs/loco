@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, TruncUnit, WindowAst,
 };
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
@@ -2044,6 +2044,44 @@ pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Null
 /// on PostgreSQL. Group by it for per-day buckets. NULL for a NULL argument.
 pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null> {
     Expr::from_node(Node::Func(Func::Date, vec![expr.into_node()]))
+}
+
+/// A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
+/// PostgreSQL, `strftime` on SQLite. Group by it for per-hour buckets. NULL for a NULL argument.
+pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
+    unit: TruncUnit,
+    expr: X,
+) -> Expr<X::Scope, Timestamp, X::Null> {
+    Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
+}
+
+/// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
+/// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
+/// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
+where
+    A: IntoExpr<Type = Timestamp>,
+    B: IntoExpr<Type = Timestamp>,
+{
+    Expr::from_node(Node::Func(
+        Func::SecondsBetween,
+        vec![later.into_node(), earlier.into_node()],
+    ))
+}
+
+/// The text of one top-level key of a JSON document (D945): `doc ->> 'key'` on PostgreSQL,
+/// `json_extract(doc, '$."key"')` on SQLite. The key is a literal, never a path, so a dotted
+/// key such as `a.b` names one key. NULL when the key is absent or the value is JSON null;
+/// compare it with `.eq("pro")`. A key holding a double quote is `Error::Configuration` on SQLite.
+pub fn json_text<X>(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>
+where
+    X: IntoExpr,
+    X::Type: JsonType,
+{
+    Expr::from_node(Node::Func(
+        Func::JsonText,
+        vec![doc.into_node(), Node::Bind(Bind::Text(key.to_string()))],
+    ))
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
