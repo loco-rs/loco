@@ -7013,3 +7013,27 @@ let rows: Vec<(String, i64)> = Variant::query()
 projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::available, 0)` still reads `Option<i64>`.
 `coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
 shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
+
+## Cast to a decimal (SA, D943)
+
+```rust,ignore
+// Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
+use loco_orm::sql::cast;
+use rust_decimal::Decimal;
+
+let handles: Vec<String> = Product::filter(
+    cast::<Decimal, _>(Product::compare_at_price_cents).gt(Product::price * Decimal::from(100)),
+)
+.order_by(Product::handle)
+.select(Product::handle)
+.all(db)
+.await?;
+```
+
+`cast::<Decimal, _>(expr)` renders `CAST(x AS NUMERIC)` on PostgreSQL and `CAST(x AS REAL)` on SQLite, and the value
+decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decimal form, as `decimal` columns do).
+
+**SQLite's precision limit.** SQLite has no exact decimal type: `REAL` is a 64-bit double, about 15-17 significant
+digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
+PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
+and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
