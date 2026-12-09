@@ -120,7 +120,10 @@ impl Plan {
             for follower in &followers {
                 follower(&fetched, &mut self);
             }
+            // A follower may ask for followers of its own (the third level of a nest): keep them.
+            let added = std::mem::take(&mut self.followers);
             self.followers = followers;
+            self.followers.extend(added);
             out = fetched.entries;
             if self.entries.len() == before {
                 break;
@@ -3792,6 +3795,282 @@ impl<T> MorphView for Option<T> {
     }
 }
 
+/// A loaded polymorphic reference read as one target model: the record it holds when it is a
+/// `T` (D449). The macro implements it for the record enum, once per target model.
+#[doc(hidden)]
+pub trait MorphVariant<T> {
+    /// The `T` row, when the reference points at one.
+    fn variant(&self) -> Option<&T>;
+}
+
+impl<T, R: MorphVariant<T>> MorphVariant<T> for Option<R> {
+    fn variant(&self) -> Option<&T> {
+        self.as_ref().and_then(MorphVariant::variant)
+    }
+}
+
+/// `T` is one of the models a polymorphic reference points at: what `under::<T, _>` checks.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{T}` is not a target of this polymorphic reference",
+    label = "name one of the models the `#[morph_to(..)]` field lists"
+)]
+pub trait MorphTarget<T> {}
+
+/// What is loaded under the `T` records of a polymorphic reference.
+#[doc(hidden)]
+pub struct Under<T, L> {
+    load: L,
+    _target: PhantomData<fn() -> T>,
+}
+
+impl<T, L: Clone> Clone for Under<T, L> {
+    fn clone(&self) -> Self {
+        Self {
+            load: self.load.clone(),
+            _target: PhantomData,
+        }
+    }
+}
+
+/// One `under` slot of a loaded reference: what was loaded below its `T` record, or nothing when
+/// the reference points at another model.
+#[doc(hidden)]
+pub struct Slot<T, V> {
+    value: Option<V>,
+    _target: PhantomData<fn() -> T>,
+}
+
+impl<T, V: Clone> Clone for Slot<T, V> {
+    fn clone(&self) -> Self {
+        Self {
+            value: self.value.clone(),
+            _target: PhantomData,
+        }
+    }
+}
+
+impl<T, V: Debug> Debug for Slot<T, V> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.value.fmt(f)
+    }
+}
+
+/// Every `under` of a polymorphic preload, loaded after the reference (Rails loads the nested
+/// preloads of each target class once its rows are in): `()` or `(Under, rest)`.
+#[doc(hidden)]
+pub trait UnderSet<V>: Clone + Send + Sync + 'static {
+    /// The slots of one loaded reference.
+    type Values: Clone + Debug + Send + Sync + 'static;
+    /// Load below the references in `values`, one slot list per reference and in order.
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+}
+
+impl<V: Sync> UnderSet<V> for () {
+    type Values = ();
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = values.len();
+        async move { Ok(vec![(); n]) }
+    }
+}
+
+impl<V, T, L, Rest> UnderSet<V> for (Under<T, L>, Rest)
+where
+    V: MorphVariant<T> + Send + Sync,
+    T: Model,
+    L: Load<T>,
+    Rest: UnderSet<V>,
+{
+    type Values = (Slot<T, L::Value>, Rest::Values);
+
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            // The list is built newest first: the oldest `under` is the tail and loads first.
+            let tails = self.1.load(values, db).await?;
+            let rows: Vec<T> = values.iter().filter_map(|v| v.variant().cloned()).collect();
+            let loaded = if rows.is_empty() {
+                Vec::new()
+            } else {
+                self.0.load.load(&rows, db).await?
+            };
+            let mut loaded = loaded.into_iter();
+            Ok(values
+                .iter()
+                .zip(tails)
+                .map(|(value, tail)| {
+                    let slot = value.variant().and_then(|_| loaded.next());
+                    (
+                        Slot {
+                            value: slot,
+                            _target: PhantomData,
+                        },
+                        tail,
+                    )
+                })
+                .collect())
+        }
+    }
+}
+
+/// The slot of the `T` records in a loaded reference's `under` list (`Here` / `There` find it
+/// by type, as the accessors of a loaded relation do).
+#[doc(hidden)]
+pub trait UnderValue<T, I> {
+    /// What was loaded below a `T` record.
+    type Value;
+    /// The slot's value: `None` when the reference points at another model.
+    fn slot(&self) -> Option<&Self::Value>;
+}
+
+impl<T, V, R> UnderValue<T, Here> for (Slot<T, V>, R) {
+    type Value = V;
+    fn slot(&self) -> Option<&V> {
+        self.0.value.as_ref()
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T, I, H, R: UnderValue<T, I>> UnderValue<T, There<I>> for (H, R) {
+    type Value = R::Value;
+    fn slot(&self) -> Option<&R::Value> {
+        self.1.slot()
+    }
+}
+
+/// A polymorphic reference loaded with relations of its target models
+/// (`Sponsor::sponsorable.under::<Author, _>(Author::post)`, Rails'
+/// `preload(sponsorable: [:post, :membership])`).
+///
+/// It derefs to the plain loaded value (the record enum, or its `Option`); [`MorphLoaded::nested`]
+/// reads what was loaded below the records of one target model.
+#[derive(Clone, Debug)]
+pub struct MorphLoaded<V, N> {
+    record: V,
+    nested: N,
+}
+
+impl<V, N> std::ops::Deref for MorphLoaded<V, N> {
+    type Target = V;
+    fn deref(&self) -> &V {
+        &self.record
+    }
+}
+
+impl<V, N> MorphLoaded<V, N> {
+    /// What was loaded below the `T` record, or `None` when the reference points at another
+    /// model.
+    pub fn nested<T, I>(&self) -> Option<&<N as UnderValue<T, I>>::Value>
+    where
+        N: UnderValue<T, I>,
+    {
+        self.nested.slot()
+    }
+}
+
+impl<V, N> MorphView for MorphLoaded<V, N> {
+    type View<'a>
+        = &'a MorphLoaded<V, N>
+    where
+        Self: 'a;
+    fn view(&self) -> &MorphLoaded<V, N> {
+        self
+    }
+}
+
+/// A polymorphic reference together with what is loaded under its target models.
+#[derive(Clone)]
+pub struct MorphWith<B, N = ()> {
+    base: B,
+    nested: N,
+}
+
+impl<B> MorphWith<B, ()> {
+    #[doc(hidden)]
+    pub const fn __new(base: B) -> Self {
+        Self { base, nested: () }
+    }
+}
+
+impl<B, N> MorphWith<B, N> {
+    /// Also load a relation of the `T` records the reference points at. Name the model:
+    /// `Sponsor::sponsorable.under::<Author, _>(Author::post)`; one `under` per target model.
+    #[must_use]
+    pub fn under<T, P>(self, preload: P) -> MorphWith<B, (Under<T, P::Spec>, N)>
+    where
+        B: MorphTarget<T>,
+        T: Model,
+        P: Preload<T>,
+    {
+        MorphWith {
+            base: self.base,
+            nested: (
+                Under {
+                    load: preload.into_load(),
+                    _target: PhantomData,
+                },
+                self.nested,
+            ),
+        }
+    }
+}
+
+impl<M, B, N> Load<M> for MorphWith<B, N>
+where
+    M: Model,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value>,
+{
+    type Value = MorphLoaded<B::Value, N::Values>;
+
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        async move {
+            let records = self.base.load(parents, db).await?;
+            let nested = self.nested.load(&records, db).await?;
+            Ok(records
+                .into_iter()
+                .zip(nested)
+                .map(|(record, nested)| MorphLoaded { record, nested })
+                .collect())
+        }
+    }
+
+    fn groups(&self) -> bool {
+        false
+    }
+}
+
+impl<M, B, N> Preload<M> for MorphWith<B, N>
+where
+    M: Model,
+    Self: Load<M>,
+{
+    type Spec = Self;
+    fn into_load(self) -> Self {
+        self
+    }
+}
+
+impl<B, N> EagerStep for MorphWith<B, N> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
 /// The name of a column (`primary_key = Target::col` on a relation, D170).
 #[doc(hidden)]
 pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
@@ -3836,6 +4115,16 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     db: &E,
 ) -> Result<HashMap<M::Key, M>> {
+    load_by_keys_scoped::<M, E>(keys, |q| q, db).await
+}
+
+/// [`load_by_keys`] through a `#[morph_to(.., scope = f)]` scope on the target query.
+#[doc(hidden)]
+pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
+    keys: Vec<M::Key>,
+    scope: fn(Query<M>) -> Query<M>,
+    db: &E,
+) -> Result<HashMap<M::Key, M>> {
     let mut unique: Vec<M::Key> = Vec::new();
     {
         let mut seen = crate::error::fx::FxHashSet::default();
@@ -3850,7 +4139,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
         return Ok(out);
     }
     for chunk in unique.chunks(chunk_of(M::KEY_COLUMNS.len())) {
-        let mut ast = Query::<M>::new().into_ast();
+        let mut ast = scope(Query::<M>::new()).into_ast();
         ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
         for row in fetch_models::<M, E>(ast, db).await? {
             out.insert(row.key(), row);
@@ -3993,6 +4282,114 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     #[must_use]
     pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
         Group { first: self, second: other }
+    }
+}
+
+/// A loaded row (`post::With<(post::author,)>`) taken apart: the record and what is loaded.
+#[doc(hidden)]
+pub trait LoadedRow: Sized {
+    /// The record.
+    type Model: Model;
+    /// The relations the row carries.
+    type Set: LoadSet<Self::Model>;
+    /// The record and its loaded values.
+    fn split(self) -> (Self::Model, <Self::Set as LoadSet<Self::Model>>::Values);
+}
+
+/// Two load sets side by side: `Self` first, then `B` (the type [`Extending`] returns).
+#[doc(hidden)]
+pub trait JoinSet<M: Model, B: LoadSet<M>>: LoadSet<M> {
+    /// `Self`'s relations followed by `B`'s.
+    type Out: LoadSet<M>;
+    /// The values of both, in that order.
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values;
+}
+
+impl<M: Model, B: LoadSet<M>> JoinSet<M, B> for () {
+    type Out = B;
+    fn join((): (), b: B::Values) -> B::Values {
+        b
+    }
+}
+
+impl<M: Model, B: LoadSet<M>, H: Load<M>, T: JoinSet<M, B>> JoinSet<M, B> for (H, T) {
+    type Out = (H, T::Out);
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values {
+        (a.0, T::join(a.1, b))
+    }
+}
+
+impl<M: Model> Preloader<M, ()> {
+    /// Preload more relations on rows that already carry some (Rails' `Preloader` skips an
+    /// association a record has loaded, D431): `Preloader::loaded(rows).with(Invoice::shipping_lines)`.
+    /// The relations in the rows' type are not read again; the ones named here are planned
+    /// together, so those that read the same target, key and scope share one statement. The
+    /// result type carries both, so a level is skipped by not naming it again.
+    #[must_use]
+    pub fn loaded<R: LoadedRow<Model = M>>(rows: Vec<R>) -> Extending<M, R::Set, ()> {
+        let (models, olds) = rows.into_iter().map(LoadedRow::split).unzip();
+        Extending { models, olds, loads: () }
+    }
+}
+
+/// A [`Preloader`] over rows that already carry the relations `Old`: it loads `L` and returns
+/// rows carrying both.
+pub struct Extending<M: Model, Old: LoadSet<M>, L: LoadSet<M>> {
+    models: Vec<M>,
+    olds: Vec<Old::Values>,
+    loads: L,
+}
+
+impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
+    /// Load one more relation (see [`Preloader::with`]).
+    #[must_use]
+    pub fn with<P: Preload<M>>(self, preload: P) -> Extending<M, Old, (P::Spec, L)> {
+        Extending { models: self.models, olds: self.olds, loads: (preload.into_load(), self.loads) }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
+    /// Load the new relations; the old ones come back as they were, with no statement for them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<<L::Out as LoadSet<M>>::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's (see [`Preloader::also`]).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group { first: self, second: other }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Participant for Extending<M, Old, L> {
+    type Output = Vec<<L::Out as LoadSet<M>>::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.models, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<L::Out as LoadSet<M>>::Output>>> + Send {
+        async move {
+            let values = self.loads.load_planned(&self.models, fetched, db).await?;
+            Ok(self
+                .models
+                .into_iter()
+                .zip(values)
+                .zip(self.olds)
+                .map(|((model, new), old)| <L::Out as LoadSet<M>>::wrap(model, L::join(new, old)))
+                .collect())
+        }
     }
 }
 

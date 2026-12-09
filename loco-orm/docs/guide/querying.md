@@ -6577,3 +6577,48 @@ No statement is sent; `db` only receives the report (and, in `Raise` mode, the e
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
+
+## 159. Reading a built row (`Built::read`, CW, D459)
+
+```rust,ignore
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
+```
+
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
+
+## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
+
+```rust,ignore
+#[has_many(people: Person, through = readers, source = person,
+           before_add = log_add, after_add = log_added,
+           before_remove = log_remove, after_remove = log_removed)]
+
+let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
+post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
+
+impl Callbacks for Bulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
+    }
+}
+```
+
+`build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
+not stored, as `Member::New(NewValues)`; nothing is written. `discard_built` is the matching
+`before_remove` / `after_remove`. Rails: `collection.build` fires the add callbacks and `collection.delete` of a
+built record fires the remove ones.
+
+A `through` association's `create` / `linked` also fires the callbacks of the **join** association
+(`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
+target already stored (Rails: the child is visible to the join model's add callbacks).
+
+`Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
+`car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
+reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
+itself still runs, without the key, when the builder is created.

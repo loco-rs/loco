@@ -613,6 +613,9 @@ pub struct SelectAst {
     pub pending: Option<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
+    /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
+    /// (`ReadonlyQuery::writable`), `None` when never said. A merge takes the other side's when set.
+    pub readonly: Option<bool>,
     /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
     /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
     /// carries it, `or` keeps it only when both sides have it.
@@ -734,6 +737,7 @@ impl SelectAst {
             disabled: None,
             pending: None,
             reordering: false,
+            readonly: None,
             none: false,
             invalid: None,
             joins_collection: false,

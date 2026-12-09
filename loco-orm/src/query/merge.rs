@@ -233,6 +233,10 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     if other.offset.is_some() {
         ast.offset = other.offset;
     }
+    // Rails `readonly!(other.readonly_value) unless other.readonly_value.nil?`.
+    if other.readonly.is_some() {
+        ast.readonly = other.readonly;
+    }
     ast.distinct |= other.distinct;
     ast.skip_cache |= other.skip_cache;
     if ast.lock.is_none() {

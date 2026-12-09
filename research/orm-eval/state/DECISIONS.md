@@ -1602,6 +1602,7 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 - D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
 - D447 item 2: a morph id column shared with an ordinary model field (`morph-shared-constraint`), `test_polymorphic_belongs_to_uses_parent_query_constraints` ported, GAPS-PP row narrowed. See decisions/D447.md.
 - D510: `polymorphic-record-attachment` ported (stored morph parent now linked by `belongs_to_morph`), GAPS-PP row deleted. See decisions/D510.md.
+- D511: `morph-second-relation` ported: `#[morph_to(.., scope = fn)]` applies a typed `fn(Query<T>) -> Query<T>` to the load of each target; an alias over the same columns gives the second relation. GAPS-PP row deleted. See decisions/D511.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
 | D461 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D461.md |
 ## D431
@@ -1656,3 +1657,13 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D473 | SR | habtm-join-alias-name kept as a candidate with a written reason: needs a typed handle for the habtm link alias in a filter plus a raw group, both only to spell a generated alias by string (D214: no string table names) | decisions/D473.md |
 | D540 | `assoc(..).build_on(new, &db)` on has_one / belongs_to reports `MethodKind::Build` then builds; `deprecated-build` closed, 2 rows ported (HP) | `build` is a pure value with no handle to report to. See decisions/D540.md |
 | D541 | `inverse-of` closed: the existing planner already groups two `belongs_to` preloads over one table into one statement; stale gap call removed, no code change (HP) | `Plan` merges by `SelectAst` shape and unions keys; accessors read loaded rows | `decisions/D541.md` |
+| D550 | coord | habtm-join-alias-name (habtm test_join_table_alias, test_join_with_group) ruled na(R03) under D118/D247/D214: both only spell a generated join alias by string in a filter and a raw group | decision |
+| D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
+
+## D515
+
+IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_load_has_many` ported with the existing `Query::load_async` (D130/D235), as the has_one and belongs_to ports do: `firm.related(clients).order_by(id).load_async(db)`, read twice (second read: no statement), and the statement subscriber sees one SELECT whose `is_async()` is true. `async_load_target` is the relation's `load_async`; no new API. The gap row is removed.
+
+## D550
+
+Coordinator ruling: the habtm rows `test_join_table_alias` and `test_join_with_group` assert the generated alias `developers_projects_projects_join` / `developers_projects_2` by writing it as a string, in a string condition and a raw `group`. D214 rules out string table names and D118/D247 rule out raw string terms, so the subject of both tests is excluded by design: na(R03), not a missing feature (D205 does not apply). SR's D473 written reason is superseded. The two gap tests and the GAPS-PP row are removed.
