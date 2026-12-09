@@ -175,6 +175,8 @@ async fn guide_alias_and_loads(db: &Db) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(joined.len(), 3);
+    Ok(())
+}
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
