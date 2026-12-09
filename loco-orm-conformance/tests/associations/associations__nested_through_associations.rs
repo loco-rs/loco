@@ -948,9 +948,9 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
     // Ensure STI is respected in the join: each `assert_empty` / `assert_not_empty` records the
     // relation's SQL.
     for (key, kind) in [
-        ("L479", AhCommentKind::Comment),
-        ("L480", AhCommentKind::SpecialComment),
-        ("L481", AhCommentKind::SubSpecialComment),
+        ("L479", StiAhCommentKind::Comment),
+        ("L480", StiAhCommentKind::SpecialComment),
+        ("L481", StiAhCommentKind::SubSpecialComment),
     ] {
         let scope = AhPost::query()
             .join(AhPost::special_comments)
@@ -960,7 +960,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         let (rows, sql) = capture(scope.all(&tx)).await;
         check_relation_sql(key, &sql);
         // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
-        if rows.unwrap().is_empty() != (kind == AhCommentKind::Comment) {
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
             panic!("{key}: the STI join returned the wrong rows");
         }
     }
@@ -981,8 +981,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         .unwrap();
     check("L486", &relation("Tagging", &loaded(&taggings)));
     for (key, kind) in [
-        ("L489", AhCommentKind::Comment),
-        ("L490", AhCommentKind::SpecialComment),
+        ("L489", StiAhCommentKind::Comment),
+        ("L490", StiAhCommentKind::SpecialComment),
     ] {
         let scope = AhPost::query()
             .join(AhPost::special_comments)
@@ -992,7 +992,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .filter(AhSpecialComment::type_.eq(kind));
         let (rows, sql) = capture(scope.all(&tx)).await;
         check_relation_sql(key, &sql);
-        if rows.unwrap().is_empty() != (kind == AhCommentKind::Comment) {
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
             panic!("{key}: the STI join returned the wrong rows");
         }
     }

@@ -31,7 +31,7 @@ crate::ser_model!(AhSponsor);
 
 /// The class names stored in `comments.type`.
 #[db_enum]
-pub enum AhCommentKind {
+pub enum StiAhCommentKind {
     #[stored("Comment")]
     Comment,
     #[stored("SpecialComment")]
@@ -81,7 +81,7 @@ pub struct AhComment {
     pub id: Id<AhComment>,
     pub post_id: Id<AhPost>,
     #[column(name = "type")]
-    pub type_: Option<AhCommentKind>,
+    pub type_: Option<StiAhCommentKind>,
     pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(AhComment);
@@ -91,14 +91,14 @@ crate::ser_model!(AhComment);
 #[model(
     table = "comments",
     default_scope = live_special,
-    sti(column = type_, kinds = [AhCommentKind::SpecialComment, AhCommentKind::SubSpecialComment], within = [AhComment])
+    sti(column = type_, kinds = [StiAhCommentKind::SpecialComment, StiAhCommentKind::SubSpecialComment], within = [AhComment])
 )]
 #[has_many(ratings: AhRating, foreign_key = comment_id)]
 pub struct AhSpecialComment {
     pub id: Id<AhSpecialComment>,
     pub post_id: Id<AhPost>,
     #[column(name = "type")]
-    pub type_: AhCommentKind,
+    pub type_: StiAhCommentKind,
     pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(AhSpecialComment);
