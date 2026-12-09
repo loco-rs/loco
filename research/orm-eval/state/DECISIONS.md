@@ -1929,3 +1929,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
 | D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
 | D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
+| D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
