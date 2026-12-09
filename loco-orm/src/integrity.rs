@@ -5,10 +5,10 @@
 //! `PRAGMA foreign_keys`): the typed DDL has no trigger switch.
 
 use crate::{
-    error::{Error, Result},
-    exec::{Executor, Primary},
+    error::{Dialect, Error, Result},
+    exec::{AsDbError, Executor, Primary},
     migrate::reflect::Reflect,
-    raw, AsDbError, Dialect,
+    raw,
 };
 
 fn quote(name: &str) -> String {
