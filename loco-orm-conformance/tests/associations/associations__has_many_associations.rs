@@ -2397,6 +2397,7 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
         ),
     );
     let _ = company;
+}
 
 /// `clients_sorted_desc` (`order("id DESC")`) then `where("type = 'Client'").first` and
 /// `find_by_type("Client")`: both respect the association order, so both are the newest client.

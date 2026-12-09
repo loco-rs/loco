@@ -16,7 +16,11 @@ async fn main() {
         std::process::exit(2);
     };
     let pg = path.starts_with("postgres");
-    let url = if pg { path.clone() } else { format!("sqlite:{path}") };
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
         "schema" => {
             let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");

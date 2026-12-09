@@ -51,11 +51,12 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
 
     // An empty transaction is no write; a write in a guarded transaction is refused and
     // rolls the block back.
-    let empty: Result<()> = db.transaction(async |tx| {
-        let _g = tx.preventing_writes();
-        Ok(())
-    })
-    .await;
+    let empty: Result<()> = db
+        .transaction(async |tx| {
+            let _g = tx.preventing_writes();
+            Ok(())
+        })
+        .await;
     empty.unwrap();
     let out: Result<()> = db
         .transaction(async |tx| {
@@ -98,5 +99,8 @@ async fn postgres_prevent_writes_verbs() {
         &["SHOW search_path", "SET lock_timeout = 0", "(SELECT 1)"],
     )
     .await;
-    raw::execute("DROP TABLE bk_pw_items").run(&db).await.unwrap();
+    raw::execute("DROP TABLE bk_pw_items")
+        .run(&db)
+        .await
+        .unwrap();
 }

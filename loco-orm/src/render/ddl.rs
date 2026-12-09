@@ -353,7 +353,11 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
         parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
     }
     if let Some(generated) = &column.generated {
-        let kind = if column.generated_virtual { "VIRTUAL" } else { "STORED" };
+        let kind = if column.generated_virtual {
+            "VIRTUAL"
+        } else {
+            "STORED"
+        };
         parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
     if column.primary_key {
@@ -1123,7 +1127,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("create_type", dialect)?;
             let list = fields
                 .iter()
-                .map(|(n, t)| Ok(format!("{} {}", quote(n), type_sql(t, Precision::Default, dialect)?)))
+                .map(|(n, t)| {
+                    Ok(format!(
+                        "{} {}",
+                        quote(n),
+                        type_sql(t, Precision::Default, dialect)?
+                    ))
+                })
                 .collect::<Result<Vec<_>>>()?;
             vec![format!(
                 "CREATE TYPE {} AS ({})",
@@ -1278,7 +1288,8 @@ mod tests {
             ],
             primary_key: vec!["post_id".to_owned(), "tag".to_owned()],
             foreign_keys: Vec::new(),
-            checks: Vec::new(),            temporary: false,
+            checks: Vec::new(),
+            temporary: false,
             unlogged: false,
         }
     }

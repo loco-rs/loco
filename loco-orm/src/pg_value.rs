@@ -1137,7 +1137,6 @@ impl<C: CompositeType> SqlType for Composite<C> {
     }
 }
 
-
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.

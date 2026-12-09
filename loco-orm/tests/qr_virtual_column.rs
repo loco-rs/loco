@@ -253,8 +253,7 @@ async fn adapters__virtual_column_test__test_non_persisted_column() {
         &db,
         Some(|s| {
             s.change_table("qrv_virtual_columns", |t| {
-                t.string("invalid_definition")
-                    .virtual_as("LOWER(name)");
+                t.string("invalid_definition").virtual_as("LOWER(name)");
             });
         }),
     )
@@ -305,8 +304,7 @@ async fn adapters__virtual_column_test__test_change_table_with_implicit_virtual_
     let db = common::sqlite().await;
     setup_with(&db, |s| {
         s.change_table("qrv_virtual_columns", |t| {
-            t.integer("sqr_column1")
-                .virtual_as("column1 * column1");
+            t.integer("sqr_column1").virtual_as("column1 * column1");
         });
     })
     .await;

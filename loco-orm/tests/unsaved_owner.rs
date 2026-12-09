@@ -101,7 +101,10 @@ async fn every_check(db: &Db) -> Result<()> {
     let (held, sql) = statements(db, || async {
         let bare = Graph::create(Firm::new());
         let with = Graph::create(Firm::new()).has_many(Firm::clients, Graph::of(&stored));
-        (bare.includes(Firm::clients, &stored), with.includes(Firm::clients, &stored))
+        (
+            bare.includes(Firm::clients, &stored),
+            with.includes(Firm::clients, &stored),
+        )
     })
     .await;
     assert_eq!(held, (false, true));
@@ -110,19 +113,29 @@ async fn every_check(db: &Db) -> Result<()> {
     // `test_custom_primary_key_on_new_record_should_fetch_with_query`: a draft that holds the
     // key the relation links by reads with one statement.
     let (n, sql) = statements(db, || async {
-        Firm::new().name("David").related(Firm::essays).count(db).await
+        Firm::new()
+            .name("David")
+            .related(Firm::essays)
+            .count(db)
+            .await
     })
     .await;
     assert_eq!(n?, 1);
     assert_eq!(sql.len(), 1, "{sql:?}");
 
     // `test_blank_custom_primary_key_on_new_record_should_not_run_queries`.
-    let (n, sql) = statements(db, || async { Firm::new().related(Firm::essays).count(db).await }).await;
+    let (n, sql) = statements(db, || async {
+        Firm::new().related(Firm::essays).count(db).await
+    })
+    .await;
     assert_eq!(n?, 0);
     assert!(sql.is_empty(), "{sql:?}");
 
     // `test_belongs_to_with_new_object`: a new client has no firm.
-    let (firm, sql) = statements(db, || async { Client::new().related(Client::firm).first(db).await }).await;
+    let (firm, sql) = statements(db, || async {
+        Client::new().related(Client::firm).first(db).await
+    })
+    .await;
     assert!(firm?.is_none());
     assert!(sql.is_empty(), "{sql:?}");
     Ok(())

@@ -1247,12 +1247,7 @@ async fn s38(db: &Db) -> Value {
         .unwrap_or_default();
     let empty_sum = sha_hex(b"");
     let uploads: [(&str, &str, Option<Vec<u8>>, i64); 3] = [
-        (
-            "a.png",
-            "image/png",
-            Some(png),
-            1,
-        ),
+        ("a.png", "image/png", Some(png), 1),
         ("empty.txt", "text/plain", Some(vec![]), 0),
         ("none.txt", "text/plain", None, 0),
     ];

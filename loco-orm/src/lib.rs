@@ -127,10 +127,10 @@ pub use query::{
     ConvertNil, Part, Writes,
 };
 pub use query::{
-    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
-    Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked, OrNew, Page, Partial,
-    PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
-    Unscope,
+    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
+    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
+    Select, TableAlias, Unscope,
 };
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};

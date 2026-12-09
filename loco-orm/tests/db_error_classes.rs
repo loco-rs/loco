@@ -96,7 +96,12 @@ async fn serialization(db: &Db, nested: bool) {
     let before = Arc::new(Barrier::new(2));
     let after = Arc::new(Barrier::new(2));
     let (a, b) = local(async {
-        let a = tokio::task::spawn_local(write_skew(db.clone(), before.clone(), after.clone(), nested));
+        let a = tokio::task::spawn_local(write_skew(
+            db.clone(),
+            before.clone(),
+            after.clone(),
+            nested,
+        ));
         let b = tokio::task::spawn_local(write_skew(db.clone(), before, after, nested));
         (a.await.unwrap(), b.await.unwrap())
     })
@@ -104,7 +109,10 @@ async fn serialization(db: &Db, nested: bool) {
     let results = [a, b];
     let failed: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
     assert_eq!(failed.len(), 1, "{results:?}");
-    assert!(matches!(failed[0], Error::SerializationFailure), "{failed:?}");
+    assert!(
+        matches!(failed[0], Error::SerializationFailure),
+        "{failed:?}"
+    );
     assert!(failed[0].is_retryable());
     assert_eq!(values(db, "dec_samples").await.len(), 1);
 }
@@ -150,8 +158,16 @@ async fn deadlock(db: &Db, nested: bool) {
     assert_eq!(values(db, "dec_samples").await.len(), 2);
 }
 
-async fn cross(tx: &(impl Primary + Lockable), lock: i32, then: i32, barrier: &Barrier) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock)).for_update().one(tx).await?;
+async fn cross(
+    tx: &(impl Primary + Lockable),
+    lock: i32,
+    then: i32,
+    barrier: &Barrier,
+) -> Result<()> {
+    Sample::filter(Sample::id.eq(lock))
+        .for_update()
+        .one(tx)
+        .await?;
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
@@ -171,7 +187,10 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
         let dbh = db.clone();
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -182,7 +201,10 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
         let out: Result<()> = db
             .transaction(async |tx| {
                 raw::execute(setup_sql).run(tx).await?;
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
                 Ok(())
             })
             .await;
@@ -236,7 +258,10 @@ async fn postgres() {
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -256,7 +281,10 @@ async fn postgres() {
         });
         let out: Result<()> = db
             .transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
                 Ok(())
             })
             .await;
@@ -296,7 +324,9 @@ async fn postgres() {
             dbl.transaction_with(
                 TxOptions::new().isolation(Isolation::Serializable),
                 async |tx| {
-                    raw::execute("UPDATE dec_samples SET value = 2").run(tx).await?;
+                    raw::execute("UPDATE dec_samples SET value = 2")
+                        .run(tx)
+                        .await?;
                     s.wait().await;
                     c.wait().await;
                     Ok::<_, Error>(())
@@ -312,7 +342,9 @@ async fn postgres() {
         db.transaction_with(
             TxOptions::new().isolation(Isolation::Serializable),
             async |tx| {
-                raw::execute("INSERT INTO dec_bits (value) VALUES (0)").run(tx).await?;
+                raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
+                    .run(tx)
+                    .await?;
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
                         raw::execute("INSERT INTO dec_samples (value) VALUES (3)")
@@ -320,12 +352,16 @@ async fn postgres() {
                             .await?;
                         commit_left.wait().await;
                         finish_right.wait().await;
-                        raw::execute("UPDATE dec_samples SET value = 4").run(sp).await?;
+                        raw::execute("UPDATE dec_samples SET value = 4")
+                            .run(sp)
+                            .await?;
                         Ok(())
                     })
                     .await;
                 *seen2.lock().unwrap() = Some(inner);
-                raw::execute("UPDATE dec_bits SET value = 1").run(tx).await?;
+                raw::execute("UPDATE dec_bits SET value = 1")
+                    .run(tx)
+                    .await?;
                 Ok::<_, Error>(())
             },
         )
@@ -333,14 +369,20 @@ async fn postgres() {
         .unwrap();
         left.await.unwrap();
         let inner = seen.lock().unwrap().take().unwrap();
-        assert!(matches!(inner, Err(Error::SerializationFailure)), "{inner:?}");
+        assert!(
+            matches!(inner, Err(Error::SerializationFailure)),
+            "{inner:?}"
+        );
     })
     .await;
     assert_eq!(values(&db, "dec_samples").await, vec![2]);
     assert_eq!(values(&db, "dec_bits").await, vec![1]);
 
     for t in ["dec_samples", "dec_bits"] {
-        raw::execute(&format!("DROP TABLE {t}")).run(&db).await.unwrap();
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run(&db)
+            .await
+            .unwrap();
     }
 }
 

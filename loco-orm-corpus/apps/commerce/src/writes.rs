@@ -972,9 +972,15 @@ pub async fn s33(db: &Db) -> Value {
             let holder = {
                 let db = db.clone();
                 tokio::task::spawn_local(async move {
-                    let (ready_tx, done_rx) = (std::sync::Mutex::new(Some(ready_tx)), std::sync::Mutex::new(Some(done_rx)));
+                    let (ready_tx, done_rx) = (
+                        std::sync::Mutex::new(Some(ready_tx)),
+                        std::sync::Mutex::new(Some(done_rx)),
+                    );
                     db.transaction(async |tx| {
-                        InventoryLevel::query().for_update().find(Id::new(1), tx).await?;
+                        InventoryLevel::query()
+                            .for_update()
+                            .find(Id::new(1), tx)
+                            .await?;
                         if let Some(t) = ready_tx.lock().unwrap().take() {
                             let _ = t.send(());
                         }

@@ -672,7 +672,11 @@ impl DumpColumn {
             None => {}
         }
         if let Some(g) = &self.generated {
-            let method = if self.generated_virtual { "virtual_as" } else { "generated" };
+            let method = if self.generated_virtual {
+                "virtual_as"
+            } else {
+                "generated"
+            };
             let _ = write!(call, ".{method}({})", rust_str(g));
         }
         if let Some(c) = &self.comment {

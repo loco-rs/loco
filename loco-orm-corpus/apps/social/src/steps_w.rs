@@ -24,7 +24,9 @@ pub struct Fail(pub(crate) String);
 
 impl From<loco_orm::Error> for Fail {
     fn from(e: loco_orm::Error) -> Self {
-        if std::env::var("CO_DEBUG").is_ok() { eprintln!("ERR {e}"); }
+        if std::env::var("CO_DEBUG").is_ok() {
+            eprintln!("ERR {e}");
+        }
         Fail(e.label().to_string())
     }
 }

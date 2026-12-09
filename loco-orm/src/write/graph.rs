@@ -1509,6 +1509,11 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// See [`Kids::__kept`].
     #[doc(hidden)]
     fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
+    /// See [`Kids::__holds`].
+    #[doc(hidden)]
+    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+        false
+    }
     /// See [`Kids::__link_pending`].
     #[doc(hidden)]
     fn __link_pending(&self, _name: &str) -> bool {
