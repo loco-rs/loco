@@ -1,4 +1,4 @@
-//! `relations_test.rb`: rows once ruled n/a(R12) whose subject is a real query (unit CW, D581).
+//! `relations_test.rb`: rows once ruled n/a(R12) whose subject is a real query (unit CW, D582).
 //! `Relation.create(Post, table: Post.arel_table.alias(..))` is the typed `from_alias::<A>()`;
 //! `reorder(nil)` is `unscope(Clause::Order)`.
 
