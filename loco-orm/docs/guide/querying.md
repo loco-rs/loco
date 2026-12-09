@@ -6713,6 +6713,19 @@ let saved = assigned.update_saved(&db).await?;
 assert!(saved.morph_previously_changed(Comment::author));
 ```
 
+### A value the column type refuses (D531)
+
+A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
+`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
+value until then: it can be assigned again and read back, and only the write fails, with
+`Error::Configuration`, before anything is sent.
+
+```rust,ignore
+let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+assert!(note.create(&db).await.is_err());
+```
+
 When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
 `<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
 statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
