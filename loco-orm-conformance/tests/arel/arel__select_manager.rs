@@ -374,7 +374,7 @@ async fn arel__select_manager__test_join_takes_the_right_outer_join_class() {
     let cx = Cx::arel().await;
     let q = User::query()
         .right_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(Users2::col(User::id));
+        .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L587", &sql);

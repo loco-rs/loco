@@ -1714,3 +1714,4 @@ IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_
 | D568 | AR | closed-list reason `unbounded-limit`: Rails per-dialect "no limit" (`LIMIT -1`/`LIMIT 18446744073709551615`/none) vs loco bound `LIMIT ? = i64::MAX`; ports the 4 select_manager skip/offset rows |
 | D569 | AR | R12 batch 4: six arel/table_test rows (skip, having, left_join_as x2, group, where) ported with typed forms; empty-projection/outer-join-spelling/explicit-as/unbounded-limit equivalences in ar.toml; having port judges SQL only (SQLite rejects bare HAVING at run time) |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
+| D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
