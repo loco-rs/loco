@@ -383,6 +383,38 @@ s.change_column("books", "isbn", |c| {
 # }
 ```
 
+#### Converting values: `using`
+
+On PostgreSQL the existing values are cast to the new type with
+`USING "col"::<type>`. When that cast does not exist or is not the one you want, give the
+expression with `.using(sql)` (Rails' `change_column(.., using: ..)`). `.using_back(sql)`
+is the same for the reverse direction and needs `.from(..)`. Rails' `cast_as:` is the
+default cast, so it needs no spelling. The type, array-ness and default all come from the
+builder, so a `varchar` becomes a `timestamptz`, or a `varchar` becomes a `text[]`:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.change_column("strings", "somedate", |c| {
+    c.timestamp().null();
+})
+.using("CAST(\"somedate\" AS timestamptz)");
+
+s.change_column("pg_arrays", "snippets", |c| {
+    c.array(|e| {
+        e.text();
+    })
+    .default_sql("'{}'");
+})
+.using("string_to_array(\"snippets\", ',')");
+# }
+```
+
+`timestamp()` is `timestamptz` on PostgreSQL and `datetime()` is `timestamp`. A column
+that is not an array does not become one without a `using` — PostgreSQL rejects the cast,
+and the migration fails with `Error::Database`. `using` is ignored on SQLite, whose
+table rebuild copies the values as they are.
+
 ### 3.9 Enums and views
 
 `s.create_enum("mood", ["happy", "sad"])` creates a PostgreSQL enum type (on SQLite

@@ -299,8 +299,14 @@ column_types! {
     tstzrange => ColType::Pg(PgKind::TstzRange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
-    /// PostgreSQL `citext`: case-insensitive text (needs the extension).
+    /// PostgreSQL `hstore[]` (`HstoreArray`).
+    hstore_array => ColType::Pg(PgKind::HstoreArray);
+    /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `bit` with no length (one bit).
+    bit_unsized => ColType::Bits { varying: false, length: None };
+    /// PostgreSQL `bit varying` with no length limit.
+    bit_varying_unsized => ColType::Bits { varying: true, length: None };
     /// PostgreSQL `point`.
     point => ColType::Pg(PgKind::Point);
     /// PostgreSQL `line`.
@@ -1487,6 +1493,28 @@ impl TableBuilder {
             .default(0)
     }
 
+    /// PostgreSQL `bit(length)`.
+    pub fn bit(&mut self, name: &str, length: u32) -> &mut ColumnBuilder {
+        self.push_column(
+            name,
+            ColType::Bits {
+                varying: false,
+                length: Some(length),
+            },
+        )
+    }
+
+    /// PostgreSQL `bit varying(length)`.
+    pub fn bit_varying(&mut self, name: &str, length: u32) -> &mut ColumnBuilder {
+        self.push_column(
+            name,
+            ColType::Bits {
+                varying: true,
+                length: Some(length),
+            },
+        )
+    }
+
     /// `numeric(precision, scale)`.
     pub fn decimal(&mut self, name: &str, precision: u32, scale: u32) -> &mut ColumnBuilder {
         self.push_column(name, ColType::Decimal(Some((precision, scale))))
@@ -2563,6 +2591,8 @@ pub struct ChangeColumnBuilder {
     table: String,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
+    using: Option<String>,
+    using_back: Option<String>,
 }
 
 impl ChangeColumnBuilder {
@@ -2573,7 +2603,24 @@ impl ChangeColumnBuilder {
             table: table.to_owned(),
             to,
             from: None,
+            using: None,
+            using_back: None,
         }
+    }
+
+    /// PostgreSQL: the `USING` expression that converts existing values (Rails
+    /// `change_column(.., using: ..)`), e.g. `CAST("somedate" AS timestamp)`. The default
+    /// is `"col"::<new type>`, which is also what Rails' `cast_as:` produces. Ignored on
+    /// SQLite, whose table rebuild copies values as they are.
+    pub fn using(&mut self, expr: &str) -> &mut Self {
+        self.using = Some(expr.to_owned());
+        self
+    }
+
+    /// `using` for the reverse direction (needs `.from(..)`).
+    pub fn using_back(&mut self, expr: &str) -> &mut Self {
+        self.using_back = Some(expr.to_owned());
+        self
     }
 
     /// The column as it was before, so the change can be reverted.
@@ -2603,6 +2650,7 @@ impl ChangeColumnBuilder {
                 vec![DdlOp::ChangeColumn {
                     table: self.table.clone(),
                     column: from,
+                    using: self.using_back.clone(),
                 }],
             )
         });
@@ -2616,6 +2664,7 @@ impl ChangeColumnBuilder {
             vec![DdlOp::ChangeColumn {
                 table: self.table.clone(),
                 column: to,
+                using: self.using.clone(),
             }],
             inverse,
         )
@@ -3867,7 +3916,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_name(from, errors);
             check_name(to, errors);
         }
-        DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column } => {
+        DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column, .. } => {
             check_name(table, errors);
             check_ident(&column.name, errors);
         }

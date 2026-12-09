@@ -44,6 +44,11 @@ pub enum ColType {
     /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
     /// on SQLite.
     Pg(crate::pg_value::PgKind),
+    /// PostgreSQL `bit(n)` / `bit varying(n)`; `Error::Unsupported` on SQLite.
+    Bits {
+        varying: bool,
+        length: Option<u32>,
+    },
 }
 
 /// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
@@ -303,6 +308,8 @@ pub enum DdlOp {
     ChangeColumn {
         table: String,
         column: ColumnDef,
+        /// PostgreSQL `USING <expr>`; `None` casts the column to its new type.
+        using: Option<String>,
     },
     /// PostgreSQL only; SQLite rebuilds.
     ChangeNull {
