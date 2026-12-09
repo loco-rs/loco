@@ -1830,3 +1830,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D900 | CM | cms corpus app harness conventions: six-digit time patch in run.rb, blob rendering in corpus_diff.py canon, one step per diff run, raw-SQL steps | decisions/D900.md |
 | D901 | CM | SQLite ON DELETE RESTRICT refusal (code 1811) maps to ForeignKeyViolation; found by cms.28; test on both dialects | decisions/D901.md |
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
+| D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |

@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::expr::JsonPath;
 use loco_orm::prelude::*;
 use loco_orm::Primary;
 use serde_json::{json, Value};
@@ -250,26 +251,25 @@ async fn j07(db: &Db) -> Value {
     )
 }
 
-/// GAP(J09): no typed JSON-path predicate (args.tenant_id = 42 as a JSON number), so the
-/// match runs client-side; counts as deferred(json-path-filter), not agree.
-/// J09 jobs_for_tenant: ready/scheduled webhooks jobs whose args.tenant_id equals the JSON number 42.
+/// J09 jobs_for_tenant: ready/scheduled webhooks jobs whose args.tenant_id equals the JSON number 42
+/// (typed `number_at`: the string "42" reads as NULL, 42.0 matches, D643).
 async fn j09(db: &Db) -> Value {
     let q = Queue::filter(Queue::name.eq("webhooks".to_string()))
         .first(db)
         .await
         .unwrap()
         .unwrap();
-    let rows = Job::filter(Job::queue_id.eq(*q.id.get()))
+    let ids = Job::filter(Job::queue_id.eq(*q.id.get()))
+        .filter(Job::status.in_list(["ready".to_string(), "scheduled".to_string()]))
+        .filter(Job::args.number_at(&["tenant_id"]).eq(42.0))
         .order_by(Job::id)
+        .select(Job::id)
         .all(db)
         .await
-        .unwrap();
-    let ids: Vec<i64> = rows
-        .iter()
-        .filter(|j| j.status == "ready" || j.status == "scheduled")
-        .filter(|j| j.args.get("tenant_id").and_then(Value::as_f64) == Some(42.0))
-        .map(jid)
-        .collect();
+        .unwrap()
+        .into_iter()
+        .map(|i| *i.get())
+        .collect::<Vec<i64>>();
     json!({"count": ids.len(), "ids": ids})
 }
 
@@ -827,7 +827,7 @@ async fn j25(db: &Db) -> Value {
     json!(got.iter().map(|(j, _)| jid(j)).collect::<Vec<_>>())
 }
 
-/// J26 complete_batch_member. GAP(J26): `args.batch_id` path filter has no typed form (deferred(json-path-filter)).
+/// J26 complete_batch_member (finalize_jobs via typed `number_at`, D643).
 async fn j26(db: &Db) -> Value {
     let j = db
         .transaction(async |tx| Ok::<_, loco_orm::Error>(complete(tx, "anchor:claimed-live").await))
@@ -835,12 +835,10 @@ async fn j26(db: &Db) -> Value {
         .unwrap();
     let b = Batch::find(Id::new(j.batch_id.unwrap()), db).await.unwrap();
     let fin = Job::filter(Job::job_class.eq("Imports::FinalizeJob".to_string()))
-        .all(db)
+        .filter(Job::args.number_at(&["batch_id"]).eq(*b.id.get() as f64))
+        .count(db)
         .await
-        .unwrap()
-        .into_iter()
-        .filter(|f| f.args["batch_id"] == json!(*b.id.get()))
-        .count();
+        .unwrap();
     json!({"status": j.status, "result": j.result,
         "batch": {"pending_jobs": b.pending_jobs, "failed_jobs": b.failed_jobs, "finished_at": b.finished_at.map(ts)},
         "finalize_jobs": fin})
