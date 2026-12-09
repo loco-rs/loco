@@ -1301,6 +1301,23 @@ async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
 }
 
 #[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_explicit_join() {
+    // `includes(:comments).joins("INNER JOIN authors ON posts.author_id = authors.id AND authors.name = 'Mary'")`
+    // is a typed `join_on` carrying the same two-term condition.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query()
+        .with(Post::comments)
+        .join_on::<Author, _, _>(Post::author_id.eq(Author::id) & Author::name.eq("Mary"))
+        .order_by(Post::author_id)
+        .limit(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L599", &posts.len());
+}
+
+#[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
