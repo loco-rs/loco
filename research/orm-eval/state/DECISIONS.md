@@ -1730,3 +1730,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D533 | PY | D575 R11 ports: 8 of D532's 9 candidates flipped to `port` against the existing Rails traces (serialized 4, store 2, read_attribute_for_database, enum attributes_for_database); `attributes_for_database` (attribute_methods) stays na(R11); D532's no-traces claim withdrawn | decisions/D533.md |
 | D577 | IN | `HasOneOf::set_counted`: `set` that also answers the owner with its counter-cache columns moved in memory; join_model `test_set_polymorphic_has_one` L142 checked | decisions/D577.md |
 | D578 | IN | D575 R09 belongs_to: `test_natural_assignment_to_nil` na(R09)→port (typed `clear` + re-read); proxy/private/stale_target? rows stay na | decisions/D578.md |
+| D760 | IN | hop-by-hop through preload after D542: key slot via `owner_slot`/name lookup for the `t.*` link row, `nests_planned` includes hop_mode again (D449f); 4 base failures fixed | decisions/D760.md |
