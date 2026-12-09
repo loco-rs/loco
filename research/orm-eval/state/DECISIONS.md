@@ -1420,6 +1420,7 @@ See `research/orm-eval/state/decisions/D237.md`.
 | D272 | Layering (coordinator, for AT): `present` (presence/blank predicates), `filter` (filter_attributes) and `serialized` (serialize coders) are API-layer modules, rank 6 in scripts/orm/layers.py beside `model`. | Model-level features like D269's; nothing below exec imports them. |
 | D396 | (SR) `serializable_hash` is a typed view, `Serializable`/`Spec`; `Serialized<T>` writes the empty document as NULL; gap rows ported: change_table exists queries, PG sequence ids, json schema dump. | A model has no `to_json` (SPEC §2), so `only`/`except`/`include` is a wrapper over the serde output. Rails dumps `{}`/`[]` of a class-constrained `serialize` as nil. User-implementable text codecs (serialized-attribute, custom-coder, custom-attribute-type) are ported through `Codec`/`Coded<C>` (SPEC 4.9.3); `SqlType` itself stays sealed. |
 | D395 | Unit BE: `Model::new_from(&record)`, `Clone` for the create shape, `Model::__initial()` in new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`. | Closes `draft-from-record` and `table-name-config` rows of base_test; Rails sets the table settings on a class at run time, loco-orm fixes them per model at the macro. |
+| D404 | Unit BE batch 2 (REVIEW first): per family port / build / n/a-candidate for the base, persistence, STI and callback gaps, with API sketches. | No code yet; n/a candidates go to the coordinator, nothing is marked. | `decisions/D404.md` |
 
 ## D264
 
@@ -1480,6 +1481,10 @@ See `research/orm-eval/state/decisions/D396.md` (SR): `Serializable`/`Spec` (ser
 See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows (two autosave CPK `assign_ids`, `morph-custom-type`, `morph-custom-columns`); the remaining morph / association-scope / preload / inverse-of / eager-load rows stay gapped with their own reasons; `table-name-prefix` x4 listed as n/a candidates for TG.
 
 Outcome: the four `table-name-prefix` rows stay gapped (D395); the habtm strict_loading rows are gapped as `oracle-fixture-physical-order` (rowid/ctid ordering tried and reverted); a multi-level preload plan exists for `Preloader`, but a tuple-wide plan for `Query::with` regressed through/instance-scoped rows and was reverted, so the two second-level grouping rows stay gapped (`preload-grouped-levels`).
+
+## D404
+
+See `research/orm-eval/state/decisions/D404.md` (unit BE): review of ~22 gap rows across 19 slugs; build list, n/a candidates and order.
 
 ## D395
 
