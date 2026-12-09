@@ -6592,6 +6592,26 @@ column the shape sets reads that value; a `NOT NULL` column with a database defa
 anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
 the row is inserted. `get` answers only what the shape set.
 
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+
+```rust,ignore
+let crew = Crew::query()
+    .filter(Crew::name.eq("Red"))
+    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
+    .create(Crew::new(), db)
+    .await?;
+let (crew, created) = Crew::query()
+    .create_with_nested(Crew::sailors, params)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+    .await?;
+```
+
+Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
+relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
+relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+a hit saves nothing and returns `(row, false)`.
+
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
 ```rust,ignore

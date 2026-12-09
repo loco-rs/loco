@@ -891,3 +891,92 @@ where
             .await
     }
 }
+
+/// A query whose new rows are saved with nested attributes (Rails
+/// `Model.create_with(children_attributes: [..]).create!`, D459): the query's scope fills the
+/// row, the nested entries ride along, and `create` writes both in one transaction.
+/// Build it with [`Query::create_with_nested`](crate::query::Query::create_with_nested).
+#[must_use = "a scoped graph does nothing until `.create(new, db)` is awaited"]
+pub struct ScopedGraph<M: Keyed + Writable, S, K> {
+    query: crate::query::Query<M, S, ()>,
+    graph: Graph<M, K>,
+}
+
+impl<M: Keyed + Writable, S> ScopedGraph<M, S, ()> {
+    pub(crate) fn new(query: crate::query::Query<M, S, ()>) -> Self {
+        Self {
+            query,
+            graph: Graph::unshaped(),
+        }
+    }
+}
+
+impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
+    /// Nested attributes for one more relation (Rails calling `create_with` again).
+    pub fn nested<R, N>(self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, K)>
+    where
+        R: NestedRel<Source = M>,
+        R::Target: NestedModel,
+        N: IntoEntries<<R::Target as NestedModel>::Params>,
+    {
+        ScopedGraph {
+            query: self.query,
+            graph: self.graph.nested(relation, params),
+        }
+    }
+
+    /// Keep the rows matching a condition: the query's scope, as for `Query::filter`.
+    pub fn filter<C, I>(mut self, condition: C) -> Self
+    where
+        C: crate::expr::IntoCond<S, I>,
+    {
+        self.query = self.query.filter(condition);
+        self
+    }
+}
+
+impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
+    /// Insert a row: `new`'s values over the query's scope, then the nested entries, in one
+    /// transaction (Rails `relation.create!`). Validations of both sides run.
+    ///
+    /// # Errors
+    /// As [`Graph::save`].
+    pub async fn create<E, N>(self, new: N, db: &E) -> Result<M>
+    where
+        E: Executor + crate::exec::Suits<crate::exec::MultiStatement> + crate::exec::Transact,
+        N: super::PartialRow<M>,
+    {
+        let mut given = new.__partial();
+        for (column, bind) in self.query.scope_for_create().into_values() {
+            if !given.iter().any(|(name, _)| *name == column) {
+                given.push((column, bind));
+            }
+        }
+        super::sti_default::<M>(&mut given);
+        self.graph.reshaped(given).save(db).await
+    }
+
+    /// The first row matching `condition`, else the row `new` creates with the nested entries;
+    /// `true` when created (Rails `create_with(..).find_or_create_by!(..)`). The nested entries
+    /// are written only for a created row.
+    ///
+    /// # Errors
+    /// As [`Graph::save`], or the read's.
+    pub async fn find_or_create_by<E, N, C, I>(
+        self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(M, bool)>
+    where
+        E: Executor + crate::exec::Suits<crate::exec::MultiStatement> + crate::exec::Transact,
+        C: crate::expr::IntoCond<S, I>,
+        N: super::PartialRow<M>,
+    {
+        let scoped = self.filter(condition);
+        if let Some(found) = scoped.query.clone().first(db).await? {
+            return Ok((found, false));
+        }
+        scoped.create(new, db).await.map(|made| (made, true))
+    }
+}

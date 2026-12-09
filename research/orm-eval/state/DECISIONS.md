@@ -1660,6 +1660,7 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D550 | coord | habtm-join-alias-name (habtm test_join_table_alias, test_join_with_group) ruled na(R03) under D118/D247/D214: both only spell a generated join alias by string in a filter and a raw group | decision |
 | D551 | coord | touch-relation destroyed-parent row (belongs_to test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent) ruled na(R17): Rails skips the touch because it holds the parent in memory as destroyed; loco-orm destroy consumes the record by value, so no destroyed parent is held (D433 precedent) | decision |
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
+| D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
 
 ## D515
 
