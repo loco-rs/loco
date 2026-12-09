@@ -2044,6 +2044,17 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
     Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
 }
 
+/// `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as
+/// SQLite's `round` and PostgreSQL's numeric `round` do. The type and nullability are the
+/// argument's. `digits` is bound as a 32-bit integer, the width PostgreSQL's `round(numeric, int)`
+/// takes.
+pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null> {
+    Expr::from_node(Node::Func(
+        Func::Round,
+        vec![expr.into_node(), Node::Bind(Bind::I32(digits))],
+    ))
+}
+
 /// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
 /// argument's.
 pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {

@@ -12,7 +12,7 @@ use tokio::sync::Barrier;
 
 use crate::r#gen::{d2, dec, price_lines, Disc, NOW};
 use crate::schema::*;
-use loco_orm::sql::{case, lower, sum};
+use loco_orm::sql::{case, lower, round, sum};
 
 // ---------------------------------------------------------------- errors
 
@@ -923,22 +923,14 @@ async fn movement_null<E: Primary>(tx: &E, level: i64, delta: i64, reason: &str)
 }
 
 pub async fn s34(db: &Db) -> Value {
-    let updated = raw::execute(
-        "UPDATE products SET price = ROUND(price * 1.075, 2), lock_version = lock_version + 1, updated_at = ? \
-         WHERE status = 'active' AND vendor = 'Acme Apparel'",
-    )
-    .bind(nows())
-    .run(db)
-    .await
-    .unwrap();
-    let sum = raw::query::<(Option<String>,)>(
-        "SELECT CAST(SUM(price) AS TEXT) FROM products WHERE status = 'active' AND vendor = 'Acme Apparel'",
-    )
-    .one(db)
-    .await
-    .unwrap()
-    .0
-    .map_or(Decimal::ZERO, |s| s.parse().unwrap());
+    let scope = || Product::filter(Product::status.eq("active") & Product::vendor.eq("Acme Apparel"));
+    let updated = scope()
+        .change()
+        .price(round(Product::price * Decimal::new(1075, 3), 2))
+        .update_all(db)
+        .await
+        .unwrap();
+    let sum = scope().sum(Product::price, db).await.unwrap().unwrap_or(Decimal::ZERO);
     json!({"updated": updated, "price_sum": m(sum)})
 }
 

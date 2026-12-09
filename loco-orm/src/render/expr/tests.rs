@@ -136,7 +136,7 @@ const OPS: [BinOp; 22] = [
     BinOp::JsonContains,
 ];
 
-const FUNCS: [Func; 18] = [
+const FUNCS: [Func; 19] = [
     Func::Count,
     Func::CountDistinct,
     Func::Sum,
@@ -150,6 +150,7 @@ const FUNCS: [Func; 18] = [
     Func::Upper,
     Func::Length,
     Func::Abs,
+    Func::Round,
     Func::RowNumber,
     Func::Rank,
     Func::DenseRank,
@@ -327,10 +328,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0x9274_dfe7_62e3_c695;
-const DIGEST_UPDATE: u64 = 0x309f_6192_bcd7_3ddc;
-const DIGEST_INSERT: u64 = 0x8d23_7e0c_4b5c_926d;
-const DIGEST_INSERT_SELECT: u64 = 0x16c1_1c0d_13cd_f7d3;
+const DIGEST_DELETE: u64 = 0xed0572b4e57642ac;
+const DIGEST_UPDATE: u64 = 0x3ace5af644787e1e;
+const DIGEST_INSERT: u64 = 0x819fd76a369219c4;
+const DIGEST_INSERT_SELECT: u64 = 0x038e71a6031367f8;
 
 // ---- the prec table ----------------------------------------------------------------
 

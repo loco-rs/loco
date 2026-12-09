@@ -706,3 +706,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | date-helper | SA | CLOSED (D941): `sql::date()` added; saas.20 typed | D941 |
 | null-into-not-null | SA | saas.39 raw INSERT writes NULL into a NOT NULL column (typestate cannot); deferred(null-into-not-null) | D941 |
 | D920 (CO) | commerce.02 typed via `left_join_derived` + `coalesce_joined` (SA db0c58eeb), commerce.06 typed via `sql::date()` (SA 1a7ca44d); both agree 0 diffs. Remaining reads raw: 03 (Decimal cast on SQLite, SA). Writes 17-45 raw, deferred (column-arithmetic update_all CM, INSERT..SELECT, models for stock_movements/order_discounts/addresses). |
+| D921 (CO) | `sql::round(expr, digits)` added to loco-orm (ast Func::Round, both dialects, test r3_features::round_sql); commerce.34 typed via `change().price(round(..)).update_all`; seeded render snapshots re-blessed (Func count changed) | D921 |

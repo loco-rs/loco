@@ -13,7 +13,7 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::sql::{abs, count};
+use loco_orm::sql::{abs, count, round};
 use loco_orm::{raw, Clause, Dialect};
 
 #[model(table = "r3_items")]
@@ -43,6 +43,16 @@ where
     assert!(
         s == sqlite && p == postgres,
         "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn round_sql() {
+    snap(
+        "round equality",
+        |d| Item::filter(round(Item::delta, 2).eq(5)).to_sql(d),
+        r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" WHERE ROUND("r3_items"."delta", ?) = ?"#,
+        r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" WHERE ROUND("r3_items"."delta", $1) = $2"#,
     );
 }
 
@@ -84,6 +94,8 @@ async fn guide_composition(db: &Db) -> Result<()> {
     for (name, delta) in [("a", 5), ("b", -5), ("c", 3), ("a", 1)] {
         Item::new().name(name).delta(delta).create(db).await?;
     }
+    // `round` to zero digits keeps whole numbers: every row matches its own value.
+    assert_eq!(Item::filter(round(Item::delta, 0).eq(5)).count(db).await?, 1);
     // `abs` reads the magnitude: both signs match.
     let mut deltas: Vec<i32> = Item::filter(abs(Item::delta).eq(5))
         .all(db)
