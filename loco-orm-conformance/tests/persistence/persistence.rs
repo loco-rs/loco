@@ -1603,3 +1603,53 @@ async fn persistence__test_destroy() {
 async fn persistence__test_destroy_2() {
     delete_returns_the_row_and_removes_it(["L944", "L946"]).await;
 }
+
+/// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.
+async fn row_exists(tx: &Transaction<'_>, id: Id<Developer>) -> bool {
+    Developer::find(id, tx).await.is_ok()
+}
+
+#[tokio::test]
+async fn persistence__test_destroyed_returns_boolean() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // R09 re-triage (D860): `destroyed?` is "the row is gone" in the typed form.
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1489", &!row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1491", &!row_exists(&tx, id).await);
+
+    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1494", &!row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1496", &!row_exists(&tx, id).await);
+}
+
+#[tokio::test]
+async fn persistence__test_persisted_returns_boolean() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.new(name: "Jose").persisted?`: a draft has no row.
+    let drafts = Developer::query()
+        .filter(Developer::name.eq("Jose"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L1501", &(drafts > 0));
+    let saved = Developer::new().name("Jose").create(&tx).await.unwrap();
+    check("L1503", &row_exists(&tx, saved.id).await);
+
+    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1506", &row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1508", &row_exists(&tx, id).await);
+
+    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let id = developer.id;
+    check("L1511", &row_exists(&tx, id).await);
+    developer.delete(&tx).await.unwrap();
+    check("L1513", &row_exists(&tx, id).await);
+}

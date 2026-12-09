@@ -292,7 +292,12 @@ pub struct AgPaintTexture {
 #[model(table = "shape_expressions")]
 pub struct AgShapeExpression {
     pub id: Id<AgShapeExpression>,
-    #[morph_to(AgCircle = "Circle", AgSquare = "Square", AgTriangle = "Triangle", no_from)]
+    #[morph_to(
+        AgCircle = "Circle",
+        AgSquare = "Square",
+        AgTriangle = "Triangle",
+        no_from
+    )]
     pub shape: Option<AgShape>,
     #[morph_to(AgPaintColor = "PaintColor", AgPaintTexture = "PaintTexture", no_from)]
     pub paint: Option<AgPaint>,

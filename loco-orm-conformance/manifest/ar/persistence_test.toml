@@ -1381,7 +1381,8 @@ area = "persistence"
 ruby = "test_destroyed_returns_boolean"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_persisted_returns_boolean"
@@ -1390,7 +1391,8 @@ area = "persistence"
 ruby = "test_persisted_returns_boolean"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "persistence__test_class_level_destroy"
