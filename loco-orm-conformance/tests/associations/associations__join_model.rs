@@ -563,12 +563,13 @@ async fn associations__join_model__test_has_many_find_conditions() {
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_has_many_find_all() {
+    use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID, &tx).await.unwrap();
     let all = david
-        .related(Author::comments)
-        .order_by(Comment::id)
+        .related(k::Author::comments)
+        .order_by(k::Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -577,12 +578,13 @@ async fn associations__join_model__test_has_many_through_has_many_find_all() {
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_has_many_find_all_with_custom_class() {
+    use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID, &tx).await.unwrap();
     let all = david
-        .related(Author::funky_comments)
-        .order_by(Comment::id)
+        .related(k::Author::funky_comments)
+        .order_by(k::Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -591,14 +593,15 @@ async fn associations__join_model__test_has_many_through_has_many_find_all_with_
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_has_many_find_first() {
+    use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID, &tx).await.unwrap();
     check(
         "L401",
         &david
-            .related(Author::comments)
-            .order_by(Comment::id)
+            .related(k::Author::comments)
+            .order_by(k::Comment::id)
             .first(&tx)
             .await
             .unwrap(),
