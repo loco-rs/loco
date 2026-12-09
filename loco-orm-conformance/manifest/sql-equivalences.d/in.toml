@@ -61,3 +61,19 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "categories".* FROM "categories" WHERE "categories"."id" = $1 LIMIT $2'
 loco = 'SELECT "categories"."id", "categories"."name", "categories"."type", "categories"."categorizations_count" FROM "categories" WHERE "categories"."id" = $1 LIMIT $2'
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_build_then_save_with_has_many_inverse"
+key = "L381"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 2'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_build_then_save_with_has_one_inverse"
+key = "L390"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 2'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'

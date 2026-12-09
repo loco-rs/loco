@@ -480,7 +480,7 @@ area = "arel"
 ruby = "test_join takes the full outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(full-join)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
