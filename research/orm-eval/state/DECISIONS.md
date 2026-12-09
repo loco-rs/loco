@@ -1532,10 +1532,27 @@ Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`
 ## D415
 
 See `research/orm-eval/state/decisions/D415.md` (AH): `#[morph_to(.., id_text)]` for a varchar id column closes `morph-string-key` (`test_polymorphic_assignment_foreign_key_type_string`); `primary_key = col` per target (`Author = "Author", primary_key = name`) closes the two Essay rows and `test_polymorphic_assignment_with_nil` (`morph-primary-key`).
+## D416
+
+AG batch 6 (coordinator GO): a `before_save` / `before_create` hook can build children through a `Pending` handle. Additive: `Chain::before_save_with_children` and `before_create_with_children` (hooks are registered through `Callbacks::callbacks`, there is no attribute syntax); the existing hooks are unchanged. `pending.build(Model::relation, child)` takes a has_many (`build_one` a has_one) of the hook's own model, so a mismatched relation does not compile (ui probe `bk_pending_build_not_has_many`). The built children travel on `Staged` and are inserted by the existing autosave path (`Has::__after_at` at the `autosave(relation)` marker, else after the after-callbacks) inside the write's transaction, so a failing child rolls the parent back (`tests/bk_built_children.rs`). A hidden `Executor::__tx_ref` gives erased code the concrete `Transaction` / `Savepoint`; outside a transaction the save returns `Unsupported`. Ports `callback-writes` (autosave L911) and `callback-built-children` (associations L592). `persistence__reload_association_cache` is not served (record identity, D407). No in-memory target API (D93 stands).
 ## D418
 
 verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.
 
+## D420
+
+SR: model-table-name-affixes closed (L848/L850/L858 via Model::TABLE on plain and affixed Reminder fixtures); sti-namespaced-record was already ported (D404). See decisions/D420.md.
 ## D407
 
 n/a batch, see `research/orm-eval/state/decisions/D407.md`: 10 slugs (about 20 rows) to n/a with their existing D rows (D206, D263, D242, D230, D61, D66, D219, D278 extended, D254); the rest stay gap under D205.
+
+## D426
+
+Coordinator ruling on D424: `serialized_attribute__test_serialized_attribute_on_alias_attribute` (:53) to na(R19); its YamlSafeLoad run (`_2`, :659) carries the checked values. See `research/orm-eval/state/decisions/D426.md`.
+## D427
+
+Oracle re-record findings (has_one L905 fixture arithmetic, three migration__index rows, record_file.sh and checksum.sh commands); no oracle changes, see `research/orm-eval/state/decisions/D427.md`.
+
+## D428
+
+Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fails V3 instead of counting as rejected; for the coordinator to apply, see `research/orm-eval/state/decisions/D428.md`.

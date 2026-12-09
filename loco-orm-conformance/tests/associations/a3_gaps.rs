@@ -5,6 +5,7 @@ use crate::common::gap;
 use loco_orm_conformance::ar::au::{
     before_iris, take_log, AuComment, AuCbPerson, AuDestroyByParentAuthor, AuDestroyByParentBook, AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
+use loco_orm_conformance::ar::assoc::bk::BkCompany;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -28,10 +29,19 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
 
 #[tokio::test]
 async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback() {
-    if gap("callback-writes") {
-        return;
+    // `NewlyContractedCompany.new(name: "test")` with `before_save { new_contracts << NewContract.new }`:
+    // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let company = Graph::create(BkCompany::new().id(Id::new(16)).name("test")).save(&tx).await;
+    check("L914", &company.is_ok());
+    let company = company.expect("saved");
+    // L915 `assert_not_empty company.reload.new_contracts` records the relation and its SQL.
+    let (rows, sql) = capture(company.related(BkCompany::new_contracts).all(&tx)).await;
+    check_relation_sql("L915", &sql);
+    if rows.expect("read").is_empty() {
+        panic!("the company has no new contracts");
     }
-    unreachable!("known gap: callback-writes");
 }
 
 #[tokio::test]
