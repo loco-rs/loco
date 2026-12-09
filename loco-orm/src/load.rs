@@ -4284,6 +4284,35 @@ pub trait RelationOps: Relation {
         })
     }
 
+    /// The number of related rows, as a value the source's own row computes: the correlated
+    /// `(SELECT COUNT(*) FROM <target> WHERE <link to the source row>)`. Rails'
+    /// `reset_counters` recount, read instead of written; compare it with a counter column
+    /// (`User::followers_count.ne(cast::<i64, _>(..))`) to find the drifted rows.
+    fn related_count(self) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull> {
+        self.related_count_where_node(None)
+    }
+
+    /// [`related_count`](RelationOps::related_count) over the related rows matching a condition.
+    fn related_count_where<C, I>(
+        self,
+        condition: C,
+    ) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull>
+    where
+        C: IntoCond<Self::Target, I>,
+    {
+        self.related_count_where_node(Some(condition.into_cond_node()))
+    }
+
+    #[doc(hidden)]
+    fn related_count_where_node(
+        self,
+        filter: Option<Node>,
+    ) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull> {
+        let mut ast = subquery::<Self>(filter);
+        ast.columns = vec![Node::CountStar];
+        crate::expr::Expr::from_node(Node::Scalar(Box::new(ast)))
+    }
+
     /// Source rows whose link points at `target` (Rails `where(author: record)`): the source's
     /// link column equals the target's `primary_key` column. A relation of one link only; a
     /// `through` chain is `Error::Unsupported`.

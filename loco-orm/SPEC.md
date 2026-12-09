@@ -1474,6 +1474,8 @@ is a type, so N+1 cannot be written by accident.
 `EXISTS`; `.exists()` is `any` with no condition; `.missing()` is `NOT EXISTS` (Rails
 `where.missing`; not `none`, which on a model is the empty query, D69.4). To filter **and** read the related table, join it (§4.4).
 
+`Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
+
 ### 5.5 Polymorphic relations
 
 The reference is one field whose type is a closed enum generated from the attribute:
