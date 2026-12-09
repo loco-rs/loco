@@ -2650,7 +2650,8 @@ where
     }
 
     fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
-        if self.joined || R::DISABLE_JOINS {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED {
+            // An owner-dependent scope reads its own statements in `load_with`.
             return;
         }
         if self.hop_mode() {
