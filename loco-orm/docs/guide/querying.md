@@ -7279,3 +7279,18 @@ Visit::filter(Visit::ended_at.is_null())
 `correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
 seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
 zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+
+## 184. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true).max_connections(2)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
+    // sees rows another connection has written but not committed
+    Ok(())
+}).await?;
+```
+
+SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
+for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.

@@ -1306,7 +1306,12 @@ impl Db {
     /// its own default, and a transaction already open never changes level.
     /// `Error::TransactionIsolation` on SQLite.
     pub fn with_default_isolation(&self, level: Isolation) -> Result<Db> {
-        TxOptions::new().plan(self.inner.dialect, Some(level), true)?;
+        TxOptions::new().plan(
+            self.inner.dialect,
+            Some(level),
+            true,
+            self.inner.shared_cache,
+        )?;
         Ok(Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
@@ -1348,7 +1353,12 @@ impl Db {
     ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
-        let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
+        let plan = options.plan(
+            inner.dialect,
+            self.default_isolation,
+            lazy,
+            inner.shared_cache,
+        )?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -2486,6 +2496,7 @@ impl Transaction<'_> {
             dialect,
             pool,
             state,
+            plan,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2537,6 +2548,11 @@ impl Transaction<'_> {
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
+        if begun {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = match sent {
             Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
             Ok(()) => tx.commit().await,
@@ -2602,10 +2618,16 @@ impl Transaction<'_> {
             callback_error,
             events,
             state,
+            plan,
             ..
         } = self.core;
         state.store(2, Ordering::Relaxed);
-        let tx = tx.into_inner();
+        let mut tx = tx.into_inner();
+        if !tx.is_pending() {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {
