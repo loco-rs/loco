@@ -336,6 +336,224 @@ STEPS["M23"] = lambda do
   end
 end
 
+def make_import_conv(id)
+  now = NOW
+  Conversation.create!(id: id, workspace_id: 2, kind: "channel", title: "import", dm_key: nil,
+                       last_message_seq: 0, last_message_at: nil, message_count: 0, archived: false,
+                       created_at: now, updated_at: now)
+  Membership.create!(conversation_id: id, user_id: a(101), role: "owner", last_read_seq: 0,
+                     muted: false, joined_at: now)
+end
+
+def import_chunk(conv, id_base, from, to)
+  rows = (from..to).map do |i|
+    { id: u(id_base + i), conversation_id: conv, seq: i, sender_id: i.odd? ? a(102) : a(101),
+      body: "imported #{i}", reply_count: 0, created_at: ts(Time.utc(2025, 1, 1) + i) }
+  end
+  ActiveRecord::Base.transaction { Message.insert_all!(rows) }
+end
+
+def recount(conv)
+  ms = Message.where(conversation_id: conv)
+  last = ms.order(seq: :desc).first
+  Conversation.where(id: conv).update_all(message_count: ms.count, last_message_seq: last ? last.seq : 0,
+                                          last_message_at: last&.created_at)
+end
+
+def import_summary(conv)
+  ms = Message.where(conversation_id: conv)
+  c = Conversation.find(conv)
+  { count: ms.count, min_seq: ms.order(seq: :asc).first&.seq, max_seq: ms.order(seq: :desc).first&.seq,
+    last_message_at: c.last_message_at && iso(c.last_message_at), message_count: c.message_count }
+end
+
+STEPS["M24"] = lambda do
+  conv = u(0x10)
+  make_import_conv(conv)
+  10.times { |k| import_chunk(conv, 0x10_0000, k * 1000 + 1, (k + 1) * 1000) }
+  recount(conv)
+  import_summary(conv)
+end
+
+STEPS["M25"] = lambda do
+  now = NOW
+  tokens = (1..500).map { |i| format("dev-%04d", i) }
+  rows = tokens.map do |t|
+    { user_id: a(105), token: t, platform: "ios", last_seen_at: now, created_at: now, updated_at: now }
+  end
+  Device.upsert_all(rows, unique_by: :token, update_only: [:user_id, :platform, :last_seen_at, :updated_at],
+                    record_timestamps: false)
+  inserted = tokens.each_slice(250).sum { |c| Device.where(token: c, created_at: ts(now)).count }
+  { inserted: inserted, updated: 500 - inserted, erin_devices: Device.where(user_id: a(105)).count }
+end
+
+STEPS["M26"] = lambda do
+  conv, now = a(201), NOW
+  before = Membership.where(conversation_id: conv).count
+  users = User.where(workspace_id: 2, deactivated_at: nil, is_bot: false).order(:id).limit(1000).to_a
+  rows = users.map { |x| { conversation_id: conv, user_id: x.id, role: "member", last_read_seq: 0, muted: false, joined_at: now } }
+  Membership.insert_all(rows, unique_by: [:conversation_id, :user_id])
+  members = Membership.where(conversation_id: conv).count
+  { members: members, new_members: members - before,
+    owners: Membership.where(conversation_id: conv, role: "owner").count }
+end
+
+def alice_marks = alice_acme.to_h { |m, _| [m.conversation_id, m.last_read_seq] }
+
+STEPS["M27"] = lambda do
+  before = alice_marks
+  Membership.where(user_id: a(101), conversation_id: Conversation.where(workspace_id: 2).select(:id))
+            .update_all("last_read_seq = (SELECT last_message_seq FROM conversations WHERE conversations.id = memberships.conversation_id)")
+  after = alice_marks
+  { rows_changed: before.count { |k, v| after[k] != v }, unread_total_after: STEPS["M16"].call[:total] }
+end
+
+def promote_earliest(conv)
+  m = Membership.where(conversation_id: conv).order(:joined_at, :user_id).first
+  Membership.where(conversation_id: conv, user_id: m.user_id).update_all(role: "owner") if m
+end
+
+STEPS["M28"] = lambda do
+  conv = a(209)
+  ActiveRecord::Base.transaction do
+    Membership.where(conversation_id: conv, user_id: a(101)).delete_all
+    promote_earliest(conv)
+  end
+  h = handles
+  Membership.where(conversation_id: conv).to_a.map { |m| [h[m.user_id], m.role] }.sort
+            .map { |handle, role| { handle: handle, role: role } }
+end
+
+STEPS["M29"] = lambda do
+  dave, now = a(104), NOW
+  ActiveRecord::Base.transaction do
+    User.where(id: dave).update_all(deactivated_at: now, updated_at: now)
+    Device.where(user_id: dave).delete_all
+    mine = Membership.where(user_id: dave).to_a
+    Membership.where(user_id: dave).delete_all
+    mine.select { |m| m.role == "owner" }.each do |m|
+      promote_earliest(m.conversation_id) if Membership.where(conversation_id: m.conversation_id, role: "owner").count == 0
+    end
+  end
+  { devices: Device.where(user_id: dave).count, memberships: Membership.where(user_id: dave).count,
+    messages: Message.where(sender_id: dave).count }
+end
+
+STEPS["M30"] = lambda do
+  conv = a(206)
+  batches = 0
+  loop do
+    ids = Message.where(conversation_id: conv).order(:seq).limit(500).pluck(:id)
+    break if ids.empty?
+    batches += 1
+    ActiveRecord::Base.transaction do
+      MessageEdit.where(message_id: ids).delete_all
+      Attachment.where(message_id: ids).delete_all
+      Mention.where(message_id: ids).delete_all
+      Reaction.where(message_id: ids).delete_all
+      Message.where(id: ids).delete_all
+    end
+  end
+  Membership.where(conversation_id: conv).delete_all
+  Conversation.where(id: conv).delete_all
+  { batches: batches, messages_left: Message.where(conversation_id: conv).count,
+    conversation_exists: Conversation.where(id: conv).exists? }
+end
+
+def dm_key(x, y) = [x.downcase, y.downcase].sort.join(":")
+
+def dm_get_or_create(x, y, cand)
+  key = dm_key(x, y)
+  c = Conversation.find_by(dm_key: key)
+  return [c.id, false] if c
+  begin
+    ActiveRecord::Base.transaction do
+      Conversation.create!(id: cand, workspace_id: 2, kind: "dm", title: nil, dm_key: key, last_message_seq: 0,
+                           last_message_at: nil, message_count: 0, archived: false, created_at: NOW, updated_at: NOW)
+      [x, y].each do |uid|
+        Membership.create!(conversation_id: cand, user_id: uid, role: "member", last_read_seq: 0, muted: false, joined_at: NOW)
+      end
+    end
+    [cand, true]
+  rescue ActiveRecord::RecordNotUnique
+    [Conversation.find_by!(dm_key: key).id, false]
+  end
+end
+
+STEPS["M31"] = lambda do
+  [["alice-bob", a(101), a(102)], ["alice-carol", a(101), a(103)]].map do |pair, x, y|
+    id, created = dm_get_or_create(x, y, u(0x20))
+    { pair: pair, id: id, created: created }
+  end
+end
+
+STEPS["M32"] = lambda do
+  Conversation.create!(id: u(0x21), workspace_id: 2, kind: "dm", title: nil, dm_key: dm_key(a(101), a(102)),
+                       last_message_seq: 0, last_message_at: nil, message_count: 0, archived: false,
+                       created_at: NOW, updated_at: NOW)
+  { error: nil }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["M33"] = lambda do
+  changed = []
+  ActiveRecord::Base.transaction do
+    Conversation.where(workspace_id: 2).to_a.each do |c|
+      ms = Message.where(conversation_id: c.id)
+      last = ms.order(seq: :desc).first
+      count, seq, at = ms.count, last ? last.seq : 0, last&.created_at
+      next if count == c.message_count && seq == c.last_message_seq && at == c.last_message_at
+      Conversation.where(id: c.id).update_all(message_count: count, last_message_seq: seq, last_message_at: at)
+      changed << c.id
+    end
+  end
+  changed.sort
+end
+
+STEPS["M34"] = lambda do
+  root = a(301)
+  cid = Message.find(root).conversation_id
+  reply_ids = Message.where(parent_id: root).pluck(:id)
+  ActiveRecord::Base.transaction { Message.where(id: root).delete_all }
+  recount(cid)
+  c = Conversation.find(cid)
+  { replies_with_null_parent: Message.where(id: reply_ids, parent_id: nil).count,
+    message_count: c.message_count, last_message_seq: c.last_message_seq }
+end
+
+STEPS["M35"] = lambda do
+  msg = a(311)
+  report = Attachment.find_by!(message_id: msg, filename: "report.pdf")
+  Attachment.create!(id: u(0x30), message_id: msg, filename: "dup.pdf", content_type: "application/pdf",
+                     byte_size: report.byte_size, sha256: report.sha256, metadata: nil, thumbnail: nil,
+                     created_at: NOW)
+  { error: nil }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["M36"] = lambda do
+  unit = ["a", "é", "𝄞", "👩\u200d💻", "\\", "%", "'", "\""].join.chars
+  body = (unit * (100_000 / unit.size + 1)).first(100_000).join
+  m, = send_message(a(201), a(101), u(5), body, "m36")
+  stored = Message.find(m.id).body
+  { code_points: stored.length, utf8_bytes: stored.bytesize, sha256: Digest::SHA256.hexdigest(stored) }
+end
+
+STEPS["M37"] = lambda do
+  blobs = ["".b, "\x00".b, (0...1_048_576).map { |i| i % 251 }.pack("C*")]
+  blobs.each_with_index do |b, k|
+    Attachment.create!(id: u(0x31 + k), message_id: a(311), filename: "blob#{k}.bin",
+                       content_type: "application/octet-stream", byte_size: b.bytesize,
+                       sha256: Digest::SHA256.hexdigest(b), metadata: nil, thumbnail: b, created_at: NOW)
+  end
+  (0..2).map do |k|
+    t = (Attachment.find(u(0x31 + k)).thumbnail || "").b
+    { id: u(0x31 + k), length: t.bytesize, sha256: Digest::SHA256.hexdigest(t), head: t.byteslice(0, 16).unpack1("H*") }
+  end
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

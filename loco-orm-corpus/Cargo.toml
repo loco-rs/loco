@@ -53,3 +53,4 @@ rust_decimal = { version = "1.43.0", default-features = false, features = ["std"
 [[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
+sha2 = "0.10"
