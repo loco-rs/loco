@@ -301,7 +301,73 @@ fn pg(
 }
 
 /// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
-pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
+pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_with(url, seed, scale, &[]).await
+}
+
+/// SPEC 5.3 shapes, applied to generated rows (id >= 1000) before the counters are recomputed.
+/// Unknown ids are ignored; S.tree.self_ref_50, S.blob.edge 1 MiB, S.rows.large_1e5,
+/// S.str.large_1mb and S.time.* are not applied here.
+async fn apply_shapes(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Error> {
+    let on = |id: &str| shapes.iter().any(|x| x == id);
+    let c = &mut s.c;
+    if on("S.null.heavy") {
+        sqlx::query("UPDATE posts SET excerpt = NULL, metadata = NULL, author_id = NULL WHERE id >= 1000").execute(&mut *c).await?;
+        sqlx::query("UPDATE comments SET author_email = NULL, ip_address = NULL WHERE id >= 1000").execute(&mut *c).await?;
+        sqlx::query("UPDATE attachments SET alt_text = NULL, thumbnail = NULL WHERE id >= 1000").execute(&mut *c).await?;
+    }
+    if on("S.sort.ties") {
+        sqlx::query("UPDATE posts SET published_at = '2025-01-01 12:00:00.000000' WHERE id IN (SELECT id FROM posts WHERE id >= 1000 AND status = 'published' ORDER BY id LIMIT 20)").execute(&mut *c).await?;
+        sqlx::query("UPDATE pages SET position = 0 WHERE id >= 1000").execute(&mut *c).await?;
+    }
+    if on("S.int.bounds") {
+        sqlx::query("UPDATE posts SET view_count = 9223372036854775807 WHERE id = (SELECT MIN(id) FROM posts WHERE id >= 1000)").execute(&mut *c).await?;
+        sqlx::query("UPDATE attachments SET byte_size = 0 WHERE id >= 1000 AND id % 7 = 0").execute(&mut *c).await?;
+    }
+    if on("S.str.empty_ws") {
+        sqlx::query("UPDATE comments SET body = CASE id % 3 WHEN 0 THEN '' WHEN 1 THEN '   ' ELSE char(9) || char(10) END WHERE id >= 1000 AND id % 11 = 0").execute(&mut *c).await?;
+    }
+    if on("S.str.quoting") {
+        sqlx::query(r#"UPDATE comments SET body = CASE id % 3 WHEN 0 THEN 'it''s "quoted"' WHEN 1 THEN 'back\slash' ELSE '''); DROP TABLE x;--' END WHERE id >= 1000 AND id % 11 = 1"#).execute(&mut *c).await?;
+    }
+    if on("S.str.like_meta") {
+        sqlx::query(r"UPDATE comments SET body = CASE id % 3 WHEN 0 THEN '100%' WHEN 1 THEN 'a_b' ELSE '50%_off\' END WHERE id >= 1000 AND id % 11 = 2").execute(&mut *c).await?;
+    }
+    if on("S.json.null") {
+        sqlx::query("UPDATE posts SET metadata = 'null' WHERE id >= 1000 AND id % 4 = 0").execute(&mut *c).await?;
+        sqlx::query("UPDATE pages SET metadata = 'null' WHERE id >= 1000 AND id % 4 = 0").execute(&mut *c).await?;
+    }
+    if on("S.json.structure") {
+        let deep = format!("{}1{}", "[".repeat(20), "]".repeat(20));
+        let vals = ["[]".to_string(), "{}".to_string(), deep, r#"{"a":"\u0000x"}"#.to_string(), "[1.0,1,9007199254740993]".to_string()];
+        for (i, v) in vals.iter().enumerate() {
+            sqlx::query("UPDATE posts SET metadata = ? WHERE id >= 1000 AND id % 10 = ?").bind(v).bind(i as i64 + 5).execute(&mut *c).await?;
+            sqlx::query("UPDATE pages SET metadata = ? WHERE id >= 1000 AND id % 10 = ?").bind(v).bind(i as i64 + 5).execute(&mut *c).await?;
+        }
+    }
+    let groups: [(&str, [&str; 3]); 3] = [
+        ("S.uni.normalization", ["caf\u{e9}", "cafe\u{301}", "stra\u{df}e"]),
+        ("S.uni.astral", ["\u{1f980}", "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}", "\u{10348}"]),
+        ("S.uni.bidi_invisible", ["\u{5e9}\u{5dc}\u{5d5}\u{5dd}", "a\u{200b}b", "\u{130}stanbul"]),
+    ];
+    let names: Vec<&str> = groups.iter().filter(|(k, _)| on(k)).flat_map(|(_, v)| v.iter().copied()).collect();
+    for (i, n) in names.iter().enumerate() {
+        sqlx::query("UPDATE tags SET name = ? WHERE id >= 1000 AND id % ? = ?")
+            .bind(*n).bind(names.len() as i64 * 5).bind(i as i64).execute(&mut *c).await?;
+    }
+    if on("S.blob.edge") {
+        sqlx::query("UPDATE attachments SET thumbnail = CASE id % 3 WHEN 0 THEN x'' WHEN 1 THEN x'000000' ELSE NULL END WHERE id >= 1000 AND id % 6 < 3").execute(&mut *c).await?;
+    }
+    if on("S.rows.empty") {
+        sqlx::query("PRAGMA defer_foreign_keys = ON").execute(&mut *c).await?;
+        for t in ["taggings", "comments", "attachments", "redirects", "page_versions", "pages", "posts", "tags"] {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {t}"))).execute(&mut *c).await?;
+        }
+    }
+    Ok(())
+}
+
+pub async fn seed_with(url: &str, seed: u64, _scale: u32, shapes: &[String]) -> Result<(), sqlx::Error> {
     let mut s = Seeder {
         c: SqliteConnection::connect(url).await?,
     };
@@ -1363,6 +1429,8 @@ pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> 
         )
         .await?;
     }
+
+    apply_shapes(&mut s, shapes).await?;
 
     // --- counters (inv06, inv07) ----------------------------------------------------------------------------
     sqlx::query("UPDATE posts SET comments_count = (SELECT COUNT(*) FROM comments c WHERE c.commentable_type = 'Post' AND c.commentable_id = posts.id AND c.status = 1)")
