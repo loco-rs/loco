@@ -501,18 +501,6 @@ async fn associations__has_one_through_associations__test_assigning_association_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
-) {
-    // `new_member.create_club` on a stored member leaves the through record unsaved in Rails
-    // (L58 records `id: nil`); `ThroughOneOf::create` stores the join row, and a built but
-    // unsaved through record has no value in loco-orm.
-    if gap("through-record-unsaved") {
-        return;
-    }
-    unreachable!("known gap: through-record-unsaved");
-}
-
-#[tokio::test]
 async fn associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record(
 ) {
     let cx = Cx::new(FIXTURES).await;

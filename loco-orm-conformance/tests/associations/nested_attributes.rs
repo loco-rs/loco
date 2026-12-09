@@ -1714,16 +1714,6 @@ async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single
     );
 }
 
-#[tokio::test]
-async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_queries() {
-    // `ship.parts.build(..)` and `ship.treasures.build(looter: part)` hold the same unsaved
-    // part twice (ship -> part -> treasure -> part); a `Graph` is a tree.
-    if gap("circular-graph-save") {
-        return;
-    }
-    unreachable!("known gap: circular-graph-save");
-}
-
 /// What `Graph::save` answered when it failed validation: the attribute of each error, once,
 /// in the order they were filed.
 fn error_keys(saved: loco_orm::Result<na::Guitar>) -> Vec<Sym> {

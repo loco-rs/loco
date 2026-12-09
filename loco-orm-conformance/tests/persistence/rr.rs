@@ -115,14 +115,6 @@ async fn secure_token__test_token_on_callback() {
     check("L99", &present);
 }
 
-#[tokio::test]
-async fn secure_token__test_token_calls_the_setter_method() {
-    if gap("attribute-writer-override") {
-        return;
-    }
-    unreachable!("known gap: attribute-writer-override");
-}
-
 // ---- normalized_attribute_test.rb ----------------------------------------------------------
 
 const AIRCRAFT: &[&str] = &[];
@@ -708,7 +700,6 @@ async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     let after = invoice.reload(&tx).await.unwrap();
     check_instants("L84", Instants::NotEqual, time, stamp(after.updated_at));
 }
-
 
 #[tokio::test]
 async fn touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records()

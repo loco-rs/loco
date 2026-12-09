@@ -1518,15 +1518,6 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
 
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-    unreachable!("known gap: association-writers-memory");
-}
-
 /// The computed column of `select_testing_posts`, named as Rails names it.
 #[model(table = "posts", key = none)]
 pub struct Marked {
@@ -1608,24 +1599,6 @@ async fn associations__has_and_belongs_to_many_associations__test_join_with_grou
         return;
     }
     unreachable!("known gap: habtm-join-alias-name");
-}
-
-/// `project.developers << developer` on an unsaved owner, saved with it (GAPS-PP `habtm`).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_symbols_as_keys() {
-    if crate::common::gap("habtm") {
-        return;
-    }
-    unreachable!("known gap: habtm");
-}
-
-/// `SubDeveloper.new.special_projects << ..` on an unsaved owner and a re-declared association (GAPS-PP `habtm`).
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm() {
-    if crate::common::gap("habtm") {
-        return;
-    }
-    unreachable!("known gap: habtm");
 }
 
 /// `Professor`/`Course` are the second test database's tables, in the harness schema (D208).

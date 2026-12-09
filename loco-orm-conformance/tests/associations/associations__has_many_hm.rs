@@ -565,15 +565,6 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
-    // Rails L155: default-scope-closure-state
-    if gap("default-scope-closure-state") {
-        return;
-    }
-    unreachable!("known gap: default-scope-closure-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     // Rails L287: a new row built through the association starts from the link's scope. Rails
     // builds from `Author.new`; an association handle needs a stored owner, and the scope's
@@ -978,15 +969,6 @@ async fn associations__has_many_associations__test_replace_failure() {
     let after = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
     check("L2105", &Relation("Account", after));
     check("L2106", &result.unwrap_err().to_string());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
-    // Rails L2122: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
 }
 
 #[tokio::test]

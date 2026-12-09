@@ -116,9 +116,9 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_build_with_options"
@@ -2046,9 +2046,9 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(callback-chain)"]
+status = "na(R17)"
+decision = "D453"
+tags = ["was:na(R18)", "h3:was:deferred(callback-chain)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_transactions_when_replacing_on_new_record"

@@ -403,18 +403,6 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
 }
 
-/// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
-/// built once from `Callbacks::callbacks` and never changes (`callback-chain-mutation`).
-#[tokio::test]
-async fn transaction_callbacks__test_set_callback_with_on() {
-    if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")
-        || known_gap(OracleDialect::Postgres, "callback-chain-mutation")
-    {
-        return;
-    }
-    unreachable!("no run-time callback mutation");
-}
-
 // ---- rollback callbacks (unit D2, D163) ---------------------------------------------------------
 //
 // Rails' `Topic.transaction { @first.save!; raise ActiveRecord::Rollback }` is a transaction

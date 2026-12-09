@@ -347,16 +347,6 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
-) {
-    // associations/nested_through_associations_test.rb:602: `c.post_taggings.to_a` on a new `Categorization` reads a through from the in-memory `author` target of an unsaved record.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_assigning_an_association_doesn_t_result_in_duplicate_objects(
 ) {
     // `post.comments = [post.comments.build(body:)]; post.save!`: the built comment is attached to

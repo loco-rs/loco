@@ -516,8 +516,9 @@ area = "associations"
 ruby = "test_updating_attributes_on_non_rich_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
+status = "na(R17)"
+decision = "D453"
+tags = ["was:port"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_respects_select"
@@ -690,7 +691,9 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D453"
+tags = ["was:port"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include"
@@ -827,7 +830,9 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D453"
+tags = ["was:port"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures"

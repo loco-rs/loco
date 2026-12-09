@@ -135,7 +135,6 @@ async fn associations__eager__test_loading_with_one_association() {
     check("L77", &by_title.comments().len());
 }
 
-
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association() {
     let cx = Cx::new(FIXTURES).await;
@@ -963,14 +962,6 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     let book = found.unwrap();
     // `assert_no_queries { assert_nil book.order }`: the accessor is a plain read of the loaded value.
     check("L350/0:assert_nil", &book.order());
-}
-#[tokio::test]
-async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
-    // Rails L380: the recorded value is an unloaded relation with its own SQL text
-    if gap("relation-to-sql-value") {
-        return;
-    }
-    unreachable!("known gap: relation-to-sql-value");
 }
 
 #[tokio::test]

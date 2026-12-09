@@ -587,16 +587,6 @@ async fn associations__belongs_to_associations__test_new_record_with_foreign_key
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
-) {
-    // `Tagging.new.create_tag`: the owner is a draft that has no association verbs.
-    if gap("association-writers-memory") {
-        return;
-    }
-    unreachable!("known gap: association-writers-memory");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating(
 ) {
     let cx = Cx::new(FIXTURES).await;
