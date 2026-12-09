@@ -259,3 +259,9 @@ where
     }
 }
 impl<X: IntoExpr> NetOps for X where X::Type: NetType {}
+
+/// `SUM(money)` is `money`.
+impl crate::expr::Summable for Money {
+    type Sum = Money;
+    const CAST: Option<crate::types::LogicalType> = None;
+}

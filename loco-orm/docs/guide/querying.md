@@ -7279,3 +7279,14 @@ Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).u
 ```
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
+
+## Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+
+```rust
+t.money("cost").default(Money(9.99)).null();
+let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
+```
+
+PostgreSQL only.
