@@ -20,6 +20,7 @@
 #               excluded; query-cache hits included with cached: true)
 
 require_relative "oracle_common"
+require_relative "typed_values"
 
 module Oracle
   # kind => how to read the actual value and expected side from the arguments.
@@ -231,6 +232,7 @@ module Oracle
                          quiet_ser(result)
                        end
       end
+      Typed.apply(rec, args, result, passed, inner)
       rec["inner"] = inner unless inner.empty?
       rec["passed"] = passed
       rec["opaque"] = true if opaque?(rec["value"]) || opaque?(rec["expected"]) || opaque?(inner)
