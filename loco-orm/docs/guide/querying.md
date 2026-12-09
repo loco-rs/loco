@@ -7777,3 +7777,16 @@ Store::filter(Store::name.eq("a")).change()
     .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
     .update_all(&db).await?;
 ```
+
+## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(true)).await?;
+// SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
+```
+
+Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
+is opened, so a misspelt double-quoted identifier is an error instead of a silent string. Quoted identifiers that name a
+real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
+documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
+itself keeps `forbid(unsafe_code)`.
