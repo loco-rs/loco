@@ -1799,9 +1799,16 @@ where
         let Some(parent) = self.parent.take() else {
             return Ok(());
         };
-        if let Some(saved) = parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
+        // A stored parent is only linked: its key is read before `__persist` (which leaves a
+        // stored record's changes to `autosave`).
+        let stored = parent.__stored().map(|record| record.key().to_bind());
+        let key = match parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
+            Some(saved) => Some(saved.key().to_bind()),
+            None => stored,
+        };
+        if let Some(key) = key {
             values.push((F::TYPE_COLUMN, Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned())));
-            values.extend(crate::expr::morph_id_columns::<F>(saved.key().to_bind()));
+            values.extend(crate::expr::morph_id_columns::<F>(key));
         }
         Ok(())
     }
