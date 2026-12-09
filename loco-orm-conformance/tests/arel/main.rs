@@ -61,8 +61,8 @@ mod arel__nodes__descending {}
 mod arel__nodes__distinct {}
 /// `arel/nodes/equality_test.rb`: 5 manifest rows, 0 `port`.
 mod arel__nodes__equality {}
-/// `arel/nodes/extract_test.rb`: 5 manifest rows, 0 `port`.
-mod arel__nodes__extract {}
+/// `arel/nodes/extract_test.rb`: 5 manifest rows, 2 `port`.
+mod arel__nodes__extract;
 /// `arel/nodes/false_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__nodes__false {}
 /// `arel/nodes/filter_test.rb`: 3 manifest rows, 3 `port`.
@@ -118,7 +118,7 @@ mod arel__visitors__dispatch_contamination {}
 mod arel__visitors__dot {}
 /// `arel/visitors/mysql_test.rb`: 22 manifest rows, 0 `port`.
 mod arel__visitors__mysql {}
-/// `arel/visitors/postgres_test.rb`: 38 manifest rows, 12 `port`.
+/// `arel/visitors/postgres_test.rb`: 38 manifest rows, 14 `port`.
 mod arel__visitors__postgres;
 /// `arel/visitors/sqlite_test.rb`: 7 manifest rows, 5 `port`.
 mod arel__visitors__sqlite;

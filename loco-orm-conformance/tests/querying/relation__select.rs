@@ -39,6 +39,7 @@ async fn relation__select__test_merging_select_from_different_model() {
 // `reselect` replaces the select list; a typed projection is built by one `select`, so the
 // replaced list is never written. The rows compare the text of the statement.
 
+use loco_orm_conformance::ar::assoc::mg::PostWithDefaultSelect;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::ar::ds::TitleAs;
 
@@ -51,6 +52,15 @@ async fn relation__select__test_reselect() {
         .select((Post::title, Post::body))
         .reselect(Post::title);
     check("L120", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__select__test_reselect_with_default_scope_select() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    // `PostWithDefaultSelect`: `default_scope { select(:author_id) }`; `reselect(:title)` replaces it.
+    let q = PostWithDefaultSelect::query().reselect(PostWithDefaultSelect::title);
+    check("L127", &q.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
@@ -197,13 +207,20 @@ async fn relation__select__test_select_with_hash_and_table_alias() {
 
 #[tokio::test]
 async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
-    // `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)` read as `Post` records, each
-    // with the extra attribute `foo`: a typed `select` projects values and carries no loads, and a
-    // record cannot hold a column its struct does not declare.
-    if gap("select-with-loads") {
-        return;
-    }
-    unreachable!("known gap: select-with-loads");
+    // `Post.select("posts.id * 1.1 AS foo").eager_load(:comments).order(:id).first` reads each
+    // record with the extra attribute `foo`: `Query::all_with` leads the select list with the
+    // projection and answers each loaded record beside the value of its first joined row.
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let rows = Post::query()
+        .eager_load(Post::comments)
+        .order_by(Post::id.asc())
+        .limit(1)
+        .all_with(loco_orm::sql::cast::<f64, _>(Post::id) * 1.1_f64, &tx)
+        .await
+        .unwrap();
+    let foo = rows.first().map(|(_, foo)| *foo);
+    check("L174", &foo);
 }
 
 /// `Post` with `enumerate_columns_in_select_statements = true` (`#[model(enumerate_columns)]`).

@@ -261,7 +261,7 @@ area = "arel"
 ruby = "test_intersect should intersect two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(set-ops)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -271,7 +271,7 @@ area = "arel"
 ruby = "test_except should except two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(set-ops)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -480,7 +480,7 @@ area = "arel"
 ruby = "test_join takes the full outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(full-join)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

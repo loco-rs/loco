@@ -79,12 +79,27 @@ pub struct AgSponsor {
     pub sponsorable: Option<AgSponsorable>,
     #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
     pub thing: Option<AgThing>,
+    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from, foreign_type = sponsorable_type, foreign_key = sponsorable_id, scope = ernie)]
+    pub sponsorable_with_conditions: Option<AgSponsorableWithConditions>,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
 }
 crate::ser_model!(AgSponsor);
 
 impl crate::ser::Ser for AgSponsorableRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+        }
+    }
+}
+
+/// `-> { where name: "Ernie" }` on `sponsorable_with_conditions`.
+fn ernie(q: Query<crate::ar::assoc::ah::AhMember>) -> Query<crate::ar::assoc::ah::AhMember> {
+    q.filter(crate::ar::assoc::ah::AhMember::name.eq("Ernie"))
+}
+
+impl crate::ser::Ser for AgSponsorableWithConditionsRecord {
     fn ser(&self) -> serde_json::Value {
         match self {
             Self::AhMember(m) => m.ser(),

@@ -164,6 +164,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
                 return Err(Error::Configuration(
                     "a row value reached the driver unflattened".to_owned(),

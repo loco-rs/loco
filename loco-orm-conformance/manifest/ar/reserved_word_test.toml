@@ -101,7 +101,7 @@ area = "misc"
 ruby = "test_activerecord_introspection"
 class = "ReservedWordTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 decision = "D255"
 
 [[test]]

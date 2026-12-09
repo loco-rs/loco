@@ -323,13 +323,29 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 /// `books(:awdr).subscribers.where(nick: "marklazz").build`: the block's value is an unsaved
 /// `Subscriber` (`id` nil, `books_count` and `update_count` 0); `relation.build` answers a `Built`,
-/// the values it holds and no record, so there is no value to compare.
+/// which reads each attribute as the record would (`Built::read`, D459).
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_a_model_from_hm_through_association_with_where_clause() {
-    if gap("built-record-value") {
-        return;
-    }
-    unreachable!("known gap: built-record-value");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let awdr = t4::Book::find(1, &tx).await.unwrap();
+    let built = awdr
+        .related(t4::Book::subscribers)
+        .filter(t4::Subscriber::nick.eq("marklazz"))
+        .build(t4::Subscriber::new());
+    check(
+        "L1074",
+        &serde_json::json!({
+            "__record": "Subscriber",
+            "attributes": {
+                "nick": built.read(t4::Subscriber::nick),
+                "name": built.read(t4::Subscriber::name),
+                "id": built.read(t4::Subscriber::legacy_id),
+                "books_count": built.read(t4::Subscriber::books_count),
+                "update_count": built.read(t4::Subscriber::update_count),
+            },
+        }),
+    );
 }
 
 #[tokio::test]

@@ -245,10 +245,17 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 && rest.trim_start().len() >= 3
                 && rest.trim_start()[..2].eq_ignore_ascii_case("on")
                 && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
+            // A bare alias after a subselect (`LATERAL (..) bar`, D563) is `AS "bar"` without the `AS`.
+            let after_paren = out.last() == Some(&Tok::Op(")".into()))
+                && c[i..]
+                    .iter()
+                    .find(|x| !x.is_whitespace())
+                    .is_none_or(|x| matches!(x, ')' | ','));
             let alias = lower
                 && !RESERVED.contains(&text.to_uppercase().as_str())
                 && ((out.last() == Some(&Tok::Word("AS".into())) && casts.last() != Some(&true))
                     || before_on
+                    || after_paren
                     || c.get(i) == Some(&'.'));
             out.push(if alias {
                 Tok::Ident(text)
@@ -1831,7 +1838,7 @@ mod tests {
                 "age"
             ]
         );
-        assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
+        assert_eq!(names("products"), ["id", "price", "tags", "metadata", "bitmap"]);
         assert_eq!(names("comments"), ["id", "parent_id", "author_id", "user_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);

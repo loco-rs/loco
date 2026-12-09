@@ -105,6 +105,7 @@ pub struct TxOptions {
     read_only: bool,
     deferrable: bool,
     immediate: bool,
+    deferred: bool,
     lock_timeout: Option<Duration>,
     statement_timeout: Option<Duration>,
     retry: Option<Retry>,
@@ -149,6 +150,16 @@ impl TxOptions {
     #[must_use]
     pub const fn immediate(mut self) -> Self {
         self.immediate = true;
+        self
+    }
+
+    /// Start a SQLite transaction with a plain `BEGIN` (Rails' deferred default): the write
+    /// lock is taken at the first write, so overlapping transactions that only read do not
+    /// wait for each other. Without it SQLite transactions are `BEGIN IMMEDIATE`. PostgreSQL
+    /// has no such distinction, so it changes nothing there.
+    #[must_use]
+    pub const fn deferred(mut self) -> Self {
+        self.deferred = true;
         self
     }
 
@@ -237,7 +248,7 @@ impl TxOptions {
                     }
                 }
                 Ok(BeginPlan {
-                    sql: "BEGIN IMMEDIATE".to_owned(),
+                    sql: if self.deferred { "BEGIN" } else { "BEGIN IMMEDIATE" }.to_owned(),
                     setup: Vec::new(),
                     isolation: None,
                     lazy,
