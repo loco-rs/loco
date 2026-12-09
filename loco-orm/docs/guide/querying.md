@@ -6575,3 +6575,17 @@ let rows = company
 
 A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
 back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 164. Named windows
+
+```rust,ignore
+let rows = Order::query()
+    .select((Order::id, count_of(Order::id).over(Window::named("w"))))
+    .window("w", Window::new().partition_by(Order::customer_id).order_by(Order::id))
+    .all(&tx)
+    .await?;
+// SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
+```
+
+`window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
+only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.

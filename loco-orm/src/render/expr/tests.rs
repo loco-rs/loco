@@ -185,9 +185,10 @@ fn window(rng: &mut Rng, depth: usize) -> WindowAst {
             (
                 rng.pick(&[FrameUnit::Rows, FrameUnit::Range, FrameUnit::Groups]),
                 bound(rng),
-                bound(rng),
+                rng.chance(80).then(|| bound(rng)),
             )
         }),
+        named: None,
     }
 }
 

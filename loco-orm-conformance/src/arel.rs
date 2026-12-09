@@ -92,7 +92,7 @@ pub fn name_does_not_match(pattern: impl Into<LikePattern>) -> Cond<User> {
 // Shape model: nothing is stored in it; its columns are the names Arel's `year` /
 // `foo` window rows use (D75 windows).
 
-/// `users` with the `year` and `foo` columns Arel's window rows name (the
+/// `users` with the `year`, `foo`, `bar` and `baz` columns Arel's window rows name (the
 /// `FakeRecord` schema has neither, so those statements are only compiled).
 #[model(table = "users")]
 pub struct Windowed {
@@ -101,6 +101,8 @@ pub struct Windowed {
     pub income: Option<Decimal>,
     pub year: Option<i64>,
     pub foo: Option<i64>,
+    pub bar: Option<i64>,
+    pub baz: Option<i64>,
 }
 
 crate::ser_model!(Windowed);

@@ -1657,3 +1657,4 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D535 | SX | `Query::filter_link` filters a joined link of a through relation (through-table-condition closed) | decisions/D535.md |
 | D536 | SX | `inverse_of` accepted on through relations via `InfoInverseOf` (inverse-of-through closed) | decisions/D536.md |
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D538 | SX | `named-window`: `Query::window`, `Window::named`/`named_unquoted`, single-bound `Frame::*_from`, `Query::bare_select` render Arel's WINDOW / OVER name / bare SELECT text | decisions/D538.md |

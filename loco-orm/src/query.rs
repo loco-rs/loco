@@ -782,6 +782,22 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Define a named window (Rails/Arel `window(name)`): `WINDOW "name" AS (..)`. Reference it
+    /// from a column with `Window::named(name)` (D538).
+    #[must_use]
+    pub fn window(mut self, name: &'static str, window: crate::expr::Window<S>) -> Self {
+        self.ast.windows.push((name, window.into_ast()));
+        self
+    }
+
+    /// Render the select with no projection at all (`SELECT FROM ..`), as Arel does for a
+    /// manager that never had `project` called (D538). Compile-only: databases reject it.
+    #[must_use]
+    pub fn bare_select(mut self) -> Self {
+        self.ast.bare = true;
+        self
+    }
+
     /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {

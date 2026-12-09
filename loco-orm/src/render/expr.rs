@@ -423,7 +423,23 @@ fn frame_bound<S: Sink>(out: &mut S, bound: FrameBound) {
 
 fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) -> R {
     expr::<D, S>(func, out)?;
-    out.push(" OVER (");
+    out.push(" OVER ");
+    if let Some((name, quoted)) = window.named {
+        if quoted {
+            out.ident(name);
+        } else {
+            out.push(name);
+        }
+        return Ok(());
+    }
+    out.push_char('(');
+    window_body::<D, S>(window, out)?;
+    out.push_char(')');
+    Ok(())
+}
+
+/// The inside of a window definition: `PARTITION BY .. ORDER BY .. frame`.
+pub(crate) fn window_body<D: SqlDialect, S: Sink>(window: &WindowAst, out: &mut S) -> R {
     let mut any = false;
     if !window.partition.is_empty() {
         out.push("PARTITION BY ");
@@ -449,7 +465,9 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
     }
     if let Some((unit, start, end)) = window.frame {
         // A frame runs forwards; the databases reject one that cannot.
-        if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
+        if start == FrameBound::UnboundedFollowing && end.is_some()
+            || end == Some(FrameBound::UnboundedPreceding)
+        {
             return Err(Error::Configuration(
                 "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
                     .to_string(),
@@ -463,12 +481,19 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
             FrameUnit::Range => "RANGE",
             FrameUnit::Groups => "GROUPS",
         });
-        out.push(" BETWEEN ");
-        frame_bound(out, start);
-        out.push(" AND ");
-        frame_bound(out, end);
+        match end {
+            Some(end) => {
+                out.push(" BETWEEN ");
+                frame_bound(out, start);
+                out.push(" AND ");
+                frame_bound(out, end);
+            }
+            None => {
+                out.push_char(' ');
+                frame_bound(out, start);
+            }
+        }
     }
-    out.push_char(')');
     Ok(())
 }
 
