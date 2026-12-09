@@ -1905,6 +1905,7 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D966 | RF | SUM over money columns | decisions/D966.md |
 | D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
 | D968 | RF | Citext column type | decisions/D968.md |
+| D692 | EA | pg-schema-ddl / pg-schema-qualified: schema DDL options, rename_schema, schema_names, schema.table reflection | decisions/D692.md |
 | D790 | SR | generated columns on the model: #[column(generated)] read-only; generated_virtual migration (SQLite, PG Unsupported) | decisions/D790.md |
 | D791 | SR | expression collation sql::collate(expr, Collation) (Node::Collate) | decisions/D791.md |
 | D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
@@ -2048,3 +2049,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
 | D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |

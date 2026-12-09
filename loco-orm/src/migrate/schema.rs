@@ -3785,6 +3785,12 @@ impl Schema {
         self.push(create_schema_op(name, if_not_exists, force, true));
     }
 
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
+    /// in the schema move with it.
+    pub fn rename_schema(&mut self, from: &str, to: &str) {
+        self.push(rename_schema_op(from, to));
+    }
+
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema(&mut self, name: &str) {
         self.push(schema_op(name, false));
@@ -3793,11 +3799,6 @@ impl Schema {
     /// `DROP SCHEMA IF EXISTS .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema_if_exists(&mut self, name: &str) {
         self.push(create_schema_op(name, true, false, false));
-    }
-
-    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL); the inverse renames back.
-    pub fn rename_schema(&mut self, from: &str, to: &str) {
-        self.push(rename_schema_op(from, to));
     }
 
     /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
@@ -3878,6 +3879,25 @@ impl Schema {
     /// Drop a view (give its SQL); inverse `create_view`.
     pub fn drop_view(&mut self, name: &str, sql: &str) {
         self.push(view_op(name, sql, false));
+    }
+
+    /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
+    /// names quoted; the inverse is `SET search_path TO DEFAULT`. Rails'
+    /// `schema_search_path=`. An empty list is ignored. The session keeps the new path, so
+    /// leave the schema that holds `schema_migrations` on it.
+    pub fn set_schema_search_path(&mut self, schemas: &[&str]) {
+        if schemas.is_empty() {
+            return;
+        }
+        let list = schemas
+            .iter()
+            .map(|s| crate::render::ddl::quote(s))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.execute_with_down(
+            &format!("SET search_path TO {list}"),
+            "SET search_path TO DEFAULT",
+        );
     }
 
     /// Raw SQL. Irreversible; `execute_with_down` is reversible.

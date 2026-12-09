@@ -1022,3 +1022,110 @@ async fn rename_schema_moves_its_tables_and_reverses() {
         .unwrap();
     Migrator::new(&db, migrations()).down(1).await.unwrap();
 }
+
+mod qualified {
+    use loco_orm::prelude::*;
+
+    #[model(table = "ea_qm.things")]
+    pub struct Thing {
+        pub id: Id<Thing>,
+        pub name: String,
+    }
+}
+
+#[tokio::test]
+async fn schema_qualified_model_filters_and_plucks() {
+    use loco_orm::prelude::*;
+    use qualified::Thing;
+    let Some(db) = common::pg("m2_qualified_model").await else {
+        return;
+    };
+    raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute(
+        "CREATE SCHEMA ea_qm CREATE TABLE things (id bigserial primary key, name varchar(50))",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    raw::execute("INSERT INTO ea_qm.things (name) VALUES ('thing1'), ('thing2')")
+        .run(&db)
+        .await
+        .unwrap();
+    let sql = Thing::query()
+        .filter(Thing::name.eq("thing1"))
+        .to_sql(loco_orm::Dialect::Postgres)
+        .unwrap();
+    assert_eq!(
+        sql,
+        r#"SELECT "ea_qm"."things"."id", "ea_qm"."things"."name" FROM "ea_qm"."things" WHERE "ea_qm"."things"."name" = $1"#
+    );
+    let names: Vec<String> = Thing::query()
+        .filter(Thing::name.eq("thing1"))
+        .select(Thing::name)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(names, ["thing1"]);
+    raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn schema_search_path_resolves_unqualified_names() {
+    use loco_orm::{ConnectOptions, Db};
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        // SQLite has no schemas: the option is rejected at connect.
+        let err =
+            Db::connect_with(ConnectOptions::new("sqlite::memory:").schema_search_path(&["a"]))
+                .await
+                .err()
+                .expect("unsupported");
+        assert!(matches!(err, Error::Unsupported { .. }));
+        return;
+    };
+    let admin = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP SCHEMA IF EXISTS ea_sp CASCADE",
+        "CREATE SCHEMA ea_sp CREATE TABLE things (id integer, name varchar(50))",
+    ] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
+    // Without the path the table is invisible; with it, reflection finds it unqualified.
+    assert!(admin.schema().table("things").await.unwrap().is_none());
+    let db =
+        Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&["ea_sp", "public"]))
+            .await
+            .unwrap();
+    let t = db.schema().table("things").await.unwrap().unwrap();
+    assert_eq!(t.columns.len(), 2);
+    // An empty list is ignored (Rails' nil): the server default stays.
+    let db = Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[]))
+        .await
+        .unwrap();
+    assert!(db.schema().table("things").await.unwrap().is_none());
+    // The migration helper sets the path on the migrating connection.
+    let db = common::pg("m2_sp_migration").await.unwrap();
+    Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "path",
+            F(|s| {
+                // keep the schema holding `schema_migrations` reachable
+                s.set_schema_search_path(&["ea_sp", "m2_sp_migration"]);
+            }),
+        ),
+    )
+    .up()
+    .await
+    .unwrap();
+    raw::execute("DROP SCHEMA IF EXISTS ea_sp CASCADE")
+        .run(&admin)
+        .await
+        .unwrap();
+}
