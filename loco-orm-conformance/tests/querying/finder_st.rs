@@ -139,15 +139,13 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
         .all(&tx)
         .await
         .unwrap();
-    let b = Topic::filter(since())
+    let second = Topic::filter(since())
         .filter(to())
         .order_by(Topic::id.asc())
         .all(&tx)
         .await
         .unwrap();
-    assert_eq!(
-        a.iter().map(|t| t.id).collect::<Vec<_>>(),
-        b.iter().map(|t| t.id).collect::<Vec<_>>()
-    );
+    // `a` and `b` are the same query written two ways: both must match the oracle.
+    check("L64", &second);
     check("L64", &a);
 }

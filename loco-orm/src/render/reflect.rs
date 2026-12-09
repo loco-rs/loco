@@ -256,7 +256,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
-        Reflect::VirtualTables | Reflect::ForeignTables | Reflect::HasForeignTable => return None,
+        Reflect::VirtualTables => return None,
     })
 }
 

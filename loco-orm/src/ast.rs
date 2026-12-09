@@ -37,6 +37,9 @@ pub enum BinOp {
     AnyOf,
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
+    /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
+    /// as given (D960).
+    Pg(&'static str),
 }
 
 /// A SQL function Loco renders itself.
@@ -60,6 +63,8 @@ pub enum Func {
     Trim,
     Length,
     Abs,
+    /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
+    Round,
     /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
     Date,
     /// `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
@@ -76,6 +81,22 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// `later - earlier` in whole days (two arguments).
+    DaysBetween,
+    /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
+    /// `strftime(..)` of the unit's fields on SQLite.
+    DateTrunc(TruncUnit),
+    /// `doc ->> key` (PG) / `json_extract(doc, '$."key"')` (SQLite); the key is the second argument.
+    JsonText,
+}
+
+/// The unit [`Func::DateTrunc`] cuts a timestamp to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TruncUnit {
+    Hour,
+    Day,
+    Month,
+    Year,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
@@ -679,6 +700,9 @@ pub struct SelectAst {
     /// When set (and `from` is not), the rows come from this table (a common table) read under
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
+    /// When set (and neither `from` nor `from_table` is), this source text is written after
+    /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`, D768).
+    pub from_raw: Option<&'static str>,
     /// The model's table is read under this name (Rails `Relation.create(Model, table:
     /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
     /// statement names reads through the alias; the rewrite happens when the statement renders,
@@ -851,6 +875,7 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            from_raw: None,
             alias: None,
             columns,
             bare: false,

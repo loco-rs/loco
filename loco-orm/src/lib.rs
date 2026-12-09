@@ -32,12 +32,14 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
+pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
+pub mod pg;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -173,6 +175,7 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
+    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;
@@ -182,13 +185,14 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::DatePart;
+    pub use crate::ast::{DatePart, TruncUnit};
     pub use crate::expr::{
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
         coalesce_joined, coalesce_of, concat, count, count_distinct, count_of, cube, date,
-        dense_rank, extract, greatest, grouping_sets, joined, lag, lead, least, length, lower,
-        ltrim, max, min, null, rank, rollup, row_number, rtrim, sum, sum_distinct, together, trim,
-        upper, val, Bound, Frame, GroupingElement, Window,
+        date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
+        lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round, row_number,
+        rtrim, sum, sum_distinct, together, trim, upper, val, Bound, Frame, GroupingElement,
+        Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -286,3 +290,6 @@ pub mod guide_associations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/migrations.md")]
 pub mod guide_migrations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/fixtures.md")]
+pub mod guide_fixtures {}

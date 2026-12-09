@@ -891,9 +891,15 @@ fn from_tables(toks: &[Tok], from: usize) -> Option<Vec<(String, String)>> {
     i += 1;
     let mut tables = Vec::new();
     loop {
-        let Some(Tok::Ident(table)) = toks.get(i) else {
-            return None;
+        // A quoted table, or the bare one a verbatim `from` writes (`FROM edges /*! USE INDEX … */`).
+        let table = match toks.get(i) {
+            Some(Tok::Ident(table)) => table.clone(),
+            Some(Tok::Word(w)) if !["SELECT", "LATERAL", "ONLY"].contains(&w.as_str()) => {
+                w.to_ascii_lowercase()
+            }
+            _ => return None,
         };
+        let table = &table;
         i += 1;
         if toks.get(i).is_some_and(|t| word(t, "AS")) {
             i += 1;
