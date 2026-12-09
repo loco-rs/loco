@@ -1785,3 +1785,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
 | D783 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D783.md |
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
+D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
