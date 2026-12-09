@@ -1743,3 +1743,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
 | D479 | AH | D575 R03 eager rows with a typed equivalent: string joined preloads, select on joined table (all_with), cpk explicit select (3 rows) | decisions/D479.md |
+| D620 | HP | R09 s–z triage slice 1: transaction state after rollback (restore id / custom key / persisted after rolled-back destroy) ported on the table as the observable; assign-nil rows and object-protocol rows stay open | decisions/D620.md |

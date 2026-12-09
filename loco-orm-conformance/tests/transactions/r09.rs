@@ -1,0 +1,60 @@
+//! D620: `transactions_test.rb` rows that were `na(R09)` and observe state after a rollback.
+//!
+//! Rails restores `id`/`persisted?` on the in-memory record. A typed draft is consumed by
+//! `create`, so what survives a rollback is observable on the database and on the draft the
+//! test still owns: no row, no value, and the existing row is still there.
+
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::m::Movy;
+
+/// `Model.transaction { write; raise ActiveRecord::Rollback }`.
+async fn rollback_after<T: Send>(
+    tx: &Transaction<'_>,
+    write: impl AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+) {
+    tx.transaction(async |sp| {
+        write(sp).await?;
+        sp.set_rollback_only();
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn transactions__test_restore_id_after_rollback() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let before = Topic::query().all(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Topic::new().create(sp).await).await;
+    // `assert_nil topic.id`: no row was kept, so there is no new key to read.
+    let after = Topic::query().all(&tx).await.unwrap();
+    check(
+        "L1225",
+        &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
+    );
+}
+
+#[tokio::test]
+async fn transactions__test_restore_custom_primary_key_after_rollback() {
+    let cx = Cx::new(&["movies"]).await;
+    let tx = cx.tx().await;
+    let before = Movy::query().all(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Movy::new().name("foo").create(sp).await).await;
+    let after = Movy::query().all(&tx).await.unwrap();
+    check(
+        "L1236",
+        &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
+    );
+}
+
+#[tokio::test]
+async fn transactions__test_rollback_for_freshly_persisted_records() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().create(&tx).await.unwrap();
+    rollback_after(&tx, async |sp| topic.clone().delete(sp).await).await;
+    // `assert_predicate topic, :persisted?`: the destroy was rolled back, the row is there.
+    check("L1324", &Topic::find(topic.id, &tx).await.is_ok());
+}
