@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 99 green (AG batch 5 65dd75e6f, IN D414 9973fee1d) + D418 verify.sh --only fix; next: verify 100 with SR (full verify pending), QR D410, AH D415 part 1 35c102ff, BE D411 as their GREENs land; D407 n/a batch pending (SR draft 33b7c4af5)",
+ "step": "verify 101 green (SR 318d2a505 D408 + protected-env ports; QR D419 549c81159); next: verify 102 with IN D417/D417a, D426, SR D420, AG D416, D428 verify.sh perturb-abort gate (pre-merged wt94); then AH D415, BE D411, AG D407 destroy-returns-false, QR D422, IN D425, SR D429 as GREENs land; D427 oracle re-record awaits owner permission",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 99,
+ "last_green": 101,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

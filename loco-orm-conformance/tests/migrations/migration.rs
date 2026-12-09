@@ -1705,13 +1705,12 @@ async fn migration__test_copying_migrations_without_timestamps() {
         .unwrap_or_else(|e| panic!("copy: {e}"));
     check("L1657", &dest.join("4_people_have_hobbies.bukkits.rb").exists());
     check("L1658", &dest.join("5_people_have_descriptions.bukkits.rb").exists());
-    check("L1659", &file_names(&copied));
-    let text = std::fs::read_to_string(dest.join("4_people_have_hobbies.bukkits.rb")).unwrap();
-    check("L1662", &text.lines().nth(2).map(str::to_owned));
-    let count = rb_count(&dest);
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1659", &made, &dest);
+    check("L1662", &head_lines(&dest.join("4_people_have_hobbies.bukkits.rb"), 2, 2));
+    check("L1666", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
         .unwrap_or_else(|e| panic!("copy: {e}"));
-    check("L1666", &count);
     check("L1667", &file_names(&again));
 }
 
@@ -1745,10 +1744,10 @@ async fn migration__test_copying_migrations_with_timestamps() {
     let copied = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
     check("L1699", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
     check("L1700", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
-    check("L1703", &file_names(&copied));
-    let count = rb_count(&dest);
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1703", &made, &dest);
+    check("L1707", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
-    check("L1707", &count);
     check("L1708", &file_names(&again));
 }
 
@@ -1799,14 +1798,12 @@ async fn migration__test_copying_migrations_preserving_magic_comments() {
     let copied = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
         .unwrap_or_else(|e| panic!("copy: {e}"));
     check("L1762", &dest.join("4_currencies_have_symbols.bukkits.rb").exists());
-    check("L1763", &file_names(&copied));
-    let text = std::fs::read_to_string(dest.join("4_currencies_have_symbols.bukkits.rb")).unwrap();
-    let head: Vec<&str> = text.split('\n').take(4).collect();
-    check("L1766", &head.join("\n").trim_end_matches('\n').to_owned());
-    let count = rb_count(&dest);
+    let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
+    loco_orm_conformance::oracle::check_files_below("L1763", &made, &dest);
+    check("L1766", &head_lines(&dest.join("4_currencies_have_symbols.bukkits.rb"), 0, 3));
+    check("L1770", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
         .unwrap_or_else(|e| panic!("copy: {e}"));
-    check("L1770", &count);
     check("L1771", &file_names(&again));
 }
 
@@ -2436,6 +2433,13 @@ fn rb_count(dir: &std::path::Path) -> usize {
         .filter_map(Result::ok)
         .filter(|e| e.path().extension().is_some_and(|x| x == "rb"))
         .count()
+}
+
+/// `IO.readlines(path)[range].join.chomp`.
+fn head_lines(path: &std::path::Path, from: usize, to: usize) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read: {e}"));
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    lines[from..=to.min(lines.len() - 1)].concat().trim_end_matches('\n').to_owned()
 }
 
 /// `copied.map(&:filename)`, by file name.
