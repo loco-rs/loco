@@ -2526,6 +2526,9 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).
 
+A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
+(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
