@@ -1581,6 +1581,7 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 - D447: `morph-target-primary-key` ported (no new attribute; L1473 SQL not compared, morph pair column order). Rest of the morph group awaits an API decision. See decisions/D447.md.
 - D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
+| D461 | SR | ids-writer-string-keys closed: nested composite key strings (list-element coercion, composite key filter in nested resolve, CrBook::chapters nested) | decisions/D461.md |
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
