@@ -1,5 +1,4 @@
 //! Saas, Loco side (PLAN 5A.3). `saas setup <sqlite-path>` runs the migrations and gen.rs;
-//! `saas schema <pg-url>` runs the migrations only (PG tier);
 //! `saas run <sqlite-path> [G01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]

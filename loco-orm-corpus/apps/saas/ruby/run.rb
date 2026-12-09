@@ -8,16 +8,20 @@ require "bigdecimal"
 ActiveRecord.default_timezone = :utc
 path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
-DIALECT = ar_connect(path, pool: 40, timeout_ms: 5000)
+DIALECT = ar_connect(path, timeout_ms: 5000)
+IS_PG = DIALECT == :postgres
+BUSY_ERROR = IS_PG ? ActiveRecord::LockWaitTimeout : SQLite3::BusyException
 
 NOW = Time.utc(2025, 3, 10, 15, 30, 0)
 # SQLite timestamps are text. AR omits ".000000" when usec = 0; the corpus stores the fixed
 # 6-digit form (gen.rs, CONVENTIONS section 13.3) and text comparison needs the same form.
-module ActiveRecord::ConnectionAdapters::Quoting
-  def quoted_date(value)
-    value = value.getutc if value.acts_like?(:time) && !value.utc?
-    result = value.to_fs(:db)
-    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+unless IS_PG
+  module ActiveRecord::ConnectionAdapters::Quoting
+    def quoted_date(value)
+      value = value.getutc if value.acts_like?(:time) && !value.utc?
+      result = value.to_fs(:db)
+      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+    end
   end
 end
 # Every timestamp a step writes is NOW (CONVENTIONS section 2).
@@ -412,7 +416,7 @@ def with_retry
   begin
     yield
   rescue ActiveRecord::Deadlocked, ActiveRecord::SerializationFailure, ActiveRecord::StatementTimeout,
-         ActiveRecord::LockWaitTimeout, (defined?(SQLite3::BusyException) ? SQLite3::BusyException : ActiveRecord::LockWaitTimeout)
+         ActiveRecord::LockWaitTimeout, BUSY_ERROR
     tries += 1
     retry if tries <= 3
     raise
@@ -427,7 +431,7 @@ def concurrently(n)
       latch.pop
       ActiveRecord::Base.connection_pool.with_connection do
         [:ok, with_retry { yield k }]
-      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, (defined?(SQLite3::BusyException) ? SQLite3::BusyException : ActiveRecord::LockWaitTimeout)
+      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, BUSY_ERROR
         [:err, "lock_timeout"]
       rescue StandardError => e
         [:err, err_label(e)]
@@ -626,8 +630,8 @@ STEPS["saas.46"] = lambda do
     break if b.empty?
     batches += 1
     b.each do |i|
-      conc = i.title.start_with?("Concurrent ") # saas.28 titles and (on PG) numbers depend on scheduling
-      d << "#{i.id}\t#{conc ? '#' : i.number}\t#{conc ? 'Concurrent #' : i.title}\n"
+      title = i.title.start_with?("Concurrent ") ? "Concurrent #" : i.title # saas.28 titles depend on scheduling
+      d << "#{i.id}\t#{i.number}\t#{title}\n"
       rows += 1
       sum += i.number
       last = i.id

@@ -1,5 +1,4 @@
 //! Ledger, Loco side (PLAN 5A.3). `ledger setup <sqlite-path>` runs the migrations and gen.rs;
-//! `ledger schema <pg-url>` runs the migrations only (PG tier);
 //! `ledger run <sqlite-path> [G01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
@@ -40,6 +39,7 @@ async fn main() {
         }
         "run" => {
             let opts = loco_orm::ConnectOptions::new(url.clone())
+                .max_connections(40)
                 .clock(loco_orm::FixedClock(posting::now()));
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await

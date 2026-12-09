@@ -116,3 +116,57 @@ test = "kpi15_proxy::blackhole_preload_ends_by_the_deadline"
 D = ["postgres"]
 C = ["pool"]
 E = ["conn.blackhole"]
+
+# ---- KPI 7 feature files (one test runs the checks on SQLite and on PostgreSQL; ORM_PG_URL is set by scripts/orm/cargo.sh)
+[[tag]]
+test = "features_pagination::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["page.paginate", "page.limit", "page.offset"]
+[[tag]]
+test = "features_typed_joins::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["join.inner", "join.left"]
+[[tag]]
+test = "features_uuid_keys::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["key.uuid"]
+F = ["type.uuid", "find.by_key", "write.create"]
+[[tag]]
+test = "features_validations::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["valid.presence", "valid.length", "valid.format", "valid.numericality", "valid.custom"]
+[[tag]]
+test = "features_raw_sql::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["conn.raw_query", "conn.raw_execute"]
+[[tag]]
+test = "features_savepoints::*"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1", "savepoint.d2"]
+F = ["tx.savepoint", "tx.rollback"]
+[[tag]]
+test = "features_json_columns::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["json.structure"]
+F = ["type.json"]
+[[tag]]
+test = "features_read_replicas::*"
+D = ["sqlite", "postgres"]
+C = ["replica"]
+F = ["conn.replica_route"]
+[[tag]]
+test = "features_pool_config::*"
+D = ["sqlite", "postgres"]
+C = ["pool", "pool_size_1"]
+F = ["conn.connect", "conn.acquire"]
+[[tag]]
+test = "features_multiple_databases::*"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["conn.connect"]

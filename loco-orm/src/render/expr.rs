@@ -13,7 +13,7 @@ use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -1177,6 +1177,74 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         return days_between::<D, S>(args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
+    if let Func::AddDays(days) = func {
+        let Some(date) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("date(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(", '{days:+} day')"));
+            }
+            Dialect::Postgres => {
+                out.push("CAST(");
+                expr::<D, S>(date, out)?;
+                out.push(&format!(" + INTERVAL '{days} day' AS DATE)"));
+            }
+        }
+        return Ok(());
+    }
+    if func == Func::SecondsBetween {
+        let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("CAST((julianday(");
+                expr::<D, S>(later, out)?;
+                out.push(") - julianday(");
+                expr::<D, S>(earlier, out)?;
+                out.push(")) * 86400 AS INTEGER)");
+            }
+            Dialect::Postgres => {
+                out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
+                expr::<D, S>(later, out)?;
+                out.push(" - ");
+                expr::<D, S>(earlier, out)?;
+                out.push("))) AS BIGINT)");
+            }
+        }
+        return Ok(());
+    }
+    if let Func::DateTrunc(unit) = func {
+        let Some(arg) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push(match unit {
+                    TruncUnit::Hour => "strftime('%Y-%m-%d %H:00:00', ",
+                    TruncUnit::Day => "strftime('%Y-%m-%d 00:00:00', ",
+                    TruncUnit::Month => "strftime('%Y-%m-01 00:00:00', ",
+                    TruncUnit::Year => "strftime('%Y-01-01 00:00:00', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+            Dialect::Postgres => {
+                out.push(match unit {
+                    TruncUnit::Hour => "date_trunc('hour', ",
+                    TruncUnit::Day => "date_trunc('day', ",
+                    TruncUnit::Month => "date_trunc('month', ",
+                    TruncUnit::Year => "date_trunc('year', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+        }
+        return Ok(());
+    }
     if func == Func::Date {
         let Some(arg) = args.first() else {
             return Err(missing());
@@ -1214,17 +1282,23 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Trim => ("TRIM", false, 1),
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
+        Func::Round => ("ROUND", false, 2),
         Func::RowNumber => ("ROW_NUMBER", false, 0),
         Func::Rank => ("RANK", false, 0),
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Date => unreachable!("rendered above"),
-        Func::Extract(_)
-        | Func::DaysBetween
+        Func::Date
+        | Func::Extract(_)
         | Func::JsonNumberAt
         | Func::JsonTextAt
-        | Func::JsonBoolAt => unreachable!("rendered above"),
+        | Func::JsonBoolAt
+        | Func::DateTrunc(_)
+        | Func::SecondsBetween
+        | Func::AddDays(_)
+        | Func::DaysBetween => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

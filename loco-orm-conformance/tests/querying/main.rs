@@ -24,6 +24,7 @@ mod bx_from;
 mod calculations;
 mod calculations_c3;
 mod calculations_fc;
+mod calculations_in;
 mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;

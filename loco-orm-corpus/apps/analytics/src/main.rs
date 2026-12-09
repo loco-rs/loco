@@ -1,5 +1,4 @@
 //! Ledger, Loco side (PLAN 5A.3). `analytics setup <sqlite-path>` runs the migrations and gen.rs;
-//! `analytics schema <pg-url>` runs the migrations only (PG tier);
 //! `analytics run <sqlite-path> [A01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
@@ -39,7 +38,17 @@ async fn main() {
         }
         "run" => {
             let _ = steps::DB_PATH.set(path.clone());
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            let url = url.clone();
+            // Managed timestamps come from the pinned clock: NOW = 2025-01-01T00:30:00Z (the DB clock is never used).
+            let now =
+                chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2025, 1, 1, 0, 30, 0).unwrap();
+            let db = loco_orm::prelude::Db::connect_with(
+                loco_orm::ConnectOptions::new(&url)
+                    .max_connections(40)
+                    .clock(loco_orm::FixedClock(now)),
+            )
+            .await
+            .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {

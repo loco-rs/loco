@@ -48,10 +48,20 @@ def norm(v):
     return v
 
 
-def dump(path, unordered=()):
+# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
+# multisets of rows without the id column (the step's own output stays scheduling-independent).
+SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+
+
+# D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+                                              "messages": ["seq"], "reactions": ["user_id"]})}
+
+
+def dump(path, unordered=(), mask=None):
     for attempt in range(6):
         try:
-            return _dump(path, unordered)
+            return _dump(path, unordered, mask or {})
         except sqlite3.DatabaseError:
             if attempt == 5:
                 raise
@@ -62,23 +72,18 @@ def dump(path, unordered=()):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
-# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
-# multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("saas", "saas.28"): ["issues", "audit_events"]}
-
-# Seed rows the PG tier does not load: saas keeps a case-folding pair (JOSÉ@ / josé@) that SQLite's ASCII-only
-# lower() tells apart and PG's Unicode lower() cannot hold under the unique lower(email) index. No step reads row 101.
-PG_SKIP = {("saas", "users"): ("id", [101])}
-
-
-def _dump(path, unordered=()):
+def _dump(path, unordered=(), mask=None):
+    mask = mask or {}
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-        if t in unordered:
+        if t in mask:
+            idx = [cols.index(m) for m in mask[t]]
+            rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
+        elif t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
         res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[norm(x) for x in r] for r in rows]))
     return res
@@ -98,9 +103,23 @@ def pg_url(url, dbname):
     return re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
 
 
-def pg_load(url, sqlite_path, app=None):
+def pg_val(v, u):
+    if v is None:
+        return None
+    if u == "bool":
+        return bool(v)
+    if u in ("json", "jsonb") and not isinstance(v, str):
+        # SQLite numeric affinity turned a bare JSON number into REAL/INT; 1e400 overflowed to inf
+        if isinstance(v, float) and v in (float("inf"), float("-inf")):
+            return "1e400" if v > 0 else "-1e400"
+        return repr(v) if isinstance(v, float) else str(v)
+    return v
+
+
+def pg_load(url, sqlite_path):
     """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
     Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
+    import psycopg
     src = sqlite3.connect(sqlite_path)
     with pg_conn(url) as pg:
         pg.execute("set session_replication_role = replica")
@@ -115,14 +134,22 @@ def pg_load(url, sqlite_path, app=None):
             ph = ",".join(f"%s::{u}" if u not in ("bool", "bytea") else "%s" for _, u in use)
             sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
             rows = []
-            skip = PG_SKIP.get((app, t))
-            for r in src.execute(f'select {sel} from "{t}"' + (f' where "{skip[0]}" not in ({",".join(map(str, skip[1]))})' if skip else '')):
-                # jsonb cannot hold U+0000 (the cms "json-nul" seed row); both engines load the same snapshot,
-                # so replace it with U+FFFD for the PG tier only.
-                rows.append([bool(v) if (u == "bool" and v is not None) else v.replace("\\u0000", "\\ufffd") if (u in ("json", "jsonb") and isinstance(v, str)) else v for v, (_, u) in zip(r, use)])
+            for r in src.execute(f'select {sel} from "{t}"'):
+                rows.append([pg_val(v, u) for v, (_, u) in zip(r, use)])
             if rows:
-                with pg.cursor() as cur:
-                    cur.executemany(sql, rows)
+                try:
+                    with pg.transaction(), pg.cursor() as cur:
+                        cur.executemany(sql, rows)
+                except psycopg.errors.UniqueViolation:
+                    # A seed row the SQLite snapshot allows but PG's unique index refuses (e.g. saas
+                    # users JOSE/jose: SQLite lower() is ASCII-only, SPEC section 8). Load row by row
+                    # and skip those, as the SPEC's "insert the second only on SQLite" resolution says.
+                    for r in rows:
+                        try:
+                            with pg.transaction():
+                                pg.execute(sql, r)
+                        except psycopg.errors.UniqueViolation as e:
+                            print(f"pg_load: skipped {t} row {r[0]!r}: {e.diag.constraint_name}", file=sys.stderr)
             for c, _ in use:
                 seq = pg.execute("select pg_get_serial_sequence(%s, %s)", (f'"{t}"', c)).fetchone()[0]
                 if seq:
@@ -130,7 +157,8 @@ def pg_load(url, sqlite_path, app=None):
         pg.execute("set session_replication_role = origin")
 
 
-def pg_dump(url, unordered=()):
+def pg_dump(url, unordered=(), mask=None):
+    mask = mask or {}
     res = {}
     with pg_conn(url) as pg:
         tables = [r[0] for r in pg.execute("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not like 'schema_%' and table_name not like 'ar_internal%' order by 1")]
@@ -138,7 +166,10 @@ def pg_dump(url, unordered=()):
             cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-            if t in unordered:
+            if t in mask:
+                idx = [cols.index(m) for m in mask[t]]
+                rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
+            elif t in unordered:
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
             res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[x for x in r] for r in rows]))
     return res
@@ -154,7 +185,7 @@ def main_pg(a, app_dir, exe, steps, wd):
         admin.execute(f'create database "{names["snap"]}"')
         snap = pg_url(a.pg, names["snap"])
         subprocess.run([exe, "schema", snap], check=True)
-        pg_load(snap, base, a.app)
+        pg_load(snap, base)
         for k in ("loco", "ar"):
             admin.execute(f'create database "{names[k]}" template "{names["snap"]}"')
         lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
@@ -162,7 +193,9 @@ def main_pg(a, app_dir, exe, steps, wd):
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
                             env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
         un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
-        report(a, loco, ar, pg_dump(lurl, un), pg_dump(aurl, un), rc1, rc2, e1, e2, steps)
+        racy, mask = RACY.get(a.app, (set(), {}))
+        mask = mask if racy & set(steps or [s for s in loco]) else {}
+        report(a, loco, ar, pg_dump(lurl, un, mask), pg_dump(aurl, un, mask), rc1, rc2, e1, e2, steps)
     finally:
         for n in names.values():
             admin.execute(f'drop database if exists "{n}" with (force)')
@@ -175,7 +208,7 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
             bad += 1
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
-            print(f"ok   {s}")
+            print(f"ok   {s}" + (f"  {loco.get(s)}" if os.environ.get("CORPUS_DIFF_SHOW") else ""))
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
@@ -226,7 +259,9 @@ def main():
         else:
             print(f"ok   {s}")
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
-    dl, da = dump(loco_db, un), dump(ar_db, un)
+    racy, mask = RACY.get(a.app, (set(), {}))
+    mask = mask if racy & set(steps or list(loco)) else {}
+    dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
