@@ -192,7 +192,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [
             r#"SELECT "i1_posts"."id", "i1_posts"."title" FROM "i1_posts" ORDER BY "i1_posts"."id" ASC"#.to_string(),
             format!(
-                r#"SELECT "i1_comments"."id", "i1_comments"."post_id", "i1_comments"."body", "i1_comments"."post_id" FROM "i1_comments" WHERE "i1_comments"."post_id" IN {marks}"#
+                r#"SELECT "i1_comments"."id", "i1_comments"."post_id", "i1_comments"."body" FROM "i1_comments" WHERE "i1_comments"."post_id" IN {marks}"#
             ),
         ]
     );

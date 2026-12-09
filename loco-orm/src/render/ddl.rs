@@ -159,6 +159,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
+        Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
         Bind::Array(_, items) => text_literal(&array_literal(items)?),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
@@ -238,6 +240,8 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
+        ColType::Pg(kind) if pg => kind.cast().to_owned(),
+        ColType::Pg(kind) => return Err(unsupported(kind.feature(), dialect)),
         ColType::Xml if pg => "xml".to_owned(),
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Json if pg => "jsonb".to_owned(),
@@ -807,7 +811,12 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
     }
 }
 
-fn change_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Vec<String>> {
+fn change_column(
+    table: &str,
+    column: &ColumnDef,
+    using: Option<&str>,
+    dialect: Dialect,
+) -> Result<Vec<String>> {
     pg_only("change_column without a rebuild", dialect)?;
     let t = quote_table(table);
     let c = quote(&column.name);
@@ -816,7 +825,14 @@ fn change_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Ve
     if let Some(collation) = &column.collation {
         let _ = write!(ty_clause, " {}", collation_sql(collation, dialect)?);
     }
-    let _ = write!(ty_clause, " USING {c}::{ty}");
+    match using {
+        Some(expr) => {
+            let _ = write!(ty_clause, " USING {expr}");
+        }
+        None => {
+            let _ = write!(ty_clause, " USING {c}::{ty}");
+        }
+    }
     let mut out = vec![ty_clause];
     out.push(format!(
         "ALTER TABLE {t} ALTER COLUMN {c} {}",
@@ -918,7 +934,11 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             table,
             &format!("RENAME COLUMN {} TO {}", quote(from), quote(to)),
         )],
-        DdlOp::ChangeColumn { table, column } => change_column(table, column, dialect)?,
+        DdlOp::ChangeColumn {
+            table,
+            column,
+            using,
+        } => change_column(table, column, using.as_deref(), dialect)?,
         DdlOp::ChangeNull {
             table,
             column,

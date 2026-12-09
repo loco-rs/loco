@@ -7309,7 +7309,45 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
-## 179. Structure dump, load and purge (ST, D1003)
+
+## 179. PostgreSQL value types (RF, D960)
+
+Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
+`Error::Unsupported` on SQLite.
+
+```rust,ignore
+#[model(table = "bookings")]
+pub struct Booking {
+    pub id: Id<Booking>,
+    pub stay: Option<PgRange<Date>>,       // daterange
+    pub price: Option<Money>,              // money
+    pub from_ip: Option<Inet>,             // inet (Cidr, MacAddr likewise)
+    pub spot: Option<Point>,               // point (Line, LSeg, Box2D, Path, Polygon, Circle)
+    pub expires: Option<Infinitable<Date>>, // date that may be 'infinity'
+    pub tags: Option<Hstore>,              // hstore (needs `CREATE EXTENSION hstore`)
+}
+
+Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(&db).await?;
+Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
+Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
+Booking::query().filter(Booking::tags.has_key("color")).all(&db).await?;    // tags ? $1
+```
+
+Ranges are `PgRange::new(Bound, Bound)`, `PgRange::empty()` or built `From` a std range; PostgreSQL
+canonicalises discrete ranges to `[lower, upper)`, so `10..=20` reads back as `10..21`. Operators:
+`RangeOps` (`contains`, `contains_value`, `contained_by`, `overlaps`, `strictly_left_of`,
+`strictly_right_of`, `adjacent_to`), `HstoreOps` (`contains`, `contained_by`, `has_key`, `value`),
+`GeometricOps` (`distance`, `contains`, `contains_point`, `contained_by`, `overlaps`) and `NetOps`
+(`within`, `holds`, `overlaps`). `Money` binds through `CAST(CAST($n AS numeric) AS money)`, so
+the session's `lc_monetary` never changes the value.
+
+Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`,
+`hstore`, `point`, `line`, `lseg`, `box_`, `path`, `polygon`, `circle`, `money`, `inet`, `cidr`,
+`macaddr`. Serial/identity keys (`t.id()`), `.collation(..)` and `.generated("expr")` behave the
+same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
+`Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
+
+## 180. Structure dump, load and purge (ST, D1003)
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
 `structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
@@ -7319,7 +7357,7 @@ the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite rea
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
 
-## 180. SQLite connection config (ST, D1004)
+## 181. SQLite connection config (ST, D1004)
 
 A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
 `ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
@@ -7328,7 +7366,7 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
-## 181. Database tasks, create and drop (ST, D1005)
+## 177. Database tasks, create and drop (ST, D1005)
 
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
 `false` when the database was already there / already gone. On Postgres `options` is the

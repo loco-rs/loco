@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """KPI 13 corpus diff (PLAN 5A.3, CONVENTIONS sections 1 and 3).
 
-usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR]
+usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR] [--pg ADMIN_URL]
 
 Seeds one SQLite snapshot with the Loco binary (`ledger setup`: Loco's migrations + gen.rs), runs
 the Loco side and the ActiveRecord side on per-side copies of it, then compares every step line
 (canonicalised: keys sorted, no whitespace) and a canonical dump of every table. Exit 0 = no
 differences. Rows compare as multisets unless a step declares total order (pilot: dump only).
+
+PG tier (`--pg postgres://user:pw@host/db`, needs `pip install "psycopg[binary]"` and the `pg` gem; D646): the same
+SQLite-seeded snapshot is loaded into a PostgreSQL database whose schema the app binary created
+(`<app> schema <url>`: migrations only), cloned per side with CREATE DATABASE .. TEMPLATE, and both sides run
+with a `postgres://` URL in place of the file path (`<app> run <url> [steps]`, `ruby/run.rb <url> [steps]`; the Ruby
+side connects with `scripts/ar_connect.rb`). ADMIN_URL names any database the role can use to create others.
+Rows are loaded by column type (see `pg_load`); any app adopts the tier by providing `schema` and URL-aware `run`.
 """
 import argparse, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 
@@ -60,6 +67,10 @@ def dump(path, unordered=()):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
+# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
+# multisets of rows without the id column (the step's own output stays scheduling-independent).
+SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+
 
 def _dump(path, unordered=()):
     c = sqlite3.connect(path)
@@ -74,17 +85,124 @@ def _dump(path, unordered=()):
     return res
 
 
+def pg_conn(url, dbname=None):
+    try:
+        import psycopg
+    except ImportError:
+        sys.exit('corpus_diff --pg needs: pip install "psycopg[binary]"')
+    if dbname:
+        url = re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
+    return psycopg.connect(url, autocommit=True)
+
+
+def pg_url(url, dbname):
+    return re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
+
+
+def pg_load(url, sqlite_path):
+    """Copy every table of the SQLite snapshot into the (schema-only) PG database at `url`.
+    Values are cast to the PG column type server-side; ids are explicit, sequences are reset after."""
+    src = sqlite3.connect(sqlite_path)
+    with pg_conn(url) as pg:
+        pg.execute("set session_replication_role = replica")
+        pg.execute("set timezone = 'UTC'")
+        for (t,) in src.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
+            cols = pg.execute("select column_name, udt_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,)).fetchall()
+            if not cols:
+                continue  # schema_* bookkeeping the other engine did not create
+            sq = [r[1] for r in src.execute(f'pragma table_info("{t}")')]
+            use = [(c, u) for c, u in cols if c in sq]
+            sel = ",".join(f'"{c}"' for c, _ in use)
+            ph = ",".join(f"%s::{u}" if u not in ("bool", "bytea") else "%s" for _, u in use)
+            sql = f'insert into "{t}" ({sel}) overriding system value values ({ph})'
+            rows = []
+            for r in src.execute(f'select {sel} from "{t}"'):
+                rows.append([bool(v) if (u == "bool" and v is not None) else v for v, (_, u) in zip(r, use)])
+            if rows:
+                with pg.cursor() as cur:
+                    cur.executemany(sql, rows)
+            for c, _ in use:
+                seq = pg.execute("select pg_get_serial_sequence(%s, %s)", (f'"{t}"', c)).fetchone()[0]
+                if seq:
+                    pg.execute(f'select setval(%s, greatest((select coalesce(max("{c}"), 0) from "{t}"), 1), (select count(*) > 0 from "{t}"))', (seq,))
+        pg.execute("set session_replication_role = origin")
+
+
+def pg_dump(url):
+    res = {}
+    with pg_conn(url) as pg:
+        tables = [r[0] for r in pg.execute("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not like 'schema_%' and table_name not like 'ar_internal%' order by 1")]
+        for t in tables:
+            cols = [r[0] for r in pg.execute("select column_name from information_schema.columns where table_schema='public' and table_name=%s order by ordinal_position", (t,))]
+            pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
+            rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+            res[t] = canon([[x for x in r] for r in rows])
+    return res
+
+
+def main_pg(a, app_dir, exe, steps, wd):
+    base = os.path.join(wd, "snapshot.db")
+    subprocess.run([exe, "setup", base], check=True)
+    tag = f"cd_{re.sub(r'[^a-z0-9]', '_', a.app.lower())}_{os.getpid()}"
+    names = {k: f"{tag}_{k}" for k in ("snap", "loco", "ar")}
+    admin = pg_conn(a.pg)
+    try:
+        admin.execute(f'create database "{names["snap"]}"')
+        snap = pg_url(a.pg, names["snap"])
+        subprocess.run([exe, "schema", snap], check=True)
+        pg_load(snap, base)
+        for k in ("loco", "ar"):
+            admin.execute(f'create database "{names[k]}" template "{names["snap"]}"')
+        lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
+        loco, rc1, e1 = lines([exe, "run", lurl, *steps])
+        ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
+                            env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+        report(a, loco, ar, pg_dump(lurl), pg_dump(aurl), rc1, rc2, e1, e2, steps)
+    finally:
+        for n in names.values():
+            admin.execute(f'drop database if exists "{n}" with (force)')
+
+
+def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
+    bad = 0
+    for s in sorted(set(loco) | set(ar)):
+        if loco.get(s) != ar.get(s):
+            bad += 1
+            print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+        else:
+            print(f"ok   {s}")
+    for t in sorted(set(dl) | set(da)):
+        if dl.get(t) != da.get(t):
+            bad += 1
+            print(f"DIFF table {t}")
+            a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
+            for i in range(max(len(a_rows), len(b_rows))):
+                x = a_rows[i] if i < len(a_rows) else None
+                y = b_rows[i] if i < len(b_rows) else None
+                if x != y:
+                    print(f"  row {i}\n  loco: {x}\n  ar:   {y}")
+                    break
+    if rc1 or rc2:
+        print(f"exit codes loco={rc1} ar={rc2}\n{e1}\n{e2}", file=sys.stderr)
+        bad += 1
+    print(f"{a.app}: {len(set(loco) | set(ar))} steps, {bad} differences")
+    sys.exit(1 if bad else 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
     ap.add_argument("--steps", default="")
     ap.add_argument("--workdir", default=None)
+    ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
     base = os.path.join(wd, "snapshot.db")
     app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
+    if a.pg:
+        return main_pg(a, app_dir, exe, steps, wd)
     subprocess.run([exe, "setup", base], check=True)
     loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
     for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
