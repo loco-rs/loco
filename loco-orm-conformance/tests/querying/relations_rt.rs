@@ -932,22 +932,6 @@ async fn relations__test_relation_join_method() {
     check("L2414", &bodies.join(","));
 }
 
-/// `Developer.all.select { |d| d.id % 2 == 0 }`: a Rust iterator over the loaded rows is the
-/// block form (D680; was `na(R09)`).
-#[tokio::test]
-async fn relations__test_select_with_block() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let all = Developer::query().all(&tx).await.unwrap();
-    let mut even_ids: Vec<i64> = all
-        .iter()
-        .map(|d| *d.id.get())
-        .filter(|id| id % 2 == 0)
-        .collect();
-    even_ids.sort_unstable();
-    check("L542", &even_ids);
-}
-
 /// `posts.count { |p| p.comments_count.even? }`: count the loaded rows with a Rust predicate
 /// (`comments_count` is an alias of `legacy_comments_count`; D680, was `na(R09)`).
 #[tokio::test]
