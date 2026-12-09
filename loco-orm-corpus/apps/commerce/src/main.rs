@@ -27,7 +27,12 @@ async fn main() {
             r#gen::seed(&url, 1, 1).await.expect("seed");
         }
         "run" => {
-            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            use chrono::TimeZone;
+            let now = chrono::Utc.from_utc_datetime(&r#gen::now());
+            let opts = loco_orm::ConnectOptions::new(&url).clock(loco_orm::FixedClock(now));
+            let db = loco_orm::prelude::Db::connect_with(opts)
+                .await
+                .expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
