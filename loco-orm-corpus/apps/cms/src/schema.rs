@@ -259,7 +259,9 @@ pub struct Comment {
     pub parent_id: Option<i64>,
     pub author_name: String,
     pub status: i16,
+    pub ip_address: Option<String>,
     pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
